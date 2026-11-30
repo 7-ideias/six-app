@@ -1,7 +1,7 @@
 name: sixpos
 description: "Six Point of Sale"
 publish_to: 'none'
-version: 1.368.0+369
+version: 1.369.0+370
 environment:
   sdk: ^3.7.0
 
