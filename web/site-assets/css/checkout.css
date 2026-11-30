@@ -258,3 +258,36 @@
     width: 100%;
   }
 }
+
+.subscription-storefront .checkout-topbar-actions {
+  flex-wrap: wrap;
+}
+
+.subscription-storefront [data-lang-option] {
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.subscription-storefront [data-lang-option][aria-pressed="true"] {
+  border-color: currentColor;
+}
+
+.subscription-storefront .impact-plans h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 4.25rem);
+  line-height: 1.06;
+  color: white;
+}
+
+.subscription-storefront .public-plan-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.subscription-storefront .public-plan-card > a:last-child {
+  margin-top: auto;
+}

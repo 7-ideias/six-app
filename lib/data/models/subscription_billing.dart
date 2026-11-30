@@ -38,6 +38,7 @@ class BillingOffer {
 class SubscriptionSummary {
   SubscriptionSummary.fromJson(Map<String, dynamic> json)
     : companyId = json['companyId'] as String,
+      companyName = (json['companyName'] as String?)?.trim(),
       available = json['available'] == true,
       testMode = json['testMode'] == true,
       canManage = json['canManage'] == true,
@@ -49,7 +50,11 @@ class SubscriptionSummary {
           .map((v) => BillingOffer.fromJson(v as Map<String, dynamic>))
           .toList(growable: false);
   final String companyId;
+  final String? companyName;
+  String get companyLabel => companyName?.isNotEmpty == true ? companyName! : companyId;
   final String? status;
+  bool get needsPayment =>
+      hasSubscription && (status == 'past_due' || status == 'unpaid');
   final bool available, testMode, canManage, hasSubscription, cancelAtPeriodEnd;
   final DateTime? paidUntil;
   final List<BillingOffer> offers;

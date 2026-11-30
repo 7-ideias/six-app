@@ -1,4 +1,6 @@
-import { loadPublicCheckoutPlans } from './checkout-core.mjs';
+import { languageTagForCheckout, loadPublicCheckoutPlans } from './checkout-core.mjs';
+
+import { normalizePublicLanguage } from './public-locale.mjs';
 
 const copy = Object.freeze({
   pt: Object.freeze({
@@ -45,10 +47,7 @@ const retry = document.querySelector('[data-public-plans-retry]');
 let requestId = 0;
 
 function languageFromDocument() {
-  const language = String(document.documentElement.lang || 'pt').toLowerCase();
-  if (language.startsWith('en')) return 'en';
-  if (language.startsWith('es')) return 'es';
-  return 'pt';
+  return normalizePublicLanguage(document.documentElement.lang);
 }
 
 function appendText(parent, tagName, className, text) {
@@ -79,7 +78,9 @@ function renderPlan(plan, index, language) {
   const card = document.createElement('article');
   card.className = `plan-path-card public-plan-card${plan.featured ? ' is-highlighted' : ''}`;
 
-  appendText(card, 'span', 'plan-path-number', String(index + 1).padStart(2, '0'));
+  if (!document.querySelector('.checkout-topbar')) {
+    appendText(card, 'span', 'plan-path-number', String(index + 1).padStart(2, '0'));
+  }
   if (plan.featured) appendText(card, 'span', 'public-plan-badge', copy[language].popular);
   appendText(card, 'h3', '', plan.name);
   appendText(card, 'p', 'public-plan-description', plan.pitch);
@@ -110,7 +111,7 @@ function renderPlan(plan, index, language) {
       plan: plan.planId,
       interval: option.billingPeriod === 'ANUAL' ? 'year' : 'month',
       currency: option.currencyCode,
-      locale: ({pt: 'pt-BR', en: 'en-US', es: 'es-ES'})[language] || 'pt-BR',
+      locale: languageTagForCheckout(language),
     });
     const destination = `/app/assinatura?${query}`;
     action.href = option.billingPeriod === 'GRATUITO' || option.rawAmount === 0

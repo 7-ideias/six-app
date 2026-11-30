@@ -131,12 +131,8 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
                       child: Text(widget.companyName),
                     ),
                   const SizedBox(height: 24),
-                  Text(
-                    billingText(
-                      context,
-                      widget.admin ? 'adminMessage' : 'message',
-                    ),
-                  ),
+                  if (widget.admin || !canViewPlans)
+                    Text(billingText(context, widget.admin ? 'adminMessage' : 'message')),
                   const SizedBox(height: 20),
                   if (controller.busy)
                     SixBackendLoading(
@@ -144,7 +140,7 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
                       subtitle: '',
                       compact: true,
                     ),
-                  if (canViewPlans && controller.value != null) ...[
+                  if (widget.admin && canViewPlans && controller.value != null) ...[
                     Text(
                       billingText(context, controller.value!.status),
                       style: TextStyle(
@@ -170,6 +166,7 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
                   if (!widget.admin && canViewPlans) ...[
                     const SizedBox(height: 24),
                     SubscriptionWebPanel(
+                      fromAccessGate: true,
                       companyId: widget.companyId,
                       campaignId: widget.campaignId,
                     ),

@@ -124,7 +124,7 @@ class SubscriptionOfferMobileCard extends StatelessWidget {
             ),
           const SizedBox(height: 24),
           Text(
-            NumberFormat.currency(
+            NumberFormat.simpleCurrency(
               locale: context
                   .watch<LocaleSettingsProvider>()
                   .currentLocale
@@ -178,7 +178,7 @@ class SubscriptionOfferMobileCard extends StatelessWidget {
           FilledButton(
             onPressed: onSubscribe,
             child: Text(
-              billingText(context, 'purchase'),
+              billingText(context, 'subscribeTo').replaceAll('{plan}', offer.name),
               textAlign: TextAlign.center,
             ),
           ),
@@ -362,7 +362,7 @@ class _SubscriptionMobilePanelState extends State<SubscriptionMobilePanel> {
                 FilledButton.icon(
                   onPressed: controller.busy ? null : () => controller.open(),
                   icon: const Icon(Icons.credit_card),
-                  label: Text(billingText(context, 'portal')),
+                  label: Text(billingText(context, state.needsPayment ? 'resolvePayment' : 'portal')),
                 ),
               const SizedBox(height: 8),
               OutlinedButton.icon(

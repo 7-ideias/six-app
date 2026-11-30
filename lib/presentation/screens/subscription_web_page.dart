@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/utils/browser_location.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../data/models/subscription_billing.dart';
 import '../components/six_backend_loading.dart';
@@ -140,7 +141,7 @@ class SubscriptionOfferWebCard extends StatelessWidget {
           ],
           const SizedBox(height: 28),
           Text(
-            NumberFormat.currency(
+            NumberFormat.simpleCurrency(
               locale:
                   context
                       .watch<LocaleSettingsProvider>()
@@ -196,7 +197,7 @@ class SubscriptionOfferWebCard extends StatelessWidget {
           FilledButton(
             onPressed: onSubscribe,
             child: Text(
-              billingText(context, 'purchase'),
+              billingText(context, 'subscribeTo').replaceAll('{plan}', offer.name),
               textAlign: TextAlign.center,
             ),
           ),
@@ -212,7 +213,9 @@ class SubscriptionWebPanel extends StatefulWidget {
     this.companyId,
     this.selection,
     this.campaignId,
+    this.fromAccessGate = false,
   });
+  final bool fromAccessGate;
   final String? campaignId;
   final Uri? selection;
   final String? companyId;
@@ -221,6 +224,7 @@ class SubscriptionWebPanel extends StatefulWidget {
 }
 
 class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
+  bool showInlinePlans = false;
   late final controller = SubscriptionBillingController(
     companyId: widget.companyId,
     campaignId: widget.campaignId,
@@ -262,11 +266,16 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
       animation: controller,
       builder: (context, _) {
         final state = controller.value;
+        final usePublicCatalog =
+            widget.campaignId == null &&
+            (widget.fromAccessGate || widget.companyId == null) &&
+            controller.selectedPlanId == null &&
+            !showInlinePlans;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              billingText(context, 'subscriptionDetails'),
+              billingText(context, state != null && !state.hasSubscription ? 'choosePlan' : 'subscriptionDetails'),
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                 color: tokens.primaryText,
                 fontWeight: FontWeight.w800,
@@ -274,7 +283,7 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
               ),
             ),
             const SizedBox(height: 8),
-            if (state != null && !state.hasSubscription)
+            if (state != null && !state.hasSubscription && !widget.fromAccessGate)
               Text(
                 billingText(context, 'plansIntro'),
                 style: TextStyle(color: tokens.secondaryText, height: 1.5),
@@ -297,6 +306,13 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
                 ),
               ),
             if (state != null) ...[
+              if (controller.selectedPlanId != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(billingText(context, 'billingCompany').replaceAll(
+                    '{company}', state.companyLabel,
+                  )),
+                ),
               if (state.testMode)
                 Chip(
                   avatar: const Icon(Icons.science_outlined, size: 18),
@@ -315,7 +331,23 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
               if (!state.canManage) Text(billingText(context, 'ownerOnly')),
               if (state.available &&
                   state.canManage &&
-                  !state.hasSubscription) ...[
+                  !state.hasSubscription && usePublicCatalog) ...[
+                FilledButton.icon(
+                  onPressed: controller.busy ? null : () {
+                    final target = Uri(path: '/checkout', queryParameters: {'locale': controller.locale});
+                    if (!assignBrowserLocation(target.toString())) {
+                      setState(() => showInlinePlans = true);
+                    }
+                  },
+                  icon: const Icon(Icons.compare_arrows),
+                  label: Text(billingText(context, 'comparePlans')),
+                ),
+                TextButton(
+                  onPressed: controller.busy ? null : () => setState(() => showInlinePlans = true),
+                  child: Text(billingText(context, 'continueHere')),
+                ),
+              ],
+              if (state.available && state.canManage && !state.hasSubscription && !usePublicCatalog) ...[
                 const SizedBox(height: 16),
                 Wrap(
                   spacing: 12,
@@ -389,7 +421,7 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
                       onPressed:
                           controller.busy ? null : () => controller.open(),
                       icon: const Icon(Icons.credit_card),
-                      label: Text(billingText(context, 'portal')),
+                      label: Text(billingText(context, state.needsPayment ? 'resolvePayment' : 'portal')),
                     ),
                   OutlinedButton.icon(
                     onPressed:

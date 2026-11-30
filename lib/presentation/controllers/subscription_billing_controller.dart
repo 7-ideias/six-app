@@ -38,7 +38,8 @@ class SubscriptionBillingController extends ChangeNotifier
   static String _campaignLocale(String language) => switch (language) {
     'en' => 'en-US',
     'es' => 'es-ES',
-    _ => 'pt-BR',
+    'pt' => 'pt-BR',
+    _ => language,
   };
   final String? campaignId;
   String? _company;
@@ -50,7 +51,8 @@ class SubscriptionBillingController extends ChangeNotifier
     final next = switch (effectiveLocale?.languageCode) {
       'en' => 'en-US',
       'es' => 'es-ES',
-      _ => 'pt-BR',
+      'pt' || null => 'pt-BR',
+      _ => effectiveLocale!.toLanguageTag(),
     };
     if (_disposed || (_localeInitialized && next == locale)) return;
     _localeInitialized = true;

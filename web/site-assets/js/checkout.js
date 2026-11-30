@@ -5,4 +5,8 @@ for (const key of ['plan', 'interval', 'currency', 'locale']) {
   const value = input.get(key);
   if (value && value.length <= 100) selection.set(key, value);
 }
-window.location.replace(`/app/assinatura${selection.size ? `?${selection}` : ''}`);
+if (selection.has('plan')) {
+  window.location.replace(`/app/assinatura?${selection}`);
+} else {
+  import('./checkout-storefront.mjs');
+}
