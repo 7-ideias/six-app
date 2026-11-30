@@ -8,6 +8,16 @@ const billingTexts = <String, List<String>>{
     'Subscription details',
     'Detalles de la suscripción',
   ],
+  'choosePlan': [
+    'Escolha um plano para o seu comércio',
+    'Choose a plan for your business',
+    'Elige un plan para tu comercio',
+  ],
+  'billingCompany': ['Comércio: {company}', 'Business: {company}', 'Comercio: {company}'],
+  'continueHere': ['Ver planos no app', 'View plans in the app', 'Ver planes en la aplicación'],
+  'comparePlans': ['Comparar planos', 'Compare plans', 'Comparar planes'],
+  'subscribeTo': ['Assinar {plan}', 'Subscribe to {plan}', 'Suscribirse a {plan}'],
+  'resolvePayment': ['Regularizar pagamento', 'Resolve payment', 'Regularizar pago'],
   'plansIntro': [
     'Escolha o plano para o seu comércio.',
     'Choose the plan for your business.',

@@ -6,20 +6,36 @@
   <meta name="sixapp-entrypoint" content="public-checkout">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#00163A">
-  <meta http-equiv="refresh" content="0;url=/app/assinatura">
   <link rel="icon" type="image/png" href="/site-assets/images/sixoapp-mark.png">
   <link rel="stylesheet" href="/site-assets/css/public-base.css">
   <link rel="stylesheet" href="/site-assets/css/checkout.css">
   <link rel="stylesheet" href="/site-assets/css/sixoapp-public.css">
+  <link rel="stylesheet" href="/site-assets/css/home.css">
+  <link rel="stylesheet" href="/site-assets/css/home-impact.css">
+  <script src="/site-assets/js/public-config.js"></script>
   <script type="module" src="/site-assets/js/checkout.js"></script>
   <title>SixoApp · Assinatura</title>
 </head>
-<body class="checkout-page">
-  <main class="layout">
-    <img src="/site-assets/images/sixoapp-mark.png" width="64" alt="SixoApp">
-    <h1>Planos e pagamento</h1>
-    <p><a href="/app/assinatura">Continuar / Continue / Continuar</a></p>
-    <noscript><p><a href="/app/assinatura">Abrir aplicativo / Open app / Abrir aplicación</a></p></noscript>
+<body class="public-home-page subscription-storefront">
+  <header class="layout checkout-topbar">
+    <a href="/" aria-label="SixoApp"><img src="/site-assets/images/sixoapp-mark.png" width="48" height="48" alt="SixoApp"></a>
+    <div class="checkout-topbar-actions">
+      <button type="button" data-lang-option="pt" lang="pt">Português</button>
+      <button type="button" data-lang-option="en" lang="en">English</button>
+      <button type="button" data-lang-option="es" lang="es">Español</button>
+    </div>
+  </header>
+  <main class="editorial-section impact-plans" aria-labelledby="plans-title">
+    <div class="layout">
+      <div class="impact-section-heading is-light">
+        <h1 id="plans-title" data-i18n="heading">Escolha um plano para o seu comércio</h1>
+        <p data-i18n="intro">Compare os planos e continue com sua conta para confirmar a assinatura.</p>
+      </div>
+      <div class="plan-catalog-feedback" data-public-plans-status role="status" aria-live="polite"></div>
+      <div class="plan-path-grid" data-public-plans aria-busy="true"></div>
+      <div class="plan-catalog-actions"><button type="button" class="button button-quiet" data-public-plans-retry hidden></button></div>
+      <noscript><a href="/app/assinatura">Continuar / Continue / Continuar</a></noscript>
+    </div>
   </main>
 </body>
 </html>

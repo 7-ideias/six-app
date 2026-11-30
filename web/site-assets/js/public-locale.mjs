@@ -3,10 +3,8 @@ export const PUBLIC_LOCALE_STORAGE_KEY = 'sixapp.public.locale';
 export const SUPPORTED_PUBLIC_LANGUAGES = Object.freeze(['pt', 'en', 'es']);
 
 export function normalizePublicLanguage(value) {
-  const code = String(value || '').trim().toLowerCase();
-  if (code.startsWith('en')) return 'en';
-  if (code.startsWith('es')) return 'es';
-  return 'pt';
+  const code = String(value || '').trim().toLowerCase().split(/[-_]/)[0];
+  return SUPPORTED_PUBLIC_LANGUAGES.includes(code) ? code : 'pt';
 }
 
 export function documentLanguageForPublicLanguage(language) {

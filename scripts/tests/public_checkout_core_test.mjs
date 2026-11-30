@@ -290,3 +290,18 @@ test('checkout handoff preserves selected plan and currency but never accepts a 
   assert.equal(url.searchParams.has('price'), false);
   assert.equal(url.searchParams.has('redirect'), false);
 });
+
+test('checkout without a plan displays the public catalog and keeps the session handoff optional', async () => {
+  const html = readFileSync('web/public_checkout.html', 'utf8');
+  assert.doesNotMatch(html, /http-equiv="refresh"/i);
+  assert.match(html, /data-public-plans/);
+  const source = readFileSync('web/site-assets/js/checkout.js', 'utf8');
+  const {runInNewContext} = await import('node:vm');
+  let opened = false;
+  runInNewContext(source.replace("import('./checkout-storefront.mjs')", "openCatalog()"), {
+    URLSearchParams,
+    window: {location: {search: '?locale=es'}},
+    openCatalog() { opened = true; },
+  });
+  assert.equal(opened, true);
+});
