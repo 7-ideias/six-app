@@ -306,3 +306,11 @@
   text-decoration: underline;
   text-underline-offset: 0.22em;
 }
+
+.subscription-storefront [data-access-actions]:not([hidden]) {
+  margin-block: 16px 24px;
+}
+
+.subscription-storefront [data-public-plans-retry][hidden] {
+  display: none;
+}

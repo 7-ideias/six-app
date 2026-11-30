@@ -88,7 +88,7 @@ class _SixWebSplashSceneState extends State<SixWebSplashScene>
       fallback: 'Tudo conectado. Tudo sob controle.',
     );
 
-    return ColoredBox(
+    return Material(
       color: _SixoAppWebSplashColors.navy950,
       child: Semantics(
         container: true,
