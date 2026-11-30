@@ -5,11 +5,13 @@ import 'subscription_web_page.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/services/billing_http_client.dart';
+import '../../core/utils/browser_location.dart';
 import '../../l10n/billing_texts.dart';
 import '../../l10n/storage_texts.dart';
 import '../controllers/billing_access_controller.dart';
 import '../components/six_backend_loading.dart';
 import '../theme/web_theme_tokens.dart';
+import '../navigation/web_billing_routes.dart';
 
 Future<void> showBillingAccessWeb(
   BuildContext context,
@@ -56,6 +58,8 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
     admin: widget.admin,
   );
   final reason = TextEditingController();
+  bool handoffScheduled = false;
+  bool useLocalFallback = false;
   @override
   void initState() {
     super.initState();
@@ -87,6 +91,34 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
   Widget build(BuildContext context) {
     final colors = WebThemeTokens.of(context);
     final canViewPlans = context.watch<ColaboradorAutorizacoesProvider>().podeConsultarPlanoEConsumo;
+    if (!widget.admin && canViewPlans && widget.campaignId == null &&
+        !useLocalFallback && shouldOpenBlockedStorefront(Uri.base) &&
+        paymentRequiredCompany.value == widget.companyId) {
+      if (!handoffScheduled) {
+        handoffScheduled = true;
+        final target = Uri(path: '/checkout', queryParameters: {
+          'origem': 'acesso',
+          'locale': Localizations.localeOf(context).toLanguageTag(),
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          handoffScheduled = false;
+          if (paymentRequiredCompany.value != widget.companyId ||
+              !context.read<ColaboradorAutorizacoesProvider>().podeConsultarPlanoEConsumo) return;
+          if (!replaceBrowserLocation(target.toString())) {
+            setState(() => useLocalFallback = true);
+          }
+        });
+      }
+      return Material(
+        color: colors.workspaceBackground,
+        child: Center(child: SixBackendLoading(
+          title: billingText(context, 'loading'),
+          subtitle: '',
+          compact: true,
+        )),
+      );
+    }
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) => PopScope(
