@@ -72,11 +72,14 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
   }
 
   void _changed() {
+    if (controller.busy) return;
     if (!widget.admin &&
         controller.value?.allowed == true &&
         controller.error == null &&
         paymentRequiredCompany.value == widget.companyId)
       paymentRequiredCompany.value = null;
+    // Reevaluate the redirect only after the access request settles.
+    if (mounted) setState(() {});
   }
 
   @override
@@ -91,7 +94,7 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
   Widget build(BuildContext context) {
     final colors = WebThemeTokens.of(context);
     final canViewPlans = context.watch<ColaboradorAutorizacoesProvider>().podeConsultarPlanoEConsumo;
-    if (!widget.admin && canViewPlans && widget.campaignId == null &&
+    if (!widget.admin && canViewPlans && controller.paymentRequired && widget.campaignId == null &&
         !useLocalFallback && shouldOpenBlockedStorefront(Uri.base) &&
         paymentRequiredCompany.value == widget.companyId) {
       if (!handoffScheduled) {
@@ -103,7 +106,7 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           handoffScheduled = false;
-          if (paymentRequiredCompany.value != widget.companyId ||
+          if (!controller.paymentRequired || paymentRequiredCompany.value != widget.companyId ||
               !context.read<ColaboradorAutorizacoesProvider>().podeConsultarPlanoEConsumo) return;
           if (!replaceBrowserLocation(target.toString())) {
             setState(() => useLocalFallback = true);
@@ -195,7 +198,7 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
                         style: TextStyle(color: colors.danger),
                       ),
                     ),
-                  if (!widget.admin && canViewPlans) ...[
+                  if (!widget.admin && canViewPlans && controller.paymentRequired) ...[
                     const SizedBox(height: 24),
                     SubscriptionWebPanel(
                       fromAccessGate: true,

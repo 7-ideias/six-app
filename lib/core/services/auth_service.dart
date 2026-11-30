@@ -60,6 +60,8 @@ class AuthService {
       SecureAuthStorageService();
   Timer? _refreshTimer;
   Future<void>? _refreshFuture;
+  // Public HTML can sign into another account before starting a new Flutter document.
+  bool _webSessionConfirmed = false;
 
   http.Client _client() => createHttpClient();
 
@@ -301,6 +303,9 @@ class AuthService {
   Future<void> _saveAuthData(AuthResponseModel authData) async {
     final prefs = await SharedPreferences.getInstance();
 
+    final previousCompany = prefs.getString(_empresaIdKey);
+    final previousSubject = _extrairSubjectDoJwt(prefs.getString(_accessTokenKey));
+    final currentSubject = _extrairSubjectDoJwt(authData.accessToken);
     await prefs.setString(_accessTokenKey, authData.accessToken);
     await prefs.setString(_userDataKey, jsonEncode(authData.usuario.toJson()));
 
@@ -317,7 +322,16 @@ class AuthService {
       );
     }
 
-    if (authData.idUnicoDaEmpresa.isNotEmpty) {
+    if (kIsWeb) {
+      final companies = authData.idUnicoDaEmpresa;
+      if (companies.isEmpty) {
+        await prefs.remove(_empresaIdKey);
+      } else if (currentSubject == null || currentSubject != previousSubject ||
+          !companies.contains(previousCompany)) {
+        await prefs.setString(_empresaIdKey, companies.first);
+      }
+      _webSessionConfirmed = true;
+    } else if (authData.idUnicoDaEmpresa.isNotEmpty) {
       await prefs.setString(_empresaIdKey, authData.idUnicoDaEmpresa.first);
     }
 
@@ -328,6 +342,7 @@ class AuthService {
   }
 
   Future<String?> getAccessToken() async {
+    if (kIsWeb && !_webSessionConfirmed) await restoreWebSession();
     final prefs = await SharedPreferences.getInstance();
     final String? accessToken = prefs.getString(_accessTokenKey);
     if (accessToken == null || accessToken.trim().isEmpty) {
@@ -372,7 +387,7 @@ class AuthService {
   }
 
   Future<AuthAccessTokenStatus> getCurrentWebAccessTokenStatus() async {
-    if (!kIsWeb) {
+    if (!kIsWeb || !_webSessionConfirmed) {
       return AuthAccessTokenStatus.absent;
     }
 
@@ -451,6 +466,7 @@ class AuthService {
   }
 
   Future<void> _clearLocalAuthData() async {
+    _webSessionConfirmed = false;
     _refreshTimer?.cancel();
     _refreshTimer = null;
     final prefs = await SharedPreferences.getInstance();
