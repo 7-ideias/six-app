@@ -1,3 +1,4 @@
+import { rememberCheckoutSelection } from './checkout-selection.mjs';
 import { languageTagForCheckout, loadPublicCheckoutPlans } from './checkout-core.mjs';
 
 import { normalizePublicLanguage } from './public-locale.mjs';
@@ -104,7 +105,9 @@ function renderPlan(plan, index, language) {
     `button ${plan.featured ? 'button-light' : 'button-quiet'}`,
     plan.cta,
   );
+  let selectedPrice;
   function choosePrice(option) {
+    selectedPrice = option;
     price.querySelector('strong').textContent = option.price;
     price.querySelector('span').textContent = option.cadence;
     const query = new URLSearchParams({
@@ -118,6 +121,9 @@ function renderPlan(plan, index, language) {
       ? `/register?${new URLSearchParams({redirect: destination})}`
       : `/checkout?${query}`;
   }
+  action.addEventListener('click', (event) => {
+    rememberCheckoutSelection(event, action.href, selectedPrice.rawAmount);
+  });
   choosePrice(plan);
   if (plan.priceOptions.length > 1) {
     const choices = document.createElement('div');

@@ -3,3 +3,6 @@ import 'browser_location_stub.dart'
 
 bool assignBrowserLocation(String url) => assignBrowserLocationImpl(url);
 bool replaceBrowserLocation(String url) => replaceBrowserLocationImpl(url);
+
+String? publicCheckoutSelection({bool consume = false}) =>
+    publicCheckoutSelectionImpl(consume: consume);

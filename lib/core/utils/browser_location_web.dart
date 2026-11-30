@@ -22,3 +22,15 @@ bool replaceBrowserLocationImpl(String url) {
   html.window.location.replace(url);
   return true;
 }
+
+String? publicCheckoutSelectionImpl({required bool consume}) {
+  const key = 'sixapp.checkout.selection';
+  try {
+    final storage = html.window.sessionStorage;
+    final selection = storage[key];
+    if (consume) storage.remove(key);
+    return selection;
+  } catch (_) {
+    return null;
+  }
+}
