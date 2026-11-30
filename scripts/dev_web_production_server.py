@@ -11,7 +11,7 @@ import sys
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 
 DEFAULT_HOST = "127.0.0.1"
@@ -146,6 +146,10 @@ class DevWebProductionHandler(BaseHTTPRequestHandler):
         if static_path is not None:
             self._log_route(method, safe_path, "static")
             self._send_file(static_path, send_body, sensitive=static_path.name in SENSITIVE_PUBLIC_FILES)
+            return
+
+        if safe_path == "/app/assinatura" and parse_qs(urlsplit(self.path).query).get("retorno") == ["cancelado"]:
+            self._send_redirect("/checkout?retorno=cancelado", send_body)
             return
 
         if safe_path == "/home":

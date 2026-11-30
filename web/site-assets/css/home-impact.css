@@ -1232,6 +1232,45 @@ html.has-js .public-home-page .impact-feature-slide:not(.is-active) {
   color: #ffffff;
 }
 
+
+.public-home-page .impact-plans .public-plan-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.public-home-page .impact-plans .public-plan-periods .button {
+  gap: 7px;
+  min-height: 44px;
+}
+
+.public-home-page .impact-plans .public-plan-periods .button[aria-pressed="true"] {
+  color: var(--impact-ink);
+  background: var(--impact-cyan);
+  border-color: var(--impact-cyan);
+  outline: none;
+}
+
+.public-home-page .impact-plans .public-plan-periods .button::before {
+  content: "";
+  box-sizing: border-box;
+  width: 0.46em;
+  height: 0.8em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.1em) rotate(45deg);
+  visibility: hidden;
+}
+
+.public-home-page .impact-plans .public-plan-periods .button[aria-pressed="true"]::before {
+  visibility: visible;
+}
+
+.public-home-page .impact-plans .public-plan-periods .button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
 .public-home-page .impact-faq {
   padding: clamp(90px, 9vw, 140px) 0;
   background: var(--impact-paper-warm);

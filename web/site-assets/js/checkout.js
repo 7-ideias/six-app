@@ -5,7 +5,7 @@ for (const key of ['plan', 'interval', 'currency', 'locale']) {
   const value = input.get(key);
   if (value && value.length <= 100) selection.set(key, value);
 }
-if (selection.has('plan')) {
+if (input.get('retorno') !== 'cancelado' && selection.has('plan')) {
   window.location.replace(`/app/assinatura?${selection}`);
 } else {
   import('./checkout-storefront.mjs');
