@@ -124,6 +124,19 @@ void main() {
           ),
         );
         final title = find.text('Restore business access');
+        final splashText = find.descendant(
+          of: find.byType(SixWebSplashScene),
+          matching: find.byType(RichText),
+        );
+        final labels = tester.widgetList<RichText>(splashText).toList();
+        expect(labels.length, greaterThanOrEqualTo(3));
+        for (final label in labels) {
+          expect(
+            label.text.style?.decoration,
+            anyOf(isNull, TextDecoration.none),
+            reason: label.text.toPlainText(),
+          );
+        }
         expect(find.byType(SixWebSplashScene), findsOneWidget);
         expect(title, findsNothing);
         expect(find.text('Check access'), findsNothing);
