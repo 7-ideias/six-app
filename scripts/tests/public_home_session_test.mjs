@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { installPublicHomeSessionGuard } from '../../web/site-assets/js/home-session.mjs';
 
 function browser() {
@@ -72,4 +73,21 @@ test('after logout, cached public home remains accessible with an invalid sessio
   windowLike.events.get('pageshow')({persisted: true});
   await check();
   assert.deepEqual(windowLike.destinations, []);
+});
+
+test('both checkout exits keep a signed-in visitor on the public home', () => {
+  const html = readFileSync(new URL('../../web/public_checkout.html', import.meta.url), 'utf8');
+  const links = [...html.matchAll(/<a href="([^"]+)"[^>]*>(?:<img[^>]+alt="SixoApp">|Voltar ao início)<\/a>/g)];
+  assert.equal(links.length, 2);
+  for (const [, href] of links) {
+    const url = new URL(href, 'https://sixoapp.com');
+    assert.equal(url.pathname, '/');
+    const windowLike = browser();
+    windowLike.location.search = url.search;
+    let checks = 0;
+    installPublicHomeSessionGuard({windowLike, restoreSession: async () => { checks++; return true; }});
+    assert.equal(checks, 0);
+    assert.equal(windowLike.events.has('pageshow'), false);
+    assert.deepEqual(windowLike.destinations, []);
+  }
 });

@@ -11,6 +11,8 @@ export function installPublicHomeSessionGuard({
   restoreSession = restorePublicLoginSession,
 } = {}) {
   if (!windowLike || shouldBlockPublicLoginOnMobile(windowLike)) return null;
+  // A deliberate return from checkout must also survive refresh and Back.
+  if (new URLSearchParams(windowLike.location.search).get('origem') === 'checkout') return null;
   let pending = null;
   const checkSession = () => {
     if (pending) return pending;
