@@ -291,3 +291,18 @@
 .subscription-storefront .public-plan-card > a:last-child {
   margin-top: auto;
 }
+
+.checkout-home-links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.checkout-home-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}

@@ -6,6 +6,7 @@ import {
 
 const dictionary = {
   pt: {
+    homeLink: 'Voltar ao início',
     canceledHeading: 'Você saiu do checkout',
     canceledIntro: 'Para retomar a assinatura, escolha um plano abaixo.',
     accessIntro: 'Escolha um plano para retomar o acesso. Se você já tem uma assinatura, consulte o pagamento na sua conta.',
@@ -15,6 +16,7 @@ const dictionary = {
     intro: 'Compare os planos e continue com sua conta para confirmar a assinatura.',
   },
   en: {
+    homeLink: 'Back to home',
     canceledHeading: 'You left checkout',
     canceledIntro: 'Choose a plan below to resume your subscription checkout.',
     accessIntro: 'Choose a plan to restore access. If you already have a subscription, check your payment in your account.',
@@ -24,6 +26,7 @@ const dictionary = {
     intro: 'Compare plans and continue with your account to confirm your subscription.',
   },
   es: {
+    homeLink: 'Volver al inicio',
     canceledHeading: 'Saliste del pago',
     canceledIntro: 'Para retomar la suscripción, elige un plan a continuación.',
     accessIntro: 'Elige un plan para recuperar el acceso. Si ya tienes una suscripción, consulta el pago en tu cuenta.',
