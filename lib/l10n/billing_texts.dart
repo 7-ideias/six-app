@@ -8,6 +8,12 @@ const billingTexts = <String, List<String>>{
     'Subscription details',
     'Detalles de la suscripción',
   ],
+  'openingCheckout': ['Abrindo checkout…', 'Opening checkout…', 'Abriendo el pago…'],
+  'reviewNewPrice': [
+    'O preço mudou. Confira o novo valor antes de continuar.',
+    'The price has changed. Review the new amount before continuing.',
+    'El precio cambió. Revisa el nuevo importe antes de continuar.',
+  ],
   'choosePlan': [
     'Escolha um plano para o seu comércio',
     'Choose a plan for your business',

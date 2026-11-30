@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/utils/browser_location.dart';
+import '../../core/services/billing_http_client.dart';
+import '../../data/models/public_checkout_selection.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../data/models/subscription_billing.dart';
 import '../components/six_backend_loading.dart';
@@ -74,7 +76,8 @@ class SubscriptionWebPage extends StatelessWidget {
                           companyId: companyId,
                           campaignId: campaignId,
                         ),
-                        if (companyId == null && campaignId == null) ...[
+                        if (companyId == null && campaignId == null &&
+                            selection?.queryParameters['plan'] == null) ...[
                           const SizedBox(height: 16),
                           const StorageUsageWebPage(scrollWithParent: true),
                         ],
@@ -225,6 +228,44 @@ class SubscriptionWebPanel extends StatefulWidget {
 
 class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
   bool showInlinePlans = false;
+  bool forwarding = false;
+  String? selectionNotice;
+  Uri get destination => widget.selection ?? Uri.base;
+  late PublicCheckoutSelection? pending = widget.campaignId == null &&
+          (widget.fromAccessGate || widget.companyId == null)
+      ? PublicCheckoutSelection.match(publicCheckoutSelection(), destination)
+      : null;
+
+  Future<void> resumeCheckout() async {
+    if (!mounted || forwarding || pending == null || controller.busy) return;
+    final summary = controller.value;
+    if (summary == null) return;
+    final blockedCompany = paymentRequiredCompany.value;
+    if (widget.fromAccessGate ? blockedCompany != summary.companyId : blockedCompany != null) return;
+    final intent = PublicCheckoutSelection.match(publicCheckoutSelection(), destination);
+    if (intent != null) publicCheckoutSelection(consume: true);
+    setState(() => pending = null);
+    if (intent == null || !summary.canManage || !summary.available) return;
+    BillingOffer? offer;
+    if (summary.hasSubscription) {
+      if (!summary.needsPayment) return;
+    } else {
+      offer = intent.findOffer(summary.offers);
+      if (offer == null || offer.amountMinor != intent.amountMinor) {
+        setState(() => selectionNotice = offer == null ? 'selectedPlanUnavailable' : 'reviewNewPrice');
+        return;
+      }
+    }
+    setState(() => forwarding = true);
+    await controller.open(offer: offer);
+    if (!mounted) return;
+    if (controller.error == 'priceChanged') {
+      await controller.load();
+      if (!mounted) return;
+      selectionNotice = 'reviewNewPrice';
+    }
+    setState(() => forwarding = false);
+  }
   late final controller = SubscriptionBillingController(
     companyId: widget.companyId,
     campaignId: widget.campaignId,
@@ -266,6 +307,16 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
       animation: controller,
       builder: (context, _) {
         final state = controller.value;
+        if (forwarding || (pending != null && (controller.error == null || controller.error == 'selectedPlanUnavailable'))) {
+          if (!forwarding && !controller.busy && state != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => resumeCheckout());
+          }
+          return SixBackendLoading(
+            title: billingText(context, 'openingCheckout'),
+            subtitle: '',
+            compact: true,
+          );
+        }
         final usePublicCatalog =
             widget.campaignId == null &&
             (widget.fromAccessGate || widget.companyId == null) &&
@@ -297,6 +348,16 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
                 backgroundColor: tokens.cardBackground,
                 borderColor: tokens.cardBorder,
               ),
+            if (selectionNotice == 'selectedPlanUnavailable')
+              TextButton(
+                onPressed: () => assignBrowserLocation(Uri(
+                  path: '/checkout',
+                  queryParameters: {'locale': controller.locale},
+                ).toString()),
+                child: Text(billingText(context, 'comparePlans')),
+              ),
+            if (selectionNotice != null && selectionNotice != controller.error)
+              Text(billingText(context, selectionNotice!)),
             if (controller.error != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
