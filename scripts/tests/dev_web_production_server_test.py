@@ -90,6 +90,14 @@ class DevWebProductionServerTest(unittest.TestCase):
             "flutter-app",
         )
 
+    def test_cancelled_subscription_returns_to_public_catalog(self) -> None:
+        status, headers, _ = self.request("/app/assinatura?retorno=cancelado")
+        self.assertEqual(307, status)
+        self.assertEqual("/checkout?retorno=cancelado", headers["Location"])
+        self.assert_route(headers["Location"], "public-checkout")
+        self.assert_route("/app/assinatura?retorno=sucesso", "flutter-app")
+        self.assert_route("/app/assinatura?plan=starter", "flutter-app")
+
     def test_home_redirects_to_root(self) -> None:
         status, headers, body = self.request("/home")
 

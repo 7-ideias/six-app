@@ -5,6 +5,12 @@
   "outputDirectory": "build/web",
   "redirects": [
     {
+      "source": "/app/assinatura",
+      "has": [{ "type": "query", "key": "retorno", "value": "cancelado" }],
+      "destination": "/checkout?retorno=cancelado",
+      "permanent": false
+    },
+    {
       "source": "/home",
       "destination": "/",
       "permanent": false
