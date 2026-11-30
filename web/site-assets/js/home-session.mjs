@@ -10,9 +10,29 @@ export function installPublicHomeSessionGuard({
   windowLike = globalThis.window,
   restoreSession = restorePublicLoginSession,
 } = {}) {
-  if (!windowLike || shouldBlockPublicLoginOnMobile(windowLike)) return null;
-  // A deliberate return from checkout must also survive refresh and Back.
-  if (new URLSearchParams(windowLike.location.search).get('origem') === 'checkout') return null;
+  if (!windowLike) return null;
+  const { location, document, history } = windowLike;
+  const query = new URLSearchParams(location.search);
+  const legacyReturn = query.get('origem') === 'checkout';
+  const referrer = document?.referrer ? new URL(document.referrer) : null;
+  const fromCheckout = referrer?.origin === location.origin &&
+    (referrer?.pathname === '/checkout' || referrer?.pathname === '/checkout.html');
+  let requestedHome = false;
+  try {
+    const expires = Number(windowLike.sessionStorage.getItem('sixapp.returnToPublicHome'));
+    windowLike.sessionStorage.removeItem('sixapp.returnToPublicHome');
+    requestedHome = expires > Date.now();
+  } catch {
+    // Same-origin referrer also supports tabs with storage disabled.
+  }
+  if (legacyReturn || fromCheckout || requestedHome || history?.state?.sixPublicHome) {
+    if (legacyReturn) query.delete('origem');
+    const search = query.toString();
+    history.replaceState({ ...history.state, sixPublicHome: true }, '',
+      location.pathname + (search ? '?' + search : '') + (location.hash || ''));
+    return null;
+  }
+  if (shouldBlockPublicLoginOnMobile(windowLike)) return null;
   let pending = null;
   const checkSession = () => {
     if (pending) return pending;

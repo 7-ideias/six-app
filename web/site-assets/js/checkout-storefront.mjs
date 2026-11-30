@@ -37,6 +37,16 @@ const dictionary = {
   },
 };
 
+document.querySelector('.checkout-home-links').addEventListener('click', (event) => {
+  if (!event.target.closest('a') || event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  try {
+    window.sessionStorage.setItem('sixapp.returnToPublicHome', String(Date.now() + 60000));
+  } catch {
+    // The links remain usable through normal browser navigation.
+  }
+});
+
 const query = new URLSearchParams(window.location.search);
 if (query.get('retorno') === 'cancelado') {
   document.querySelector('[data-i18n="heading"]').dataset.i18n = 'canceledHeading';
