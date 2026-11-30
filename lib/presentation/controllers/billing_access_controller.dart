@@ -15,6 +15,11 @@ class BillingAccessController extends ChangeNotifier {
   BillingAccess? value;
   String? error;
   bool busy = false;
+  bool get paymentRequired {
+    final access = value;
+    return !busy && error == null && access != null && access.companyId == company &&
+        !access.allowed && access.status == 'PAYMENT_REQUIRED';
+  }
   bool _disposed = false;
   Future<void> load() => _run(() async {
     value = await _api.load(company, admin: admin);
