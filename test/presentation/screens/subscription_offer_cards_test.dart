@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/subscription_billing.dart';
+import 'package:sixpos/data/models/billing_access.dart';
+import 'package:sixpos/data/services/billing_access_api.dart';
+import 'package:sixpos/presentation/components/six_web_splash_scene.dart';
 import 'package:sixpos/presentation/screens/billing_access_web_page.dart';
 import 'package:sixpos/presentation/screens/subscription_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/configuracoes_mobile_screen.dart';
@@ -28,6 +33,17 @@ class AccountPermissions extends ColaboradorAutorizacoesProvider {
   String get tipoPerfilUsuario => profile;
   @override
   bool get ehSuperUsuario => superUser;
+}
+
+class _PendingAccessApi extends Fake implements BillingAccessApi {
+  var request = Completer<BillingAccess>();
+
+  @override
+  Future<BillingAccess> load(String company, {bool admin = false}) =>
+      request.future;
+
+  @override
+  void close() {}
 }
 
 void main() {
@@ -93,29 +109,57 @@ void main() {
     }
   });
   for (final theme in [ThemeData.light(), ThemeData.dark()]) {
-    testWidgets('billing gate inherits the ${theme.brightness} workspace', (
-      tester,
-    ) async {
-      final themed = WebThemeTokens.applyTo(theme);
-      await tester.pumpWidget(
-        ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => AccountPermissions('COLABORADOR'),
-          child: MaterialApp(
-            theme: themed,
-            home: const BillingAccessWebPage(companyId: 'test'),
+    testWidgets(
+      'billing gate waits for confirmed access in ${theme.brightness}',
+      (tester) async {
+        final themed = WebThemeTokens.applyTo(theme);
+        final api = _PendingAccessApi();
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
+            create: (_) => AccountPermissions('COLABORADOR'),
+            child: MaterialApp(
+              theme: themed,
+              home: BillingAccessWebPage(companyId: 'test', accessApi: api),
+            ),
           ),
-        ),
-      );
-      final title = find.text('Restore business access');
-      final context = tester.element(title);
-      expect(Theme.of(context).brightness, theme.brightness);
-      final tokens = WebThemeTokens.resolve(theme);
-      expect(
-        context.findAncestorWidgetOfExactType<Material>()!.color,
-        tokens.workspaceBackground,
-      );
-      expect(tester.widget<Text>(title).style?.color, tokens.primaryText);
-    });
+        );
+        final title = find.text('Restore business access');
+        expect(find.byType(SixWebSplashScene), findsOneWidget);
+        expect(title, findsNothing);
+        expect(find.text('Check access'), findsNothing);
+
+        api.request.completeError(const BillingAccessException('error'));
+        await tester.pump();
+        await tester.pump();
+        expect(title, findsNothing);
+        expect(find.text('Check access'), findsOneWidget);
+
+        api.request = Completer<BillingAccess>();
+        await tester.tap(find.text('Check access'));
+        await tester.pump();
+        expect(find.byType(SixWebSplashScene), findsOneWidget);
+        api.request.complete(
+          const BillingAccess(
+            companyId: 'test',
+            status: 'PAYMENT_REQUIRED',
+            allowed: false,
+            manualRelease: false,
+            version: 1,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(SubscriptionWebPanel), findsNothing);
+        final context = tester.element(title);
+        expect(Theme.of(context).brightness, theme.brightness);
+        final tokens = WebThemeTokens.resolve(theme);
+        expect(
+          context.findAncestorWidgetOfExactType<Material>()!.color,
+          tokens.workspaceBackground,
+        );
+        expect(tester.widget<Text>(title).style?.color, tokens.primaryText);
+      },
+    );
     testWidgets(
       'Account dialog shows usage and returns to opener in ${theme.brightness}',
       (tester) async {

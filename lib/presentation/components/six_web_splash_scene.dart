@@ -9,11 +9,13 @@ class SixWebSplashScene extends StatefulWidget {
     this.title,
     this.subtitle,
     this.semanticLabel,
+    this.animateEntry = true,
   });
 
   final String? title;
   final String? subtitle;
   final String? semanticLabel;
+  final bool animateEntry;
 
   @override
   State<SixWebSplashScene> createState() => _SixWebSplashSceneState();
@@ -31,7 +33,9 @@ class _SixWebSplashSceneState extends State<SixWebSplashScene>
     _entryController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 680),
-    )..forward();
+      value: widget.animateEntry ? 0 : 1,
+    );
+    if (widget.animateEntry) _entryController.forward();
     _loopController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2200),

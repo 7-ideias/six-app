@@ -9,6 +9,7 @@ import '../../data/models/public_checkout_selection.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../data/models/subscription_billing.dart';
 import '../components/six_backend_loading.dart';
+import '../components/web_dashboard_widgets.dart' show SixWebEntry;
 import '../theme/web_theme_tokens.dart';
 import 'storage_usage_web_page.dart';
 
@@ -307,14 +308,42 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
       animation: controller,
       builder: (context, _) {
         final state = controller.value;
-        if (forwarding || (pending != null && (controller.error == null || controller.error == 'selectedPlanUnavailable'))) {
-          if (!forwarding && !controller.busy && state != null) {
-            WidgetsBinding.instance.addPostFrameCallback((_) => resumeCheckout());
+        final openingCheckout =
+            forwarding ||
+            (pending != null &&
+                (controller.error == null ||
+                    controller.error == 'selectedPlanUnavailable'));
+        final reducedMotion =
+            MediaQuery.disableAnimationsOf(context) ||
+            MediaQuery.accessibleNavigationOf(context);
+        if (openingCheckout || (state == null && controller.error == null)) {
+          if (openingCheckout &&
+              !forwarding &&
+              !controller.busy &&
+              state != null) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => resumeCheckout(),
+            );
           }
-          return SixBackendLoading(
-            title: billingText(context, 'openingCheckout'),
-            subtitle: '',
-            compact: true,
+          final paymentReturn = const {
+            'stripe',
+            'sucesso',
+          }.contains(destination.queryParameters['retorno']);
+          final status = openingCheckout
+              ? 'openingCheckout'
+              : paymentReturn
+              ? 'paymentConfirming'
+              : 'loading';
+          return Semantics(
+            liveRegion: true,
+            child: TickerMode(
+              enabled: !reducedMotion,
+              child: SixBackendLoading(
+                title: billingText(context, status),
+                subtitle: '',
+                compact: true,
+              ),
+            ),
           );
         }
         final usePublicCatalog =
@@ -322,7 +351,7 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
             (widget.fromAccessGate || widget.companyId == null) &&
             controller.selectedPlanId == null &&
             !showInlinePlans;
-        return Column(
+        final details = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -500,6 +529,11 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
                 child: Text(billingText(context, 'refresh')),
               ),
           ],
+        );
+        if (reducedMotion) return details;
+        return SixWebEntry(
+          duration: const Duration(milliseconds: 200),
+          child: details,
         );
       },
     );

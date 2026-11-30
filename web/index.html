@@ -157,6 +157,7 @@
       .boot-splash-footer { bottom: 18px; }
     }
     @media (prefers-reduced-motion: reduce) {
+      #boot-splash { transition: none; }
       .boot-splash-content, .boot-splash-symbol-wrap::before, .boot-splash-progress::after { animation: none; }
       .boot-splash-progress::after { left: 35%; }
     }
@@ -223,6 +224,7 @@
       window.addEventListener('load', cleanupLegacyFlutterWorker);
     })();
   </script>
+  <link rel="stylesheet" href="/site-assets/css/auth-billing-motion.css">
 </head>
 <body>
   <div id="boot-splash" role="status" aria-live="polite" aria-label="SixoApp. Preparando seu espaço...">

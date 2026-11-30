@@ -181,6 +181,11 @@ const billingTexts = <String, List<String>>{
     'Restore business access',
     'Regulariza el acceso al comercio',
   ],
+  'contactAdminForAccess': [
+    'Peça ao administrador do comércio para regularizar a assinatura.',
+    'Ask the business administrator to resolve the subscription payment.',
+    'Pide al administrador del comercio que regularice la suscripción.',
+  ],
   'message': [
     'O acesso está bloqueado por falta de pagamento ou término do teste. Seus dados foram preservados. O administrador pode escolher um plano ou regularizar o pagamento abaixo.',
     'Access is blocked due to missing payment or an expired trial. Your data has been preserved. The administrator can choose a plan or resolve payment below.',

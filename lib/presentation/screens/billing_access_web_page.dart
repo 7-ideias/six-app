@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 
 import '../../core/services/billing_http_client.dart';
 import '../../core/utils/browser_location.dart';
+import '../../data/services/billing_access_api.dart';
 import '../../l10n/billing_texts.dart';
 import '../../l10n/storage_texts.dart';
 import '../controllers/billing_access_controller.dart';
 import '../components/six_backend_loading.dart';
+import '../components/six_web_splash_scene.dart';
 import '../theme/web_theme_tokens.dart';
 import '../navigation/web_billing_routes.dart';
 
@@ -42,7 +44,9 @@ class BillingAccessWebPage extends StatefulWidget {
     this.admin = false,
     this.onExit,
     this.campaignId,
+    this.accessApi,
   });
+  final BillingAccessApi? accessApi;
   final String companyId;
   final String? campaignId;
   final String companyName;
@@ -56,29 +60,48 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
   late final controller = BillingAccessController(
     widget.companyId,
     admin: widget.admin,
+    api: widget.accessApi,
   );
   final reason = TextEditingController();
   bool handoffScheduled = false;
   bool useLocalFallback = false;
+  bool checkingProfile = false;
   @override
   void initState() {
     super.initState();
-    final permissions = context.read<ColaboradorAutorizacoesProvider>();
-    if (!widget.admin && permissions.tipoPerfilUsuario == 'DESCONHECIDO' && !permissions.loading) {
-      permissions.carregarAutorizacoesDoUsuarioLogado();
-    }
     controller.addListener(_changed);
-    controller.load();
+    _verifyAccess();
+  }
+
+  Future<void> _verifyAccess() async {
+    final permissions = context.read<ColaboradorAutorizacoesProvider>();
+    final loadProfile =
+        !widget.admin &&
+        !permissions.podeConsultarPlanoEConsumo &&
+        permissions.tipoPerfilUsuario == 'DESCONHECIDO' &&
+        !permissions.loading;
+    checkingProfile = loadProfile;
+    final access = controller.load();
+    if (loadProfile) {
+      try {
+        await permissions.carregarAutorizacoesDoUsuarioLogado();
+      } catch (_) {
+        // An unresolved profile can retry verification or sign out.
+      } finally {
+        if (mounted) setState(() => checkingProfile = false);
+      }
+    }
+    await access;
   }
 
   void _changed() {
-    if (controller.busy) return;
     if (!widget.admin &&
+        !controller.busy &&
         controller.value?.allowed == true &&
         controller.error == null &&
-        paymentRequiredCompany.value == widget.companyId)
+        paymentRequiredCompany.value == widget.companyId) {
       paymentRequiredCompany.value = null;
-    // Reevaluate the redirect only after the access request settles.
+    }
     if (mounted) setState(() {});
   }
 
@@ -93,165 +116,194 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
   @override
   Widget build(BuildContext context) {
     final colors = WebThemeTokens.of(context);
-    final canViewPlans = context.watch<ColaboradorAutorizacoesProvider>().podeConsultarPlanoEConsumo;
-    if (!widget.admin && canViewPlans && controller.paymentRequired && widget.campaignId == null &&
-        !useLocalFallback && shouldOpenBlockedStorefront(Uri.base) &&
-        paymentRequiredCompany.value == widget.companyId) {
-      if (!handoffScheduled) {
-        handoffScheduled = true;
-        final target = Uri(path: '/checkout', queryParameters: {
+    final permissions = context.watch<ColaboradorAutorizacoesProvider>();
+    final canViewPlans = permissions.podeConsultarPlanoEConsumo;
+    final unknownProfile =
+        !canViewPlans && permissions.tipoPerfilUsuario == 'DESCONHECIDO';
+    final verifying =
+        controller.busy ||
+        (controller.error == null &&
+            (controller.value?.allowed == true ||
+                (unknownProfile && (checkingProfile || permissions.loading))));
+    final openStorefront =
+        !widget.admin &&
+        canViewPlans &&
+        controller.paymentRequired &&
+        widget.campaignId == null &&
+        !useLocalFallback &&
+        shouldOpenBlockedStorefront(Uri.base) &&
+        paymentRequiredCompany.value == widget.companyId;
+    if (openStorefront && !handoffScheduled) {
+      handoffScheduled = true;
+      final target = Uri(
+        path: '/checkout',
+        queryParameters: {
           'origem': 'acesso',
           'locale': Localizations.localeOf(context).toLanguageTag(),
-        });
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          handoffScheduled = false;
-          if (!controller.paymentRequired || paymentRequiredCompany.value != widget.companyId ||
-              !context.read<ColaboradorAutorizacoesProvider>().podeConsultarPlanoEConsumo) return;
-          if (!replaceBrowserLocation(target.toString())) {
-            setState(() => useLocalFallback = true);
-          }
-        });
-      }
-      return Material(
-        color: colors.workspaceBackground,
-        child: Center(child: SixBackendLoading(
-          title: billingText(context, 'loading'),
-          subtitle: '',
-          compact: true,
-        )),
+        },
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        handoffScheduled = false;
+        if (!controller.paymentRequired ||
+            paymentRequiredCompany.value != widget.companyId ||
+            !context
+                .read<ColaboradorAutorizacoesProvider>()
+                .podeConsultarPlanoEConsumo) {
+          return;
+        }
+        if (!replaceBrowserLocation(target.toString())) {
+          setState(() => useLocalFallback = true);
+        }
+      });
+    }
+    if (openStorefront || (!widget.admin && verifying)) {
+      return PopScope(
+        canPop: false,
+        child: SixWebSplashScene(
+          animateEntry: false,
+          subtitle: billingText(context, 'loading'),
+        ),
       );
     }
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) => PopScope(
-        canPop: widget.admin && !controller.busy,
-        child: Material(
-          color: colors.workspaceBackground,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: widget.admin ? 680 : 1152),
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.all(28),
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.lock_outline, color: colors.info),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          billingText(
-                            context,
-                            widget.admin ? 'title' : 'blocked',
-                          ),
-                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            color: colors.primaryText,
-                          ),
-                        ),
-                      ),
-                      if (widget.admin)
-                        IconButton(
-                          tooltip: billingText(context, 'close'),
-                          onPressed: controller.busy
-                              ? null
-                              : () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.close),
-                        ),
-                    ],
-                  ),
-                  if (widget.companyName.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(widget.companyName),
-                    ),
-                  const SizedBox(height: 24),
-                  if (widget.admin || !canViewPlans)
-                    Text(billingText(context, widget.admin ? 'adminMessage' : 'message')),
-                  const SizedBox(height: 20),
-                  if (controller.busy)
-                    SixBackendLoading(
-                      title: billingText(context, 'loading'),
-                      subtitle: '',
-                      compact: true,
-                    ),
-                  if (widget.admin && canViewPlans && controller.value != null) ...[
-                    Text(
-                      billingText(context, controller.value!.status),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: controller.value!.allowed
-                            ? colors.success
-                            : colors.danger,
-                      ),
-                    ),
-                    if (controller.value!.validUntil != null)
-                      Text(
-                        '${billingText(context, 'until')}: ${storageTimestamp(context, controller.value!.validUntil!)}',
-                      ),
-                  ],
-                  if (controller.error != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        billingText(context, controller.error!),
-                        style: TextStyle(color: colors.danger),
-                      ),
-                    ),
-                  if (!widget.admin && canViewPlans && controller.paymentRequired) ...[
-                    const SizedBox(height: 24),
-                    SubscriptionWebPanel(
-                      fromAccessGate: true,
-                      companyId: widget.companyId,
-                      campaignId: widget.campaignId,
-                    ),
-                  ],
-                  if (widget.admin) ...[
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: reason,
-                      enabled: !controller.busy,
-                      maxLength: 500,
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        labelText: billingText(context, 'reason'),
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: controller.busy || controller.value == null
-                          ? null
-                          : () => controller.release(reason.text),
+    final showBlockedNotice =
+        !widget.admin &&
+        controller.paymentRequired &&
+        !canViewPlans &&
+        !unknownProfile;
+    return PopScope(
+      canPop: widget.admin && !controller.busy,
+      child: Material(
+        color: colors.workspaceBackground,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: widget.admin ? 680 : 1152),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(28),
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.lock_outline, color: colors.info),
+                    const SizedBox(width: 12),
+                    Expanded(
                       child: Text(
                         billingText(
                           context,
-                          controller.value?.manualRelease == true
-                              ? 'revoke'
-                              : 'release',
+                          showBlockedNotice ? 'blocked' : 'title',
                         ),
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(color: colors.primaryText),
                       ),
                     ),
-                  ],
-                  const SizedBox(height: 20),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: controller.busy ? null : controller.load,
-                        icon: const Icon(Icons.refresh),
-                        label: Text(billingText(context, 'refresh')),
+                    if (widget.admin)
+                      IconButton(
+                        tooltip: billingText(context, 'close'),
+                        onPressed: controller.busy
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close),
                       ),
-                      if (!widget.admin)
-                        TextButton(
-                          onPressed: widget.onExit,
-                          child: Text(billingText(context, 'exit')),
-                        ),
-                    ],
+                  ],
+                ),
+                if (widget.companyName.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(widget.companyName),
+                  ),
+                const SizedBox(height: 24),
+                if (widget.admin) Text(billingText(context, 'adminMessage')),
+                if (showBlockedNotice)
+                  Text(billingText(context, 'contactAdminForAccess')),
+                if (!widget.admin && unknownProfile && controller.error == null)
+                  Text(billingText(context, 'error')),
+                const SizedBox(height: 20),
+                if (controller.busy)
+                  SixBackendLoading(
+                    title: billingText(context, 'loading'),
+                    subtitle: '',
+                    compact: true,
+                  ),
+                if (widget.admin &&
+                    canViewPlans &&
+                    controller.value != null) ...[
+                  Text(
+                    billingText(context, controller.value!.status),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: controller.value!.allowed
+                          ? colors.success
+                          : colors.danger,
+                    ),
+                  ),
+                  if (controller.value!.validUntil != null)
+                    Text(
+                      '${billingText(context, 'until')}: ${storageTimestamp(context, controller.value!.validUntil!)}',
+                    ),
+                ],
+                if (controller.error != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      billingText(context, controller.error!),
+                      style: TextStyle(color: colors.danger),
+                    ),
+                  ),
+                if (!widget.admin &&
+                    canViewPlans &&
+                    controller.paymentRequired) ...[
+                  const SizedBox(height: 24),
+                  SubscriptionWebPanel(
+                    fromAccessGate: true,
+                    companyId: widget.companyId,
+                    campaignId: widget.campaignId,
                   ),
                 ],
-              ),
+                if (widget.admin) ...[
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: reason,
+                    enabled: !controller.busy,
+                    maxLength: 500,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      labelText: billingText(context, 'reason'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: controller.busy || controller.value == null
+                        ? null
+                        : () => controller.release(reason.text),
+                    child: Text(
+                      billingText(
+                        context,
+                        controller.value?.manualRelease == true
+                            ? 'revoke'
+                            : 'release',
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: controller.busy ? null : _verifyAccess,
+                      icon: const Icon(Icons.refresh),
+                      label: Text(billingText(context, 'refresh')),
+                    ),
+                    if (!widget.admin)
+                      TextButton(
+                        onPressed: widget.onExit,
+                        child: Text(billingText(context, 'exit')),
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
