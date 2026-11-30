@@ -12,6 +12,7 @@ import {
   restorePublicLoginSession,
   resolvePublicApiConfig,
   resolvePublicLoginRedirect,
+  sanitizePublicAppRedirect,
   shouldBlockPublicLoginOnMobile,
 } from './login-core.mjs';
 import {
@@ -380,7 +381,10 @@ import {
   let sessionCheck = null;
 
   async function checkExistingSession(elements) {
-    if (inviteLogin) {
+    // A visit to /login asks for the form. Resume a session only when a
+    // protected route has supplied an explicit destination.
+    const redirect = sanitizePublicAppRedirect(inviteParams.get('redirect'), window.location.origin);
+    if (inviteLogin || !redirect) {
       document.querySelector('[data-session-check]').hidden = true;
       elements.card.hidden = false;
       void renderGoogle(elements);
