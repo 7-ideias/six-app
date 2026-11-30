@@ -119,7 +119,7 @@ function renderPlan(plan, index, language) {
     const destination = `/app/assinatura?${query}`;
     action.href = option.billingPeriod === 'GRATUITO' || option.rawAmount === 0
       ? `/register?${new URLSearchParams({redirect: destination})}`
-      : `/checkout?${query}`;
+      : destination;
   }
   action.addEventListener('click', (event) => {
     rememberCheckoutSelection(event, action.href, selectedPrice.rawAmount);

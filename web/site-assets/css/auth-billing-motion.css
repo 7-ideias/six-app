@@ -1,0 +1,36 @@
+/* The browser keeps navigation, history and focus in charge of the handoff. */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-page [data-session-check],
+  .login-page [data-login-card],
+  .subscription-storefront .impact-section-heading,
+  .subscription-storefront [data-public-plans][aria-busy="false"]:not(:empty) {
+    animation: journey-enter 200ms ease-out both;
+  }
+
+  @keyframes journey-enter {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
+  /* Only the destination snapshot should be visible without a crossfade. */
+  ::view-transition-old(root) { display: none; }
+}

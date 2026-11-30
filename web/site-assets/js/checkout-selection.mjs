@@ -5,7 +5,7 @@ export function rememberCheckoutSelection(event, href, amount) {
 
   const url = new URL(href);
   const amountMinor = Math.round(amount * 100);
-  if (url.origin !== window.location.origin || url.pathname !== '/checkout' ||
+  if (url.origin !== window.location.origin || !['/app/assinatura', '/checkout'].includes(url.pathname) ||
       !Number.isSafeInteger(amountMinor) || amountMinor <= 0) return;
 
   const query = url.searchParams;

@@ -171,7 +171,13 @@ class _WebAuthGateState extends State<WebAuthGate> {
 
     final WebAuthGateStatus status = _activeController.status;
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
+      duration:
+          MediaQuery.disableAnimationsOf(context) ||
+              MediaQuery.accessibleNavigationOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
       child: switch (status) {
         WebAuthGateStatus.authenticated =>
           widget.unauthenticatedChild != null

@@ -7,7 +7,7 @@ test('captures exactly the clicked offer in this tab and excludes the amount fro
   const origin = 'https://sixoapp.com';
   globalThis.window = {location: {origin}, sessionStorage: {setItem: (k, v) => storage.set(k, v)}};
   t.after(() => { delete globalThis.window; });
-  const href = origin + '/checkout?plan=starter&interval=month&currency=BRL';
+  const href = origin + '/app/assinatura?plan=starter&interval=month&currency=BRL';
   rememberCheckoutSelection({button: 0, ctrlKey: true}, href, 12.90);
   rememberCheckoutSelection({button: 0}, href, 0);
   assert.equal(storage.size, 0);
