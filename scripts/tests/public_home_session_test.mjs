@@ -80,14 +80,24 @@ test('both checkout exits keep a signed-in visitor on the public home', () => {
   const links = [...html.matchAll(/<a href="([^"]+)"[^>]*>(?:<img[^>]+alt="SixoApp">|Voltar ao início)<\/a>/g)];
   assert.equal(links.length, 2);
   for (const [, href] of links) {
-    const url = new URL(href, 'https://sixoapp.com');
-    assert.equal(url.pathname, '/');
+    assert.equal(href, '/');
     const windowLike = browser();
-    windowLike.location.search = url.search;
+    windowLike.location.origin = 'https://sixoapp.com';
+    windowLike.location.pathname = '/';
+    windowLike.document = {referrer: 'https://sixoapp.com/checkout?origem=acesso'};
+    windowLike.history = {state: null, replaceState(state, _, url) {
+      this.state = state;
+      assert.equal(url, '/');
+    }};
     let checks = 0;
-    installPublicHomeSessionGuard({windowLike, restoreSession: async () => { checks++; return true; }});
+    const guard = () => installPublicHomeSessionGuard({windowLike, restoreSession: async () => { checks++; return true; }});
+    guard();
+    windowLike.document.referrer = '';
+    guard();
+    windowLike.history.state = null;
+    windowLike.location.search = '?origem=checkout';
+    guard();
     assert.equal(checks, 0);
-    assert.equal(windowLike.events.has('pageshow'), false);
     assert.deepEqual(windowLike.destinations, []);
   }
 });
