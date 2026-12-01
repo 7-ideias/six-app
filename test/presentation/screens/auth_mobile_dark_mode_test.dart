@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sixpos/design_system/helpers/six_theme_resolver.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
@@ -70,6 +72,74 @@ void main() {
 
     expect(find.text('Por favor, preencha o e-mail e a senha'), findsOneWidget);
   });
+
+  for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets(
+      'wrapped email suggestions stay tappable above the keyboard ($themeMode)',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({});
+        FlutterSecureStorage.setMockInitialValues({});
+        await _pumpMobileScreen(
+          tester,
+          const LoginPageMobile(),
+          themeMode: themeMode,
+        );
+        tester.view.physicalSize = const Size(360, 760);
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pump(const Duration(seconds: 1));
+
+        final email = find.byType(TextField).first;
+        await tester.enterText(email, 'loja+teste');
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        await tester.pump();
+        await tester.enterText(email, 'loja+teste@');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        final chips = find.byType(ActionChip);
+        expect(chips, findsNWidgets(3));
+        expect(
+          tester.getTopLeft(chips.last).dy,
+          greaterThan(tester.getTopLeft(chips.first).dy),
+        );
+
+        for (final inset in [300.0, 350.0]) {
+          tester.view.viewInsets = FakeViewPadding(bottom: inset);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+          expect(tester.getTopLeft(email).dy, greaterThanOrEqualTo(0));
+          for (final chip in chips.evaluate()) {
+            final target = find.byElementPredicate((element) => element == chip);
+            expect(target.hitTestable(), findsOneWidget);
+            expect(
+              tester.getBottomRight(target).dy,
+              lessThanOrEqualTo(760 - inset),
+            );
+          }
+        }
+
+        await tester.tap(find.text('@hotmail.com'));
+        await tester.pump();
+        expect(
+          tester.widget<TextField>(email).controller!.text,
+          'loja+teste@hotmail.com',
+        );
+        expect(
+          tester
+              .widget<TextField>(find.byType(TextField).last)
+              .focusNode!
+              .hasFocus,
+          isTrue,
+        );
+        // Let the password field finish revealing the submit button.
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 350));
+      },
+      variant: TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      }),
+    );
+  }
 
   testWidgets('login account action skips the removed signup onboarding', (
     WidgetTester tester,
@@ -218,7 +288,11 @@ const List<LocalizationsDelegate<dynamic>> _testLocalizationsDelegates =
       GlobalCupertinoLocalizations.delegate,
     ];
 
-Future<void> _pumpMobileScreen(WidgetTester tester, Widget child) async {
+Future<void> _pumpMobileScreen(
+  WidgetTester tester,
+  Widget child, {
+  ThemeMode themeMode = ThemeMode.dark,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(390, 860);
   addTearDown(() {
@@ -226,7 +300,9 @@ Future<void> _pumpMobileScreen(WidgetTester tester, Widget child) async {
     tester.view.resetDevicePixelRatio();
   });
 
-  SixThemeResolver().atualizarTema(TemaSistema.escuro);
+  SixThemeResolver().atualizarTema(
+    themeMode == ThemeMode.dark ? TemaSistema.escuro : TemaSistema.claro,
+  );
 
   await tester.pumpWidget(
     MaterialApp(
@@ -235,7 +311,7 @@ Future<void> _pumpMobileScreen(WidgetTester tester, Widget child) async {
       localizationsDelegates: _testLocalizationsDelegates,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),
-      themeMode: ThemeMode.dark,
+      themeMode: themeMode,
       home: child,
     ),
   );
