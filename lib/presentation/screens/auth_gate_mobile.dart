@@ -322,6 +322,7 @@ class _AuthGateMobileState extends State<AuthGateMobile>
       await context.read<LocaleSettingsProvider>().applyAuthenticatedLocale(
         idiomaDePreferencia: idiomaDePreferencia,
         idiomaDaJornada: onboarding.idiomaDaJornadaPendente,
+        primeiroAcesso: onboarding.precisaFazerOnboarding,
         regionalizacao: regionalizacao,
       ).timeout(const Duration(seconds: 8));
     } catch (error) {
@@ -332,6 +333,7 @@ class _AuthGateMobileState extends State<AuthGateMobile>
       await context.read<LocaleSettingsProvider>().applyAuthenticatedLocale(
         idiomaDePreferencia: idiomaDePreferencia,
         idiomaDaJornada: onboarding.idiomaDaJornadaPendente,
+        primeiroAcesso: onboarding.precisaFazerOnboarding,
       );
     }
   }

@@ -13,6 +13,7 @@ import '../../l10n/six_i18n.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../providers/onboarding_inicial_provider.dart';
 import '../../providers/perfil_negocio_editor_controller.dart';
+import '../components/onboarding_language_option.dart';
 import '../components/mobile/perfil_negocio_mobile_form.dart';
 
 class OnboardingInicialMobileScreen extends StatefulWidget {
@@ -40,8 +41,9 @@ class _OnboardingInicialMobileScreenState
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_initialized) return;
-    final OnboardingInicialModel? estado =
-        context.read<OnboardingInicialProvider>().estado;
+    final OnboardingInicialModel? estado = context
+        .read<OnboardingInicialProvider>()
+        .estado;
     if (estado == null) return;
 
     _initialized = true;
@@ -93,8 +95,8 @@ class _OnboardingInicialMobileScreenState
   @override
   Widget build(BuildContext context) {
     final SixMobileColorScheme colors = context.sixMobileColors;
-    final OnboardingInicialProvider provider =
-        context.watch<OnboardingInicialProvider>();
+    final OnboardingInicialProvider provider = context
+        .watch<OnboardingInicialProvider>();
     final OnboardingInicialModel? estado = provider.estado;
     if (estado == null) return const SizedBox.shrink();
 
@@ -107,50 +109,75 @@ class _OnboardingInicialMobileScreenState
         backgroundColor: SixMobilePalette.brandNavyDeep,
         body: DecoratedBox(
           decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: <Color>[
-                SixMobilePalette.brandNavyDeep,
-                SixMobilePalette.brandNavyBright,
-              ],
+            image: DecorationImage(
+              image: AssetImage('assets/images/first_access/ribbon.webp'),
+              fit: BoxFit.cover,
             ),
           ),
           child: SafeArea(
-            bottom: false,
+            bottom: true,
             child: Column(
               children: <Widget>[
                 _header(context, totalSteps),
                 Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(28),
+                  child: Center(
+                    child: Container(
+                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      decoration: BoxDecoration(
+                        color: Color.alphaBlend(
+                          const Color(0x18709dff),
+                          colors.surface,
+                        ),
+                        borderRadius: BorderRadius.circular(22),
                       ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: <Widget>[
-                        Expanded(
-                          child: ListView(
-                            keyboardDismissBehavior:
-                                ScrollViewKeyboardDismissBehavior.onDrag,
-                            padding: const EdgeInsets.fromLTRB(20, 25, 20, 28),
-                            children: <Widget>[
-                              _content(context, estado),
-                              if (_errorKey != null) ...<Widget>[
-                                const SizedBox(height: 16),
-                                _error(context),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Flexible(
+                            child: ListView(
+                              shrinkWrap: true,
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              padding: const EdgeInsets.fromLTRB(
+                                20,
+                                25,
+                                20,
+                                28,
+                              ),
+                              children: <Widget>[
+                                TweenAnimationBuilder<double>(
+                                  key: ValueKey(_step),
+                                  tween: Tween(begin: 0.0, end: 1.0),
+                                  duration: Duration(
+                                    milliseconds:
+                                        MediaQuery.disableAnimationsOf(context)
+                                        ? 0
+                                        : 180,
+                                  ),
+                                  builder: (_, value, child) =>
+                                      Opacity(opacity: value, child: child),
+                                  child: _content(context, estado),
+                                ),
+                                if (_errorKey != null) ...<Widget>[
+                                  const SizedBox(height: 16),
+                                  _error(context),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                        SafeArea(
-                          top: false,
-                          child: _actions(context, estado, finalStep, provider.salvando),
-                        ),
-                      ],
+                          SafeArea(
+                            top: false,
+                            child: _actions(
+                              context,
+                              estado,
+                              finalStep,
+                              provider.salvando,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -190,36 +217,40 @@ class _OnboardingInicialMobileScreenState
                   ),
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(
-                  '${_step + 1}/$totalSteps',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
+              if (_step > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    '$_step/${totalSteps - 1}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              minHeight: 4,
-              value: (_step + 1) / totalSteps,
-              backgroundColor: Colors.white.withValues(alpha: 0.12),
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                SixMobilePalette.brandCyan,
+          if (_step > 0)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                minHeight: 4,
+                value: _step / (totalSteps - 1),
+                backgroundColor: Colors.white.withValues(alpha: 0.12),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  SixMobilePalette.brandCyan,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -240,91 +271,44 @@ class _OnboardingInicialMobileScreenState
         ),
       );
     }
-    return PerfilNegocioMobileForm(
-      controller: controller,
-      etapa: _step - 2,
-    );
+    return PerfilNegocioMobileForm(controller: controller, etapa: _step - 2);
   }
 
   Widget _languageStep(BuildContext context) {
-    final SixMobileColorScheme colors = context.sixMobileColors;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         Text(
-          context.t('initialOnboarding.languageQuestion'),
-          style: TextStyle(
-            color: colors.titleText,
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
+          context.t('initialOnboarding.languageTitle'),
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.8,
           ),
         ),
-        const SizedBox(height: 18),
-        _languageTile('PT', 'Português', const Locale('pt', 'BR')),
-        const SizedBox(height: 10),
-        _languageTile('EN', 'English', const Locale('en', 'US')),
-        const SizedBox(height: 10),
-        _languageTile('ES', 'Español', const Locale('es', 'ES')),
+        const SizedBox(height: 8),
+        Text(
+          context.t('initialOnboarding.languagePrompt'),
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+        const SizedBox(height: 24),
+        OnboardingLanguageOption(
+          locale: const Locale('pt', 'BR'),
+          label: 'Português',
+          onSelected: _changeLanguage,
+        ),
+        const SizedBox(height: 8),
+        OnboardingLanguageOption(
+          locale: const Locale('en', 'US'),
+          label: 'English',
+          onSelected: _changeLanguage,
+        ),
+        const SizedBox(height: 8),
+        OnboardingLanguageOption(
+          locale: const Locale('es', 'ES'),
+          label: 'Español',
+          onSelected: _changeLanguage,
+        ),
       ],
-    );
-  }
-
-  Widget _languageTile(String code, String label, Locale locale) {
-    final SixMobileColorScheme colors = context.sixMobileColors;
-    final bool selected = Localizations.localeOf(context) == locale;
-    return Material(
-      color: selected ? colors.softAccentSurface : colors.surfaceElevated,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => _changeLanguage(locale),
-        child: Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected ? colors.accent : colors.border,
-            ),
-          ),
-          child: Row(
-            children: <Widget>[
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected ? colors.accent : colors.iconSurface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  code,
-                  style: TextStyle(
-                    color: selected ? colors.onAccent : colors.mutedText,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: colors.titleText,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Icon(
-                selected
-                    ? Icons.check_circle_rounded
-                    : Icons.circle_outlined,
-                color: selected ? colors.accent : colors.mutedText,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -344,11 +328,7 @@ class _OnboardingInicialMobileScreenState
         const SizedBox(height: 8),
         Text(
           context.t('initialOnboarding.identitySubtitle'),
-          style: TextStyle(
-            color: colors.mutedText,
-            fontSize: 14,
-            height: 1.45,
-          ),
+          style: TextStyle(color: colors.mutedText, fontSize: 14, height: 1.45),
         ),
         const SizedBox(height: 22),
         _field(
@@ -376,10 +356,7 @@ class _OnboardingInicialMobileScreenState
     final SixMobileColorScheme colors = context.sixMobileColors;
     return TextField(
       controller: controller,
-      style: TextStyle(
-        color: colors.titleText,
-        fontWeight: FontWeight.w700,
-      ),
+      style: TextStyle(color: colors.titleText, fontWeight: FontWeight.w700),
       decoration: InputDecoration(
         labelText: label,
         labelStyle: TextStyle(color: colors.mutedText),
@@ -457,8 +434,8 @@ class _OnboardingInicialMobileScreenState
                   ? () => _finish(estado)
                   : () => _next(estado),
               style: FilledButton.styleFrom(
-                backgroundColor: colors.accent,
-                foregroundColor: colors.onAccent,
+                backgroundColor: const Color(0xff123df1),
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 15),
               ),
               icon: saving

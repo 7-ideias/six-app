@@ -11,6 +11,7 @@ import '../../l10n/six_i18n.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../providers/onboarding_inicial_provider.dart';
 import '../../providers/perfil_negocio_editor_controller.dart';
+import '../components/onboarding_language_option.dart';
 import '../components/web/perfil_negocio_web_form.dart';
 import '../theme/web_theme_tokens.dart';
 
@@ -35,7 +36,7 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
 
   bool _initialized = false;
   bool _perfilBootstrapStarted = false;
-  int _step = 0;
+  int _step = -1; // Language precedes the numbered profile steps.
   String? _errorKey;
   PerfilNegocioEditorController? _perfilController;
 
@@ -43,8 +44,9 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_initialized) return;
-    final OnboardingInicialModel? estado =
-        context.read<OnboardingInicialProvider>().estado;
+    final OnboardingInicialModel? estado = context
+        .read<OnboardingInicialProvider>()
+        .estado;
     if (estado == null) return;
 
     _initialized = true;
@@ -95,8 +97,8 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
   @override
   Widget build(BuildContext context) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final OnboardingInicialProvider provider =
-        context.watch<OnboardingInicialProvider>();
+    final OnboardingInicialProvider provider = context
+        .watch<OnboardingInicialProvider>();
     final OnboardingInicialModel? estado = provider.estado;
     if (estado == null) return const SizedBox.shrink();
 
@@ -104,82 +106,158 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
     final bool finalStep = _step == totalSteps - 1;
 
     return Scaffold(
-      backgroundColor: tokens.workspaceBackground,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final bool compact = constraints.maxWidth < 600;
-            final double inset = compact ? 16 : 32;
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(compact ? 8 : 24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 880),
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    elevation: 2,
-                    color: tokens.surfaceElevated,
-                    surfaceTintColor: Colors.transparent,
-                    clipBehavior: Clip.antiAlias,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: BorderSide(color: tokens.cardBorder),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Color(0xff0a1754),
+          image: DecorationImage(
+            image: AssetImage('assets/images/first_access/ribbon.webp'),
+            fit: BoxFit.cover,
+          ),
+        ),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 920;
+              final inset = wide ? 32.0 : 16.0;
+              return Padding(
+                padding: EdgeInsets.all(inset),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Flexible(
-                          child: SingleChildScrollView(
-                            key: ValueKey(_step),
-                            padding: EdgeInsets.all(inset),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _header(context, totalSteps),
-                                const SizedBox(height: 24),
-                                if (_step == 0)
-                                  _identityStep(context, estado)
-                                else if (_perfilController == null)
-                                  const Center(
-                                    child: CircularProgressIndicator(),
-                                  )
-                                else
-                                  PerfilNegocioWebForm(
-                                    controller: _perfilController!,
-                                    etapa: _step - 1,
-                                  ),
-                                if (_errorKey != null) ...[
-                                  const SizedBox(height: 16),
-                                  _error(context),
-                                ],
-                              ],
-                            ),
-                          ),
+                        Image.asset(
+                          'assets/images/sixoapp_splash_symbol.png',
+                          width: 38,
+                          height: 38,
                         ),
-                        Divider(height: 1, thickness: 1, color: tokens.divider),
-                        ColoredBox(
-                          color: tokens.surface,
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: inset,
-                              vertical: 12,
-                            ),
-                            child: _actions(
-                              context,
-                              estado,
-                              finalStep,
-                              provider.salvando,
-                            ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'SixoApp',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 23,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: Align(
+                        alignment: wide
+                            ? Alignment.centerRight
+                            : Alignment.center,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: wide ? constraints.maxWidth * .45 : 560,
+                          ),
+                          child: Material(
+                            borderRadius: BorderRadius.circular(20),
+                            color: Color.alphaBlend(
+                              const Color(0x18709dff),
+                              tokens.surfaceElevated,
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Padding(
+                              padding: EdgeInsets.all(wide ? 28 : 16),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Flexible(
+                                    child: SingleChildScrollView(
+                                      key: ValueKey(_step),
+                                      child: TweenAnimationBuilder<double>(
+                                        tween: Tween(begin: 0.0, end: 1.0),
+                                        duration: Duration(
+                                          milliseconds:
+                                              MediaQuery.disableAnimationsOf(
+                                                context,
+                                              )
+                                              ? 0
+                                              : 180,
+                                        ),
+                                        builder: (_, value, child) => Opacity(
+                                          opacity: value,
+                                          child: child,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            if (_step < 0)
+                                              _languageStep(context)
+                                            else ...[
+                                              _header(context, totalSteps),
+                                              const SizedBox(height: 18),
+                                              if (_step == 0)
+                                                _identityStep(context, estado)
+                                              else if (_perfilController ==
+                                                  null)
+                                                const Center(
+                                                  child:
+                                                      CircularProgressIndicator(),
+                                                )
+                                              else
+                                                PerfilNegocioWebForm(
+                                                  controller:
+                                                      _perfilController!,
+                                                  etapa: _step - 1,
+                                                ),
+                                            ],
+                                            if (_errorKey != null) ...[
+                                              const SizedBox(height: 12),
+                                              _error(context),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                  if (_step < 0)
+                                    FilledButton.icon(
+                                      onPressed: () =>
+                                          setState(() => _step = 0),
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xff123df1,
+                                        ),
+                                        foregroundColor: Colors.white,
+                                        minimumSize: const Size(0, 52),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                        ),
+                                      ),
+                                      icon: const Icon(
+                                        Icons.arrow_forward_rounded,
+                                      ),
+                                      label: Text(
+                                        perfilNegocioText(context, 'continue'),
+                                      ),
+                                    )
+                                  else
+                                    _actions(
+                                      context,
+                                      estado,
+                                      finalStep,
+                                      provider.salvando,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -187,51 +265,17 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
 
   Widget _header(BuildContext context, int totalSteps) {
     final tokens = WebThemeTokens.of(context);
-    final label = "${context.t('initialOnboarding.step')} ${_step + 1} "
+    final label =
+        "${context.t('initialOnboarding.step')} ${_step + 1} "
         "${context.t('initialOnboarding.of')} $totalSteps";
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset(
-                  'assets/images/sixoapp_splash_symbol.png',
-                  height: 30,
-                  width: 30,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'SixoApp',
-                  style: TextStyle(
-                    color: tokens.primaryText,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-            Text(
-              label,
-              style: TextStyle(
-                color: tokens.secondaryText,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
+        Text(label, style: TextStyle(color: tokens.secondaryText)),
+        const SizedBox(height: 8),
         LinearProgressIndicator(
           value: (_step + 1) / totalSteps,
           color: tokens.info,
-          backgroundColor: tokens.surfaceMuted,
-          borderRadius: BorderRadius.circular(4),
           semanticsLabel: label,
         ),
       ],
@@ -257,24 +301,6 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
           style: TextStyle(color: tokens.secondaryText, height: 1.45),
         ),
         const SizedBox(height: 22),
-        Text(
-          context.t('initialOnboarding.languageQuestion'),
-          style: TextStyle(
-            color: tokens.primaryText,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 9,
-          runSpacing: 9,
-          children: <Widget>[
-            _language('Português', const Locale('pt', 'BR')),
-            _language('English', const Locale('en', 'US')),
-            _language('Español', const Locale('es', 'ES')),
-          ],
-        ),
-        const SizedBox(height: 22),
         _field(
           controller: _nomeController,
           label: context.t('initialOnboarding.userName'),
@@ -297,21 +323,41 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
     );
   }
 
-  Widget _language(String label, Locale locale) {
-    final tokens = WebThemeTokens.of(context);
-    final selected = Localizations.localeOf(context) == locale;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => _changeLanguage(locale),
-      showCheckmark: true,
-      checkmarkColor: tokens.info,
-      selectedColor: tokens.selectedBackground,
-      backgroundColor: tokens.inputBackground,
-      labelStyle: TextStyle(color: tokens.primaryText),
-      side: BorderSide(
-        color: selected ? tokens.selectedBorder : tokens.cardBorder,
-      ),
+  Widget _languageStep(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          context.t('initialOnboarding.languageTitle'),
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.8,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          context.t('initialOnboarding.languagePrompt'),
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+        const SizedBox(height: 24),
+        OnboardingLanguageOption(
+          locale: const Locale('pt', 'BR'),
+          label: 'Português',
+          onSelected: _changeLanguage,
+        ),
+        const SizedBox(height: 8),
+        OnboardingLanguageOption(
+          locale: const Locale('en', 'US'),
+          label: 'English',
+          onSelected: _changeLanguage,
+        ),
+        const SizedBox(height: 8),
+        OnboardingLanguageOption(
+          locale: const Locale('es', 'ES'),
+          label: 'Español',
+          onSelected: _changeLanguage,
+        ),
+      ],
     );
   }
 
@@ -323,10 +369,7 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     return TextField(
       controller: controller,
-      style: TextStyle(
-        color: tokens.primaryText,
-        fontWeight: FontWeight.w600,
-      ),
+      style: TextStyle(color: tokens.primaryText, fontWeight: FontWeight.w600),
       decoration: InputDecoration(
         labelText: label,
         labelStyle: TextStyle(color: tokens.secondaryText),
@@ -376,19 +419,16 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
             _perfilController!.catalogo == null);
 
     return OverflowBar(
-      alignment: _step > 0
-          ? MainAxisAlignment.spaceBetween
-          : MainAxisAlignment.end,
+      alignment: MainAxisAlignment.spaceBetween,
       overflowAlignment: OverflowBarAlignment.end,
       spacing: 10,
       overflowSpacing: 8,
       children: <Widget>[
-        if (_step > 0)
-          OutlinedButton.icon(
-            onPressed: saving ? null : () => setState(() => _step--),
-            icon: const Icon(Icons.arrow_back_rounded),
-            label: Text(perfilNegocioText(context, 'back')),
-          ),
+        OutlinedButton.icon(
+          onPressed: saving ? null : () => setState(() => _step--),
+          icon: const Icon(Icons.arrow_back_rounded),
+          label: Text(perfilNegocioText(context, 'back')),
+        ),
         FilledButton.icon(
           onPressed: saving || profileLoading
               ? null

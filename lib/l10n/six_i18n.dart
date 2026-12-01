@@ -1341,6 +1341,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'initialOnboarding.businessTitle': 'O que seu negócio faz?',
     'initialOnboarding.businessSubtitle':
         'Isso apenas organiza módulos e atalhos. Você poderá alterar depois.',
+    'initialOnboarding.languageTitle': 'Escolha seu idioma',
+    'initialOnboarding.languagePrompt': 'Em qual idioma você quer usar o SixoApp?',
     'initialOnboarding.languageQuestion': 'Em qual idioma deseja continuar?',
     'initialOnboarding.userName': 'Como podemos chamar você?',
     'initialOnboarding.companyName': 'Nome do seu negócio',
@@ -4817,6 +4819,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'initialOnboarding.businessTitle': 'What does your business do?',
     'initialOnboarding.businessSubtitle':
         'This only organizes modules and shortcuts. You can change it later.',
+    'initialOnboarding.languageTitle': 'Choose your language',
+    'initialOnboarding.languagePrompt': 'Which language would you like to use in SixoApp?',
     'initialOnboarding.languageQuestion':
         'Which language would you like to continue in?',
     'initialOnboarding.userName': 'What should we call you?',
@@ -8019,6 +8023,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'initialOnboarding.businessTitle': '¿Qué hace tu negocio?',
     'initialOnboarding.businessSubtitle':
         'Esto solo organiza módulos y accesos. Podrás cambiarlo después.',
+    'initialOnboarding.languageTitle': 'Elige tu idioma',
+    'initialOnboarding.languagePrompt': '¿En qué idioma quieres usar SixoApp?',
     'initialOnboarding.languageQuestion': '¿En qué idioma deseas continuar?',
     'initialOnboarding.userName': '¿Cómo podemos llamarte?',
     'initialOnboarding.companyName': 'Nombre de tu negocio',

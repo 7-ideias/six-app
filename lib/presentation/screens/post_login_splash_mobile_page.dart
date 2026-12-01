@@ -90,6 +90,7 @@ class _PostLoginSplashMobilePageState extends State<PostLoginSplashMobilePage> {
       await context.read<LocaleSettingsProvider>().applyAuthenticatedLocale(
         idiomaDePreferencia: idiomaDePreferencia,
         idiomaDaJornada: onboarding.idiomaDaJornadaPendente,
+        primeiroAcesso: onboarding.precisaFazerOnboarding,
         regionalizacao: regionalizacao,
       );
     } catch (error) {
@@ -100,6 +101,7 @@ class _PostLoginSplashMobilePageState extends State<PostLoginSplashMobilePage> {
       await context.read<LocaleSettingsProvider>().applyAuthenticatedLocale(
         idiomaDePreferencia: idiomaDePreferencia,
         idiomaDaJornada: onboarding.idiomaDaJornadaPendente,
+        primeiroAcesso: onboarding.precisaFazerOnboarding,
       );
     }
   }

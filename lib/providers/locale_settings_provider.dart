@@ -209,6 +209,7 @@ class LocaleSettingsProvider extends ChangeNotifier {
   Future<void> applyAuthenticatedLocale({
     String? idiomaDePreferencia,
     String? idiomaDaJornada,
+    bool primeiroAcesso = false,
     ConfiguracaoRegionalizacaoResponse? regionalizacao,
   }) async {
     if (regionalizacao != null) {
@@ -223,7 +224,8 @@ class LocaleSettingsProvider extends ChangeNotifier {
     }
 
     final preferenceLocale = _localeFromIdiomaDePreferencia(idiomaDaJornada) ??
-        _localeFromIdiomaDePreferencia(idiomaDePreferencia);
+        _localeFromIdiomaDePreferencia(idiomaDePreferencia) ??
+        (primeiroAcesso ? _detectSystemLocale() : null);
 
     if (preferenceLocale != null) {
       await setUserLocale(preferenceLocale);
