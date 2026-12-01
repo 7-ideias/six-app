@@ -137,6 +137,7 @@ class WebAuthenticatedBootstrapService {
       await localeProvider.applyAuthenticatedLocale(
         idiomaDePreferencia: idiomaDePreferencia,
         idiomaDaJornada: onboardingProvider.idiomaDaJornadaPendente,
+        primeiroAcesso: onboardingProvider.precisaFazerOnboarding,
         regionalizacao: regionalizacao,
       );
     } catch (e) {
@@ -144,6 +145,7 @@ class WebAuthenticatedBootstrapService {
       await localeProvider.applyAuthenticatedLocale(
         idiomaDePreferencia: idiomaDePreferencia,
         idiomaDaJornada: onboardingProvider.idiomaDaJornadaPendente,
+        primeiroAcesso: onboardingProvider.precisaFazerOnboarding,
       );
     }
 

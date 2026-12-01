@@ -106,20 +106,24 @@ Future<void> _abrir(
 void main() {
   testWidgets('web troca o idioma mantendo os dados', (tester) async {
     await _abrir(tester, viewport: const Size(1280, 800), mobile: false);
-    expect(find.text('Vamos começar pelo essencial'), findsOneWidget);
-    final portugues = find.widgetWithText(ChoiceChip, 'Português');
-    expect(tester.widget<ChoiceChip>(portugues).selected, isTrue);
-    await tester.enterText(find.byType(TextField).first, 'Michelli');
+    expect(find.text('Escolha seu idioma'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
+    expect(find.text('Choose your language'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
     expect(find.text('What should we call you?'), findsOneWidget);
-    expect(find.text('Step 1 of 4'), findsOneWidget);
-    expect(find.text('Continue'), findsOneWidget);
-    expect(find.text('Michelli'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Michelli');
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Español'));
     await tester.pumpAndSettle();
-    expect(find.text('Empecemos por lo esencial'), findsOneWidget);
+    expect(find.text('Elige tu idioma'), findsOneWidget);
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
     expect(find.text('Paso 1 de 4'), findsOneWidget);
+    expect(find.text('Michelli'), findsOneWidget);
   });
 
   for (final size in [const Size(1179, 550), const Size(375, 620)]) {
@@ -133,6 +137,8 @@ void main() {
         brightness: Brightness.dark,
       );
       final continuar = find.widgetWithText(FilledButton, 'Continuar');
+      await tester.tap(continuar.hitTestable());
+      await tester.pumpAndSettle();
       await tester.tap(continuar.hitTestable());
       await tester.pumpAndSettle();
       final ramo = find.text('Eletrônicos e acessórios');
@@ -155,10 +161,10 @@ void main() {
 
   testWidgets('mobile mantém o idioma na etapa seguinte', (tester) async {
     await _abrir(tester, viewport: const Size(390, 844), mobile: true);
-    expect(find.text('Em qual idioma deseja continuar?'), findsOneWidget);
+    expect(find.text('Escolha seu idioma'), findsOneWidget);
     await tester.tap(find.text('Español'));
     await tester.pumpAndSettle();
-    expect(find.text('¿En qué idioma deseas continuar?'), findsOneWidget);
+    expect(find.text('Elige tu idioma'), findsOneWidget);
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     expect(find.text('¿Cómo podemos llamarte?'), findsOneWidget);
