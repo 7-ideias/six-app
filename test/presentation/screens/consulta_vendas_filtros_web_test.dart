@@ -11,14 +11,17 @@ import 'package:sixpos/providers/usuario_provider.dart';
 import 'package:sixpos/data/services/vendas/consulta_vendas_api_client.dart';
 import 'package:sixpos/presentation/screens/consulta_vendas_web_page.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
+import 'package:sixpos/presentation/screens/consulta_vendas_mobile_screen.dart';
 
 class _Vendas implements ConsultaVendasApiClient {
+  _Vendas([this.payload = const {}]);
+  final Map<String, dynamic> payload;
   final consultas = <ConsultaVendasFiltro>[];
 
   @override
   Future<ConsultaVendasResponse> consultar(ConsultaVendasFiltro filtro) async {
     consultas.add(filtro);
-    return ConsultaVendasResponse.fromJson({});
+    return ConsultaVendasResponse.fromJson(payload);
   }
 
   @override
@@ -29,6 +32,52 @@ class _Vendas implements ConsultaVendasApiClient {
 Finder _campo(String nome) => find.byKey(ValueKey('sales-filter-$nome'));
 
 void main() {
+  for (final mobile in [false, true]) {
+    testWidgets('Fatura em moeda própria abre detalhe de licença (mobile=$mobile)', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final api = _Vendas({
+        'vendas': [
+          {'idOperacao': 'stripe:in_1', 'codigoOperacao': 'in_1', 'nomeCliente': 'Michelli',
+           'statusFinanceiro': 'QUITADA', 'valorTotal': 99.50, 'valorRecebido': 99.50}
+        ],
+        'licencas': {
+          'stripe:in_1': {'plan': 'Professional', 'interval': 'year', 'currency': 'USD',
+            'reason': 'subscription_cycle', 'periodStart': '2026-12-01T00:00:00Z', 'periodEnd': '2027-12-01T00:00:00Z'}
+        },
+        'consultaLicencasDisponivel': true,
+        'totalLicencasPorMoeda': {'USD': 99.50}, 'totalElementos': 1, 'totalPaginas': 1
+      });
+      UsuarioProvider().setUsuario(UsuarioModel.fromJson({'nome': 'Teste'}));
+      addTearDown(UsuarioProvider().clear);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(mobile ? 420 : 1400, 2200);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(ChangeNotifierProvider(
+        create: (_) => LocaleSettingsProvider(regionalizacaoService: RegionalizacaoService(apiClient: HttpRegionalizacaoApiClient())),
+        child: MaterialApp(home: Scaffold(body: mobile
+            ? ConsultaVendasMobileScreen(apiClient: api, vendedoresLoader: () async => [])
+            : ConsultaVendasWebPage(apiClient: api, vendedoresLoader: () async => []))),
+      ));
+      // The mobile shell animates continuously. Wait for the sale itself.
+      final row = find.text('Sixo · Professional');
+      for (var frame = 0; frame < 30 && row.evaluate().isEmpty; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(api.consultas.last.toQueryParameters()['incluirLicencas'], ['true']);
+      expect(row, findsOneWidget);
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('Stripe · in_1'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+  }
+
   for (final (width, columns, dark, locale, scale) in [
     (1600.0, 4, false, 'pt', 1.0),
     (1280.0, 4, true, 'en', 1.0),

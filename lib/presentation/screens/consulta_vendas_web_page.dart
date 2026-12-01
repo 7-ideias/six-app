@@ -259,8 +259,16 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
     }
   }
 
+  String _origem = 'TODAS';
+  Map<String, String> get _origens => {
+    'TODAS': _t(context, 'Todas', 'All', 'Todas'),
+    'PDV': _t(context, 'PDV', 'POS', 'TPV'),
+    'ASSINATURA': _t(context, 'Assinaturas Sixo', 'Sixo subscriptions', 'Suscripciones Sixo'),
+  };
+
   ConsultaVendasFiltro _filtro({required int pagina}) {
     return ConsultaVendasFiltro(
+      origem: _origem,
       dataInicial: _dataInicial,
       dataFinal: _dataFinal,
       busca: _buscaController.text,
@@ -667,6 +675,38 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
   }
 
   Future<void> _abrirDetalhe(VendaConsultaResumo venda) async {
+    final licenca = venda.licenca;
+    if (licenca != null) {
+      final reg = context.read<LocaleSettingsProvider>();
+      final periodo = switch (licenca.intervalo) {
+        'year' => _t(context, 'Anual', 'Annual', 'Anual'),
+        'month' => _t(context, 'Mensal', 'Monthly', 'Mensual'),
+        _ => '',
+      };
+      final tipo = switch (licenca.motivo) {
+        'subscription_create' => _t(context, 'Primeira contratação', 'First purchase', 'Primera contratación'),
+        'subscription_cycle' => _t(context, 'Renovação', 'Renewal', 'Renovación'),
+        _ => _t(context, 'Assinatura', 'Subscription', 'Suscripción'),
+      };
+      final dados = [
+        venda.nomeCliente,
+        [licenca.plano, periodo, tipo].where((s) => s.isNotEmpty).join(' · '),
+        '${_formatDateTime(reg, licenca.inicio)} – ${_formatDateTime(reg, licenca.fim)}',
+        'Stripe · ${venda.codigoOperacao}',
+        '${_formatDateTime(reg, venda.dataOperacao)} · ${licenca.moeda} ${reg.formatDecimal(venda.valorTotal)}',
+        if (venda.valorDevolvido > 0)
+          '${_t(context, 'Reembolsado', 'Refunded', 'Reembolsado')} · ${licenca.moeda} ${reg.formatDecimal(venda.valorDevolvido)}',
+      ];
+      await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(_t(context, 'Licença Sixo', 'Sixo license', 'Licencia Sixo')),
+          content: SingleChildScrollView(child: SelectableText(dados.join('\n\n'))),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: Text(MaterialLocalizations.of(dialog).closeButtonLabel))],
+        ),
+      );
+      return;
+    }
     await showVendaDetalheWebDialog(
       context: context,
       identificador: venda.idOperacao,
@@ -699,8 +739,22 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                     _buildCabecalho(context, tokens),
                     SixWebPageShell.sectionGap,
                     _buildResumo(context, tokens, regionalizacao),
+                    for (final entry in (_resultado?.totalLicencasPorMoeda ?? const <String, double>{}).entries)
+                      Text('${_t(context, 'Assinaturas após reembolsos', 'Subscriptions after refunds', 'Suscripciones tras reembolsos')} · ${entry.key} ${regionalizacao.formatDecimal(entry.value)}'),
                     SixWebPageShell.sectionGap,
                     _buildFiltros(context, tokens, regionalizacao),
+                    if (_resultado?.consultaLicencasDisponivel == true)
+                      SixWebSelectField(
+                        label: _t(context, 'Origem da venda', 'Sale source', 'Origen de la venta'),
+                        value: _origens[_origem]!,
+                        items: _origens.values.toList(),
+                        enabled: !_carregando,
+                        icon: Icons.filter_list,
+                        onSelected: (label) {
+                          setState(() => _origem = _origens.entries.firstWhere((entry) => entry.value == label).key);
+                          _carregar(pagina: 0);
+                        },
+                      ),
                     SixWebPageShell.sectionGap,
                     _buildResultados(context, tokens, regionalizacao, compacto),
                   ],
@@ -1781,7 +1835,7 @@ class _VendaWideRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      venda.identificadorPreferencial,
+                      venda.licenca == null ? venda.identificadorPreferencial : 'Sixo · ${venda.licenca!.plano}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelLarge?.copyWith(
@@ -1895,7 +1949,7 @@ class _VendaWideRow extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: Text(
-                    regionalizacao.formatCurrency(venda.valorTotal),
+                    venda.licenca == null ? regionalizacao.formatCurrency(venda.valorTotal) : '${venda.licenca!.moeda} ${regionalizacao.formatDecimal(venda.valorTotal)}',
                     style: theme.textTheme.titleSmall?.copyWith(
                       color: tokens.primaryText,
                       fontWeight: FontWeight.w900,
@@ -1953,7 +2007,7 @@ class _VendasCompactList extends StatelessWidget {
                     children: <Widget>[
                       Expanded(
                         child: Text(
-                          venda.identificadorPreferencial,
+                          venda.licenca == null ? venda.identificadorPreferencial : 'Sixo · ${venda.licenca!.plano}',
                           style: Theme.of(
                             context,
                           ).textTheme.titleSmall?.copyWith(
@@ -1963,7 +2017,7 @@ class _VendasCompactList extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        regionalizacao.formatCurrency(venda.valorTotal),
+                        venda.licenca == null ? regionalizacao.formatCurrency(venda.valorTotal) : '${venda.licenca!.moeda} ${regionalizacao.formatDecimal(venda.valorTotal)}',
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           color: tokens.primaryText,
                           fontWeight: FontWeight.w900,

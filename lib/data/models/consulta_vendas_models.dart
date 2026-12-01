@@ -1,4 +1,6 @@
-import '../../core/utils/company_time.dart';class ConsultaVendasFiltro {
+import '../../core/utils/company_time.dart';
+
+class ConsultaVendasFiltro {
   const ConsultaVendasFiltro({
     required this.dataInicial,
     required this.dataFinal,
@@ -11,6 +13,7 @@ import '../../core/utils/company_time.dart';class ConsultaVendasFiltro {
     this.statusDevolucao,
     this.valorMinimo,
     this.valorMaximo,
+    this.origem = 'TODAS',
     this.ordenacao = 'MAIS_RECENTES',
     this.pagina = 0,
     this.tamanho = 25,
@@ -28,11 +31,14 @@ import '../../core/utils/company_time.dart';class ConsultaVendasFiltro {
   final double? valorMinimo;
   final double? valorMaximo;
   final String ordenacao;
+  final String origem;
   final int pagina;
   final int tamanho;
 
   Map<String, List<String>> toQueryParameters() {
     final Map<String, List<String>> query = <String, List<String>>{
+      if (origem != 'TODAS') 'origem': <String>[origem],
+      'incluirLicencas': <String>['true'],
       'dataInicial': <String>[_dateOnly(dataInicial)],
       'dataFinal': <String>[_dateOnly(dataFinal)],
       'ordenacao': <String>[ordenacao],
@@ -112,6 +118,7 @@ import '../../core/utils/company_time.dart';class ConsultaVendasFiltro {
               : statusDevolucao ?? this.statusDevolucao,
       valorMinimo: limparValorMinimo ? null : valorMinimo ?? this.valorMinimo,
       valorMaximo: limparValorMaximo ? null : valorMaximo ?? this.valorMaximo,
+      origem: origem,
       ordenacao: ordenacao ?? this.ordenacao,
       pagina: pagina ?? this.pagina,
       tamanho: tamanho ?? this.tamanho,
@@ -126,6 +133,8 @@ class ConsultaVendasResponse {
     required this.tamanhoPagina,
     required this.totalElementos,
     required this.totalPaginas,
+    this.totalLicencasPorMoeda = const {},
+    this.consultaLicencasDisponivel = false,
     required this.vendas,
   });
 
@@ -134,10 +143,15 @@ class ConsultaVendasResponse {
   final int tamanhoPagina;
   final int totalElementos;
   final int totalPaginas;
+  final Map<String, double> totalLicencasPorMoeda;
+  final bool consultaLicencasDisponivel;
   final List<VendaConsultaResumo> vendas;
 
   factory ConsultaVendasResponse.fromJson(Map<String, dynamic> json) {
+    final licencas = _asMap(json['licencas']);
     return ConsultaVendasResponse(
+      consultaLicencasDisponivel: json['consultaLicencasDisponivel'] == true,
+      totalLicencasPorMoeda: _asMap(json['totalLicencasPorMoeda']).map((key, value) => MapEntry(key, _asDouble(value))),
       resumo: ResumoConsultaVendas.fromJson(_asMap(json['resumo'])),
       paginaAtual: _asInt(json['paginaAtual']),
       tamanhoPagina: _asInt(json['tamanhoPagina'], fallback: 25),
@@ -147,7 +161,7 @@ class ConsultaVendasResponse {
           .whereType<Map>()
           .map(
             (Map item) =>
-                VendaConsultaResumo.fromJson(item.cast<String, dynamic>()),
+                VendaConsultaResumo.fromJson(item.cast<String, dynamic>(), licenca: licencas[item['idOperacao']]),
           )
           .toList(growable: false),
     );
@@ -183,6 +197,22 @@ class ResumoConsultaVendas {
   }
 }
 
+class LicencaVendida {
+  LicencaVendida(Map<String, dynamic> json)
+      : moeda = json['currency'] as String,
+        plano = json['plan'] as String,
+        intervalo = json['interval'] as String? ?? '',
+        motivo = json['reason'] as String? ?? '',
+        inicio = _asDateTime(json['periodStart']),
+        fim = _asDateTime(json['periodEnd']);
+  final String moeda;
+  final String plano;
+  final String intervalo;
+  final String motivo;
+  final DateTime? inicio;
+  final DateTime? fim;
+}
+
 class VendaConsultaResumo {
   const VendaConsultaResumo({
     required this.idOperacao,
@@ -202,6 +232,7 @@ class VendaConsultaResumo {
     required this.statusFinanceiro,
     required this.statusDevolucao,
     required this.permiteDevolucao,
+    this.licenca,
   });
 
   final String idOperacao;
@@ -221,12 +252,14 @@ class VendaConsultaResumo {
   final String statusFinanceiro;
   final String statusDevolucao;
   final bool permiteDevolucao;
+  final LicencaVendida? licenca;
 
   String get identificadorPreferencial =>
       codigoOperacao.trim().isNotEmpty ? codigoOperacao : idOperacao;
 
-  factory VendaConsultaResumo.fromJson(Map<String, dynamic> json) {
+  factory VendaConsultaResumo.fromJson(Map<String, dynamic> json, {dynamic licenca}) {
     return VendaConsultaResumo(
+      licenca: licenca is Map ? LicencaVendida(_asMap(licenca)) : null,
       idOperacao: json['idOperacao']?.toString() ?? '',
       codigoOperacao: json['codigoOperacao']?.toString() ?? '',
       dataOperacao: _asDateTime(
