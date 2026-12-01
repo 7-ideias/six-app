@@ -458,6 +458,27 @@ import {
     updatePasswordToggle(elements);
     applyMobileBlockState(elements);
 
+    const domainButtons = document.querySelectorAll('[data-email-domains] button');
+    function updateDomains() {
+      const match = /^([^@\s]+)@([^@\s]*)$/.exec(elements.login.value);
+      for (const button of domainButtons) {
+        const domain = button.textContent.slice(1);
+        const prefix = match?.[2].toLowerCase();
+        button.hidden = !match || !domain.startsWith(prefix) || domain === prefix
+          || match[1].length + domain.length + 1 > elements.login.maxLength;
+      }
+    }
+    elements.login.addEventListener('input', updateDomains);
+    elements.login.addEventListener('focus', updateDomains);
+    for (const button of domainButtons) {
+      button.addEventListener('click', () => {
+        const login = elements.login;
+        login.value = login.value.split('@')[0] + button.textContent;
+        login.dispatchEvent(new Event('input', { bubbles: true }));
+        elements.password.focus();
+      });
+    }
+
     elements.passwordToggle.addEventListener('click', () => {
       state.passwordVisible = !state.passwordVisible;
       updatePasswordToggle(elements);

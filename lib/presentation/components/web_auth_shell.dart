@@ -570,6 +570,7 @@ class WebAuthTextField extends StatelessWidget {
   const WebAuthTextField({
     super.key,
     required this.controller,
+    this.focusNode,
     required this.hint,
     this.label,
     this.prefixIcon,
@@ -581,6 +582,7 @@ class WebAuthTextField extends StatelessWidget {
   });
 
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String hint;
   final String? label;
   final IconData? prefixIcon;
@@ -594,6 +596,7 @@ class WebAuthTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     return SixAuthInput(
       controller: controller,
+      focusNode: focusNode,
       hint: hint,
       label: label,
       suffix: suffix,

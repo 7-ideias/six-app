@@ -6,6 +6,7 @@ import 'package:sixpos/core/utils/browser_device.dart';
 import 'package:sixpos/core/utils/browser_location.dart';
 import 'package:sixpos/l10n/web_root_l10n.dart';
 
+import '../../design_system/components/auth/email_domain_suggestions.dart';
 import '../../core/exceptions/google_auth_exception.dart';
 import '../../core/services/auth_service.dart';
 import '../navigation/web_auth_route_utils.dart';
@@ -89,6 +90,7 @@ class _LoginFormWeb extends StatefulWidget {
 
 class _LoginPageWebState extends State<_LoginFormWeb> {
   final TextEditingController _loginController = TextEditingController();
+  final FocusNode _passwordFocusNode = FocusNode();
   final TextEditingController _passwordController = TextEditingController();
   final AuthService _authService = AuthService();
 
@@ -137,6 +139,7 @@ class _LoginPageWebState extends State<_LoginFormWeb> {
   void dispose() {
     _logoutSplashTimer?.cancel();
     _loginController.dispose();
+    _passwordFocusNode.dispose();
     _passwordController.dispose();
     _authService.cancelPendingWebGoogleLogin();
     super.dispose();
@@ -315,17 +318,22 @@ class _LoginPageWebState extends State<_LoginFormWeb> {
                           subtitle: _l10n.authLoginSubtitle,
                         ),
                         const SizedBox(height: 32),
-                        WebAuthTextField(
+                        EmailDomainSuggestions(
                           controller: _loginController,
-                          hint: _l10n.authEmailHint,
-                          label: _l10n.authEmailLabel,
-                          prefixIcon: Icons.mail_outline_rounded,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
+                          passwordFocus: _passwordFocusNode,
+                          child: WebAuthTextField(
+                            controller: _loginController,
+                            hint: _l10n.authEmailHint,
+                            label: _l10n.authEmailLabel,
+                            prefixIcon: Icons.mail_outline_rounded,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                          ),
                         ),
                         const SizedBox(height: 16),
                         WebAuthTextField(
                           controller: _passwordController,
+                          focusNode: _passwordFocusNode,
                           hint: _l10n.authPasswordHint,
                           label: _l10n.authPasswordLabel,
                           prefixIcon: Icons.shield_outlined,

@@ -10,6 +10,7 @@ class SixAuthInput extends StatelessWidget {
   const SixAuthInput({
     super.key,
     required this.controller,
+    this.focusNode,
     required this.hint,
     this.label,
     this.suffix,
@@ -21,6 +22,7 @@ class SixAuthInput extends StatelessWidget {
   });
 
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String hint;
   final String? label;
   final Widget? suffix;
@@ -57,6 +59,7 @@ class SixAuthInput extends StatelessWidget {
           height: SixAuthTokens.heightInput,
           child: TextField(
             controller: controller,
+            focusNode: focusNode,
             obscureText: obscure,
             keyboardType: keyboardType,
             textInputAction: textInputAction,
