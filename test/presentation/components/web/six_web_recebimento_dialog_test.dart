@@ -15,6 +15,7 @@ import 'package:sixpos/data/services/regionalizacao/regionalizacao_api_client.da
 import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dart';
 import 'package:sixpos/presentation/components/web/six_web_recebimento_dialog.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
+import 'package:sixpos/presentation/theme/web_theme_tokens.dart';
 
 void main() {
   setUp(() {
@@ -65,17 +66,19 @@ void main() {
   testWidgets('uses semantic state color for total and partial', (
     WidgetTester tester,
   ) async {
-    await _pumpHarness(tester);
+    const alert = Color(0xFFAE3688);
+    final theme = ThemeData(colorScheme: ThemeData.light().colorScheme.copyWith(error: alert));
+    await _pumpHarness(tester, theme: theme);
 
     await tester.tap(find.text('Abrir recebimento'));
     await tester.pumpAndSettle();
 
-    expect(_stateStripColor(tester), const Color(0xFF22C55E));
+    expect(_stateStripColor(tester), WebThemeTokens.resolve(theme).success);
 
     await tester.tap(find.text('Parcial'));
     await tester.pumpAndSettle();
 
-    expect(_stateStripColor(tester), const Color(0xFFF59E0B));
+    expect(_stateStripColor(tester), alert);
     expect(tester.takeException(), isNull);
   });
   for (final pagamento in [false, true]) {
@@ -384,6 +387,7 @@ Color? _stateStripColor(WidgetTester tester) {
 Future<void> _pumpHarness(
   WidgetTester tester, {
   ValueChanged<SixWebRecebimentoResultado?>? onResult,
+  ThemeData? theme,
   bool permitirAjustes = false,
   bool pagamento = false,
   AgendaBaixaDados? dadosBaixa,
@@ -404,6 +408,7 @@ Future<void> _pumpHarness(
     ChangeNotifierProvider<LocaleSettingsProvider>.value(
       value: localeProvider,
       child: MaterialApp(
+        theme: theme,
         locale: const Locale('pt', 'BR'),
         supportedLocales: const <Locale>[Locale('pt', 'BR')],
         localizationsDelegates: const <LocalizationsDelegate<dynamic>>[

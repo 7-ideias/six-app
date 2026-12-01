@@ -37,10 +37,10 @@ jobs:
           flutter test --no-pub --reporter expanded
           --name 'PDV|seletor|selecao web|dialogo de selecao'
           test/presentation/screens/produto_lista_sub_painel_web_test.dart
-      - name: Testar filtros da consulta de vendas em larguras e temas diferentes
-        run: flutter test --no-pub --reporter expanded test/presentation/screens/consulta_vendas_filtros_web_test.dart
       - name: Conferir barreiras aninhadas e fechamento no Chrome
         run: >-
           flutter test --no-pub --platform chrome --reporter expanded
           test/presentation/components/web/six_web_modal_route_test.dart
           test/web_dashboard_header_close_position_test.dart
+      - name: Testar filtros da consulta de vendas em larguras e temas diferentes
+        run: flutter test --no-pub --reporter expanded test/presentation/screens/consulta_vendas_filtros_web_test.dart
