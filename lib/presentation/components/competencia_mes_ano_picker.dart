@@ -1,5 +1,6 @@
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:intl/intl.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/data/models/competencia_financeira.dart';
@@ -29,9 +30,12 @@ Future<DateTime?> selecionarCompetenciaMesAno(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  context.t('agenda.competence.monthYearTitle'),
-                  style: Theme.of(context).textTheme.titleLarge,
+                SixWebAlertTitle(
+                  onClose: () => Navigator.of(dialogContext).pop(),
+                  child: Text(
+                    context.t('agenda.competence.monthYearTitle'),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(

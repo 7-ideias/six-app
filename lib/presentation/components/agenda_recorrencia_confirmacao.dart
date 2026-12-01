@@ -1,5 +1,7 @@
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/data/models/agenda_financeira_recorrencia.dart';
 
 /// Resultado do preview. Um cancelamento retorna também o motivo informado.
@@ -51,6 +53,8 @@ Future<AgendaRecorrenciaConfirmacao?> confirmarImpactoRecorrencia(
                     const SizedBox(width: 10),
                     Expanded(child: Text(cancelar ? 'Cancelar recorrência' : 'Confirmar alteração',
                         style: tema.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+                    if (kIsWeb)
+                      SixWebModalClose(onPressed: () => Navigator.of(popupContext).pop()),
                   ]),
                   const SizedBox(height: 16),
                   Container(
