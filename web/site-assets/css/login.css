@@ -423,3 +423,26 @@
     padding-inline: 12px;
   }
 }
+
+.email-domains {
+  display: none;
+}
+.field:focus-within:has(input:enabled) .email-domains:has(button:not([hidden])) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.email-domains button {
+  border: 0;
+  border-radius: 999px;
+  background: #e7efff;
+  color: #1648a5;
+  padding: 9px 12px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.email-domains button:hover,
+.email-domains button:focus-visible {
+  background: #d4e2ff;
+}

@@ -6,6 +6,7 @@ import 'package:sixpos/presentation/components/mobile/google_account_link_mobile
 import 'package:sixpos/presentation/components/mobile/sixoapp_auth_mobile_kit.dart';
 import 'package:sixpos/presentation/components/mobile_motion.dart';
 
+import '../../design_system/components/auth/email_domain_suggestions.dart';
 import '../../core/exceptions/google_auth_exception.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/biometric_auth_service.dart';
@@ -635,22 +636,26 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
               const SizedBox(height: 18),
               SixStaggeredEntry(
                 delay: const Duration(milliseconds: 80),
-                child: SixoAppAuthField(
+                child: EmailDomainSuggestions(
                   controller: _loginController,
-                  hint: context.t(
-                    'auth.mobileLogin.emailHint',
-                    fallback: 'voce@empresa.com',
+                  passwordFocus: _passwordFocusNode,
+                  child: SixoAppAuthField(
+                    controller: _loginController,
+                    hint: context.t(
+                      'auth.mobileLogin.emailHint',
+                      fallback: 'voce@empresa.com',
+                    ),
+                    label: context.t('auth.email', fallback: 'E-mail'),
+                    icon: Icons.alternate_email_rounded,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const <String>[
+                      AutofillHints.username,
+                      AutofillHints.email,
+                    ],
+                    autocorrect: false,
+                    onChanged: (_) => _clearLoginError(),
                   ),
-                  label: context.t('auth.email', fallback: 'E-mail'),
-                  icon: Icons.alternate_email_rounded,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const <String>[
-                    AutofillHints.username,
-                    AutofillHints.email,
-                  ],
-                  autocorrect: false,
-                  onChanged: (_) => _clearLoginError(),
                 ),
               ),
               const SizedBox(height: 14),
