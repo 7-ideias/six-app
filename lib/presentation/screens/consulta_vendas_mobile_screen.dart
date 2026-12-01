@@ -681,6 +681,42 @@ class _ConsultaVendasMobileScreenState
   }
 
   Future<void> _abrirDetalhe(VendaConsultaResumo venda) async {
+    final licenca = venda.licenca;
+    if (licenca != null) {
+      final reg = context.read<LocaleSettingsProvider>();
+      final periodo = switch (licenca.intervalo) {
+        'year' => _txt('sales.license.Annual', 'Anual', 'Annual', 'Anual'),
+        'month' => _txt('sales.license.Monthly', 'Mensal', 'Monthly', 'Mensual'),
+        _ => '',
+      };
+      final tipo = switch (licenca.motivo) {
+        'subscription_create' => _txt('sales.license.Firstpurchase', 'Primeira contratação', 'First purchase', 'Primera contratación'),
+        'subscription_cycle' => _txt('sales.license.Renewal', 'Renovação', 'Renewal', 'Renovación'),
+        _ => _txt('sales.license.Subscription', 'Assinatura', 'Subscription', 'Suscripción'),
+      };
+      final dados = [
+        venda.nomeCliente,
+        [licenca.plano, periodo, tipo].where((s) => s.isNotEmpty).join(' · '),
+        '${_formatDateTime(reg, licenca.inicio)} – ${_formatDateTime(reg, licenca.fim)}',
+        'Stripe · ${venda.codigoOperacao}',
+        '${_formatDateTime(reg, venda.dataOperacao)} · ${licenca.moeda} ${reg.formatDecimal(venda.valorTotal)}',
+        if (venda.valorDevolvido > 0)
+          '${_txt('sales.license.Refunded', 'Reembolsado', 'Refunded', 'Reembolsado')} · ${licenca.moeda} ${reg.formatDecimal(venda.valorDevolvido)}',
+      ];
+      await showModalBottomSheet<void>(
+        context: context,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (sheet) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_txt('sales.license.Sixolicense', 'Licença Sixo', 'Sixo license', 'Licencia Sixo'), style: Theme.of(sheet).textTheme.titleLarge),
+            for (final linha in dados) Padding(padding: const EdgeInsets.only(top: 12), child: SelectableText(linha)),
+          ]),
+        ),
+      );
+      return;
+    }
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -692,7 +728,7 @@ class _ConsultaVendasMobileScreenState
           api: _api,
           identificador: venda.idOperacao,
           scaffoldMessengerKey: _scaffoldMessengerKey,
-          title: venda.identificadorPreferencial,
+          title: venda.licenca == null ? venda.identificadorPreferencial : 'Sixo · ${venda.licenca!.plano}',
         );
       },
     );
@@ -801,6 +837,8 @@ class _ConsultaVendasMobileScreenState
                     delay: const Duration(milliseconds: 130),
                     child: _buildSearchAndFilters(),
                   ),
+                  for (final entry in (_resultado?.totalLicencasPorMoeda ?? const <String, double>{}).entries)
+                      Text('${_txt('sales.license.Subscriptionsafterrefunds', 'Assinaturas após reembolsos', 'Subscriptions after refunds', 'Suscripciones tras reembolsos')} · ${entry.key} ${regionalizacao.formatDecimal(entry.value)}'),
                   if (_temFiltrosAtivos) ...<Widget>[
                     const SizedBox(height: 10),
                     _buildActiveFilters(regionalizacao),
@@ -1628,7 +1666,7 @@ class _VendaResumoMobileCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          venda.identificadorPreferencial,
+                          venda.licenca == null ? venda.identificadorPreferencial : 'Sixo · ${venda.licenca!.plano}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -1664,7 +1702,7 @@ class _VendaResumoMobileCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: <Widget>[
                       Text(
-                        regionalizacao.formatCurrency(venda.valorTotal),
+                        venda.licenca == null ? regionalizacao.formatCurrency(venda.valorTotal) : '${venda.licenca!.moeda} ${regionalizacao.formatDecimal(venda.valorTotal)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1734,7 +1772,7 @@ class _VendaResumoMobileCard extends StatelessWidget {
                         'Received',
                         'Recibido',
                       ),
-                      value: regionalizacao.formatCurrency(venda.valorRecebido),
+                      value: venda.licenca == null ? regionalizacao.formatCurrency(venda.valorRecebido) : '${venda.licenca!.moeda} ${regionalizacao.formatDecimal(venda.valorRecebido)}',
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1747,7 +1785,7 @@ class _VendaResumoMobileCard extends StatelessWidget {
                         'Open',
                         'Abierto',
                       ),
-                      value: regionalizacao.formatCurrency(venda.valorEmAberto),
+                      value: venda.licenca == null ? regionalizacao.formatCurrency(venda.valorEmAberto) : '${venda.licenca!.moeda} ${regionalizacao.formatDecimal(venda.valorEmAberto)}',
                       highlight: venda.valorEmAberto > 0.0001,
                     ),
                   ),
