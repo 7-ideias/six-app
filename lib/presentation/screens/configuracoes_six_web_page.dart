@@ -5894,6 +5894,124 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     );
   }
 
+  Widget _buildPreferenciasPessoais() {
+    final theme = Theme.of(context);
+    final tokens = WebThemeTokens.of(context);
+
+    Widget preferenceRow(String title, String hint, Widget control,
+        {bool isSelector = false}) {
+      final description = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title, style: theme.textTheme.titleMedium?.copyWith(
+            color: tokens.primaryText, fontWeight: FontWeight.w700,
+          )),
+          const SizedBox(height: 4),
+          Text(hint, style: theme.textTheme.bodyMedium?.copyWith(
+            color: tokens.secondaryText, height: 1.4,
+          )),
+        ],
+      );
+      return Container(
+        constraints: const BoxConstraints(minHeight: 76),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        child: LayoutBuilder(builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+          if (isSelector && constraints.maxWidth < 560 * scale) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [description, const SizedBox(height: 10), control],
+            );
+          }
+          return Row(children: [
+            Expanded(child: description),
+            const SizedBox(width: 16),
+            if (isSelector) SizedBox(width: 244 * scale, child: control)
+            else control,
+          ]);
+        }),
+      );
+    }
+
+    Widget toggle(String title, String hint, bool value, ValueChanged<bool> update) {
+      return preferenceRow(title, hint, Semantics(
+        label: title,
+        child: Switch(
+          value: value,
+          activeThumbColor: tokens.success,
+          activeTrackColor: tokens.success.withValues(alpha: 0.28),
+          onChanged: (next) {
+            setState(() => update(next));
+            _marcarAlteracao();
+          },
+        ),
+      ));
+    }
+
+    const pages = [
+      'Painel administrativo', 'Vendas', 'Ordem de serviço', 'Agenda financeira',
+    ];
+    final divider = Divider(height: 1, color: tokens.cardBorder);
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.cardBackground,
+        border: Border.all(color: tokens.cardBorder),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.all(18),
+          child: Text('Experiência pessoal de uso',
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: tokens.primaryText, fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        divider,
+        preferenceRow('Página inicial', 'Escolha a tela que abre ao entrar no sistema.',
+          Semantics(
+            label: 'Página inicial',
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: tokens.cardBorder),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  isExpanded: true,
+                  itemHeight: null,
+                  value: _paginaInicialSelecionada,
+                  items: [
+                    for (final page in pages)
+                      DropdownMenuItem(value: page, child: Text(page)),
+                  ],
+                  onChanged: (next) {
+                    if (next == null || next == _paginaInicialSelecionada) return;
+                    setState(() => _paginaInicialSelecionada = next);
+                    _marcarAlteracao();
+                  },
+                ),
+              ),
+            ),
+          ),
+          isSelector: true,
+        ),
+        divider,
+        toggle('Som de notificação', 'Emita um som em eventos importantes.',
+          _receberSomNotificacao, (next) => _receberSomNotificacao = next),
+        divider,
+        toggle('Notificações desktop', 'Exiba alertas enquanto usa o SixoApp na web.',
+          _receberNotificacoesDesktop, (next) => _receberNotificacoesDesktop = next),
+        divider,
+        toggle('Mostrar dicas contextuais', 'Veja orientações durante o uso do sistema.',
+          _mostrarDicasContextuais, (next) => _mostrarDicasContextuais = next),
+      ]),
+    );
+  }
+
   Widget _buildSecaoPreferenciasUsuario() {
     return Column(
       children: [
@@ -5903,75 +6021,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           icone: Icons.person_outline_rounded,
         ),
         const SizedBox(height: 20),
-        _buildBigCard(
-          title: 'Experiência pessoal de uso',
-          subtitle:
-              'Essas opções ajudam o operador a trabalhar melhor no dia a dia sem misturar com as configurações globais da empresa.',
-          child: Wrap(
-            spacing: 16,
-            runSpacing: 16,
-            children: [
-              SizedBox(
-                width: 320,
-                child: _buildDropdownField(
-                  label: 'Página inicial',
-                  value: _paginaInicialSelecionada,
-                  items: const [
-                    'Painel administrativo',
-                    'Vendas',
-                    'Ordem de serviço',
-                    'Agenda financeira',
-                  ],
-                  onChanged: (valor) {
-                    setState(() {
-                      _paginaInicialSelecionada = valor!;
-                    });
-                  },
-                ),
-              ),
-              SizedBox(
-                width: 420,
-                child: _buildSwitchTile(
-                  title: 'Som de notificação',
-                  subtitle: 'Emite feedback sonoro para eventos importantes.',
-                  value: _receberSomNotificacao,
-                  onChanged: (valor) {
-                    setState(() {
-                      _receberSomNotificacao = valor;
-                    });
-                  },
-                ),
-              ),
-              SizedBox(
-                width: 420,
-                child: _buildSwitchTile(
-                  title: 'Notificações desktop',
-                  subtitle:
-                      'Mantém alertas visíveis durante o uso do sistema na web.',
-                  value: _receberNotificacoesDesktop,
-                  onChanged: (valor) {
-                    setState(() {
-                      _receberNotificacoesDesktop = valor;
-                    });
-                  },
-                ),
-              ),
-              SizedBox(
-                width: 420,
-                child: _buildSwitchTile(
-                  title: 'Mostrar dicas contextuais',
-                  subtitle: 'Ajuda novos operadores durante a curva de adoção.',
-                  value: _mostrarDicasContextuais,
-                  onChanged: (valor) {
-                    setState(() {
-                      _mostrarDicasContextuais = valor;
-                    });
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
+        _buildPreferenciasPessoais(),
         const SizedBox(height: 20),
         _buildBigCard(
           title: 'Atalhos favoritos',
