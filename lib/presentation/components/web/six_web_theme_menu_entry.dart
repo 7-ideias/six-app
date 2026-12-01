@@ -29,7 +29,10 @@ class _SixWebThemeMenuEntryState<T>
   @override
   Widget build(BuildContext context) {
     final ThemeProvider themeProvider = context.watch<ThemeProvider>();
-    final bool isDark = themeProvider.themeMode == ThemeMode.dark;
+    final mode = themeProvider.themeMode;
+    final bool isDark = mode == ThemeMode.dark ||
+        (mode == ThemeMode.system &&
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
     final ThemeData theme =
         isDark ? themeProvider.darkTheme : themeProvider.lightTheme;
     final WebThemeTokens tokens = WebThemeTokens.resolve(theme);

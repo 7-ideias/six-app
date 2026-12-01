@@ -1,9 +1,11 @@
 import '../components/web/catalogo_unidades_web.dart';
+import '../components/web/settings_directory.dart';
+import '../components/web/settings_page_storage.dart';
+import '../components/web/appearance_theme_selector.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import '../../l10n/storage_texts.dart';
 import 'storage_usage_web_page.dart';
 import 'dart:convert';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +34,8 @@ import '../theme/web_theme_tokens.dart';
 import 'documentos_personalizados_web_content.dart';
 import 'formas_recebimento_configuracao_content.dart';
 import 'operational_procedures_web_content.dart';
+
+export '../components/web/settings_directory.dart' show SecaoConfiguracaoSix;
 
 void showConfiguracoesSixWebDialog(BuildContext context) {
   showSixWebSettingsDialog(
@@ -62,20 +66,6 @@ class ConfiguracoesSixWebPage extends StatefulWidget {
   @override
   State<ConfiguracoesSixWebPage> createState() =>
       _ConfiguracoesSixWebPageState();
-}
-
-enum SecaoConfiguracaoSix {
-  armazenamento,
-  geral,
-  regionalizacao,
-  aparencia,
-  comunicacao,
-  documentos,
-  procedimentos,
-  operacao,
-  seguranca,
-  preferenciasUsuario,
-  formasRecebimento,
 }
 
 class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
@@ -182,14 +172,17 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   ];
 
   SecaoConfiguracaoSix _secaoAtual = SecaoConfiguracaoSix.geral;
-  bool _possuiAlteracoesNaoSalvas = false;
-  bool _possuiAlteracoesGerais = false;
+  bool _diretorioAberto = true;
+  bool _salvandoConfiguracoes = false;
+  final _busca = TextEditingController();
+  final _estadoDasSecoes = PageStorageBucket();
+  final _secoesEditadas = <SecaoConfiguracaoSix>{};
+  EmpresaModel? _ultimaEmpresaCarregada;
   final ScrollController _conteudoScrollController = ScrollController();
   // ignore: unused_field — estado de loading da aparência (ainda não exibido na UI)
   bool _carregandoAparencia = false;
   bool _carregandoDadosEmpresa = false;
   bool _selecionandoLogo = false;
-  bool _dadosEmpresaCarregados = false;
   bool _carregandoStatusAtendimento = false;
   bool _salvandoStatusAtendimento = false;
   bool _statusAtendimentoCarregado = false;
@@ -236,15 +229,19 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
       final config = await _aparenciaService.buscarAparencia();
       if (!mounted) return;
       setState(() {
-        _temaSelecionado = config.tema.label;
         _densidadeSelecionada = SixThemeResolver().densidade.label;
         _corPrimaria = config.paleta.primaria;
         _corSecundaria = config.paleta.secundaria;
         _corDestaque = config.paleta.destaque;
         _corAlerta = config.paleta.alerta;
 
-        // Atualiza o resolver global para que outras partes do app possam usar
-        SixThemeResolver().atualizarConfiguracao(config);
+        // O login já aplicou o tema da empresa. O usuário pode ter usado
+        // o atalho do avatar desde então ou durante a busca da paleta.
+        final resolver = SixThemeResolver();
+        resolver.atualizarConfiguracao(ConfiguracaoAparenciaSistema(
+          tema: resolver.tema,
+          paleta: config.paleta,
+        ));
       });
     } catch (e) {
       debugPrint('Erro ao carregar aparência: $e');
@@ -457,15 +454,12 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
       if (!mounted) return;
       setState(() {
         _aplicarDadosDaEmpresa(empresa);
-        _dadosEmpresaCarregados = true;
-        _possuiAlteracoesGerais = false;
         _carregandoDadosEmpresa = false;
       });
     } catch (e) {
       debugPrint('Erro ao carregar dados da empresa: $e');
       if (!mounted) return;
       setState(() {
-        _dadosEmpresaCarregados = false;
         _erroDadosEmpresa = _i18n(
           'empresa.configuracao.loadError',
           'Não foi possível carregar os dados da empresa.',
@@ -522,6 +516,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   void _aplicarDadosDaEmpresa(EmpresaModel empresa) {
+    _ultimaEmpresaCarregada = empresa;
+    _secoesEditadas.remove(SecaoConfiguracaoSix.geral);
     _nomeEmpresaController.text = _normalizarCampoEmpresa(empresa.nomeEmpresa);
     _nomeFantasiaController.text = _normalizarCampoEmpresa(
       empresa.nomeFantasia,
@@ -580,8 +576,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     if (!mounted) return;
     setState(() {
       _aplicarDadosDaEmpresa(atualizada);
-      _dadosEmpresaCarregados = true;
-      _possuiAlteracoesGerais = false;
       _erroDadosEmpresa = null;
     });
   }
@@ -700,7 +694,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
       setState(() {
         _logoBase64 = 'data:$mimeType;base64,${base64Encode(bytes)}';
         _selecionandoLogo = false;
-        _possuiAlteracoesGerais = true;
       });
       _marcarAlteracao();
     } catch (e) {
@@ -722,7 +715,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   void _removerLogoEmpresa() {
     setState(() {
       _logoBase64 = '';
-      _possuiAlteracoesGerais = true;
     });
     _marcarAlteracao();
   }
@@ -820,7 +812,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           })
           .toList(growable: false);
       _horariosAtendimentoEditados = true;
-      _possuiAlteracoesGerais = true;
     });
     _marcarAlteracao();
   }
@@ -857,7 +848,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           })
           .toList(growable: false);
       _horariosAtendimentoEditados = true;
-      _possuiAlteracoesGerais = true;
     });
     _marcarAlteracao();
   }
@@ -873,7 +863,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           )
           .toList(growable: false);
       _horariosAtendimentoEditados = true;
-      _possuiAlteracoesGerais = true;
     });
     _marcarAlteracao();
   }
@@ -1031,7 +1020,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   bool _aplicarArredondamentoFinanceiro = true;
 
   // Aparência
-  String _temaSelecionado = 'Claro';
   String _densidadeSelecionada = 'Confortável';
   Color _corPrimaria = const Color(0xFF1F3C88);
   Color _corSecundaria = const Color(0xFF5E81F4);
@@ -1158,6 +1146,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
 
   @override
   void dispose() {
+    _busca.dispose();
     _nomeEmpresaController.dispose();
     _nomeFantasiaController.dispose();
     _documentoFiscalController.dispose();
@@ -1190,10 +1179,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   // =========================
 
   void _marcarAlteracao() {
-    if (!_possuiAlteracoesNaoSalvas) {
-      setState(() {
-        _possuiAlteracoesNaoSalvas = true;
-      });
+    if (!_secoesEditadas.contains(_secaoAtual)) {
+      setState(() => _secoesEditadas.add(_secaoAtual));
     }
   }
 
@@ -1221,9 +1208,10 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   void _selecionarSecao(SecaoConfiguracaoSix secao) {
-    if (_secaoAtual == secao) return;
+    if (!_diretorioAberto && _secaoAtual == secao) return;
 
     setState(() {
+      _diretorioAberto = false;
       _secaoAtual = secao;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1236,20 +1224,12 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     });
   }
 
-  void _selecionarTemaVisual(String tema) {
-    setState(() {
-      _temaSelecionado = tema;
-    });
-    _aplicarAparenciaPreview();
-    _marcarAlteracao();
-  }
-
   void _aplicarAparenciaPreview() {
     final resolver = SixThemeResolver();
     final paletaAtual = resolver.paleta;
     resolver.atualizarConfiguracao(
       ConfiguracaoAparenciaSistema(
-        tema: TemaSistema.fromLabel(_temaSelecionado),
+        tema: resolver.tema,
         paleta: PaletaSistema(
           primaria: _corPrimaria,
           secundaria: _corSecundaria,
@@ -1268,68 +1248,81 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   Future<void> _salvarConfiguracoes() async {
-    if (_carregandoDadosEmpresa || _selecionandoLogo) {
+    if (_salvandoConfiguracoes || _carregandoDadosEmpresa || _selecionandoLogo) {
       return;
     }
 
     final localeProvider = context.read<LocaleSettingsProvider>();
 
     setState(() {
-      _carregandoAparencia = true;
+      _salvandoConfiguracoes = true;
     });
 
     try {
-      if (_dadosEmpresaCarregados || _possuiAlteracoesGerais) {
+      if (_secaoAtual == SecaoConfiguracaoSix.geral) {
         await _salvarDadosDaEmpresa();
       }
 
-      await _salvarStatusAtendimentoSeNecessario();
-
-      final idiomaEditado = _idiomaEditado;
-      final locale = idiomaEditado == null
-          ? null
-          : _mapIdiomaSelecionadoParaLocale(idiomaEditado);
-
-      final configuracaoRegionalizacao = localeProvider.companyConfig.copyWith(
-        countryCode: _paisEditado,
-        formatting: _formatacaoEditada,
-      );
-
-      if (locale != null || _paisEditado != null || _formatacaoEditada != null) {
-        await localeProvider.saveRegionalSettings(
-          configuracaoRegionalizacao,
-          selectedLanguage: locale,
-        );
-        if (!mounted) return;
-        setState(() {
-          _idiomaEditado = null;
-          _paisEditado = null;
-          _formatacaoEditada = null;
-        });
+      if (_secaoAtual == SecaoConfiguracaoSix.operacao) {
+        await _salvarStatusAtendimentoSeNecessario();
       }
 
-      final configuracao = ConfiguracaoAparenciaSistema(
-        tema: TemaSistema.fromLabel(_temaSelecionado),
-        paleta: PaletaSistema(
-          primaria: _corPrimaria,
-          secundaria: _corSecundaria,
-          destaque: _corDestaque,
-          alerta: _corAlerta,
-          fundo: SixThemeResolver().paleta.fundo,
-          superficie: SixThemeResolver().paleta.superficie,
-          textoPrimario: SixThemeResolver().paleta.textoPrimario,
-          textoSecundario: SixThemeResolver().paleta.textoSecundario,
-        ),
-      );
+      if (_secaoAtual == SecaoConfiguracaoSix.regionalizacao) {
+        final idiomaEditado = _idiomaEditado;
+        final locale = idiomaEditado == null
+            ? null
+            : _mapIdiomaSelecionadoParaLocale(idiomaEditado);
 
-      await _aparenciaService.salvarAparencia(configuracao);
-      SixThemeResolver().atualizarConfiguracao(configuracao);
-      SixThemeResolver().atualizarDensidade(
-        DensidadeVisualSistema.fromLabel(_densidadeSelecionada),
-      );
+        final configuracaoRegionalizacao = localeProvider.companyConfig.copyWith(
+          countryCode: _paisEditado,
+          formatting: _formatacaoEditada,
+        );
 
+        if (locale != null || _paisEditado != null || _formatacaoEditada != null) {
+          await localeProvider.saveRegionalSettings(
+            configuracaoRegionalizacao,
+            selectedLanguage: locale,
+          );
+          if (!mounted) return;
+          setState(() {
+            _idiomaEditado = null;
+            _paisEditado = null;
+            _formatacaoEditada = null;
+          });
+        }
+      }
+
+      if (_secaoAtual == SecaoConfiguracaoSix.aparencia) {
+        final resolver = SixThemeResolver();
+        final temaAtual = resolver.tema;
+        final temaSalvo = temaAtual == TemaSistema.automatico
+            ? (MediaQuery.platformBrightnessOf(context) == Brightness.dark
+                ? TemaSistema.escuro
+                : TemaSistema.claro)
+            : temaAtual;
+        final configuracao = ConfiguracaoAparenciaSistema(
+          tema: temaSalvo,
+          paleta: PaletaSistema(
+            primaria: _corPrimaria,
+            secundaria: _corSecundaria,
+            destaque: _corDestaque,
+            alerta: _corAlerta,
+            fundo: SixThemeResolver().paleta.fundo,
+            superficie: SixThemeResolver().paleta.superficie,
+            textoPrimario: SixThemeResolver().paleta.textoPrimario,
+            textoSecundario: SixThemeResolver().paleta.textoSecundario,
+          ),
+        );
+
+        await _aparenciaService.salvarAparencia(configuracao);
+        if (mounted && resolver.tema == TemaSistema.automatico) {
+          resolver.atualizarTema(temaSalvo);
+        }
+      }
+
+      if (!mounted) return;
       setState(() {
-        _possuiAlteracoesNaoSalvas = false;
+        _secoesEditadas.remove(_secaoAtual);
       });
 
       if (mounted) {
@@ -1350,7 +1343,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     } finally {
       if (mounted) {
         setState(() {
-          _carregandoAparencia = false;
+          _salvandoConfiguracoes = false;
         });
       }
     }
@@ -1380,32 +1373,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     );
   }
 
-  String _tituloSecao(SecaoConfiguracaoSix secao) {
-    switch (secao) {
-      case SecaoConfiguracaoSix.armazenamento:
-        return storageText(context, 'title');
-      case SecaoConfiguracaoSix.formasRecebimento:
-        return context.t('paymentSettings.title');
-      case SecaoConfiguracaoSix.geral:
-        return 'Geral';
-      case SecaoConfiguracaoSix.regionalizacao:
-        return 'Regionalização';
-      case SecaoConfiguracaoSix.aparencia:
-        return 'Aparência';
-      case SecaoConfiguracaoSix.comunicacao:
-        return 'Comunicação';
-      case SecaoConfiguracaoSix.documentos:
-        return 'Documentos';
-      case SecaoConfiguracaoSix.procedimentos:
-        return 'Procedimentos';
-      case SecaoConfiguracaoSix.operacao:
-        return 'Regras operacionais';
-      case SecaoConfiguracaoSix.seguranca:
-        return 'Segurança';
-      case SecaoConfiguracaoSix.preferenciasUsuario:
-        return 'Preferências do usuário';
-    }
-  }
+  String _tituloSecao(SecaoConfiguracaoSix secao) => secao.titulo(context);
 
   String _descricaoSecao(SecaoConfiguracaoSix secao) {
     switch (secao) {
@@ -2035,201 +2003,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     );
   }
 
-  Widget _buildSecoesHeader() {
-    final theme = Theme.of(context);
-    final tokens = WebThemeTokens.of(context);
-
-    final itens = [
-      if (context.watch<ColaboradorAutorizacoesProvider>().podeConsultarPlanoEConsumo)
-        (
-          secao: SecaoConfiguracaoSix.armazenamento,
-          titulo: storageText(context, 'title'),
-          icone: Icons.cloud_outlined,
-        ),
-      (
-        secao: SecaoConfiguracaoSix.formasRecebimento,
-        titulo: context.t('paymentSettings.title'),
-        icone: Icons.payments_outlined,
-      ),
-      (
-        secao: SecaoConfiguracaoSix.geral,
-        titulo: 'Geral',
-        icone: Icons.apartment_rounded,
-      ),
-      (
-        secao: SecaoConfiguracaoSix.regionalizacao,
-        titulo: 'Regionalização',
-        icone: Icons.public_rounded,
-      ),
-      (
-        secao: SecaoConfiguracaoSix.aparencia,
-        titulo: 'Aparência',
-        icone: Icons.palette_rounded,
-      ),
-      (
-        secao: SecaoConfiguracaoSix.comunicacao,
-        titulo: 'Comunicação',
-        icone: Icons.markunread_outlined,
-      ),
-      (
-        secao: SecaoConfiguracaoSix.documentos,
-        titulo: 'Documentos',
-        icone: Icons.picture_as_pdf_rounded,
-      ),
-      (
-        secao: SecaoConfiguracaoSix.procedimentos,
-        titulo: 'Procedimentos',
-        icone: Icons.fact_check_outlined,
-      ),
-      (
-        secao: SecaoConfiguracaoSix.operacao,
-        titulo: 'Regras operacionais',
-        icone: Icons.settings_suggest_rounded,
-      ),
-      (
-        secao: SecaoConfiguracaoSix.seguranca,
-        titulo: 'Segurança',
-        icone: Icons.security_rounded,
-      ),
-      (
-        secao: SecaoConfiguracaoSix.preferenciasUsuario,
-        titulo: 'Usuário',
-        icone: Icons.person_outline_rounded,
-      ),
-    ];
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Configurações',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        color: tokens.primaryText,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Dados institucionais, regionalização, aparência, documentos, segurança e operação do comércio.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: tokens.secondaryText,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: tokens.selectedBackground,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: tokens.selectedBorder),
-                ),
-                child: Text(
-                  _tituloSecao(_secaoAtual),
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: tokens.primaryText,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children:
-                itens.map((item) {
-                  final bool selecionado = _secaoAtual == item.secao;
-
-                  return Semantics(
-                    button: true,
-                    selected: selecionado,
-                    label: 'Abrir ${item.titulo}',
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
-                        onTap: () => _selecionarSecao(item.secao),
-                        child: AnimatedContainer(
-                          duration: WebThemeTokens.transitionDuration,
-                          curve: WebThemeTokens.transitionCurve,
-                          constraints: const BoxConstraints(minHeight: 48),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                selecionado
-                                    ? tokens.selectedBackground
-                                    : tokens.cardBackground,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color:
-                                  selecionado
-                                      ? tokens.selectedBorder
-                                      : tokens.cardBorder,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                item.icone,
-                                size: 19,
-                                color:
-                                    selecionado
-                                        ? tokens.info
-                                        : tokens.secondaryText,
-                              ),
-                              const SizedBox(width: 9),
-                              Text(
-                                item.titulo,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color:
-                                      selecionado
-                                          ? tokens.primaryText
-                                          : tokens.secondaryText,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSectionHeader({
     required String titulo,
     required String descricao,
@@ -2364,42 +2137,58 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
       duration: WebThemeTokens.transitionDuration,
       curve: WebThemeTokens.transitionCurve,
       opacity: enabled ? 1 : 0.55,
-      child: TextField(
-        controller: controller,
-        enabled: enabled,
-        maxLines: maxLines,
-        keyboardType: keyboardType,
-        onChanged: (_) {
-          setState(() {
-            if (marcarAlteracaoGeral) {
-              _possuiAlteracoesGerais = true;
-            }
-          });
-          _marcarAlteracao();
-        },
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          helperText: helperText,
-          filled: true,
-          fillColor: tokens.inputBackground,
-          labelStyle: TextStyle(color: tokens.secondaryText),
-          hintStyle: TextStyle(color: tokens.mutedText),
-          helperStyle: TextStyle(color: tokens.mutedText),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: tokens.cardBorder),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ExcludeSemantics(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: tokens.secondaryText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
-          disabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: tokens.cardBorder),
+          const SizedBox(height: 6),
+          Semantics(
+            label: label,
+            child: TextField(
+              controller: controller,
+              enabled: enabled,
+              maxLines: maxLines,
+              keyboardType: keyboardType,
+              onChanged: (_) {
+                if (marcarAlteracaoGeral) {
+                  setState(() => _secoesEditadas.add(SecaoConfiguracaoSix.geral));
+                } else {
+                  _marcarAlteracao();
+                }
+              },
+              decoration: InputDecoration(
+                hintText: hint,
+                helperText: helperText,
+                filled: true,
+                fillColor: tokens.inputBackground,
+                helperMaxLines: 4,
+                hintStyle: TextStyle(color: tokens.mutedText),
+                helperStyle: TextStyle(color: tokens.mutedText),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: BorderSide(color: tokens.cardBorder),
+                ),
+                disabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: BorderSide(color: tokens.cardBorder),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: BorderSide(color: tokens.selectedBorder, width: 1.4),
+                ),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+              ),
+            ),
           ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: tokens.selectedBorder, width: 1.4),
-          ),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
-        ),
+        ],
       ),
     );
   }
@@ -2619,304 +2408,80 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     );
   }
 
-  Widget _buildThemeOptionCard({
-    required String label,
-    required String description,
-    required IconData icon,
-  }) {
-    final theme = Theme.of(context);
-    final tokens = WebThemeTokens.of(context);
-    final bool selected = _temaSelecionado == label;
+  bool get _acoesOcupadas => _salvandoConfiguracoes || _carregandoAparencia ||
+      _carregandoDadosEmpresa || _selecionandoLogo || _carregandoStatusAtendimento ||
+      _salvandoStatusAtendimento;
 
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Tema $label',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: () => _selecionarTemaVisual(label),
-          child: AnimatedContainer(
-            duration: WebThemeTokens.transitionDuration,
-            curve: WebThemeTokens.transitionCurve,
-            width: 300,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: selected ? tokens.selectedBackground : tokens.surfaceMuted,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: selected ? tokens.selectedBorder : tokens.cardBorder,
-                width: selected ? 1.5 : 1,
-              ),
+  void _descartarDadosEmpresa() {
+    final empresa = _ultimaEmpresaCarregada;
+    if (empresa == null) {
+      _carregarDadosDaEmpresa();
+      return;
+    }
+    setState(() {
+      _aplicarDadosDaEmpresa(empresa);
+    });
+  }
+
+  Widget _buildAcoesEdicao() {
+    final ocupado = _acoesOcupadas;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Wrap(spacing: 8, runSpacing: 4, children: [
+          if (_secaoAtual == SecaoConfiguracaoSix.geral)
+            TextButton(
+              onPressed: ocupado ? null : _descartarDadosEmpresa,
+              child: Text(context.t('settingsDirectory.discard')),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color:
-                        selected
-                            ? tokens.surfaceElevated
-                            : tokens.inputBackground,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color:
-                          selected ? tokens.selectedBorder : tokens.cardBorder,
-                    ),
-                  ),
-                  child: Icon(
-                    icon,
-                    color: selected ? tokens.info : tokens.mutedText,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                color: tokens.primaryText,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          AnimatedSwitcher(
-                            duration: WebThemeTokens.transitionDuration,
-                            child:
-                                selected
-                                    ? Icon(
-                                      Icons.check_circle_rounded,
-                                      key: const ValueKey('selected'),
-                                      color: tokens.info,
-                                      size: 20,
-                                    )
-                                    : Icon(
-                                      Icons.radio_button_unchecked_rounded,
-                                      key: const ValueKey('not-selected'),
-                                      color: tokens.mutedText,
-                                      size: 20,
-                                    ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        description,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: tokens.secondaryText,
-                          height: 1.35,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (selected) ...[
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: tokens.surfaceElevated,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: tokens.selectedBorder),
-                          ),
-                          child: Text(
-                            'Selecionado',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: tokens.primaryText,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          FilledButton.icon(
+            onPressed: ocupado ? null : _salvarConfiguracoes,
+            icon: const Icon(Icons.save_outlined, size: 18),
+            label: Text(context.t('settingsDirectory.save')),
           ),
-        ),
+        ]),
       ),
     );
   }
 
-  Widget _buildThemeOptions() {
-    return Wrap(
-      spacing: 16,
-      runSpacing: 16,
-      children: [
-        _buildThemeOptionCard(
-          label: 'Claro',
-          description: 'Superfícies claras para ambientes com muita luz.',
-          icon: Icons.light_mode_rounded,
-        ),
-        _buildThemeOptionCard(
-          label: 'Escuro',
-          description: 'Base fria e confortável para operação prolongada.',
-          icon: Icons.dark_mode_rounded,
-        ),
-        _buildThemeOptionCard(
-          label: 'Automático',
-          description: 'Segue a preferência do sistema quando disponível.',
-          icon: Icons.brightness_auto_rounded,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFloatingActions() {
-    final theme = Theme.of(context);
-    final tokens = WebThemeTokens.of(context);
-    final bool salvando =
-        _carregandoAparencia ||
-        _carregandoDadosEmpresa ||
-        _selecionandoLogo ||
-        _carregandoStatusAtendimento ||
-        _salvandoStatusAtendimento;
-    final bool compact = MediaQuery.of(context).size.width < 760;
-
-    Widget statusBadge() {
-      final bool pendente = _possuiAlteracoesNaoSalvas;
-      final Color color = pendente ? tokens.warning : tokens.success;
-
-      return Container(
-        height: 38,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(
-            color.withValues(alpha: 0.12),
-            tokens.surfaceElevated,
-          ),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: color.withValues(alpha: 0.28)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+  Widget _buildCaminho() {
+    final podeSalvar = _secaoAtual != SecaoConfiguracaoSix.formasRecebimento;
+    return Row(children: [
+      Expanded(
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: WebThemeTokens.of(context).info),
+              onPressed: () => setState(() => _diretorioAberto = true),
+              child: Text(context.t('settingsDirectory.settings')),
             ),
-            const SizedBox(width: 8),
-            Text(
-              pendente ? 'Alterações pendentes' : 'Tudo salvo',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: tokens.primaryText,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            const Icon(Icons.chevron_right_rounded, size: 16),
+            Text(_tituloSecao(_secaoAtual)),
           ],
         ),
-      );
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: tokens.surface.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: tokens.cardBorder, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.10),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!compact) ...[statusBadge(), const SizedBox(width: 8)],
-              if (widget.embedded && widget.onBack != null) ...[
-                OutlinedButton.icon(
-                  onPressed: widget.onBack,
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  label: const Text('Fechar'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: tokens.primaryText,
-                    side: BorderSide(color: tokens.cardBorder),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 14,
-                    ),
-                    shape: const StadiumBorder(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Tooltip(
-                message: 'Restaurar valores padrão da seção atual',
-                child: OutlinedButton(
-                  onPressed: _restaurarPadraoDaSecao,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: tokens.info,
-                    side: BorderSide(color: tokens.cardBorder),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 12 : 14,
-                      vertical: 14,
-                    ),
-                    shape: const StadiumBorder(),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.restart_alt_rounded, size: 18),
-                      if (!compact) ...[
-                        const SizedBox(width: 8),
-                        const Text('Restaurar'),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
-                onPressed: salvando ? null : _salvarConfiguracoes,
-                icon:
-                    salvando
-                        ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: theme.colorScheme.onPrimary,
-                          ),
-                        )
-                        : const Icon(Icons.save_outlined, size: 18),
-                label: Text(salvando ? 'Salvando...' : 'Salvar'),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 16,
-                  ),
-                  shape: const StadiumBorder(),
-                  textStyle: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
-    );
+      if (podeSalvar)
+        PopupMenuButton<String>(
+          tooltip: context.t('settingsDirectory.actions'),
+          enabled: !_acoesOcupadas,
+          onSelected: (value) {
+            if (value == 'restore') _restaurarPadraoDaSecao();
+            if (value == 'save') _salvarConfiguracoes();
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'restore', child: Text(context.t('settingsDirectory.restore'))),
+            PopupMenuItem(value: 'save', child: Text(context.t('common.save'))),
+          ],
+        ),
+      if (widget.embedded && widget.onBack != null)
+        IconButton(
+          tooltip: context.t('common.close'),
+          onPressed: widget.onBack,
+          icon: const Icon(Icons.close_rounded),
+        ),
+    ]);
   }
 
   Widget _buildConteudoSecao() {
@@ -2953,7 +2518,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     }
   }
 
-  Widget _buildDadosEmpresaForm() {
+  Widget _buildDadosEmpresaForm({bool contato = false}) {
     if (_carregandoDadosEmpresa) {
       return SixBackendLoading(
         key: const ValueKey('dados-empresa-loading'),
@@ -2974,18 +2539,18 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     }
 
     return LayoutBuilder(
-      key: const ValueKey('dados-empresa-form'),
+      key: ValueKey(contato ? 'dados-empresa-contato' : 'dados-empresa-form'),
       builder: (context, constraints) {
         final double available =
             constraints.maxWidth.isFinite ? constraints.maxWidth : 656;
         final bool compacto = available < 700;
-        final double fieldWidth = compacto ? available : 320;
-        final double wideFieldWidth = compacto ? available : 656;
+        final double fieldWidth = compacto ? available : (available - 16) / 2;
+        final double wideFieldWidth = available;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (_erroDadosEmpresa != null) ...[
+            if (!contato && _erroDadosEmpresa != null) ...[
               _buildDadosEmpresaErro(),
               const SizedBox(height: 16),
             ],
@@ -2993,80 +2558,83 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               spacing: 16,
               runSpacing: 16,
               children: [
-                SizedBox(
-                  width: fieldWidth,
-                  child: _buildTextField(
-                    label: _i18n(
-                      'configuracoes.companyName',
-                      'Nome da empresa',
+                if (!contato) ...[
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _buildTextField(
+                      label: _i18n(
+                        'configuracoes.companyName',
+                        'Nome da empresa',
+                      ),
+                      controller: _nomeEmpresaController,
+                      marcarAlteracaoGeral: true,
                     ),
-                    controller: _nomeEmpresaController,
-                    marcarAlteracaoGeral: true,
                   ),
-                ),
-                SizedBox(
-                  width: fieldWidth,
-                  child: _buildTextField(
-                    label: _i18n('configuracoes.tradeName', 'Nome fantasia'),
-                    controller: _nomeFantasiaController,
-                    marcarAlteracaoGeral: true,
-                  ),
-                ),
-                SizedBox(
-                  width: fieldWidth,
-                  child: _buildTextField(
-                    label: _i18n(
-                      'configuracoes.taxDocument',
-                      'Documento fiscal',
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _buildTextField(
+                      label: _i18n('configuracoes.tradeName', 'Nome fantasia'),
+                      controller: _nomeFantasiaController,
+                      marcarAlteracaoGeral: true,
                     ),
-                    controller: _documentoFiscalController,
-                    marcarAlteracaoGeral: true,
                   ),
-                ),
-                SizedBox(
-                  width: fieldWidth,
-                  child: _buildTextField(
-                    label: _i18n('configuracoes.phone', 'Telefone'),
-                    controller: _telefoneController,
-                    keyboardType: TextInputType.phone,
-                    marcarAlteracaoGeral: true,
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _buildTextField(
+                      label: _i18n(
+                        'configuracoes.taxDocument',
+                        'Documento fiscal',
+                      ),
+                      controller: _documentoFiscalController,
+                      marcarAlteracaoGeral: true,
+                    ),
                   ),
-                ),
-                SizedBox(
-                  width: fieldWidth,
-                  child: _buildTextField(
-                    label: _i18n('configuracoes.whatsapp', 'WhatsApp'),
-                    controller: _whatsAppController,
-                    keyboardType: TextInputType.phone,
-                    marcarAlteracaoGeral: true,
+                ] else ...[
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _buildTextField(
+                      label: _i18n('configuracoes.phone', 'Telefone'),
+                      controller: _telefoneController,
+                      keyboardType: TextInputType.phone,
+                      marcarAlteracaoGeral: true,
+                    ),
                   ),
-                ),
-                SizedBox(
-                  width: fieldWidth,
-                  child: _buildTextField(
-                    label: _i18n('configuracoes.mainEmail', 'Email principal'),
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    marcarAlteracaoGeral: true,
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _buildTextField(
+                      label: _i18n('configuracoes.whatsapp', 'WhatsApp'),
+                      controller: _whatsAppController,
+                      keyboardType: TextInputType.phone,
+                      marcarAlteracaoGeral: true,
+                    ),
                   ),
-                ),
-                SizedBox(
-                  width: fieldWidth,
-                  child: _buildTextField(
-                    label: _i18n('configuracoes.website', 'Site'),
-                    controller: _siteController,
-                    keyboardType: TextInputType.url,
-                    marcarAlteracaoGeral: true,
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _buildTextField(
+                      label: _i18n('configuracoes.mainEmail', 'Email principal'),
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      marcarAlteracaoGeral: true,
+                    ),
                   ),
-                ),
-                SizedBox(
-                  width: wideFieldWidth,
-                  child: _buildTextField(
-                    label: _i18n('configuracoes.address', 'Endereço'),
-                    controller: _enderecoController,
-                    marcarAlteracaoGeral: true,
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _buildTextField(
+                      label: _i18n('configuracoes.website', 'Site'),
+                      controller: _siteController,
+                      keyboardType: TextInputType.url,
+                      marcarAlteracaoGeral: true,
+                    ),
                   ),
-                ),
+                  SizedBox(
+                    width: wideFieldWidth,
+                    child: _buildTextField(
+                      label: _i18n('configuracoes.address', 'Endereço'),
+                      controller: _enderecoController,
+                      marcarAlteracaoGeral: true,
+                    ),
+                  ),
+                ],
               ],
             ),
           ],
@@ -3661,71 +3229,67 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     );
   }
 
-  Widget _buildSecaoGeral() {
-    final tokens = WebThemeTokens.of(context);
+  String _resumoHorarios() {
+    if (!_horariosAtendimentoConfiguradosNoBackend && !_horariosAtendimentoEditados) {
+      return context.t('settingsDirectory.hoursUnset');
+    }
+    final abertos = _horariosAtendimento.where((dia) => !dia.fechado).toList();
+    if (abertos.isEmpty) return context.t('settingsDirectory.closed');
+    final primeiro = abertos.first;
+    final mesmoHorario = abertos.every((dia) => dia.inicio == primeiro.inicio && dia.fim == primeiro.fim);
+    final dias = abertos.map((dia) => _labelDiaSemana(dia.diaSemana)).join(', ');
+    if (!mesmoHorario) return dias;
+    final semanaUtil = abertos.map((dia) => dia.diaSemana).join(',') ==
+        _diasSemanaAtendimento.take(5).join(',');
+    final periodo = semanaUtil ? context.t('settingsDirectory.weekdays') : dias;
+    return '$periodo · ${primeiro.inicio}–${primeiro.fim}';
+  }
 
-    return Column(
-      children: [
-        _buildSectionHeader(
-          titulo: _i18n(
-            'configuracoes.generalTitle',
-            'Configurações institucionais',
+  Widget _buildSecaoGeral() {
+    final theme = Theme.of(context);
+    final contato = [
+      _emailController.text, _telefoneController.text, _whatsAppController.text,
+      _enderecoController.text, _siteController.text,
+    ].map((valor) => valor.trim()).firstWhere((valor) => valor.isNotEmpty, orElse: () => '');
+    return Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1120),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(_tituloSecao(SecaoConfiguracaoSix.geral),
+              style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text(context.t('settingsDirectory.hint.geral')),
+          const SizedBox(height: 32),
+          Text(context.t('settingsDirectory.identity'), style: theme.textTheme.titleLarge),
+          const Divider(height: 24),
+          _buildDadosEmpresaForm(),
+          const SizedBox(height: 24),
+          ExpansionTile(
+            key: const PageStorageKey('settings-contact'),
+            childrenPadding: const EdgeInsets.symmetric(vertical: 12),
+            leading: const Icon(Icons.location_on_outlined),
+            title: Text(context.t('settingsDirectory.contact')),
+            subtitle: contato.isEmpty ? null : Text(contato),
+            children: [SettingsPageStorage(child: _buildDadosEmpresaForm(contato: true))],
           ),
-          descricao: _descricaoSecao(SecaoConfiguracaoSix.geral),
-          icone: Icons.apartment_rounded,
-        ),
-        const SizedBox(height: 20),
-        _buildBigCard(
-          title: _i18n(
-            'configuracoes.businessIdentity',
-            'Identidade do comércio',
+          ExpansionTile(
+            key: const PageStorageKey('settings-hours'),
+            childrenPadding: const EdgeInsets.symmetric(vertical: 12),
+            leading: const Icon(Icons.schedule_outlined),
+            title: Text(_i18n('configuracoes.businessHoursTitle', 'Horário de atendimento')),
+            subtitle: _carregandoDadosEmpresa ? null : Text(_resumoHorarios()),
+            children: [SettingsPageStorage(child: _buildHorariosAtendimentoForm())],
           ),
-          subtitle: _i18n(
-            'configuracoes.businessIdentitySubtitle',
-            'Informações usadas em cabeçalhos de documentos, relatórios, ordens de serviço e comunicações da loja.',
+          ExpansionTile(
+            key: const PageStorageKey('settings-branding'),
+            childrenPadding: const EdgeInsets.symmetric(vertical: 12),
+            leading: const Icon(Icons.image_outlined),
+            title: Text(context.t('settingsDirectory.branding')),
+            children: [SettingsPageStorage(child: _buildBrandingInstitucionalForm())],
           ),
-          trailing: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              color: tokens.selectedBackground,
-              border: Border.all(color: tokens.selectedBorder),
-            ),
-            child: Text(
-              _i18n('configuracoes.required', 'Obrigatório'),
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: tokens.primaryText,
-              ),
-            ),
-          ),
-          child: _buildDadosEmpresaForm(),
-        ),
-        const SizedBox(height: 20),
-        _buildBigCard(
-          title: _i18n(
-            'configuracoes.businessHoursTitle',
-            'Horário de atendimento',
-          ),
-          subtitle: _i18n(
-            'configuracoes.businessHoursSubtitle',
-            'Defina quando o comércio atende clientes e mostre essa informação no acompanhamento público do serviço.',
-          ),
-          child: _buildHorariosAtendimentoForm(),
-        ),
-        const SizedBox(height: 20),
-        _buildBigCard(
-          title: _i18n(
-            'configuracoes.institutionalBranding',
-            'Branding institucional',
-          ),
-          subtitle: _i18n(
-            'configuracoes.institutionalBrandingSubtitle',
-            'Estruture a apresentação da marca para a web, PDFs e comunicações futuras do sistema.',
-          ),
-          child: _buildBrandingInstitucionalForm(),
-        ),
-      ],
+        ]),
+      ),
     );
   }
 
@@ -3768,7 +3332,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                     if (valor == null) return;
                     setState(() {
                       _idiomaEditado = valor;
-                      _possuiAlteracoesNaoSalvas = true;
+                      _secoesEditadas.add(_secaoAtual);
                     });
                   },
                 ),
@@ -4038,123 +3602,122 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   Widget _buildSecaoAparencia() {
-    return Column(
-      children: [
-        _buildSectionHeader(
-          titulo: 'Aparência e personalização visual',
-          descricao: _descricaoSecao(SecaoConfiguracaoSix.aparencia),
-          icone: Icons.palette_rounded,
-        ),
-        const SizedBox(height: 20),
-        _buildBigCard(
-          title: 'Tema e densidade visual',
-          subtitle:
-              'Ajuste a experiência visual do operador para diferentes perfis de uso e ambientes.',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildThemeOptions(),
-              const SizedBox(height: 20),
-              Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: [
-                  SizedBox(
-                    width: 320,
-                    child: _buildDropdownField(
-                      label: 'Densidade visual',
-                      value: _densidadeSelecionada,
-                      items: const ['Confortável', 'Compacta', 'Expandida'],
-                      onChanged: (valor) {
-                        setState(() {
-                          _densidadeSelecionada = valor!;
-                        });
-                        _aplicarAparenciaPreview();
-                        _marcarAlteracao();
-                      },
-                    ),
-                  ),
-                ],
+    final theme = Theme.of(context);
+    final tokens = WebThemeTokens.of(context);
+    final densidades = {
+      for (final valor in DensidadeVisualSistema.values)
+        valor: context.t('appearanceSettings.density.${valor.name}'),
+    };
+    final densidade = DensidadeVisualSistema.fromLabel(_densidadeSelecionada);
+
+    void atualizarCor(VoidCallback editar) {
+      setState(editar);
+      _aplicarAparenciaPreview();
+    }
+
+    return Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1080),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _tituloSecao(SecaoConfiguracaoSix.aparencia),
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        _buildBigCard(
-          title: 'Paleta do sistema',
-          subtitle:
-              'Essas cores serão úteis para branding do comércio, dashboards e futura personalização premium.',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: 16,
-                runSpacing: 16,
+            ),
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 28,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                AppearanceThemeSelector(onEdited: _marcarAlteracao),
+                SizedBox(
+                  width: 220,
+                  child: SixWebSelectField(
+                    label: context.t('appearanceSettings.density'),
+                    value: densidades[densidade]!,
+                    items: densidades.values.toList(),
+                    onSelected: (label) {
+                      final escolha = densidades.entries.firstWhere(
+                        (entry) => entry.value == label,
+                      ).key;
+                      setState(() => _densidadeSelecionada = escolha.label);
+                      SixThemeResolver().atualizarDensidade(escolha);
+                      _marcarAlteracao();
+                    },
+                  ),
+                ),
+              ],
+            ),
+            Divider(height: 40, color: tokens.divider),
+            Text(
+              context.t('appearanceSettings.palette'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            LayoutBuilder(builder: (context, constraints) {
+              const gap = 12.0;
+              final columns = constraints.maxWidth >= 960
+                  ? 4
+                  : constraints.maxWidth >= 520 ? 2 : 1;
+              final width = (constraints.maxWidth - (columns - 1) * gap) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
                 children: [
                   SizedBox(
-                    width: 320,
+                    width: width,
                     child: _buildColorSelector(
-                      label: 'Cor primária',
+                      label: context.t('appearanceSettings.primary'),
                       color: _corPrimaria,
-                      onColorSelected: (valor) {
-                        setState(() {
-                          _corPrimaria = valor;
-                        });
-                        _aplicarAparenciaPreview();
-                        _marcarAlteracao();
-                      },
+                      onColorSelected: (valor) => atualizarCor(() => _corPrimaria = valor),
                     ),
                   ),
                   SizedBox(
-                    width: 320,
+                    width: width,
                     child: _buildColorSelector(
-                      label: 'Cor secundária',
+                      label: context.t('appearanceSettings.secondary'),
                       color: _corSecundaria,
-                      onColorSelected: (valor) {
-                        setState(() {
-                          _corSecundaria = valor;
-                        });
-                        _aplicarAparenciaPreview();
-                        _marcarAlteracao();
-                      },
+                      onColorSelected: (valor) => atualizarCor(() => _corSecundaria = valor),
                     ),
                   ),
                   SizedBox(
-                    width: 320,
+                    width: width,
                     child: _buildColorSelector(
-                      label: 'Cor de destaque',
+                      label: context.t('appearanceSettings.accent'),
                       color: _corDestaque,
-                      onColorSelected: (valor) {
-                        setState(() {
-                          _corDestaque = valor;
-                        });
-                        _aplicarAparenciaPreview();
-                        _marcarAlteracao();
-                      },
+                      onColorSelected: (valor) => atualizarCor(() => _corDestaque = valor),
                     ),
                   ),
                   SizedBox(
-                    width: 320,
+                    width: width,
                     child: _buildColorSelector(
-                      label: 'Cor de alerta',
+                      label: context.t('appearanceSettings.alert'),
                       color: _corAlerta,
-                      onColorSelected: (valor) {
-                        setState(() {
-                          _corAlerta = valor;
-                        });
-                        _aplicarAparenciaPreview();
-                        _marcarAlteracao();
-                      },
+                      onColorSelected: (valor) => atualizarCor(() => _corAlerta = valor),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 22),
-              _buildPaletteExperiencePreview(),
-            ],
-          ),
+              );
+            }),
+            const SizedBox(height: 12),
+            ExpansionTile(
+              key: const PageStorageKey('settings-palette-preview'),
+            childrenPadding: const EdgeInsets.symmetric(vertical: 12),
+              tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+              leading: const Icon(Icons.preview_outlined, size: 20),
+              title: Text(context.t('appearanceSettings.preview')),
+              children: [SettingsPageStorage(child: _buildPaletteExperiencePreview())],
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -6331,6 +5894,124 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     );
   }
 
+  Widget _buildPreferenciasPessoais() {
+    final theme = Theme.of(context);
+    final tokens = WebThemeTokens.of(context);
+
+    Widget preferenceRow(String title, String hint, Widget control,
+        {bool isSelector = false}) {
+      final description = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title, style: theme.textTheme.titleMedium?.copyWith(
+            color: tokens.primaryText, fontWeight: FontWeight.w700,
+          )),
+          const SizedBox(height: 4),
+          Text(hint, style: theme.textTheme.bodyMedium?.copyWith(
+            color: tokens.secondaryText, height: 1.4,
+          )),
+        ],
+      );
+      return Container(
+        constraints: const BoxConstraints(minHeight: 76),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        child: LayoutBuilder(builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+          if (isSelector && constraints.maxWidth < 560 * scale) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [description, const SizedBox(height: 10), control],
+            );
+          }
+          return Row(children: [
+            Expanded(child: description),
+            const SizedBox(width: 16),
+            if (isSelector) SizedBox(width: 244 * scale, child: control)
+            else control,
+          ]);
+        }),
+      );
+    }
+
+    Widget toggle(String title, String hint, bool value, ValueChanged<bool> update) {
+      return preferenceRow(title, hint, Semantics(
+        label: title,
+        child: Switch(
+          value: value,
+          activeThumbColor: tokens.success,
+          activeTrackColor: tokens.success.withValues(alpha: 0.28),
+          onChanged: (next) {
+            setState(() => update(next));
+            _marcarAlteracao();
+          },
+        ),
+      ));
+    }
+
+    const pages = [
+      'Painel administrativo', 'Vendas', 'Ordem de serviço', 'Agenda financeira',
+    ];
+    final divider = Divider(height: 1, color: tokens.cardBorder);
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.cardBackground,
+        border: Border.all(color: tokens.cardBorder),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.all(18),
+          child: Text('Experiência pessoal de uso',
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: tokens.primaryText, fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        divider,
+        preferenceRow('Página inicial', 'Escolha a tela que abre ao entrar no sistema.',
+          Semantics(
+            label: 'Página inicial',
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: tokens.cardBorder),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  isExpanded: true,
+                  itemHeight: null,
+                  value: _paginaInicialSelecionada,
+                  items: [
+                    for (final page in pages)
+                      DropdownMenuItem(value: page, child: Text(page)),
+                  ],
+                  onChanged: (next) {
+                    if (next == null || next == _paginaInicialSelecionada) return;
+                    setState(() => _paginaInicialSelecionada = next);
+                    _marcarAlteracao();
+                  },
+                ),
+              ),
+            ),
+          ),
+          isSelector: true,
+        ),
+        divider,
+        toggle('Som de notificação', 'Emita um som em eventos importantes.',
+          _receberSomNotificacao, (next) => _receberSomNotificacao = next),
+        divider,
+        toggle('Notificações desktop', 'Exiba alertas enquanto usa o SixoApp na web.',
+          _receberNotificacoesDesktop, (next) => _receberNotificacoesDesktop = next),
+        divider,
+        toggle('Mostrar dicas contextuais', 'Veja orientações durante o uso do sistema.',
+          _mostrarDicasContextuais, (next) => _mostrarDicasContextuais = next),
+      ]),
+    );
+  }
+
   Widget _buildSecaoPreferenciasUsuario() {
     return Column(
       children: [
@@ -6340,75 +6021,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           icone: Icons.person_outline_rounded,
         ),
         const SizedBox(height: 20),
-        _buildBigCard(
-          title: 'Experiência pessoal de uso',
-          subtitle:
-              'Essas opções ajudam o operador a trabalhar melhor no dia a dia sem misturar com as configurações globais da empresa.',
-          child: Wrap(
-            spacing: 16,
-            runSpacing: 16,
-            children: [
-              SizedBox(
-                width: 320,
-                child: _buildDropdownField(
-                  label: 'Página inicial',
-                  value: _paginaInicialSelecionada,
-                  items: const [
-                    'Painel administrativo',
-                    'Vendas',
-                    'Ordem de serviço',
-                    'Agenda financeira',
-                  ],
-                  onChanged: (valor) {
-                    setState(() {
-                      _paginaInicialSelecionada = valor!;
-                    });
-                  },
-                ),
-              ),
-              SizedBox(
-                width: 420,
-                child: _buildSwitchTile(
-                  title: 'Som de notificação',
-                  subtitle: 'Emite feedback sonoro para eventos importantes.',
-                  value: _receberSomNotificacao,
-                  onChanged: (valor) {
-                    setState(() {
-                      _receberSomNotificacao = valor;
-                    });
-                  },
-                ),
-              ),
-              SizedBox(
-                width: 420,
-                child: _buildSwitchTile(
-                  title: 'Notificações desktop',
-                  subtitle:
-                      'Mantém alertas visíveis durante o uso do sistema na web.',
-                  value: _receberNotificacoesDesktop,
-                  onChanged: (valor) {
-                    setState(() {
-                      _receberNotificacoesDesktop = valor;
-                    });
-                  },
-                ),
-              ),
-              SizedBox(
-                width: 420,
-                child: _buildSwitchTile(
-                  title: 'Mostrar dicas contextuais',
-                  subtitle: 'Ajuda novos operadores durante a curva de adoção.',
-                  value: _mostrarDicasContextuais,
-                  onChanged: (valor) {
-                    setState(() {
-                      _mostrarDicasContextuais = valor;
-                    });
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
+        _buildPreferenciasPessoais(),
         const SizedBox(height: 20),
         _buildBigCard(
           title: 'Atalhos favoritos',
@@ -6456,97 +6069,59 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     );
   }
 
-  Widget _buildConteudoPrincipal() {
-    return SingleChildScrollView(
-      controller: _conteudoScrollController,
-      child: Column(
-        children: [
-          _buildSecoesHeader(),
-          const SizedBox(height: 20),
-          AnimatedSwitcher(
-            duration: WebThemeTokens.transitionDuration,
-            switchInCurve: WebThemeTokens.transitionCurve,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (Widget child, Animation<double> animation) {
-              final Animation<Offset> offset = Tween<Offset>(
-                begin: const Offset(0, 0.018),
-                end: Offset.zero,
-              ).animate(animation);
-              return FadeTransition(
-                opacity: animation,
-                child: SlideTransition(position: offset, child: child),
-              );
-            },
-            child: KeyedSubtree(
-              key: ValueKey<SecaoConfiguracaoSix>(_secaoAtual),
-              child: _buildConteudoSecao(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = WebThemeTokens.of(context);
-    final bodyContent = LayoutBuilder(
-      builder: (context, constraints) {
-        final bool compactShell =
-            widget.embedded && constraints.maxWidth < 1160;
-        final double outerPadding = compactShell ? 12 : 16;
-        final double cardPadding = compactShell ? 14 : 18;
-
-        return Padding(
-          padding: EdgeInsets.all(outerPadding),
-          child: Card(
-            elevation: 0,
-            color: tokens.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: tokens.cardBorder),
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(cardPadding),
-              child: _buildConteudoPrincipal(),
-            ),
-          ),
-        );
-      },
-    );
-
-    final bool compactActions =
-        widget.embedded && MediaQuery.of(context).size.width < 1280;
-
-    final contentWithFab = ColoredBox(
-      color: tokens.workspaceBackground,
-      child: Stack(
-        children: [
-          Positioned.fill(child: bodyContent),
-          if (_secaoAtual != SecaoConfiguracaoSix.formasRecebimento)
-            Positioned(
-              right: compactActions ? 24 : 36,
-              bottom: compactActions ? 24 : 36,
-              child: _buildFloatingActions(),
-            ),
-        ],
+    final autorizacao = context.watch<ColaboradorAutorizacoesProvider>();
+    final locale = context.watch<LocaleSettingsProvider>();
+    final idioma = locale.currentLocale.languageCode;
+    final pais = locale.companyConfig.countryCode;
+    final resumo = [
+      context.t('settingsDirectory.language.$idioma'),
+      if (_paises.containsKey(pais)) context.t('settingsDirectory.country.$pais') else pais,
+    ].join(' · ');
+    final diretorio = _diretorioAberto ||
+        (_secaoAtual == SecaoConfiguracaoSix.armazenamento && !autorizacao.podeConsultarPlanoEConsumo);
+    final content = Theme(
+      data: WebThemeTokens.applyTo(theme, palette: tokens),
+      child: Material(
+        color: tokens.surface,
+        child: AbsorbPointer(
+          absorbing: _salvandoConfiguracoes,
+          child: Column(children: [
+            Expanded(child: LayoutBuilder(builder: (context, constraints) {
+              final padding = constraints.maxWidth < 700 ? 16.0 : 32.0;
+              return SingleChildScrollView(
+                key: PageStorageKey(diretorio ? 'settings-directory' : 'settings-${_secaoAtual.name}'),
+                controller: _conteudoScrollController,
+                padding: EdgeInsets.all(padding),
+                child: PageStorage(
+                  bucket: _estadoDasSecoes,
+                  child: diretorio
+                    ? SettingsDirectory(
+                        busca: _busca,
+                        mostrarArmazenamento: autorizacao.podeConsultarPlanoEConsumo,
+                        resumoRegional: resumo,
+                        onSelected: _selecionarSecao,
+                        onClose: widget.embedded ? widget.onBack : null,
+                      )
+                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        _buildCaminho(),
+                        const SizedBox(height: 16),
+                        _buildConteudoSecao(),
+                      ]),
+                ),
+              );
+            })),
+            if (!diretorio && _secaoAtual != SecaoConfiguracaoSix.formasRecebimento &&
+                _secoesEditadas.contains(_secaoAtual))
+              _buildAcoesEdicao(),
+          ]),
+        ),
       ),
     );
-
-    final themedContent = Theme(
-      data: WebThemeTokens.applyTo(theme, palette: tokens),
-      child: contentWithFab,
-    );
-
-    if (widget.embedded) {
-      return themedContent;
-    }
-
-    return Scaffold(
-      backgroundColor: tokens.workspaceBackground,
-      body: SafeArea(child: themedContent),
-    );
+    return widget.embedded ? content : Scaffold(body: SafeArea(child: content));
   }
 
   Locale _mapIdiomaSelecionadoParaLocale(String idioma) {

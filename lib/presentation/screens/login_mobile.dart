@@ -406,9 +406,8 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 50),
                   child: FilledButton.icon(
                     onPressed: () => Navigator.of(sheetContext).pop(true),
                     icon: Icon(_biometricIcon(availability), size: 20),

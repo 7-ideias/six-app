@@ -592,9 +592,8 @@ class _AtendimentoTecnicoEditarMobileScreenState
             ),
           ),
           SizedBox(height: 22),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 52),
             child: FilledButton.icon(
               onPressed: _salvando ? null : _salvar,
               icon:
@@ -1015,9 +1014,8 @@ class _AtendimentoTecnicoEditarMobileScreenState
           SizedBox(height: 12),
           if (_itens.isEmpty) _emptyItens() else ..._itens.map(_itemTile),
           SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 48),
             child: OutlinedButton.icon(
               onPressed: _salvando ? null : _abrirSelecaoItens,
               icon: Icon(Icons.add_shopping_cart_rounded),
@@ -2010,9 +2008,8 @@ class _SelectorInlineAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 48),
       child: FilledButton.icon(
         onPressed: onTap,
         icon: Icon(icon),
