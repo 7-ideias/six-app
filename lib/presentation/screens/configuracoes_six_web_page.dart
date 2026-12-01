@@ -1,5 +1,6 @@
 import '../components/web/catalogo_unidades_web.dart';
 import '../components/web/settings_directory.dart';
+import '../components/web/appearance_theme_selector.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import '../../l10n/storage_texts.dart';
 import 'storage_usage_web_page.dart';
@@ -226,15 +227,19 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
       final config = await _aparenciaService.buscarAparencia();
       if (!mounted) return;
       setState(() {
-        _temaSelecionado = config.tema.label;
         _densidadeSelecionada = SixThemeResolver().densidade.label;
         _corPrimaria = config.paleta.primaria;
         _corSecundaria = config.paleta.secundaria;
         _corDestaque = config.paleta.destaque;
         _corAlerta = config.paleta.alerta;
 
-        // Atualiza o resolver global para que outras partes do app possam usar
-        SixThemeResolver().atualizarConfiguracao(config);
+        // O login já aplicou o tema da empresa. O usuário pode ter usado
+        // o atalho do avatar desde então ou durante a busca da paleta.
+        final resolver = SixThemeResolver();
+        resolver.atualizarConfiguracao(ConfiguracaoAparenciaSistema(
+          tema: resolver.tema,
+          paleta: config.paleta,
+        ));
       });
     } catch (e) {
       debugPrint('Erro ao carregar aparência: $e');
@@ -1013,7 +1018,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   bool _aplicarArredondamentoFinanceiro = true;
 
   // Aparência
-  String _temaSelecionado = 'Claro';
   String _densidadeSelecionada = 'Confortável';
   Color _corPrimaria = const Color(0xFF1F3C88);
   Color _corSecundaria = const Color(0xFF5E81F4);
@@ -1218,20 +1222,12 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     });
   }
 
-  void _selecionarTemaVisual(String tema) {
-    setState(() {
-      _temaSelecionado = tema;
-    });
-    _aplicarAparenciaPreview();
-    _marcarAlteracao();
-  }
-
   void _aplicarAparenciaPreview() {
     final resolver = SixThemeResolver();
     final paletaAtual = resolver.paleta;
     resolver.atualizarConfiguracao(
       ConfiguracaoAparenciaSistema(
-        tema: TemaSistema.fromLabel(_temaSelecionado),
+        tema: resolver.tema,
         paleta: PaletaSistema(
           primaria: _corPrimaria,
           secundaria: _corSecundaria,
@@ -1295,8 +1291,15 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
       }
 
       if (_secaoAtual == SecaoConfiguracaoSix.aparencia) {
+        final resolver = SixThemeResolver();
+        final temaAtual = resolver.tema;
+        final temaSalvo = temaAtual == TemaSistema.automatico
+            ? (MediaQuery.platformBrightnessOf(context) == Brightness.dark
+                ? TemaSistema.escuro
+                : TemaSistema.claro)
+            : temaAtual;
         final configuracao = ConfiguracaoAparenciaSistema(
-          tema: TemaSistema.fromLabel(_temaSelecionado),
+          tema: temaSalvo,
           paleta: PaletaSistema(
             primaria: _corPrimaria,
             secundaria: _corSecundaria,
@@ -1310,10 +1313,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
         );
 
         await _aparenciaService.salvarAparencia(configuracao);
-        SixThemeResolver().atualizarConfiguracao(configuracao);
-        SixThemeResolver().atualizarDensidade(
-          DensidadeVisualSistema.fromLabel(_densidadeSelecionada),
-        );
+        if (mounted && resolver.tema == TemaSistema.automatico) {
+          resolver.atualizarTema(temaSalvo);
+        }
       }
 
       if (!mounted) return;
@@ -2384,162 +2386,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
         borderRadius: BorderRadius.circular(999),
         side: BorderSide(color: tokens.cardBorder),
       ),
-    );
-  }
-
-  Widget _buildThemeOptionCard({
-    required String label,
-    required String description,
-    required IconData icon,
-  }) {
-    final theme = Theme.of(context);
-    final tokens = WebThemeTokens.of(context);
-    final bool selected = _temaSelecionado == label;
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Tema $label',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: () => _selecionarTemaVisual(label),
-          child: AnimatedContainer(
-            duration: WebThemeTokens.transitionDuration,
-            curve: WebThemeTokens.transitionCurve,
-            width: 300,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: selected ? tokens.selectedBackground : tokens.surfaceMuted,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: selected ? tokens.selectedBorder : tokens.cardBorder,
-                width: selected ? 1.5 : 1,
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color:
-                        selected
-                            ? tokens.surfaceElevated
-                            : tokens.inputBackground,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color:
-                          selected ? tokens.selectedBorder : tokens.cardBorder,
-                    ),
-                  ),
-                  child: Icon(
-                    icon,
-                    color: selected ? tokens.info : tokens.mutedText,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                color: tokens.primaryText,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          AnimatedSwitcher(
-                            duration: WebThemeTokens.transitionDuration,
-                            child:
-                                selected
-                                    ? Icon(
-                                      Icons.check_circle_rounded,
-                                      key: const ValueKey('selected'),
-                                      color: tokens.info,
-                                      size: 20,
-                                    )
-                                    : Icon(
-                                      Icons.radio_button_unchecked_rounded,
-                                      key: const ValueKey('not-selected'),
-                                      color: tokens.mutedText,
-                                      size: 20,
-                                    ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        description,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: tokens.secondaryText,
-                          height: 1.35,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (selected) ...[
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: tokens.surfaceElevated,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: tokens.selectedBorder),
-                          ),
-                          child: Text(
-                            'Selecionado',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: tokens.primaryText,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildThemeOptions() {
-    return Wrap(
-      spacing: 16,
-      runSpacing: 16,
-      children: [
-        _buildThemeOptionCard(
-          label: 'Claro',
-          description: 'Superfícies claras para ambientes com muita luz.',
-          icon: Icons.light_mode_rounded,
-        ),
-        _buildThemeOptionCard(
-          label: 'Escuro',
-          description: 'Base fria e confortável para operação prolongada.',
-          icon: Icons.dark_mode_rounded,
-        ),
-        _buildThemeOptionCard(
-          label: 'Automático',
-          description: 'Segue a preferência do sistema quando disponível.',
-          icon: Icons.brightness_auto_rounded,
-        ),
-      ],
     );
   }
 
@@ -3724,123 +3570,121 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   Widget _buildSecaoAparencia() {
-    return Column(
-      children: [
-        _buildSectionHeader(
-          titulo: 'Aparência e personalização visual',
-          descricao: _descricaoSecao(SecaoConfiguracaoSix.aparencia),
-          icone: Icons.palette_rounded,
-        ),
-        const SizedBox(height: 20),
-        _buildBigCard(
-          title: 'Tema e densidade visual',
-          subtitle:
-              'Ajuste a experiência visual do operador para diferentes perfis de uso e ambientes.',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildThemeOptions(),
-              const SizedBox(height: 20),
-              Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: [
-                  SizedBox(
-                    width: 320,
-                    child: _buildDropdownField(
-                      label: 'Densidade visual',
-                      value: _densidadeSelecionada,
-                      items: const ['Confortável', 'Compacta', 'Expandida'],
-                      onChanged: (valor) {
-                        setState(() {
-                          _densidadeSelecionada = valor!;
-                        });
-                        _aplicarAparenciaPreview();
-                        _marcarAlteracao();
-                      },
-                    ),
-                  ),
-                ],
+    final theme = Theme.of(context);
+    final tokens = WebThemeTokens.of(context);
+    final densidades = {
+      for (final valor in DensidadeVisualSistema.values)
+        valor: context.t('appearanceSettings.density.${valor.name}'),
+    };
+    final densidade = DensidadeVisualSistema.fromLabel(_densidadeSelecionada);
+
+    void atualizarCor(VoidCallback editar) {
+      setState(editar);
+      _aplicarAparenciaPreview();
+    }
+
+    return Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1080),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _tituloSecao(SecaoConfiguracaoSix.aparencia),
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        _buildBigCard(
-          title: 'Paleta do sistema',
-          subtitle:
-              'Essas cores serão úteis para branding do comércio, dashboards e futura personalização premium.',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: 16,
-                runSpacing: 16,
+            ),
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 28,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                AppearanceThemeSelector(onEdited: _marcarAlteracao),
+                SizedBox(
+                  width: 220,
+                  child: SixWebSelectField(
+                    label: context.t('appearanceSettings.density'),
+                    value: densidades[densidade]!,
+                    items: densidades.values.toList(),
+                    onSelected: (label) {
+                      final escolha = densidades.entries.firstWhere(
+                        (entry) => entry.value == label,
+                      ).key;
+                      setState(() => _densidadeSelecionada = escolha.label);
+                      SixThemeResolver().atualizarDensidade(escolha);
+                      _marcarAlteracao();
+                    },
+                  ),
+                ),
+              ],
+            ),
+            Divider(height: 40, color: tokens.divider),
+            Text(
+              context.t('appearanceSettings.palette'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            LayoutBuilder(builder: (context, constraints) {
+              const gap = 12.0;
+              final columns = constraints.maxWidth >= 960
+                  ? 4
+                  : constraints.maxWidth >= 520 ? 2 : 1;
+              final width = (constraints.maxWidth - (columns - 1) * gap) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
                 children: [
                   SizedBox(
-                    width: 320,
+                    width: width,
                     child: _buildColorSelector(
-                      label: 'Cor primária',
+                      label: context.t('appearanceSettings.primary'),
                       color: _corPrimaria,
-                      onColorSelected: (valor) {
-                        setState(() {
-                          _corPrimaria = valor;
-                        });
-                        _aplicarAparenciaPreview();
-                        _marcarAlteracao();
-                      },
+                      onColorSelected: (valor) => atualizarCor(() => _corPrimaria = valor),
                     ),
                   ),
                   SizedBox(
-                    width: 320,
+                    width: width,
                     child: _buildColorSelector(
-                      label: 'Cor secundária',
+                      label: context.t('appearanceSettings.secondary'),
                       color: _corSecundaria,
-                      onColorSelected: (valor) {
-                        setState(() {
-                          _corSecundaria = valor;
-                        });
-                        _aplicarAparenciaPreview();
-                        _marcarAlteracao();
-                      },
+                      onColorSelected: (valor) => atualizarCor(() => _corSecundaria = valor),
                     ),
                   ),
                   SizedBox(
-                    width: 320,
+                    width: width,
                     child: _buildColorSelector(
-                      label: 'Cor de destaque',
+                      label: context.t('appearanceSettings.accent'),
                       color: _corDestaque,
-                      onColorSelected: (valor) {
-                        setState(() {
-                          _corDestaque = valor;
-                        });
-                        _aplicarAparenciaPreview();
-                        _marcarAlteracao();
-                      },
+                      onColorSelected: (valor) => atualizarCor(() => _corDestaque = valor),
                     ),
                   ),
                   SizedBox(
-                    width: 320,
+                    width: width,
                     child: _buildColorSelector(
-                      label: 'Cor de alerta',
+                      label: context.t('appearanceSettings.alert'),
                       color: _corAlerta,
-                      onColorSelected: (valor) {
-                        setState(() {
-                          _corAlerta = valor;
-                        });
-                        _aplicarAparenciaPreview();
-                        _marcarAlteracao();
-                      },
+                      onColorSelected: (valor) => atualizarCor(() => _corAlerta = valor),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 22),
-              _buildPaletteExperiencePreview(),
-            ],
-          ),
+              );
+            }),
+            const SizedBox(height: 12),
+            ExpansionTile(
+              key: const PageStorageKey('settings-palette-preview'),
+              tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+              leading: const Icon(Icons.preview_outlined, size: 20),
+              title: Text(context.t('appearanceSettings.preview')),
+              children: [_buildPaletteExperiencePreview()],
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
