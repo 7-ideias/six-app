@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../../../l10n/agenda_email_texts.dart';
@@ -107,13 +108,17 @@ class _AgendaEmailWebDialogState extends State<_AgendaEmailWebDialog> {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          Text(
+                          SixWebAlertTitle(
+                            onClose: () => Navigator.of(context).pop(),
+                            enabled: !busy,
+                            child: Text(
                             agendaEmailText(context, 'title'),
                             style: TextStyle(
                               color: t.primaryText,
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
                             ),
+                          ),
                           ),
                           const SizedBox(height: 12),
                           Text(

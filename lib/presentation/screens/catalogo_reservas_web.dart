@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -231,15 +233,17 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
     if (detalhe == null || _convertendo) return;
 
     final bool confirmado =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           builder:
               (BuildContext dialogContext) => AlertDialog(
-                title: Text(
+                title: SixWebAlertTitle(
+                  child: Text(
                   context.t(
                     'catalogReservations.convert.confirmTitle',
                     fallback: 'Converter reserva em venda?',
                   ),
+                ),
                 ),
                 content: Text(
                   context.t(
@@ -369,6 +373,7 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
 
   Future<void> _selecionarDataInicioPersonalizada() async {
     final DateTime? selecionada = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialDate: _dataInicioPersonalizada,
       firstDate: DateTime(2000),
@@ -400,6 +405,7 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
             ? inicio
             : (fimAtual.isAfter(limite) ? limite : fimAtual);
     final DateTime? selecionada = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialDate: initialDate,
       firstDate: inicio,

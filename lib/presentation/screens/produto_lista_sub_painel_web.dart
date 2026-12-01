@@ -1382,7 +1382,6 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
             _isGerandoRelatorio ? null : _imprimirRelatorioProdutos,
           ),
         ],
-        _closeButton(context),
       ],
     );
 
@@ -1410,7 +1409,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
           isCompact
               ? Column(
                 children: <Widget>[
-                  titleBlock,
+                  Row(children: [Expanded(child: titleBlock), _closeButton(context)]),
                   const SizedBox(height: 14),
                   Align(alignment: Alignment.centerRight, child: actions),
                 ],
@@ -1419,7 +1418,9 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                 children: <Widget>[
                   Expanded(child: titleBlock),
                   const SizedBox(width: 16),
-                  actions,
+                  Flexible(child: Align(alignment: Alignment.centerRight, child: actions)),
+                  const SizedBox(width: 10),
+                  _closeButton(context),
                 ],
               ),
           if (widget.modoEdicao && !widget.isSelecao) ...<Widget>[

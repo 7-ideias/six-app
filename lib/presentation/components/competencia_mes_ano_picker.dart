@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -126,7 +127,7 @@ Future<DateTime?> selecionarCompetenciaMesAno(
   }
 
   if (mobile) {
-    return showModalBottomSheet<DateTime>(
+    return showSixWebModalSheet<DateTime>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -140,7 +141,7 @@ Future<DateTime?> selecionarCompetenciaMesAno(
       ),
     );
   }
-  return showDialog<DateTime>(
+  return showSixWebDialog<DateTime>(
     context: context,
     builder: (ctx) => AlertDialog(
       contentPadding: const EdgeInsets.only(top: 22),

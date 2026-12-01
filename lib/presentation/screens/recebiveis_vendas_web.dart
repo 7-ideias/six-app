@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/recebivel_venda_service.dart';
@@ -65,11 +67,14 @@ class _RecebiveisVendasWebState extends State<RecebiveisVendasWeb> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          SixWebAlertTitle(
+            onClose: () => Navigator.pop(ctx, false),
+            child: Text(
             context.t(
               item.status == 'PREVISTO' ? 'machine.confirm' : 'machine.reverse',
             ),
             style: Theme.of(ctx).textTheme.titleLarge,
+          ),
           ),
           Text(
             [
@@ -94,6 +99,7 @@ class _RecebiveisVendasWebState extends State<RecebiveisVendasWeb> {
               label: Text(locale.formatDate(data)),
               onPressed: () async {
                 final selected = await showDatePicker(
+                  builder: sixWebModalBackdrop,
                   context: context,
                   initialDate: data,
                   firstDate: DateTime(2020),
@@ -121,7 +127,7 @@ class _RecebiveisVendasWebState extends State<RecebiveisVendasWeb> {
       );
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showSixWebDialog<bool>(
       context: context,
       builder:
           (ctx) => StatefulBuilder(

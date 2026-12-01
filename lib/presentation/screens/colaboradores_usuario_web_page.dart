@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/presentation/components/web/permissoes_colaborador_web.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +19,43 @@ import '../components/web_dashboard_widgets.dart';
 import '../layouts/six_web_page_shell.dart';
 import '../theme/web_theme_tokens.dart';
 import 'colaborador_convite_web_body.dart';
+
+Future<void> showNovoColaboradorWebDialog(BuildContext context, String title) async {
+  await showSixWebAnimatedDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: title,
+      overlayColor: const Color(0xC20B1324),
+      overlayBlurSigma: 12,
+      transitionDuration: const Duration(milliseconds: 320),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      builder: (BuildContext dialogContext) {
+        final WebThemeTokens tokens = WebThemeTokens.of(dialogContext);
+        final Size size = MediaQuery.of(dialogContext).size;
+        return _EscCloseScope(
+          child: Semantics(
+            namesRoute: true,
+            label: title,
+            child: Dialog(
+              backgroundColor: tokens.surfaceElevated,
+              surfaceTintColor: Colors.transparent,
+              insetPadding: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28),
+                side: BorderSide(color: tokens.cardBorder),
+              ),
+              child: SizedBox(
+                width: size.width * 0.78,
+                height: size.height * 0.84,
+                child: const ColaboradorConviteWebBody(),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+}
 
 class ColaboradoresUsuarioListPage extends StatefulWidget {
   const ColaboradoresUsuarioListPage({
@@ -160,39 +199,8 @@ class _ColaboradoresUsuarioListPageState
   }
 
   Future<void> _openNovoColaborador() async {
-    await showSixWebAnimatedDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: _t('colaboradores.newCollaborator', 'Novo colaborador'),
-      overlayColor: const Color(0xC20B1324),
-      overlayBlurSigma: 12,
-      transitionDuration: const Duration(milliseconds: 320),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      builder: (BuildContext dialogContext) {
-        final WebThemeTokens tokens = WebThemeTokens.of(dialogContext);
-        final Size size = MediaQuery.of(dialogContext).size;
-        return _EscCloseScope(
-          child: Semantics(
-            namesRoute: true,
-            label: _t('colaboradores.newCollaborator', 'Novo colaborador'),
-            child: Dialog(
-              backgroundColor: tokens.surfaceElevated,
-              surfaceTintColor: Colors.transparent,
-              insetPadding: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(28),
-                side: BorderSide(color: tokens.cardBorder),
-              ),
-              child: SizedBox(
-                width: size.width * 0.78,
-                height: size.height * 0.84,
-                child: const ColaboradorConviteWebBody(),
-              ),
-            ),
-          ),
-        );
-      },
+    await showNovoColaboradorWebDialog(
+      context, _t('colaboradores.newCollaborator', 'Novo colaborador'),
     );
 
     if (mounted) {
@@ -209,7 +217,7 @@ class _ColaboradoresUsuarioListPageState
 
       final WebThemeTokens pageTokens = WebThemeTokens.of(context);
       final Map<String, dynamic>?
-      payload = await showDialog<Map<String, dynamic>>(
+      payload = await showSixWebDialog<Map<String, dynamic>>(
         context: context,
         barrierDismissible: true,
         barrierColor: pageTokens.workspaceBackground.withValues(
@@ -273,7 +281,7 @@ class _ColaboradoresUsuarioListPageState
       if (!mounted) return;
 
       bool draft = acessoAtual;
-      final bool? novoAcesso = await showDialog<bool>(
+      final bool? novoAcesso = await showSixWebDialog<bool>(
         context: context,
         barrierDismissible: true,
         builder: (BuildContext dialogContext) {
@@ -287,8 +295,11 @@ class _ColaboradoresUsuarioListPageState
                   borderRadius: BorderRadius.circular(24),
                   side: BorderSide(color: tokens.cardBorder),
                 ),
-                title: Text(
+                title: SixWebAlertTitle(
+                  onClose: () => Navigator.of(dialogContext).pop(),
+                  child: Text(
                   _t('colaboradores.labelsAccessTitle', 'Acesso a Etiquetas'),
+                ),
                 ),
                 content: SizedBox(
                   width: 460,
@@ -1019,7 +1030,7 @@ class _ColaboradoresUsuarioListPageState
 
   void _showDetails(ColaboradorUsuarioResumo colaborador) {
     final WebThemeTokens pageTokens = WebThemeTokens.of(context);
-    showDialog<void>(
+    showSixWebDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierColor: pageTokens.workspaceBackground.withValues(
@@ -1035,10 +1046,12 @@ class _ColaboradoresUsuarioListPageState
               borderRadius: BorderRadius.circular(24),
               side: BorderSide(color: tokens.cardBorder),
             ),
-            title: Text(
+            title: SixWebAlertTitle(
+              child: Text(
               colaborador.nome.isEmpty
                   ? _t('colaboradores.collaborator', 'Colaborador')
                   : colaborador.nome,
+            ),
             ),
             content: Text(
               '${_t('colaboradores.nickname', 'Nome de guerra')}: ${colaborador.nomeDeGuerra.isEmpty ? '-' : colaborador.nomeDeGuerra}\n'
@@ -1282,7 +1295,10 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
         borderRadius: BorderRadius.circular(24),
         side: BorderSide(color: tokens.cardBorder),
       ),
-      title: Text(_t('colaboradores.editCollaborator', 'Editar colaborador')),
+      title: SixWebAlertTitle(
+        onClose: () => Navigator.of(context).pop(),
+        child: Text(_t('colaboradores.editCollaborator', 'Editar colaborador')),
+      ),
       content: SizedBox(
         width: 680,
         child: Form(

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/empresa_model.dart';
@@ -141,7 +142,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
     );
     final FornecedorUsuario? salvo;
     if (mobile) {
-      salvo = await showModalBottomSheet<FornecedorUsuario>(
+      salvo = await showSixWebModalSheet<FornecedorUsuario>(
         context: context,
         useSafeArea: true,
         isScrollControlled: true,
@@ -150,7 +151,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
             FractionallySizedBox(heightFactor: .94, child: form),
       );
     } else {
-      salvo = await showDialog<FornecedorUsuario>(
+      salvo = await showSixWebDialog<FornecedorUsuario>(
         context: context,
         builder: (context) => Dialog(
           child: ConstrainedBox(
@@ -176,7 +177,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
     final mobile = MediaQuery.sizeOf(context).width < 700;
     final editor = FornecedoresPermissoesPage(api: _api);
     if (mobile) {
-      await showModalBottomSheet<void>(
+      await showSixWebModalSheet<void>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
@@ -184,7 +185,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
         builder: (_) => FractionallySizedBox(heightFactor: .90, child: editor),
       );
     } else {
-      await showDialog<void>(
+      await showSixWebDialog<void>(
         context: context,
         builder: (_) => Dialog(
           child: ConstrainedBox(
@@ -726,6 +727,7 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
                 ),
               ),
               IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                 onPressed: _salvando ? null : () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close_rounded),
               ),

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'l10n/storage_texts.dart';
 import 'presentation/screens/storage_usage_web_page.dart';
@@ -18,7 +19,7 @@ class SubPainelConfiguracoes extends SubPainelWebGeneral {
 }
 
 void showSubPainelConfiguracoes(BuildContext context, String textoDaAppBar) {
-  showDialog(
+  showSixWebDialog(
     context: context,
     barrierDismissible: true,
     barrierColor: Colors.black.withOpacity(0.5),
@@ -35,7 +36,7 @@ class _ConfiguracoesRapidasWeb extends StatelessWidget {
   const _ConfiguracoesRapidasWeb();
 
   Future<void> _abrirCoresFontes(BuildContext context) async {
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierColor: Colors.black.withOpacity(0.55),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/services.dart';
 
 class SubPainelWebGeneral extends StatefulWidget {
@@ -38,21 +39,14 @@ class _SubPainelWebGeneralState extends State<SubPainelWebGeneral> {
             width: MediaQuery.of(context).size.width * 0.9,
             height: MediaQuery.of(context).size.height * 0.9,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: temaDaAplicacao.colorScheme.surface,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Scaffold(
               appBar: AppBar(
-                title: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: <Widget>[
-                    Text(widget.textoDaAppBar),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: _fecharSubPainel,
-                    ),
-                  ],
-                ),
+                automaticallyImplyLeading: false,
+                title: Text(widget.textoDaAppBar),
+                actions: [CloseButton(onPressed: _fecharSubPainel)],
                 backgroundColor: temaDaAplicacao.appBarTheme.backgroundColor,
               ),
               body: widget.body,
@@ -65,13 +59,8 @@ class _SubPainelWebGeneralState extends State<SubPainelWebGeneral> {
 }
 
 void showSubPainel(BuildContext context, Widget body, String textoDaAppBar) {
-  Navigator.of(context).push(
-    PageRouteBuilder(
-      opaque: true,
-      pageBuilder: (context, animation, secondaryAnimation) => FadeTransition(
-        opacity: animation,
-        child: SubPainelWebGeneral(body: body, textoDaAppBar: textoDaAppBar),
-      ),
-    ),
+  showSixWebDialog<void>(
+    context: context,
+    builder: (_) => SubPainelWebGeneral(body: body, textoDaAppBar: textoDaAppBar),
   );
 }

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -292,6 +293,7 @@ class _SixWebPdvQuantityDialogState extends State<SixWebPdvQuantityDialog>
                   ],
                 ),
               ),
+              SixWebModalClose(onPressed: _isBusy ? null : _cancel),
             ],
           ),
           const SizedBox(height: 22),
@@ -661,24 +663,6 @@ class _PdvQuantityDialogPalette {
     ThemeData theme,
     WebThemeTokens tokens,
   ) {
-    if (theme.brightness == Brightness.dark) {
-      const Color accent = Color(0xFF60A5FA);
-      return _PdvQuantityDialogPalette(
-        surface: const Color(0xFF17253A),
-        outline: const Color(0xFF31507A),
-        outlineSoft: const Color(0xFF355986),
-        accent: accent,
-        accentSoft: accent.withValues(alpha: 0.14),
-        successSoft: tokens.success.withValues(alpha: 0.16),
-        inputBackground: const Color(0xFF0C1930),
-        inputBorder: const Color(0xFF4573A8),
-        secondaryActionForeground: const Color(0xFF8DAAFD),
-        primaryActionBackground: const Color(0xFF4151D9),
-        primaryActionForeground: Colors.white,
-        primaryActionDisabledBackground: const Color(0xFF24324B),
-        primaryActionDisabledForeground: const Color(0xFF8FA0B8),
-      );
-    }
 
     return _PdvQuantityDialogPalette(
       surface: tokens.surfaceElevated,
@@ -689,7 +673,7 @@ class _PdvQuantityDialogPalette {
       successSoft: tokens.success.withValues(alpha: 0.13),
       inputBackground: tokens.inputBackground,
       inputBorder: tokens.selectedBorder,
-      secondaryActionForeground: tokens.info,
+      secondaryActionForeground: theme.colorScheme.secondary,
       primaryActionBackground: theme.colorScheme.primary,
       primaryActionForeground: theme.colorScheme.onPrimary,
       primaryActionDisabledBackground: tokens.disabledBackground,

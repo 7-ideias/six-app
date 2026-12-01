@@ -133,9 +133,9 @@ class WebThemeTokens extends ThemeExtension<WebThemeTokens> {
 
   static WebThemeTokens light(ColorScheme colorScheme) {
     const Color success = Color(0xFF0F766E);
-    const Color warning = Color(0xFFB45309);
+    final Color warning = colorScheme.error;
     const Color danger = Color(0xFFDC2626);
-    const Color info = Color(0xFF2563EB);
+    final Color info = colorScheme.primary;
 
     return WebThemeTokens(
       workspaceBackground: const Color(0xFFF8FAFC),
@@ -154,10 +154,10 @@ class WebThemeTokens extends ThemeExtension<WebThemeTokens> {
       divider: const Color(0xFFE2E8F0),
       hoverBackground: const Color(0xFFF1F5F9),
       selectedBackground: _blend(
-        colorScheme.primary.withValues(alpha: 0.08),
+        colorScheme.tertiary.withValues(alpha: 0.08),
         const Color(0xFFFFFFFF),
       ),
-      selectedBorder: colorScheme.primary.withValues(alpha: 0.30),
+      selectedBorder: colorScheme.tertiary.withValues(alpha: 0.30),
       primaryText: const Color(0xFF0F172A),
       secondaryText: const Color(0xFF475569),
       mutedText: const Color(0xFF64748B),
@@ -174,7 +174,7 @@ class WebThemeTokens extends ThemeExtension<WebThemeTokens> {
       financialPositive: const Color(0xFF047857),
       financialNegative: const Color(0xFFB91C1C),
       stockCritical: const Color(0xFFB91C1C),
-      stockWarning: const Color(0xFFB45309),
+      stockWarning: warning,
       statusNeutral: const Color(0xFF64748B),
     );
   }
@@ -186,11 +186,11 @@ class WebThemeTokens extends ThemeExtension<WebThemeTokens> {
     const Color muted = Color(0xFF142238);
     const Color elevated = Color(0xFF1A2B44);
     const Color success = Color(0xFF34D399);
-    const Color warning = Color(0xFFFBBF24);
+    final Color warning = colorScheme.error;
     const Color danger = Color(0xFFF87171);
-    const Color info = Color(0xFF60A5FA);
+    final Color info = colorScheme.primary;
     final Color brandSelected = _blend(
-      colorScheme.secondary.withValues(alpha: 0.16),
+      colorScheme.tertiary.withValues(alpha: 0.16),
       muted,
     );
 
@@ -211,7 +211,7 @@ class WebThemeTokens extends ThemeExtension<WebThemeTokens> {
       divider: const Color(0xFF20344F),
       hoverBackground: muted,
       selectedBackground: brandSelected,
-      selectedBorder: colorScheme.secondary.withValues(alpha: 0.70),
+      selectedBorder: colorScheme.tertiary.withValues(alpha: 0.70),
       primaryText: const Color(0xFFEAF2FF),
       secondaryText: const Color(0xFFB9C7DA),
       mutedText: const Color(0xFF7F8EA3),
@@ -228,7 +228,7 @@ class WebThemeTokens extends ThemeExtension<WebThemeTokens> {
       financialPositive: const Color(0xFF34D399),
       financialNegative: const Color(0xFFF87171),
       stockCritical: const Color(0xFFF87171),
-      stockWarning: const Color(0xFFFBBF24),
+      stockWarning: warning,
       statusNeutral: const Color(0xFF94A3B8),
     );
   }

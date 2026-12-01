@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/agenda_financeira_recorrencia.dart';
 
@@ -153,7 +154,7 @@ Future<AgendaRecorrenciaConfirmacao?> confirmarImpactoRecorrencia(
 
   try {
     if (mobile) {
-      return await showModalBottomSheet<AgendaRecorrenciaConfirmacao>(
+      return await showSixWebModalSheet<AgendaRecorrenciaConfirmacao>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
@@ -168,7 +169,7 @@ Future<AgendaRecorrenciaConfirmacao?> confirmarImpactoRecorrencia(
         ),
       );
     }
-    return await showDialog<AgendaRecorrenciaConfirmacao>(
+    return await showSixWebDialog<AgendaRecorrenciaConfirmacao>(
       context: context,
       builder: (ctx) => AlertDialog(
         contentPadding: EdgeInsets.zero,

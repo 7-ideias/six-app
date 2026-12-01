@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
@@ -89,12 +91,16 @@ class _AiAssistantFeedbackActionsState
     bool createSuggestion = false;
     bool sending = false;
 
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: outerContext,
       builder: (BuildContext dialogContext) => StatefulBuilder(
         builder: (BuildContext dialogBuildContext, StateSetter dialogSetState) {
           return AlertDialog(
-            title: Text(texts.negativeTitle),
+            title: SixWebAlertTitle(
+              onClose: () => Navigator.pop(dialogContext),
+              enabled: !sending,
+              child: Text(texts.negativeTitle),
+            ),
             content: SizedBox(
               width: 520,
               child: Column(
@@ -248,12 +254,16 @@ class _AiAssistantFeedbackActionsState
     final TextEditingController controller = TextEditingController();
     bool sending = false;
 
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: outerContext,
       builder: (BuildContext dialogContext) => StatefulBuilder(
         builder: (BuildContext dialogBuildContext, StateSetter dialogSetState) {
           return AlertDialog(
-            title: Text(texts.suggestionTitle),
+            title: SixWebAlertTitle(
+              onClose: () => Navigator.pop(dialogContext),
+              enabled: !sending,
+              child: Text(texts.suggestionTitle),
+            ),
             content: SizedBox(
               width: 480,
               child: TextField(

@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/screens/produto_lista_sub_painel_web.dart';
 import 'package:sixpos/sub_painel_cadastro_cliente.dart';
 import 'package:sixpos/sub_painel_cadastro_colaborador.dart';
@@ -424,11 +426,14 @@ class _OrdemServicoWebState extends State<OrdemServicoWeb> {
   }
 
   void _showInfo(String title, String message) {
-    showDialog<void>(
+    showSixWebDialog<void>(
       context: context,
       builder:
           (BuildContext dialogContext) => AlertDialog(
-            title: Text(title),
+            title: SixWebAlertTitle(
+              onClose: () => Navigator.of(dialogContext).pop(),
+              child: Text(title),
+            ),
             content: Text(message),
             actions: <Widget>[
               TextButton(
@@ -441,11 +446,11 @@ class _OrdemServicoWebState extends State<OrdemServicoWeb> {
   }
 
   Future<void> _confirmCancelAll() async {
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showSixWebDialog<bool>(
       context: context,
       builder:
           (BuildContext dialogContext) => AlertDialog(
-            title: const Text('Cancelar tudo'),
+            title: const SixWebAlertTitle(child: Text('Cancelar tudo')),
             content: const Text(
               'Deseja descartar todo o fluxo da ordem de serviço e voltar para a tela anterior?',
             ),
@@ -477,13 +482,16 @@ class _OrdemServicoWebState extends State<OrdemServicoWeb> {
     );
     List<Offset?> temp = List<Offset?>.from(_pontos);
 
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showSixWebDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
           builder: (_, StateSetter setModalState) {
             return AlertDialog(
-              title: const Text('Assinatura digital do cliente'),
+              title: SixWebAlertTitle(
+                onClose: () => Navigator.of(dialogContext).pop(false),
+                child: Text('Assinatura digital do cliente'),
+              ),
               content: SizedBox(
                 width: 760,
                 child: Column(

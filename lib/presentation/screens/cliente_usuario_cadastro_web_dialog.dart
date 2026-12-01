@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/utils/cliente_cadastro_quality.dart';
@@ -23,7 +25,7 @@ Future<ClienteUsuario?> showClienteUsuarioCadastroWebDialog(
       ? 0.70
       : 0.42;
   ClienteUsuario? savedClient;
-  await showDialog<void>(
+  await showSixWebDialog<void>(
     context: context,
     barrierDismissible: false,
     barrierColor: tokens.workspaceBackground.withValues(alpha: barrierAlpha),
@@ -1506,7 +1508,10 @@ class _ClienteUsuarioCadastroWebBodyState
           ],
         );
 
-        return SingleChildScrollView(
+        return SixWebModalBody(
+          title: _introCard(context),
+          onClose: _saving ? null : () => Navigator.of(context).maybePop(),
+          body: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Center(
             child: ConstrainedBox(
@@ -1516,7 +1521,6 @@ class _ClienteUsuarioCadastroWebBodyState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _introCard(context),
                     const SizedBox(height: 22),
                     _journeySelector(compact),
                     const SizedBox(height: 22),
@@ -1544,6 +1548,7 @@ class _ClienteUsuarioCadastroWebBodyState
               ),
             ),
           ),
+        ),
         );
       },
     );

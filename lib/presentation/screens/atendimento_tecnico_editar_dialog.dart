@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -428,7 +429,7 @@ class _AtendimentoTecnicoEditarDialogState
     }
 
     final _ClienteAtendimentoWeb? cliente =
-        await showDialog<_ClienteAtendimentoWeb>(
+        await showSixWebDialog<_ClienteAtendimentoWeb>(
           context: context,
           builder: (BuildContext context) {
             return _ClienteAtendimentoEditarWebDialog(
@@ -725,10 +726,10 @@ class _AtendimentoTecnicoEditarDialogState
       lastDate: lastDate,
       helpText: helpText,
       builder: (BuildContext context, Widget? child) {
-        return Theme(
+        return sixWebModalBackdrop(context, Theme(
           data: pickerTheme,
           child: child ?? const SizedBox.shrink(),
-        );
+        ));
       },
     );
   }
@@ -836,7 +837,7 @@ class _AtendimentoTecnicoEditarDialogState
     final ThemeData theme = WebThemeTokens.applyTo(Theme.of(context));
     final WebThemeTokens tokens = WebThemeTokens.of(context);
 
-    showDialog<void>(
+    showSixWebDialog<void>(
       context: context,
       barrierDismissible: true,
       builder: (BuildContext dialogContext) {

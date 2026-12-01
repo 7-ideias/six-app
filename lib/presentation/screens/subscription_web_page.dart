@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -18,7 +19,7 @@ import '../../l10n/storage_texts.dart';
 import '../controllers/subscription_billing_controller.dart';
 
 Future<void> showSubscriptionWebDialog(BuildContext context) =>
-    showDialog<void>(
+    showSixWebDialog<void>(
       context: context,
       builder:
           (context) => Dialog(
@@ -37,6 +38,7 @@ class SubscriptionWebPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = WebThemeTokens.of(context);
+    final isDialog = ModalRoute.of(context) is PopupRoute;
     final companyId = selection?.queryParameters['companyId'];
     final campaignId = selection?.queryParameters['campaignId'];
     return Scaffold(
@@ -44,7 +46,9 @@ class SubscriptionWebPage extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: tokens.headerBackground,
         foregroundColor: tokens.primaryText,
-        leading: BackButton(
+        automaticallyImplyLeading: false,
+        actions: [if (isDialog) const CloseButton()],
+        leading: isDialog ? null : BackButton(
           onPressed: () {
             final navigator = Navigator.of(context);
             if (navigator.canPop()) {

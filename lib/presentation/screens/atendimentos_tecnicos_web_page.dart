@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -296,6 +297,7 @@ class _AtendimentosTecnicosWebPageState
     final inicio = _inicioHoje();
     final primeiraData = firstDate ?? inicio;
     final data = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialDate:
           initialDate.isBefore(primeiraData) ? primeiraData : initialDate,
@@ -666,7 +668,6 @@ class _AtendimentosTecnicosWebPageState
           '${_totalClientesAtivos(state.clientes)} clientes',
           Icons.people_alt_outlined,
         ),
-        if (widget.onBack != null) _closeButton(context),
       ],
     );
 
@@ -693,7 +694,10 @@ class _AtendimentosTecnicosWebPageState
           isCompact
               ? Column(
                 children: <Widget>[
-                  titleBlock,
+                  Row(children: [
+                    Expanded(child: titleBlock),
+                    if (widget.onBack != null) _closeButton(context),
+                  ]),
                   const SizedBox(height: 14),
                   Align(alignment: Alignment.centerRight, child: actions),
                 ],
@@ -702,7 +706,8 @@ class _AtendimentosTecnicosWebPageState
                 children: <Widget>[
                   Expanded(child: titleBlock),
                   const SizedBox(width: 16),
-                  actions,
+                  Flexible(child: Align(alignment: Alignment.centerRight, child: actions)),
+                  if (widget.onBack != null) _closeButton(context),
                 ],
               ),
     );
@@ -2212,28 +2217,9 @@ class _AtendimentosTecnicosWebPageState
     );
   }
 
-  Widget _closeButton(BuildContext context) {
-    final tokens = WebThemeTokens.of(context);
-    return Material(
-      color: tokens.surface,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: () {
-          if (widget.onBack != null) {
-            widget.onBack!.call();
-            return;
-          }
-          Navigator.of(context).maybePop();
-        },
-        child: SizedBox(
-          width: 46,
-          height: 46,
-          child: Icon(Icons.close_rounded, color: tokens.danger, size: 24),
-        ),
-      ),
-    );
-  }
+  Widget _closeButton(BuildContext context) => CloseButton(
+    onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
+  );
 
   Widget _headerBadge(ThemeData theme, String label, IconData icon) {
     final tokens = WebThemeTokens.of(context);

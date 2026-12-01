@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 
 import '../../../l10n/six_i18n.dart';
@@ -56,13 +57,13 @@ Future<AgendaFiltrosAvancados?> showAgendaFiltrosAvancadosWeb({
       ),
     ),
   ),
-  transitionBuilder: (_, animation, _, child) => SlideTransition(
+  transitionBuilder: (_, animation, _, child) => sixWebModalBackdrop(context, SlideTransition(
     position: Tween(
       begin: const Offset(1, 0),
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
     child: child,
-  ),
+  )),
 );
 
 class AgendaFiltrosAvancadosWeb extends StatefulWidget {

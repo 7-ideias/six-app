@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -155,7 +157,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
     try {
       final atual = await _comprasApi.buscar(compra.id);
       if (!mounted) return;
-      final bool? ok = await showDialog<bool>(
+      final bool? ok = await showSixWebDialog<bool>(
         context: context,
         builder: (_) => Dialog(
           child: ConstrainedBox(
@@ -569,13 +571,13 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
     final page = ComprasPermissoesPage(api: _comprasApi);
     final bool compacto = MediaQuery.sizeOf(context).width < 700;
     if (compacto) {
-      await showModalBottomSheet<void>(
+      await showSixWebModalSheet<void>(
         context: context, useSafeArea: true, isScrollControlled: true,
         showDragHandle: true,
         builder: (_) => FractionallySizedBox(heightFactor: .90, child: page),
       );
     } else {
-      await showDialog<void>(
+      await showSixWebDialog<void>(
         context: context,
         builder: (_) => Dialog(
           child: ConstrainedBox(

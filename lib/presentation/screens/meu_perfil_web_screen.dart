@@ -47,8 +47,8 @@ void showMeuPerfilWebDialog(BuildContext context) {
               Positioned.fill(
                 child: BackdropFilter(
                   filter: ui.ImageFilter.blur(
-                    sigmaX: reduceMotion ? 0 : 12,
-                    sigmaY: reduceMotion ? 0 : 12,
+                    sigmaX: 12,
+                    sigmaY: 12,
                   ),
                   child: ColoredBox(
                     color: const Color(0xFF08111F).withValues(alpha: 0.76),

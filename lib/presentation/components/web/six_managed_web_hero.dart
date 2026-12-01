@@ -82,6 +82,7 @@ class _SixManagedWebHeroState extends State<SixManagedWebHero> {
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final bool compact = constraints.maxWidth < 760;
+            final bool modalClose = widget.onBack != null && ModalRoute.of(context) is PopupRoute;
             final double padding = compact ? 18 : 24;
             return ClipRRect(
               borderRadius: BorderRadius.circular(22),
@@ -142,7 +143,7 @@ class _SixManagedWebHeroState extends State<SixManagedWebHero> {
                     Padding(
                       padding: EdgeInsets.all(padding),
                       child: SizedBox(
-                        width: compact || widget.trailing != null
+                        width: compact || widget.trailing != null || modalClose
                             ? double.infinity
                             : (constraints.maxWidth - padding * 2) * 0.75,
                         child: Column(
@@ -152,7 +153,7 @@ class _SixManagedWebHeroState extends State<SixManagedWebHero> {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
-                                if (widget.onBack != null) ...<Widget>[
+                                if (widget.onBack != null && !modalClose) ...<Widget>[
                                   IconButton(
                                     tooltip: context.t(
                                       'common.back',
@@ -222,6 +223,7 @@ class _SixManagedWebHeroState extends State<SixManagedWebHero> {
                                     ),
                                   ),
                                 ],
+                                if (modalClose) CloseButton(onPressed: widget.onBack),
                               ],
                             ),
                             if (compact && widget.trailing != null) ...[

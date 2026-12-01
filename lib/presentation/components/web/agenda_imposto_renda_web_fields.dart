@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/agenda_comprovante_picker.dart';
 import 'package:sixpos/data/models/agenda_imposto_renda.dart';
@@ -44,7 +45,7 @@ class _AgendaImpostoRendaWebFieldsState
   }
 
   Future<void> _visualizar(AgendaComprovanteIr arquivo) async {
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: context,
       builder: (context) => Dialog(
         child: SizedBox(

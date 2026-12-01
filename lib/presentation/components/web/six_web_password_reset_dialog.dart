@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/services/admin_portal_service.dart';
@@ -82,7 +83,11 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                       color: success ? tokens.success : tokens.warning),
                   ),
                   const SizedBox(height: 16),
-                  Text(title, style: TextStyle(color: tokens.primaryText, fontSize: 22, fontWeight: FontWeight.w800)),
+                  SixWebAlertTitle(
+                    onClose: () => Navigator.of(context).pop(false),
+                    enabled: !_busy,
+                    child: Text(title, style: TextStyle(color: tokens.primaryText, fontSize: 22, fontWeight: FontWeight.w800)),
+                  ),
                   const SizedBox(height: 16),
                   Text(widget.userName, style: TextStyle(color: tokens.primaryText, fontWeight: FontWeight.w700)),
                   Text(widget.userId, style: TextStyle(color: tokens.mutedText)),

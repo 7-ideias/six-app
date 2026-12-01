@@ -1234,9 +1234,7 @@ class _SixWebOperationalProcedureExecutionDialogState
     return switch (_state) {
       _OperationalProcedureDialogState.review ||
       _OperationalProcedureDialogState.processing =>
-        theme.brightness == Brightness.dark
-            ? const Color(0xFFFBBF24)
-            : const Color(0xFFF59E0B),
+        tokens.warning,
       _OperationalProcedureDialogState.success => tokens.success,
       _OperationalProcedureDialogState.error => tokens.danger,
     };

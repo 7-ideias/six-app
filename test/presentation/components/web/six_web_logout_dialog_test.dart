@@ -146,7 +146,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('applies dedicated dark colors to surface and actions', (
+  testWidgets('uses the dark appearance palette for surfaces and actions', (
     WidgetTester tester,
   ) async {
     await _pumpHarness(
@@ -187,14 +187,16 @@ void main() {
       find.descendant(of: dialogScope, matching: find.byType(TextButton)),
     );
 
-    expect(dialogMaterial.color, const Color(0xFF17253A));
+    final context = tester.element(dialogScope);
+    final scheme = Theme.of(context).colorScheme;
+    expect(dialogMaterial.color, WebThemeTokens.of(context).surfaceElevated);
     expect(
       filledButton.style?.backgroundColor?.resolve(<WidgetState>{}),
-      const Color(0xFF4151D9),
+      scheme.primary,
     );
     expect(
       textButton.style?.foregroundColor?.resolve(<WidgetState>{}),
-      const Color(0xFF8DAAFD),
+      scheme.secondary,
     );
     expect(tester.takeException(), isNull);
   });

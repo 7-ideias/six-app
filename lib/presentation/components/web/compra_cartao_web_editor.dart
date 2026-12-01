@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sixpos/presentation/components/web/cartao_credito_web_editor.dart';
@@ -190,7 +192,7 @@ class CompraCartaoWebEditorState extends State<CompraCartaoWebEditor> {
     setState(() => _cadastrandoCartao = true);
     widget.onBusy?.call(true);
     try {
-      final card = await showDialog<CartaoCredito>(
+      final card = await showSixWebDialog<CartaoCredito>(
         context: context,
         barrierDismissible: false,
         builder:
@@ -409,6 +411,7 @@ class CompraCartaoWebEditorState extends State<CompraCartaoWebEditor> {
                                   .read<LocaleSettingsProvider>()
                                   .calendarNow;
                           final d = await showDatePicker(
+                            builder: sixWebModalBackdrop,
                             context: context,
                             initialDate: _data,
                             firstDate: DateTime(2000),
@@ -442,9 +445,8 @@ class CompraCartaoWebEditorState extends State<CompraCartaoWebEditor> {
 
   @override Widget build(BuildContext context){
     final r=context.watch<LocaleSettingsProvider>();
-    return PopScope(canPop:!_salvando&&!_cadastrandoCartao,child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:Form(key:_form,child:Column(
+    final body = SingleChildScrollView(padding:const EdgeInsets.all(24),child:Form(key:_form,child:Column(
       mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      if(!widget.embedded)Text(context.t(widget.compraInicial==null?'invoices.newPurchase':'invoices.editPurchase'),style:Theme.of(context).textTheme.titleLarge),
       if (_carregando)
         SixBackendLoading(title:context.t('space.loading'),subtitle:context.t('cards.title'))
       else if (_dadosCarregados && !_permitido)
@@ -481,7 +483,8 @@ class CompraCartaoWebEditorState extends State<CompraCartaoWebEditor> {
         const SizedBox(height:8),
         OutlinedButton.icon(onPressed:_bloqueado?null:()async{
           final start=DateTime(_data.year,_data.month,_data.day);
-          final d=await showDatePicker(context:context,initialDate:_fim!=null&&!_fim!.isBefore(start)?_fim!:start,firstDate:start,lastDate:DateTime(start.year+10,12,31));
+          final d=await showDatePicker(
+            builder: sixWebModalBackdrop,context:context,initialDate:_fim!=null&&!_fim!.isBefore(start)?_fim!:start,firstDate:start,lastDate:DateTime(start.year+10,12,31));
           if(d!=null&&mounted)setState(()=>_fim=d);},icon:const Icon(Icons.event_outlined),
           label:Text(_fim==null?context.t('invoices.recurring.noEnd'):'${context.t('invoices.recurring.until')}: ${r.formatDate(_fim!)}')),
         if(_fim!=null)TextButton(onPressed:_bloqueado?null:()=>setState(()=>_fim=null),child:Text(context.t('invoices.recurring.removeEnd'))),
@@ -522,6 +525,16 @@ class CompraCartaoWebEditorState extends State<CompraCartaoWebEditor> {
         if (_podePreencher) FilledButton(onPressed:_salvando||_carregando||_prevendo||(_tentativa==null&&(_previa==null||_previa!.paga))?null:submit,
           child:Text(context.t(_salvando?'invoices.saving':_tentativa!=null?'space.retry':widget.compraInicial==null?'invoices.savePurchase':'invoices.saveChanges'))),
       ])]
-    ]))));
+    ])));
+    return PopScope(
+      canPop: !_salvando && !_cadastrandoCartao,
+      child: widget.embedded ? body : SixWebModalBody(
+        title: Text(context.t(widget.compraInicial==null?'invoices.newPurchase':'invoices.editPurchase'),style:Theme.of(context).textTheme.titleLarge),
+        onClose: _salvando || _cadastrandoCartao
+            ? null
+            : () => Navigator.of(context).maybePop(),
+        body: body,
+      ),
+    );
   }
 }

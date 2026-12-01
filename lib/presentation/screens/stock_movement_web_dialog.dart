@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/produto_service.dart';
@@ -13,7 +14,7 @@ Future<bool?> showStockMovementWebDialog({
   required StockMovementType type,
   required ProdutoService produtoService,
 }) {
-  return showDialog<bool>(
+  return showSixWebDialog<bool>(
     context: context,
     barrierDismissible: false,
     builder: (BuildContext dialogContext) =>

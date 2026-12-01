@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -263,7 +265,7 @@ class _AtendimentosTecnicosListaWebPageState
           );
       if (!mounted || !procedureResult.shouldContinue) return;
 
-      await showDialog<void>(
+      await showSixWebDialog<void>(
         context: context,
         barrierDismissible: true,
         builder: (BuildContext dialogContext) {
@@ -1051,11 +1053,14 @@ class _AtendimentosTecnicosListaWebPageState
       final link = await _gerarLinkAssinaturaAtendimento(atendimento);
       await Clipboard.setData(ClipboardData(text: link));
       if (!mounted) return;
-      await showDialog<void>(
+      await showSixWebDialog<void>(
         context: context,
         builder:
             (dialogContext) => AlertDialog(
-              title: const Text('Link de assinatura'),
+              title: SixWebAlertTitle(
+                onClose: () => Navigator.of(dialogContext).pop(),
+                child: Text('Link de assinatura'),
+              ),
               content: SizedBox(
                 width: 560,
                 child: Column(
@@ -1123,7 +1128,7 @@ class _AtendimentosTecnicosListaWebPageState
   ) async {
     if (_alterandoStatus) return false;
     final _AssinaturaDispositivoWebResult? result =
-        await showDialog<_AssinaturaDispositivoWebResult>(
+        await showSixWebDialog<_AssinaturaDispositivoWebResult>(
           context: context,
           barrierDismissible: !_alterandoStatus,
           builder:
@@ -1183,15 +1188,18 @@ class _AtendimentosTecnicosListaWebPageState
         atendimento,
         link,
       );
-      await showDialog<void>(
+      await showSixWebDialog<void>(
         context: context,
         builder:
             (dialogContext) => AlertDialog(
-              title: Text(
+              title: SixWebAlertTitle(
+                onClose: () => Navigator.of(dialogContext).pop(),
+                child: Text(
                 context.t(
                   'atendimentoTecnico.publicStatus.linkTitle',
                   fallback: 'Link público de status',
                 ),
+              ),
               ),
               content: SizedBox(
                 width: 560,
@@ -1303,7 +1311,7 @@ class _AtendimentosTecnicosListaWebPageState
     List<DominioOpcaoModel> status,
   ) async {
     if (status.isEmpty || _alterandoStatus) return;
-    final alterou = await showDialog<bool>(
+    final alterou = await showSixWebDialog<bool>(
       context: context,
       barrierDismissible: !_alterandoStatus,
       builder: (dialogContext) {
@@ -1367,16 +1375,19 @@ class _AtendimentosTecnicosListaWebPageState
     final theme = Theme.of(context);
     final tokens = WebThemeTokens.of(context);
     final String statusLabel = _statusOptionLabel(status);
-    return showDialog<_StatusSignatureGateAction>(
+    return showSixWebDialog<_StatusSignatureGateAction>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
           icon: Icon(Icons.draw_rounded, color: tokens.warning),
-          title: Text(
+          title: SixWebAlertTitle(
+            onClose: () => Navigator.of(dialogContext).pop(),
+            child: Text(
             context.t(
               'atendimentoTecnico.signatureGate.title',
               fallback: 'Assinatura necessária',
             ),
+          ),
           ),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
@@ -4296,11 +4307,14 @@ class _AssinaturaDispositivoWebDialogState
     final ColorScheme colorScheme = theme.colorScheme;
     return AlertDialog(
       icon: Icon(Icons.draw_rounded, color: colorScheme.primary),
-      title: Text(
+      title: SixWebAlertTitle(
+        onClose: () => Navigator.of(context).pop(),
+        child: Text(
         context.t(
           'atendimentoTecnico.signatureGate.deviceTitle',
           fallback: 'Coletar assinatura',
         ),
+      ),
       ),
       content: SizedBox(
         width: 560,

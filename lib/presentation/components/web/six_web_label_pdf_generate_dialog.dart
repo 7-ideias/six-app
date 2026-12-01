@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -304,6 +305,7 @@ class _SixWebLabelPdfGenerateDialogState
                   ],
                 ),
               ),
+              SixWebModalClose(onPressed: _isBusy ? null : _dismiss),
             ],
           ),
           const SizedBox(height: 22),
@@ -800,21 +802,6 @@ class _GeneratePdfDialogPalette {
     ThemeData theme,
     WebThemeTokens tokens,
   ) {
-    if (theme.brightness == Brightness.dark) {
-      const Color accent = Color(0xFF5EA2FF);
-      return _GeneratePdfDialogPalette(
-        surface: const Color(0xFF16253A),
-        outline: const Color(0xFF29415F),
-        accent: accent,
-        accentSoft: const Color(0xFF193454),
-        successSoft: const Color(0xFF11372E),
-        secondaryActionForeground: const Color(0xFFA8C1FF),
-        primaryActionBackground: const Color(0xFF4162E0),
-        primaryActionForeground: Colors.white,
-        primaryActionDisabledBackground: const Color(0xFF223048),
-        primaryActionDisabledForeground: const Color(0xFF7B8AA0),
-      );
-    }
 
     return _GeneratePdfDialogPalette(
       surface: tokens.surfaceElevated,
@@ -822,9 +809,9 @@ class _GeneratePdfDialogPalette {
       accent: tokens.info,
       accentSoft: tokens.info.withValues(alpha: 0.12),
       successSoft: tokens.success.withValues(alpha: 0.12),
-      secondaryActionForeground: tokens.info,
-      primaryActionBackground: tokens.info,
-      primaryActionForeground: Colors.white,
+      secondaryActionForeground: theme.colorScheme.secondary,
+      primaryActionBackground: theme.colorScheme.primary,
+      primaryActionForeground: theme.colorScheme.onPrimary,
       primaryActionDisabledBackground: tokens.disabledBackground,
       primaryActionDisabledForeground: tokens.disabledForeground,
     );

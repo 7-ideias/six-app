@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -641,7 +643,7 @@ class _DocumentosPersonalizadosWebContentState
   }) async {
     final ModeloDocumento inicial =
         modelo ?? _novoModelo(perfil ?? PerfilPaginaDocumento.a4Retrato);
-    final ModeloDocumento? salvo = await showDialog<ModeloDocumento>(
+    final ModeloDocumento? salvo = await showSixWebDialog<ModeloDocumento>(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext dialogContext) {
@@ -811,16 +813,18 @@ class _DocumentosPersonalizadosWebContentState
 
   Future<void> _excluir(ModeloDocumento modelo) async {
     final bool confirmar =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           builder: (BuildContext context) => AlertDialog(
-            title: Text(
+            title: SixWebAlertTitle(
+              child: Text(
               _t(
                 'documents.delete.title',
                 'Excluir modelo?',
                 'Delete template?',
                 '¿Eliminar modelo?',
               ),
+            ),
             ),
             content: Text(
               _t(

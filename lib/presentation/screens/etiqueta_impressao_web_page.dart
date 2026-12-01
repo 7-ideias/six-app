@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -657,7 +658,7 @@ class _EtiquetaImpressaoWebPageState extends State<EtiquetaImpressaoWebPage> {
   }
 
   Future<void> _selectProducts() async {
-    final List<ProdutoModel>? result = await showDialog<List<ProdutoModel>>(
+    final List<ProdutoModel>? result = await showSixWebDialog<List<ProdutoModel>>(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext dialogContext) {

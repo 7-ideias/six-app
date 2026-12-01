@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'presentation/components/web/six_web_animated_dialog.dart';
 import 'package:sixpos/presentation/components/web/six_web_sale_processing.dart';
 import 'package:flutter/foundation.dart';
@@ -828,7 +830,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         );
       },
       transitionBuilder: (
-        BuildContext _,
+        BuildContext transitionContext,
         Animation<double> animation,
         Animation<double> __,
         Widget child,
@@ -844,10 +846,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
           ),
         );
 
-        return FadeTransition(
+        return sixWebModalBackdrop(transitionContext, FadeTransition(
           opacity: animation,
           child: SlideTransition(position: slideAnimation, child: child),
-        );
+        ));
       },
     );
 
@@ -1233,7 +1235,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   void _abrirPainelNotificacoes() {
-    showDialog<void>(
+    showSixWebDialog<void>(
       context: context,
       builder: (BuildContext context) {
         final ThemeData theme = Theme.of(context);
@@ -1519,7 +1521,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     String tipoInicial = 'PRODUTO',
     bool exibirInformacoesEstoque = false,
   }) async {
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: context,
       builder: (BuildContext context) {
         return Dialog(
@@ -1539,7 +1541,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _abrirCategoriasDoCatalogo() async {
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) {
         return Dialog(
@@ -1558,7 +1560,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _abrirEtiquetasDoCatalogo() async {
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) {
         return Dialog(
@@ -1600,7 +1602,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         );
     if (!mounted || !procedureResult.shouldContinue) return;
 
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: context,
       barrierDismissible: true,
       builder: (BuildContext dialogContext) {
@@ -1904,13 +1906,15 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
     final AppLocalizations? l10n = AppLocalizations.of(context);
     final bool confirmar =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           builder: (BuildContext dialogContext) {
             return AlertDialog(
-              title: Text(
+              title: SixWebAlertTitle(
+                child: Text(
                 l10n?.pdvWebCloseFrontDeskConfirmTitle ??
                     'Fechar frente de caixa?',
+              ),
               ),
               content: Text(
                 l10n?.pdvWebCloseFrontDeskConfirmMessage ??
@@ -2184,11 +2188,13 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   Future<void> _confirmarSairDaConsultaVendaNaoLiquidada() async {
     final bool possuiAlteracoes = _vendaNaoLiquidadaPossuiAlteracoesNosItens;
     final bool sair =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           builder: (BuildContext dialogContext) {
             return AlertDialog(
-              title: Text(
+              title: SixWebAlertTitle(
+                onClose: () => Navigator.of(dialogContext).pop(false),
+                child: Text(
                 context.t(
                   possuiAlteracoes
                       ? 'pdv.openSale.discardTitle'
@@ -2198,6 +2204,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                           ? 'Descartar alterações?'
                           : 'Sair da consulta?',
                 ),
+              ),
               ),
               content: Text(
                 context.t(
@@ -2544,11 +2551,14 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   void _mostrarDialogMensagem(String titulo, String mensagem) {
-    showDialog<void>(
+    showSixWebDialog<void>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: Text(titulo),
+          title: SixWebAlertTitle(
+            onClose: () => Navigator.of(context).pop(),
+            child: Text(titulo),
+          ),
           content: Text(mensagem),
           actions: <Widget>[
             TextButton(
@@ -2708,7 +2718,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     final int quantidadeItens = _calcularQuantidadeItens();
 
     final bool confirmou =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           builder: (BuildContext dialogContext) {
             return AlertDialog(
@@ -2717,7 +2727,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                 color: _pdvTheme.actionButtonBackground,
                 size: 34,
               ),
-              title: const Text('Receber depois'),
+              title: SixWebAlertTitle(
+                onClose: () => Navigator.of(dialogContext).pop(false),
+                child: Text('Receber depois'),
+              ),
               content: SizedBox(
                 width: 420,
                 child: Column(

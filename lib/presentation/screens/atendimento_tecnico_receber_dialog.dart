@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/models/atendimento_tecnico_models.dart';
@@ -98,7 +99,11 @@ class _AtendimentoTecnicoReceberDialogState extends State<AtendimentoTecnicoRece
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AlertDialog(
-      title: Text('Receber ${widget.atendimento.numero}'),
+      title: SixWebAlertTitle(
+        onClose: () => Navigator.of(context).pop(false),
+        enabled: !_salvando,
+        child: Text('Receber ${widget.atendimento.numero}'),
+      ),
       content: SizedBox(
         width: 520,
         child: Column(

@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -274,7 +276,7 @@ class _DashboardHeader extends StatelessWidget {
   ) async {
     final Set<String> staged = provider.idsColaboradoresSelecionados.toSet();
     String query = '';
-    final Set<String>? result = await showDialog<Set<String>>(
+    final Set<String>? result = await showSixWebDialog<Set<String>>(
       context: context,
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
@@ -294,11 +296,14 @@ class _DashboardHeader extends StatelessWidget {
                 .toList(growable: false);
             return AlertDialog(
               backgroundColor: tokens.surface,
-              title: Text(
+              title: SixWebAlertTitle(
+                onClose: () => Navigator.of(dialogContext).pop(),
+                child: Text(
                 context.t(
                   'performance.dashboard.filterTitle',
                   fallback: 'Filtrar colaboradores',
                 ),
+              ),
               ),
               content: SizedBox(
                 width: 440,

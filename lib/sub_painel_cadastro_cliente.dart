@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/core/services/auth_service.dart';
 import 'package:sixpos/core/services/auto_customer_token_service.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +23,7 @@ class SubPainelCadastroCliente extends StatelessWidget {
   void _fecharSubPainel(BuildContext context) {
     final NavigatorState navigator = Navigator.of(context);
     if (navigator.canPop()) {
-      navigator.pop();
+      navigator.maybePop();
     }
   }
 
@@ -30,8 +32,6 @@ class SubPainelCadastroCliente extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final ColorScheme modalColorScheme = theme.colorScheme.copyWith(
-      primary: tokens.info,
-      secondary: tokens.info,
       surface: tokens.surfaceElevated,
       surfaceContainer: tokens.surface,
       surfaceContainerHigh: tokens.cardBackground,
@@ -40,7 +40,6 @@ class SubPainelCadastroCliente extends StatelessWidget {
       onSurfaceVariant: tokens.secondaryText,
       outline: tokens.cardBorder,
       outlineVariant: tokens.cardBorder,
-      error: tokens.danger,
     );
     final ThemeData modalTheme = theme.copyWith(
       colorScheme: modalColorScheme,
@@ -105,7 +104,7 @@ void showSubPainelCadastroCliente(BuildContext context, String textoDaAppBar) {
   final WebThemeTokens tokens = WebThemeTokens.of(context);
   final double barrierAlpha =
       Theme.of(context).brightness == Brightness.dark ? 0.70 : 0.42;
-  showDialog(
+  showSixWebDialog(
     context: context,
     barrierDismissible: true,
     barrierColor: tokens.workspaceBackground.withValues(alpha: barrierAlpha),
@@ -391,6 +390,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
   }) async {
     final DateTime now = context.read<LocaleSettingsProvider>().calendarNow;
     final DateTime? pickedDate = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialDate: now,
       firstDate: DateTime(1900),
@@ -408,6 +408,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
 
     if (includeTime) {
       final TimeOfDay? pickedTime = await showTimePicker(
+        builder: sixWebModalBackdrop,
         context: context,
         initialTime: TimeOfDay.fromDateTime(now),
       );
@@ -743,7 +744,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
     String expiracaoGerada = '';
     bool isLoading = false;
 
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
@@ -837,7 +838,11 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
             }
 
             return AlertDialog(
-              title: const Text('Gerar link de auto-cadastro'),
+              title: SixWebAlertTitle(
+                onClose: () => Navigator.of(dialogContext).pop(),
+                enabled: !isLoading,
+                child: Text('Gerar link de auto-cadastro'),
+              ),
               content: SizedBox(
                 width: 620,
                 child: Form(
@@ -1072,11 +1077,11 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
         return;
       }
 
-      await showDialog<void>(
+      await showSixWebDialog<void>(
         context: context,
         builder: (BuildContext dialogContext) {
           return AlertDialog(
-            title: const Text('Cliente cadastrado'),
+            title: const SixWebAlertTitle(child: Text('Cliente cadastrado')),
             content: SingleChildScrollView(
               child: Text(
                 'Cadastro salvo com sucesso para ${cliente.nome}.\n'
@@ -1707,7 +1712,10 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
           ),
         );
 
-        return SingleChildScrollView(
+        return SixWebModalBody(
+          title: _buildHeader(context),
+          onClose: _isLoading ? null : () => Navigator.of(context).maybePop(),
+          body: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Center(
             child: ConstrainedBox(
@@ -1717,7 +1725,6 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _buildHeader(context),
                     const SizedBox(height: 24),
                     if (telaMedia)
                       Row(
@@ -1773,6 +1780,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               ),
             ),
           ),
+        ),
         );
       },
     );

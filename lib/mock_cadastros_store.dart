@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 
 class ClienteMock {
@@ -270,11 +272,14 @@ class MockCadastrosStore {
 Future<ClienteMock?> showSelecaoClienteDialog(BuildContext context) {
   final List<ClienteMock> clientes = MockCadastrosStore.listarClientes();
 
-  return showDialog<ClienteMock>(
+  return showSixWebDialog<ClienteMock>(
     context: context,
     builder: (BuildContext dialogContext) {
       return AlertDialog(
-        title: const Text('Selecionar cliente'),
+        title: SixWebAlertTitle(
+          onClose: () => Navigator.of(dialogContext).pop(),
+          child: Text('Selecionar cliente'),
+        ),
         content: SizedBox(
           width: 560,
           child:
@@ -346,11 +351,14 @@ Future<ColaboradorMock?> showSelecaoColaboradorDialog(
           ? MockCadastrosStore.listarColaboradoresAtivos()
           : MockCadastrosStore.listarColaboradores();
 
-  return showDialog<ColaboradorMock>(
+  return showSixWebDialog<ColaboradorMock>(
     context: context,
     builder: (BuildContext dialogContext) {
       return AlertDialog(
-        title: Text(titulo),
+        title: SixWebAlertTitle(
+          onClose: () => Navigator.of(dialogContext).pop(),
+          child: Text(titulo),
+        ),
         content: SizedBox(
           width: 560,
           child:

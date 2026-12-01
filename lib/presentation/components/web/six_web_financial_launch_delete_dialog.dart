@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -160,9 +161,7 @@ class _SixWebFinancialLaunchDeleteDialogState
     final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final Color attention =
-        theme.brightness == Brightness.dark
-            ? const Color(0xFFFBBF24)
-            : const Color(0xFFF59E0B);
+        tokens.warning;
 
     return PopScope(
       canPop: !_isBusy,
@@ -289,6 +288,7 @@ class _SixWebFinancialLaunchDeleteDialogState
                   ],
                 ),
               ),
+              SixWebModalClose(onPressed: _isBusy ? null : _cancel),
             ],
           ),
           const SizedBox(height: 22),

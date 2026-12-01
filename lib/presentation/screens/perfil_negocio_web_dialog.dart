@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/services/perfil_negocio_service.dart';
@@ -7,7 +9,7 @@ import '../components/web/perfil_negocio_web_form.dart';
 import '../theme/web_theme_tokens.dart';
 
 Future<bool> showPerfilNegocioWebDialog(BuildContext context) async {
-  final bool? result = await showDialog<bool>(
+  final bool? result = await showSixWebDialog<bool>(
     context: context,
     barrierDismissible: false,
     builder: (_) => const PerfilNegocioWebDialog(),
@@ -244,10 +246,13 @@ class _PerfilNegocioWebDialogState extends State<PerfilNegocioWebDialog> {
       return;
     }
 
-    final bool? confirmed = await showDialog<bool>(
+    final bool? confirmed = await showSixWebDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        title: Text(perfilNegocioText(context, 'confirmTitle')),
+        title: SixWebAlertTitle(
+          onClose: () => Navigator.pop(dialogContext, false),
+          child: Text(perfilNegocioText(context, 'confirmTitle')),
+        ),
         content: Text(perfilNegocioText(context, 'confirmBody')),
         actions: <Widget>[
           TextButton(

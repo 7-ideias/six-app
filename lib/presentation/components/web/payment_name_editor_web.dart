@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:flutter/material.dart';
 
 import '../../../data/models/caixa_models.dart';
@@ -63,7 +64,11 @@ class _PaymentNameEditorWebState extends State<PaymentNameEditorWeb> {
     canPop: !_saving,
     child: AlertDialog(
       icon: const Icon(Icons.edit_outlined),
-      title: Text(context.t('paymentSettings.edit')),
+      title: SixWebAlertTitle(
+        onClose: () => Navigator.of(context).pop(),
+        enabled: !_saving,
+        child: Text(context.t('paymentSettings.edit')),
+      ),
       content: SizedBox(
         width: 440,
         child: SingleChildScrollView(

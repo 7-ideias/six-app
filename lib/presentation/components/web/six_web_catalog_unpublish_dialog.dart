@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -241,7 +242,10 @@ class _CatalogUnpublishDialogStateWidget
           ),
         ),
         const SizedBox(height: 20),
-        Text(
+        SixWebAlertTitle(
+          onClose: () => Navigator.of(context).pop(false),
+          enabled: !_busy,
+          child: Text(
           context.t(
             'catalog.publicPage.unpublish.title',
             fallback: 'Despublicar catálogo?',
@@ -251,6 +255,7 @@ class _CatalogUnpublishDialogStateWidget
             color: tokens.primaryText,
             fontWeight: FontWeight.w900,
           ),
+        ),
         ),
         const SizedBox(height: 10),
         Text(

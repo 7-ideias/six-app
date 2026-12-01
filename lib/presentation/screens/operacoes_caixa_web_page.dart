@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -2293,6 +2295,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     final DateTime firstDate =
         inicial ? DateTime(2020) : _dataHistoricoInicioPersonalizada;
     final DateTime? selecionada = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialDate: atual,
       firstDate: firstDate,
@@ -2613,7 +2616,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }) async {
     final tokens = WebThemeTokens.of(context);
     final confirmou =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           barrierColor: tokens.workspaceBackground.withValues(alpha: 0.72),
           builder:
@@ -2995,12 +2998,15 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       backgroundColor: tokens.surfaceElevated,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: Text(
+      title: SixWebAlertTitle(
+        onClose: () => Navigator.pop(context, false),
+        child: Text(
         title,
         style: TextStyle(
           color: tokens.primaryText,
           fontWeight: FontWeight.w900,
         ),
+      ),
       ),
       content: Text(message, style: TextStyle(color: tokens.secondaryText)),
       actions: <Widget>[

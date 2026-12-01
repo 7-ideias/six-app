@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sixpos/core/utils/uuid_v4.dart';
@@ -127,10 +128,12 @@ class _CartaoCreditoWebEditorState extends State<CartaoCreditoWebEditor> {
     final logoInstituicao = _logoInstituicao;
     return PopScope(
       canPop: !_saving,
-      child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Form(
+      child: SixWebModalBody(
+          title: Text(context.t(widget.item == null ? 'cards.new' : 'cards.edit'), style: Theme.of(context).textTheme.titleLarge),
+          onClose: _saving ? null : () => Navigator.of(context).maybePop(),
+          body: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Form(
         key: _form,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(context.t(widget.item == null ? 'cards.new' : 'cards.edit'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           Text(context.t('space.${widget.espaco}')),
           const SizedBox(height: 24),
@@ -223,6 +226,7 @@ class _CartaoCreditoWebEditorState extends State<CartaoCreditoWebEditor> {
           ]),
         ]),
       )),
+        ),
     );
   }
 }

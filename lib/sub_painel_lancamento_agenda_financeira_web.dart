@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/components/web/compra_cartao_web_editor.dart';
 import 'package:sixpos/data/services/cartoes/cartao_credito_api_client.dart';
 import 'package:sixpos/data/models/competencia_financeira.dart';
@@ -1051,7 +1053,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
     }
 
     final bool confirmado =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           barrierDismissible: false,
           builder: (BuildContext dialogContext) {
@@ -1059,7 +1061,10 @@ class _LancamentoAgendaFinanceiraWebBodyState
             return AlertDialog(
               backgroundColor: tokens.surfaceElevated,
               surfaceTintColor: Colors.transparent,
-              title: const Text('Excluir lançamento?'),
+              title: SixWebAlertTitle(
+                onClose: () => Navigator.of(dialogContext).pop(false),
+                child: Text('Excluir lançamento?'),
+              ),
               content: Text(
                 '${recorrenciaLabel(context, 'deleteConfirm')}\n${recorrenciaLabel(context, _recorrencia.escopo)}',
               ),
@@ -1226,6 +1231,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
           ? null
           : () async {
               final DateTime? selecionada = await showDatePicker(
+                builder: sixWebModalBackdrop,
                 context: context,
                 initialDate: initialDate,
                 firstDate: DateTime(2000),
@@ -1932,10 +1938,10 @@ class _LancamentoAgendaFinanceiraWebBodyState
       return;
     }
     _confirmandoSaida = true;
-    final descartar = await showDialog<bool>(
+    final descartar = await showSixWebDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_journey('discardTitle')),
+        title: SixWebAlertTitle(child: Text(_journey('discardTitle'))),
         content: Text(_journey('discardHint')),
         actions: [
           TextButton(

@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import '../theme/six_web_action_styles.dart';
 import 'package:intl/intl.dart';
@@ -630,7 +632,7 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
   }
 
   void _history(ClienteUsuario cliente) {
-    showDialog<void>(
+    showSixWebDialog<void>(
       context: context,
       barrierColor: WebThemeTokens.of(context).workspaceBackground.withValues(
         alpha: Theme.of(context).brightness == Brightness.dark ? 0.70 : 0.42,
@@ -644,7 +646,9 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
             borderRadius: BorderRadius.circular(24),
             side: BorderSide(color: tokens.cardBorder),
           ),
-          title: Text(cliente.nome.isEmpty ? 'Cliente' : cliente.nome),
+          title: SixWebAlertTitle(
+            child: Text(cliente.nome.isEmpty ? 'Cliente' : cliente.nome),
+          ),
           content: Text(
             'Telefone: ${cliente.telefone.isEmpty ? '-' : cliente.telefone}\nE-mail: ${cliente.email.isEmpty ? '-' : cliente.email}\nEndereço: ${_address(cliente)}\nFiado: ${cliente.permiteCompraFiado ? _money.format(cliente.limiteFiado) : 'não liberado'}',
           ),

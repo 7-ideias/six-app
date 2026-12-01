@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'configuracao_financeira_web_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/configuracao_financeira_service.dart';
@@ -36,7 +37,7 @@ Future<String?> selecionarContaWeb(
     if (abrindoCadastro) return;
     update(() => abrindoCadastro = true);
     String? nomeSalvo;
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: dialogContext,
       barrierDismissible: false,
       builder: (_) => Dialog(
@@ -136,7 +137,7 @@ Future<String?> selecionarContaWeb(
                   ? null
                   : () async {
                       setState(() => abrindoCadastro = true);
-                      final conta = await showDialog<ConfiguracaoFinanceira>(
+                      final conta = await showSixWebDialog<ConfiguracaoFinanceira>(
                         context: context,
                         barrierDismissible: false,
                         builder: (_) => Dialog(
@@ -164,7 +165,7 @@ Future<String?> selecionarContaWeb(
     ),
   );
   try {
-    return await showDialog<String>(
+    return await showSixWebDialog<String>(
       context: context,
       builder: (context) => Dialog(
         child: ConstrainedBox(

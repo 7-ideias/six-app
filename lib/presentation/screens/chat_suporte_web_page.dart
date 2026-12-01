@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -1167,7 +1168,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   }
 
   Future<void> _openImage(Uint8List bytes, String name) async {
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.86),
       builder: (BuildContext context) => Dialog.fullscreen(

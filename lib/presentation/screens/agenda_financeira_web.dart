@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/components/web/agenda_filtros_avancados_web.dart';
 import 'package:sixpos/presentation/screens/gastos_categorias_web.dart';
 import 'package:sixpos/presentation/screens/faturas_cartao_web.dart';
@@ -82,7 +84,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
     final tipo = candidatos.single;
     _editandoTipoPagamento = true;
     try {
-      final TiposRecebimento? salvo = await showDialog<TiposRecebimento>(
+      final TiposRecebimento? salvo = await showSixWebDialog<TiposRecebimento>(
         context: context,
         barrierDismissible: false,
         builder: (_) => PaymentNameEditorWeb(
@@ -456,7 +458,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
     await Future<void>.delayed(Duration.zero);
     if (!rootContext.mounted) return true;
     final WebThemeTokens pageTokens = WebThemeTokens.of(rootContext);
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: rootContext,
       barrierColor: pageTokens.workspaceBackground.withValues(alpha: 0.72),
       barrierDismissible: true,
@@ -991,6 +993,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
 
   Future<void> _selecionarDataInicioPersonalizada() async {
     final selecionada = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialDate: _dataInicioPersonalizada,
       firstDate: DateTime(2000),
@@ -1014,6 +1017,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
             ? inicio
             : (fimAtual.isAfter(limite) ? limite : fimAtual);
     final selecionada = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialDate: initialDate,
       firstDate: inicio,
@@ -1437,14 +1441,17 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       );
       return false;
     }
-    final confirmado = await showDialog<bool>(
+    final confirmado = await showSixWebDialog<bool>(
       context: context,
       barrierColor: WebThemeTokens.of(
         context,
       ).workspaceBackground.withValues(alpha: 0.72),
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        title: Text(context.t('agenda.adjustments.reverse')),
+        title: SixWebAlertTitle(
+          onClose: () => Navigator.of(dialogContext).pop(false),
+          child: Text(context.t('agenda.adjustments.reverse')),
+        ),
         content: Text(
           liquidacao['grupoLiquidacaoId'] != null
               ? context.t('agenda.adjustments.reverseGroup')
@@ -2350,11 +2357,13 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
 
   Future<void> _mostrarComposicaoConfirmada(String tipo) async {
     final itens = _itensConfirmadosFiltrados.where((i) => i['tipo'] == tipo).toList();
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(context.t(tipo == 'receber'
+        title: SixWebAlertTitle(
+          child: Text(context.t(tipo == 'receber'
           ? 'agenda.mobile.summary.received' : 'agenda.mobile.summary.paid',),),
+        ),
         content: SizedBox(
           width: 760,
           height: MediaQuery.sizeOf(dialogContext).height * .65,

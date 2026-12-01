@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -73,7 +75,7 @@ class _AdminPlanosWebPageState extends State<AdminPlanosWebPage> {
     if (!_authorized) return;
     final _PlansTexts texts = _PlansTexts.of(context);
     final AdminPlanoSalvarInput? input =
-        await showDialog<AdminPlanoSalvarInput>(
+        await showSixWebDialog<AdminPlanoSalvarInput>(
           context: context,
           barrierDismissible: false,
           builder:
@@ -99,10 +101,13 @@ class _AdminPlanosWebPageState extends State<AdminPlanosWebPage> {
   Future<void> _arquivar(AdminPlanoPublico plano) async {
     if (!_authorized) return;
     final _PlansTexts texts = _PlansTexts.of(context);
-    final bool? confirmed = await showDialog<bool>(
+    final bool? confirmed = await showSixWebDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        title: Text(texts.archiveTitle),
+        title: SixWebAlertTitle(
+          onClose: () => Navigator.of(context).pop(false),
+          child: Text(texts.archiveTitle),
+        ),
         content: Text(texts.archiveBody(plano.codigo)),
         actions: <Widget>[
           TextButton(

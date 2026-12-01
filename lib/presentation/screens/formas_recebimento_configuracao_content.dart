@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../core/di/caixa_module.dart';
 import 'package:flutter/material.dart';
 
@@ -92,7 +94,7 @@ class _FormasRecebimentoConfiguracaoContentState
 
   Future<void> _editarTipo(TiposRecebimento tipo) async {
     if (_carregando || _restaurandoPadrao || _salvandoCodigo != null) return;
-    final TiposRecebimento? atualizado = await showDialog<TiposRecebimento>(
+    final TiposRecebimento? atualizado = await showSixWebDialog<TiposRecebimento>(
       context: context,
       barrierDismissible: true,
       builder:
@@ -131,13 +133,16 @@ class _FormasRecebimentoConfiguracaoContentState
 
   Future<void> _restaurarPadrao() async {
     final bool confirmar =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           barrierDismissible: true,
           builder:
               (BuildContext dialogContext) => AlertDialog(
                 icon: const Icon(Icons.restart_alt_rounded),
-                title: const Text('Restaurar padrão'),
+                title: SixWebAlertTitle(
+                  onClose: () => Navigator.of(dialogContext).pop(false),
+                  child: Text('Restaurar padrão'),
+                ),
                 content: const Text(
                   'Esta ação restaura os tipos de recebimento para a configuração padrão da empresa.',
                 ),
@@ -752,7 +757,10 @@ class _TipoRecebimentoEditDialogState
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return AlertDialog(
-      title: const Text('Editar forma de recebimento'),
+      title: SixWebAlertTitle(
+        onClose: () => Navigator.of(context).pop(),
+        child: Text('Editar forma de recebimento'),
+      ),
       content: SizedBox(
         width: 520,
         child: Form(

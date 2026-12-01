@@ -289,11 +289,11 @@ class _AppModalSideSheetPageState extends State<_AppModalSideSheetPage> {
                                 filter: ImageFilter.blur(
                                   sigmaX:
                                       kIsWeb
-                                          ? 4 * visibility
+                                          ? 12 * visibility
                                           : (reduceMotion ? 0 : 3 * visibility),
                                   sigmaY:
                                       kIsWeb
-                                          ? 4 * visibility
+                                          ? 12 * visibility
                                           : (reduceMotion ? 0 : 3 * visibility),
                                 ),
                                 child: ColoredBox(

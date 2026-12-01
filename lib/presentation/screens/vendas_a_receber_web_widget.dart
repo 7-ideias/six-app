@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/agenda_financeira_acoes_financeiras.dart';
@@ -147,6 +149,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
   Future<void> _selecionarData({required bool inicio}) async {
     final DateTime dataAtual = inicio ? _dataInicio : _dataFim;
     final DateTime? selecionada = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialDate: dataAtual,
       firstDate: DateTime(2020),
@@ -272,15 +275,18 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
   Future<void> _confirmarCancelamentoVenda(VendaNaoLiquidadaModel venda) async {
     if (_processando) return;
     final bool confirmou =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           builder:
               (BuildContext dialogContext) => AlertDialog(
-                title: Text(
+                title: SixWebAlertTitle(
+                  onClose: () => Navigator.of(dialogContext).pop(false),
+                  child: Text(
                   context.t(
                     'vendasAReceber.cancelTitle',
                     fallback: 'Cancelar venda em aberto?',
                   ),
+                ),
                 ),
                 content: Text(
                   '${venda.descricao}\n${_formatarValor(venda.valorAberto)}\n\n'
