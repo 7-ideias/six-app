@@ -123,7 +123,13 @@ Future<void> _open(
 
 Future<void> _tap(WidgetTester t, Finder f) async {
   await t.ensureVisible(f);
-  await t.tap(f);
+  await t.pumpAndSettle();
+  if (f.hitTestable().evaluate().isEmpty) {
+    final list = find.ancestor(of: f, matching: find.byType(ListView)).first;
+    await t.drag(list, const Offset(0, -200));
+    await t.pumpAndSettle();
+  }
+  await t.tap(f.hitTestable());
   await t.pumpAndSettle();
 }
 
