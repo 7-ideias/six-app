@@ -21,13 +21,20 @@ class _Api implements RegionalizacaoApiClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _EnglishSession extends LocaleSettingsProvider {
+  _EnglishSession({required super.regionalizacaoService});
+
+  @override
+  Locale get currentLocale => const Locale('en', 'US');
+}
+
 void main() {
   for (final mobile in [true, false]) {
     for (final admin in [true, false]) {
       testWidgets(
         'fuso ${mobile ? 'mobile' : 'web'} permite escolha somente com autorização da empresa: $admin',
         (tester) async {
-          final provider = LocaleSettingsProvider(
+          final provider = _EnglishSession(
             regionalizacaoService: RegionalizacaoService(
               apiClient: _Api(admin),
             ),
@@ -50,6 +57,7 @@ void main() {
           );
           await tester.pump();
           await tester.pump(const Duration(seconds: 1));
+          expect(find.text('en-BR'), findsOneWidget);
           final zone = find.byKey(const ValueKey('company-time-zone'));
           expect(zone, findsOneWidget);
           final controls = tester.widgetList<InkWell>(

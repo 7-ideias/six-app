@@ -19,7 +19,6 @@ import '../../domain/services/atendimento_tecnico/atendimento_tecnico_service.da
 import '../../domain/services/caixa/caixa_service.dart';
 import '../../domain/models/regionalizacao_models.dart';
 import '../../l10n/six_i18n.dart';
-import '../../l10n/web_i18n_store.dart';
 import '../../providers/locale_settings_provider.dart';
 
 import '../../data/services/aparencia/aparencia_api_client.dart';
@@ -998,8 +997,24 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   bool _horariosAtendimentoEditados = false;
 
   // Regionalização
-  String _idiomaSelecionado = 'Português (Brasil)';
-  String _paisRegiaoSelecionado = 'Brasil';
+  String? _idiomaEditado;
+  String get _idiomaSelecionado {
+    final code = context.read<LocaleSettingsProvider>().currentLocale.languageCode;
+    return _idiomaEditado ?? switch (code) {
+      'en' => 'English (US)',
+      'es' => 'Español',
+      _ => 'Português (Brasil)',
+    };
+  }
+
+  static const _paises = {
+    'BR': 'Brasil',
+    'US': 'Estados Unidos',
+    'ES': 'Espanha',
+    'PL': 'Polônia',
+  };
+  String? _paisEditado;
+  AppRegionalFormatting? _formatacaoEditada;
   String _fusoSelecionado = 'America/Sao_Paulo';
   String _formatoDataSelecionado = 'dd/MM/yyyy';
   String _formatoHoraSelecionado = '24 horas';
@@ -1270,35 +1285,28 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
 
       await _salvarStatusAtendimentoSeNecessario();
 
-      final locale = _mapIdiomaSelecionadoParaLocale(_idiomaSelecionado);
+      final idiomaEditado = _idiomaEditado;
+      final locale = idiomaEditado == null
+          ? null
+          : _mapIdiomaSelecionadoParaLocale(idiomaEditado);
 
       final configuracaoRegionalizacao = localeProvider.companyConfig.copyWith(
-        languageCode: locale.languageCode,
-        countryCode:
-            locale.countryCode ?? localeProvider.companyConfig.countryCode,
-        formatting: AppRegionalFormatting(
-          currencyCode: _mapMoedaSelecionadaParaCurrencyCode(_moedaSelecionada),
-          timeZone:
-              localeProvider.companyConfig.podeAlterarFusoHorario
-                  ? _fusoSelecionado
-                  : localeProvider.timeZone,
-          dateFormat: _formatoDataSelecionado,
-          timeFormat: _formatoHoraSelecionado == '24 horas' ? '24h' : '12h',
-          decimalSeparator:
-              _separadorDecimalSelecionado == 'Vírgula' ? ',' : '.',
-          thousandSeparator: _mapSeparadorMilhar(_separadorMilharSelecionado),
-          firstDayOfWeek:
-              _primeiroDiaSemanaSelecionado == 'Domingo' ? 'SUNDAY' : 'MONDAY',
-          numberPattern:
-              _formatoNumeroSelecionado == '1,234.56' ? '#,##0.00' : '#.##0,00',
-          decimalPlaces: int.tryParse(_casasDecimaisSelecionadas) ?? 2,
-          allowMultipleCurrencies: _permitirMultiplasMoedas,
-          applyFinancialRounding: _aplicarArredondamentoFinanceiro,
-        ),
+        countryCode: _paisEditado,
+        formatting: _formatacaoEditada,
       );
 
-      await localeProvider.saveCompanyConfig(configuracaoRegionalizacao);
-      await localeProvider.setUserLocale(locale);
+      if (locale != null || _paisEditado != null || _formatacaoEditada != null) {
+        await localeProvider.saveRegionalSettings(
+          configuracaoRegionalizacao,
+          selectedLanguage: locale,
+        );
+        if (!mounted) return;
+        setState(() {
+          _idiomaEditado = null;
+          _paisEditado = null;
+          _formatacaoEditada = null;
+        });
+      }
 
       final configuracao = ConfiguracaoAparenciaSistema(
         tema: TemaSistema.fromLabel(_temaSelecionado),
@@ -3722,25 +3730,25 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   String _i18n(String key, String fallback) {
-    final locale = _mapIdiomaSelecionadoParaLocale(_idiomaSelecionado);
-    return normalizeSixoAppBranding(
-      WebI18nStore.instance.string(locale.toLanguageTag(), key) ?? fallback,
-    );
+    return context.t(key, fallback: fallback);
   }
 
   Widget _buildSecaoRegionalizacao() {
+    final config = context.watch<LocaleSettingsProvider>().companyConfig;
+    final pais = _paisEditado ?? config.countryCode;
+    final paisLabel = _paises[pais] ?? pais;
     return Column(
       children: [
         _buildSectionHeader(
-          titulo: _i18n('configuracoes.regionalizationTitle', 'XXXXX'),
-          descricao: _i18n('configuracoes.descRegionalization', 'XXXXX'),
+          titulo: _i18n('configuracoes.regionalizationTitle', 'Regionalização'),
+          descricao: _i18n('configuracoes.descRegionalization', 'Idioma, país e formatos da empresa.'),
           icone: Icons.public_rounded,
         ),
         const SizedBox(height: 20),
         _buildBigCard(
-          title: 'Idioma e convenções regionais',
+          title: _i18n('configuracoes.languageAndRegionalConventions', 'Idioma e convenções regionais'),
           subtitle:
-              'Defina a experiência local da empresa, incluindo idioma, fuso e padrões de exibição.',
+              _i18n('configuracoes.languageAndRegionalConventionsDesc', 'Defina a experiência local da empresa, incluindo idioma, fuso e padrões de exibição.'),
           child: Wrap(
             spacing: 16,
             runSpacing: 16,
@@ -3748,7 +3756,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 320,
                 child: _buildDropdownField(
-                  label: 'Idioma do sistema',
+                  label: _i18n('configuracoes.systemLanguage', 'Idioma do sistema'),
                   value: _idiomaSelecionado,
                   items: const [
                     'Português (Brasil)',
@@ -3756,26 +3764,11 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                     'Español',
                     // 'Polski',
                   ],
-                  onChanged: (valor) async {
-                    if (valor == null) return;
-                    await _alterarIdiomaSistema(valor);
-                  },
-                ),
-              ),
-              SizedBox(
-                width: 320,
-                child: _buildDropdownField(
-                  label: 'País / região',
-                  value: _paisRegiaoSelecionado,
-                  items: const [
-                    'Brasil',
-                    'Estados Unidos',
-                    'Espanha',
-                    'Polônia',
-                  ],
                   onChanged: (valor) {
+                    if (valor == null) return;
                     setState(() {
-                      _paisRegiaoSelecionado = valor!;
+                      _idiomaEditado = valor;
+                      _possuiAlteracoesNaoSalvas = true;
                     });
                   },
                 ),
@@ -3783,7 +3776,21 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 320,
                 child: _buildDropdownField(
-                  label: 'Fuso horário',
+                  label: _i18n('configuracoes.countryRegion', 'País / região'),
+                  value: paisLabel,
+                  items: <String>{..._paises.values, paisLabel}.toList(),
+                  onChanged: (valor) {
+                    setState(() {
+                      _paisEditado = _paises.entries.firstWhere((e) => e.value == valor,
+                        orElse: () => MapEntry(pais, paisLabel)).key;
+                    });
+                  },
+                ),
+              ),
+              SizedBox(
+                width: 320,
+                child: _buildDropdownField(
+                  label: _i18n('configuracoes.timeZone', 'Fuso horário'),
                   value:
                       context
                               .watch<LocaleSettingsProvider>()
@@ -3813,6 +3820,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                           : (valor) {
                             setState(() {
                               _fusoSelecionado = valor!;
+                              _formatacaoEditada = (_formatacaoEditada ?? config.formatting).copyWith(
+                                timeZone: valor!,
+                              );
                             });
                           },
                 ),
@@ -3820,12 +3830,15 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 320,
                 child: _buildDropdownField(
-                  label: 'Formato de data',
+                  label: _i18n('configuracoes.dateFormat', 'Formato de data'),
                   value: _formatoDataSelecionado,
                   items: const ['dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd'],
                   onChanged: (valor) {
                     setState(() {
                       _formatoDataSelecionado = valor!;
+                      _formatacaoEditada = (_formatacaoEditada ?? config.formatting).copyWith(
+                        dateFormat: valor!,
+                      );
                     });
                   },
                 ),
@@ -3833,12 +3846,15 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 320,
                 child: _buildDropdownField(
-                  label: 'Formato de hora',
+                  label: _i18n('configuracoes.timeFormat', 'Formato de hora'),
                   value: _formatoHoraSelecionado,
                   items: const ['24 horas', '12 horas'],
                   onChanged: (valor) {
                     setState(() {
                       _formatoHoraSelecionado = valor!;
+                      _formatacaoEditada = (_formatacaoEditada ?? config.formatting).copyWith(
+                        timeFormat: valor == '24 horas' ? '24h' : '12h',
+                      );
                     });
                   },
                 ),
@@ -3846,12 +3862,15 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 320,
                 child: _buildDropdownField(
-                  label: 'Primeiro dia da semana',
+                  label: _i18n('configuracoes.firstDayOfWeek', 'Primeiro dia da semana'),
                   value: _primeiroDiaSemanaSelecionado,
                   items: const ['Segunda-feira', 'Domingo'],
                   onChanged: (valor) {
                     setState(() {
                       _primeiroDiaSemanaSelecionado = valor!;
+                      _formatacaoEditada = (_formatacaoEditada ?? config.formatting).copyWith(
+                        firstDayOfWeek: valor == 'Domingo' ? 'SUNDAY' : 'MONDAY',
+                      );
                     });
                   },
                 ),
@@ -3865,6 +3884,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                   onChanged: (valor) {
                     setState(() {
                       _formatoNumeroSelecionado = valor!;
+                      _formatacaoEditada = (_formatacaoEditada ?? config.formatting).copyWith(
+                        numberPattern: valor == '1,234.56' ? '#,##0.00' : '#.##0,00',
+                      );
                     });
                   },
                 ),
@@ -3897,6 +3919,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                       onChanged: (valor) {
                         setState(() {
                           _moedaSelecionada = valor!;
+                          _formatacaoEditada = (_formatacaoEditada ?? config.formatting).copyWith(
+                            currencyCode: _mapMoedaSelecionadaParaCurrencyCode(valor!),
+                          );
                         });
                       },
                     ),
@@ -3923,6 +3948,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                       onChanged: (valor) {
                         setState(() {
                           _casasDecimaisSelecionadas = valor!;
+                          _formatacaoEditada = (_formatacaoEditada ?? config.formatting).copyWith(
+                            decimalPlaces: int.parse(valor!),
+                          );
                         });
                       },
                     ),
@@ -3936,6 +3964,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                       onChanged: (valor) {
                         setState(() {
                           _separadorDecimalSelecionado = valor!;
+                          _formatacaoEditada = (_formatacaoEditada ?? config.formatting).copyWith(
+                            decimalSeparator: valor == 'Vírgula' ? ',' : '.',
+                          );
                         });
                       },
                     ),
@@ -3949,6 +3980,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                       onChanged: (valor) {
                         setState(() {
                           _separadorMilharSelecionado = valor!;
+                          _formatacaoEditada = (_formatacaoEditada ?? config.formatting).copyWith(
+                            thousandSeparator: _mapSeparadorMilhar(valor!),
+                          );
                         });
                       },
                     ),
@@ -3970,6 +4004,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                       onChanged: (valor) {
                         setState(() {
                           _permitirMultiplasMoedas = valor;
+                          _formatacaoEditada = (_formatacaoEditada ?? config.formatting).copyWith(
+                            allowMultipleCurrencies: valor,
+                          );
                         });
                       },
                     ),
@@ -3984,6 +4021,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                       onChanged: (valor) {
                         setState(() {
                           _aplicarArredondamentoFinanceiro = valor;
+                          _formatacaoEditada = (_formatacaoEditada ?? config.formatting).copyWith(
+                            applyFinancialRounding: valor,
+                          );
                         });
                       },
                     ),
@@ -6548,38 +6588,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     }
   }
 
-  Future<void> _alterarIdiomaSistema(String idioma) async {
-    setState(() {
-      _idiomaSelecionado = idioma;
-      _possuiAlteracoesNaoSalvas = true;
-      _carregandoAparencia = true;
-    });
-
-    try {
-      final locale = _mapIdiomaSelecionadoParaLocale(idioma);
-
-      await context.read<LocaleSettingsProvider>().setUserLocale(locale);
-
-      if (!mounted) return;
-      setState(() {});
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Erro ao carregar idioma: $e'),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: WebThemeTokens.of(context).danger,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _carregandoAparencia = false;
-        });
-      }
-    }
-  }
 }
 
 class _ConfiguracaoChoiceOption {

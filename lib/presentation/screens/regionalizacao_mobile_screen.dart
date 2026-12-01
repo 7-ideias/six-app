@@ -19,7 +19,11 @@ class RegionalizacaoMobileScreen extends StatefulWidget {
 class _RegionalizacaoMobileScreenState
     extends State<RegionalizacaoMobileScreen> {
   ConfiguracaoRegionalizacaoSistema? _configuracaoAtual;
-  _LanguageOption _idiomaSelecionado = _LanguageOption.portugues;
+  _LanguageOption? _idiomaEditado;
+  _LanguageOption get _idiomaSelecionado =>
+      _idiomaEditado ?? _LanguageOption.fromLocale(
+        context.read<LocaleSettingsProvider>().currentLocale,
+      );
   _RegionalizacaoOption _paisSelecionado = _countryOptions.first;
   _RegionalizacaoOption _moedaSelecionada = _currencyOptions.first;
   _RegionalizacaoOption _timeZoneSelecionado = _timeZoneOptions.first;
@@ -274,8 +278,10 @@ class _RegionalizacaoMobileScreenState
     setState(() => _erro = null);
 
     try {
-      final ConfiguracaoRegionalizacaoSistema configSalva = await provider
-          .saveCompanyConfigAndApply(_montarConfiguracaoAtualizada());
+      final configSalva = await provider.saveRegionalSettings(
+        _montarConfiguracaoAtualizada(),
+        selectedLanguage: _idiomaEditado?.locale,
+      );
 
       if (!mounted) return;
       setState(() => _aplicarConfiguracao(configSalva));
@@ -298,7 +304,7 @@ class _RegionalizacaoMobileScreenState
   void _aplicarConfiguracao(ConfiguracaoRegionalizacaoSistema config) {
     final AppRegionalFormatting formatting = config.formatting;
     _configuracaoAtual = config;
-    _idiomaSelecionado = _LanguageOption.fromConfig(config);
+    _idiomaEditado = null;
     _paisSelecionado = _optionFromValue(_countryOptions, config.countryCode);
     _moedaSelecionada = _optionFromValue(
       _currencyOptions,
@@ -339,7 +345,6 @@ class _RegionalizacaoMobileScreenState
         ConfiguracaoRegionalizacaoSistema.defaultConfiguration();
 
     return config.copyWith(
-      languageCode: _idiomaSelecionado.locale.languageCode,
       countryCode: _paisSelecionado.value,
       formatting: config.formatting.copyWith(
         currencyCode: _moedaSelecionada.value,
@@ -1067,11 +1072,7 @@ class _RegionalizacaoMobileScreenState
 
     if (selecionado == null || !mounted) return;
     setState(() {
-      _idiomaSelecionado = selecionado;
-      _paisSelecionado = _optionFromValue(
-        _countryOptions,
-        selecionado.locale.countryCode ?? _paisSelecionado.value,
-      );
+      _idiomaEditado = selecionado;
     });
   }
 
@@ -2231,8 +2232,8 @@ class _LanguageOption {
     locale: Locale('es', 'ES'),
   );
 
-  static _LanguageOption fromConfig(ConfiguracaoRegionalizacaoSistema config) {
-    final String languageCode = config.languageCode.toLowerCase();
+  static _LanguageOption fromLocale(Locale locale) {
+    final String languageCode = locale.languageCode.toLowerCase();
 
     if (languageCode == 'en') return ingles;
     if (languageCode == 'es') return espanhol;
