@@ -8,6 +8,7 @@ import '../data/services/i18n/web_i18n_api_client.dart';
 import '../domain/models/regionalizacao_models.dart';
 import '../domain/services/regionalizacao/regionalizacao_service.dart';
 import '../l10n/web_i18n_store.dart';
+import '../domain/services/usuario/usuario_service.dart';
 
 class LocaleSettingsProvider extends ChangeNotifier {
   LocaleSettingsProvider({
@@ -154,6 +155,22 @@ class LocaleSettingsProvider extends ChangeNotifier {
       config,
       aplicarIdiomaDaEmpresa: false,
     );
+  }
+
+  Future<ConfiguracaoRegionalizacaoSistema> saveRegionalSettings(
+    ConfiguracaoRegionalizacaoSistema config, {
+    Locale? selectedLanguage,
+  }) async {
+    final saved = await saveCompanyConfig(
+      config.copyWith(languageCode: selectedLanguage?.languageCode),
+    );
+    if (selectedLanguage != null) {
+      await UsuarioService().atualizarPreferenciasIndividuais(
+        idiomaDePreferencia: selectedLanguage.toLanguageTag(),
+      );
+      await setUserLocale(selectedLanguage);
+    }
+    return saved;
   }
 
   /// Salva a regionalização da empresa e aplica o idioma da empresa no app.

@@ -22,7 +22,11 @@ class _RegionalizacaoConfiguracaoContentState
       TextEditingController();
 
   ConfiguracaoRegionalizacaoSistema? _configuracaoAtual;
-  _LanguageOption _idiomaSelecionado = _LanguageOption.portugues;
+  _LanguageOption? _idiomaEditado;
+  _LanguageOption get _idiomaSelecionado =>
+      _idiomaEditado ?? _LanguageOption.fromLocale(
+        context.read<LocaleSettingsProvider>().currentLocale,
+      );
   _RegionalizacaoOption _paisSelecionado = _countryOptions.first;
   _RegionalizacaoOption _moedaSelecionada = _currencyOptions.first;
   _RegionalizacaoOption _timeZoneSelecionado = _timeZoneOptions.first;
@@ -284,8 +288,9 @@ class _RegionalizacaoConfiguracaoContentState
     setState(() => _erro = null);
 
     try {
-      final configSalva = await provider.saveCompanyConfigAndApply(
+      final configSalva = await provider.saveRegionalSettings(
         novaConfiguracao,
+        selectedLanguage: _idiomaEditado?.locale,
       );
 
       if (!mounted) return;
@@ -309,7 +314,7 @@ class _RegionalizacaoConfiguracaoContentState
   void _aplicarConfiguracao(ConfiguracaoRegionalizacaoSistema config) {
     final formatting = config.formatting;
     _configuracaoAtual = config;
-    _idiomaSelecionado = _LanguageOption.fromConfig(config);
+    _idiomaEditado = null;
     _paisSelecionado = _optionFromValue(_countryOptions, config.countryCode);
     _moedaSelecionada = _optionFromValue(
       _currencyOptions,
@@ -355,7 +360,6 @@ class _RegionalizacaoConfiguracaoContentState
             : _numberPatternController.text.trim();
 
     return config.copyWith(
-      languageCode: _idiomaSelecionado.locale.languageCode,
       countryCode: _paisSelecionado.value,
       formatting: config.formatting.copyWith(
         currencyCode: _moedaSelecionada.value,
@@ -849,7 +853,7 @@ class _RegionalizacaoConfiguracaoContentState
   }) {
     return _SelectableContainer(
       selected: selected,
-      onTap: () => setState(() => _idiomaSelecionado = option),
+      onTap: () => setState(() => _idiomaEditado = option),
       child: Row(
         children: <Widget>[
           _buildOptionIcon(theme, option.badge, selected),
@@ -1777,13 +1781,11 @@ class _LanguageOption {
     locale: Locale('es', 'ES'),
   );
 
-  static _LanguageOption fromConfig(ConfiguracaoRegionalizacaoSistema config) {
-    final languageCode = config.languageCode.toLowerCase();
-    final countryCode = config.countryCode.toUpperCase();
+  static _LanguageOption fromLocale(Locale locale) {
+    final languageCode = locale.languageCode.toLowerCase();
 
     if (languageCode == 'en') return ingles;
     if (languageCode == 'es') return espanhol;
-    if (languageCode == 'pt' && countryCode == 'BR') return portugues;
     return portugues;
   }
 
