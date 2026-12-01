@@ -43,7 +43,7 @@ class SixWebDashboardHeader extends StatelessWidget {
     final bool isDark = theme.brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-      height: 190,
+      constraints: const BoxConstraints(minHeight: 190),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: tokens.surfaceMuted,
@@ -58,9 +58,9 @@ class SixWebDashboardHeader extends StatelessWidget {
         ],
       ),
       child: Stack(
-        fit: StackFit.expand,
+        alignment: Alignment.centerLeft,
         children: <Widget>[
-          Image.network(
+          Positioned.fill(child: Image.network(
             backgroundImageUrl!,
             fit: BoxFit.cover,
             alignment: const Alignment(0.18, -0.52),
@@ -85,8 +85,8 @@ class SixWebDashboardHeader extends StatelessWidget {
                   ? child
                   : ColoredBox(color: tokens.surfaceMuted);
             },
-          ),
-          DecoratedBox(
+          )),
+          Positioned.fill(child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.centerLeft,
@@ -101,11 +101,11 @@ class SixWebDashboardHeader extends StatelessWidget {
                 ],
               ),
             ),
-          ),
-          Padding(
+          )),
+          SizedBox(width: double.infinity, child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 22),
             child: _content(context, theme, tokens, contextual: true),
-          ),
+          )),
         ],
       ),
     );
@@ -169,8 +169,6 @@ class SixWebDashboardHeader extends StatelessWidget {
           children: <Widget>[
             Text(
               title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.headlineSmall?.copyWith(
                 color: titleColor,
                 fontWeight: FontWeight.w900,
@@ -187,8 +185,6 @@ class SixWebDashboardHeader extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 650),
               child: Text(
                 subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: subtitleColor,
                   height: 1.35,
@@ -247,8 +243,10 @@ class SixWebDashboardHeader extends StatelessWidget {
             leading,
             const SizedBox(width: 16),
             Expanded(child: texts),
-            const SizedBox(width: 20),
-            Flexible(child: actionWrap),
+            if (actions.isNotEmpty || onBack != null) ...[
+              const SizedBox(width: 20),
+              Flexible(child: actionWrap),
+            ],
           ],
         );
       },

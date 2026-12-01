@@ -1833,9 +1833,8 @@ class _AtendimentoTecnicoMobileScreenState
   }
 
   Widget _saveButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 52),
       child: FilledButton.icon(
         onPressed: _salvando ? null : _salvar,
         icon:
@@ -1889,9 +1888,8 @@ class _AtendimentoTecnicoMobileScreenState
           SizedBox(height: 12),
           if (_itens.isEmpty) _emptyItens() else ..._itens.map(_itemTile),
           SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 48),
             child: OutlinedButton.icon(
               onPressed: _salvando ? null : _abrirSelecaoItens,
               icon: Icon(Icons.add_shopping_cart_rounded),
@@ -2760,9 +2758,8 @@ class _AtendimentoTecnicoClienteSelectorMobileState
                 SizedBox(height: 14),
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 18),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 48,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 48),
                     child: FilledButton.icon(
                       onPressed:
                           () => Navigator.of(

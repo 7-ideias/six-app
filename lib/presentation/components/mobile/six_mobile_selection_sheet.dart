@@ -156,23 +156,19 @@ class SixMobileSelectionField extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: colors.mutedText,
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         displayValue,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: enabled ? colors.titleText : colors.mutedText,
                           fontSize: 14,
-                          height: 1.15,
+                          height: 1.3,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -180,11 +176,9 @@ class SixMobileSelectionField extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           helperText!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: colors.mutedText,
-                            fontSize: 10.5,
+                            fontSize: 12,
                             height: 1.2,
                           ),
                         ),
@@ -745,8 +739,6 @@ class _MultiSelectionOptionTile extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: colors.titleText,
                           fontWeight: FontWeight.w800,
@@ -756,8 +748,6 @@ class _MultiSelectionOptionTile extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           subtitle!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: colors.mutedText,
                             fontSize: 12,
@@ -848,8 +838,6 @@ class _SelectionOptionTile extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: colors.titleText,
                           fontWeight: FontWeight.w800,
@@ -859,8 +847,6 @@ class _SelectionOptionTile extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           subtitle!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: colors.mutedText,
                             fontSize: 12,

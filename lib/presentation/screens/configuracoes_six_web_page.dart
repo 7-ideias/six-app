@@ -2137,41 +2137,58 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
       duration: WebThemeTokens.transitionDuration,
       curve: WebThemeTokens.transitionCurve,
       opacity: enabled ? 1 : 0.55,
-      child: TextField(
-        controller: controller,
-        enabled: enabled,
-        maxLines: maxLines,
-        keyboardType: keyboardType,
-        onChanged: (_) {
-          if (marcarAlteracaoGeral) {
-            setState(() => _secoesEditadas.add(SecaoConfiguracaoSix.geral));
-          } else {
-            _marcarAlteracao();
-          }
-        },
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          helperText: helperText,
-          filled: true,
-          fillColor: tokens.inputBackground,
-          labelStyle: TextStyle(color: tokens.secondaryText),
-          hintStyle: TextStyle(color: tokens.mutedText),
-          helperStyle: TextStyle(color: tokens.mutedText),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: tokens.cardBorder),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ExcludeSemantics(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: tokens.secondaryText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
-          disabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: tokens.cardBorder),
+          const SizedBox(height: 6),
+          Semantics(
+            label: label,
+            child: TextField(
+              controller: controller,
+              enabled: enabled,
+              maxLines: maxLines,
+              keyboardType: keyboardType,
+              onChanged: (_) {
+                if (marcarAlteracaoGeral) {
+                  setState(() => _secoesEditadas.add(SecaoConfiguracaoSix.geral));
+                } else {
+                  _marcarAlteracao();
+                }
+              },
+              decoration: InputDecoration(
+                hintText: hint,
+                helperText: helperText,
+                filled: true,
+                fillColor: tokens.inputBackground,
+                helperMaxLines: 4,
+                hintStyle: TextStyle(color: tokens.mutedText),
+                helperStyle: TextStyle(color: tokens.mutedText),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: BorderSide(color: tokens.cardBorder),
+                ),
+                disabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: BorderSide(color: tokens.cardBorder),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: BorderSide(color: tokens.selectedBorder, width: 1.4),
+                ),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+              ),
+            ),
           ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: tokens.selectedBorder, width: 1.4),
-          ),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
-        ),
+        ],
       ),
     );
   }
@@ -2431,12 +2448,20 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   Widget _buildCaminho() {
     final podeSalvar = _secaoAtual != SecaoConfiguracaoSix.formasRecebimento;
     return Row(children: [
-      Flexible(child: TextButton(
-        onPressed: () => setState(() => _diretorioAberto = true),
-        child: Text(context.t('settingsDirectory.settings'), overflow: TextOverflow.ellipsis),
-      )),
-      const Icon(Icons.chevron_right_rounded, size: 16),
-      Expanded(child: Text(_tituloSecao(_secaoAtual), overflow: TextOverflow.ellipsis)),
+      Expanded(
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: WebThemeTokens.of(context).info),
+              onPressed: () => setState(() => _diretorioAberto = true),
+              child: Text(context.t('settingsDirectory.settings')),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 16),
+            Text(_tituloSecao(_secaoAtual)),
+          ],
+        ),
+      ),
       if (podeSalvar)
         PopupMenuButton<String>(
           tooltip: context.t('settingsDirectory.actions'),
@@ -3222,8 +3247,10 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
 
   Widget _buildSecaoGeral() {
     final theme = Theme.of(context);
-    final contato = [_emailController.text, _telefoneController.text, _whatsAppController.text, _enderecoController.text, _siteController.text]
-        .where((valor) => valor.trim().isNotEmpty).join(' · ');
+    final contato = [
+      _emailController.text, _telefoneController.text, _whatsAppController.text,
+      _enderecoController.text, _siteController.text,
+    ].map((valor) => valor.trim()).firstWhere((valor) => valor.isNotEmpty, orElse: () => '');
     return Align(
       alignment: Alignment.topLeft,
       child: ConstrainedBox(
@@ -3240,13 +3267,15 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           const SizedBox(height: 24),
           ExpansionTile(
             key: const PageStorageKey('settings-contact'),
+            childrenPadding: const EdgeInsets.symmetric(vertical: 12),
             leading: const Icon(Icons.location_on_outlined),
             title: Text(context.t('settingsDirectory.contact')),
-            subtitle: contato.isEmpty ? null : Text(contato, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: contato.isEmpty ? null : Text(contato),
             children: [SettingsPageStorage(child: _buildDadosEmpresaForm(contato: true))],
           ),
           ExpansionTile(
             key: const PageStorageKey('settings-hours'),
+            childrenPadding: const EdgeInsets.symmetric(vertical: 12),
             leading: const Icon(Icons.schedule_outlined),
             title: Text(_i18n('configuracoes.businessHoursTitle', 'Horário de atendimento')),
             subtitle: _carregandoDadosEmpresa ? null : Text(_resumoHorarios()),
@@ -3254,6 +3283,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           ),
           ExpansionTile(
             key: const PageStorageKey('settings-branding'),
+            childrenPadding: const EdgeInsets.symmetric(vertical: 12),
             leading: const Icon(Icons.image_outlined),
             title: Text(context.t('settingsDirectory.branding')),
             children: [SettingsPageStorage(child: _buildBrandingInstitucionalForm())],
@@ -3679,6 +3709,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
             const SizedBox(height: 12),
             ExpansionTile(
               key: const PageStorageKey('settings-palette-preview'),
+            childrenPadding: const EdgeInsets.symmetric(vertical: 12),
               tilePadding: const EdgeInsets.symmetric(horizontal: 8),
               leading: const Icon(Icons.preview_outlined, size: 20),
               title: Text(context.t('appearanceSettings.preview')),

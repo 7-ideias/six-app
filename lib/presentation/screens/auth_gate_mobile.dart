@@ -480,9 +480,8 @@ class _AuthGateMobileState extends State<AuthGateMobile>
             ),
             const SizedBox(height: 22),
             if (available)
-              SizedBox(
-                width: double.infinity,
-                height: 50,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 50),
                 child: FilledButton.icon(
                   onPressed: _restoring ? null : _restoreSession,
                   icon: Icon(_biometricIcon(), size: 20),
@@ -503,9 +502,8 @@ class _AuthGateMobileState extends State<AuthGateMobile>
                 ),
               ),
             if (available) const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 48),
               child: OutlinedButton.icon(
                 onPressed: _goToLogin,
                 icon: const Icon(Icons.password_rounded, size: 19),
@@ -606,9 +604,8 @@ class _AuthGateMobileState extends State<AuthGateMobile>
               ),
             ),
             const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 48),
               child: FilledButton.icon(
                 onPressed: _restoring ? null : _restoreSession,
                 icon: _retrying

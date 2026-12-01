@@ -73,23 +73,21 @@ class ManagementSettingsTile extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: <Widget>[
-                            Flexible(
-                              child: Text(
+                            Text(
                                 item.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: colors.titleText,
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w700,
                                 ),
-                              ),
                             ),
                             if (item.maturity !=
                                 ManagementSettingsMaturity.functional) ...[
-                              const SizedBox(width: 8),
                               ManagementSettingsMaturityBadge(
                                 maturity: item.maturity,
                                 label: badgeLabel,
@@ -100,8 +98,6 @@ class ManagementSettingsTile extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           item.subtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: colors.mutedText,
                             fontSize: 12,
