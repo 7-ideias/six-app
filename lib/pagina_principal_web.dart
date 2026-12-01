@@ -1,3 +1,4 @@
+import 'presentation/components/web/six_web_animated_dialog.dart';
 import 'package:sixpos/presentation/components/web/six_web_sale_processing.dart';
 import 'package:flutter/foundation.dart';
 import 'presentation/navigation/web_app_router.dart';

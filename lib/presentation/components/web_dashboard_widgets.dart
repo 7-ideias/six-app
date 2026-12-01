@@ -206,16 +206,15 @@ class SixWebDashboardHeader extends StatelessWidget {
           runSpacing: 10,
           alignment: WrapAlignment.end,
           crossAxisAlignment: WrapCrossAlignment.center,
-          children: <Widget>[
-            ...actions,
-            if (onBack != null)
-              IconButton.filledTonal(
-                tooltip: 'Fechar',
+          children: actions,
+        );
+        final Widget? closeButton = onBack == null
+            ? null
+            : IconButton.filledTonal(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                 onPressed: onBack,
                 icon: const Icon(Icons.close_rounded),
-              ),
-          ],
-        );
+              );
 
         if (compact) {
           return Column(
@@ -228,9 +227,10 @@ class SixWebDashboardHeader extends StatelessWidget {
                   leading,
                   const SizedBox(width: 16),
                   Expanded(child: texts),
+                  if (closeButton != null) closeButton,
                 ],
               ),
-              if (actions.isNotEmpty || onBack != null) ...<Widget>[
+              if (actions.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 16),
                 Align(alignment: Alignment.centerRight, child: actionWrap),
               ],
@@ -243,9 +243,13 @@ class SixWebDashboardHeader extends StatelessWidget {
             leading,
             const SizedBox(width: 16),
             Expanded(child: texts),
-            if (actions.isNotEmpty || onBack != null) ...[
+            if (actions.isNotEmpty) ...[
               const SizedBox(width: 20),
-              Flexible(child: actionWrap),
+              Expanded(child: Align(alignment: Alignment.centerRight, child: actionWrap)),
+            ],
+            if (closeButton != null) ...[
+              const SizedBox(width: 10),
+              closeButton,
             ],
           ],
         );

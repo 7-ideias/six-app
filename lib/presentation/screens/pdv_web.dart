@@ -57,9 +57,10 @@ extension _PdvWeb on _PaginaPrincipalWebState {
   Future<void> _abrirVendasAReceberWeb() async {
     if (!_podeReceberPdv) return;
     final VendaNaoLiquidadaModel? vendaSelecionada =
-        await showDialog<VendaNaoLiquidadaModel>(
+        await showSixWebAnimatedDialog<VendaNaoLiquidadaModel>(
           context: context,
-          barrierDismissible: true,
+          padding: EdgeInsets.zero,
+          barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
           builder: (BuildContext dialogContext) {
             final Size size = MediaQuery.of(dialogContext).size;
             return Dialog(
