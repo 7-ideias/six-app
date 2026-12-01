@@ -3,6 +3,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'lib/l10n/six_i18n.dart'
       - 'lib/presentation/screens/onboarding_inicial_*'
       - 'lib/presentation/screens/auth_gate_mobile.dart'
       - 'lib/presentation/screens/post_login_splash_mobile_page.dart'
