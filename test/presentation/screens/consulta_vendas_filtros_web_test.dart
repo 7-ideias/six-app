@@ -44,6 +44,7 @@ void main() {
           'stripe:in_1': {'plan': 'Professional', 'interval': 'year', 'currency': 'USD',
             'reason': 'subscription_cycle', 'periodStart': '2026-12-01T00:00:00Z', 'periodEnd': '2027-12-01T00:00:00Z'}
         },
+        'consultaLicencasDisponivel': true,
         'totalLicencasPorMoeda': {'USD': 99.50}, 'totalElementos': 1, 'totalPaginas': 1
       });
       UsuarioProvider().setUsuario(UsuarioModel.fromJson({'nome': 'Teste'}));

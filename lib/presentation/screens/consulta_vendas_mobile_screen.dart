@@ -227,8 +227,16 @@ class _ConsultaVendasMobileScreenState
     }
   }
 
+  String _origem = 'TODAS';
+  Map<String, String> get _origens => {
+    'TODAS': _txt('sales.query.allSources', 'Todas', 'All', 'Todas'),
+    'PDV': _txt('sales.query.pos', 'PDV', 'POS', 'TPV'),
+    'ASSINATURA': _txt('sales.query.licenses', 'Assinaturas Sixo', 'Sixo subscriptions', 'Suscripciones Sixo'),
+  };
+
   ConsultaVendasFiltro _filtro({required int pagina}) {
     return ConsultaVendasFiltro(
+      origem: _origem,
       dataInicial: _dataInicial,
       dataFinal: _dataFinal,
       busca: _buscaController.text,
@@ -839,6 +847,26 @@ class _ConsultaVendasMobileScreenState
                   ),
                   for (final entry in (_resultado?.totalLicencasPorMoeda ?? const <String, double>{}).entries)
                       Text('${_txt('sales.license.Subscriptionsafterrefunds', 'Assinaturas após reembolsos', 'Subscriptions after refunds', 'Suscripciones tras reembolsos')} · ${entry.key} ${regionalizacao.formatDecimal(entry.value)}'),
+                  if (_resultado?.consultaLicencasDisponivel == true)
+                    ListTile(
+                      title: Text(_txt('sales.query.source', 'Origem da venda', 'Sale source', 'Origen de la venta')),
+                      subtitle: Text(_origens[_origem]!),
+                      trailing: const Icon(Icons.expand_more),
+                      enabled: !_carregando,
+                      onTap: () async {
+                        final selected = await showSixMobileSelectionSheet<String>(
+                          context: context, title: _txt('sales.query.source', 'Origem da venda', 'Sale source', 'Origen de la venta'),
+                          options: _origens.entries.map((entry) => SixMobileSelectionOption<String>(
+                            value: entry.key, title: entry.value, icon: Icons.filter_list,
+                          )).toList(),
+                          selectedValue: _origem,
+                          emptyTitle: context.t('common.noResults', fallback: 'Nenhum resultado'),
+                        );
+                        if (!mounted || selected == null || selected == _origem) return;
+                        setState(() => _origem = selected);
+                        await _consultar(pagina: 0);
+                      },
+                    ),
                   if (_temFiltrosAtivos) ...<Widget>[
                     const SizedBox(height: 10),
                     _buildActiveFilters(regionalizacao),

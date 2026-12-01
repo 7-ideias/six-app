@@ -13,6 +13,7 @@ class ConsultaVendasFiltro {
     this.statusDevolucao,
     this.valorMinimo,
     this.valorMaximo,
+    this.origem = 'TODAS',
     this.ordenacao = 'MAIS_RECENTES',
     this.pagina = 0,
     this.tamanho = 25,
@@ -30,11 +31,13 @@ class ConsultaVendasFiltro {
   final double? valorMinimo;
   final double? valorMaximo;
   final String ordenacao;
+  final String origem;
   final int pagina;
   final int tamanho;
 
   Map<String, List<String>> toQueryParameters() {
     final Map<String, List<String>> query = <String, List<String>>{
+      if (origem != 'TODAS') 'origem': <String>[origem],
       'incluirLicencas': <String>['true'],
       'dataInicial': <String>[_dateOnly(dataInicial)],
       'dataFinal': <String>[_dateOnly(dataFinal)],
@@ -115,6 +118,7 @@ class ConsultaVendasFiltro {
               : statusDevolucao ?? this.statusDevolucao,
       valorMinimo: limparValorMinimo ? null : valorMinimo ?? this.valorMinimo,
       valorMaximo: limparValorMaximo ? null : valorMaximo ?? this.valorMaximo,
+      origem: origem,
       ordenacao: ordenacao ?? this.ordenacao,
       pagina: pagina ?? this.pagina,
       tamanho: tamanho ?? this.tamanho,
@@ -130,6 +134,7 @@ class ConsultaVendasResponse {
     required this.totalElementos,
     required this.totalPaginas,
     this.totalLicencasPorMoeda = const {},
+    this.consultaLicencasDisponivel = false,
     required this.vendas,
   });
 
@@ -139,11 +144,13 @@ class ConsultaVendasResponse {
   final int totalElementos;
   final int totalPaginas;
   final Map<String, double> totalLicencasPorMoeda;
+  final bool consultaLicencasDisponivel;
   final List<VendaConsultaResumo> vendas;
 
   factory ConsultaVendasResponse.fromJson(Map<String, dynamic> json) {
     final licencas = _asMap(json['licencas']);
     return ConsultaVendasResponse(
+      consultaLicencasDisponivel: json['consultaLicencasDisponivel'] == true,
       totalLicencasPorMoeda: _asMap(json['totalLicencasPorMoeda']).map((key, value) => MapEntry(key, _asDouble(value))),
       resumo: ResumoConsultaVendas.fromJson(_asMap(json['resumo'])),
       paginaAtual: _asInt(json['paginaAtual']),

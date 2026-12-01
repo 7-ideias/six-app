@@ -259,8 +259,16 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
     }
   }
 
+  String _origem = 'TODAS';
+  Map<String, String> get _origens => {
+    'TODAS': _t(context, 'Todas', 'All', 'Todas'),
+    'PDV': _t(context, 'PDV', 'POS', 'TPV'),
+    'ASSINATURA': _t(context, 'Assinaturas Sixo', 'Sixo subscriptions', 'Suscripciones Sixo'),
+  };
+
   ConsultaVendasFiltro _filtro({required int pagina}) {
     return ConsultaVendasFiltro(
+      origem: _origem,
       dataInicial: _dataInicial,
       dataFinal: _dataFinal,
       busca: _buscaController.text,
@@ -735,6 +743,18 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                       Text('${_t(context, 'Assinaturas após reembolsos', 'Subscriptions after refunds', 'Suscripciones tras reembolsos')} · ${entry.key} ${regionalizacao.formatDecimal(entry.value)}'),
                     SixWebPageShell.sectionGap,
                     _buildFiltros(context, tokens, regionalizacao),
+                    if (_resultado?.consultaLicencasDisponivel == true)
+                      SixWebSelectField(
+                        label: _t(context, 'Origem da venda', 'Sale source', 'Origen de la venta'),
+                        value: _origens[_origem]!,
+                        items: _origens.values.toList(),
+                        enabled: !_carregando,
+                        icon: Icons.filter_list,
+                        onSelected: (label) {
+                          setState(() => _origem = _origens.entries.firstWhere((entry) => entry.value == label).key);
+                          _carregar(pagina: 0);
+                        },
+                      ),
                     SixWebPageShell.sectionGap,
                     _buildResultados(context, tokens, regionalizacao, compacto),
                   ],
