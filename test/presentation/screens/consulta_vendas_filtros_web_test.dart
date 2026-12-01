@@ -58,12 +58,18 @@ void main() {
             ? ConsultaVendasMobileScreen(apiClient: api, vendedoresLoader: () async => [])
             : ConsultaVendasWebPage(apiClient: api, vendedoresLoader: () async => []))),
       ));
-      await tester.pumpAndSettle();
-      expect(api.consultas.last.toQueryParameters()['incluirLicencas'], ['true']);
+      // The mobile shell animates continuously. Wait for the sale itself.
       final row = find.text('Sixo · Professional');
+      for (var frame = 0; frame < 30 && row.evaluate().isEmpty; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(api.consultas.last.toQueryParameters()['incluirLicencas'], ['true']);
+      expect(row, findsOneWidget);
       await tester.ensureVisible(row);
       await tester.tap(row);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.textContaining('Stripe · in_1'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

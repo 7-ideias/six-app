@@ -728,7 +728,7 @@ class _ConsultaVendasMobileScreenState
           api: _api,
           identificador: venda.idOperacao,
           scaffoldMessengerKey: _scaffoldMessengerKey,
-          title: venda.licenca == null ? venda.identificadorPreferencial : 'Sixo · ${venda.licenca!.plano}',
+          title: venda.identificadorPreferencial,
         );
       },
     );
