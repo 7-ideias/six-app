@@ -1,5 +1,6 @@
 import '../components/web/catalogo_unidades_web.dart';
 import '../components/web/settings_directory.dart';
+import '../components/web/settings_page_storage.dart';
 import '../components/web/appearance_theme_selector.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import '../../l10n/storage_texts.dart';
@@ -174,6 +175,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   bool _diretorioAberto = true;
   bool _salvandoConfiguracoes = false;
   final _busca = TextEditingController();
+  final _estadoDasSecoes = PageStorageBucket();
   final _secoesEditadas = <SecaoConfiguracaoSix>{};
   EmpresaModel? _ultimaEmpresaCarregada;
   final ScrollController _conteudoScrollController = ScrollController();
@@ -3241,20 +3243,20 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
             leading: const Icon(Icons.location_on_outlined),
             title: Text(context.t('settingsDirectory.contact')),
             subtitle: contato.isEmpty ? null : Text(contato, maxLines: 1, overflow: TextOverflow.ellipsis),
-            children: [_buildDadosEmpresaForm(contato: true)],
+            children: [SettingsPageStorage(child: _buildDadosEmpresaForm(contato: true))],
           ),
           ExpansionTile(
             key: const PageStorageKey('settings-hours'),
             leading: const Icon(Icons.schedule_outlined),
             title: Text(_i18n('configuracoes.businessHoursTitle', 'Horário de atendimento')),
             subtitle: _carregandoDadosEmpresa ? null : Text(_resumoHorarios()),
-            children: [_buildHorariosAtendimentoForm()],
+            children: [SettingsPageStorage(child: _buildHorariosAtendimentoForm())],
           ),
           ExpansionTile(
             key: const PageStorageKey('settings-branding'),
             leading: const Icon(Icons.image_outlined),
             title: Text(context.t('settingsDirectory.branding')),
-            children: [_buildBrandingInstitucionalForm()],
+            children: [SettingsPageStorage(child: _buildBrandingInstitucionalForm())],
           ),
         ]),
       ),
@@ -3680,7 +3682,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               tilePadding: const EdgeInsets.symmetric(horizontal: 8),
               leading: const Icon(Icons.preview_outlined, size: 20),
               title: Text(context.t('appearanceSettings.preview')),
-              children: [_buildPaletteExperiencePreview()],
+              children: [SettingsPageStorage(child: _buildPaletteExperiencePreview())],
             ),
           ],
         ),
@@ -6013,7 +6015,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                 key: PageStorageKey(diretorio ? 'settings-directory' : 'settings-${_secaoAtual.name}'),
                 controller: _conteudoScrollController,
                 padding: EdgeInsets.all(padding),
-                child: diretorio
+                child: PageStorage(
+                  bucket: _estadoDasSecoes,
+                  child: diretorio
                     ? SettingsDirectory(
                         busca: _busca,
                         mostrarArmazenamento: autorizacao.podeConsultarPlanoEConsumo,
@@ -6026,6 +6030,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                         const SizedBox(height: 16),
                         _buildConteudoSecao(),
                       ]),
+                ),
               );
             })),
             if (!diretorio && _secaoAtual != SecaoConfiguracaoSix.formasRecebimento &&
