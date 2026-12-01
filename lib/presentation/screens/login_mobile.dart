@@ -32,6 +32,8 @@ class LoginPageMobile extends StatefulWidget {
 class _LoginPageMobileState extends State<LoginPageMobile> {
   final TextEditingController _loginController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final FocusNode _emailFocusNode = FocusNode();
+  final GlobalKey _emailSectionKey = GlobalKey();
   final FocusNode _passwordFocusNode = FocusNode();
   final GlobalKey _submitButtonKey = GlobalKey();
   final AuthService _authService = AuthService();
@@ -39,6 +41,7 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
   final MobileSessionRestorationService _sessionRestorationService =
       MobileSessionRestorationService();
 
+  bool _emailRevealScheduled = false;
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _biometricEnabled = false;
@@ -51,6 +54,7 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
   void initState() {
     super.initState();
     _loginController.text = widget.emailInicial ?? '';
+    _emailFocusNode.addListener(_scheduleEmailReveal);
     _passwordFocusNode.addListener(_handlePasswordFocusChange);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadBiometricState();
@@ -59,12 +63,37 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
 
   @override
   void dispose() {
+    _emailFocusNode.dispose();
     _passwordFocusNode
       ..removeListener(_handlePasswordFocusChange)
       ..dispose();
     _loginController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Listen above the Scaffold, which consumes the keyboard inset for its body.
+    if (MediaQuery.viewInsetsOf(context).bottom > 0) _scheduleEmailReveal();
+  }
+
+  void _scheduleEmailReveal() {
+    if (!_emailFocusNode.hasFocus || _emailRevealScheduled) return;
+    _emailRevealScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _emailRevealScheduled = false;
+      if (!mounted || !_emailFocusNode.hasFocus) return;
+      final section = _emailSectionKey.currentContext;
+      if (section == null || MediaQuery.viewInsetsOf(context).bottom == 0) {
+        return;
+      }
+      Scrollable.ensureVisible(
+        section,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
   }
 
   void _handlePasswordFocusChange() {
@@ -633,31 +662,43 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
                 ),
               ),
               const SizedBox(height: 18),
-              SixStaggeredEntry(
-                delay: const Duration(milliseconds: 80),
-                child: EmailDomainSuggestions(
-                  controller: _loginController,
-                  passwordFocus: _passwordFocusNode,
-                  child: SixoAppAuthField(
-                    controller: _loginController,
-                    hint: context.t(
-                      'auth.mobileLogin.emailHint',
-                      fallback: 'voce@empresa.com',
+              NotificationListener<SizeChangedLayoutNotification>(
+                onNotification: (_) {
+                  _scheduleEmailReveal();
+                  return false;
+                },
+                child: SizeChangedLayoutNotifier(
+                  child: Padding(
+                    key: _emailSectionKey,
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: SixStaggeredEntry(
+                      delay: const Duration(milliseconds: 80),
+                      child: EmailDomainSuggestions(
+                        controller: _loginController,
+                        passwordFocus: _passwordFocusNode,
+                        child: SixoAppAuthField(
+                          controller: _loginController,
+                          focusNode: _emailFocusNode,
+                          hint: context.t(
+                            'auth.mobileLogin.emailHint',
+                            fallback: 'voce@empresa.com',
+                          ),
+                          label: context.t('auth.email', fallback: 'E-mail'),
+                          icon: Icons.alternate_email_rounded,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const <String>[
+                            AutofillHints.username,
+                            AutofillHints.email,
+                          ],
+                          autocorrect: false,
+                          onChanged: (_) => _clearLoginError(),
+                        ),
+                      ),
                     ),
-                    label: context.t('auth.email', fallback: 'E-mail'),
-                    icon: Icons.alternate_email_rounded,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const <String>[
-                      AutofillHints.username,
-                      AutofillHints.email,
-                    ],
-                    autocorrect: false,
-                    onChanged: (_) => _clearLoginError(),
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
               SixStaggeredEntry(
                 delay: const Duration(milliseconds: 110),
                 child: SixoAppAuthField(
