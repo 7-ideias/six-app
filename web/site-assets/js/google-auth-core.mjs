@@ -1,4 +1,3 @@
-const GOOGLE_GSI_SRC = 'https://accounts.google.com/gsi/client';
 export const GOOGLE_AUTH_TIMEOUT_MS = 20000;
 const GOOGLE_AUTH_SCOPES = 'openid email profile';
 
@@ -180,60 +179,6 @@ export function googleErrorKey(error, mode = 'login') {
   return 'google.error.unexpected';
 }
 
-let gsiPromise;
-
-export function loadGoogleIdentityServices({
-  documentRef = globalThis.document,
-  windowRef = globalThis.window,
-  timeoutMs = 12000,
-} = {}) {
-  if (windowRef?.google?.accounts?.oauth2) {
-    return Promise.resolve(windowRef.google.accounts.oauth2);
-  }
-  if (gsiPromise) return gsiPromise;
-
-  gsiPromise = new Promise((resolve, reject) => {
-    const existing = documentRef.querySelector(`script[src="${GOOGLE_GSI_SRC}"]`);
-    const script = existing || documentRef.createElement('script');
-    let settled = false;
-
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeoutId);
-      if (windowRef?.google?.accounts?.oauth2) {
-        resolve(windowRef.google.accounts.oauth2);
-      } else {
-        reject(new PublicGoogleAuthError('Google Identity Services indisponivel.', {
-          code: 'gsiUnavailable',
-        }));
-      }
-    };
-
-    const fail = () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeoutId);
-      reject(new PublicGoogleAuthError('Falha ao carregar Google Identity Services.', {
-        code: 'gsiUnavailable',
-      }));
-    };
-
-    const timeoutId = setTimeout(fail, timeoutMs);
-    script.addEventListener('load', finish, { once: true });
-    script.addEventListener('error', fail, { once: true });
-    if (!existing) {
-      script.src = GOOGLE_GSI_SRC;
-      script.async = true;
-      script.defer = true;
-      script.referrerPolicy = 'no-referrer-when-downgrade';
-      documentRef.head.appendChild(script);
-    }
-  });
-
-  return gsiPromise;
-}
-
 function googleButtonLabel(text, language) {
   const lang = String(language || 'pt').toLowerCase();
   const signup = text === 'signup_with';
@@ -242,46 +187,80 @@ function googleButtonLabel(text, language) {
   return signup ? 'Criar conta com Google' : 'Entrar com Google';
 }
 
-export async function renderGoogleButton({
-  container,
-  clientId,
-  callback,
-  language = 'pt',
-  text = 'continue_with',
-  documentRef = globalThis.document,
-  windowRef = globalThis.window,
-} = {}) {
-  if (!container) {
-    throw new PublicGoogleAuthError('Container Google ausente.', { code: 'config' });
-  }
+const transactionKey = 'six.google.redirect.v1';
 
-  await loadGoogleIdentityServices({ documentRef, windowRef });
-  const oauth2 = windowRef.google.accounts.oauth2;
-  const tokenClient = oauth2.initTokenClient({
-    client_id: clientId,
-    scope: GOOGLE_AUTH_SCOPES,
-    include_granted_scopes: false,
-    callback: (response) => {
-      if (response?.error) {
-        callback({ error: response.error, error_description: response.error_description });
-        return;
-      }
-      callback(response);
-    },
+function base64Url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+export async function startGoogleRedirect({ clientId, language, registration, windowRef = window }) {
+  const verifier = base64Url(windowRef.crypto.getRandomValues(new Uint8Array(32)));
+  const state = base64Url(windowRef.crypto.getRandomValues(new Uint8Array(32)));
+  const hash = await windowRef.crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const { origin, pathname, search, hash: fragment } = windowRef.location;
+  const path = registration ? '/register' : '/login';
+  const redirectUri = origin + path;
+  const query = new URLSearchParams({
+    client_id: clientId, redirect_uri: redirectUri, response_type: 'code',
+    scope: GOOGLE_AUTH_SCOPES, state, code_challenge: base64Url(new Uint8Array(hash)),
+    code_challenge_method: 'S256', prompt: 'select_account', hl: language,
   });
+  windowRef.sessionStorage.setItem(transactionKey, JSON.stringify({
+    state, verifier, redirectUri, language, registration, createdAt: Date.now(),
+    returnPath: pathname + search + fragment,
+  }));
+  windowRef.location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + query);
+}
 
+export function takeGoogleReturn(windowRef = window) {
+  const { origin, pathname, search } = windowRef.location;
+  const query = new URLSearchParams(search);
+  if (!query.has('code') && !query.has('error')) return null;
+  let pending;
+  try {
+    pending = JSON.parse(windowRef.sessionStorage.getItem(transactionKey));
+  } catch (_) { /* Treat unavailable storage as an expired attempt. */ }
+  if (!pending || !query.get('state') || pending.state !== query.get('state') ||
+      pending.redirectUri !== origin + pathname || Date.now() - pending.createdAt > 600000) {
+    windowRef.history.replaceState(null, '', pathname);
+    return { error: 'invalid_state' };
+  }
+  windowRef.sessionStorage.removeItem(transactionKey);
+  const target = new URL(pending.returnPath, origin);
+  windowRef.history.replaceState(null, '', target.origin === origin ? target.href : pathname);
+  return { ...pending, code: query.get('code'), error: query.get('error') };
+}
+
+export async function exchangeGoogleCode(apiBaseUrl, pending) {
+  const response = await fetch(normalizeApiBaseUrl(apiBaseUrl) + '/auth/web/google/code', {
+    method: 'POST', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: pending.code, verifier: pending.verifier, redirectUri: pending.redirectUri }),
+  });
+  if (!response.ok) throw new PublicGoogleAuthError('Google code exchange failed', { status: response.status });
+  return response.json();
+}
+
+export function renderGoogleButton({
+  container, clientId, callback, language = 'pt', text = 'continue_with',
+  documentRef = globalThis.document, windowRef = globalThis.window,
+} = {}) {
   const button = documentRef.createElement('button');
   button.type = 'button';
   button.className = 'google-oauth-button';
-  button.setAttribute('aria-label', googleButtonLabel(text, language));
-  button.innerHTML = `
-    <span class="google-oauth-g" aria-hidden="true">G</span>
-    <span>${googleButtonLabel(text, language)}</span>
-  `;
-  button.addEventListener('click', () => {
-    tokenClient.requestAccessToken({ prompt: 'select_account' });
+  const logo = documentRef.createElement('img');
+  logo.src = '/site-assets/google-g.svg';
+  logo.alt = '';
+  logo.width = logo.height = 20;
+  button.append(logo, documentRef.createTextNode(googleButtonLabel(text, language)));
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      await startGoogleRedirect({ clientId, language, registration: text === 'signup_with', windowRef });
+    } catch (_) {
+      button.disabled = false;
+      callback({ error: 'redirect_failed' });
+    }
   });
-
   container.replaceChildren(button);
-  return tokenClient;
 }

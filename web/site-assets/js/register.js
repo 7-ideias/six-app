@@ -16,6 +16,8 @@ import {
   validateRegisterFields,
 } from './register-core.mjs';
 import {
+  exchangeGoogleCode,
+  takeGoogleReturn,
   googleErrorKey,
   performGoogleLink,
   performGoogleRegistration,
@@ -25,6 +27,8 @@ import {
 
 (function () {
   'use strict';
+
+  const googleReturn = takeGoogleReturn();
 
   const GOOGLE_COPY = Object.freeze({
     pt: Object.freeze({
@@ -443,7 +447,7 @@ import {
     document.documentElement.classList.add('has-js');
     state.language = applyPublicLanguage({
       dictionary: REGISTER_DICTIONARY,
-      language: selectPublicLanguage(),
+      language: googleReturn?.language || selectPublicLanguage(),
     });
     updateCopy(elements);
 
@@ -500,7 +504,27 @@ import {
 
     setLoading(elements, false);
     elements.form.addEventListener('submit', (event) => handleSubmit(elements, event));
+    if (googleReturn && state.apiConfig) {
+      elements.terms.checked = googleReturn.registration === true;
+      if (googleReturn.error === 'access_denied') {
+        clearFeedback(elements);
+      } else if (googleReturn.error || !googleReturn.code) {
+        setFeedback(elements, 'google.error.invalidCredential', true);
+      } else {
+        setGoogleBusy(elements, true);
+        exchangeGoogleCode(state.apiConfig.apiBaseUrl, googleReturn)
+          .then((response) => {
+            setGoogleBusy(elements, false);
+            return handleGoogleCredential(elements, response);
+          })
+          .catch((error) => {
+            setGoogleBusy(elements, false);
+            setFeedback(elements, googleErrorKey(error, 'register'), true);
+          });
+      }
+    }
     void renderGoogle(elements);
+    window.addEventListener('pageshow', () => updateGoogleAvailability(elements));
     cleanupLegacyFlutterWorker();
   }
 
