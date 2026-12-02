@@ -13,6 +13,8 @@ class SixWebSelectField extends StatefulWidget {
     this.leadingBuilder,
     this.displayValue,
     this.itemLabel,
+    this.addLabel,
+    this.onAdd,
     this.width,
     this.tooltip,
     this.enabled = true,
@@ -26,6 +28,8 @@ class SixWebSelectField extends StatefulWidget {
   final Widget Function(String value, bool selected)? leadingBuilder;
   final String? displayValue;
   final String Function(String value)? itemLabel;
+  final String? addLabel;
+  final VoidCallback? onAdd;
   final double? width;
   final String? tooltip;
   final bool enabled;
@@ -35,11 +39,14 @@ class SixWebSelectField extends StatefulWidget {
 }
 
 class _SixWebSelectFieldState extends State<SixWebSelectField> {
+  static final Object _addAction = Object();
+
   bool _hovered = false;
   bool _open = false;
 
   Future<void> _openMenu() async {
-    if (!widget.enabled || widget.items.isEmpty) return;
+    final canAdd = widget.onAdd != null && widget.addLabel != null;
+    if (!widget.enabled || (widget.items.isEmpty && !canAdd)) return;
 
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final bool dark = Theme.of(context).brightness == Brightness.dark;
@@ -62,7 +69,7 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
     );
 
     setState(() => _open = true);
-    final String? selected = await showMenu<String>(
+    final Object? selected = await showMenu<Object>(
       context: context,
       position: position,
       color: dark ? tokens.surfaceElevated : tokens.menuBackground,
@@ -75,8 +82,8 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(color: tokens.cardBorder),
       ),
-      items:
-          widget.items.map((String item) {
+      items: <PopupMenuEntry<Object>>[
+          ...widget.items.map((String item) {
             final bool selected = item == widget.value;
             final ThemeData theme = Theme.of(context);
 
@@ -124,12 +131,26 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                 ),
               ),
             );
-          }).toList(),
+          }),
+          if (canAdd) ...[
+            if (widget.items.isNotEmpty) const PopupMenuDivider(),
+            PopupMenuItem<Object>(
+              value: _addAction,
+              child: Row(children: [
+                Icon(Icons.add_rounded, size: 18, color: tokens.info),
+                const SizedBox(width: 10),
+                Expanded(child: Text(widget.addLabel!)),
+              ]),
+            ),
+          ],
+      ],
     );
 
     if (!mounted) return;
     setState(() => _open = false);
-    if (selected != null && selected != widget.value) {
+    if (identical(selected, _addAction)) {
+      widget.onAdd?.call();
+    } else if (selected is String && selected != widget.value) {
       widget.onSelected(selected);
     }
   }

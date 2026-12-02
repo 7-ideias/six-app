@@ -888,29 +888,19 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             spacing: 12,
             runSpacing: 12,
             children: <Widget>[
-              SizedBox(
+              SixWebSelectField(
                 width: 340,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SixWebSelectField(
-                      label: context.t('caixa.operacoes.mobile.cashDesk'),
-                      icon: Icons.store_mall_directory_outlined,
-                      value: _caixaSelecionado?.id ?? '',
-                      displayValue: _caixaSelecionado?.nome ?? context.t('caixa.operacoes.mobile.select'),
-                      items: [for (final desk in _caixasDisponiveis) desk.id],
-                      itemLabel: (id) => _primeiroCaixaPorId(id)?.nome ?? id,
-                      enabled: _caixasDisponiveis.isNotEmpty && !_confirmandoAberturaCaixa,
-                      onSelected: (id) => setState(() => _caixaSelecionado = _primeiroCaixaPorId(id)),
-                    ),
-                    if (_usuarioEhAdministrador)
-                      TextButton.icon(
-                        onPressed: _confirmandoAberturaCaixa ? null : _adicionarCaixa,
-                        icon: const Icon(Icons.add_rounded),
-                        label: Text(context.t('cashDesk.create.add')),
-                      ),
-                  ],
-                ),
+                label: context.t('caixa.operacoes.mobile.cashDesk'),
+                icon: Icons.store_mall_directory_outlined,
+                value: _caixaSelecionado?.id ?? '',
+                displayValue: _caixaSelecionado?.nome ?? context.t('caixa.operacoes.mobile.select'),
+                items: [for (final desk in _caixasDisponiveis) desk.id],
+                itemLabel: (id) => _primeiroCaixaPorId(id)?.nome ?? id,
+                enabled: !_confirmandoAberturaCaixa &&
+                    (_usuarioEhAdministrador || _caixasDisponiveis.isNotEmpty),
+                onSelected: (id) => setState(() => _caixaSelecionado = _primeiroCaixaPorId(id)),
+                addLabel: context.t('cashDesk.create.add'),
+                onAdd: _usuarioEhAdministrador ? _adicionarCaixa : null,
               ),
               _buildFieldBox(
                 theme,
