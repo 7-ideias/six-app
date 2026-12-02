@@ -7,13 +7,13 @@
     document.documentElement.classList.add('session-pending');
     const callbackParams = new URLSearchParams(location.search);
     if (callbackParams.has('code') && callbackParams.has('state')) {
-      document.documentElement.classList.add('google-signing-in');
+      document.documentElement.classList.add('google-auth-pending');
     }
   </script>
   <style>.session-pending [data-login-card] { display: none; } [data-session-check][hidden], [data-login-card][hidden] { display: none; }
-    html:not(.google-signing-in) [data-google-progress],
-    html.google-signing-in [data-login-card] { display: none !important; }
-    .google-signing-in [data-google-progress] {
+    html:not(.google-auth-pending) [data-google-progress],
+    html.google-auth-pending [data-login-card] { display: none !important; }
+    .google-auth-pending [data-google-progress] {
       display: grid; justify-items: center; align-content: center; gap: 16px;
       min-height: 220px; text-align: center;
     }
