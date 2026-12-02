@@ -902,8 +902,10 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                 addLabel: context.t('cashDesk.create.add'),
                 onAdd: _usuarioEhAdministrador ? () => _editarNomeCaixa() : null,
                 editLabel: context.t('cashDesk.rename.title'),
-                onEdit: _usuarioEhAdministrador && _caixaSelecionado != null
-                    ? () => _editarNomeCaixa(_caixaSelecionado) : null,
+                onEdit: _usuarioEhAdministrador ? (id) {
+                  final caixa = _primeiroCaixaPorId(id);
+                  if (caixa != null) _editarNomeCaixa(caixa);
+                } : null,
               ),
               _buildFieldBox(
                 theme,
@@ -1909,7 +1911,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         for (final desk in _caixasDisponiveis) desk.id == novo.id ? novo : desk,
         if (!_caixasDisponiveis.any((desk) => desk.id == novo.id)) novo,
       ];
-      _caixaSelecionado = novo;
+      if (atual == null || _caixaSelecionado?.id == novo.id) {
+        _caixaSelecionado = novo;
+      }
     });
   }
 

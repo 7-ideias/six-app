@@ -8,9 +8,11 @@ class SixMobileSelectionOption<T> {
     required this.value,
     required this.title,
     this.subtitle,
+    this.trailingBuilder,
     this.icon = Icons.check_circle_outline_rounded,
   });
 
+  final WidgetBuilder? trailingBuilder;
   final T value;
   final String title;
   final String? subtitle;
@@ -375,6 +377,7 @@ class _SixMobileSelectionSheetState<T>
                               final bool selected =
                                   option.value == widget.selectedValue;
                               return _SelectionOptionTile(
+                                trailing: option.trailingBuilder?.call(context),
                                 title: option.title,
                                 subtitle: option.subtitle,
                                 icon: option.icon,
@@ -781,8 +784,10 @@ class _SelectionOptionTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.subtitle,
+    this.trailing,
   });
 
+  final Widget? trailing;
   final String title;
   final String? subtitle;
   final IconData icon;
@@ -857,8 +862,9 @@ class _SelectionOptionTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (trailing != null) trailing!,
                 const SizedBox(width: 8),
-                Icon(
+                if (selected || trailing == null) Icon(
                   selected
                       ? Icons.check_circle_rounded
                       : Icons.chevron_right_rounded,
