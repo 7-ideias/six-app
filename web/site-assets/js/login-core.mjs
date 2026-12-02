@@ -5,6 +5,7 @@ const MOBILE_PHONE_USER_AGENT_PATTERN =
 
 export const LOGIN_DICTIONARY = Object.freeze({
   pt: Object.freeze({
+    'google.signingIn': 'Concluindo seu acesso…',
     'session.checking': 'Validando sua sessão...',
     'session.retry': 'Tentar novamente',
     title: 'SixoApp - Entrar',
@@ -58,6 +59,7 @@ export const LOGIN_DICTIONARY = Object.freeze({
     'error.pending': 'Aguarde a tentativa atual terminar.'
   }),
   en: Object.freeze({
+    'google.signingIn': 'Finishing sign-in…',
     'session.checking': 'Checking your session...',
     'session.retry': 'Try again',
     title: 'SixoApp - Sign In',
@@ -111,6 +113,7 @@ export const LOGIN_DICTIONARY = Object.freeze({
     'error.pending': 'Wait for the current attempt to finish.'
   }),
   es: Object.freeze({
+    'google.signingIn': 'Completando el inicio de sesión…',
     'session.checking': 'Validando tu sesión...',
     'session.retry': 'Intentar de nuevo',
     title: 'SixoApp - Entrar',

@@ -131,6 +131,7 @@ import {
   }
 
   function setFeedback(elements, key, focus = false) {
+    document.documentElement.classList.remove('google-signing-in');
     elements.feedback.hidden = false;
     elements.feedback.textContent = copy(key);
     if (focus) elements.feedback.focus({ preventScroll: false });
@@ -517,13 +518,18 @@ import {
     });
     // A cached login document must revalidate when restored with Back/Forward.
     window.addEventListener('pageshow', (event) => {
-      if (event.persisted) void checkExistingSession(elements);
+      if (event.persisted) {
+        document.documentElement.classList.remove('google-signing-in');
+        setGoogleBusy(elements, false);
+        void checkExistingSession(elements);
+      }
     });
     if (googleReturn && state.apiConfig && !state.mobileBlocked) {
       document.querySelector('[data-session-check]').hidden = true;
       elements.card.hidden = false;
       void renderGoogle(elements);
       if (googleReturn.error === 'access_denied') {
+        document.documentElement.classList.remove('google-signing-in');
         clearFeedback(elements);
       } else if (googleReturn.error || !googleReturn.code) {
         setFeedback(elements, 'google.error.invalidCredential', true);
@@ -540,6 +546,7 @@ import {
           });
       }
     } else {
+      document.documentElement.classList.remove('google-signing-in');
       void checkExistingSession(elements);
     }
     cleanupLegacyFlutterWorker();

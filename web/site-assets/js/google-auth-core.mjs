@@ -233,13 +233,22 @@ export function takeGoogleReturn(windowRef = window) {
 }
 
 export async function exchangeGoogleCode(apiBaseUrl, pending) {
-  const response = await fetch(normalizeApiBaseUrl(apiBaseUrl) + '/auth/web/google/code', {
-    method: 'POST', cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code: pending.code, verifier: pending.verifier, redirectUri: pending.redirectUri }),
-  });
-  if (!response.ok) throw new PublicGoogleAuthError('Google code exchange failed', { status: response.status });
-  return response.json();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), GOOGLE_AUTH_TIMEOUT_MS);
+  try {
+    const response = await fetch(normalizeApiBaseUrl(apiBaseUrl) + '/auth/web/google/code', {
+      method: 'POST', cache: 'no-store', signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: pending.code, verifier: pending.verifier, redirectUri: pending.redirectUri }),
+    });
+    if (!response.ok) throw new PublicGoogleAuthError('Google code exchange failed', { status: response.status });
+    return await response.json();
+  } catch (error) {
+    if (error.name === 'AbortError') throw new PublicGoogleAuthError('Google exchange timeout', { code: 'timeout' });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function renderGoogleButton({

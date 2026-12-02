@@ -3,8 +3,30 @@
 <head>
   <meta name="referrer" content="no-referrer">
   <meta charset="UTF-8">
-  <script>document.documentElement.classList.add('session-pending');</script>
-  <style>.session-pending [data-login-card] { display: none; } [data-session-check][hidden], [data-login-card][hidden] { display: none; }</style>
+  <script>
+    document.documentElement.classList.add('session-pending');
+    const callbackParams = new URLSearchParams(location.search);
+    if (callbackParams.has('code') && callbackParams.has('state')) {
+      document.documentElement.classList.add('google-signing-in');
+    }
+  </script>
+  <style>.session-pending [data-login-card] { display: none; } [data-session-check][hidden], [data-login-card][hidden] { display: none; }
+    html:not(.google-signing-in) [data-google-progress],
+    html.google-signing-in [data-login-card] { display: none !important; }
+    .google-signing-in [data-google-progress] {
+      display: grid; justify-items: center; align-content: center; gap: 16px;
+      min-height: 220px; text-align: center;
+    }
+    [data-google-progress]::before {
+      content: ''; width: 32px; height: 32px; border-radius: 50%;
+      border: 3px solid #cddafa; border-top-color: #145bff;
+      animation: google-sign-in-spin .85s linear infinite;
+    }
+    @keyframes google-sign-in-spin { to { transform: rotate(1turn); } }
+    @media (prefers-reduced-motion: reduce) {
+      [data-google-progress]::before { animation: none; }
+    }
+  </style>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="sixapp-entrypoint" content="public-login">
@@ -61,6 +83,9 @@
           <p class="auth-context-lead" data-i18n="context.body">Entre para acompanhar vendas, atendimentos, clientes, equipe e financeiro em um só lugar.</p>
         </section>
 
+        <section class="auth-card" data-google-progress role="status" aria-live="polite">
+          <p data-i18n="google.signingIn">Concluindo seu acesso…</p>
+        </section>
         <section class="auth-card" data-session-check role="status" aria-live="polite" hidden>
           <p data-session-message data-i18n="session.checking">Validando sua sessão...</p>
           <button type="button" class="login-submit" data-session-retry data-i18n="session.retry" hidden>Tentar novamente</button>
