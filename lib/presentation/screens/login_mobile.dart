@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -588,19 +590,18 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
         _hasProtectedSession &&
         _biometricAvailability.canAuthenticate;
 
-    return SixoAppAuthMobileScaffold(
-      title: context.t(
-        'auth.mobileLogin.title',
-        fallback: 'Bem-vindo de volta',
-      ),
-      subtitle: context.t(
-        'auth.mobileLogin.subtitle',
-        fallback: 'Entre para continuar de onde parou.',
-      ),
-      compactHeader: true,
-      onBack: canNavigateBack ? () => navigator.maybePop() : null,
-      backSemanticLabel:
-          canNavigateBack ? context.t('common.back', fallback: 'Voltar') : null,
+    final emailLabel = context.t('auth.email', fallback: 'E-mail');
+    final passwordLabel = context.t('auth.password', fallback: 'Senha');
+    final labelStyle = TextStyle(
+      color: colors.titleText,
+      fontSize: 15,
+      fontWeight: FontWeight.w700,
+    );
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
+
+    return _LoginSurface(
       body: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
@@ -608,22 +609,37 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              SixStaggeredEntry(
+              if (canNavigateBack)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: BackButton(onPressed: () => navigator.maybePop()),
+                ),
+              Row(
+                children: [
+                  Image.asset(
+                    'assets/images/sixoapp_splash_symbol.png',
+                    width: 44,
+                    height: 44,
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text('SixoApp', style: labelStyle.copyWith(fontSize: 24)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Semantics(
+                header: true,
                 child: Text(
                   context.t(
-                    'auth.mobileLogin.formTitle',
-                    fallback: 'Acesse seu espaço',
+                    'auth.mobileLogin.accessAccountTitle',
+                    fallback: _localized(pt: 'Acesse sua conta', en: 'Access your account', es: 'Accede a tu cuenta'),
                   ),
-                  style: TextStyle(
-                    color: colors.titleText,
-                    fontSize: 20,
-                    height: 1.2,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                  ),
+                  style: labelStyle.copyWith(fontSize: 32, height: 1.12),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 28),
               if (showBiometricLogin) ...<Widget>[
                 SixStaggeredEntry(
                   delay: const Duration(milliseconds: 35),
@@ -645,23 +661,31 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
               ],
               SixStaggeredEntry(
                 delay: const Duration(milliseconds: 50),
-                child: SixoAppAuthSecondaryButton(
-                  label: context.t(
-                    'auth.signInWithGoogle',
-                    fallback: 'Entrar com Google',
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    foregroundColor: colors.titleText,
+                    side: BorderSide(color: colors.strongBorder),
+                    shape: buttonShape,
                   ),
+                  label: Text(context.t(
+                    'auth.mobileLogin.continueWithGoogle',
+                    fallback: _localized(pt: 'Continuar com Google', en: 'Continue with Google', es: 'Continuar con Google'),
+                  )),
                   onPressed: _isLoading ? null : _loginWithGoogle,
-                  leading: const _GoogleGlyph(),
+                  icon: const _GoogleGlyph(),
                 ),
               ),
               const SizedBox(height: 18),
               SixoAppAuthDivider(
                 label: context.t(
-                  'auth.mobileLogin.socialDivider',
-                  fallback: 'ou entre com e-mail e senha',
+                  'auth.mobileLogin.or',
+                  fallback: _localized(pt: 'ou', en: 'or', es: 'o'),
                 ),
               ),
               const SizedBox(height: 18),
+              Text(emailLabel, style: labelStyle),
+              const SizedBox(height: 8),
               NotificationListener<SizeChangedLayoutNotification>(
                 onNotification: (_) {
                   _scheduleEmailReveal();
@@ -676,65 +700,81 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
                       child: EmailDomainSuggestions(
                         controller: _loginController,
                         passwordFocus: _passwordFocusNode,
-                        child: SixoAppAuthField(
-                          controller: _loginController,
-                          focusNode: _emailFocusNode,
-                          hint: context.t(
-                            'auth.mobileLogin.emailHint',
-                            fallback: 'voce@empresa.com',
+                        child: Semantics(
+                          label: emailLabel,
+                          child: TextField(
+                            controller: _loginController,
+                            focusNode: _emailFocusNode,
+                            cursorColor: SixMobilePalette.brandBlue,
+                            decoration: _fieldDecoration(colors).copyWith(
+                              hintText: _localized(pt: 'seu@email.com', en: 'you@email.com', es: 'tu@email.com'),
+                            ),
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const <String>[
+                              AutofillHints.username,
+                              AutofillHints.email,
+                            ],
+                            autocorrect: false,
+                            onChanged: (_) => _clearLoginError(),
                           ),
-                          label: context.t('auth.email', fallback: 'E-mail'),
-                          icon: Icons.alternate_email_rounded,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          autofillHints: const <String>[
-                            AutofillHints.username,
-                            AutofillHints.email,
-                          ],
-                          autocorrect: false,
-                          onChanged: (_) => _clearLoginError(),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
+              OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
+                overflowAlignment: OverflowBarAlignment.start,
+                children: [
+                  Text(passwordLabel, style: labelStyle),
+                  TextButton(
+                    onPressed: _forgotPassword,
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.accent,
+                      minimumSize: const Size(48, 48),
+                    ),
+                    child: Text(context.t('auth.forgotPassword', fallback: 'Esqueceu a senha?')),
+                  ),
+                ],
+              ),
               SixStaggeredEntry(
                 delay: const Duration(milliseconds: 110),
-                child: SixoAppAuthField(
-                  controller: _passwordController,
-                  focusNode: _passwordFocusNode,
-                  hint: context.t(
-                    'auth.mobileLogin.passwordHint',
-                    fallback: 'Digite sua senha',
-                  ),
-                  label: context.t('auth.password', fallback: 'Senha'),
-                  icon: Icons.lock_outline_rounded,
-                  obscure: _obscurePassword,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const <String>[AutofillHints.password],
-                  enableSuggestions: false,
-                  autocorrect: false,
-                  onChanged: (_) => _clearLoginError(),
-                  onSubmitted: (_) => _login(),
-                  suffix: IconButton(
-                    tooltip: context.t(
-                      _obscurePassword
-                          ? 'auth.mobileLogin.showPassword'
-                          : 'auth.mobileLogin.hidePassword',
-                      fallback:
-                          _obscurePassword ? 'Mostrar senha' : 'Ocultar senha',
+                child: Semantics(
+                  label: passwordLabel,
+                  child: TextField(
+                    controller: _passwordController,
+                    focusNode: _passwordFocusNode,
+                    cursorColor: SixMobilePalette.brandBlue,
+                    obscureText: _obscurePassword,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const <String>[AutofillHints.password],
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    onChanged: (_) => _clearLoginError(),
+                    onSubmitted: (_) => _login(),
+                    decoration: _fieldDecoration(colors).copyWith(
+                      suffixIcon: IconButton(
+                        tooltip: context.t(
+                          _obscurePassword
+                              ? 'auth.mobileLogin.showPassword'
+                              : 'auth.mobileLogin.hidePassword',
+                          fallback:
+                              _obscurePassword ? 'Mostrar senha' : 'Ocultar senha',
+                        ),
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: colors.mutedText,
+                          size: 20,
+                        ),
+                        onPressed: () {
+                          setState(() => _obscurePassword = !_obscurePassword);
+                        },
+                      ),
                     ),
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      color: colors.mutedText,
-                      size: 20,
-                    ),
-                    onPressed: () {
-                      setState(() => _obscurePassword = !_obscurePassword);
-                    },
                   ),
                 ),
               ),
@@ -763,85 +803,93 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
                           ),
                         ),
               ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: _forgotPassword,
-                  style: TextButton.styleFrom(
-                    foregroundColor: SixMobilePalette.brandBlue,
-                    minimumSize: const Size(44, 44),
-                  ),
-                  child: Text(
-                    context.t(
-                      'auth.forgotPassword',
-                      fallback: 'Esqueceu a senha?',
-                    ),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              KeyedSubtree(
+              const SizedBox(height: 24),
+              FilledButton(
                 key: _submitButtonKey,
-                child: SixoAppAuthPrimaryButton(
-                  label: context.t(
-                    'auth.mobileLogin.submit',
-                    fallback: 'Entrar',
-                  ),
-                  onPressed: _login,
-                  isLoading: _isLoading,
+                onPressed: _isLoading ? null : _login,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  backgroundColor: SixMobilePalette.brandBlue,
+                  foregroundColor: SixMobilePalette.onPrimary,
+                  shape: buttonShape,
                 ),
+                child: _isLoading
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(context.t('auth.mobileLogin.submit', fallback: 'Entrar')),
               ),
-              const SizedBox(height: 20),
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  Text(
-                    context.t(
-                      'auth.mobileLogin.createPrompt',
-                      fallback: 'Primeira vez no SixoApp?',
-                    ),
-                    style: TextStyle(
-                      color: colors.mutedText,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _openCreateAccount,
-                    child: Text(
-                      context.t(
-                        'auth.mobileEntry.createAction',
-                        fallback: 'Criar minha conta',
-                      ),
-                      style: const TextStyle(
-                        color: SixMobilePalette.brandBlue,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  context.t(
-                    'auth.mobileLogin.googleNote',
-                    fallback:
-                        'O Google não altera sua senha existente. Se o e-mail já estiver cadastrado, o vínculo será confirmado uma única vez.',
-                  ),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: colors.mutedText,
-                    fontSize: 11.5,
-                    height: 1.45,
-                  ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _isLoading ? null : _openCreateAccount,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  foregroundColor: colors.titleText,
+                  side: BorderSide(color: colors.accent),
+                  shape: buttonShape,
                 ),
+                child: Text(context.t('auth.mobileEntry.createAction', fallback: 'Criar minha conta')),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _fieldDecoration(SixMobileColorScheme colors) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: colors.strongBorder),
+    );
+    return InputDecoration(
+      filled: true,
+      fillColor: colors.softSurface,
+      border: border,
+      enabledBorder: border,
+      focusedBorder: border.copyWith(borderSide: BorderSide(color: colors.accent, width: 2)),
+    );
+  }
+}
+
+class _LoginSurface extends StatelessWidget {
+  const _LoginSurface({required this.body});
+
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final colors = context.sixMobileColors;
+    final background = dark ? SixMobilePalette.brandNavyDeep : colors.background;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: background,
+        systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: background,
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment.topRight,
+              radius: 1.2,
+              colors: [dark ? SixMobilePalette.brandNavyBright : colors.softAccentSurface, background],
+            ),
+          ),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: body,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -899,14 +947,16 @@ class _GoogleGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Text(
-      'G',
-      semanticsLabel: 'Google',
-      style: TextStyle(
-        color: Color(0xFF4285F4),
-        fontSize: 20,
-        fontWeight: FontWeight.w800,
-      ),
+    return SvgPicture.string(
+      '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.28-3.14.76-4.59l-7.98-6.19A23.86 23.86 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19z"/>
+        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+      </svg>''',
+      width: 20,
+      height: 20,
+      excludeFromSemantics: true,
     );
   }
 }
