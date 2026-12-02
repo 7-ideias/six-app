@@ -22,6 +22,7 @@ async function openLogin(search) {
     ...loginCore, URLSearchParams,
     document: { querySelector: element, querySelectorAll: () => [], documentElement: element('html') },
     window: { SIXAPP_PUBLIC_CONFIG: { apiBaseUrl: 'https://api.example.test' }, location: { search, origin: 'https://www.sixoapp.com', replace: value => destinations.push(value) }, addEventListener() {} },
+    takeGoogleReturn: () => null,
     shouldBlockPublicLoginOnMobile: () => false,
     resolveGoogleWebClientId: () => null, selectPublicLanguage: () => 'pt',
     applyPublicLanguage: () => 'pt', setupPublicLanguageSwitcher() {}, cleanupLegacyFlutterWorker() {},
