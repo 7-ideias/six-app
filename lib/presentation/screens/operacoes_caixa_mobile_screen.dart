@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/di/caixa_module.dart';
+import '../components/cash_desk_name_form.dart';
 import '../../data/models/caixa_completo_movimentos_models.dart';
 import '../../data/models/caixa_models.dart';
 import '../../design_system/themes/six_mobile_palette.dart';
@@ -12,6 +13,7 @@ import '../../providers/colaborador_autorizacoes_provider.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../providers/usuario_provider.dart';
 import '../components/mobile/six_mobile_page_shell.dart';
+import '../components/mobile/six_mobile_selection_sheet.dart';
 import '../components/mobile/sixoapp_mobile_loading_scene.dart';
 import '../components/mobile_motion.dart';
 import '../components/six_backend_loading.dart';
@@ -1254,12 +1256,12 @@ class _OperacoesCaixaMobileScreenState
       ),
       child: Column(
         children: <Widget>[
-          _selectorField(
+          SixMobileSelectionField(
             label: _txt('caixa.operacoes.mobile.cashDesk', 'Caixa / guichê'),
-            value:
-                _caixaSelecionado?.nome ??
-                _txt('caixa.operacoes.mobile.select', 'Selecione'),
+            value: _caixaSelecionado?.nome,
+            hint: _txt('caixa.operacoes.mobile.select', 'Selecione'),
             icon: Icons.store_mall_directory_outlined,
+            enabled: !_busy && !_confirmandoAberturaCaixa,
             onTap: _selecionarCaixa,
           ),
           SizedBox(height: 12),
@@ -2877,33 +2879,50 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Future<void> _selecionarCaixa() async {
-    if (_caixasDisponiveis.isEmpty) {
-      _snack(
-        _txt('caixa.operacoes.mobile.noCashDesk', 'Nenhum caixa disponível.'),
-      );
-      return;
-    }
-    final CaixaOuGuiche? selected = await _showSelector<CaixaOuGuiche>(
+    final add = Object();
+    final selected = await showSixMobileSelectionSheet<Object>(
+      context: context,
       title: _txt('caixa.operacoes.mobile.cashDesk', 'Caixa / guichê'),
-      subtitle: _txt(
-        'caixa.operacoes.mobile.cashDeskSelectorSubtitle',
-        'Escolha o caixa que será aberto para a operação.',
-      ),
+      subtitle: _txt('caixa.operacoes.mobile.cashDeskSelectorSubtitle',
+          'Escolha o caixa que será aberto para a operação.'),
+      emptyTitle: _txt('caixa.operacoes.mobile.noCashDesk', 'Nenhum caixa disponível.'),
       searchHint: _txt('common.search', 'Buscar'),
-      selected: _caixaSelecionado,
-      options: _caixasDisponiveis
-          .map(
-            (CaixaOuGuiche item) => _SelectorOption<CaixaOuGuiche>(
-              value: item,
-              title: item.nome,
-              subtitle: item.id,
-              icon: Icons.store_mall_directory_outlined,
-            ),
-          )
-          .toList(growable: false),
+      selectedValue: _caixaSelecionado,
+      options: [
+        if (_usuarioEhAdministrador)
+          SixMobileSelectionOption(value: add, title: context.t('cashDesk.create.add'), icon: Icons.add_rounded),
+        for (final desk in _caixasDisponiveis)
+          SixMobileSelectionOption(value: desk, title: desk.nome, icon: Icons.store_mall_directory_outlined),
+      ],
     );
     if (!mounted || selected == null) return;
-    setState(() => _caixaSelecionado = selected);
+    if (selected is CaixaOuGuiche) {
+      setState(() => _caixaSelecionado = selected);
+      return;
+    }
+    final novo = await showModalBottomSheet<CaixaOuGuiche>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
+        child: SafeArea(top: false, child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(sheetContext.t('cashDesk.create.add'), style: Theme.of(sheetContext).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            CashDeskNameForm(service: _caixaService, existing: _caixasDisponiveis),
+          ]),
+        )),
+      ),
+    );
+    if (!mounted || novo == null) return;
+    setState(() {
+      _caixasDisponiveis = [..._caixasDisponiveis.where((desk) => desk.id != novo.id), novo];
+      _caixaSelecionado = novo;
+    });
   }
 
   Future<void> _selecionarCaixaFiltro() async {

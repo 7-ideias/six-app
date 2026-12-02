@@ -12,6 +12,7 @@ class SixWebSelectField extends StatefulWidget {
     this.icon,
     this.leadingBuilder,
     this.displayValue,
+    this.itemLabel,
     this.width,
     this.tooltip,
     this.enabled = true,
@@ -24,6 +25,7 @@ class SixWebSelectField extends StatefulWidget {
   final IconData? icon;
   final Widget Function(String value, bool selected)? leadingBuilder;
   final String? displayValue;
+  final String Function(String value)? itemLabel;
   final double? width;
   final String? tooltip;
   final bool enabled;
@@ -109,7 +111,7 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        item,
+                        widget.itemLabel?.call(item) ?? item,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: tokens.primaryText,
                           fontWeight:
@@ -143,7 +145,7 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
       button: true,
       enabled: widget.enabled,
       label: widget.label,
-      value: widget.value,
+      value: widget.displayValue ?? widget.itemLabel?.call(widget.value) ?? widget.value,
       child: AnimatedOpacity(
         duration: WebThemeTokens.transitionDuration,
         curve: WebThemeTokens.transitionCurve,
@@ -157,7 +159,7 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
               borderRadius: BorderRadius.circular(18),
               onTap: widget.enabled ? _openMenu : null,
               child: Tooltip(
-                message: widget.tooltip ?? '${widget.label}: ${widget.value}',
+                message: widget.tooltip ?? '${widget.label}: ${widget.displayValue ?? widget.itemLabel?.call(widget.value) ?? widget.value}',
                 waitDuration: const Duration(milliseconds: 450),
                 child: AnimatedContainer(
                   duration: WebThemeTokens.transitionDuration,
@@ -220,7 +222,7 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              widget.displayValue ?? widget.value,
+                              widget.displayValue ?? widget.itemLabel?.call(widget.value) ?? widget.value,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyLarge?.copyWith(
