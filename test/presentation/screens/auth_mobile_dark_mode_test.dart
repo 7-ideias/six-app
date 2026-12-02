@@ -79,7 +79,7 @@ void main() {
 
   for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets(
-      'wrapped email suggestions stay tappable above the keyboard ($themeMode)',
+      'single-row email suggestions stay tappable above the keyboard ($themeMode)',
       (WidgetTester tester) async {
         SharedPreferences.setMockInitialValues({});
         FlutterSecureStorage.setMockInitialValues({});
@@ -101,10 +101,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 350));
         final chips = find.byType(ActionChip);
         expect(chips, findsNWidgets(3));
-        expect(
-          tester.getTopLeft(chips.last).dy,
-          greaterThan(tester.getTopLeft(chips.first).dy),
-        );
+        final firstChipY = tester.getTopLeft(chips.first).dy;
+        for (var index = 0; index < 3; index++) {
+          final chip = chips.at(index);
+          expect(tester.getTopLeft(chip).dy, firstChipY);
+          expect(tester.getBottomRight(chip).dx, lessThanOrEqualTo(360));
+        }
 
         for (final inset in [300.0, 350.0]) {
           tester.view.viewInsets = FakeViewPadding(bottom: inset);

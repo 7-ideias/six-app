@@ -686,6 +686,7 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
                     child: SixStaggeredEntry(
                       delay: const Duration(milliseconds: 80),
                       child: EmailDomainSuggestions(
+                        singleLine: true,
                         controller: _loginController,
                         passwordFocus: _passwordFocusNode,
                         child: Semantics(

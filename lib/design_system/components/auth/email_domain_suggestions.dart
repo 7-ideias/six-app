@@ -7,11 +7,13 @@ class EmailDomainSuggestions extends StatelessWidget {
     required this.controller,
     required this.passwordFocus,
     required this.child,
+    this.singleLine = false,
   });
 
   final TextEditingController controller;
   final FocusNode passwordFocus;
   final Widget child;
+  final bool singleLine;
 
   static const _domains = ['gmail.com', 'outlook.com', 'hotmail.com'];
   static final _partialEmail = RegExp(r'^([^@\s]+)@([^@\s]*)$');
@@ -38,31 +40,50 @@ class EmailDomainSuggestions extends StatelessWidget {
                   );
                   if (options.isEmpty) return const SizedBox.shrink();
                   final colors = Theme.of(context).colorScheme;
+                  final shortcuts = Wrap(
+                    spacing: singleLine ? 6 : 4,
+                    children: [
+                      for (final domain in options)
+                        ActionChip(
+                          shape: singleLine ? const StadiumBorder() : null,
+                          side: singleLine ? BorderSide.none : null,
+                          padding: singleLine ? EdgeInsets.zero : null,
+                          labelPadding: singleLine
+                              ? const EdgeInsets.symmetric(horizontal: 9)
+                              : null,
+                          materialTapTargetSize:
+                              singleLine ? MaterialTapTargetSize.padded : null,
+                          backgroundColor: singleLine
+                              ? colors.onSurface.withValues(alpha: 0.09)
+                              : colors.primaryContainer,
+                          labelStyle: TextStyle(
+                            color: singleLine
+                                ? colors.onSurface
+                                : colors.onPrimaryContainer,
+                            fontSize: singleLine ? 12 : null,
+                          ),
+                          label: Text('@$domain'),
+                          onPressed: () {
+                            final email = '${match[1]}@$domain';
+                            controller.value = TextEditingValue(
+                              text: email,
+                              selection: TextSelection.collapsed(
+                                offset: email.length,
+                              ),
+                            );
+                            passwordFocus.requestFocus();
+                          },
+                        ),
+                    ],
+                  );
                   return Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Wrap(
-                      spacing: 4,
-                      children: [
-                        for (final domain in options)
-                          ActionChip(
-                            backgroundColor: colors.primaryContainer,
-                            labelStyle: TextStyle(
-                              color: colors.onPrimaryContainer,
-                            ),
-                            label: Text('@$domain'),
-                            onPressed: () {
-                              final email = '${match[1]}@$domain';
-                              controller.value = TextEditingValue(
-                                text: email,
-                                selection: TextSelection.collapsed(
-                                  offset: email.length,
-                                ),
-                              );
-                              passwordFocus.requestFocus();
-                            },
-                          ),
-                      ],
-                    ),
+                    child: singleLine
+                        ? SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: shortcuts,
+                          )
+                        : shortcuts,
                   );
                 },
               );
