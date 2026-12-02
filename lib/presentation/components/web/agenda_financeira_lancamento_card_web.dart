@@ -324,8 +324,6 @@ class AgendaFinanceiraLancamentoCardWeb extends StatelessWidget {
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 shape: _ctaShape,
-                backgroundColor: naturezaCor,
-                foregroundColor: theme.colorScheme.surface,
               ),
             ),
           ),

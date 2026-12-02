@@ -228,8 +228,6 @@ class _PerfilNegocioWebDialogState extends State<PerfilNegocioWebDialog> {
               ),
             ),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF061D4B),
-              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             ),
           ),

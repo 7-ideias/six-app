@@ -10,7 +10,6 @@ import 'package:provider/provider.dart';
 import '../../core/di/caixa_module.dart';
 import '../../data/models/caixa_completo_movimentos_models.dart';
 import '../../data/models/caixa_models.dart';
-import '../../data/models/web_header_assets_model.dart';
 import '../../data/services/caixa/caixa_api_client.dart';
 import '../../domain/services/caixa/caixa_service.dart';
 import '../../domain/services/usuario/usuario_service.dart';
@@ -19,11 +18,10 @@ import '../../providers/colaborador_autorizacoes_provider.dart';
 import '../../providers/empresa_provider.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../providers/usuario_provider.dart';
-import '../components/web/six_managed_web_hero.dart';
+import '../components/web/six_web_cash_header.dart';
 import '../components/web/six_web_cash_movement_cancel_dialog.dart';
 import '../components/web/six_web_cash_session_close_dialog.dart';
 import '../components/web/six_web_operational_launch_dialog.dart';
-import '../components/web/six_web_operational_texts.dart';
 import '../components/web/six_web_select_field.dart';
 import '../components/web_dashboard_widgets.dart';
 import 'consulta_vendas_web_page.dart';
@@ -502,6 +500,13 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
+                        if (_podeFiltrarTodosOsCaixas || (_temCaixaAberto && !_exibindoTodosOsCaixas)) ...[
+                          SixWebCashSessionBar(
+                            filter: _podeFiltrarTodosOsCaixas ? _buildFiltroCaixaAction() : null,
+                            onClose: _temCaixaAberto && !_exibindoTodosOsCaixas ? _confirmarEncerramentoSessao : null,
+                          ),
+                          SixWebPageShell.sectionGap,
+                        ],
                         SixWebEntry(order: 0, child: _buildKpis(theme)),
                         SixWebPageShell.sectionGap,
                         if (!_temCaixaAberto)
@@ -593,7 +598,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
           ),
           child: Column(
             children: <Widget>[
-              _buildHeader(theme),
+              _buildHeader(),
               Expanded(
                 child: SixWebPageBody(
                   child: AnimatedContainer(
@@ -637,55 +642,35 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     );
   }
 
-  Widget _buildHeader(ThemeData theme) {
+  Widget _buildHeader() {
     final empresa = EmpresaProvider().empresa?.nomeFantasia ?? 'Empresa';
     final movimentos = _resumo?.quantidadeMovimentos ?? _movimentos.length;
-    final String subtituloStatus =
+    final format = context.read<LocaleSettingsProvider>().formatInteger;
+    final status =
         _exibindoTodosOsCaixas
-            ? '${_sessoesAbertasVisiveis.length} caixa(s) abertos'
-            : _temCaixaAberto
-            ? 'Caixa aberto'
-            : 'Aguardando abertura';
-    return SixManagedWebHero(
-      page: WebHeaderAssetPage.caixa,
-      icon: Icons.point_of_sale_rounded,
-      title: SixWebOperationalTexts.title(context, WebHeaderAssetPage.caixa),
-      subtitle: '$empresa • $movimentos movimento(s) • $subtituloStatus',
+            ? context
+                .t('caixa.operacoes.openRegisters')
+                .replaceAll('{n}', format(_sessoesAbertasVisiveis.length))
+            : context.t(
+              _temCaixaAberto
+                  ? 'homeToday.cashOpen'
+                  : 'caixa.operacoes.awaitingOpen',
+            );
+    final movementCount = context
+        .t(
+          movimentos == 1
+              ? 'caixa.operacoes.movement.one'
+              : 'caixa.operacoes.movement.many',
+        )
+        .replaceAll('{n}', format(movimentos));
+    return SixWebCashHeader(
+      subtitle: '$empresa • $movementCount • $status',
+      showSessionActions: _temCaixaAberto && !_exibindoTodosOsCaixas,
+      showClosingPanel: _mostrarPainelFechamento,
       onBack: widget.embedded && widget.onBack == null ? null : _sairDaTela,
-      actions: <Widget>[
-        if (_temCaixaAberto && !_exibindoTodosOsCaixas)
-          OutlinedButton.icon(
-            onPressed: _confirmarEncerramentoSessao,
-            icon: const Icon(Icons.power_settings_new_rounded),
-            label: Text(
-              _txt('caixa.operacoes.closeSessionAction', 'Encerrar caixa'),
-            ),
-          ),
-        if (_temCaixaAberto && !_exibindoTodosOsCaixas)
-          FilledButton.icon(
-            onPressed: _isLoading ? null : _abrirDialogoLancamentoOperacional,
-            icon: const Icon(Icons.add_rounded),
-            label: Text(
-              _txt('caixa.operacoes.addEntryAction', 'Adicionar lançamento'),
-            ),
-          ),
-        if (_temCaixaAberto && !_exibindoTodosOsCaixas)
-          OutlinedButton.icon(
-            onPressed: _alternarPainelFechamento,
-            icon: const Icon(Icons.rule_folder_outlined),
-            label: Text(
-              _mostrarPainelFechamento
-                  ? 'Ocultar fechamento'
-                  : 'Preparar fechamento',
-            ),
-          ),
-        if (_podeFiltrarTodosOsCaixas) _buildFiltroCaixaAction(theme),
-        OutlinedButton.icon(
-          onPressed: _isLoading ? null : () => _carregarDadosIniciais(),
-          icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Atualizar'),
-        ),
-      ],
+      onAdd: _isLoading ? null : _abrirDialogoLancamentoOperacional,
+      onPrepare: _alternarPainelFechamento,
+      onRefresh: _isLoading ? null : _carregarDadosIniciais,
     );
   }
 
@@ -1929,7 +1914,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     );
   }
 
-  Widget _buildFiltroCaixaAction(ThemeData theme) {
+  Widget _buildFiltroCaixaAction() {
     final tokens = WebThemeTokens.of(context);
     final String selectedLabel =
         _exibindoTodosOsCaixas
@@ -2025,35 +2010,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         );
         return items;
       },
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 220, maxWidth: 280),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: _softBox(theme, radius: 16),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(
-              Icons.filter_alt_outlined,
-              size: 18,
-              color: tokens.secondaryText,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                selectedLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: tokens.primaryText,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Icons.expand_more_rounded, size: 18, color: tokens.mutedText),
-          ],
-        ),
-      ),
+      child: SixWebCashFilterLabel(selectedLabel),
     );
   }
 

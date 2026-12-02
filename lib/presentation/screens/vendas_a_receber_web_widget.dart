@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -381,7 +382,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
           onPressed: _loading || _processando ? null : _carregar,
           icon: const Icon(Icons.refresh_rounded),
           label: Text(context.t('common.refresh', fallback: 'Atualizar')),
-          style: _outlinedCtaStyle(),
+          style: SixWebActionStyles.secondary(context),
         ),
       ],
       onBack: () => Navigator.of(context).pop(),
@@ -516,7 +517,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                     onPressed: _loading || _processando ? null : _carregar,
                     icon: const Icon(Icons.search_rounded),
                     label: Text(context.t('common.search', fallback: 'Buscar')),
-                    style: _filledCtaStyle(),
+                    style: SixWebActionStyles.primary(context),
                   ),
                   OutlinedButton.icon(
                     onPressed:
@@ -533,7 +534,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                             },
                     icon: const Icon(Icons.today_outlined),
                     label: Text(context.t('common.today', fallback: 'Hoje')),
-                    style: _outlinedCtaStyle(),
+                    style: SixWebActionStyles.secondary(context),
                   ),
                 ],
               ),
@@ -998,14 +999,14 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                       fallback: 'Abrir no PDV',
                     ),
                   ),
-                  style: _outlinedCtaStyle(),
+                  style: SixWebActionStyles.secondary(context),
                 ),
               OutlinedButton(
                 onPressed:
                     _processando
                         ? null
                         : () => _confirmarCancelamentoVenda(venda),
-                style: _outlinedDangerCtaStyle(),
+                style: SixWebActionStyles.dangerSecondary(context),
                 child: Text(context.t('common.cancel', fallback: 'Cancelar')),
               ),
               FilledButton.icon(
@@ -1014,7 +1015,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                 label: Text(
                   context.t('vendasAReceber.receive', fallback: 'Receber'),
                 ),
-                style: _filledCtaStyle(),
+                style: SixWebActionStyles.primary(context),
               ),
             ],
           ),
@@ -1216,7 +1217,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
               onPressed: _carregar,
               icon: const Icon(Icons.refresh_rounded),
               label: Text(context.t('common.refresh', fallback: 'Atualizar')),
-              style: _outlinedCtaStyle(),
+              style: SixWebActionStyles.secondary(context),
             ),
           ],
         ),
@@ -1528,75 +1529,6 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       return Theme.of(context).colorScheme.error;
     }
     return tokens.success;
-  }
-
-  ButtonStyle _outlinedCtaStyle() {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return OutlinedButton.styleFrom(
-      foregroundColor: Theme.of(context).colorScheme.secondary,
-      disabledForegroundColor: tokens.disabledForeground,
-      side: BorderSide(color: tokens.cardBorder),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w800),
-    ).copyWith(
-      backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return tokens.disabledBackground.withValues(alpha: 0.22);
-        }
-        if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.pressed)) {
-          return Theme.of(context).colorScheme.secondary.withValues(alpha: 0.08);
-        }
-        return Colors.transparent;
-      }),
-      side: WidgetStateProperty.resolveWith<BorderSide?>((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return BorderSide(color: tokens.cardBorder.withValues(alpha: 0.55));
-        }
-        if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.pressed)) {
-          return BorderSide(color: tokens.selectedBorder);
-        }
-        return BorderSide(color: tokens.cardBorder);
-      }),
-    );
-  }
-
-  ButtonStyle _outlinedDangerCtaStyle() {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return OutlinedButton.styleFrom(
-      foregroundColor: tokens.danger,
-      disabledForegroundColor: tokens.disabledForeground,
-      side: BorderSide(color: tokens.danger.withValues(alpha: 0.28)),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w800),
-    ).copyWith(
-      backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return tokens.disabledBackground.withValues(alpha: 0.22);
-        }
-        if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.pressed)) {
-          return tokens.danger.withValues(alpha: 0.08);
-        }
-        return Colors.transparent;
-      }),
-    );
-  }
-
-  ButtonStyle _filledCtaStyle() {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return FilledButton.styleFrom(
-      foregroundColor: Theme.of(context).colorScheme.onPrimary,
-      backgroundColor: Theme.of(context).colorScheme.primary,
-      disabledForegroundColor: tokens.disabledForeground,
-      disabledBackgroundColor: tokens.disabledBackground,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w800),
-    );
   }
 
   ButtonStyle _textCtaStyle() {

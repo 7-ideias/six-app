@@ -1281,7 +1281,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
         label: label,
         child: OutlinedButton.icon(
           onPressed: onPressed,
-          style: _pdvShortcutOutlinedCtaStyle(),
+          style: _pdvOutlinedCtaStyle(),
           icon: Icon(icon),
           label: Text(label),
         ),
@@ -2402,7 +2402,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                   style:
                       _consultandoVendaNaoLiquidada
                           ? _pdvOutlinedCtaStyle()
-                          : _pdvDangerOutlinedCtaStyle(),
+                          : SixWebActionStyles.dangerSecondary(context),
                 ),
 
               if (!_consultandoVendaNaoLiquidada && podeLancarVenda)
@@ -2447,14 +2447,9 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                             ? Icons.check_circle_rounded
                             : Icons.payments_rounded,),
                 label: Text(labelAcaoPrincipal, maxLines: 2, textAlign: TextAlign.center,),
-                style: prontoParaConfirmar
-                    ? FilledButton.styleFrom(
-                        backgroundColor: tokens.success,
-                        foregroundColor: tokens.onSuccess,
-                        minimumSize: const Size(0, 52),
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14,),
-                      ).merge(_pdvFilledCtaStyle())
-                    : _pdvFilledCtaStyle(),
+                style: _pdvFilledCtaStyle().copyWith(
+                  minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
+                ),
               ),
 
                 ],
@@ -2630,203 +2625,16 @@ extension _PdvWeb on _PaginaPrincipalWebState {
     );
   }
 
-  ButtonStyle _pdvOutlinedCtaStyle() {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return OutlinedButton.styleFrom(
-      foregroundColor: _pdvTheme.iconColor,
-      disabledForegroundColor: tokens.disabledForeground,
-      side: BorderSide(color: _pdvTheme.cardBorder),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w800),
-    ).copyWith(
-      backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return tokens.disabledBackground.withValues(alpha: 0.22);
-        }
-        if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.pressed)) {
-          return _pdvTheme.iconColor.withValues(alpha: 0.08);
-        }
-        return Colors.transparent;
-      }),
-      side: WidgetStateProperty.resolveWith<BorderSide?>((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return BorderSide(
-            color: _pdvTheme.cardBorder.withValues(alpha: 0.55),
-          );
-        }
-        if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.pressed)) {
-          return BorderSide(color: _pdvTheme.iconColor.withValues(alpha: 0.42));
-        }
-        return BorderSide(color: _pdvTheme.cardBorder);
-      }),
-    );
-  }
+  ButtonStyle _pdvOutlinedCtaStyle() => SixWebActionStyles.secondary(context);
 
-  ButtonStyle _pdvShortcutOutlinedCtaStyle() {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final bool dark =
-        Theme.of(context).colorScheme.brightness == Brightness.dark;
+  ButtonStyle _pdvQuantityEditorButtonStyle() => SixWebActionStyles.secondary(
+    context,
+  ).copyWith(
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
+    minimumSize: const WidgetStatePropertyAll(Size.zero),
+  );
 
-    return OutlinedButton.styleFrom(
-      foregroundColor: dark ? tokens.info : _pdvTheme.iconColor,
-      disabledForegroundColor:
-          dark
-              ? tokens.secondaryText.withValues(alpha: 0.62)
-              : tokens.disabledForeground,
-      side: BorderSide(
-        color:
-            dark
-                ? tokens.selectedBorder.withValues(alpha: 0.62)
-                : _pdvTheme.cardBorder,
-      ),
-      backgroundColor:
-          dark
-              ? tokens.surfaceElevated.withValues(alpha: 0.48)
-              : Colors.transparent,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w800),
-    ).copyWith(
-      backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return dark
-              ? tokens.surfaceMuted.withValues(alpha: 0.92)
-              : tokens.disabledBackground.withValues(alpha: 0.22);
-        }
-        if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.pressed)) {
-          return dark
-              ? tokens.info.withValues(alpha: 0.12)
-              : _pdvTheme.iconColor.withValues(alpha: 0.08);
-        }
-        return dark
-            ? tokens.surfaceElevated.withValues(alpha: 0.48)
-            : Colors.transparent;
-      }),
-      side: WidgetStateProperty.resolveWith<BorderSide?>((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return BorderSide(
-            color:
-                dark
-                    ? tokens.cardBorder.withValues(alpha: 0.82)
-                    : _pdvTheme.cardBorder.withValues(alpha: 0.55),
-          );
-        }
-        if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.pressed)) {
-          return BorderSide(
-            color:
-                dark
-                    ? tokens.info.withValues(alpha: 0.78)
-                    : _pdvTheme.iconColor.withValues(alpha: 0.42),
-          );
-        }
-        return BorderSide(
-          color:
-              dark
-                  ? tokens.selectedBorder.withValues(alpha: 0.62)
-                  : _pdvTheme.cardBorder,
-        );
-      }),
-    );
-  }
-
-  ButtonStyle _pdvDangerOutlinedCtaStyle() {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return OutlinedButton.styleFrom(
-      foregroundColor: tokens.danger,
-      disabledForegroundColor: tokens.disabledForeground,
-      side: BorderSide(color: tokens.danger.withValues(alpha: 0.58)),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w800),
-    ).copyWith(
-      backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return tokens.disabledBackground.withValues(alpha: 0.22);
-        }
-        if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.pressed)) {
-          return tokens.danger.withValues(alpha: 0.08);
-        }
-        return Colors.transparent;
-      }),
-    );
-  }
-
-  ButtonStyle _pdvQuantityEditorButtonStyle() {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final bool dark =
-        Theme.of(context).colorScheme.brightness == Brightness.dark;
-
-    return OutlinedButton.styleFrom(
-      foregroundColor: _pdvTheme.primaryText,
-      disabledForegroundColor: tokens.disabledForeground,
-      backgroundColor:
-          dark
-              ? tokens.surfaceElevated.withValues(alpha: 0.82)
-              : _pdvTheme.backgroundPage,
-      side: BorderSide(
-        color:
-            dark
-                ? tokens.selectedBorder.withValues(alpha: 0.44)
-                : _pdvTheme.cardBorder,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-    ).copyWith(
-      backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return dark
-              ? tokens.surfaceMuted.withValues(alpha: 0.88)
-              : tokens.disabledBackground.withValues(alpha: 0.22);
-        }
-        if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.pressed)) {
-          return dark
-              ? tokens.info.withValues(alpha: 0.10)
-              : _pdvTheme.iconColor.withValues(alpha: 0.06);
-        }
-        return dark
-            ? tokens.surfaceElevated.withValues(alpha: 0.82)
-            : _pdvTheme.backgroundPage;
-      }),
-      side: WidgetStateProperty.resolveWith<BorderSide?>((states) {
-        if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.pressed)) {
-          return BorderSide(
-            color:
-                dark
-                    ? tokens.info.withValues(alpha: 0.72)
-                    : _pdvTheme.iconColor.withValues(alpha: 0.34),
-          );
-        }
-        return BorderSide(
-          color:
-              dark
-                  ? tokens.selectedBorder.withValues(alpha: 0.44)
-                  : _pdvTheme.cardBorder,
-        );
-      }),
-    );
-  }
-
-  ButtonStyle _pdvFilledCtaStyle() {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return FilledButton.styleFrom(
-      foregroundColor: _pdvTheme.actionButtonForeground,
-      backgroundColor: _pdvTheme.actionButtonBackground,
-      disabledForegroundColor: tokens.disabledForeground,
-      disabledBackgroundColor: tokens.disabledBackground,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w800),
-    );
-  }
+  ButtonStyle _pdvFilledCtaStyle() => SixWebActionStyles.primary(context);
 
   ButtonStyle _pdvTextCtaStyle() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);

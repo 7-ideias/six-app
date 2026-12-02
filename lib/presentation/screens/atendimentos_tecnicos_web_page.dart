@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -2202,18 +2203,11 @@ class _AtendimentosTecnicosWebPageState
     String label,
     VoidCallback? onPressed,
   ) {
-    final tokens = WebThemeTokens.of(context);
     return OutlinedButton.icon(
       onPressed: onPressed,
       icon: Icon(icon, size: 18),
       label: Text(label),
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        backgroundColor: tokens.surface,
-        foregroundColor: tokens.info,
-        side: BorderSide(color: tokens.cardBorder),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
+      style: SixWebActionStyles.secondary(context),
     );
   }
 

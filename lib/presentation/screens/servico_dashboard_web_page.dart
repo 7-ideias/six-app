@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:sixpos/core/services/produto_service.dart';
@@ -43,14 +44,6 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
   String _currency(double value) => _money.format(value);
   String _whole(double value) => _number.format(value.round());
 
-  ButtonStyle _headerOutlinedButtonStyle(WebThemeTokens tokens) {
-    return OutlinedButton.styleFrom(
-      foregroundColor: tokens.info,
-      backgroundColor: tokens.surface,
-      side: BorderSide(color: tokens.cardBorder),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +79,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
                     onPressed: _reload,
                     icon: const Icon(Icons.refresh_rounded),
                     label: const Text('Atualizar'),
-                    style: _headerOutlinedButtonStyle(tokens),
+                    style: SixWebActionStyles.secondary(context),
                   ),
                   FilledButton.icon(
                     onPressed: widget.onNovoServico,
@@ -102,7 +95,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
                     onPressed: widget.onOpenListaCompleta,
                     icon: const Icon(Icons.table_rows_rounded),
                     label: const Text('Lista completa'),
-                    style: _headerOutlinedButtonStyle(tokens),
+                    style: SixWebActionStyles.secondary(context),
                   ),
                 ],
               ),
