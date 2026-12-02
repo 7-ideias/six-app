@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/six_visual_asset_shimmer.dart';
+import 'package:sixpos/presentation/components/web_dashboard_widgets.dart' show SixWebLoadingBlock;
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:math' as math;
@@ -445,7 +447,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
           child: _carregando
-              ? const Center(child: CircularProgressIndicator())
+              ? _buildCarregamentoCompras()
               : _erroCarga != null
                 ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Text(_erroCarga!, textAlign: TextAlign.center),
@@ -455,6 +457,42 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
                 : _compraSelecionada == null
                     ? _buildListaCompras()
                     : _buildEditorCompra(_compraSelecionada!),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCarregamentoCompras() {
+    return SixWebPageShell(
+      key: const ValueKey('compras-loading'),
+      child: Semantics(
+        liveRegion: true,
+        label: context.t('common.loading'),
+        excludeSemantics: true,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compacto = constraints.maxWidth < 840;
+            final heroHeight = compacto ? 180.0 : 196.0;
+            return ListView(
+              padding: SixWebPageShell.scrollPadding,
+              children: [
+                if (MediaQuery.disableAnimationsOf(context))
+                  SixWebLoadingBlock(height: heroHeight, highlight: true)
+                else
+                  SixVisualAssetShimmer(height: heroHeight),
+                SixWebPageShell.sectionGap,
+                _buildIndicadores(compacto),
+                SixWebPageShell.sectionGap,
+                SixWebLoadingBlock(height: compacto ? 160 : 96),
+                SixWebPageShell.sectionGap,
+                for (var row = 0; row < 3; row++)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: SixWebLoadingBlock(height: 88),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -630,7 +668,12 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
         return Wrap(
           spacing: SixWebPageShell.sectionSpacing,
           runSpacing: SixWebPageShell.sectionSpacing,
-          children: <Widget>[
+          children: _carregando
+              ? List.generate(4, (_) => SizedBox(
+                  width: itemWidth,
+                  child: const SixWebLoadingBlock(height: 100),
+                ))
+              : <Widget>[
             SizedBox(
               width: itemWidth,
               child: _CompraKpiCard(
