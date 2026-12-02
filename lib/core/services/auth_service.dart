@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'google_auth_service.dart';
+import 'notificacao_service.dart';
 import 'http_client_factory.dart';
 import 'billing_http_client.dart';
 import 'empresa_service.dart';
@@ -306,6 +307,15 @@ class AuthService {
     final previousCompany = prefs.getString(_empresaIdKey);
     final previousSubject = _extrairSubjectDoJwt(prefs.getString(_accessTokenKey));
     final currentSubject = _extrairSubjectDoJwt(authData.accessToken);
+    final companies = authData.idUnicoDaEmpresa;
+    final company = currentSubject != null && currentSubject == previousSubject &&
+            companies.contains(previousCompany)
+        ? previousCompany : companies.isEmpty ? null : companies.first;
+    final notifications = NotificacaoService();
+    if (notifications.inbox?.user != currentSubject ||
+        notifications.inbox?.company != (company ?? '')) {
+      await notifications.selectInbox(null, null);
+    }
     await prefs.setString(_accessTokenKey, authData.accessToken);
     await prefs.setString(_userDataKey, jsonEncode(authData.usuario.toJson()));
 
@@ -322,18 +332,13 @@ class AuthService {
       );
     }
 
-    if (kIsWeb) {
-      final companies = authData.idUnicoDaEmpresa;
-      if (companies.isEmpty) {
-        await prefs.remove(_empresaIdKey);
-      } else if (currentSubject == null || currentSubject != previousSubject ||
-          !companies.contains(previousCompany)) {
-        await prefs.setString(_empresaIdKey, companies.first);
-      }
-      _webSessionConfirmed = true;
-    } else if (authData.idUnicoDaEmpresa.isNotEmpty) {
-      await prefs.setString(_empresaIdKey, authData.idUnicoDaEmpresa.first);
+    if (company == null) {
+      await prefs.remove(_empresaIdKey);
+    } else {
+      await prefs.setString(_empresaIdKey, company);
     }
+    if (kIsWeb) _webSessionConfirmed = true;
+    await notifications.selectInbox(currentSubject, company);
 
     if (!kIsWeb && authData.refreshToken.isNotEmpty) {
       await _secureAuthStorage.writeRefreshToken(authData.refreshToken);
@@ -466,6 +471,7 @@ class AuthService {
   }
 
   Future<void> _clearLocalAuthData() async {
+    await NotificacaoService().selectInbox(null, null);
     _webSessionConfirmed = false;
     _refreshTimer?.cancel();
     _refreshTimer = null;
@@ -496,12 +502,26 @@ class AuthService {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final String normalized = empresaId.trim();
 
+    final subject = _extrairSubjectDoJwt(prefs.getString(_accessTokenKey));
+    final notifications = NotificacaoService();
+    if (notifications.inbox?.user != subject || notifications.inbox?.company != normalized) {
+      await notifications.selectInbox(null, null);
+    }
     if (normalized.isEmpty) {
       await prefs.remove(_empresaIdKey);
-      return;
+    } else {
+      await prefs.setString(_empresaIdKey, normalized);
     }
+    await notifications.selectInbox(subject, normalized);
+  }
 
-    await prefs.setString(_empresaIdKey, normalized);
+  Future<void> restoreNotificationInbox() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    await NotificacaoService().selectInbox(
+      _extrairSubjectDoJwt(prefs.getString(_accessTokenKey)),
+      prefs.getString(_empresaIdKey),
+    );
   }
 
   Future<String?> getUserId() async {

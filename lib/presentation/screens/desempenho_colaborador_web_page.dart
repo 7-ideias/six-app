@@ -9,7 +9,9 @@ import '../../data/models/colaborador_usuario_model.dart';
 import '../../data/models/desempenho_colaborador_model.dart';
 import '../../data/models/web_header_assets_model.dart';
 import '../../data/services/desempenho_colaborador/desempenho_colaborador_api_client.dart';
-import '../components/six_backend_loading.dart';
+import '../../l10n/six_i18n.dart';
+import '../components/six_visual_asset_shimmer.dart';
+import '../components/web_dashboard_widgets.dart' show SixWebLoadingBlock;
 import '../components/web/six_managed_web_hero.dart';
 import '../components/web/six_web_operational_texts.dart';
 import '../layouts/six_web_page_shell.dart';
@@ -195,16 +197,6 @@ class _DesempenhoColaboradorWebPageState
   }
 
   Widget _buildBody(ThemeData theme) {
-    if (_loading) {
-      return const Center(
-        key: ValueKey<String>('desempenho-loading'),
-        child: SixBackendLoading.messages(
-          compact: false,
-          animation: SixBackendLoadingAnimation.skeletonPulse,
-        ),
-      );
-    }
-
     if (_error != null) {
       final WebThemeTokens tokens = WebThemeTokens.of(context);
       return Center(
@@ -246,30 +238,53 @@ class _DesempenhoColaboradorWebPageState
       );
     }
 
+    if (_loading) {
+      return Semantics(
+        key: const ValueKey('desempenho-loading'),
+        liveRegion: true,
+        label: context.t('common.loading'),
+        excludeSemantics: true,
+        child: _buildDashboard(theme, loading: true),
+      );
+    }
+    return _buildDashboard(theme, loading: false);
+  }
+
+  Widget _buildDashboard(ThemeData theme, {required bool loading}) {
     return LayoutBuilder(
-      key: const ValueKey<String>('desempenho-content'),
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool compact = constraints.maxWidth < 1180;
+        final results = loading
+            ? const SixWebLoadingBlock(height: 208)
+            : _buildResultados(theme);
+        final goals = loading
+            ? const SixWebLoadingBlock(height: 208)
+            : _buildMetas(theme);
         return SingleChildScrollView(
           padding: SixWebPageShell.scrollPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              _buildFilters(theme, compact),
+              if (!loading)
+                _buildFilters(theme, compact)
+              else if (MediaQuery.disableAnimationsOf(context))
+                SixWebLoadingBlock(height: compact ? 128 : 80)
+              else
+                SixVisualAssetShimmer(height: compact ? 128 : 80),
               SixWebPageShell.sectionGap,
-              _buildKpis(theme, compact),
+              _buildKpis(theme, compact, loading: loading),
               SixWebPageShell.sectionGap,
               if (compact) ...<Widget>[
-                _buildResultados(theme),
+                results,
                 SixWebPageShell.sectionGap,
-                _buildMetas(theme),
+                goals,
               ] else
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Expanded(flex: 7, child: _buildResultados(theme)),
+                    Expanded(flex: 7, child: results),
                     SixWebPageShell.columnGap,
-                    Expanded(flex: 4, child: _buildMetas(theme)),
+                    Expanded(flex: 4, child: goals),
                   ],
                 ),
             ],
@@ -403,7 +418,7 @@ class _DesempenhoColaboradorWebPageState
     );
   }
 
-  Widget _buildKpis(ThemeData theme, bool compact) {
+  Widget _buildKpis(ThemeData theme, bool compact, {required bool loading}) {
     final List<_KpiData> items = <_KpiData>[
       _KpiData(
         'Score médio',
@@ -441,7 +456,9 @@ class _DesempenhoColaboradorWebPageState
         mainAxisSpacing: SixWebPageShell.sectionSpacing,
         mainAxisExtent: 112,
       ),
-      itemBuilder: (context, index) => _KpiCard(data: items[index]),
+      itemBuilder: (context, index) => loading
+          ? const SixWebLoadingBlock(height: 112)
+          : _KpiCard(data: items[index]),
     );
   }
 

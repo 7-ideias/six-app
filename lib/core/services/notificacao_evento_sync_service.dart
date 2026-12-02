@@ -20,41 +20,30 @@ class NotificacaoEventoSyncService {
 
   static const Duration _janelaInicial = Duration(hours: 24);
   static const int _limite = 100;
-  static const String _cursorPrefix = 'six.notificacoes.cursor.v1';
-  static Future<int>? _syncEmAndamento;
+  static const String _cursorPrefix = 'six.notificacoes.cursor.v2';
+  static final _pending = <NotificationInbox, Future<int>>{};
 
   final AuthService _authService;
   final http.Client _httpClient;
   final NotificacaoService _notificacaoService;
 
   Future<int> syncForLoggedUser() async {
-    final Future<int>? atual = _syncEmAndamento;
-    if (atual != null) {
-      return atual;
-    }
-
-    final Future<int> sync = _syncInternal();
-    _syncEmAndamento = sync;
-    try {
-      return await sync;
-    } finally {
-      if (identical(_syncEmAndamento, sync)) {
-        _syncEmAndamento = null;
-      }
-    }
+    final inbox = _notificacaoService.inbox;
+    if (inbox == null || inbox.company.isEmpty) return 0;
+    return _pending.putIfAbsent(inbox, () => _syncInternal(inbox)
+        .whenComplete(() { _pending.remove(inbox); }));
   }
 
-  Future<int> _syncInternal() async {
+  Future<int> _syncInternal(NotificationInbox inbox) async {
     final String accessToken =
         (await _authService.getAccessToken())?.trim() ?? '';
-    final String idUnicoDaEmpresa =
-        (await _authService.getEmpresaId())?.trim() ?? '';
-    if (accessToken.isEmpty || idUnicoDaEmpresa.isEmpty) {
+    final String idUnicoDaEmpresa = inbox.company;
+    if (accessToken.isEmpty || !identical(_notificacaoService.inbox, inbox)) {
       return 0;
     }
 
     final SharedPreferences preferences = await SharedPreferences.getInstance();
-    final String cursorKey = '$_cursorPrefix.$idUnicoDaEmpresa';
+    final String cursorKey = '$_cursorPrefix.${inbox.storageKey}';
     final DateTime inicioDaRequisicao = DateTime.now().toUtc();
     final DateTime desde =
         DateTime.tryParse(preferences.getString(cursorKey) ?? '')?.toUtc() ??
@@ -99,6 +88,7 @@ class NotificacaoEventoSyncService {
       int registrados = 0;
       int eventosValidos = 0;
       for (final dynamic item in decoded) {
+        if (!identical(_notificacaoService.inbox, inbox)) return registrados;
         if (item is! Map) {
           continue;
         }
@@ -132,6 +122,7 @@ class NotificacaoEventoSyncService {
       final DateTime cursorSeguro = eventosValidos >= _limite
           ? ultimoEvento
           : inicioDaRequisicao;
+      if (!identical(_notificacaoService.inbox, inbox)) return registrados;
       await preferences.setString(cursorKey, cursorSeguro.toIso8601String());
       return registrados;
     } catch (error) {
