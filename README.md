@@ -30,6 +30,21 @@ Verificacao do artefato composto da Estrategia A:
 bash scripts/verify_web_strategy_a.sh
 ```
 
+## Web local com as páginas de produção
+
+No IntelliJ, selecione **Six Web Local** em Run Configurations. No terminal:
+
+```bash
+bash scripts/dev_web.sh
+```
+
+O comando compila o mesmo site da Vercel, inicia o servidor local e abre
+`http://localhost:39441/login`. A home pública fica em `/` e a aplicação
+Flutter em `/app`. O backend padrão é `http://localhost:8082`. Use
+`SIXAPP_PUBLIC_API_BASE_URL` para outra API ou `SIXAPP_WEB_PORT` para outra porta.
+Execute novamente após editar o frontend. Para depurar widgets Flutter com
+hot reload, use o modo a seguir.
+
 ## Web debug com hot reload
 
 Use este fluxo para desenvolver Flutter Web. Ele roda `flutter run` em modo
