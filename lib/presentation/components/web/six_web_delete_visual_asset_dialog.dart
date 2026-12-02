@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:flutter/material.dart';
 import '../../admin/admin_visual_asset_settings_texts.dart';
 import '../../theme/web_theme_tokens.dart';
@@ -111,11 +112,15 @@ class _SixWebDeleteVisualAssetDialogState
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(
+                  SixWebAlertTitle(
+                    onClose: () => Navigator.of(context).pop(false),
+                    enabled: !_busy,
+                    child: Text(
                     success
                         ? (widget.scheduled ? t.scheduledDeleted : t.deleted)
                         : t.delete,
                     style: Theme.of(context).textTheme.titleLarge,
+                  ),
                   ),
                   const SizedBox(height: 12),
                   Text(

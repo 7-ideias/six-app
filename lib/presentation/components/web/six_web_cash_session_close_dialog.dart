@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -137,9 +138,7 @@ class _SixWebCashSessionCloseDialogState
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final Color attention = theme.brightness == Brightness.dark
-        ? const Color(0xFFFBBF24)
-        : const Color(0xFFF59E0B);
+    final Color attention = tokens.warning;
 
     return PopScope(
       canPop: !_isBusy,
@@ -239,6 +238,7 @@ class _SixWebCashSessionCloseDialogState
                   ],
                 ),
               ),
+              SixWebModalClose(onPressed: _isBusy ? null : _cancel),
             ],
           ),
           const SizedBox(height: 22),
@@ -552,8 +552,8 @@ class _CashSessionCloseRouteSurface extends StatelessWidget {
           children: <Widget>[
             BackdropFilter(
               filter: ui.ImageFilter.blur(
-                sigmaX: 4 * progress,
-                sigmaY: 4 * progress,
+                sigmaX: 12 * progress,
+                sigmaY: 12 * progress,
               ),
               child: ColoredBox(
                 color: const Color(

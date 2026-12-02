@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -24,7 +26,7 @@ Future<List<RecebimentoFormaInput>?> selecionarDestinosWeb(
   if (drafts.isNotEmpty && drafts.every((d) => d.dinheiro)) {
     return Future.value(drafts.map((d) => d.toInput()).toList());
   }
-  return showDialog<List<RecebimentoFormaInput>>(
+  return showSixWebDialog<List<RecebimentoFormaInput>>(
     context: context,
     barrierDismissible: false,
     builder:
@@ -187,6 +189,7 @@ class _DestinosRecebimentoWebState extends State<DestinosRecebimentoWeb> {
           ),
           onPressed: () async {
             final date = await showDatePicker(
+              builder: sixWebModalBackdrop,
               context: context,
               initialDate: d.data,
               firstDate: DateTime(2020),
@@ -260,9 +263,12 @@ class _DestinosRecebimentoWebState extends State<DestinosRecebimentoWeb> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
+            SixWebAlertTitle(
+              onClose: () => Navigator.of(context).maybePop(),
+              child: Text(
               context.t('machine.destinations'),
               style: Theme.of(context).textTheme.titleLarge,
+            ),
             ),
             Text(context.t('machine.destinationHint')),
             const SizedBox(height: 12),

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart' as sharing;
@@ -14,7 +15,7 @@ Future<void> showClienteAutoCadastroLinkDialog(
   bool actionsOnly = false,
 }) {
   final WebThemeTokens pageTokens = WebThemeTokens.of(context);
-  return showDialog<void>(
+  return showSixWebDialog<void>(
     context: context,
     barrierDismissible: true,
     barrierColor: pageTokens.workspaceBackground.withValues(

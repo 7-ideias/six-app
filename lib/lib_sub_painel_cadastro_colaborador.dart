@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'providers/locale_settings_provider.dart';
 import 'package:provider/provider.dart';import 'dart:convert';
 
@@ -20,7 +22,7 @@ void showSubPainelCadastroColaborador(
   BuildContext context,
   String textoDaAppBar,
 ) {
-  showDialog(
+  showSixWebDialog(
     context: context,
     barrierDismissible: true,
     builder: (BuildContext dialogContext) {
@@ -422,6 +424,7 @@ class _CadastroColaboradorWebBodyState
   }) async {
     final DateTime now = context.read<LocaleSettingsProvider>().calendarNow;
     final DateTime? pickedDate = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialDate: now,
       firstDate: DateTime(1950),
@@ -436,6 +439,7 @@ class _CadastroColaboradorWebBodyState
 
     if (includeTime) {
       final TimeOfDay? pickedTime = await showTimePicker(
+        builder: sixWebModalBackdrop,
         context: context,
         initialTime: TimeOfDay.fromDateTime(now),
       );
@@ -951,11 +955,14 @@ class _CadastroColaboradorWebBodyState
         }
       }
 
-      await showDialog<void>(
+      await showSixWebDialog<void>(
         context: context,
         builder: (BuildContext dialogContext) {
           return AlertDialog(
-            title: const Text('Sucesso'),
+            title: SixWebAlertTitle(
+              onClose: () => Navigator.of(dialogContext).pop(),
+              child: Text('Sucesso'),
+            ),
             content: SingleChildScrollView(child: Text(message)),
             actions: <Widget>[
               TextButton(
@@ -977,11 +984,14 @@ class _CadastroColaboradorWebBodyState
         return;
       }
 
-      showDialog<void>(
+      showSixWebDialog<void>(
         context: context,
         builder: (BuildContext dialogContext) {
           return AlertDialog(
-            title: const Text('Erro ao cadastrar'),
+            title: SixWebAlertTitle(
+              onClose: () => Navigator.of(dialogContext).pop(),
+              child: Text('Erro ao cadastrar'),
+            ),
             content: SingleChildScrollView(child: Text(e.toString())),
             actions: <Widget>[
               TextButton(

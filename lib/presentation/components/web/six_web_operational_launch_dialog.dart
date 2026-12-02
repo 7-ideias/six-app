@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -280,9 +281,7 @@ class _SixWebOperationalLaunchDialogState
     final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final Color accent =
-        theme.brightness == Brightness.dark
-            ? const Color(0xFF60A5FA)
-            : const Color(0xFF2563EB);
+        theme.colorScheme.primary;
 
     return PopScope(
       canPop: !_isBusy,
@@ -406,6 +405,7 @@ class _SixWebOperationalLaunchDialogState
                   ],
                 ),
               ),
+              SixWebModalClose(onPressed: _isBusy ? null : () => Navigator.of(context).pop(false)),
             ],
           ),
           const SizedBox(height: 22),
@@ -634,6 +634,7 @@ class _SixWebOperationalLaunchDialogState
                   ],
                 ),
               ),
+              SixWebModalClose(onPressed: _isBusy ? null : () => Navigator.of(context).pop(false)),
             ],
           ),
           const SizedBox(height: 22),

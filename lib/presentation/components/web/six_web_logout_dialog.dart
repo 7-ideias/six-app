@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -241,6 +242,7 @@ class _SixWebLogoutDialogState extends State<SixWebLogoutDialog>
                   ],
                 ),
               ),
+              SixWebModalClose(onPressed: _isBusy ? null : _cancel),
             ],
           ),
           const SizedBox(height: 22),
@@ -514,21 +516,6 @@ class _LogoutDialogPalette {
   final Color primaryActionDisabledForeground;
 
   static _LogoutDialogPalette resolve(ThemeData theme, WebThemeTokens tokens) {
-    if (theme.brightness == Brightness.dark) {
-      const Color accent = Color(0xFF4F8CFF);
-      return _LogoutDialogPalette(
-        surface: const Color(0xFF17253A),
-        outline: const Color(0xFF31507A),
-        accent: accent,
-        accentSoft: accent.withValues(alpha: 0.16),
-        successSoft: tokens.success.withValues(alpha: 0.16),
-        secondaryActionForeground: const Color(0xFF8DAAFD),
-        primaryActionBackground: const Color(0xFF4151D9),
-        primaryActionForeground: Colors.white,
-        primaryActionDisabledBackground: const Color(0xFF24324B),
-        primaryActionDisabledForeground: const Color(0xFF8FA0B8),
-      );
-    }
 
     return _LogoutDialogPalette(
       surface: tokens.surfaceElevated,
@@ -536,7 +523,7 @@ class _LogoutDialogPalette {
       accent: tokens.info,
       accentSoft: tokens.info.withValues(alpha: 0.12),
       successSoft: tokens.success.withValues(alpha: 0.13),
-      secondaryActionForeground: tokens.info,
+      secondaryActionForeground: theme.colorScheme.secondary,
       primaryActionBackground: theme.colorScheme.primary,
       primaryActionForeground: theme.colorScheme.onPrimary,
       primaryActionDisabledBackground: tokens.disabledBackground,

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/configuracao_financeira_service.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -135,7 +136,17 @@ class _ConfiguracaoFinanceiraWebEditorState
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
     child: SafeArea(
-      child: SingleChildScrollView(
+      child: SixWebModalBody(
+          title: Text(
+                context.t(
+                  widget.selecionarAoCriar
+                      ? 'space.createAccount'
+                      : 'space.' + widget.grupo,
+                ),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+          onClose: _saving ? null : () => Navigator.of(context).maybePop(),
+          body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           24,
           24,
@@ -148,14 +159,6 @@ class _ConfiguracaoFinanceiraWebEditorState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                context.t(
-                  widget.selecionarAoCriar
-                      ? 'space.createAccount'
-                      : 'space.' + widget.grupo,
-                ),
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
               if (widget.selecionarAoCriar) ...[
                 const SizedBox(height: 8),
                 Text(context.t('space.' + widget.service.espaco)),
@@ -277,6 +280,7 @@ class _ConfiguracaoFinanceiraWebEditorState
           ),
         ),
       ),
+        ),
     ),
   );
 }

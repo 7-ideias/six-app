@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/components/web/financeiro_configuracao_web_dialog.dart';
 import 'package:sixpos/presentation/components/web_dashboard_widgets.dart';
 import 'cartoes_credito_web.dart';
@@ -114,7 +115,7 @@ class _ConfiguracoesEspacoWebState extends State<ConfiguracoesEspacoWeb> {
       item: item,
       catalogo: _catalogo,
     );
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: context,
       barrierDismissible: false,
       builder:

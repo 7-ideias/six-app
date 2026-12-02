@@ -120,3 +120,10 @@ Nunca, em tarefa visual Web:
 - modificar autenticação, tenant, permissões ou contratos sem relação direta com o pedido;
 - alterar fluxo mobile quando o pedido disser somente Web;
 - consolidar como regra permanente um hash de commit, arquivo temporário ou workaround recente sem validar contra a arquitetura.
+
+## Painéis modais sobre a página Web
+
+- Ao abrir um formulário, consulta ou painel que bloqueia a página anterior, esmaecer o fundo com uma camada translúcida e blur entre 10 e 14. Usar o diálogo animado existente quando aplicável. Em aberturas aninhadas, aplicar o efeito uma vez por camada e manter nítido o painel ativo.
+- Nos painéis que permitem fechamento, reservar o canto superior direito do painel para o X, inclusive durante rolagem e em largura compacta. Separar o X do grupo de ações que pode quebrar linha. Usar rótulo localizado, foco visível e a mesma lógica de descarte ou bloqueio do fluxo para X e teclado.
+- Aplicar a paleta definida em Aparência conforme o papel de cada elemento: primária para a ação principal, secundária para ações auxiliares, destaque para seleção ou ênfase e alerta para atenção. Usar as variantes de contraste do tema e manter distinguíveis erro, sucesso e estados financeiros.
+- Validar nos temas claro e escuro com uma paleta personalizada, em largura ampla e compacta. Conferir fundo, posição do X e cor das ações ao abrir pelos diferentes pontos de entrada.

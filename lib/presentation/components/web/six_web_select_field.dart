@@ -203,6 +203,8 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                           children: <Widget>[
                             Text(
                               widget.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: tokens.secondaryText,
                                 fontWeight: FontWeight.w700,
@@ -211,6 +213,8 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                             const SizedBox(height: 4),
                             Text(
                               widget.value,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyLarge?.copyWith(
                                 color: tokens.primaryText,
                                 fontWeight: FontWeight.w800,

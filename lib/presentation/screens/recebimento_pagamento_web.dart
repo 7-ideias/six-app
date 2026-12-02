@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/components/web/six_web_sale_processing.dart';
 import 'package:sixpos/data/models/venda_descricao_padrao.dart';
 import 'dart:convert';
@@ -794,7 +796,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
     required String mensagem,
     bool sucesso = false,
   }) async {
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
@@ -806,7 +808,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
                     : Theme.of(context).colorScheme.primary,
             size: 34,
           ),
-          title: Text(titulo),
+          title: SixWebAlertTitle(child: Text(titulo)),
           content: Text(mensagem),
           actions: <Widget>[
             FilledButton(
@@ -825,7 +827,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
   Future<_DecisaoImpressao> _perguntarImpressaoAposConclusao({
     required String uuidOperacao,
   }) async {
-    final _DecisaoImpressao? resposta = await showDialog<_DecisaoImpressao>(
+    final _DecisaoImpressao? resposta = await showSixWebDialog<_DecisaoImpressao>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
@@ -834,7 +836,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             color: Theme.of(context).colorScheme.primary,
             size: 34,
           ),
-          title: const Text('Operação concluída'),
+          title: const SixWebAlertTitle(child: Text('Operação concluída')),
           content: Text(
             'Venda enviada com sucesso.\nUUID: $uuidOperacao\n\nDeseja imprimir o comprovante agora?',
           ),
@@ -1955,8 +1957,8 @@ class _RecebimentoPagamentoRouteSurface extends StatelessWidget {
               children: <Widget>[
                 BackdropFilter(
                   filter: ui.ImageFilter.blur(
-                    sigmaX: 4 * progress,
-                    sigmaY: 4 * progress,
+                    sigmaX: 12 * progress,
+                    sigmaY: 12 * progress,
                   ),
                   child: ColoredBox(
                     color: const Color(

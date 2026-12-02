@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../providers/locale_settings_provider.dart';
 import 'package:provider/provider.dart';import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -476,7 +477,7 @@ class _DesempenhoColaboradorPageState extends State<DesempenhoColaboradorPage> {
 
     final Map<String, dynamic>? payload;
     if (MediaQuery.of(context).size.width >= 720) {
-      payload = await showDialog<Map<String, dynamic>>(
+      payload = await showSixWebDialog<Map<String, dynamic>>(
         context: context,
         builder: (BuildContext context) => Dialog(
           insetPadding: const EdgeInsets.all(24),
@@ -494,7 +495,7 @@ class _DesempenhoColaboradorPageState extends State<DesempenhoColaboradorPage> {
         ),
       );
     } else {
-      payload = await showModalBottomSheet<Map<String, dynamic>>(
+      payload = await showSixWebModalSheet<Map<String, dynamic>>(
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
@@ -531,7 +532,7 @@ class _DesempenhoColaboradorPageState extends State<DesempenhoColaboradorPage> {
   }
 
   Future<void> _selectCollaboratorFilter() async {
-    final String? selected = await showModalBottomSheet<String>(
+    final String? selected = await showSixWebModalSheet<String>(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (BuildContext context) => _CollaboratorSheet(
@@ -942,7 +943,7 @@ class _GoalFormState extends State<_GoalForm> {
   }
 
   Future<void> _selectCollaborator() async {
-    final String? selected = await showModalBottomSheet<String>(
+    final String? selected = await showSixWebModalSheet<String>(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (BuildContext context) => _CollaboratorSheet(

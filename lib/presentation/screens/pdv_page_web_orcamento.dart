@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/screens/produto_lista_sub_painel_web.dart';
 import 'package:sixpos/sub_painel_cadastro_cliente.dart';
 import 'package:sixpos/sub_painel_cadastro_colaborador.dart';
@@ -304,11 +306,14 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
   }
 
   void _showInfo(String title, String message) {
-    showDialog<void>(
+    showSixWebDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
-          title: Text(title),
+          title: SixWebAlertTitle(
+            onClose: () => Navigator.of(dialogContext).pop(),
+            child: Text(title),
+          ),
           content: Text(message),
           actions: <Widget>[
             TextButton(
@@ -1337,11 +1342,11 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
   }
 
   Future<void> _confirmarCancelamentoOrcamento() async {
-    final bool? confirmar = await showDialog<bool>(
+    final bool? confirmar = await showSixWebDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Cancelar orçamento'),
+          title: const SixWebAlertTitle(child: Text('Cancelar orçamento')),
           content: const Text(
             'Deseja realmente sair do fluxo de orçamento e voltar para a tela anterior?',
           ),

@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sixpos/data/models/categoria_catalogo_model.dart';
@@ -136,7 +138,7 @@ class _CategoriasProdutosServicosWebPageState
 
   Future<void> _abrirFormulario({CategoriaCatalogoModel? categoria}) async {
     final CategoriaCatalogoRequest? request =
-        await showDialog<CategoriaCatalogoRequest>(
+        await showSixWebDialog<CategoriaCatalogoRequest>(
           context: context,
           barrierDismissible: true,
           builder:
@@ -180,14 +182,17 @@ class _CategoriasProdutosServicosWebPageState
 
   Future<void> _confirmarExclusao(CategoriaCatalogoModel categoria) async {
     final bool confirmou =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           barrierDismissible: true,
           builder: (BuildContext dialogContext) {
             return _EscCloseScope(
               child: AlertDialog(
                 icon: const Icon(Icons.delete_outline_rounded),
-                title: const Text('Excluir categoria'),
+                title: SixWebAlertTitle(
+                  onClose: () => Navigator.of(dialogContext).pop(false),
+                  child: Text('Excluir categoria'),
+                ),
                 content: Text(
                   categoria.itensVinculados > 0
                       ? 'Esta categoria possui ${categoria.itensVinculados} item(ns) vinculado(s). O backend bloqueará a exclusão para preservar a referência dos produtos/serviços.'
@@ -260,14 +265,17 @@ class _CategoriasProdutosServicosWebPageState
   }
 
   void _mostrarErro(String mensagem) {
-    showDialog<void>(
+    showSixWebDialog<void>(
       context: context,
       barrierDismissible: true,
       builder: (BuildContext context) {
         return _EscCloseScope(
           child: AlertDialog(
             icon: const Icon(Icons.error_outline_rounded),
-            title: const Text('Atenção'),
+            title: SixWebAlertTitle(
+              onClose: () => Navigator.of(context).pop(),
+              child: Text('Atenção'),
+            ),
             content: Text(mensagem),
             actions: <Widget>[
               TextButton(
@@ -1045,7 +1053,10 @@ class _CategoriaCatalogoDialogState extends State<_CategoriaCatalogoDialog> {
         editando ? Icons.edit_outlined : Icons.add_circle_outline_rounded,
         color: tokens.info,
       ),
-      title: Text(editando ? 'Editar categoria' : 'Nova categoria'),
+      title: SixWebAlertTitle(
+        onClose: () => Navigator.of(context).pop(),
+        child: Text(editando ? 'Editar categoria' : 'Nova categoria'),
+      ),
       content: SizedBox(
         width: 520,
         child: Form(

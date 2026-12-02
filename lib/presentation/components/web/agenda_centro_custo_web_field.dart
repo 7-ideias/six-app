@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/agenda_financeira_lancamento_service.dart';
 import 'package:sixpos/data/models/agenda_financeira_lancamento_model.dart';
@@ -286,11 +287,13 @@ class _AgendaCentroCustoWebFieldState extends State<AgendaCentroCustoWebField> {
           (BuildContext dialogContext) => StatefulBuilder(
             builder: (BuildContext context, StateSetter setDialogState) {
               return AlertDialog(
-                title: Text(
+                title: SixWebAlertTitle(
+                  child: Text(
                   context.t(
                     'agenda.costCenter.create',
                     fallback: 'Novo centro de custos',
                   ),
+                ),
                 ),
                 content: SizedBox(
                   width: 440,

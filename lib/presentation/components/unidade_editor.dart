@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import '../../data/services/unidades/catalogo_unidades.dart';
 import '../../l10n/six_i18n.dart';
@@ -10,7 +12,7 @@ Future<CatalogoUnidades?> editarUnidade(
   Unidade? unidade,
   required bool mobile,
 }) {
-  return showDialog<CatalogoUnidades>(
+  return showSixWebDialog<CatalogoUnidades>(
     context: context,
     builder:
         (_) => _Editor(catalogo: catalogo, unidade: unidade, mobile: mobile),
@@ -104,7 +106,11 @@ class _EditorState extends State<_Editor> {
         context.t('produto.unitCategory.${cat.toLowerCase()}', fallback: cat);
     final categoriaLabel = context.t('produto.fields.unitCategory');
     return AlertDialog(
-      title: Text(context.t(editar ? 'units.edit' : 'units.add')),
+      title: SixWebAlertTitle(
+        onClose: () => Navigator.pop(context),
+        enabled: !ocupado,
+        child: Text(context.t(editar ? 'units.edit' : 'units.add')),
+      ),
       content: SizedBox(
         width: 360,
         child: SingleChildScrollView(

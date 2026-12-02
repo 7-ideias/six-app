@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/agenda_financeira_acoes_financeiras.dart';
@@ -147,6 +149,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
   Future<void> _selecionarData({required bool inicio}) async {
     final DateTime dataAtual = inicio ? _dataInicio : _dataFim;
     final DateTime? selecionada = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialDate: dataAtual,
       firstDate: DateTime(2020),
@@ -272,15 +275,18 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
   Future<void> _confirmarCancelamentoVenda(VendaNaoLiquidadaModel venda) async {
     if (_processando) return;
     final bool confirmou =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           builder:
               (BuildContext dialogContext) => AlertDialog(
-                title: Text(
+                title: SixWebAlertTitle(
+                  onClose: () => Navigator.of(dialogContext).pop(false),
+                  child: Text(
                   context.t(
                     'vendasAReceber.cancelTitle',
                     fallback: 'Cancelar venda em aberto?',
                   ),
+                ),
                 ),
                 content: Text(
                   '${venda.descricao}\n${_formatarValor(venda.valorAberto)}\n\n'
@@ -464,9 +470,9 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: tokens.selectedBackground,
+          color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: tokens.selectedBorder),
+          border: Border.all(color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.35)),
         ),
         child: Text(
           context
@@ -736,9 +742,9 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: tokens.selectedBackground,
+                  color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: tokens.selectedBorder),
+                  border: Border.all(color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.35)),
                 ),
                 child: Text(
                   context.t('vendasAReceber.planned', fallback: 'Planejado'),
@@ -1044,9 +1050,9 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
             constraints: const BoxConstraints(minHeight: 112),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: tokens.selectedBackground,
+              color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: tokens.selectedBorder),
+              border: Border.all(color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.35)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1468,7 +1474,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
     } else if (vencimento.year == hoje.year &&
         vencimento.month == hoje.month &&
         vencimento.day == hoje.day) {
-      color = tokens.warning;
+      color = Theme.of(context).colorScheme.error;
       label = context.t('vendasAReceber.dueToday', fallback: 'Vence hoje');
     } else {
       color = tokens.success;
@@ -1519,7 +1525,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       return tokens.danger;
     }
     if (_vencidas > 0 || _venceHoje > 3) {
-      return tokens.warning;
+      return Theme.of(context).colorScheme.error;
     }
     return tokens.success;
   }
@@ -1527,7 +1533,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
   ButtonStyle _outlinedCtaStyle() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     return OutlinedButton.styleFrom(
-      foregroundColor: tokens.info,
+      foregroundColor: Theme.of(context).colorScheme.secondary,
       disabledForegroundColor: tokens.disabledForeground,
       side: BorderSide(color: tokens.cardBorder),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1540,7 +1546,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
         }
         if (states.contains(WidgetState.hovered) ||
             states.contains(WidgetState.pressed)) {
-          return tokens.info.withValues(alpha: 0.08);
+          return Theme.of(context).colorScheme.secondary.withValues(alpha: 0.08);
         }
         return Colors.transparent;
       }),
@@ -1583,8 +1589,8 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
   ButtonStyle _filledCtaStyle() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     return FilledButton.styleFrom(
-      foregroundColor: tokens.onInfo,
-      backgroundColor: tokens.info,
+      foregroundColor: Theme.of(context).colorScheme.onPrimary,
+      backgroundColor: Theme.of(context).colorScheme.primary,
       disabledForegroundColor: tokens.disabledForeground,
       disabledBackgroundColor: tokens.disabledBackground,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -1596,7 +1602,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
   ButtonStyle _textCtaStyle() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     return TextButton.styleFrom(
-      foregroundColor: tokens.info,
+      foregroundColor: Theme.of(context).colorScheme.secondary,
       disabledForegroundColor: tokens.disabledForeground,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -1605,7 +1611,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
         if (states.contains(WidgetState.hovered) ||
             states.contains(WidgetState.pressed)) {
-          return tokens.info.withValues(alpha: 0.08);
+          return Theme.of(context).colorScheme.secondary.withValues(alpha: 0.08);
         }
         return Colors.transparent;
       }),
@@ -1626,10 +1632,7 @@ class _VendasAReceberProcessingOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final Color accent =
-        theme.brightness == Brightness.dark
-            ? const Color(0xFF60A5FA)
-            : theme.colorScheme.primary;
+    final Color accent = theme.colorScheme.primary;
 
     return IgnorePointer(
       child: Container(

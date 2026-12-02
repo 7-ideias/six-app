@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'agenda_centro_custo_web_field.dart';
 import 'package:sixpos/data/models/agenda_financeira_baixa_model.dart';
 import 'package:sixpos/core/services/agenda_financeira_lancamento_service.dart';
@@ -188,8 +190,8 @@ class SixWebRecebimentoDialog extends StatefulWidget {
 
 class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     with SingleTickerProviderStateMixin {
-  static const Color _totalColor = Color(0xFF22C55E);
-  static const Color _partialColor = Color(0xFFF59E0B);
+  Color get _totalColor => WebThemeTokens.of(context).success;
+  Color get _partialColor => WebThemeTokens.of(context).warning;
 
   late final CaixaApiClient _caixaApiClient;
   final TextEditingController _observacaoController = TextEditingController();
@@ -597,12 +599,8 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final Color accent = _stateColor;
-    final Color surface = theme.brightness == Brightness.dark
-        ? const Color(0xFF17253A)
-        : tokens.surfaceElevated;
-    final Color outline = theme.brightness == Brightness.dark
-        ? const Color(0xFF2E4467)
-        : tokens.cardBorder;
+    final Color surface = tokens.surfaceElevated;
+    final Color outline = tokens.cardBorder;
     final Color accentSofter = Color.alphaBlend(
       accent.withValues(alpha: 0.08),
       tokens.surfaceMuted,
@@ -781,6 +779,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                           ],
                                         ),
                                       ),
+                                      SixWebModalClose(onPressed: _processando || _sucesso ? null : () => Navigator.of(context).maybePop()),
                                     ],
                                   ),
                                   const SizedBox(height: 22),
@@ -1530,6 +1529,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
         : () async {
             final hoje = context.read<LocaleSettingsProvider>().calendarNow;
             final selecionada = await showDatePicker(
+              builder: sixWebModalBackdrop,
               context: context,
               initialDate: _dataLiquidacao,
               firstDate: DateTime(1900),

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/screens/faturas_cartao_web.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/configuracao_financeira_service.dart';
@@ -96,7 +97,7 @@ class _CartoesCreditoWebState extends State<CartoesCreditoWeb> {
   Future<void> _edit([CartaoCredito? item]) async {
     if (!_canEdit || _editing || _loading || _error != null) return;
     setState(() => _editing = true);
-    final result = await showDialog<CartaoCredito>(
+    final result = await showSixWebDialog<CartaoCredito>(
       context: context,
       barrierDismissible: false,
       builder: (_) => Dialog(

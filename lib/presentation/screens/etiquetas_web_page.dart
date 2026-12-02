@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/etiqueta_models.dart';
 import 'package:sixpos/domain/services/etiqueta/etiqueta_service.dart';
@@ -525,7 +527,7 @@ class _EtiquetasWebPageState extends State<EtiquetasWebPage> {
 
   Future<void> _openEditor([EtiquetaModelo? model]) async {
     final Size size = MediaQuery.sizeOf(context);
-    final EtiquetaModelo? saved = await showDialog<EtiquetaModelo>(
+    final EtiquetaModelo? saved = await showSixWebDialog<EtiquetaModelo>(
       context: context,
       barrierDismissible: false,
       builder:
@@ -613,19 +615,21 @@ class _EtiquetasWebPageState extends State<EtiquetasWebPage> {
   Future<void> _delete(EtiquetaModelo model) async {
     final String? id = model.id;
     if (id == null) return;
-    final bool? confirmed = await showDialog<bool>(
+    final bool? confirmed = await showSixWebDialog<bool>(
       context: context,
       builder:
           (BuildContext dialogContext) => AlertDialog(
             backgroundColor: WebThemeTokens.of(dialogContext).cardBackground,
             surfaceTintColor: Colors.transparent,
-            title: Text(
+            title: SixWebAlertTitle(
+              child: Text(
               _tr(
                 'labels.home.deleteTitle',
                 'Excluir modelo?',
                 'Delete template?',
                 '¿Eliminar plantilla?',
               ),
+            ),
             ),
             content: Text(
               _tr(

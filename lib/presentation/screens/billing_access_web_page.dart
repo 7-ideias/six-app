@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:provider/provider.dart';
 import 'subscription_web_page.dart';
@@ -19,7 +20,7 @@ Future<void> showBillingAccessWeb(
   BuildContext context,
   String companyId,
   String companyName,
-) => showDialog<void>(
+) => showSixWebDialog<void>(
   context: context,
   barrierDismissible: false,
   builder: (_) => Dialog(

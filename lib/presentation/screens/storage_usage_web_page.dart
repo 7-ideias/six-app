@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../data/models/storage_plan.dart';
 import '../../providers/locale_settings_provider.dart';
 import 'storage_plans_web_page.dart';
@@ -17,7 +18,7 @@ Future<void> showStorageUsageWeb(
   String? companyId,
   String? companyLabel,
 }) {
-  return showDialog<void>(
+  return showSixWebDialog<void>(
     context: context,
     builder:
         (dialogContext) => Dialog(

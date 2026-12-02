@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../core/utils/company_time.dart';import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -153,11 +155,14 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
   Future<void> _forceRefresh() async {
     final _VisualAssetsTexts texts = _VisualAssetsTexts.of(context);
     final bool confirmed =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           builder: (BuildContext context) => _VisualAssetsDialogTheme(
             child: AlertDialog(
-            title: Text(texts.forceTitle),
+            title: SixWebAlertTitle(
+              onClose: () => Navigator.pop(context, false),
+              child: Text(texts.forceTitle),
+            ),
             content: Text(texts.forceDescription),
             actions: <Widget>[
               TextButton(
@@ -195,7 +200,7 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
   }
 
   Future<void> _upload(AdminVisualAssetSlotPanel slot) async {
-    final bool? changed = await showDialog<bool>(
+    final bool? changed = await showSixWebDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) => _UploadAssetDialog(
@@ -227,7 +232,7 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
   }
 
   Future<void> _showHistory(AdminVisualAssetSlotPanel slot) async {
-    final bool? changed = await showDialog<bool>(
+    final bool? changed = await showSixWebDialog<bool>(
       context: context,
       builder: (BuildContext context) => _AssetHistoryDialog(
         service: _service,
@@ -2309,6 +2314,7 @@ class _UploadAssetDialogState extends State<_UploadAssetDialog> {
         widget.company?.timeZone ?? _timeZoneController.text.trim());
     final DateTime initial = _activateAt ?? now.add(const Duration(days: 1));
     final DateTime? date = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       firstDate: now,
       lastDate: DateTime(now.year + 5),
@@ -2316,6 +2322,7 @@ class _UploadAssetDialogState extends State<_UploadAssetDialog> {
     );
     if (date == null || !mounted) return;
     final TimeOfDay? time = await showTimePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialTime: TimeOfDay.fromDateTime(initial),
     );
@@ -2397,7 +2404,11 @@ class _UploadAssetDialogState extends State<_UploadAssetDialog> {
 
     return _VisualAssetsDialogTheme(
       child: AlertDialog(
-        title: Text(texts.uploadTitle(texts.slotTitle(context, widget.slot))),
+        title: SixWebAlertTitle(
+          onClose: () => Navigator.pop(context, false),
+          enabled: !_saving,
+          child: Text(texts.uploadTitle(texts.slotTitle(context, widget.slot))),
+        ),
       content: SizedBox(
         width: 720,
         child: SingleChildScrollView(
@@ -2603,11 +2614,14 @@ class _AssetHistoryDialogState extends State<_AssetHistoryDialog> {
   Future<void> _archive(AdminVisualAssetItem item) async {
     final _VisualAssetsTexts texts = _VisualAssetsTexts.of(context);
     final bool confirmed =
-        await showDialog<bool>(
+        await showSixWebDialog<bool>(
           context: context,
           builder: (BuildContext context) => _VisualAssetsDialogTheme(
             child: AlertDialog(
-            title: Text(texts.archive),
+            title: SixWebAlertTitle(
+              onClose: () => Navigator.pop(context, false),
+              child: Text(texts.archive),
+            ),
             content: Text(texts.archiveConfirm),
             actions: <Widget>[
               TextButton(
@@ -2630,7 +2644,7 @@ class _AssetHistoryDialogState extends State<_AssetHistoryDialog> {
   }
 
   Future<void> _reuse(AdminVisualAssetItem item) async {
-    final _ReuseOptions? options = await showDialog<_ReuseOptions>(
+    final _ReuseOptions? options = await showSixWebDialog<_ReuseOptions>(
       context: context,
       builder: (BuildContext context) => _ReuseDialog(
         company: widget.company,
@@ -2652,7 +2666,9 @@ class _AssetHistoryDialogState extends State<_AssetHistoryDialog> {
     final _VisualAssetsTexts texts = _VisualAssetsTexts.of(context);
     return _VisualAssetsDialogTheme(
       child: AlertDialog(
-        title: Text('${texts.history} · ${texts.slotTitle(context, widget.slot)}',),
+        title: SixWebAlertTitle(
+          child: Text('${texts.history} · ${texts.slotTitle(context, widget.slot)}',),
+        ),
       content: SizedBox(
         width: 780,
         height: 520,
@@ -2815,6 +2831,7 @@ class _ReuseDialogState extends State<_ReuseDialog> {
         widget.company?.timeZone ?? _zone.text.trim());
     final DateTime initial = now.add(const Duration(days: 1));
     final DateTime? date = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       firstDate: now,
       lastDate: DateTime(now.year + 5),
@@ -2822,6 +2839,7 @@ class _ReuseDialogState extends State<_ReuseDialog> {
     );
     if (date == null || !mounted) return;
     final TimeOfDay? time = await showTimePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialTime: TimeOfDay.fromDateTime(initial),
     );
@@ -2842,7 +2860,10 @@ class _ReuseDialogState extends State<_ReuseDialog> {
     final _VisualAssetsTexts texts = _VisualAssetsTexts.of(context);
     return _VisualAssetsDialogTheme(
       child: AlertDialog(
-        title: Text(texts.reuse),
+        title: SixWebAlertTitle(
+          onClose: () => Navigator.pop(context),
+          child: Text(texts.reuse),
+        ),
       content: SizedBox(
         width: 480,
         child: Column(

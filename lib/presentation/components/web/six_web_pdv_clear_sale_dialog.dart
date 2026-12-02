@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -139,9 +140,7 @@ class _SixWebPdvClearSaleDialogState extends State<SixWebPdvClearSaleDialog>
     final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final Color attention =
-        theme.brightness == Brightness.dark
-            ? const Color(0xFFFBBF24)
-            : const Color(0xFFF59E0B);
+        tokens.warning;
     final Color accent =
         _state == _PdvClearSaleDialogState.success ? tokens.success : attention;
 
@@ -266,6 +265,7 @@ class _SixWebPdvClearSaleDialogState extends State<SixWebPdvClearSaleDialog>
                   ],
                 ),
               ),
+              SixWebModalClose(onPressed: _isBusy ? null : _cancel),
             ],
           ),
           const SizedBox(height: 22),
@@ -454,8 +454,8 @@ class _PdvClearSaleRouteSurface extends StatelessWidget {
                 child: ClipRect(
                   child: BackdropFilter(
                     filter: ui.ImageFilter.blur(
-                      sigmaX: reduceMotion ? 0 : 12 * progress,
-                      sigmaY: reduceMotion ? 0 : 12 * progress,
+                      sigmaX: 12 * progress,
+                      sigmaY: 12 * progress,
                     ),
                     child: ColoredBox(
                       key: const Key('pdv-clear-sale-backdrop'),

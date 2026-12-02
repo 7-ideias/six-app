@@ -646,8 +646,8 @@ class _AtendimentoDetailsRouteSurface extends StatelessWidget {
                   child: ClipRect(
                     child: BackdropFilter(
                       filter: ui.ImageFilter.blur(
-                        sigmaX: reduceMotion ? 0 : 12 * progress,
-                        sigmaY: reduceMotion ? 0 : 12 * progress,
+                        sigmaX: 12 * progress,
+                        sigmaY: 12 * progress,
                       ),
                       child: ColoredBox(color: overlayColor),
                     ),

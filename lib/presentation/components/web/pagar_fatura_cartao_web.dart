@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/configuracao_financeira_service.dart';
@@ -53,9 +55,11 @@ class _PagarFaturaCartaoWebState extends State<PagarFaturaCartaoWeb> {
   });}finally{if(mounted)setState(()=>_saving=false);}
  }
  @override Widget build(BuildContext context){final r=context.watch<LocaleSettingsProvider>();
-  return PopScope(canPop:!_saving,child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:Column(
+  return PopScope(canPop:!_saving,child:SixWebModalBody(
+          title: Text(context.t('invoices.pay'),style:Theme.of(context).textTheme.titleLarge),
+          onClose: _saving ? null : () => Navigator.of(context).maybePop(),
+          body: SingleChildScrollView(padding:const EdgeInsets.all(24),child:Column(
    crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
-   Text(context.t('invoices.pay'),style:Theme.of(context).textTheme.titleLarge),
    const SizedBox(height:12),Text(widget.fatura.nomeCartao),
    Text(r.formatCurrency(widget.fatura.total),style:Theme.of(context).textTheme.headlineMedium),
    Text('${context.t('invoices.invoiceDue')}: ${r.formatDate(widget.fatura.vencimento)}'),
@@ -72,7 +76,8 @@ class _PagarFaturaCartaoWebState extends State<PagarFaturaCartaoWeb> {
      items:_formas.map((c)=>DropdownMenuItem(value:c.codigo,child:Text(c.nome,overflow:TextOverflow.ellipsis))).toList(),
      onChanged:_bloqueado?null:(v)=>setState(()=>_forma=v)),
     const SizedBox(height:16),OutlinedButton.icon(onPressed:_bloqueado?null:()async{
-      final d=await showDatePicker(context:context,initialDate:_data,firstDate:DateTime(2000),lastDate:context.read<LocaleSettingsProvider>().calendarNow);
+      final d=await showDatePicker(
+        builder: sixWebModalBackdrop,context:context,initialDate:_data,firstDate:DateTime(2000),lastDate:context.read<LocaleSettingsProvider>().calendarNow);
       if(d!=null&&mounted)setState(()=>_data=d);},icon:const Icon(Icons.calendar_today_outlined),
       label:Text('${context.t('invoices.paymentDate')}: ${r.formatDate(_data)}')),
    ],
@@ -84,6 +89,7 @@ class _PagarFaturaCartaoWebState extends State<PagarFaturaCartaoWeb> {
     FilledButton(onPressed:_saving||_loading||_conflito||_conta==null||_forma==null?null:_pagar,
      child:Text(context.t(_saving?'invoices.saving':_tentativa!=null?'space.retry':'invoices.confirmPayment'))),
    ])
-  ])));
+  ])),
+        ));
  }
 }

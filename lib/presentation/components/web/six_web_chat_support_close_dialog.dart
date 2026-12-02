@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -203,6 +204,7 @@ class _SixWebChatSupportCloseDialogState
                   ],
                 ),
               ),
+              SixWebModalClose(onPressed: _isBusy ? null : _cancel),
             ],
           ),
           const SizedBox(height: 22),
@@ -394,8 +396,8 @@ class _ChatSupportCloseRouteSurface extends StatelessWidget {
           children: <Widget>[
             BackdropFilter(
               filter: ui.ImageFilter.blur(
-                sigmaX: 4 * progress,
-                sigmaY: 4 * progress,
+                sigmaX: 12 * progress,
+                sigmaY: 12 * progress,
               ),
               child: ColoredBox(
                 color: const Color(

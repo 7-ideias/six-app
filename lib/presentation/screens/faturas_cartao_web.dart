@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/core/utils/uuid_v4.dart';
 import 'package:sixpos/presentation/components/web/compra_cartao_web_editor.dart';
 import 'package:sixpos/presentation/components/web/six_web_animated_dialog.dart';
@@ -84,7 +85,7 @@ class _FaturasCartaoWebState extends State<FaturasCartaoWeb> {
  }
  Future<void> _pagar(FaturaCartao f)async{
   setState(()=>_acting=true);
-  final result=await showDialog<FaturaCartao>(context:context,barrierDismissible:false,builder:(_)=>Dialog(
+  final result=await showSixWebDialog<FaturaCartao>(context:context,barrierDismissible:false,builder:(_)=>Dialog(
    child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:600),child:PagarFaturaCartaoWeb(client:_client,fatura:f))));
   if(!mounted)return;
   setState(()=>_acting=false);

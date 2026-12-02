@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../providers/locale_settings_provider.dart';
 import 'package:provider/provider.dart';import 'package:flutter/material.dart';
 import '../theme/six_web_action_styles.dart';
@@ -651,7 +653,7 @@ class _DesempenhoColaboradorWebPageState
 
     final WebThemeTokens pageTokens = WebThemeTokens.of(context);
     final Map<String, dynamic>? payload =
-        await showDialog<Map<String, dynamic>>(
+        await showSixWebDialog<Map<String, dynamic>>(
           context: context,
           barrierColor: pageTokens.workspaceBackground.withValues(
             alpha:
@@ -709,7 +711,7 @@ class _DesempenhoColaboradorWebPageState
 
   Future<void> _selectParticipant() async {
     final WebThemeTokens pageTokens = WebThemeTokens.of(context);
-    final String? selected = await showDialog<String>(
+    final String? selected = await showSixWebDialog<String>(
       context: context,
       barrierColor: pageTokens.workspaceBackground.withValues(
         alpha: Theme.of(context).brightness == Brightness.dark ? 0.70 : 0.42,
@@ -918,28 +920,20 @@ class _GoalFormState extends State<_GoalForm> {
       padding: const EdgeInsets.all(18),
       child: Form(
         key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
+        child: SixWebModalBody(
+          title: Text(
                       widget.meta == null ? 'Nova meta' : 'Editar meta',
                       style: theme.textTheme.titleLarge?.copyWith(
                         color: tokens.primaryText,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
+          onClose: () => Navigator.of(context).maybePop(),
+          body: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
               const SizedBox(height: 14),
               _SelectorButton(
                 icon: Icons.badge_outlined,
@@ -1086,13 +1080,14 @@ class _GoalFormState extends State<_GoalForm> {
             ],
           ),
         ),
+        ),
       ),
     );
   }
 
   Future<void> _selectParticipant() async {
     final WebThemeTokens pageTokens = WebThemeTokens.of(context);
-    final String? selected = await showDialog<String>(
+    final String? selected = await showSixWebDialog<String>(
       context: context,
       barrierColor: pageTokens.workspaceBackground.withValues(
         alpha: Theme.of(context).brightness == Brightness.dark ? 0.70 : 0.42,
@@ -1272,6 +1267,7 @@ class _ParticipantSelectorDialog extends StatelessWidget {
                 ),
               ),
               IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close_rounded),
               ),

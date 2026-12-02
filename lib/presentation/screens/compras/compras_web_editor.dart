@@ -1887,11 +1887,14 @@ extension _ComprasWebEditor on _ComprasWebPageState {
       );
       return;
     }
-    final bool? confirmado = await showDialog<bool>(
+    final bool? confirmado = await showSixWebDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
-          title: Text(context.comprasT('compras.confirm.title')),
+          title: SixWebAlertTitle(
+            onClose: () => Navigator.of(dialogContext).pop(false),
+            child: Text(context.comprasT('compras.confirm.title')),
+          ),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 500),
             child: Column(
@@ -2008,6 +2011,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
           enabled
               ? () async {
                 final DateTime? selected = await showDatePicker(
+                  builder: sixWebModalBackdrop,
                   context: context,
                   initialDate: value,
                   firstDate: DateTime(2000),
@@ -2057,7 +2061,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
   Future<void> _selecionarFornecedor(_CompraDemo compra) async {
     final TextEditingController busca = TextEditingController();
     try {
-      final _FornecedorDemo? selecionado = await showDialog<_FornecedorDemo>(
+      final _FornecedorDemo? selecionado = await showSixWebDialog<_FornecedorDemo>(
         context: context,
         builder: (BuildContext dialogContext) {
           return StatefulBuilder(
@@ -2081,7 +2085,10 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                   })
                   .toList(growable: false);
               return AlertDialog(
-                title: Text(context.comprasT('compras.supplier.dialog.title')),
+                title: SixWebAlertTitle(
+                  onClose: () => Navigator.of(dialogContext).pop(),
+                  child: Text(context.comprasT('compras.supplier.dialog.title')),
+                ),
                 content: SizedBox(
                   width: 680,
                   height: 500,
@@ -2231,11 +2238,14 @@ extension _ComprasWebEditor on _ComprasWebPageState {
     final TextEditingController email = TextEditingController();
     final TextEditingController telefone = TextEditingController();
     try {
-      return await showDialog<_FornecedorDemo>(
+      return await showSixWebDialog<_FornecedorDemo>(
         context: parentDialogContext,
         builder: (BuildContext dialogContext) {
           return AlertDialog(
-            title: Text(context.comprasT('compras.supplier.quickAdd.title')),
+            title: SixWebAlertTitle(
+              onClose: () => Navigator.of(dialogContext).pop(),
+              child: Text(context.comprasT('compras.supplier.quickAdd.title')),
+            ),
             content: SizedBox(
               width: 500,
               child: Form(
@@ -2358,7 +2368,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
     final TextEditingController busca = TextEditingController();
     try {
       final _ProdutoCompraDemo?
-      selecionado = await showDialog<_ProdutoCompraDemo>(
+      selecionado = await showSixWebDialog<_ProdutoCompraDemo>(
         context: context,
         builder: (BuildContext dialogContext) {
           return StatefulBuilder(
@@ -2379,7 +2389,10 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                   })
                   .toList(growable: false);
               return AlertDialog(
-                title: Text(context.comprasT('compras.product.dialog.title')),
+                title: SixWebAlertTitle(
+                  onClose: () => Navigator.of(dialogContext).pop(),
+                  child: Text(context.comprasT('compras.product.dialog.title')),
+                ),
                 content: SizedBox(
                   width: 760,
                   height: 520,
@@ -2546,7 +2559,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
     final TextEditingController custo = TextEditingController();
     String unidade = 'UN';
     try {
-      return await showDialog<_ProdutoCompraDemo>(
+      return await showSixWebDialog<_ProdutoCompraDemo>(
         context: parentDialogContext,
         builder: (BuildContext dialogContext) {
           return StatefulBuilder(
@@ -2555,7 +2568,10 @@ extension _ComprasWebEditor on _ComprasWebPageState {
               void Function(VoidCallback fn) setDialogState,
             ) {
               return AlertDialog(
-                title: Text(context.comprasT('compras.product.quickAdd.title')),
+                title: SixWebAlertTitle(
+                  onClose: () => Navigator.of(dialogContext).pop(),
+                  child: Text(context.comprasT('compras.product.quickAdd.title')),
+                ),
                 content: SizedBox(
                   width: 560,
                   child: Form(
@@ -2702,7 +2718,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
     String unidade = 'SV';
     bool movimentaEstoque = false;
     try {
-      final _CompraDemoItem? item = await showDialog<_CompraDemoItem>(
+      final _CompraDemoItem? item = await showSixWebDialog<_CompraDemoItem>(
         context: context,
         builder: (BuildContext dialogContext) {
           return StatefulBuilder(
@@ -2711,7 +2727,10 @@ extension _ComprasWebEditor on _ComprasWebPageState {
               void Function(VoidCallback fn) setDialogState,
             ) {
               return AlertDialog(
-                title: Text(context.comprasT('compras.items.nonStock.title')),
+                title: SixWebAlertTitle(
+                  onClose: () => Navigator.of(dialogContext).pop(),
+                  child: Text(context.comprasT('compras.items.nonStock.title')),
+                ),
                 content: SizedBox(
                   width: 600,
                   child: Form(
@@ -2891,7 +2910,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
     final TextEditingController nome = TextEditingController();
     String tipo = 'PDF';
     try {
-      final _CompraDemoAnexo? anexo = await showDialog<_CompraDemoAnexo>(
+      final _CompraDemoAnexo? anexo = await showSixWebDialog<_CompraDemoAnexo>(
         context: context,
         builder: (BuildContext dialogContext) {
           return StatefulBuilder(
@@ -2900,8 +2919,11 @@ extension _ComprasWebEditor on _ComprasWebPageState {
               void Function(VoidCallback fn) setDialogState,
             ) {
               return AlertDialog(
-                title: Text(
+                title: SixWebAlertTitle(
+                  onClose: () => Navigator.of(dialogContext).pop(),
+                  child: Text(
                   context.comprasT('compras.attachments.dialog.title'),
+                ),
                 ),
                 content: SizedBox(
                   width: 500,
@@ -3025,11 +3047,14 @@ extension _ComprasWebEditor on _ComprasWebPageState {
     }
     final TextEditingController motivo = TextEditingController();
     try {
-      final String? motivoConfirmado = await showDialog<String>(
+      final String? motivoConfirmado = await showSixWebDialog<String>(
         context: context,
         builder: (BuildContext dialogContext) {
           return AlertDialog(
-            title: Text(context.comprasT('compras.cancel.title')),
+            title: SixWebAlertTitle(
+              onClose: () => Navigator.of(dialogContext).pop(),
+              child: Text(context.comprasT('compras.cancel.title')),
+            ),
             content: SizedBox(
               width: 500,
               child: Column(

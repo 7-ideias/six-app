@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/agenda_financeira_lancamento_service.dart';
@@ -105,7 +106,7 @@ class _AgendaCentroCustoFieldState extends State<AgendaCentroCustoField> {
       return _service.criarCentroCusto(nome: nome, codigo: codigo, tipo: tipo);
     }
 
-    final CentroCustoModel? criado = await showDialog<CentroCustoModel>(
+    final CentroCustoModel? criado = await showSixWebDialog<CentroCustoModel>(
       context: context,
       builder:
           (BuildContext dialogContext) =>

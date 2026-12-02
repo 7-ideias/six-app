@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/agenda_financeira_recorrencia.dart';
@@ -192,6 +193,7 @@ class AgendaRecorrenciaWebFields extends StatelessWidget {
                                 ? first
                                 : config.fim!;
                             final date = await showDatePicker(
+                              builder: sixWebModalBackdrop,
                               context: context,
                               initialDate: selected,
                               firstDate: first,

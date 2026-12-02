@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -359,6 +361,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
     final DateTime firstDate =
         inicial ? DateTime(2020) : _dataInicioPersonalizada;
     final DateTime? selecionada = await showDatePicker(
+      builder: sixWebModalBackdrop,
       context: context,
       initialDate: atual,
       firstDate: firstDate,
@@ -697,10 +700,12 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
         if (venda.valorDevolvido > 0)
           '${_t(context, 'Reembolsado', 'Refunded', 'Reembolsado')} · ${licenca.moeda} ${reg.formatDecimal(venda.valorDevolvido)}',
       ];
-      await showDialog<void>(
+      await showSixWebDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: Text(_t(context, 'Licença Sixo', 'Sixo license', 'Licencia Sixo')),
+          title: SixWebAlertTitle(
+            child: Text(_t(context, 'Licença Sixo', 'Sixo license', 'Licencia Sixo')),
+          ),
           content: SingleChildScrollView(child: SelectableText(dados.join('\n\n'))),
           actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: Text(MaterialLocalizations.of(dialog).closeButtonLabel))],
         ),

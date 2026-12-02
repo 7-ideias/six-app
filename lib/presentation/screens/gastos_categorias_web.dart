@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/gastos_categoria_model.dart';
@@ -27,7 +28,8 @@ class _GastosCategoriasWebState extends State<GastosCategoriasWeb> {
   finally{if(mounted&&seq==_seq)setState(()=>_loading=false);}
  }
  Future<void> _periodo()async{
-  final range=await showDateRangePicker(context:context,initialDateRange:DateTimeRange(start:_inicio,end:_fim),firstDate:DateTime(2000),lastDate:DateTime(2100));
+  final range=await showDateRangePicker(
+    builder: sixWebModalBackdrop,context:context,initialDateRange:DateTimeRange(start:_inicio,end:_fim),firstDate:DateTime(2000),lastDate:DateTime(2100));
   if(range==null||!mounted)return;
   if(range.end.isAfter(DateTime(range.start.year+5,range.start.month,range.start.day))){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(context.t('gastos.invalidPeriod'))));return;}
   setState((){_inicio=range.start;_fim=range.end;_dados=null;});await _carregar();

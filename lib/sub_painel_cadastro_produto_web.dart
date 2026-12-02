@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/components/web/catalogo_unidades_web.dart';
 import 'package:sixpos/presentation/components/web/six_web_select_field.dart';
 import 'package:sixpos/presentation/components/unidades_status.dart';
@@ -46,7 +48,7 @@ class SubPainelCadastroProduto extends StatelessWidget {
   void _fecharSubPainel(BuildContext context) {
     final NavigatorState navigator = Navigator.of(context);
     if (navigator.canPop()) {
-      navigator.pop();
+      navigator.maybePop();
     }
   }
 
@@ -55,8 +57,6 @@ class SubPainelCadastroProduto extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final ColorScheme modalColorScheme = theme.colorScheme.copyWith(
-      primary: tokens.info,
-      secondary: tokens.info,
       surface: tokens.surface,
       surfaceContainer: tokens.surfaceMuted,
       surfaceContainerHigh: tokens.surfaceElevated,
@@ -65,7 +65,6 @@ class SubPainelCadastroProduto extends StatelessWidget {
       onSurfaceVariant: tokens.secondaryText,
       outline: tokens.cardBorder,
       outlineVariant: tokens.cardBorder,
-      error: tokens.danger,
     );
     final ThemeData modalTheme = theme.copyWith(
       colorScheme: modalColorScheme,
@@ -137,7 +136,7 @@ Future<bool?> showSubPainelCadastroProduto(
   final WebThemeTokens tokens = WebThemeTokens.of(context);
   final double barrierAlpha =
       Theme.of(context).brightness == Brightness.dark ? 0.70 : 0.42;
-  return showDialog<bool>(
+  return showSixWebDialog<bool>(
     context: context,
     barrierDismissible: true,
     barrierColor: tokens.workspaceBackground.withValues(alpha: barrierAlpha),
@@ -1086,11 +1085,14 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
 
       if (!mounted) return;
 
-      await showDialog<void>(
+      await showSixWebDialog<void>(
         context: context,
         builder: (context) {
           return AlertDialog(
-            title: Text(_t('common.success', 'Sucesso')),
+            title: SixWebAlertTitle(
+              onClose: () => Navigator.of(context).pop(),
+              child: Text(_t('common.success', 'Sucesso')),
+            ),
             content: Text(
               _isModoEdicao
                   ? _t(
@@ -1117,14 +1119,17 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
     } catch (e) {
       if (!mounted) return;
 
-      showDialog<void>(
+      showSixWebDialog<void>(
         context: context,
         builder: (context) {
           return AlertDialog(
-            title: Text(
+            title: SixWebAlertTitle(
+              onClose: () => Navigator.of(context).pop(),
+              child: Text(
               _isModoEdicao
                   ? _t('produto.web.updateErrorTitle', 'Erro ao atualizar')
                   : _t('produto.web.createErrorTitle', 'Erro ao cadastrar'),
+            ),
             ),
             content: Text(e.toString()),
             actions: <Widget>[
@@ -1375,8 +1380,10 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
             runSpacing: 10,
             alignment: WrapAlignment.end,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[favoritoAction, catalogoAction, closeButton],
+            children: <Widget>[favoritoAction, catalogoAction],
           ),
+          const SizedBox(width: 10),
+          closeButton,
         ],
       ),
     );
@@ -2766,11 +2773,11 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
     final valor = atual?.label(idioma) ?? _unidadeMedidaController.text;
     Future<void> selecionar(String escolha) async {
       if (escolha == gerenciar) {
-        await showDialog<void>(
+        await showSixWebDialog<void>(
           context: context,
           builder:
               (dialogContext) => AlertDialog(
-                title: Text(gerenciar),
+                title: SixWebAlertTitle(child: Text(gerenciar)),
                 content: const SizedBox(
                   width: 520,
                   child: SingleChildScrollView(child: CatalogoUnidadesWeb()),

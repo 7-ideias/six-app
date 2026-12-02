@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,7 +11,7 @@ import '../components/six_backend_loading.dart';
 import '../theme/web_theme_tokens.dart';
 
 Future<void> showStoragePlansWeb(BuildContext context, {String? companyId}) =>
-    showDialog<void>(
+    showSixWebDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => Dialog(
@@ -47,7 +48,7 @@ class _StoragePlansWebPageState extends State<StoragePlansWebPage> {
   String name(StoragePlan plan) =>
       plan.name(Localizations.localeOf(context).toLanguageTag());
   Future<void> edit(StoragePlan plan) async {
-    await showDialog<void>(
+    await showSixWebDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _QuotaEditorWeb(plan: plan, controller: controller),

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -434,13 +435,17 @@ class _CentroCustoRenameDialogState extends State<_CentroCustoRenameDialog> {
           ),
         ),
         const SizedBox(height: 18),
-        Text(
+        SixWebAlertTitle(
+          onClose: () => Navigator.of(context).pop(),
+          enabled: !_busy,
+          child: Text(
           title,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
             color: tokens.primaryText,
             fontWeight: FontWeight.w900,
           ),
+        ),
         ),
         const SizedBox(height: 8),
         Text(

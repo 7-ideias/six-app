@@ -164,7 +164,7 @@ Future<void> showCatalogoVirtualWebDialog(
               fit: StackFit.expand,
               children: <Widget>[
                 BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
                   child: ColoredBox(
                     color: const Color(0xFF020817).withValues(alpha: 0.72),
                   ),

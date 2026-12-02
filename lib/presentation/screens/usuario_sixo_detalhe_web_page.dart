@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../l10n/admin_password_reset_texts.dart';
 import '../components/web/six_web_password_reset_dialog.dart';
 import '../../l10n/billing_texts.dart';
@@ -142,16 +144,19 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
     final AdminUsuarioDetalhe? detail = _detail;
     if (detail == null || _resettingPassword || _defaultPasswordResetOpen) return;
 
-    final bool? confirmed = await showDialog<bool>(
+    final bool? confirmed = await showSixWebDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
           icon: const Icon(Icons.lock_reset_rounded),
-          title: Text(
+          title: SixWebAlertTitle(
+            onClose: () => Navigator.of(dialogContext).pop(false),
+            child: Text(
             context.t(
               'usuariosSixo.passwordReset.dialogTitle',
               fallback: 'Enviar instruções de recuperação?',
             ),
+          ),
           ),
           content: Text(
             context.t(

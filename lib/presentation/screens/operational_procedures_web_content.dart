@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/operational_procedure_models.dart';
@@ -169,7 +171,7 @@ class _OperationalProceduresWebContentState
   }
 
   Future<void> _edit(OperationalProcedure? procedure) async {
-    final OperationalProcedure? result = await showDialog<OperationalProcedure>(
+    final OperationalProcedure? result = await showSixWebDialog<OperationalProcedure>(
       context: context,
       barrierDismissible: false,
       builder: (_) =>
@@ -596,7 +598,9 @@ class _ProcedureWebEditorState extends State<_ProcedureWebEditor> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(
+      title: SixWebAlertTitle(
+        onClose: () => Navigator.of(context).pop(),
+        child: Text(
         widget.procedure == null
             ? context.t(
                 'procedimentos.newProcedure',
@@ -606,6 +610,7 @@ class _ProcedureWebEditorState extends State<_ProcedureWebEditor> {
                 'procedimentos.editProcedure',
                 fallback: 'Editar procedimento',
               ),
+      ),
       ),
       content: SizedBox(
         width: 680,

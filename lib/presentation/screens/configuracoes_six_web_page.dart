@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../components/web/catalogo_unidades_web.dart';
 import '../components/web/settings_directory.dart';
 import '../components/web/settings_page_storage.dart';
@@ -293,7 +295,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   Future<void> _abrirDialogoCaixaOuGuiche({CaixaOuGuiche? caixa}) async {
-    final String? nome = await showDialog<String>(
+    final String? nome = await showSixWebDialog<String>(
       context: context,
       builder: (BuildContext dialogContext) {
         final theme = Theme.of(dialogContext);
@@ -311,12 +313,15 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                 borderRadius: BorderRadius.circular(24),
                 side: BorderSide(color: tokens.cardBorder),
               ),
-              title: Text(
+              title: SixWebAlertTitle(
+                onClose: () => Navigator.of(dialogContext).pop(),
+                child: Text(
                 caixa == null ? 'Novo caixa / guichê' : 'Editar caixa / guichê',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w900,
                   color: tokens.primaryText,
                 ),
+              ),
               ),
               content: SizedBox(
                 width: 420,
@@ -889,10 +894,10 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           _parseHora(inicio ? horario.inicio : horario.fim) ??
           TimeOfDay(hour: inicio ? 8 : 18, minute: 0),
       builder: (context, child) {
-        return MediaQuery(
+        return sixWebModalBackdrop(context, MediaQuery(
           data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
           child: child ?? const SizedBox.shrink(),
-        );
+        ));
       },
     );
 

@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -46,7 +48,7 @@ class _ConfiguracaoSecaoWebPageState extends State<ConfiguracaoSecaoWebPage> {
   }
 
   Future<bool> _confirmarSaidaSemSalvar() async {
-    final bool? confirmado = await showDialog<bool>(
+    final bool? confirmado = await showSixWebDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext dialogContext) {
@@ -55,7 +57,8 @@ class _ConfiguracaoSecaoWebPageState extends State<ConfiguracaoSecaoWebPage> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
-          title: Row(
+          title: SixWebAlertTitle(
+            child: Row(
             children: <Widget>[
               Container(
                 width: 42,
@@ -72,6 +75,7 @@ class _ConfiguracaoSecaoWebPageState extends State<ConfiguracaoSecaoWebPage> {
               const SizedBox(width: 12),
               const Expanded(child: Text('Sair sem salvar?')),
             ],
+          ),
           ),
           content: Text(
             'Existem alterações de regionalização que ainda não foram salvas. Se você sair agora, essas alterações não serão aplicadas.',

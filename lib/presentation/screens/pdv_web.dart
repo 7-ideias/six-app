@@ -57,9 +57,10 @@ extension _PdvWeb on _PaginaPrincipalWebState {
   Future<void> _abrirVendasAReceberWeb() async {
     if (!_podeReceberPdv) return;
     final VendaNaoLiquidadaModel? vendaSelecionada =
-        await showDialog<VendaNaoLiquidadaModel>(
+        await showSixWebAnimatedDialog<VendaNaoLiquidadaModel>(
           context: context,
-          barrierDismissible: true,
+          padding: EdgeInsets.zero,
+          barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
           builder: (BuildContext dialogContext) {
             final Size size = MediaQuery.of(dialogContext).size;
             return Dialog(
@@ -150,15 +151,18 @@ extension _PdvWeb on _PaginaPrincipalWebState {
             vendaAtualizada.idRecebimento;
     if (substituindoOutraVenda) {
       final bool substituir =
-          await showDialog<bool>(
+          await showSixWebDialog<bool>(
             context: context,
             builder: (BuildContext dialogContext) {
               return AlertDialog(
-                title: Text(
+                title: SixWebAlertTitle(
+                  onClose: () => Navigator.of(dialogContext).pop(false),
+                  child: Text(
                   context.t(
                     'pdv.openSale.replaceTitle',
                     fallback: 'Substituir a venda atual?',
                   ),
+                ),
                 ),
                 content: Text(
                   context.t(
@@ -256,11 +260,11 @@ extension _PdvWeb on _PaginaPrincipalWebState {
   }
 
   void _mostrarMensagemVendaNaoLiquidada(String titulo, String mensagem) {
-    showDialog<void>(
+    showSixWebDialog<void>(
       context: context,
       builder:
           (BuildContext dialogContext) => AlertDialog(
-            title: Text(titulo),
+            title: SixWebAlertTitle(child: Text(titulo)),
             content: Text(mensagem),
             actions: <Widget>[
               FilledButton(
@@ -474,16 +478,19 @@ extension _PdvWeb on _PaginaPrincipalWebState {
   ) async {
     final double novoTotal = _calcularTotal();
     final double diferenca = novoTotal - venda.valorOriginal;
-    return await showDialog<bool>(
+    return await showSixWebDialog<bool>(
           context: context,
           builder: (BuildContext dialogContext) {
             return AlertDialog(
               icon: const Icon(Icons.edit_note_rounded),
-              title: Text(
+              title: SixWebAlertTitle(
+                onClose: () => Navigator.of(dialogContext).pop(false),
+                child: Text(
                 context.t(
                   'pdv.openSale.confirmChangesTitle',
                   fallback: 'Confirmar itens revisados?',
                 ),
+              ),
               ),
               content: SizedBox(
                 width: 430,

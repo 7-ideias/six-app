@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
@@ -74,7 +75,7 @@ class _AiAssistantHostState extends State<AiAssistantHost> {
 
   Future<void> _openMobileAssistant() async {
     bool openSupportRequested = false;
-    await showModalBottomSheet<void>(
+    await showSixWebModalSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
