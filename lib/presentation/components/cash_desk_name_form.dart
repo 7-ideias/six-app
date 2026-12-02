@@ -5,8 +5,9 @@ import '../../domain/services/caixa/caixa_service.dart';
 import '../../l10n/six_i18n.dart';
 
 class CashDeskNameForm extends StatefulWidget {
-  const CashDeskNameForm({super.key, required this.service, required this.existing});
+  const CashDeskNameForm({super.key, required this.service, required this.existing, this.current});
 
+  final CaixaOuGuiche? current;
   final CaixaService service;
   final List<CaixaOuGuiche> existing;
 
@@ -15,14 +16,15 @@ class CashDeskNameForm extends StatefulWidget {
 }
 
 class _CashDeskNameFormState extends State<CashDeskNameForm> {
-  String _name = '';
+  late String _name = widget.current?.nome ?? '';
+  bool get _canSave => !_saving && _name.trim().isNotEmpty && _name.trim() != widget.current?.nome.trim();
   String? _error;
   bool _saving = false;
 
   Future<void> _save() async {
     final name = _name.trim();
-    if (_saving || name.isEmpty) return;
-    if (widget.existing.any((desk) => desk.nome.trim().toLowerCase() == name.toLowerCase())) {
+    if (!_canSave) return;
+    if (widget.existing.any((desk) => desk.id != widget.current?.id && desk.nome.trim().toLowerCase() == name.toLowerCase())) {
       setState(() => _error = 'cashDesk.create.duplicate');
       return;
     }
@@ -31,13 +33,16 @@ class _CashDeskNameFormState extends State<CashDeskNameForm> {
       _error = null;
     });
     try {
-      final desk = await widget.service.criarCaixaOuGuiche(name);
+      final current = widget.current;
+      final desk = current == null
+          ? await widget.service.criarCaixaOuGuiche(name)
+          : await widget.service.editarCaixaOuGuiche(id: current.id, nome: name);
       if (mounted) Navigator.of(context).pop(desk);
     } catch (_) {
       if (mounted) {
         setState(() {
           _saving = false;
-          _error = 'cashDesk.create.failed';
+          _error = widget.current == null ? 'cashDesk.create.failed' : 'cashDesk.rename.failed';
         });
       }
     }
@@ -51,7 +56,8 @@ class _CashDeskNameFormState extends State<CashDeskNameForm> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          TextFormField(
+            initialValue: widget.current?.nome,
             autofocus: true,
             enabled: !_saving,
             textInputAction: TextInputAction.done,
@@ -63,7 +69,7 @@ class _CashDeskNameFormState extends State<CashDeskNameForm> {
               _name = value;
               _error = null;
             }),
-            onSubmitted: (_) => _save(),
+            onFieldSubmitted: (_) => _save(),
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -75,7 +81,7 @@ class _CashDeskNameFormState extends State<CashDeskNameForm> {
                 child: Text(context.t('common.cancel')),
               ),
               FilledButton(
-                onPressed: _saving || _name.trim().isEmpty ? null : _save,
+                onPressed: _canSave ? _save : null,
                 child: _saving
                     ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : Text(context.t('common.save')),

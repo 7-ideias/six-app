@@ -15,6 +15,8 @@ class SixWebSelectField extends StatefulWidget {
     this.itemLabel,
     this.addLabel,
     this.onAdd,
+    this.editLabel,
+    this.onEdit,
     this.width,
     this.tooltip,
     this.enabled = true,
@@ -30,6 +32,8 @@ class SixWebSelectField extends StatefulWidget {
   final String Function(String value)? itemLabel;
   final String? addLabel;
   final VoidCallback? onAdd;
+  final String? editLabel;
+  final VoidCallback? onEdit;
   final double? width;
   final String? tooltip;
   final bool enabled;
@@ -39,12 +43,14 @@ class SixWebSelectField extends StatefulWidget {
 }
 
 class _SixWebSelectFieldState extends State<SixWebSelectField> {
+  static final Object _editAction = Object();
   static final Object _addAction = Object();
 
   bool _hovered = false;
   bool _open = false;
 
   Future<void> _openMenu() async {
+    final canEdit = widget.onEdit != null && widget.editLabel != null && widget.items.contains(widget.value);
     final canAdd = widget.onAdd != null && widget.addLabel != null;
     if (!widget.enabled || (widget.items.isEmpty && !canAdd)) return;
 
@@ -132,8 +138,17 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
               ),
             );
           }),
+          if ((canAdd || canEdit) && widget.items.isNotEmpty) const PopupMenuDivider(),
+          if (canEdit)
+            PopupMenuItem<Object>(
+              value: _editAction,
+              child: Row(children: [
+                Icon(Icons.edit_outlined, size: 18, color: tokens.info),
+                const SizedBox(width: 10),
+                Expanded(child: Text(widget.editLabel!)),
+              ]),
+            ),
           if (canAdd) ...[
-            if (widget.items.isNotEmpty) const PopupMenuDivider(),
             PopupMenuItem<Object>(
               value: _addAction,
               child: Row(children: [
@@ -148,7 +163,9 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
 
     if (!mounted) return;
     setState(() => _open = false);
-    if (identical(selected, _addAction)) {
+    if (identical(selected, _editAction)) {
+      widget.onEdit?.call();
+    } else if (identical(selected, _addAction)) {
       widget.onAdd?.call();
     } else if (selected is String && selected != widget.value) {
       widget.onSelected(selected);

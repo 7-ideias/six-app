@@ -2880,6 +2880,8 @@ class _OperacoesCaixaMobileScreenState
 
   Future<void> _selecionarCaixa() async {
     final add = Object();
+    final rename = Object();
+    final current = _caixaSelecionado;
     final selected = await showSixMobileSelectionSheet<Object>(
       context: context,
       title: _txt('caixa.operacoes.mobile.cashDesk', 'Caixa / guichê'),
@@ -2891,6 +2893,8 @@ class _OperacoesCaixaMobileScreenState
       options: [
         if (_usuarioEhAdministrador)
           SixMobileSelectionOption(value: add, title: context.t('cashDesk.create.add'), icon: Icons.add_rounded),
+        if (_usuarioEhAdministrador && current != null)
+          SixMobileSelectionOption(value: rename, title: context.t('cashDesk.rename.title'), icon: Icons.edit_outlined),
         for (final desk in _caixasDisponiveis)
           SixMobileSelectionOption(value: desk, title: desk.nome, icon: Icons.store_mall_directory_outlined),
       ],
@@ -2900,6 +2904,7 @@ class _OperacoesCaixaMobileScreenState
       setState(() => _caixaSelecionado = selected);
       return;
     }
+    final atual = identical(selected, rename) ? current : null;
     final novo = await showModalBottomSheet<CaixaOuGuiche>(
       context: context,
       isScrollControlled: true,
@@ -2911,16 +2916,19 @@ class _OperacoesCaixaMobileScreenState
         child: SafeArea(top: false, child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(sheetContext.t('cashDesk.create.add'), style: Theme.of(sheetContext).textTheme.titleLarge),
+            Text(sheetContext.t(atual == null ? 'cashDesk.create.add' : 'cashDesk.rename.title'), style: Theme.of(sheetContext).textTheme.titleLarge),
             const SizedBox(height: 16),
-            CashDeskNameForm(service: _caixaService, existing: _caixasDisponiveis),
+            CashDeskNameForm(service: _caixaService, existing: _caixasDisponiveis, current: atual),
           ]),
         )),
       ),
     );
     if (!mounted || novo == null) return;
     setState(() {
-      _caixasDisponiveis = [..._caixasDisponiveis.where((desk) => desk.id != novo.id), novo];
+      _caixasDisponiveis = [
+        for (final desk in _caixasDisponiveis) desk.id == novo.id ? novo : desk,
+        if (!_caixasDisponiveis.any((desk) => desk.id == novo.id)) novo,
+      ];
       _caixaSelecionado = novo;
     });
   }

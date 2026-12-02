@@ -900,7 +900,10 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     (_usuarioEhAdministrador || _caixasDisponiveis.isNotEmpty),
                 onSelected: (id) => setState(() => _caixaSelecionado = _primeiroCaixaPorId(id)),
                 addLabel: context.t('cashDesk.create.add'),
-                onAdd: _usuarioEhAdministrador ? _adicionarCaixa : null,
+                onAdd: _usuarioEhAdministrador ? () => _editarNomeCaixa() : null,
+                editLabel: context.t('cashDesk.rename.title'),
+                onEdit: _usuarioEhAdministrador && _caixaSelecionado != null
+                    ? () => _editarNomeCaixa(_caixaSelecionado) : null,
               ),
               _buildFieldBox(
                 theme,
@@ -1887,21 +1890,25 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     );
   }
 
-  Future<void> _adicionarCaixa() async {
+  Future<void> _editarNomeCaixa([CaixaOuGuiche? atual]) async {
     final novo = await showSixWebDialog<CaixaOuGuiche>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        title: Text(dialogContext.t('cashDesk.create.add')),
+        title: Text(dialogContext.t(atual == null ? 'cashDesk.create.add' : 'cashDesk.rename.title')),
         content: SizedBox(width: 360, child: CashDeskNameForm(
           service: _caixaService,
           existing: _caixasDisponiveis,
+          current: atual,
         )),
       ),
     );
     if (!mounted || novo == null) return;
     setState(() {
-      _caixasDisponiveis = [..._caixasDisponiveis.where((desk) => desk.id != novo.id), novo];
+      _caixasDisponiveis = [
+        for (final desk in _caixasDisponiveis) desk.id == novo.id ? novo : desk,
+        if (!_caixasDisponiveis.any((desk) => desk.id == novo.id)) novo,
+      ];
       _caixaSelecionado = novo;
     });
   }
