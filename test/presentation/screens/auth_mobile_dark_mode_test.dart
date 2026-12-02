@@ -43,7 +43,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byType(CreateAccountMobile), findsOneWidget);
-    expect(find.text('Crie seu espaço'), findsOneWidget);
+    expect(find.text('Crie sua conta'), findsOneWidget);
   });
 
   testWidgets('login mobile renders fields and validation in dark mode', (
@@ -167,7 +167,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byType(CreateAccountMobile), findsOneWidget);
-    expect(find.text('Crie seu espaço'), findsOneWidget);
+    expect(find.text('Crie sua conta'), findsOneWidget);
   });
 
   testWidgets('create account mobile renders form controls in dark mode', (
@@ -176,10 +176,13 @@ void main() {
     await _pumpMobileScreen(tester, const CreateAccountMobile());
 
     expect(_scaffoldBackground(tester), SixMobilePalette.brandNavyDeep);
-    expect(find.text('Crie seu espaço'), findsOneWidget);
+    expect(find.text('Crie sua conta'), findsOneWidget);
+    expect(find.text('Continuar com Google'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('Criar conta com e-mail'));
+    await tester.pump();
     expect(find.byType(TextField), findsNWidgets(3));
     expect(find.byType(Checkbox), findsOneWidget);
-    expect(find.widgetWithText(ElevatedButton, 'Criar conta'), findsOneWidget);
 
     final TextField firstField = tester.widget<TextField>(
       find.byType(TextField).first,
