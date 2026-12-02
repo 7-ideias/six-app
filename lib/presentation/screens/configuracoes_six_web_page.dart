@@ -4,6 +4,8 @@ import '../components/web/catalogo_unidades_web.dart';
 import '../components/web/settings_directory.dart';
 import '../components/web/settings_page_storage.dart';
 import '../components/web/appearance_theme_selector.dart';
+import '../components/web/appearance_palette_preview.dart';
+import '../components/web/appearance_palette_editor.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import '../../l10n/storage_texts.dart';
 import 'storage_usage_web_page.dart';
@@ -232,10 +234,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
       if (!mounted) return;
       setState(() {
         _densidadeSelecionada = SixThemeResolver().densidade.label;
-        _corPrimaria = config.paleta.primaria;
-        _corSecundaria = config.paleta.secundaria;
-        _corDestaque = config.paleta.destaque;
-        _corAlerta = config.paleta.alerta;
+        _palette = config.paleta;
 
         // O login já aplicou o tema da empresa. O usuário pode ter usado
         // o atalho do avatar desde então ou durante a busca da paleta.
@@ -1026,10 +1025,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
 
   // Aparência
   String _densidadeSelecionada = 'Confortável';
-  Color _corPrimaria = const Color(0xFF1F3C88);
-  Color _corSecundaria = const Color(0xFF5E81F4);
-  Color _corDestaque = const Color(0xFF0FA958);
-  Color _corAlerta = const Color(0xFFF59E0B);
+  PaletaSistema _palette = SixThemeResolver().paleta;
 
   // Comunicação
   bool _notificarPorEmail = true;
@@ -1231,20 +1227,10 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
 
   void _aplicarAparenciaPreview() {
     final resolver = SixThemeResolver();
-    final paletaAtual = resolver.paleta;
     resolver.atualizarConfiguracao(
       ConfiguracaoAparenciaSistema(
         tema: resolver.tema,
-        paleta: PaletaSistema(
-          primaria: _corPrimaria,
-          secundaria: _corSecundaria,
-          destaque: _corDestaque,
-          alerta: _corAlerta,
-          fundo: paletaAtual.fundo,
-          superficie: paletaAtual.superficie,
-          textoPrimario: paletaAtual.textoPrimario,
-          textoSecundario: paletaAtual.textoSecundario,
-        ),
+        paleta: _palette,
       ),
     );
     resolver.atualizarDensidade(
@@ -1307,16 +1293,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
             : temaAtual;
         final configuracao = ConfiguracaoAparenciaSistema(
           tema: temaSalvo,
-          paleta: PaletaSistema(
-            primaria: _corPrimaria,
-            secundaria: _corSecundaria,
-            destaque: _corDestaque,
-            alerta: _corAlerta,
-            fundo: SixThemeResolver().paleta.fundo,
-            superficie: SixThemeResolver().paleta.superficie,
-            textoPrimario: SixThemeResolver().paleta.textoPrimario,
-            textoSecundario: SixThemeResolver().paleta.textoSecundario,
-          ),
+          paleta: _palette,
         );
 
         await _aparenciaService.salvarAparencia(configuracao);
@@ -1405,607 +1382,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
       case SecaoConfiguracaoSix.preferenciasUsuario:
         return 'Ajustes pessoais do operador para melhorar produtividade e experiência no dia a dia.';
     }
-  }
-
-  Color _paletteForeground(Color color) {
-    return ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-        ? Colors.white
-        : const Color(0xFF0F172A);
-  }
-
-  Widget _buildPaletteExperiencePreview() {
-    final theme = Theme.of(context);
-    final tokens = WebThemeTokens.of(context);
-    final String brandName =
-        _nomeFantasiaController.text.trim().isEmpty
-            ? 'Sua marca aqui'
-            : _nomeFantasiaController.text.trim();
-    final Color primaryFg = _paletteForeground(_corPrimaria);
-    final Color secondaryFg = _paletteForeground(_corSecundaria);
-    final Color successFg = _paletteForeground(_corDestaque);
-    final Color warningFg = _paletteForeground(_corAlerta);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final bool compact = constraints.maxWidth < 920;
-
-        return Container(
-          width: double.infinity,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: tokens.surfaceMuted,
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: tokens.cardBorder),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: _corPrimaria,
-                  border: Border(bottom: BorderSide(color: tokens.cardBorder)),
-                ),
-                child: Wrap(
-                  spacing: 14,
-                  runSpacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: _corSecundaria,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: primaryFg.withValues(alpha: 0.24),
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.storefront_rounded,
-                        color: secondaryFg,
-                        size: 22,
-                      ),
-                    ),
-                    SizedBox(
-                      width: compact ? double.infinity : 300,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            brandName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: primaryFg,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'Balcão de venda • Hoje',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: primaryFg.withValues(alpha: 0.78),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _buildPaletteNavChip(
-                      label: 'Painel',
-                      color: _corSecundaria,
-                      foreground: secondaryFg,
-                      selected: true,
-                    ),
-                    _buildPaletteNavChip(
-                      label: 'Vendas',
-                      color: primaryFg,
-                      foreground: _corPrimaria,
-                    ),
-                    _buildPaletteNavChip(
-                      label: 'Estoque',
-                      color: primaryFg,
-                      foreground: _corPrimaria,
-                    ),
-                    _buildPaletteHeaderStatus(
-                      label: 'Caixa aberto',
-                      color: _corDestaque,
-                      foreground: successFg,
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child:
-                    compact
-                        ? Column(
-                          children: [
-                            _buildPaletteDashboardPreview(),
-                            const SizedBox(height: 16),
-                            _buildPaletteOrderPreview(),
-                          ],
-                        )
-                        : Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: _buildPaletteDashboardPreview()),
-                            const SizedBox(width: 16),
-                            Expanded(child: _buildPaletteOrderPreview()),
-                          ],
-                        ),
-              ),
-              Container(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-                child: Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  alignment: WrapAlignment.spaceBetween,
-                  children: [
-                    _buildPaletteAlert(
-                      icon: Icons.warning_amber_rounded,
-                      title: '2 itens abaixo do mínimo',
-                      subtitle:
-                          'Estoque mínimo atingido em produtos de alto giro.',
-                      color: _corAlerta,
-                      foreground: warningFg,
-                    ),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () {},
-                          icon: Icon(Icons.tune_rounded, color: _corSecundaria),
-                          label: const Text('Filtrar'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: tokens.primaryText,
-                            side: BorderSide(
-                              color: _corSecundaria.withValues(alpha: 0.38),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 15,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                        ),
-                        FilledButton.icon(
-                          onPressed: () {},
-                          icon: Icon(Icons.add_rounded, color: successFg),
-                          label: const Text('Vendas'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _corDestaque,
-                            foregroundColor: successFg,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 15,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildPaletteDashboardPreview() {
-    final theme = Theme.of(context);
-    final tokens = WebThemeTokens.of(context);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: tokens.cardBackground,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Resumo do dia',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: tokens.primaryText,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              _buildPaletteTag('Meta 84%', _corDestaque),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              _buildPaletteMetric(
-                icon: Icons.point_of_sale_rounded,
-                label: 'Vendas',
-                value: '28',
-                color: _corPrimaria,
-              ),
-              _buildPaletteMetric(
-                icon: Icons.build_circle_outlined,
-                label: 'Assistências',
-                value: '11',
-                color: _corSecundaria,
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _buildPaletteProgressLine('Produtos', 0.78, _corPrimaria),
-          const SizedBox(height: 10),
-          _buildPaletteProgressLine('Serviços', 0.56, _corSecundaria),
-          const SizedBox(height: 10),
-          _buildPaletteProgressLine('Recebidos', 0.88, _corDestaque),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPaletteOrderPreview() {
-    final theme = Theme.of(context);
-    final tokens = WebThemeTokens.of(context);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: tokens.cardBackground,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Pedido em andamento',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: tokens.primaryText,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              _buildPaletteTag('Prioridade', _corAlerta),
-            ],
-          ),
-          const SizedBox(height: 14),
-          _buildPaletteTimelineItem(
-            icon: Icons.check_rounded,
-            title: 'Cliente identificado',
-            subtitle: 'Maria Oliveira',
-            color: _corDestaque,
-          ),
-          _buildPaletteTimelineItem(
-            icon: Icons.shopping_bag_outlined,
-            title: 'Itens no carrinho',
-            subtitle: '3 produtos • 1 serviço',
-            color: _corPrimaria,
-          ),
-          _buildPaletteTimelineItem(
-            icon: Icons.credit_card_rounded,
-            title: 'Pagamento',
-            subtitle: 'Aguardando confirmação',
-            color: _corAlerta,
-            isLast: true,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPaletteNavChip({
-    required String label,
-    required Color color,
-    required Color foreground,
-    bool selected = false,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-      decoration: BoxDecoration(
-        color:
-            selected
-                ? color
-                : Color.alphaBlend(
-                  foreground.withValues(alpha: 0.12),
-                  Colors.transparent,
-                ),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: foreground.withValues(alpha: 0.22)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: selected ? foreground : color,
-          fontWeight: FontWeight.w800,
-          fontSize: 13,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPaletteHeaderStatus({
-    required String label,
-    required Color color,
-    required Color foreground,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: foreground,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              color: foreground,
-              fontWeight: FontWeight.w900,
-              fontSize: 13,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPaletteMetric({
-    required IconData icon,
-    required String label,
-    required String value,
-    required Color color,
-  }) {
-    final theme = Theme.of(context);
-    final tokens = WebThemeTokens.of(context);
-
-    return Container(
-      width: 150,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          color.withValues(alpha: 0.10),
-          tokens.surfaceMuted,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: color.withValues(alpha: 0.22)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: tokens.primaryText,
-                    fontWeight: FontWeight.w900,
-                    height: 1,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: tokens.secondaryText,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPaletteProgressLine(String label, double value, Color color) {
-    final theme = Theme.of(context);
-    final tokens = WebThemeTokens.of(context);
-
-    return Row(
-      children: [
-        SizedBox(
-          width: 82,
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: tokens.secondaryText,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: value,
-              minHeight: 9,
-              backgroundColor: tokens.surfaceMuted,
-              valueColor: AlwaysStoppedAnimation<Color>(color),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPaletteTag(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          color.withValues(alpha: 0.14),
-          Theme.of(context).colorScheme.surface,
-        ),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.26)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w900,
-          fontSize: 12,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPaletteTimelineItem({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-    bool isLast = false,
-  }) {
-    final theme = Theme.of(context);
-    final tokens = WebThemeTokens.of(context);
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Column(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: Color.alphaBlend(
-                    color.withValues(alpha: 0.14),
-                    tokens.surfaceMuted,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: color, size: 18),
-              ),
-              if (!isLast)
-                Container(
-                  width: 2,
-                  height: 22,
-                  margin: const EdgeInsets.only(top: 6),
-                  color: tokens.cardBorder,
-                ),
-            ],
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: tokens.primaryText,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: tokens.secondaryText,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPaletteAlert({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-    required Color foreground,
-  }) {
-    final theme = Theme.of(context);
-
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 460),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: foreground, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: foreground,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: foreground.withValues(alpha: 0.82),
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildSectionHeader({
@@ -2283,83 +1659,6 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildColorSelector({
-    required String label,
-    required Color color,
-    required ValueChanged<Color> onColorSelected,
-  }) {
-    final tokens = WebThemeTokens.of(context);
-    final opcoes = [
-      const Color(0xFF1F3C88),
-      const Color(0xFF5E81F4),
-      const Color(0xFF0FA958),
-      const Color(0xFFF59E0B),
-      const Color(0xFF7C3AED),
-      const Color(0xFFEF4444),
-      const Color(0xFF0EA5E9),
-      const Color(0xFF111827),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        color: tokens.surfaceMuted,
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              color: tokens.primaryText,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children:
-                opcoes.map((opcao) {
-                  final selecionado = opcao.toARGB32() == color.toARGB32();
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: () {
-                      onColorSelected(opcao);
-                      _marcarAlteracao();
-                    },
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: opcao,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color:
-                              selecionado
-                                  ? tokens.selectedBorder
-                                  : tokens.cardBorder,
-                          width: 3,
-                        ),
-                      ),
-                      child:
-                          selecionado
-                              ? const Icon(
-                                Icons.check_rounded,
-                                color: Colors.white,
-                              )
-                              : null,
-                    ),
-                  );
-                }).toList(),
-          ),
-        ],
       ),
     );
   }
@@ -3615,15 +2914,22 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     };
     final densidade = DensidadeVisualSistema.fromLabel(_densidadeSelecionada);
 
-    void atualizarCor(VoidCallback editar) {
-      setState(editar);
-      _aplicarAparenciaPreview();
-    }
-
+    final colorEditor = AppearancePaletteEditor(
+      palette: _palette,
+      onChanged: (palette) {
+        setState(() => _palette = palette);
+        _aplicarAparenciaPreview();
+        _marcarAlteracao();
+      },
+    );
+    final preview = AppearancePalettePreview(
+      palette: _palette,
+      companyName: _nomeFantasiaController.text,
+    );
     return Align(
       alignment: Alignment.topLeft,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1080),
+        constraints: const BoxConstraints(maxWidth: 1440),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -3647,9 +2953,10 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                     value: densidades[densidade]!,
                     items: densidades.values.toList(),
                     onSelected: (label) {
-                      final escolha = densidades.entries.firstWhere(
-                        (entry) => entry.value == label,
-                      ).key;
+                      final escolha =
+                          densidades.entries
+                              .firstWhere((entry) => entry.value == label)
+                              .key;
                       setState(() => _densidadeSelecionada = escolha.label);
                       SixThemeResolver().atualizarDensidade(escolha);
                       _marcarAlteracao();
@@ -3659,66 +2966,33 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               ],
             ),
             Divider(height: 40, color: tokens.divider),
-            Text(
-              context.t('appearanceSettings.palette'),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 12),
-            LayoutBuilder(builder: (context, constraints) {
-              const gap = 12.0;
-              final columns = constraints.maxWidth >= 960
-                  ? 4
-                  : constraints.maxWidth >= 520 ? 2 : 1;
-              final width = (constraints.maxWidth - (columns - 1) * gap) / columns;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  SizedBox(
-                    width: width,
-                    child: _buildColorSelector(
-                      label: context.t('appearanceSettings.primary'),
-                      color: _corPrimaria,
-                      onColorSelected: (valor) => atualizarCor(() => _corPrimaria = valor),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 820) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      colorEditor,
+                      const SizedBox(height: 16),
+                      preview,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width:
+                          (constraints.maxWidth * 0.25)
+                              .clamp(200.0, 300.0)
+                              .toDouble(),
+                      child: colorEditor,
                     ),
-                  ),
-                  SizedBox(
-                    width: width,
-                    child: _buildColorSelector(
-                      label: context.t('appearanceSettings.secondary'),
-                      color: _corSecundaria,
-                      onColorSelected: (valor) => atualizarCor(() => _corSecundaria = valor),
-                    ),
-                  ),
-                  SizedBox(
-                    width: width,
-                    child: _buildColorSelector(
-                      label: context.t('appearanceSettings.accent'),
-                      color: _corDestaque,
-                      onColorSelected: (valor) => atualizarCor(() => _corDestaque = valor),
-                    ),
-                  ),
-                  SizedBox(
-                    width: width,
-                    child: _buildColorSelector(
-                      label: context.t('appearanceSettings.alert'),
-                      color: _corAlerta,
-                      onColorSelected: (valor) => atualizarCor(() => _corAlerta = valor),
-                    ),
-                  ),
-                ],
-              );
-            }),
-            const SizedBox(height: 12),
-            ExpansionTile(
-              key: const PageStorageKey('settings-palette-preview'),
-            childrenPadding: const EdgeInsets.symmetric(vertical: 12),
-              tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-              leading: const Icon(Icons.preview_outlined, size: 20),
-              title: Text(context.t('appearanceSettings.preview')),
-              children: [SettingsPageStorage(child: _buildPaletteExperiencePreview())],
+                    const SizedBox(width: 16),
+                    Expanded(child: preview),
+                  ],
+                );
+              },
             ),
           ],
         ),

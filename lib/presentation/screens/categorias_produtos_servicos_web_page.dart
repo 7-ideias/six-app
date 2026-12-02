@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -325,13 +326,13 @@ class _CategoriasProdutosServicosWebPageState
           onPressed: _loading ? null : _recarregar,
           icon: const Icon(Icons.refresh_rounded),
           label: const Text('Atualizar'),
-          style: _outlinedCtaStyle(),
+          style: SixWebActionStyles.secondary(context),
         ),
         FilledButton.icon(
           onPressed: _loading ? null : () => _abrirFormulario(),
           icon: const Icon(Icons.add_rounded),
           label: const Text('Nova categoria'),
-          style: _filledCtaStyle(),
+          style: SixWebActionStyles.primary(context),
         ),
       ],
     );
@@ -567,7 +568,7 @@ class _CategoriasProdutosServicosWebPageState
                 onPressed: _limparFiltros,
                 icon: const Icon(Icons.filter_alt_off_outlined),
                 label: const Text('Limpar filtros'),
-                style: _outlinedCtaStyle(),
+                style: SixWebActionStyles.secondary(context),
               ),
             ],
           ),
@@ -705,14 +706,14 @@ class _CategoriasProdutosServicosWebPageState
                 : Icons.visibility_outlined,
           ),
           label: Text(categoria.ativo ? 'Desativar' : 'Ativar'),
-          style: _outlinedCtaStyle(),
+          style: SixWebActionStyles.secondary(context),
         ),
         OutlinedButton.icon(
           onPressed:
               _loading ? null : () => _abrirFormulario(categoria: categoria),
           icon: const Icon(Icons.edit_outlined),
           label: const Text('Editar'),
-          style: _outlinedCtaStyle(),
+          style: SixWebActionStyles.secondary(context),
         ),
         IconButton.outlined(
           onPressed: _loading ? null : () => _confirmarExclusao(categoria),
@@ -866,41 +867,7 @@ class _CategoriasProdutosServicosWebPageState
     );
   }
 
-  ButtonStyle _outlinedCtaStyle() {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return OutlinedButton.styleFrom(
-      foregroundColor: tokens.info,
-      disabledForegroundColor: tokens.disabledForeground,
-      side: BorderSide(color: tokens.cardBorder),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w800),
-    ).copyWith(
-      backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return tokens.disabledBackground.withValues(alpha: 0.22);
-        }
-        if (states.contains(WidgetState.hovered) ||
-            states.contains(WidgetState.pressed)) {
-          return tokens.info.withValues(alpha: 0.08);
-        }
-        return Colors.transparent;
-      }),
-    );
-  }
 
-  ButtonStyle _filledCtaStyle() {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return FilledButton.styleFrom(
-      foregroundColor: tokens.onInfo,
-      backgroundColor: tokens.info,
-      disabledForegroundColor: tokens.disabledForeground,
-      disabledBackgroundColor: tokens.disabledBackground,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w800),
-    );
-  }
 
   ButtonStyle _iconDangerStyle() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);

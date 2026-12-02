@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/components/web/six_web_sale_processing.dart';
@@ -1555,25 +1556,8 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
     final bool podeAdicionar = _formasPagamento.any(
       (_FormaPagamentoWeb forma) => !forma.selecionado,
     );
-    final ButtonStyle addMethodStyle = OutlinedButton.styleFrom(
-      foregroundColor:
-          theme.brightness == Brightness.dark
-              ? theme.colorScheme.primary
-              : tokens.primaryText,
-      backgroundColor:
-          theme.brightness == Brightness.dark
-              ? theme.colorScheme.primary.withValues(alpha: 0.10)
-              : Colors.transparent,
-      disabledForegroundColor: tokens.disabledForeground,
-      disabledBackgroundColor: tokens.disabledBackground,
-      minimumSize: const Size.fromHeight(48),
-      side: BorderSide(
-        color:
-            theme.brightness == Brightness.dark
-                ? theme.colorScheme.primary.withValues(alpha: 0.34)
-                : tokens.cardBorder,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    final addMethodStyle = SixWebActionStyles.secondary(context).copyWith(
+      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
     );
 
     return SingleChildScrollView(
@@ -1776,8 +1760,6 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
                               'Confirmar recebimento'))),
             ),
             style: FilledButton.styleFrom(
-              backgroundColor: _exibirResumo ? tokens.success : null,
-              foregroundColor: _exibirResumo ? tokens.onSuccess : null,
               minimumSize: const Size(0, 48),
               padding: const EdgeInsets.symmetric(horizontal: 20),
               shape: RoundedRectangleBorder(

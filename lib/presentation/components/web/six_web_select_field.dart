@@ -10,6 +10,8 @@ class SixWebSelectField extends StatefulWidget {
     required this.items,
     required this.onSelected,
     this.icon,
+    this.leadingBuilder,
+    this.displayValue,
     this.width,
     this.tooltip,
     this.enabled = true,
@@ -20,6 +22,8 @@ class SixWebSelectField extends StatefulWidget {
   final List<String> items;
   final ValueChanged<String> onSelected;
   final IconData? icon;
+  final Widget Function(String value, bool selected)? leadingBuilder;
+  final String? displayValue;
   final double? width;
   final String? tooltip;
   final bool enabled;
@@ -94,13 +98,14 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                 ),
                 child: Row(
                   children: [
-                    Icon(
-                      selected
-                          ? Icons.check_circle_rounded
-                          : Icons.circle_outlined,
-                      size: 18,
-                      color: selected ? tokens.info : tokens.mutedText,
-                    ),
+                    widget.leadingBuilder?.call(item, selected) ??
+                        Icon(
+                          selected
+                              ? Icons.check_circle_rounded
+                              : Icons.circle_outlined,
+                          size: 18,
+                          color: selected ? tokens.info : tokens.mutedText,
+                        ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -188,12 +193,15 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                   ),
                   child: Row(
                     children: <Widget>[
-                      if (widget.icon != null) ...<Widget>[
-                        Icon(
-                          widget.icon,
-                          size: 18,
-                          color: active ? tokens.info : tokens.secondaryText,
-                        ),
+                      if (widget.leadingBuilder != null ||
+                          widget.icon != null) ...<Widget>[
+                        widget.leadingBuilder?.call(widget.value, false) ??
+                            Icon(
+                              widget.icon,
+                              size: 18,
+                              color:
+                                  active ? tokens.info : tokens.secondaryText,
+                            ),
                         const SizedBox(width: 10),
                       ],
                       Expanded(
@@ -212,7 +220,7 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              widget.value,
+                              widget.displayValue ?? widget.value,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyLarge?.copyWith(

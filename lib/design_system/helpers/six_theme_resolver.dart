@@ -114,88 +114,55 @@ class SixThemeResolver extends ChangeNotifier {
     }
   }
 
-  /// Gera um ColorScheme baseado na paleta atual
-  ColorScheme getLightScheme() {
+  ColorScheme getLightScheme() => schemeFor(_paletaAtual, Brightness.light);
+  ColorScheme getDarkScheme() => schemeFor(_paletaAtual, Brightness.dark);
+
+  static ColorScheme schemeFor(PaletaSistema palette, Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final surface = dark ? const Color(0xFF0F1B2D) : palette.superficie;
     final Color accessiblePrimary = SixColorContrast.ensureForeground(
-      primary,
+      palette.primaria,
       surface,
     );
     final Color accessibleSecondary = SixColorContrast.ensureForeground(
-      secondary,
+      palette.secundaria,
       surface,
     );
     final Color accessibleAccent = SixColorContrast.ensureForeground(
-      accent,
+      palette.destaque,
       surface,
     );
     final Color accessibleAlert = SixColorContrast.ensureForeground(
-      alert,
+      palette.alerta,
       surface,
     );
 
-    return ColorScheme.light(
+    final create = dark ? ColorScheme.dark : ColorScheme.light;
+    return create(
       primary: accessiblePrimary,
       onPrimary: SixColorContrast.onColor(accessiblePrimary),
-      primaryContainer: primary,
-      onPrimaryContainer: SixColorContrast.onColor(primary),
+      primaryContainer: palette.primaria,
+      onPrimaryContainer: SixColorContrast.onColor(palette.primaria),
       secondary: accessibleSecondary,
       onSecondary: SixColorContrast.onColor(accessibleSecondary),
-      secondaryContainer: secondary,
-      onSecondaryContainer: SixColorContrast.onColor(secondary),
+      secondaryContainer: palette.secundaria,
+      onSecondaryContainer: SixColorContrast.onColor(palette.secundaria),
       tertiary: accessibleAccent,
       onTertiary: SixColorContrast.onColor(accessibleAccent),
-      tertiaryContainer: accent,
-      onTertiaryContainer: SixColorContrast.onColor(accent),
+      tertiaryContainer: palette.destaque,
+      onTertiaryContainer: SixColorContrast.onColor(palette.destaque),
       error: accessibleAlert,
       onError: SixColorContrast.onColor(accessibleAlert),
-      errorContainer: alert,
-      onErrorContainer: SixColorContrast.onColor(alert),
+      errorContainer: palette.alerta,
+      onErrorContainer: SixColorContrast.onColor(palette.alerta),
       surface: surface,
-      onSurface: SixColorContrast.ensureForeground(textPrimary, surface),
-    );
-  }
-
-  ColorScheme getDarkScheme() {
-    // Superfície canônica do SIX Web. Ela também é suficientemente próxima das
-    // superfícies mobile para servir como referência segura para as paletas de
-    // empresa no modo escuro.
-    const Color darkSurface = Color(0xFF0F1B2D);
-    final Color accessiblePrimary = SixColorContrast.ensureForeground(
-      primary,
-      darkSurface,
-    );
-    final Color accessibleSecondary = SixColorContrast.ensureForeground(
-      secondary,
-      darkSurface,
-    );
-    final Color accessibleAccent = SixColorContrast.ensureForeground(
-      accent,
-      darkSurface,
-    );
-    final Color accessibleAlert = SixColorContrast.ensureForeground(
-      alert,
-      darkSurface,
-    );
-
-    return ColorScheme.dark(
-      primary: accessiblePrimary,
-      onPrimary: SixColorContrast.onColor(accessiblePrimary),
-      primaryContainer: primary,
-      onPrimaryContainer: SixColorContrast.onColor(primary),
-      secondary: accessibleSecondary,
-      onSecondary: SixColorContrast.onColor(accessibleSecondary),
-      secondaryContainer: secondary,
-      onSecondaryContainer: SixColorContrast.onColor(secondary),
-      tertiary: accessibleAccent,
-      onTertiary: SixColorContrast.onColor(accessibleAccent),
-      tertiaryContainer: accent,
-      onTertiaryContainer: SixColorContrast.onColor(accent),
-      error: accessibleAlert,
-      onError: SixColorContrast.onColor(accessibleAlert),
-      errorContainer: alert,
-      onErrorContainer: SixColorContrast.onColor(alert),
-      surface: darkSurface,
-      onSurface: Colors.white,
+      onSurface:
+          dark
+              ? Colors.white
+              : SixColorContrast.ensureForeground(
+                palette.textoPrimario,
+                surface,
+              ),
     );
   }
 }

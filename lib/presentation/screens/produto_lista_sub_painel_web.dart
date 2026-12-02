@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/controllers/pdv_selecao_imagens_controller.dart';
 import 'package:sixpos/presentation/components/web/pdv_seletor_itens_web.dart';
 import 'package:sixpos/presentation/components/web/six_web_select_field.dart';
@@ -1489,71 +1490,19 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
     BuildContext context, {
     required EdgeInsetsGeometry padding,
     required OutlinedBorder shape,
-    bool emphasis = false,
-  }) {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return OutlinedButton.styleFrom(
-      padding: padding,
-      shape: shape,
-      foregroundColor: tokens.info,
-      disabledForegroundColor: tokens.disabledForeground,
-      backgroundColor:
-          emphasis
-              ? tokens.info.withValues(alpha: 0.07)
-              : tokens.inputBackground,
-      disabledBackgroundColor: tokens.disabledBackground.withValues(
-        alpha: 0.48,
-      ),
-      side: BorderSide(
-        color:
-            emphasis ? tokens.info.withValues(alpha: 0.22) : tokens.cardBorder,
-      ),
-    ).copyWith(overlayColor: _catalogButtonOverlay(tokens));
-  }
+  }) => SixWebActionStyles.secondary(context).copyWith(
+    padding: WidgetStatePropertyAll(padding),
+    shape: WidgetStatePropertyAll(shape),
+  );
 
   ButtonStyle _catalogFilledButtonStyle(
     BuildContext context, {
     required EdgeInsetsGeometry padding,
     required OutlinedBorder shape,
-  }) {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return FilledButton.styleFrom(
-      padding: padding,
-      shape: shape,
-      backgroundColor: tokens.info,
-      foregroundColor: tokens.onInfo,
-      disabledBackgroundColor: tokens.disabledBackground,
-      disabledForegroundColor: tokens.disabledForeground,
-    ).copyWith(overlayColor: _catalogFilledButtonOverlay(tokens));
-  }
-
-  WidgetStateProperty<Color?> _catalogButtonOverlay(WebThemeTokens tokens) {
-    return WidgetStateProperty.resolveWith<Color?>((Set<WidgetState> states) {
-      if (states.contains(WidgetState.pressed)) {
-        return tokens.info.withValues(alpha: 0.18);
-      }
-      if (states.contains(WidgetState.hovered) ||
-          states.contains(WidgetState.focused)) {
-        return tokens.info.withValues(alpha: 0.10);
-      }
-      return null;
-    });
-  }
-
-  WidgetStateProperty<Color?> _catalogFilledButtonOverlay(
-    WebThemeTokens tokens,
-  ) {
-    return WidgetStateProperty.resolveWith<Color?>((Set<WidgetState> states) {
-      if (states.contains(WidgetState.pressed)) {
-        return tokens.workspaceBackground.withValues(alpha: 0.18);
-      }
-      if (states.contains(WidgetState.hovered) ||
-          states.contains(WidgetState.focused)) {
-        return tokens.workspaceBackground.withValues(alpha: 0.10);
-      }
-      return null;
-    });
-  }
+  }) => SixWebActionStyles.primary(context).copyWith(
+    padding: WidgetStatePropertyAll(padding),
+    shape: WidgetStatePropertyAll(shape),
+  );
 
   Widget _editBanner(BuildContext context, int totalItens) {
     final tokens = WebThemeTokens.of(context);
@@ -4459,7 +4408,6 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
           vertical: compact ? 11 : 13,
         ),
         shape: shape,
-        emphasis: true,
       ),
     );
   }

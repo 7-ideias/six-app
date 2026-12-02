@@ -52,6 +52,22 @@ class PaletaSistema {
     required this.textoSecundario,
   });
 
+  PaletaSistema withBrandColors({
+    Color? primaria,
+    Color? secundaria,
+    Color? destaque,
+    Color? alerta,
+  }) => PaletaSistema(
+    primaria: primaria ?? this.primaria,
+    secundaria: secundaria ?? this.secundaria,
+    destaque: destaque ?? this.destaque,
+    alerta: alerta ?? this.alerta,
+    fundo: fundo,
+    superficie: superficie,
+    textoPrimario: textoPrimario,
+    textoSecundario: textoSecundario,
+  );
+
   factory PaletaSistema.defaultPalette() {
     return PaletaSistema(
       primaria: const Color(0xFF1F3C88),

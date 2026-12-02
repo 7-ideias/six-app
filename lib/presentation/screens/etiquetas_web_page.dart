@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -159,7 +160,7 @@ class _EtiquetasWebPageState extends State<EtiquetasWebPage> {
             alignment: WrapAlignment.end,
             children: <Widget>[
               OutlinedButton.icon(
-                style: _headerSecondaryButtonStyle(tokens),
+                style: SixWebActionStyles.secondary(context),
                 onPressed: _models.isEmpty ? null : () => _openPrint(),
                 icon: const Icon(Icons.print_outlined),
                 label: Text(
@@ -395,7 +396,7 @@ class _EtiquetasWebPageState extends State<EtiquetasWebPage> {
             children: <Widget>[
               Expanded(
                 child: OutlinedButton.icon(
-                  style: _cardSecondaryButtonStyle(tokens),
+                  style: SixWebActionStyles.secondary(context),
                   onPressed: busy ? null : () => _openEditor(model),
                   icon: const Icon(Icons.edit_outlined, size: 18),
                   label: Text(
@@ -743,29 +744,7 @@ class _EtiquetasWebPageState extends State<EtiquetasWebPage> {
 
   double _min(double a, double b) => a < b ? a : b;
 
-  ButtonStyle _headerSecondaryButtonStyle(WebThemeTokens tokens) {
-    return OutlinedButton.styleFrom(
-      foregroundColor: tokens.info,
-      backgroundColor: tokens.info.withValues(alpha: 0.10),
-      disabledForegroundColor: tokens.disabledForeground,
-      disabledBackgroundColor: tokens.disabledBackground,
-      side: BorderSide(color: tokens.info.withValues(alpha: 0.22)),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-    );
-  }
 
-  ButtonStyle _cardSecondaryButtonStyle(WebThemeTokens tokens) {
-    return OutlinedButton.styleFrom(
-      foregroundColor: tokens.primaryText,
-      backgroundColor: tokens.surfaceMuted,
-      disabledForegroundColor: tokens.disabledForeground,
-      disabledBackgroundColor: tokens.disabledBackground,
-      side: BorderSide(color: tokens.cardBorder),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-    );
-  }
 
   String _tr(String key, String pt, String en, String es) =>
       etiquetaTr(context, key, pt: pt, en: en, es: es);

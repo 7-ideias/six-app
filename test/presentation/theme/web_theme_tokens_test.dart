@@ -24,6 +24,7 @@ void main() {
           provider.dispose();
           resolver.atualizarConfiguracao(previous);
         });
+        Color? previousSecondary;
         for (final color in [
           const Color(0xFF7425AA),
           const Color(0xFFFFDC45),
@@ -34,7 +35,7 @@ void main() {
               tema: dark ? TemaSistema.escuro : TemaSistema.claro,
               paleta: PaletaSistema(
                 primaria: color,
-                secundaria: base.secundaria,
+                secundaria: color == const Color(0xFF7425AA) ? Colors.teal : Colors.orange,
                 destaque: base.destaque,
                 alerta: base.alerta,
                 fundo: base.fundo,
@@ -123,7 +124,15 @@ void main() {
           expect(dangerMaterial.color, base.alerta);
           final context = tester.element(find.text('refresh'));
           final style = SixWebActionStyles.secondary(context);
-          expect(style.backgroundColor!.resolve({}), Colors.transparent);
+          final background = style.backgroundColor!.resolve({})!;
+          expect(background.a, 1);
+          expect(background, isNot(previousSecondary));
+          previousSecondary = background;
+          expect(background, isNot(color));
+          expect(_contrastRatio(background, style.foregroundColor!.resolve({})!), greaterThanOrEqualTo(4.5));
+          expect(Theme.of(context).outlinedButtonTheme.style!.backgroundColor!.resolve({}), background);
+          expect(style.backgroundColor!.resolve({WidgetState.disabled})!.a, 1);
+          expect(style.side!.resolve({WidgetState.focused})!.width, greaterThan(style.side!.resolve({})!.width));
           expect(style.overlayColor!.resolve({WidgetState.hovered}), isNotNull);
           expect(
             style.foregroundColor!.resolve({WidgetState.disabled}),

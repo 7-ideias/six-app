@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'agenda_centro_custo_web_field.dart';
@@ -605,26 +606,8 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       accent.withValues(alpha: 0.08),
       tokens.surfaceMuted,
     );
-    final ButtonStyle primaryActionStyle = FilledButton.styleFrom(
-      backgroundColor: accent,
-      foregroundColor: tokens.onInfo,
-      disabledBackgroundColor: tokens.disabledBackground,
-      disabledForegroundColor: tokens.disabledForeground,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    );
-    final ButtonStyle cancelActionStyle = TextButton.styleFrom(
-      foregroundColor: theme.brightness == Brightness.dark
-          ? tokens.primaryText
-          : accent,
-      backgroundColor: theme.brightness == Brightness.dark
-          ? tokens.surfaceMuted.withValues(alpha: 0.92)
-          : accent.withValues(alpha: 0.08),
-      disabledForegroundColor: tokens.disabledForeground,
-      disabledBackgroundColor: tokens.disabledBackground,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    );
+    final primaryActionStyle = SixWebActionStyles.primary(context);
+    final cancelActionStyle = SixWebActionStyles.secondary(context);
     return PopScope(
       canPop: !_processando,
       child: Shortcuts(
@@ -1259,25 +1242,9 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
   }
 
   Widget _formasRecebimentoSection() {
-    final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final Color accent = tokens.info;
-    final ButtonStyle addMethodStyle = OutlinedButton.styleFrom(
-      foregroundColor: theme.brightness == Brightness.dark
-          ? accent
-          : tokens.primaryText,
-      backgroundColor: theme.brightness == Brightness.dark
-          ? accent.withValues(alpha: 0.10)
-          : Colors.transparent,
-      disabledForegroundColor: tokens.disabledForeground,
-      disabledBackgroundColor: tokens.disabledBackground,
-      side: BorderSide(
-        color: theme.brightness == Brightness.dark
-            ? accent.withValues(alpha: 0.34)
-            : tokens.cardBorder,
-      ),
-      minimumSize: const Size.fromHeight(48),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    final addMethodStyle = SixWebActionStyles.secondary(context).copyWith(
+      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
     );
     if (_carregandoTipos) {
       return Container(

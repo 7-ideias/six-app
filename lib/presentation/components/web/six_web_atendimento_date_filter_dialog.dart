@@ -1,3 +1,4 @@
+import '../../theme/six_web_action_styles.dart';
 import '../../../providers/locale_settings_provider.dart';
 import 'package:provider/provider.dart';import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -175,7 +176,7 @@ class _SixWebAtendimentoDateFilterDialogState
                               const SizedBox(height: 22),
                               Divider(height: 1, color: tokens.divider),
                               const SizedBox(height: 18),
-                              _buildActions(tokens),
+                              _buildActions(),
                             ],
                           ),
                         ),
@@ -577,7 +578,7 @@ class _SixWebAtendimentoDateFilterDialogState
     );
   }
 
-  Widget _buildActions(WebThemeTokens tokens) {
+  Widget _buildActions() {
     return Align(
       alignment: Alignment.centerRight,
       child: Wrap(
@@ -588,7 +589,7 @@ class _SixWebAtendimentoDateFilterDialogState
           TextButton.icon(
             onPressed: _limpar,
             icon: const Icon(Icons.cleaning_services_outlined, size: 18),
-            style: _secondaryActionStyle(tokens),
+            style: SixWebActionStyles.secondary(context),
             label: Text(
               _txt(
                 'atendimentoTecnico.web.dateFilterDialog.clearAction',
@@ -599,7 +600,7 @@ class _SixWebAtendimentoDateFilterDialogState
           TextButton.icon(
             onPressed: _cancelar,
             icon: const Icon(Icons.close_rounded, size: 18),
-            style: _secondaryActionStyle(tokens),
+            style: SixWebActionStyles.secondary(context),
             label: Text(
               _txt(
                 'atendimentoTecnico.web.dateFilterDialog.cancelAction',
@@ -617,8 +618,6 @@ class _SixWebAtendimentoDateFilterDialogState
               ),
             ),
             style: FilledButton.styleFrom(
-              backgroundColor: tokens.info,
-              foregroundColor: tokens.onInfo,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -630,14 +629,7 @@ class _SixWebAtendimentoDateFilterDialogState
     );
   }
 
-  ButtonStyle _secondaryActionStyle(WebThemeTokens tokens) {
-    return TextButton.styleFrom(
-      foregroundColor: tokens.secondaryText,
-      backgroundColor: tokens.surfaceMuted,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-    );
-  }
+
 
   void _aplicar() {
     final DateTime? inicio = _parseData(_inicioController.text);
