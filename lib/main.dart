@@ -59,7 +59,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sixpos/core/services/firebase_push_notification_service.dart';
 
-import 'core/services/notificacao_service.dart';
 import 'core/services/produto_service.dart';
 import 'core/services/push_navigation_service.dart';
 import 'core/utils/browser_location.dart';
@@ -81,7 +80,7 @@ void main() async {
   );
 
   if (!kIsWeb) {
-    await NotificacaoService().initialize();
+    await AuthService().restoreNotificationInbox();
     await FirebasePushNotificationService.initializeBeforeRunApp();
   }
 

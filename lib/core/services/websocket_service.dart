@@ -16,6 +16,7 @@ bool _stompInicializado = false;
 bool _stompDevePermanecerAtivo = false;
 int _stompGeneration = 0;
 String? _idUnicoDaEmpresaInscrita;
+NotificationInbox? _inboxInscrita;
 final StreamController<Map<String, dynamic>> _stompMessageController =
     StreamController<Map<String, dynamic>>.broadcast(sync: true);
 
@@ -28,6 +29,7 @@ Stream<Map<String, dynamic>> get stompMessages =>
     _stompMessageController.stream;
 
 Future<void> connectStomp({String? idUnicoDaEmpresa}) async {
+  final inbox = NotificacaoService().inbox;
   final AuthService authService = AuthService();
   final String? empresaId = _normalizarEmpresaId(
     idUnicoDaEmpresa ?? await authService.getEmpresaId(),
@@ -45,6 +47,7 @@ Future<void> connectStomp({String? idUnicoDaEmpresa}) async {
   }
 
   if (_stompDevePermanecerAtivo &&
+      identical(inbox, _inboxInscrita) &&
       _idUnicoDaEmpresaInscrita == empresaId &&
       _stompClient != null) {
     return;
@@ -56,6 +59,7 @@ Future<void> connectStomp({String? idUnicoDaEmpresa}) async {
   _stompInicializado = true;
   _stompDevePermanecerAtivo = true;
   _idUnicoDaEmpresaInscrita = empresaId;
+  _inboxInscrita = inbox;
 
   final Completer<void> conexaoConcluida = Completer<void>();
   final Map<String, String> stompHeaders = <String, String>{
@@ -174,7 +178,8 @@ void _assinarDestino({
   client.subscribe(
     destination: destination,
     callback: (StompFrame frame) {
-      if (!_ehConexaoAtual(generation)) return;
+      if (!_ehConexaoAtual(generation) ||
+          !identical(_inboxInscrita, NotificacaoService().inbox)) return;
 
       final String? body = frame.body;
       debugPrint('Mensagem recebida em $destination: $body');

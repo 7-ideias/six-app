@@ -5,8 +5,19 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class NotificationInbox {
+  NotificationInbox(this.user, this.company);
+
+  final String user;
+  final String company;
+  String get storageKey => 'six.notificacoes.eventos.v2.${jsonEncode([user, company])}';
+
+  bool acceptsPush(Map<String, dynamic> payload) =>
+      payload['notificationRecipient'] == user &&
+      (payload['notificationCompany'] ?? '') == company;
+}
+
 class NotificacaoService extends ChangeNotifier {
-  static const String _storageKey = 'six.notificacoes.eventos.v1';
   static const int _maxNotificacoesPersistidas = 100;
   static const Duration _saleFlowMergeWindow = Duration(minutes: 2);
   static final NotificacaoService _instance = NotificacaoService._internal();
@@ -16,7 +27,11 @@ class NotificacaoService extends ChangeNotifier {
   NotificacaoService._internal();
 
   final List<SixNotificationEvent> _notificacoes = <SixNotificationEvent>[];
-  Future<void>? _inicializacao;
+  NotificationInbox? _inbox;
+  NotificationInbox? get inbox => _inbox;
+  bool _loaded = false;
+  Future<void> _restore = Future.value();
+  Future<void> _writes = Future.value();
 
   List<SixNotificationEvent> get notificacoes =>
       List.unmodifiable(_notificacoes);
@@ -34,11 +49,24 @@ class NotificacaoService extends ChangeNotifier {
   int get comErro =>
       _notificacoes.where((SixNotificationEvent event) => event.isError).length;
 
-  Future<void> initialize() {
-    return _inicializacao ??= _carregarPersistidas();
+  Future<void> selectInbox(String? user, String? company) {
+    final subject = user?.trim() ?? '';
+    final tenant = company?.trim() ?? '';
+    if (subject.isEmpty && _inbox == null) return Future.value();
+    if (_inbox?.user == subject && _inbox?.company == tenant) return _restore;
+    final next = subject.isEmpty ? null : NotificationInbox(subject, tenant);
+    _inbox = next;
+    _notificacoes.clear();
+    _loaded = false;
+    _restore = next == null ? Future.value() : _carregarPersistidas(next).whenComplete(() {
+      if (identical(next, _inbox)) _loaded = true;
+    });
+    notifyListeners();
+    return _restore;
   }
 
   bool registrarPayload(Map<String, dynamic> payload) {
+    if (_inbox == null) return false;
     final SixNotificationEvent event = SixNotificationEvent.fromPayload(
       payload,
     );
@@ -77,10 +105,12 @@ class NotificacaoService extends ChangeNotifier {
   }
 
   Future<bool> registrarPayloadPersistente(Map<String, dynamic> payload) async {
-    await initialize();
+    final inbox = _inbox;
+    await _restore;
+    if (inbox == null || !identical(inbox, _inbox)) return false;
     final bool registrado = registrarPayload(payload);
     if (registrado) {
-      await _persistir();
+      await _writes;
     }
     return registrado;
   }
@@ -107,12 +137,14 @@ class NotificacaoService extends ChangeNotifier {
     unawaited(_persistir());
   }
 
-  Future<void> _carregarPersistidas() async {
+  Future<void> _carregarPersistidas(NotificationInbox inbox) async {
     try {
+      await _writes;
       final SharedPreferences preferences =
           await SharedPreferences.getInstance();
       await preferences.reload();
-      final String? raw = preferences.getString(_storageKey);
+      if (!identical(_inbox, inbox)) return;
+      final String? raw = preferences.getString(inbox.storageKey);
       if (raw == null || raw.trim().isEmpty) {
         return;
       }
@@ -159,23 +191,24 @@ class NotificacaoService extends ChangeNotifier {
     }
   }
 
-  Future<void> _persistir() async {
-    try {
-      final SharedPreferences preferences =
-          await SharedPreferences.getInstance();
-      final String raw = jsonEncode(
-        _notificacoes
-            .take(_maxNotificacoesPersistidas)
-            .map((SixNotificationEvent event) => event.toJson())
-            .toList(),
-      );
-      await preferences.setString(_storageKey, raw);
-    } catch (error) {
-      debugPrint(
-        '[NotificacaoService] Falha ao persistir notificacoes locais: $error',
-      );
-    }
+  Future<void> _persistir() {
+    final inbox = _inbox;
+    if (inbox == null) return Future.value();
+    final restoring = _restore;
+    String snapshot() => jsonEncode(_notificacoes.map((event) => event.toJson()).toList());
+    final saved = _loaded ? snapshot() : null;
+    _writes = _writes.then((_) async {
+      await restoring;
+      if (saved == null && !identical(inbox, _inbox)) return;
+      final raw = saved ?? snapshot();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(inbox.storageKey, raw);
+    }).catchError((Object error) {
+      debugPrint('[NotificacaoService] Falha ao persistir notificacoes: $error');
+    });
+    return _writes;
   }
+
 }
 
 class SixNotificationEvent {

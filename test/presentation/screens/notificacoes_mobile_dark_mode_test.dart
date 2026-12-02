@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sixpos/core/services/notificacao_service.dart';
 import 'package:sixpos/design_system/helpers/six_theme_resolver.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
@@ -8,7 +9,10 @@ import 'package:sixpos/domain/models/aparencia_models.dart';
 import 'package:sixpos/presentation/screens/notificacoes_mobile_screen.dart';
 
 void main() {
-  setUp(() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await NotificacaoService().selectInbox('test-user', 'test-company');
     NotificacaoService().limpar();
   });
 

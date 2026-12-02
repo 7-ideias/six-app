@@ -1605,7 +1605,6 @@ class _HomePageMobileState extends State<HomePageMobile> {
         await _authService.setEmpresaId(filtroSelecionado);
       }
 
-      _notificacaoService.limpar();
       if (!kIsWeb) {
         disconnectStomp();
         await connectStomp(idUnicoDaEmpresa: filtroSelecionado);

@@ -90,8 +90,9 @@ class FirebasePushNotificationService {
     }
 
     await initNotifications(
-      onPayloadTap: (Map<String, dynamic> payload) {
-        return PushNavigationService().handlePayload(
+      onPayloadTap: (Map<String, dynamic> payload) async {
+        if (!_isForCurrentInbox(payload)) return;
+        await PushNavigationService().handlePayload(
           payload,
           source: PushNavigationSource.localNotificationTap,
           notificationId: _intValue(payload['notificationId']),
@@ -269,14 +270,16 @@ class FirebasePushNotificationService {
       return;
     }
 
+    final inbox = NotificacaoService().inbox;
+    if (inbox == null) return;
     final String? accessToken = await _authService.getAccessToken();
-    final String? idUnicoDaEmpresa = await _authService.getEmpresaId();
+    final String idUnicoDaEmpresa = inbox.company;
     final bool ehSuper = await _authService.hasRealmRole('SUPER_USER');
 
-    if (accessToken == null ||
+    if (!identical(inbox, NotificacaoService().inbox) ||
+        accessToken == null ||
         accessToken.trim().isEmpty ||
-        (!ehSuper &&
-            (idUnicoDaEmpresa == null || idUnicoDaEmpresa.trim().isEmpty))) {
+        (!ehSuper && idUnicoDaEmpresa.isEmpty)) {
       debugPrint(
         '[FirebasePushNotificationService] Token FCM aguardando sessão autenticada.',
       );
@@ -293,7 +296,7 @@ class FirebasePushNotificationService {
         headers: <String, String>{
           'Authorization': 'Bearer $accessToken',
           'Content-Type': 'application/json',
-          if (idUnicoDaEmpresa != null && idUnicoDaEmpresa.trim().isNotEmpty)
+          if (idUnicoDaEmpresa.isNotEmpty)
             'idUnicoDaEmpresa': idUnicoDaEmpresa.trim(),
         },
         body: jsonEncode(<String, String>{
@@ -316,8 +319,12 @@ class FirebasePushNotificationService {
     }
   }
 
+  static bool _isForCurrentInbox(Map<String, dynamic> payload) =>
+      NotificacaoService().inbox?.acceptsPush(payload) == true;
+
   static void _onForegroundMessage(RemoteMessage message) {
     final Map<String, dynamic> payload = _payloadFrom(message);
+    if (!_isForCurrentInbox(payload)) return;
     NotificacaoService().registrarPayload(payload);
 
     final String title = _titleFrom(message);
@@ -327,15 +334,18 @@ class FirebasePushNotificationService {
   }
 
   static void registrarRemoteMessage(RemoteMessage message) {
-    NotificacaoService().registrarPayload(_payloadFrom(message));
+    final payload = _payloadFrom(message);
+    if (_isForCurrentInbox(payload)) NotificacaoService().registrarPayload(payload);
   }
 
   static Future<void> registrarRemoteMessagePersistente(
     RemoteMessage message,
   ) async {
-    await NotificacaoService().registrarPayloadPersistente(
-      _payloadFrom(message),
-    );
+    await AuthService().restoreNotificationInbox();
+    final payload = _payloadFrom(message);
+    if (_isForCurrentInbox(payload)) {
+      await NotificacaoService().registrarPayloadPersistente(payload);
+    }
   }
 
   static Map<String, dynamic> _payloadFrom(RemoteMessage message) {
@@ -354,6 +364,7 @@ class FirebasePushNotificationService {
 
   static void _onMessageOpenedApp(RemoteMessage message) {
     final Map<String, dynamic> payload = _payloadFrom(message);
+    if (!_isForCurrentInbox(payload)) return;
     NotificacaoService().registrarPayload(payload);
     unawaited(
       PushNavigationService().handlePayload(
@@ -365,6 +376,7 @@ class FirebasePushNotificationService {
 
   static void _onInitialMessage(RemoteMessage message) {
     final Map<String, dynamic> payload = _payloadFrom(message);
+    if (!_isForCurrentInbox(payload)) return;
     NotificacaoService().registrarPayload(payload);
     unawaited(
       PushNavigationService().handlePayload(
