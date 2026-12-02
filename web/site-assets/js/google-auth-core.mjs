@@ -46,9 +46,10 @@ function extractBackendCode(body) {
   if (!text) return null;
   try {
     const parsed = JSON.parse(text);
-    const candidates = [parsed?.message, parsed?.detail, parsed?.error, parsed?.code];
+    const candidates = [parsed?.code, parsed?.message, parsed?.detail, parsed?.error];
     for (const candidate of candidates) {
-      if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+      const code = typeof candidate === 'string' && candidate.match(/\bGOOGLE_[A-Z0-9_]+\b/);
+      if (code) return code[0];
     }
   } catch (_) {}
   const match = text.match(/GOOGLE_[A-Z0-9_]+/);
@@ -166,7 +167,7 @@ export function googleErrorKey(error, mode = 'login') {
   if (error.status === 409 || error.code === 'GOOGLE_VINCULACAO_NECESSARIA') {
     return 'google.link.required';
   }
-  if (error.status === 404 || error.code === 'GOOGLE_CONTA_NAO_CADASTRADA') {
+  if (error.code === 'GOOGLE_CONTA_NAO_CADASTRADA') {
     return mode === 'login' ? 'google.error.registrationRequired' : 'google.error.notFound';
   }
   if (error.status === 422 || error.code === 'GOOGLE_ACEITE_TERMOS_OBRIGATORIO') {
@@ -175,7 +176,7 @@ export function googleErrorKey(error, mode = 'login') {
   if (error.status === 401 || error.status === 403) {
     return 'google.error.invalidCredential';
   }
-  if (error.status >= 500) return 'google.error.unavailable';
+  if (error.status === 404 || error.status >= 500) return 'google.error.unavailable';
   return 'google.error.unexpected';
 }
 

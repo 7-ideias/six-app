@@ -112,6 +112,10 @@ test('erros de backend distinguem vinculo, cadastro e credencial', () => {
   );
   assert.equal(
     googleErrorKey(new PublicGoogleAuthError('x', { status: 404 }), 'login'),
+    'google.error.unavailable',
+  );
+  assert.equal(
+    googleErrorKey(new PublicGoogleAuthError('x', { status: 404, code: 'GOOGLE_CONTA_NAO_CADASTRADA' }), 'login'),
     'google.error.registrationRequired',
   );
   assert.equal(
