@@ -281,6 +281,11 @@ class _SidebarItem extends StatelessWidget {
           onTap: () {
             if (item.hasChildren) {
               onToggleGroup(item.id);
+              if (!groupExpanded) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (context.mounted) _revealExpandedGroup(context);
+                });
+              }
               return;
             }
 
@@ -321,6 +326,26 @@ class _SidebarItem extends StatelessWidget {
                     : const SizedBox.shrink(key: ValueKey<String>('collapsed')),
           ),
       ],
+    );
+  }
+
+  void _revealExpandedGroup(BuildContext context) {
+    final position = Scrollable.maybeOf(context)?.position;
+    final group = context.findRenderObject();
+    if (position == null || !position.hasContentDimensions ||
+        group is! RenderBox || !group.hasSize) return;
+
+    // A tall group opens at its heading so the first options stay in view.
+    final fits = group.size.height <= position.viewportDimension;
+    position.ensureVisible(
+      group,
+      alignmentPolicy: fits
+          ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+          : ScrollPositionAlignmentPolicy.explicit,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
     );
   }
 }
