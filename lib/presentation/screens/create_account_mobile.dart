@@ -6,7 +6,6 @@ import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/mobile/google_account_link_mobile_sheet.dart';
 import 'package:sixpos/presentation/components/mobile/sixoapp_auth_mobile_kit.dart';
-import 'package:sixpos/presentation/components/mobile_motion.dart';
 
 import '../../core/exceptions/google_auth_exception.dart';
 import '../../core/services/auth_service.dart';
@@ -280,46 +279,23 @@ class _CreateAccountMobileState extends State<CreateAccountMobile> {
   Widget build(BuildContext context) {
     final SixMobileColorScheme colors = context.sixMobileColors;
 
-    return SixoAppAuthMobileScaffold(
-      title: context.t('auth.mobileCreate.title', fallback: 'Crie seu espaço'),
-      subtitle: context.t(
-        'auth.mobileCreate.subtitle',
-        fallback: 'Comece simples. O SixoApp cresce junto com seu negócio.',
-      ),
-      compactHeader: true,
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+    return SixoAppAuthSurface(
       onBack: () => Navigator.of(context).maybePop(),
-      backSemanticLabel: context.t('common.back', fallback: 'Voltar'),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          SixStaggeredEntry(
+        children: [
+          SixoAppAuthLogo(textColor: colors.titleText),
+          const SizedBox(height: 24),
+          Semantics(
+            header: true,
             child: Text(
-              context.t(
-                'auth.mobileCreate.formTitle',
-                fallback: 'Sua conta começa aqui',
-              ),
-              style: TextStyle(
-                color: colors.titleText,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.2,
-              ),
+              _createCopy(context, 'auth.mobileCreate.accountHeading', 'Crie sua conta', 'Create your account', 'Crea tu cuenta'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colors.titleText, fontSize: 22, fontWeight: FontWeight.w700),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            context.t(
-              'auth.mobileCreate.googleIntro',
-              fallback:
-                  'Crie sua conta com Google sem definir uma senha do SixoApp.',
-            ),
-            style: TextStyle(
-              color: colors.mutedText,
-              fontSize: 13.5,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 32),
           _TermsAgreement(
             value: _agreeTerms,
             onChanged:
@@ -328,84 +304,55 @@ class _CreateAccountMobileState extends State<CreateAccountMobile> {
                     : (bool value) => setState(() => _agreeTerms = value),
           ),
           const SizedBox(height: 18),
-          SixoAppAuthSecondaryButton(
-            label: context.t(
-              'auth.createWithGoogle',
-              fallback: 'Criar conta com Google',
-            ),
+          OutlinedButton.icon(
             onPressed: _isLoading ? null : _signUpWithGoogle,
-            leading: const _GoogleGlyph(),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            context.t(
-              'auth.mobileCreate.googleNoPassword',
-              fallback:
-                  'O Google será seu método de acesso. Nenhuma senha do SixoApp será solicitada.',
-            ),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: colors.mutedText,
-              fontSize: 11.5,
-              height: 1.4,
+            icon: _isLoading && !_showTraditional
+                ? const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const SixoAppGoogleGlyph(),
+            label: Text(_createCopy(context, 'auth.mobileLogin.continueWithGoogle', 'Continuar com Google', 'Continue with Google', 'Continuar con Google')),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              foregroundColor: colors.titleText,
+              side: BorderSide(color: colors.strongBorder),
+              shape: shape,
             ),
           ),
-          const SizedBox(height: 20),
-          SixoAppAuthDivider(
-            label: context.t(
-              'auth.mobileCreate.traditionalDivider',
-              fallback: 'ou use login e senha',
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: _isLoading ? null : () => setState(() => _showTraditional = !_showTraditional),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              backgroundColor: SixMobilePalette.brandBlue,
+              foregroundColor: SixMobilePalette.onPrimary,
+              shape: shape,
             ),
+            child: Text(_showTraditional
+                ? _createCopy(context, 'auth.mobileCreate.hideEmailForm', 'Ocultar formulário', 'Hide form', 'Ocultar formulario')
+                : _createCopy(context, 'auth.mobileCreate.withEmail', 'Criar conta com e-mail', 'Create account with email', 'Crear cuenta con correo')),
           ),
-          const SizedBox(height: 14),
-          SixoAppAuthSecondaryButton(
-            label: context.t(
-              _showTraditional
-                  ? 'auth.mobileCreate.hideTraditional'
-                  : 'auth.mobileCreate.showTraditional',
-              fallback:
-                  _showTraditional
-                      ? 'Ocultar cadastro com login e senha'
-                      : 'Criar com login e senha',
-            ),
-            onPressed:
-                _isLoading
-                    ? null
-                    : () =>
-                        setState(() => _showTraditional = !_showTraditional),
-            leading: Icon(
-              _showTraditional
-                  ? Icons.expand_less_rounded
-                  : Icons.person_outline_rounded,
-              color: SixMobilePalette.brandBlue,
-            ),
-          ),
-          AnimatedCrossFade(
-            duration: const Duration(milliseconds: 220),
-            crossFadeState:
-                _showTraditional
-                    ? CrossFadeState.showSecond
-                    : CrossFadeState.showFirst,
-            firstChild: const SizedBox.shrink(),
-            secondChild: Padding(
+          if (_showTraditional)
+            Padding(
               padding: const EdgeInsets.only(top: 18),
               child: AutofillGroup(child: _traditionalForm(colors)),
             ),
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           Center(
             child: TextButton(
-              onPressed: _goToLogin,
-              child: Text(
-                context.t(
-                  'auth.mobileCreate.loginPrompt',
-                  fallback: 'Já tem uma conta? Entrar',
-                ),
-                style: const TextStyle(
-                  color: SixMobilePalette.brandBlue,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+              onPressed: _isLoading ? null : _goToLogin,
+              child: Text.rich(TextSpan(
+                style: TextStyle(color: colors.titleText),
+                children: [
+                  TextSpan(text: _createCopy(context, 'auth.mobileCreate.existingAccount', 'Já tem conta?', 'Already have an account?', '¿Ya tienes cuenta?')),
+                  const TextSpan(text: ' '),
+                  TextSpan(
+                    text: context.t('auth.mobileLogin.submit', fallback: 'Entrar'),
+                    style: TextStyle(color: colors.accent, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              )),
             ),
           ),
         ],
@@ -420,12 +367,10 @@ class _CreateAccountMobileState extends State<CreateAccountMobile> {
         SixoAppAuthField(
           controller: _loginController,
           focusNode: _loginFocusNode,
-          label: context.t('auth.mobileCreate.loginLabel', fallback: 'Login'),
-          hint: context.t(
-            'auth.mobileCreate.loginHint',
-            fallback: 'Escolha seu login de acesso',
-          ),
-          icon: Icons.person_outline_rounded,
+          label: context.t('auth.email', fallback: 'E-mail'),
+          hint: _createCopy(context, 'auth.mobileCreate.emailExample', 'seu@email.com', 'you@email.com', 'tu@email.com'),
+          keyboardType: TextInputType.emailAddress,
+          icon: Icons.alternate_email_rounded,
           textInputAction: TextInputAction.next,
           onSubmitted: (_) {
             _passwordFocusNode.requestFocus();
@@ -540,6 +485,14 @@ class _CreateAccountMobileState extends State<CreateAccountMobile> {
   }
 }
 
+String _createCopy(BuildContext context, String key, String pt, String en, String es) {
+  return context.t(key, fallback: switch (Localizations.localeOf(context).languageCode) {
+    'en' => en,
+    'es' => es,
+    _ => pt,
+  });
+}
+
 class _TermsAgreement extends StatefulWidget {
   const _TermsAgreement({required this.value, required this.onChanged});
 
@@ -552,16 +505,19 @@ class _TermsAgreement extends StatefulWidget {
 
 class _TermsAgreementState extends State<_TermsAgreement> {
   late final TapGestureRecognizer _termsRecognizer;
+  late final TapGestureRecognizer _privacyRecognizer;
 
   @override
   void initState() {
     super.initState();
     _termsRecognizer =
         TapGestureRecognizer()..onTap = LegalLinks.openTermsOfService;
+    _privacyRecognizer = TapGestureRecognizer()..onTap = LegalLinks.openPrivacyPolicy;
   }
 
   @override
   void dispose() {
+    _privacyRecognizer.dispose();
     _termsRecognizer.dispose();
     super.dispose();
   }
@@ -577,9 +533,11 @@ class _TermsAgreementState extends State<_TermsAgreement> {
       'auth.termsOfService',
       fallback: 'Termos de Serviço',
     );
-    final String suffix = context.t(
-      'auth.termsAgreement.suffix',
-      fallback: ' e a Política de Privacidade.',
+    final linkStyle = TextStyle(
+      color: colors.accent,
+      fontWeight: FontWeight.w600,
+      decoration: TextDecoration.underline,
+      decorationColor: colors.accent,
     );
 
     return Semantics(
@@ -627,13 +585,15 @@ class _TermsAgreementState extends State<_TermsAgreement> {
                       TextSpan(
                         text: terms,
                         recognizer: _termsRecognizer,
-                        style: const TextStyle(
-                          color: SixMobilePalette.brandBlue,
-                          fontWeight: FontWeight.w800,
-                          decoration: TextDecoration.underline,
-                        ),
+                        style: linkStyle,
                       ),
-                      TextSpan(text: suffix),
+                      TextSpan(text: _createCopy(context, 'auth.termsAgreement.connector', ' e a ', ' and ', ' y la ')),
+                      TextSpan(
+                        text: _createCopy(context, 'auth.privacyPolicy', 'Política de Privacidade', 'Privacy Policy', 'Política de Privacidad'),
+                        recognizer: _privacyRecognizer,
+                        style: linkStyle,
+                      ),
+                      const TextSpan(text: '.'),
                     ],
                   ),
                 ),
@@ -670,23 +630,6 @@ class _PasswordVisibilityButton extends StatelessWidget {
         obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
         color: colors.mutedText,
         size: 20,
-      ),
-    );
-  }
-}
-
-class _GoogleGlyph extends StatelessWidget {
-  const _GoogleGlyph();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Text(
-      'G',
-      semanticsLabel: 'Google',
-      style: TextStyle(
-        color: Color(0xFF4285F4),
-        fontSize: 20,
-        fontWeight: FontWeight.w800,
       ),
     );
   }

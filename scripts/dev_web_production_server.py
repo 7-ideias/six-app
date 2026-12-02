@@ -8,6 +8,8 @@ import errno
 import mimetypes
 import shutil
 import sys
+import webbrowser
+from threading import Timer
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -321,6 +323,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="Porta local. Padrao: 39441.")
     parser.add_argument("--host", default=DEFAULT_HOST, help="Host de bind. Padrao: 127.0.0.1.")
+    parser.add_argument("--open-login", action="store_true", help="Abre a página pública de login no navegador.")
     return parser.parse_args(argv)
 
 
@@ -346,6 +349,13 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"[DEV WEB] Servindo {web_root} em http://{args.host}:{args.port}", flush=True)
     print("[DEV WEB] Pressione Ctrl+C para encerrar.", flush=True)
+
+    if args.open_login:
+        login_url = f"http://localhost:{server.server_address[1]}/login"
+        print(f"[DEV WEB] Login: {login_url}", flush=True)
+        opener = Timer(0, webbrowser.open_new_tab, args=(login_url,))
+        opener.daemon = True
+        opener.start()
 
     try:
         server.serve_forever()

@@ -24,14 +24,18 @@ void main() {
     SixThemeResolver().atualizarTema(TemaSistema.claro);
   });
 
-  testWidgets('auth entry mobile uses SixoApp brand and opens account creation', (
+  testWidgets('mobile entry opens the login form and offers account creation', (
     WidgetTester tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     await _pumpMobileScreen(tester, const AuthEntryMobile());
 
     expect(_scaffoldBackground(tester), SixMobilePalette.brandNavyDeep);
-    expect(find.text('Seu negócio, conectado.'), findsOneWidget);
-    expect(find.text('Entrar na minha conta'), findsOneWidget);
+    expect(find.byType(LoginPageMobile), findsOneWidget);
+    expect(find.text('Acesse sua conta'), findsOneWidget);
+    expect(find.text('Continuar com Google'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text('Criar minha conta'), findsOneWidget);
 
     await tester.tap(find.text('Criar minha conta'));
@@ -39,7 +43,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byType(CreateAccountMobile), findsOneWidget);
-    expect(find.text('Crie seu espaço'), findsOneWidget);
+    expect(find.text('Crie sua conta'), findsOneWidget);
   });
 
   testWidgets('login mobile renders fields and validation in dark mode', (
@@ -75,7 +79,7 @@ void main() {
 
   for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets(
-      'wrapped email suggestions stay tappable above the keyboard ($themeMode)',
+      'single-row email suggestions stay tappable above the keyboard ($themeMode)',
       (WidgetTester tester) async {
         SharedPreferences.setMockInitialValues({});
         FlutterSecureStorage.setMockInitialValues({});
@@ -97,10 +101,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 350));
         final chips = find.byType(ActionChip);
         expect(chips, findsNWidgets(3));
-        expect(
-          tester.getTopLeft(chips.last).dy,
-          greaterThan(tester.getTopLeft(chips.first).dy),
-        );
+        final firstChipY = tester.getTopLeft(chips.first).dy;
+        for (var index = 0; index < 3; index++) {
+          final chip = chips.at(index);
+          expect(tester.getTopLeft(chip).dy, firstChipY);
+          expect(tester.getBottomRight(chip).dx, lessThanOrEqualTo(360));
+        }
 
         for (final inset in [300.0, 350.0]) {
           tester.view.viewInsets = FakeViewPadding(bottom: inset);
@@ -161,7 +167,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byType(CreateAccountMobile), findsOneWidget);
-    expect(find.text('Crie seu espaço'), findsOneWidget);
+    expect(find.text('Crie sua conta'), findsOneWidget);
   });
 
   testWidgets('create account mobile renders form controls in dark mode', (
@@ -170,10 +176,13 @@ void main() {
     await _pumpMobileScreen(tester, const CreateAccountMobile());
 
     expect(_scaffoldBackground(tester), SixMobilePalette.brandNavyDeep);
-    expect(find.text('Crie seu espaço'), findsOneWidget);
+    expect(find.text('Crie sua conta'), findsOneWidget);
+    expect(find.text('Continuar com Google'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('Criar conta com e-mail'));
+    await tester.pump();
     expect(find.byType(TextField), findsNWidgets(3));
     expect(find.byType(Checkbox), findsOneWidget);
-    expect(find.widgetWithText(ElevatedButton, 'Criar conta'), findsOneWidget);
 
     final TextField firstField = tester.widget<TextField>(
       find.byType(TextField).first,

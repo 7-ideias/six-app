@@ -16,6 +16,8 @@ import {
   shouldBlockPublicLoginOnMobile,
 } from './login-core.mjs';
 import {
+  exchangeGoogleCode,
+  takeGoogleReturn,
   googleErrorKey,
   performGoogleLink,
   performGoogleLogin,
@@ -25,6 +27,8 @@ import {
 
 (function () {
   'use strict';
+
+  const googleReturn = takeGoogleReturn();
 
   const GOOGLE_COPY = Object.freeze({
     pt: Object.freeze({
@@ -434,7 +438,7 @@ import {
     document.documentElement.classList.add('has-js');
     state.language = applyPublicLanguage({
       dictionary: LOGIN_DICTIONARY,
-      language: selectPublicLanguage(),
+      language: googleReturn?.language || selectPublicLanguage(),
     });
     updateGoogleCopy(elements);
 
@@ -515,7 +519,29 @@ import {
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) void checkExistingSession(elements);
     });
-    void checkExistingSession(elements);
+    if (googleReturn && state.apiConfig && !state.mobileBlocked) {
+      document.querySelector('[data-session-check]').hidden = true;
+      elements.card.hidden = false;
+      void renderGoogle(elements);
+      if (googleReturn.error === 'access_denied') {
+        clearFeedback(elements);
+      } else if (googleReturn.error || !googleReturn.code) {
+        setFeedback(elements, 'google.error.invalidCredential', true);
+      } else {
+        setGoogleBusy(elements, true);
+        exchangeGoogleCode(state.apiConfig.apiBaseUrl, googleReturn)
+          .then((response) => {
+            setGoogleBusy(elements, false);
+            return handleGoogleCredential(elements, response);
+          })
+          .catch((error) => {
+            setGoogleBusy(elements, false);
+            setFeedback(elements, googleErrorKey(error, 'login'), true);
+          });
+      }
+    } else {
+      void checkExistingSession(elements);
+    }
     cleanupLegacyFlutterWorker();
   }
 
