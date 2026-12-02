@@ -62,14 +62,39 @@ class SettingsDirectory extends StatelessWidget {
         fontWeight: FontWeight.w700, color: tokens.primaryText,
       ),
     );
-    final search = TextField(
-      controller: busca,
-      decoration: InputDecoration(
-        hintText: context.t('settingsDirectory.search'),
-        prefixIcon: const Icon(Icons.search_rounded),
-        border: const OutlineInputBorder(),
-        isDense: true,
-      ),
+    final search = ValueListenableBuilder<TextEditingValue>(
+      valueListenable: busca,
+      builder: (context, value, _) {
+        final active = value.text.trim().isNotEmpty;
+        final alert = theme.colorScheme.errorContainer;
+        final activeBorder = OutlineInputBorder(
+          borderSide: BorderSide(color: tokens.warning),
+        );
+        return TextField(
+          controller: busca,
+          decoration: InputDecoration(
+            hintText: context.t('settingsDirectory.search'),
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: value.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: context.t('common.clear'),
+                    onPressed: busca.clear,
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                  ),
+            filled: active ? true : null,
+            fillColor: active ? Color.alphaBlend(
+              alert.withValues(alpha: 0.09), tokens.inputBackground,
+            ) : null,
+            border: const OutlineInputBorder(),
+            enabledBorder: active ? activeBorder : null,
+            focusedBorder: active
+                ? activeBorder.copyWith(borderSide: BorderSide(color: tokens.warning, width: 2))
+                : null,
+            isDense: true,
+          ),
+        );
+      },
     );
     return LayoutBuilder(builder: (context, constraints) {
       final columns = constraints.maxWidth >= 920 ? 3 : constraints.maxWidth >= 600 ? 2 : 1;

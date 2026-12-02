@@ -39,7 +39,12 @@ void main() {
         await tester.enterText(find.byType(TextField), 'xyz123');
         await tester.pump();
         expect(find.byType(ListTile), findsNothing);
-        await tester.enterText(find.byType(TextField), '');
+        final clear = find.widgetWithIcon(IconButton, Icons.close_rounded);
+        expect(clear, findsOneWidget);
+        await tester.tap(clear);
+        await tester.pump();
+        expect(busca.text, isEmpty);
+        expect(clear, findsNothing);
         tester.view.physicalSize = const Size(360, 800);
         await tester.pumpAndSettle();
         expect(find.byType(ListTile), findsNWidgets(mostrarArmazenamento ? 11 : 10));
