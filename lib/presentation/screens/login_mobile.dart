@@ -614,20 +614,7 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
                   alignment: AlignmentDirectional.centerStart,
                   child: BackButton(onPressed: () => navigator.maybePop()),
                 ),
-              Row(
-                children: [
-                  Image.asset(
-                    'assets/images/sixoapp_splash_symbol.png',
-                    width: 44,
-                    height: 44,
-                    excludeFromSemantics: true,
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text('SixoApp', style: labelStyle.copyWith(fontSize: 24)),
-                  ),
-                ],
-              ),
+              SixoAppAuthLogo(textColor: colors.titleText),
               const SizedBox(height: 24),
               Semantics(
                 header: true,

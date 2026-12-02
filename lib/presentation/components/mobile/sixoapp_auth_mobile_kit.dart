@@ -150,8 +150,6 @@ class _SixoAppAuthMobileScaffoldState extends State<SixoAppAuthMobileScaffold>
                             title: widget.title,
                             subtitle: widget.subtitle,
                             compact: widget.compactHeader || short,
-                            animation: _ambientController,
-                            reduceMotion: _reduceMotion,
                             featureLabels: widget.featureLabels,
                           ),
                         ),
@@ -223,59 +221,19 @@ class _SixoAppAuthHero extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.compact,
-    required this.animation,
-    required this.reduceMotion,
     required this.featureLabels,
   });
 
   final String title;
   final String subtitle;
   final bool compact;
-  final Animation<double> animation;
-  final bool reduceMotion;
   final List<String> featureLabels;
 
   @override
   Widget build(BuildContext context) {
-    final double symbolSize = compact ? 72 : 108;
-
     return Column(
       children: <Widget>[
-        Semantics(
-          image: true,
-          label: 'SixoApp',
-          child: AnimatedBuilder(
-            animation: animation,
-            builder: (BuildContext context, Widget? child) {
-              final double progress = animation.value;
-              return Transform.scale(
-                scale:
-                    reduceMotion
-                        ? 1
-                        : 1 + math.sin(progress * math.pi * 2) * 0.008,
-                child: _SixoAppAuthSymbol(
-                  size: symbolSize,
-                  progress: progress,
-                  reduceMotion: reduceMotion,
-                ),
-              );
-            },
-          ),
-        ),
-        SizedBox(height: compact ? 8 : 12),
-        const Text(
-          'SixoApp',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: SixMobilePalette.onPrimary,
-            fontSize: 22,
-            height: 1,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.6,
-          ),
-        ),
+        SixoAppAuthLogo(compact: compact),
         SizedBox(height: compact ? 18 : 26),
         Text(
           title,
@@ -317,6 +275,91 @@ class _SixoAppAuthHero extends StatelessWidget {
                 .toList(growable: false),
           ),
         ],
+      ],
+    );
+  }
+}
+
+class SixoAppAuthLogo extends StatefulWidget {
+  const SixoAppAuthLogo({
+    super.key,
+    this.compact = true,
+    this.textColor = SixMobilePalette.onPrimary,
+  });
+
+  final bool compact;
+  final Color textColor;
+
+  @override
+  State<SixoAppAuthLogo> createState() => _SixoAppAuthLogoState();
+}
+
+class _SixoAppAuthLogoState extends State<SixoAppAuthLogo>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 4200),
+  );
+  bool _reduceMotion = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final media = MediaQuery.of(context);
+    _reduceMotion = media.disableAnimations || media.accessibleNavigation;
+    if (_reduceMotion) {
+      _animation.stop();
+    } else if (!_animation.isAnimating) {
+      _animation.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Semantics(
+          image: true,
+          label: 'SixoApp',
+          child: AnimatedBuilder(
+            animation: _animation,
+            builder: (BuildContext context, Widget? child) {
+              final double progress = _animation.value;
+              return Transform.scale(
+                scale:
+                    _reduceMotion
+                        ? 1
+                        : 1 + math.sin(progress * math.pi * 2) * 0.008,
+                child: _SixoAppAuthSymbol(
+                  size: widget.compact ? 72 : 108,
+                  progress: progress,
+                  reduceMotion: _reduceMotion,
+                ),
+              );
+            },
+          ),
+        ),
+        SizedBox(height: widget.compact ? 8 : 12),
+        Text(
+          'SixoApp',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: widget.textColor,
+            fontSize: 22,
+            height: 1,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
+          ),
+        ),
       ],
     );
   }
