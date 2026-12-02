@@ -24,14 +24,18 @@ void main() {
     SixThemeResolver().atualizarTema(TemaSistema.claro);
   });
 
-  testWidgets('auth entry mobile uses SixoApp brand and opens account creation', (
+  testWidgets('mobile entry opens the login form and offers account creation', (
     WidgetTester tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     await _pumpMobileScreen(tester, const AuthEntryMobile());
 
     expect(_scaffoldBackground(tester), SixMobilePalette.brandNavyDeep);
-    expect(find.text('Seu negócio, conectado.'), findsOneWidget);
-    expect(find.text('Entrar na minha conta'), findsOneWidget);
+    expect(find.byType(LoginPageMobile), findsOneWidget);
+    expect(find.text('Acesse sua conta'), findsOneWidget);
+    expect(find.text('Continuar com Google'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text('Criar minha conta'), findsOneWidget);
 
     await tester.tap(find.text('Criar minha conta'));
