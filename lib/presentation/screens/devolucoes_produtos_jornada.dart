@@ -11,6 +11,9 @@ import '../../data/models/web_header_assets_model.dart';
 import '../../data/services/devolucao_produto/devolucao_produto_api_client.dart';
 import '../../domain/services/devolucao_produto/devolucao_produto_service.dart';
 import '../../providers/locale_settings_provider.dart';
+import '../../l10n/six_i18n.dart';
+import '../components/six_visual_asset_shimmer.dart';
+import '../components/web_dashboard_widgets.dart' show SixWebLoadingBlock;
 import '../components/web/six_managed_web_hero.dart';
 import '../components/web/six_web_operational_texts.dart';
 import '../layouts/six_web_page_shell.dart';
@@ -59,6 +62,9 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
   String? _erro;
   DevolucaoProdutoResponse? _resultado;
 
+  bool _carregandoRecentes = true;
+  int _consultaRecentes = 0;
+  String? _erroRecentes;
   bool _carregandoApoio = true;
   bool _buscandoVenda = false;
   bool _salvando = false;
@@ -67,7 +73,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
   void initState() {
     super.initState();
     _service = widget.service ?? DevolucaoProdutoService();
-    _carregarApoio();
+    _atualizarTela();
   }
 
   @override
@@ -76,6 +82,10 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
     _observacoesController.dispose();
     _descartarEditores();
     super.dispose();
+  }
+
+  Future<void> _atualizarTela() async {
+    await Future.wait([_carregarApoio(), _recarregarRecentes()]);
   }
 
   Future<void> _carregarApoio() async {
@@ -91,13 +101,11 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
           await Future.wait<dynamic>(<Future<dynamic>>[
             _service.listarProdutosParaTroca(),
             _service.listarTiposDeAcertoImediato(),
-            _service.listarRecentes(),
           ]);
       if (!mounted) return;
       setState(() {
         _produtosTroca = resultados[0] as List<ProdutoModel>;
         _tiposAcerto = resultados[1] as List<TiposRecebimento>;
-        _recentes = resultados[2] as List<DevolucaoProdutoResponse>;
         if (_tiposAcerto.isNotEmpty && _codigoTipoRecebimento == null) {
           _codigoTipoRecebimento = _tiposAcerto.first.codigoTipo;
         }
@@ -111,6 +119,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
   }
 
   Future<void> _buscarVenda() async {
+    if (_buscandoVenda) return;
     FocusScope.of(context).unfocus();
     final String identificador = _identificadorController.text.trim();
     if (identificador.isEmpty) {
@@ -273,12 +282,25 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
   }
 
   Future<void> _recarregarRecentes() async {
+    final consulta = ++_consultaRecentes;
+    setState(() {
+      _carregandoRecentes = true;
+      _erroRecentes = null;
+    });
     try {
       final List<DevolucaoProdutoResponse> recentes =
           await _service.listarRecentes();
-      if (mounted) setState(() => _recentes = recentes);
-    } catch (_) {
-      // A operação principal já foi concluída; falha no histórico não a invalida.
+      if (mounted && consulta == _consultaRecentes) {
+        setState(() => _recentes = recentes);
+      }
+    } catch (error) {
+      if (mounted && consulta == _consultaRecentes) {
+        setState(() => _erroRecentes = _mensagemErro(error));
+      }
+    } finally {
+      if (mounted && consulta == _consultaRecentes) {
+        setState(() => _carregandoRecentes = false);
+      }
     }
   }
 
@@ -422,7 +444,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
     final Widget content = ColoredBox(
       color: background,
       child: RefreshIndicator(
-        onRefresh: _carregarApoio,
+        onRefresh: _atualizarTela,
         child: ListView(
           controller: widget.scrollController,
           padding: padding,
@@ -458,7 +480,10 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                       ),
                     ],
                     _buildBuscaVenda(),
-                    if (_venda != null) ...<Widget>[
+                    if (_buscandoVenda) ...<Widget>[
+                      SixWebPageShell.sectionGap,
+                      _buildSkeleton(height: 100),
+                    ] else if (_venda != null) ...<Widget>[
                       SizedBox(
                         height:
                             widget.web ? SixWebPageShell.sectionSpacing : 16,
@@ -1225,6 +1250,27 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
     );
   }
 
+  Widget _buildSkeleton({required double height, int rows = 1}) {
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      liveRegion: true,
+      label: context.t('common.loading'),
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var row = 0; row < rows; row++) ...[
+            if (row > 0) const SizedBox(height: 8),
+            if (reducedMotion)
+              SixWebLoadingBlock(height: height)
+            else
+              SixVisualAssetShimmer(height: height),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildRecentes() {
     final WebThemeTokens? tokens =
         widget.web ? WebThemeTokens.of(context) : null;
@@ -1233,12 +1279,15 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
       subtitle: 'Últimas devoluções e trocas concluídas nesta empresa.',
       trailing: IconButton(
         tooltip: 'Atualizar',
-        onPressed: _carregandoApoio ? null : _carregarApoio,
+        onPressed: _carregandoRecentes || _carregandoApoio ? null : _atualizarTela,
         color: tokens?.info,
         icon: const Icon(Icons.refresh_rounded),
       ),
-      child:
-          _recentes.isEmpty
+      child: _carregandoRecentes
+          ? _buildSkeleton(height: 64, rows: 2)
+          : _erroRecentes != null
+              ? Text(_erroRecentes!)
+              : _recentes.isEmpty
               ? const Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Text(
