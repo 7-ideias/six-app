@@ -8,6 +8,7 @@ import '../../core/services/colaborador_convite_web_service.dart';
 import '../../core/utils/colaborador_cadastro_quality.dart';
 import '../../data/models/colaborador_convite_model.dart';
 import '../../l10n/six_i18n.dart';
+import '../../l10n/convite_texts.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../components/web_dashboard_widgets.dart';
 import '../theme/web_theme_tokens.dart';
@@ -224,7 +225,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
   Future<void> _criarConvite({
     _ConviteWebAction action = _ConviteWebAction.generate,
   }) async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isLoading || !_formKey.currentState!.validate()) return;
     setState(() {
       _isLoading = true;
       _loadingAction = action;
@@ -256,7 +257,11 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(
+            error is ConviteException
+                ? conviteText(context, error.key)
+                : error.toString().replaceFirst('Exception: ', ''),
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );

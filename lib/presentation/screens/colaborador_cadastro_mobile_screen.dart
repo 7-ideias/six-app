@@ -11,6 +11,7 @@ import '../../core/utils/colaborador_cadastro_quality.dart';
 import '../../data/models/colaborador_convite_model.dart';
 import '../../design_system/themes/six_mobile_color_scheme.dart';
 import '../../l10n/six_i18n.dart';
+import '../../l10n/convite_texts.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../components/mobile/six_mobile_page_shell.dart';
 import '../components/mobile/convite_enviado_mobile.dart';
@@ -225,7 +226,7 @@ class _ColaboradorCadastroMobileScreenState
   }
 
   Future<void> _criarConvite(_ConviteDeliveryAction action) async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_loading || !_formKey.currentState!.validate()) return;
     setState(() {
       _loading = true;
       _loadingAction = action;
@@ -254,7 +255,11 @@ class _ColaboradorCadastroMobileScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(
+            error is ConviteException
+                ? conviteText(context, error.key)
+                : error.toString().replaceFirst('Exception: ', ''),
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
