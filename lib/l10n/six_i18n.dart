@@ -191,6 +191,11 @@ const Map<String, Map<String, String>> _fallbacks = {
     'staff.groups.compras': 'Compras',
     'staff.groups.financeiro': 'Financeiro e relatórios',
     'staff.groups.administracao': 'Administração',
+    'colaboradores.labels': 'Etiquetas',
+    'colaboradores.labelsAccessHint': 'Pode criar e editar modelos e gerar PDFs de etiquetas neste comércio.',
+    'colaboradores.labelsLoading': 'Carregando permissão…',
+    'colaboradores.labelsReadError': 'Não foi possível consultar esta permissão.',
+    'colaboradores.labelsSaveError': 'Cadastro salvo. Não foi possível confirmar a alteração de etiquetas.',
     'staff.permission.vendas': 'Vendas',
     'staff.permission.vendas.description': 'Pode realizar vendas no comércio.',
     'staff.permission.assistencia': 'Assistência técnica',
@@ -1604,6 +1609,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'workspaceHome.loading.subtitle':
         'Buscando a situação atual desta empresa.',
     'workspaceHome.error.title': 'Não foi possível carregar o resumo do dia.',
+    'colaboradores.newCollaborator': 'Novo colaborador',
     'colaboradores.firstCollaboratorTitle': 'Cadastre seu primeiro colaborador',
     'colaboradores.firstCollaboratorSubtitle':
         'Comece adicionando quem vai ajudar nas vendas, atendimentos ou gestão do comércio.',
@@ -3683,6 +3689,11 @@ const Map<String, Map<String, String>> _fallbacks = {
     'staff.groups.compras': 'Purchases',
     'staff.groups.financeiro': 'Finance and reports',
     'staff.groups.administracao': 'Administration',
+    'colaboradores.labels': 'Labels',
+    'colaboradores.labelsAccessHint': 'Can create and edit templates and generate label PDFs for this business.',
+    'colaboradores.labelsLoading': 'Loading permission…',
+    'colaboradores.labelsReadError': 'Could not load this permission.',
+    'colaboradores.labelsSaveError': 'Staff details saved. The label permission change could not be confirmed.',
     'staff.permission.vendas': 'Sales',
     'staff.permission.vendas.description':
         'Can register sales for this business.',
@@ -5183,6 +5194,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'workspaceHome.loading.subtitle':
         'Fetching the current situation for this business.',
     'workspaceHome.error.title': 'Could not load the day summary.',
+    'colaboradores.newCollaborator': 'New collaborator',
     'colaboradores.firstCollaboratorTitle': 'Add your first collaborator',
     'colaboradores.firstCollaboratorSubtitle':
         'Start by adding who will help with sales, service, or business management.',
@@ -6949,6 +6961,11 @@ const Map<String, Map<String, String>> _fallbacks = {
     'staff.groups.compras': 'Compras',
     'staff.groups.financeiro': 'Finanzas e informes',
     'staff.groups.administracao': 'Administración',
+    'colaboradores.labels': 'Etiquetas',
+    'colaboradores.labelsAccessHint': 'Puede crear y editar plantillas y generar PDFs de etiquetas en este comercio.',
+    'colaboradores.labelsLoading': 'Cargando permiso…',
+    'colaboradores.labelsReadError': 'No se pudo consultar este permiso.',
+    'colaboradores.labelsSaveError': 'Datos guardados. No se pudo confirmar el cambio del permiso de etiquetas.',
     'staff.permission.vendas': 'Ventas',
     'staff.permission.vendas.description':
         'Puede registrar ventas en el comercio.',
@@ -8491,6 +8508,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'workspaceHome.loading.subtitle':
         'Buscando la situación actual de este comercio.',
     'workspaceHome.error.title': 'No fue posible cargar el resumen del día.',
+    'colaboradores.newCollaborator': 'Nuevo colaborador',
     'colaboradores.firstCollaboratorTitle': 'Registra tu primer colaborador',
     'colaboradores.firstCollaboratorSubtitle':
         'Empieza agregando a quien ayudará en ventas, atención o gestión del comercio.',

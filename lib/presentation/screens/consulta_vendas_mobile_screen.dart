@@ -79,6 +79,7 @@ class _ConsultaVendasMobileScreenState
   final UsuarioProvider _usuarioProvider = UsuarioProvider();
   final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
       GlobalKey<ScaffoldMessengerState>();
+  bool _resultadoTemBuscaTextual = false;
   final TextEditingController _buscaController = TextEditingController();
 
   ConsultaVendasResponse? _resultado;
@@ -202,11 +203,13 @@ class _ConsultaVendasMobileScreenState
     });
 
     try {
-      final ConsultaVendasResponse resultado = await _api.consultar(
-        _filtro(pagina: pagina ?? _resultado?.paginaAtual ?? 0),
-      );
+      final filtro = _filtro(pagina: pagina ?? _resultado?.paginaAtual ?? 0);
+      final ConsultaVendasResponse resultado = await _api.consultar(filtro);
       if (!mounted) return;
-      setState(() => _resultado = resultado);
+      setState(() {
+        _resultado = resultado;
+        _resultadoTemBuscaTextual = filtro.busca?.trim().isNotEmpty ?? false;
+      });
       if (mostrarFeedback) {
         _snack(
           _txt(
@@ -250,6 +253,11 @@ class _ConsultaVendasMobileScreenState
       tamanho: _tamanhoPagina,
     );
   }
+
+  bool get _exibirBusca =>
+      (_resultado?.vendas.isNotEmpty ?? false) ||
+      _resultadoTemBuscaTextual ||
+      _buscaController.text.trim().isNotEmpty;
 
   bool get _temFiltrosAtivos =>
       _buscaController.text.trim().isNotEmpty ||
@@ -840,11 +848,13 @@ class _ConsultaVendasMobileScreenState
                       ticketMedio: resumo.ticketMedio,
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  SixStaggeredEntry(
-                    delay: const Duration(milliseconds: 130),
-                    child: _buildSearchAndFilters(),
-                  ),
+                  if (_exibirBusca) ...<Widget>[
+                    const SizedBox(height: 14),
+                    SixStaggeredEntry(
+                      delay: const Duration(milliseconds: 130),
+                      child: _buildSearchAndFilters(),
+                    ),
+                  ],
                   for (final entry in (_resultado?.totalLicencasPorMoeda ?? const <String, double>{}).entries)
                       Text('${_txt('sales.license.Subscriptionsafterrefunds', 'Assinaturas após reembolsos', 'Subscriptions after refunds', 'Suscripciones tras reembolsos')} · ${entry.key} ${regionalizacao.formatDecimal(entry.value)}'),
                   if (_resultado?.consultaLicencasDisponivel == true)

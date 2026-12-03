@@ -54,6 +54,13 @@ enum PermissaoColaborador {
     'staff.permission.servicos',
     'staff.permission.servicos.description',
   ),
+  etiquetas(
+    GrupoPermissao.catalogo,
+    'ETIQUETAS_GERENCIAR',
+    Icons.local_offer_outlined,
+    'colaboradores.labels',
+    'colaboradores.labelsAccessHint',
+  ),
   fornecedoresRead(
     GrupoPermissao.fornecedores,
     'FORNECEDORES_CONSULTAR',
@@ -182,10 +189,16 @@ enum PermissaoColaborador {
     clientes,
   };
 
+  static List<String> codigosConvite(Set<PermissaoColaborador> marcadas) =>
+      [for (final p in values) if (marcadas.contains(p)) p.codigo];
+
+  // Na edição, etiquetas pertencem ao endpoint específico do vínculo.
+  bool get usaAutorizacoesDoCadastro => this != etiquetas;
+
   static Set<PermissaoColaborador> ler(Map<String, dynamic> autorizacoes) {
     final adicionais = autorizacoes['permissoesAdicionais'];
     return {
-      for (final p in values)
+      for (final p in values.where((p) => p.usaAutorizacoesDoCadastro))
         if ((p.objeto != null && autorizacoes[p.objeto]?[p.campo] == true) ||
             (p == produtos && autorizacoes['podeCadastrarProduto'] == true) ||
             (adicionais is List && adicionais.contains(p.codigo)))
@@ -205,7 +218,7 @@ enum PermissaoColaborador {
     autorizacoes['podeCadastrarProduto'] = marcadas.contains(produtos);
     autorizacoes['permissoesAdicionais'] = [
       for (final p in marcadas)
-        if (p.objeto == null) p.codigo,
+        if (p.objeto == null && p.usaAutorizacoesDoCadastro) p.codigo,
     ];
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/presentation/components/mobile/permissoes_colaborador_mobile.dart';
 import 'package:sixpos/presentation/components/web/permissoes_colaborador_web.dart';
@@ -45,7 +46,17 @@ void main() {
               ),
             ),
           );
-          expect(find.byType(SwitchListTile), findsNWidgets(19));
+          final context = tester.element(find.byType(Scaffold));
+          for (final p in PermissaoColaborador.values) {
+            expect(find.widgetWithText(SwitchListTile, context.t(p.titulo)), findsOneWidget);
+          }
+          expect(find.byType(SwitchListTile), findsNWidgets(PermissaoColaborador.values.length));
+          final etiquetas = find.widgetWithText(SwitchListTile, 'Labels');
+          expect(etiquetas, findsOneWidget);
+          await tester.ensureVisible(etiquetas);
+          await tester.tap(etiquetas);
+          await tester.pumpAndSettle();
+          expect(PermissaoColaborador.codigosConvite(selecao), contains('ETIQUETAS_GERENCIAR'));
           final servicos = find.widgetWithText(
             SwitchListTile,
             'Create services',

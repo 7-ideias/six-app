@@ -20,14 +20,14 @@ void main() {
   );
 
   test(
-    '19 permissões fazem ida e volta preservando comissões e campos antigos',
+    'permissões do cadastro fazem ida e volta preservando comissões e campos antigos',
     () {
       final dados = <String, dynamic>{
         'podeFazerDevolucao': true,
         'objVendasPode': {'comissaoDeVendas': 4},
       };
-      expect(PermissaoColaborador.values.length, 19);
-      for (final p in PermissaoColaborador.values) {
+
+      for (final p in PermissaoColaborador.values.where((p) => p.usaAutorizacoesDoCadastro)) {
         PermissaoColaborador.aplicar(dados, {p});
         expect(PermissaoColaborador.ler(dados), {p});
         expect(dados['objVendasPode']['comissaoDeVendas'], 4);

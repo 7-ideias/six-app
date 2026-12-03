@@ -1,3 +1,5 @@
+import '../components/web/six_web_empty_state_card.dart';
+import 'package:sixpos/domain/services/etiqueta/edicao_permissoes_colaborador.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
@@ -255,8 +257,7 @@ class _ColaboradoresUsuarioListPageState
       if (!mounted) return;
 
       final WebThemeTokens pageTokens = WebThemeTokens.of(context);
-      final Map<String, dynamic>?
-      payload = await showSixWebDialog<Map<String, dynamic>>(
+      final edicao = await showSixWebDialog<_EdicaoColaborador>(
         context: context,
         barrierDismissible: true,
         barrierColor: pageTokens.workspaceBackground.withValues(
@@ -264,16 +265,40 @@ class _ColaboradoresUsuarioListPageState
         ),
         builder: (BuildContext dialogContext) {
           return _EscCloseScope(
-            child: _EditarColaboradorDialog(resumo: resumo, detalhe: detalhe),
+            child: _EditarColaboradorDialog(
+              resumo: resumo,
+              detalhe: detalhe,
+              etiquetaService: _etiquetaService,
+            ),
           );
         },
       );
 
-      if (payload == null) {
+      if (edicao == null) {
         return;
       }
 
-      await _api.editarColaborador(payload);
+      await _api.editarColaborador(edicao.payload);
+      final acesso = edicao.novoAcessoEtiquetas;
+      if (acesso != null) {
+        bool confirmado;
+        try {
+          confirmado = await _etiquetaService.atualizarPermissaoColaborador(
+            resumo.idUnicoPessoal,
+            permitido: acesso,
+          ) == acesso;
+        } catch (_) {
+          confirmado = false;
+        }
+        if (!confirmado) {
+          if (!mounted) return;
+          _reload();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.t('colaboradores.labelsSaveError'))),
+          );
+          return;
+        }
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -311,153 +336,6 @@ class _ColaboradoresUsuarioListPageState
     }
   }
 
-  Future<void> _gerenciarAcessoEtiquetas(
-    ColaboradorUsuarioResumo colaborador,
-  ) async {
-    try {
-      final bool acessoAtual = await _etiquetaService
-          .buscarPermissaoColaborador(colaborador.idUnicoPessoal);
-      if (!mounted) return;
-
-      bool draft = acessoAtual;
-      final bool? novoAcesso = await showSixWebDialog<bool>(
-        context: context,
-        barrierDismissible: true,
-        builder: (BuildContext dialogContext) {
-          final WebThemeTokens tokens = WebThemeTokens.of(dialogContext);
-          return StatefulBuilder(
-            builder: (BuildContext context, StateSetter setDialogState) {
-              return AlertDialog(
-                backgroundColor: tokens.surfaceElevated,
-                surfaceTintColor: Colors.transparent,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  side: BorderSide(color: tokens.cardBorder),
-                ),
-                title: SixWebAlertTitle(
-                  onClose: () => Navigator.of(dialogContext).pop(),
-                  child: Text(
-                  _t('colaboradores.labelsAccessTitle', 'Acesso a Etiquetas'),
-                ),
-                ),
-                content: SizedBox(
-                  width: 460,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Text(
-                        colaborador.nome.isEmpty
-                            ? _t('colaboradores.collaborator', 'Colaborador')
-                            : colaborador.nome,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        decoration: BoxDecoration(
-                          color:
-                              draft
-                                  ? tokens.selectedBackground
-                                  : tokens.surfaceMuted,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color:
-                                draft
-                                    ? tokens.selectedBorder
-                                    : tokens.cardBorder,
-                          ),
-                        ),
-                        child: SwitchListTile.adaptive(
-                          value: draft,
-                          onChanged:
-                              (bool value) =>
-                                  setDialogState(() => draft = value),
-                          secondary: const Icon(Icons.local_offer_outlined),
-                          title: Text(
-                            _t('colaboradores.labels', 'Etiquetas'),
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          subtitle: Text(
-                            _t(
-                              'colaboradores.labelsAccessHint',
-                              'Permite criar e editar modelos e gerar PDFs de etiquetas neste comércio.',
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        _t(
-                          'colaboradores.labelsAccessScoped',
-                          'Esta permissão vale somente para o comércio atual.',
-                        ),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: tokens.secondaryText,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                actions: <Widget>[
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    child: Text(_t('common.cancel', 'Cancelar')),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () => Navigator.of(dialogContext).pop(draft),
-                    icon: const Icon(Icons.save_outlined),
-                    label: Text(_t('common.save', 'Salvar')),
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      );
-
-      if (novoAcesso == null || novoAcesso == acessoAtual || !mounted) {
-        return;
-      }
-
-      await _etiquetaService.atualizarPermissaoColaborador(
-        colaborador.idUnicoPessoal,
-        permitido: novoAcesso,
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            novoAcesso
-                ? _t(
-                  'colaboradores.labelsAccessEnabled',
-                  'Acesso a Etiquetas liberado para este colaborador.',
-                )
-                : _t(
-                  'colaboradores.labelsAccessDisabled',
-                  'Acesso a Etiquetas removido deste colaborador.',
-                ),
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _t(
-              'colaboradores.labelsAccessError',
-              'Não foi possível consultar ou alterar o acesso a Etiquetas.',
-            ),
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     context.watch<LocaleSettingsProvider>();
@@ -489,6 +367,13 @@ class _ColaboradoresUsuarioListPageState
     );
   }
 
+  bool get _semColaboradoresOuConvites =>
+      !_loading &&
+      _erro == null &&
+      _colaboradores.isEmpty &&
+      _pendentes.isEmpty &&
+      _erroConvitesKey == null;
+
   Widget _header() {
     return SixManagedWebHero(
       page: WebHeaderAssetPage.colaboradores,
@@ -499,7 +384,7 @@ class _ColaboradoresUsuarioListPageState
         'Gestão de colaboradores, convites, contatos e permissões de acesso por comércio.',
       ),
       onBack: widget.onBack,
-      actions: <Widget>[
+      actions: _semColaboradoresOuConvites ? const <Widget>[] : <Widget>[
         OutlinedButton.icon(
           onPressed: _loading ? null : _reload,
           icon: const Icon(Icons.refresh_rounded),
@@ -573,6 +458,18 @@ class _ColaboradoresUsuarioListPageState
       return _errorState();
     }
 
+    if (_semColaboradoresOuConvites) {
+      return SixWebEmptyStateCard(
+        icon: Icons.group_add_outlined,
+        title: context.t('colaboradores.firstCollaboratorTitle'),
+        description: context.t('colaboradores.firstCollaboratorSubtitle'),
+        action: FilledButton.icon(
+          onPressed: _openNovoColaborador,
+          icon: const Icon(Icons.add_rounded),
+          label: Text(context.t('colaboradores.newCollaborator')),
+        ),
+      );
+    }
 
     return RefreshIndicator(
       onRefresh: _reload,
@@ -586,10 +483,6 @@ class _ColaboradoresUsuarioListPageState
               SixWebEntry(order: 0, child: _kpis(columns)),
               SixWebPageShell.sectionGap,
               SixWebEntry(order: 4, child: _searchSection()),
-              if (_colaboradores.isEmpty && _pendentes.isEmpty && _erroConvitesKey == null) ...[
-                SixWebPageShell.sectionGap,
-                _empty(firstCollaborator: true),
-              ],
               if (_erro != null) ...<Widget>[
                 SixWebPageShell.sectionGap,
                 _inlineError(_erro!),
@@ -616,7 +509,7 @@ class _ColaboradoresUsuarioListPageState
                 ),
                 const SizedBox(height: 12),
                 if (_items.isEmpty)
-                  _empty(searchResult: true)
+                  _emptySearchResult()
                 else
                   ..._items.map(_card),
               ],
@@ -860,18 +753,11 @@ class _ColaboradoresUsuarioListPageState
 
               final Widget buttons =
                   compact
-                      ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                      ? Row(
                         children: <Widget>[
-                          Row(
-                            children: <Widget>[
-                              Expanded(child: _detailButton(colaborador)),
-                              const SizedBox(width: 10),
-                              Expanded(child: _editButton(colaborador)),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          _labelsPermissionButton(colaborador),
+                          Expanded(child: _detailButton(colaborador)),
+                          const SizedBox(width: 10),
+                          Expanded(child: _editButton(colaborador)),
                         ],
                       )
                       : Column(
@@ -880,8 +766,6 @@ class _ColaboradoresUsuarioListPageState
                           _detailButton(colaborador),
                           const SizedBox(height: 10),
                           _editButton(colaborador),
-                          const SizedBox(height: 10),
-                          _labelsPermissionButton(colaborador),
                         ],
                       );
 
@@ -923,15 +807,6 @@ class _ColaboradoresUsuarioListPageState
       icon: const Icon(Icons.edit_outlined, size: 18),
       label: Text(_t('common.edit', 'Editar')),
       style: _filledCtaStyle(),
-    );
-  }
-
-  Widget _labelsPermissionButton(ColaboradorUsuarioResumo colaborador) {
-    return OutlinedButton.icon(
-      onPressed: () => _gerenciarAcessoEtiquetas(colaborador),
-      icon: const Icon(Icons.local_offer_outlined, size: 18),
-      label: Text(_t('colaboradores.labels', 'Etiquetas')),
-      style: _outlinedCtaStyle(),
     );
   }
 
@@ -1029,52 +904,18 @@ class _ColaboradoresUsuarioListPageState
     }
   }
 
-  Widget _empty({bool firstCollaborator = false, bool searchResult = false}) {
-    final String title =
-        firstCollaborator
-            ? _t(
-              'colaboradores.firstCollaboratorTitle',
-              'Cadastre seu primeiro colaborador',
-            )
-            : searchResult
-            ? _t(
-              'colaboradores.noCollaboratorFound',
-              'Nenhum colaborador encontrado',
-            )
-            : _t(
-              'colaboradores.noCollaboratorRegistered',
-              'Nenhum colaborador cadastrado',
-            );
-    final String subtitle =
-        firstCollaborator
-            ? _t(
-              'colaboradores.firstCollaboratorSubtitle',
-              'Comece adicionando quem vai ajudar nas vendas, atendimentos ou gestão do comércio.',
-            )
-            : searchResult
-            ? _t(
-              'colaboradores.noCollaboratorFoundSubtitle',
-              'Tente buscar por outro nome, e-mail, celular ou apelido.',
-            )
-            : _t(
-              'colaboradores.noCollaboratorRegisteredSubtitle',
-              'Convide colaboradores para operar vendas, atendimento técnico e rotinas do comércio com permissões controladas.',
-            );
-
+  Widget _emptySearchResult() {
     return SixWebSectionCard(
-      title: title,
-      subtitle: subtitle,
+      title: _t(
+        'colaboradores.noCollaboratorFound',
+        'Nenhum colaborador encontrado',
+      ),
+      subtitle: _t(
+        'colaboradores.noCollaboratorFoundSubtitle',
+        'Tente buscar por outro nome, e-mail, celular ou apelido.',
+      ),
       icon: Icons.group_add_outlined,
-      child:
-          searchResult
-              ? const SizedBox.shrink()
-              : FilledButton.icon(
-                onPressed: _openNovoColaborador,
-                icon: const Icon(Icons.group_add_outlined),
-                label: Text(
-                  _t('colaboradores.newCollaborator', 'Novo colaborador'),
-                ),
-              ),
+      child: const SizedBox.shrink(),
     );
   }
 
@@ -1285,8 +1126,16 @@ class _EscCloseScope extends StatelessWidget {
   }
 }
 
+typedef _EdicaoColaborador = ({Map<String, dynamic> payload, bool? novoAcessoEtiquetas});
+
 class _EditarColaboradorDialog extends StatefulWidget {
-  const _EditarColaboradorDialog({required this.resumo, required this.detalhe});
+  const _EditarColaboradorDialog({
+    required this.resumo,
+    required this.detalhe,
+    required this.etiquetaService,
+  });
+
+  final EtiquetaService etiquetaService;
 
   final ColaboradorUsuarioResumo resumo;
   final ColaboradorUsuarioDetalhe detalhe;
@@ -1303,7 +1152,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
   late final TextEditingController _email;
   late final TextEditingController _celular;
 
-  late final Set<PermissaoColaborador> _marcadas;
+  late final EdicaoPermissoesColaborador _permissoes;
 
   @override
   void initState() {
@@ -1337,7 +1186,11 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
     final Map<String, dynamic> autorizacoes = _ensureMap(
       json['objAutorizacoes'],
     );
-    _marcadas = PermissaoColaborador.ler(autorizacoes);
+    _permissoes = EdicaoPermissoesColaborador(autorizacoes);
+    _permissoes.carregarEtiquetas(widget.etiquetaService, widget.resumo.idUnicoPessoal)
+        .then((_) {
+          if (mounted) setState(() {});
+        });
   }
 
   @override
@@ -1370,7 +1223,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
     final Map<String, dynamic> autorizacoes = _ensureMap(
       json['objAutorizacoes'],
     );
-    PermissaoColaborador.aplicar(autorizacoes, _marcadas);
+    PermissaoColaborador.aplicar(autorizacoes, _permissoes.marcadas);
     json['objAutorizacoes'] = autorizacoes;
     return json;
   }
@@ -1465,13 +1318,14 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                 ),
                 const SizedBox(height: 10),
                 PermissoesColaboradorWeb(
-                  marcadas: _marcadas,
+                  marcadas: _permissoes.marcadas,
+                  indisponiveis: _permissoes.indisponiveis,
                   onChanged:
                       (p, valor) => setState(() {
                         if (valor) {
-                          _marcadas.add(p);
+                          _permissoes.marcadas.add(p);
                         } else {
-                          _marcadas.remove(p);
+                          _permissoes.marcadas.remove(p);
                         }
                       }),
                 ),
@@ -1488,7 +1342,10 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
         FilledButton.icon(
           onPressed: () {
             if (!_formKey.currentState!.validate()) return;
-            Navigator.of(context).pop(_payload());
+            Navigator.of(context).pop<_EdicaoColaborador>((
+              payload: _payload(),
+              novoAcessoEtiquetas: _permissoes.novoAcessoEtiquetas,
+            ));
           },
           icon: const Icon(Icons.save_outlined),
           label: Text(_t('common.saveChanges', 'Salvar alterações')),

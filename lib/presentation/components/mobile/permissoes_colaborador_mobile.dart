@@ -8,13 +8,14 @@ class PermissoesColaboradorMobile extends StatelessWidget {
     super.key,
     required this.marcadas,
     required this.onChanged,
+    this.indisponiveis = const {},
   });
+  final Map<PermissaoColaborador, String> indisponiveis;
   final Set<PermissaoColaborador> marcadas;
   final void Function(PermissaoColaborador, bool)? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final cores = context.sixMobileColors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -31,19 +32,41 @@ class PermissoesColaboradorMobile extends StatelessWidget {
           ))
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: tile(context, p, cores),
+              child: PermissaoColaboradorMobileTile(
+                icone: p.icone,
+                titulo: context.t(p.titulo),
+                descricao: context.t(indisponiveis[p] ?? p.descricao),
+                marcado: marcadas.contains(p),
+                onChanged: onChanged == null || indisponiveis.containsKey(p)
+                    ? null
+                    : (v) => onChanged!(p, v),
+              ),
             ),
         ],
       ],
     );
   }
+}
 
-  Widget tile(
-    BuildContext context,
-    PermissaoColaborador p,
-    SixMobileColorScheme cores,
-  ) {
-    final marcado = marcadas.contains(p);
+class PermissaoColaboradorMobileTile extends StatelessWidget {
+  const PermissaoColaboradorMobileTile({
+    super.key,
+    required this.icone,
+    required this.titulo,
+    required this.descricao,
+    required this.marcado,
+    required this.onChanged,
+  });
+
+  final IconData icone;
+  final String titulo;
+  final String descricao;
+  final bool marcado;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = context.sixMobileColors;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: marcado ? cores.softAccentSurface : cores.surfaceElevated,
@@ -52,14 +75,14 @@ class PermissoesColaboradorMobile extends StatelessWidget {
       ),
       child: SwitchListTile.adaptive(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        secondary: Icon(p.icone, size: 20, color: cores.accent),
+        secondary: Icon(icone, size: 20, color: cores.accent),
         title: Text(
-          context.t(p.titulo),
+          titulo,
           style: Theme.of(context).textTheme.titleSmall,
         ),
-        subtitle: Text(context.t(p.descricao)),
+        subtitle: Text(descricao),
         value: marcado,
-        onChanged: onChanged == null ? null : (v) => onChanged!(p, v),
+        onChanged: onChanged,
       ),
     );
   }

@@ -1,3 +1,4 @@
+import '../components/web/six_web_empty_state_card.dart';
 import '../../providers/locale_settings_provider.dart';
 import 'package:provider/provider.dart';import 'package:flutter/material.dart';
 import '../theme/six_web_action_styles.dart';
@@ -821,55 +822,20 @@ class _EstoqueDashboardWebPageState extends State<EstoqueDashboardWebPage> {
   }
 
   Widget _emptyState() {
-    final ThemeData theme = Theme.of(context);
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return Center(
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 560),
-        padding: const EdgeInsets.all(28),
-        decoration: BoxDecoration(
-          color: tokens.cardBackground,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: tokens.cardBorder),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(Icons.warehouse_outlined, size: 48, color: Theme.of(context).colorScheme.primary,),
-            const SizedBox(height: 14),
-            Text(
-              context.t('estoque.mobile.emptyTitle'),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: tokens.primaryText,
-                fontWeight: FontWeight.w900,
-              ),
+    return SixWebEmptyStateCard(
+      icon: Icons.warehouse_outlined,
+      title: context.t('estoque.mobile.emptyTitle'),
+      description: context.t('stock.empty.description'),
+      action: widget.onCreateProduct == null
+          ? null
+          : FilledButton.icon(
+              onPressed: () async {
+                final saved = await widget.onCreateProduct!();
+                if (saved == true && mounted) _reload();
+              },
+              icon: const Icon(Icons.add_rounded),
+              label: Text(context.t('catalogHub.actions.newProduct')),
             ),
-            const SizedBox(height: 8),
-            Text(
-              context.t('stock.empty.description'),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: tokens.secondaryText,
-                height: 1.45,
-              ),
-            ),
-            if (widget.onCreateProduct != null) ...[
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: () async {
-                  final saved = await widget.onCreateProduct!();
-                  if (saved == true && mounted) _reload();
-                },
-                icon: const Icon(Icons.add_rounded),
-                label: Text(
-                  context.t('catalogHub.actions.newProduct'),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 

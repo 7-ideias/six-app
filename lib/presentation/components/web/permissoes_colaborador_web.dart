@@ -8,13 +8,14 @@ class PermissoesColaboradorWeb extends StatelessWidget {
     super.key,
     required this.marcadas,
     required this.onChanged,
+    this.indisponiveis = const {},
   });
+  final Map<PermissaoColaborador, String> indisponiveis;
   final Set<PermissaoColaborador> marcadas;
   final void Function(PermissaoColaborador, bool)? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final cores = WebThemeTokens.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -38,7 +39,18 @@ class PermissoesColaboradorWeb extends StatelessWidget {
                   for (final p in PermissaoColaborador.values.where(
                     (p) => p.grupo == grupo,
                   ))
-                    SizedBox(width: largura, child: tile(context, p, cores)),
+                    SizedBox(
+                      width: largura,
+                      child: PermissaoColaboradorWebTile(
+                        icone: p.icone,
+                        titulo: context.t(p.titulo),
+                        descricao: context.t(indisponiveis[p] ?? p.descricao),
+                        marcado: marcadas.contains(p),
+                        onChanged: onChanged == null || indisponiveis.containsKey(p)
+                    ? null
+                    : (v) => onChanged!(p, v),
+                      ),
+                    ),
                 ],
               );
             },
@@ -47,13 +59,27 @@ class PermissoesColaboradorWeb extends StatelessWidget {
       ],
     );
   }
+}
 
-  Widget tile(
-    BuildContext context,
-    PermissaoColaborador p,
-    WebThemeTokens cores,
-  ) {
-    final marcado = marcadas.contains(p);
+class PermissaoColaboradorWebTile extends StatelessWidget {
+  const PermissaoColaboradorWebTile({
+    super.key,
+    required this.icone,
+    required this.titulo,
+    required this.descricao,
+    required this.marcado,
+    required this.onChanged,
+  });
+
+  final IconData icone;
+  final String titulo;
+  final String descricao;
+  final bool marcado;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = WebThemeTokens.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: marcado ? cores.selectedBackground : cores.surfaceMuted,
@@ -62,14 +88,14 @@ class PermissoesColaboradorWeb extends StatelessWidget {
       ),
       child: SwitchListTile.adaptive(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        secondary: Icon(p.icone, size: 20, color: cores.info),
+        secondary: Icon(icone, size: 20, color: cores.info),
         title: Text(
-          context.t(p.titulo),
+          titulo,
           style: Theme.of(context).textTheme.titleSmall,
         ),
-        subtitle: Text(context.t(p.descricao)),
+        subtitle: Text(descricao),
         value: marcado,
-        onChanged: onChanged == null ? null : (v) => onChanged!(p, v),
+        onChanged: onChanged,
       ),
     );
   }

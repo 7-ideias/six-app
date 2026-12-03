@@ -486,11 +486,11 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         _isLoading && _sessaoAtual == null && _resumo == null;
     final Widget body =
         initialLoading
-            ? KeyedSubtree(
+            ? SizedBox.expand(
               key: const ValueKey<String>('operacoes-caixa-loading'),
-              child: _buildLoading(theme),
+              child: _buildLoading(),
             )
-            : KeyedSubtree(
+            : SizedBox.expand(
               key: const ValueKey<String>('operacoes-caixa-content'),
               child: SingleChildScrollView(
                 controller: _scrollController,
@@ -622,22 +622,30 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     );
   }
 
-  Widget _buildLoading(ThemeData theme) {
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        decoration: _softBox(theme),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2.4),
-            ),
-            SizedBox(width: 12),
-            Text('Carregando operações de caixa...'),
-          ],
+  Widget _buildLoading() {
+    return Semantics(
+      label: context.t('common.loading'),
+      liveRegion: true,
+      child: SingleChildScrollView(
+        primary: false,
+        padding: SixWebPageShell.scrollPadding,
+        child: LayoutBuilder(
+          builder: (context, constraints) => Column(
+            children: [
+              sixWebResponsiveGroup(
+                compact: constraints.maxWidth < 820,
+                spacing: SixWebPageShell.sectionSpacing,
+                children: const [
+                  SixWebLoadingBlock(height: 104, highlight: true),
+                  SixWebLoadingBlock(height: 104),
+                  SixWebLoadingBlock(height: 104),
+                  SixWebLoadingBlock(height: 104),
+                ],
+              ),
+              SixWebPageShell.sectionGap,
+              const SixWebLoadingBlock(height: 240),
+            ],
+          ),
         ),
       ),
     );
@@ -869,6 +877,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   Widget _buildPainelAbertura(ThemeData theme) {
+    final cashDeskLabel = context.t('caixa.operacoes.mobile.cashDesk');
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -888,24 +897,29 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             spacing: 12,
             runSpacing: 12,
             children: <Widget>[
-              SixWebSelectField(
+              _buildFieldBox(
+                theme,
                 width: 340,
-                label: context.t('caixa.operacoes.mobile.cashDesk'),
-                icon: Icons.store_mall_directory_outlined,
-                value: _caixaSelecionado?.id ?? '',
-                displayValue: _caixaSelecionado?.nome ?? context.t('caixa.operacoes.mobile.select'),
-                items: [for (final desk in _caixasDisponiveis) desk.id],
-                itemLabel: (id) => _primeiroCaixaPorId(id)?.nome ?? id,
-                enabled: !_confirmandoAberturaCaixa &&
-                    (_usuarioEhAdministrador || _caixasDisponiveis.isNotEmpty),
-                onSelected: (id) => setState(() => _caixaSelecionado = _primeiroCaixaPorId(id)),
-                addLabel: context.t('cashDesk.create.add'),
-                onAdd: _usuarioEhAdministrador ? () => _editarNomeCaixa() : null,
-                editLabel: context.t('cashDesk.rename.title'),
-                onEdit: _usuarioEhAdministrador ? (id) {
-                  final caixa = _primeiroCaixaPorId(id);
-                  if (caixa != null) _editarNomeCaixa(caixa);
-                } : null,
+                label: cashDeskLabel,
+                child: SixWebSelectField(
+                  label: cashDeskLabel,
+                  showInlineLabel: false,
+                  icon: Icons.store_mall_directory_outlined,
+                  value: _caixaSelecionado?.id ?? '',
+                  displayValue: _caixaSelecionado?.nome ?? context.t('caixa.operacoes.mobile.select'),
+                  items: [for (final desk in _caixasDisponiveis) desk.id],
+                  itemLabel: (id) => _primeiroCaixaPorId(id)?.nome ?? id,
+                  enabled: !_confirmandoAberturaCaixa &&
+                      (_usuarioEhAdministrador || _caixasDisponiveis.isNotEmpty),
+                  onSelected: (id) => setState(() => _caixaSelecionado = _primeiroCaixaPorId(id)),
+                  addLabel: context.t('cashDesk.create.add'),
+                  onAdd: _usuarioEhAdministrador ? () => _editarNomeCaixa() : null,
+                  editLabel: context.t('cashDesk.rename.title'),
+                  onEdit: _usuarioEhAdministrador ? (id) {
+                    final caixa = _primeiroCaixaPorId(id);
+                    if (caixa != null) _editarNomeCaixa(caixa);
+                  } : null,
+                ),
               ),
               _buildFieldBox(
                 theme,

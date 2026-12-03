@@ -41,6 +41,8 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
   final AuthService _authService = AuthService();
   final AdminVisualAssetsService _service = AdminVisualAssetsService();
 
+  final ScrollController _scrollController = ScrollController();
+
   bool _checkingAccess = true;
   bool _loading = false;
   bool _forcing = false;
@@ -72,6 +74,7 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _service.dispose();
     super.dispose();
   }
@@ -272,16 +275,50 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
         context.watch<ColaboradorAutorizacoesProvider>();
     if (!auth.ehSuperUsuario) return const SizedBox.shrink();
 
-    final Widget content = _buildContent(texts);
+    final Widget content = SixWebPageShell(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          SingleChildScrollView(
+            controller: _scrollController,
+            padding: const EdgeInsets.only(bottom: 72),
+            child: _buildContent(texts),
+          ),
+          PositionedDirectional(
+            end: 8,
+            bottom: 8,
+            child: ListenableBuilder(
+              listenable: _scrollController,
+              builder: (context, _) {
+                if (!_scrollController.hasClients || _scrollController.offset <= 240) {
+                  return const SizedBox.shrink();
+                }
+                return FloatingActionButton.small(
+                  heroTag: null,
+                  tooltip: texts.backToTop,
+                  onPressed: () {
+                    if (MediaQuery.disableAnimationsOf(context)) {
+                      _scrollController.jumpTo(0);
+                    } else {
+                      _scrollController.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 350),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  },
+                  child: const Icon(Icons.arrow_upward_rounded),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
     if (widget.embeddedInMainShell) {
       return ColoredBox(
         color: Theme.of(context).scaffoldBackgroundColor,
-        child: SixWebPageShell(
-          child: SingleChildScrollView(
-            padding: SixWebPageShell.scrollPadding,
-            child: content,
-          ),
-        ),
+        child: content,
       );
     }
 
@@ -298,7 +335,7 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
       onRefresh: () => _reload(loadCompanies: true),
       refreshing: _loading,
       loggingOut: _loggingOut,
-      standardPageSpacing: true,
+      childHandlesScrolling: true,
       child: content,
     );
   }
@@ -3001,6 +3038,9 @@ class _VisualAssetsTexts {
 
   String _pick(String pt, String en, String es) =>
       language == 'en' ? en : language == 'es' ? es : pt;
+
+  String get backToTop =>
+      _pick('Voltar ao topo', 'Back to top', 'Volver al inicio');
 
   String slotTitle(BuildContext context, AdminVisualAssetSlotPanel slot) {
     final labels = <String, List<String>>{

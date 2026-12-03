@@ -20,6 +20,7 @@ class SixWebSelectField extends StatefulWidget {
     this.width,
     this.tooltip,
     this.enabled = true,
+    this.showInlineLabel = true,
   });
 
   final String label;
@@ -37,6 +38,7 @@ class SixWebSelectField extends StatefulWidget {
   final double? width;
   final String? tooltip;
   final bool enabled;
+  final bool showInlineLabel;
 
   @override
   State<SixWebSelectField> createState() => _SixWebSelectFieldState();
@@ -198,7 +200,9 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                 child: AnimatedContainer(
                   duration: WebThemeTokens.transitionDuration,
                   curve: WebThemeTokens.transitionCurve,
-                  constraints: const BoxConstraints(minHeight: 64),
+                  constraints: BoxConstraints(
+                    minHeight: widget.showInlineLabel ? 64 : 52,
+                  ),
                   padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
                   decoration: BoxDecoration(
                     color:
@@ -245,16 +249,18 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: <Widget>[
-                            Text(
-                              widget.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: tokens.secondaryText,
-                                fontWeight: FontWeight.w700,
+                            if (widget.showInlineLabel) ...[
+                              Text(
+                                widget.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: tokens.secondaryText,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
+                              const SizedBox(height: 4),
+                            ],
                             Text(
                               widget.displayValue ?? widget.itemLabel?.call(widget.value) ?? widget.value,
                               maxLines: 1,
