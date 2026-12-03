@@ -16,6 +16,7 @@ import '../../providers/locale_settings_provider.dart';
 import '../components/web/six_web_animated_dialog.dart';
 import '../components/web/six_managed_web_hero.dart';
 import '../components/web_dashboard_widgets.dart';
+import '../components/user_profile_avatar_image.dart';
 import '../layouts/six_web_page_shell.dart';
 import '../theme/web_theme_tokens.dart';
 import 'colaborador_convite_web_body.dart';
@@ -737,13 +738,19 @@ class _ColaboradoresUsuarioListPageState
                   CircleAvatar(
                     radius: 24,
                     backgroundColor: tokens.info.withValues(alpha: 0.10),
-                    child: Text(
-                      _initials(colaborador.nome),
-                      style: TextStyle(
-                        color: tokens.info,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
+                    child: colaborador.foto.trim().isNotEmpty
+                        ? UserProfileAvatarImage(
+                            imageValue: colaborador.foto,
+                            circle: true,
+                            size: 48,
+                            fallbackIcon: Icons.person_outline_rounded,
+                            fallbackIconSize: 24,
+                            fallbackColor: tokens.info,
+                          )
+                        : Text(
+                            _initials(colaborador.nome),
+                            style: TextStyle(color: tokens.info, fontWeight: FontWeight.w900),
+                          ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

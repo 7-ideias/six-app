@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:sixpos/presentation/components/user_profile_avatar_image.dart';
 import 'package:sixpos/data/models/colaborador_usuario_model.dart';
 import 'package:sixpos/data/services/colaborador_usuario/colaborador_usuario_api_client.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -16,7 +17,16 @@ class _Directory extends Fake implements ColaboradorUsuarioApiClient {
   final int status;
 
   @override
-  Future<List<ColaboradorUsuarioResumo>> listarColaboradores() async => [];
+  Future<List<ColaboradorUsuarioResumo>> listarColaboradores() async =>
+      status == 200
+          ? [
+            ColaboradorUsuarioResumo.fromJson({
+              'nome': 'Joana',
+              'foto': 'https://example.com/profile.png',
+            }),
+            ColaboradorUsuarioResumo.fromJson({'nome': 'Rui Silva'}),
+          ]
+          : [];
 
   @override
   Future<List<ConviteColaboradorPendente>> listarConvitesPendentes() async {
@@ -64,6 +74,19 @@ void main() {
         _ => ctx.t('colaborador.invite.nonePending'),
       };
       expect(find.text(expected), findsOneWidget);
+      if (status == 200) {
+        final avatar = find.byType(UserProfileAvatarImage);
+        await tester.scrollUntilVisible(
+          avatar,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(
+          tester.widget<UserProfileAvatarImage>(avatar).imageValue,
+          'https://example.com/profile.png',
+        );
+        expect(find.text('RS'), findsOneWidget);
+      }
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 2));
     });

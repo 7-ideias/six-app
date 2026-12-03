@@ -13,6 +13,7 @@ import '../../design_system/themes/six_mobile_color_scheme.dart';
 import '../../l10n/six_i18n.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../components/mobile/six_mobile_page_shell.dart';
+import '../components/mobile/convite_enviado_mobile.dart';
 
 enum _ConviteDeliveryAction { email, share }
 
@@ -73,6 +74,7 @@ class _ColaboradorCadastroMobileScreenState
   bool _loading = false;
   _ConviteDeliveryAction? _loadingAction;
   ColaboradorConviteResponse? _convite;
+  ColaboradorConviteResponse? _conviteEnviado;
 
   SixMobileColorScheme get _colors => context.sixMobileColors;
   bool get _cadastroCompleto =>
@@ -334,27 +336,7 @@ class _ColaboradorCadastroMobileScreenState
           context.read<LocaleSettingsProvider>().currentLocale.toLanguageTag(),
     );
     if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder:
-          (dialogContext) => AlertDialog(
-            icon: Icon(Icons.mark_email_read_outlined, color: _colors.accent),
-            title: Text(context.t('colaborador.invite.emailSent')),
-            content: Text(
-              '${convite.emailConvidado}\n\n${context.t('colaborador.invite.awaitingAcceptance')}',
-            ),
-            actions: [
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(context.t('common.close')),
-              ),
-            ],
-          ),
-    );
-    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-      Navigator.of(context).pop(true);
-    }
+    setState(() => _conviteEnviado = convite);
   }
 
   Future<void> _compartilharConvite(ColaboradorConviteResponse convite) async {
@@ -444,6 +426,14 @@ class _ColaboradorCadastroMobileScreenState
   @override
   Widget build(BuildContext context) {
     context.watch<LocaleSettingsProvider>();
+    final enviado = _conviteEnviado;
+    if (enviado != null) {
+      return ConviteEnviadoMobile(
+        nome: enviado.nomeConvidado,
+        email: enviado.emailConvidado,
+        onClose: () => Navigator.of(context).pop(true),
+      );
+    }
     return PopScope(
       canPop: !_loading && _escolhendoJornada,
       onPopInvokedWithResult: (bool didPop, Object? result) {
