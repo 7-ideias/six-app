@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/di/caixa_module.dart';
+import '../components/cash_desk_name_form.dart';
 import '../../data/models/caixa_completo_movimentos_models.dart';
 import '../../data/models/caixa_models.dart';
 import '../../data/services/caixa/caixa_api_client.dart';
@@ -887,19 +888,24 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             spacing: 12,
             runSpacing: 12,
             children: <Widget>[
-              _buildFieldBox(
-                theme,
+              SixWebSelectField(
                 width: 340,
-                label: 'Caixa / guichê',
-                child: _buildDropdown<CaixaOuGuiche>(
-                  theme,
-                  value: _caixaSelecionado,
-                  items: _caixasDisponiveis,
-                  onChanged:
-                      (value) => setState(() => _caixaSelecionado = value),
-                  itemLabel: (item) => item.nome,
-                  hint: 'Selecione',
-                ),
+                label: context.t('caixa.operacoes.mobile.cashDesk'),
+                icon: Icons.store_mall_directory_outlined,
+                value: _caixaSelecionado?.id ?? '',
+                displayValue: _caixaSelecionado?.nome ?? context.t('caixa.operacoes.mobile.select'),
+                items: [for (final desk in _caixasDisponiveis) desk.id],
+                itemLabel: (id) => _primeiroCaixaPorId(id)?.nome ?? id,
+                enabled: !_confirmandoAberturaCaixa &&
+                    (_usuarioEhAdministrador || _caixasDisponiveis.isNotEmpty),
+                onSelected: (id) => setState(() => _caixaSelecionado = _primeiroCaixaPorId(id)),
+                addLabel: context.t('cashDesk.create.add'),
+                onAdd: _usuarioEhAdministrador ? () => _editarNomeCaixa() : null,
+                editLabel: context.t('cashDesk.rename.title'),
+                onEdit: _usuarioEhAdministrador ? (id) {
+                  final caixa = _primeiroCaixaPorId(id);
+                  if (caixa != null) _editarNomeCaixa(caixa);
+                } : null,
               ),
               _buildFieldBox(
                 theme,
@@ -1886,32 +1892,29 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     );
   }
 
-  Widget _buildDropdown<T>(
-    ThemeData theme, {
-    required T? value,
-    required List<T> items,
-    required void Function(T?) onChanged,
-    required String Function(T item) itemLabel,
-    String? hint,
-  }) {
-    final tokens = WebThemeTokens.of(context);
-    return DropdownButtonFormField<T>(
-      initialValue: items.contains(value) ? value : null,
-      isExpanded: true,
-      dropdownColor: tokens.menuBackground,
-      style: TextStyle(color: tokens.primaryText, fontWeight: FontWeight.w700),
-      decoration: _inputDecoration(theme, hint: hint),
-      items:
-          items
-              .map(
-                (item) => DropdownMenuItem<T>(
-                  value: item,
-                  child: Text(itemLabel(item), overflow: TextOverflow.ellipsis),
-                ),
-              )
-              .toList(),
-      onChanged: onChanged,
+  Future<void> _editarNomeCaixa([CaixaOuGuiche? atual]) async {
+    final novo = await showSixWebDialog<CaixaOuGuiche>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.t(atual == null ? 'cashDesk.create.add' : 'cashDesk.rename.title')),
+        content: SizedBox(width: 360, child: CashDeskNameForm(
+          service: _caixaService,
+          existing: _caixasDisponiveis,
+          current: atual,
+        )),
+      ),
     );
+    if (!mounted || novo == null) return;
+    setState(() {
+      _caixasDisponiveis = [
+        for (final desk in _caixasDisponiveis) desk.id == novo.id ? novo : desk,
+        if (!_caixasDisponiveis.any((desk) => desk.id == novo.id)) novo,
+      ];
+      if (atual == null || _caixaSelecionado?.id == novo.id) {
+        _caixaSelecionado = novo;
+      }
+    });
   }
 
   Widget _buildFiltroCaixaAction() {
