@@ -109,6 +109,8 @@ class _ColaboradoresUsuarioListPageState
   String? _erro;
   List<ColaboradorUsuarioResumo> _colaboradores = <ColaboradorUsuarioResumo>[];
   String _filter = '';
+  List<ConviteColaboradorPendente> _pendentes = const [];
+  bool _falhaConvites = false;
 
   List<ColaboradorUsuarioResumo> get _items {
     final String term = _filter.toLowerCase().replaceAll(
@@ -150,9 +152,18 @@ class _ColaboradoresUsuarioListPageState
     try {
       final List<ColaboradorUsuarioResumo> data =
           await _api.listarColaboradores();
+      List<ConviteColaboradorPendente> pendentes = const [];
+      bool falhaConvites = false;
+      try {
+        pendentes = await _api.listarConvitesPendentes();
+      } catch (_) {
+        falhaConvites = true;
+      }
       if (!mounted) return;
       setState(() {
         _colaboradores = data;
+        _pendentes = pendentes;
+        _falhaConvites = falhaConvites;
         _loading = false;
       });
     } on ColaboradorUsuarioApiException catch (error) {
@@ -500,6 +511,43 @@ class _ColaboradoresUsuarioListPageState
     );
   }
 
+  List<Widget> _convitesPendentes() {
+    if (_falhaConvites) {
+      return [_inlineError(context.t('colaborador.invite.pendingLoadError'))];
+    }
+    final itens = _pendentes.where((convite) => convite.corresponde(_filter));
+    if (itens.isEmpty) {
+      if (_colaboradores.isEmpty && _filter.trim().isNotEmpty) {
+        return [_empty(searchResult: true)];
+      }
+      return const [];
+    }
+    return [
+      const SizedBox(height: 16),
+      Semantics(
+        header: true,
+        child: Text(
+          context.t('colaborador.invite.awaitingAcceptance'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+      ),
+      for (final convite in itens)
+        Card(
+          color: WebThemeTokens.of(context).surfaceElevated,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: WebThemeTokens.of(context).cardBorder),
+          ),
+          child: ListTile(
+            leading: const Icon(Icons.mark_email_unread_outlined),
+            title: Text(convite.nome.isEmpty ? convite.email : convite.nome),
+            subtitle: convite.nome.isEmpty ? null : Text(convite.email),
+          ),
+        ),
+    ];
+  }
+
   Widget _body() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     if (_loading && _colaboradores.isEmpty) {
@@ -510,7 +558,7 @@ class _ColaboradoresUsuarioListPageState
       return _errorState();
     }
 
-    if (_colaboradores.isEmpty) {
+    if (_colaboradores.isEmpty && _pendentes.isEmpty && !_falhaConvites) {
       return RefreshIndicator(
         onRefresh: _reload,
         child: LayoutBuilder(
@@ -536,36 +584,41 @@ class _ColaboradoresUsuarioListPageState
             physics: const AlwaysScrollableScrollPhysics(),
             padding: SixWebPageShell.scrollPadding,
             children: <Widget>[
-              SixWebEntry(order: 0, child: _kpis(compact)),
+              if (_colaboradores.isNotEmpty)
+                SixWebEntry(order: 0, child: _kpis(compact)),
               SixWebPageShell.sectionGap,
               SixWebEntry(order: 4, child: _searchSection()),
+              ..._convitesPendentes(),
               if (_erro != null) ...<Widget>[
                 SixWebPageShell.sectionGap,
                 _inlineError(_erro!),
               ],
-              SixWebPageShell.sectionGap,
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      _t(
-                        'colaboradores.foundCollaborators',
-                        'Colaboradores encontrados',
-                      ),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: tokens.primaryText,
-                        fontWeight: FontWeight.w900,
+              if (_colaboradores.isNotEmpty) ...[
+                SixWebPageShell.sectionGap,
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        _t(
+                          'colaboradores.foundCollaborators',
+                          'Colaboradores encontrados',
+                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: tokens.primaryText,
+                              fontWeight: FontWeight.w900,
+                            ),
                       ),
                     ),
-                  ),
-                  _countChip(_formatCount(_items.length)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (_items.isEmpty)
-                _empty(searchResult: true)
-              else
-                ..._items.map(_card),
+                    _countChip(_formatCount(_items.length)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_items.isEmpty)
+                  _empty(searchResult: true)
+                else
+                  ..._items.map(_card),
+              ],
             ],
           );
         },

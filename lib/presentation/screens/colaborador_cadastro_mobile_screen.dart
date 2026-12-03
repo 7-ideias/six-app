@@ -65,7 +65,9 @@ class _ColaboradorCadastroMobileScreenState
   String _moeda = 'BRL';
   String _periodicidade = 'MENSAL';
   String _metodoPagamento = 'TRANSFERENCIA';
-  int _etapaAtual = 0;
+  // A escolha da jornada antecede as etapas numeradas do formulário.
+  int _etapaAtual = -1;
+  bool get _escolhendoJornada => _etapaAtual < 0;
 
   final _marcadas = PermissaoColaborador.iniciais();
   bool _loading = false;
@@ -234,7 +236,7 @@ class _ColaboradorCadastroMobileScreenState
       if (!mounted) return;
       setState(() => _convite = response);
       await _executarAcaoConvite(response, action);
-      if (!mounted) return;
+      if (action == _ConviteDeliveryAction.email || !mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -332,14 +334,27 @@ class _ColaboradorCadastroMobileScreenState
           context.read<LocaleSettingsProvider>().currentLocale.toLanguageTag(),
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _t('colaborador.invite.emailSent', 'Convite enviado por e-mail.'),
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (dialogContext) => AlertDialog(
+            icon: Icon(Icons.mark_email_read_outlined, color: _colors.accent),
+            title: Text(context.t('colaborador.invite.emailSent')),
+            content: Text(
+              '${convite.emailConvidado}\n\n${context.t('colaborador.invite.awaitingAcceptance')}',
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(context.t('common.close')),
+              ),
+            ],
+          ),
     );
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(context).pop(true);
+    }
   }
 
   Future<void> _compartilharConvite(ColaboradorConviteResponse convite) async {
@@ -405,7 +420,6 @@ class _ColaboradorCadastroMobileScreenState
     if (_loading || _tipoCadastro == tipo) return;
     setState(() {
       _tipoCadastro = tipo;
-      _etapaAtual = 0;
       _convite = null;
     });
   }
@@ -420,7 +434,7 @@ class _ColaboradorCadastroMobileScreenState
   }
 
   void _back() {
-    if (_etapaAtual > 0) {
+    if (!_escolhendoJornada) {
       setState(() => _etapaAtual -= 1);
     } else {
       Navigator.of(context).pop(_convite != null);
@@ -431,7 +445,7 @@ class _ColaboradorCadastroMobileScreenState
   Widget build(BuildContext context) {
     context.watch<LocaleSettingsProvider>();
     return PopScope(
-      canPop: !_loading && _etapaAtual == 0,
+      canPop: !_loading && _escolhendoJornada,
       onPopInvokedWithResult: (bool didPop, Object? result) {
         if (!didPop && !_loading) _back();
       },
@@ -459,31 +473,34 @@ class _ColaboradorCadastroMobileScreenState
               controller: controller,
               padding: EdgeInsets.fromLTRB(16, topInset, 16, 24),
               children: <Widget>[
-                _journeySelector(),
-                const SizedBox(height: 14),
-                _qualityCard(),
-                const SizedBox(height: 14),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  transitionBuilder:
-                      (Widget child, Animation<double> value) => FadeTransition(
-                        opacity: value,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0.03, 0),
-                            end: Offset.zero,
-                          ).animate(value),
-                          child: child,
-                        ),
-                      ),
-                  child: KeyedSubtree(
-                    key: ValueKey<String>('$_tipoCadastro-$_etapaAtual'),
-                    child: _stepContent(),
-                  ),
-                ),
-                if (_convite != null) ...<Widget>[
+                if (_escolhendoJornada)
+                  _journeySelector()
+                else ...[
+                  _qualityCard(),
                   const SizedBox(height: 14),
-                  _inviteResult(_convite!),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    transitionBuilder:
+                        (Widget child, Animation<double> value) =>
+                            FadeTransition(
+                              opacity: value,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0.03, 0),
+                                  end: Offset.zero,
+                                ).animate(value),
+                                child: child,
+                              ),
+                            ),
+                    child: KeyedSubtree(
+                      key: ValueKey<String>('$_tipoCadastro-$_etapaAtual'),
+                      child: _stepContent(),
+                    ),
+                  ),
+                  if (_convite != null) ...<Widget>[
+                    const SizedBox(height: 14),
+                    _inviteResult(_convite!),
+                  ],
                 ],
               ],
             ),
@@ -1287,7 +1304,8 @@ class _ColaboradorCadastroMobileScreenState
   );
 
   Future<void> _pickDate(TextEditingController controller, String title) async {
-    DateTime selected = DateTime.tryParse(controller.text) ??
+    DateTime selected =
+        DateTime.tryParse(controller.text) ??
         context.read<LocaleSettingsProvider>().calendarNow;
     final DateTime? result = await showModalBottomSheet<DateTime>(
       context: context,
@@ -1537,7 +1555,7 @@ class _ColaboradorCadastroMobileScreenState
             OutlinedButton(
               onPressed: _loading ? null : _back,
               child: Text(
-                _etapaAtual == 0
+                _escolhendoJornada
                     ? _t('common.cancel', 'Cancelar')
                     : _t('common.back', 'Voltar'),
               ),

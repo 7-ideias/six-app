@@ -50,6 +50,8 @@ class _ColaboradoresUsuarioMobileScreenState
   bool _loading = false;
   String? _erro;
   String _filter = '';
+  List<ConviteColaboradorPendente> _pendentes = const [];
+  bool _falhaConvites = false;
   List<ColaboradorUsuarioResumo> _colaboradores = <ColaboradorUsuarioResumo>[];
 
   List<ColaboradorUsuarioResumo> get _items {
@@ -95,11 +97,24 @@ class _ColaboradoresUsuarioMobileScreenState
     try {
       final List<ColaboradorUsuarioResumo> data =
           await _api.listarColaboradores();
+      List<ConviteColaboradorPendente> pendentes = const [];
+      bool falhaConvites = false;
+      try {
+        pendentes = await _api.listarConvitesPendentes();
+      } catch (_) {
+        falhaConvites = true;
+      }
       if (!mounted) {
         return;
       }
       setState(() {
         _colaboradores = data;
+        _pendentes = pendentes;
+        _falhaConvites = falhaConvites;
+        if (data.length <= 5 && _filter.isNotEmpty) {
+          _search.clear();
+          _filter = '';
+        }
         _loading = false;
       });
     } on ColaboradorUsuarioApiException catch (error) {
@@ -312,9 +327,47 @@ class _ColaboradoresUsuarioMobileScreenState
     );
   }
 
+  List<Widget> _convitesPendentes() {
+    if (_falhaConvites) {
+      return [_inlineError(context.t('colaborador.invite.pendingLoadError'))];
+    }
+    final itens = _pendentes.where((convite) => convite.corresponde(_filter));
+    if (itens.isEmpty) {
+      if (_colaboradores.isEmpty && _filter.trim().isNotEmpty) {
+        return [_emptyState(searchResult: true)];
+      }
+      return const [];
+    }
+    return [
+      const SizedBox(height: 16),
+      Semantics(
+        header: true,
+        child: Text(
+          context.t('colaborador.invite.awaitingAcceptance'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+      ),
+      for (final convite in itens)
+        Card(
+          color: _surfaceColor,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: _borderColor),
+          ),
+          child: ListTile(
+            leading: const Icon(Icons.mark_email_unread_outlined),
+            title: Text(convite.nome.isEmpty ? convite.email : convite.nome),
+            subtitle: convite.nome.isEmpty ? null : Text(convite.email),
+          ),
+        ),
+    ];
+  }
+
   Widget _body(ScrollController scrollController, double topInset) {
-    final bool exibirAtalhoDesempenho =
-        !context.watch<ColaboradorAutorizacoesProvider>().ehColaborador;
+    final bool exibirAtalhoDesempenho = !context
+        .watch<ColaboradorAutorizacoesProvider>()
+        .ehColaborador;
 
     if (_loading && _colaboradores.isEmpty) {
       return _MobileColaboradoresLoading(topInset: topInset);
@@ -324,7 +377,7 @@ class _ColaboradoresUsuarioMobileScreenState
       return _errorState();
     }
 
-    if (_colaboradores.isEmpty) {
+    if (_colaboradores.isEmpty && _pendentes.isEmpty && !_falhaConvites) {
       return RefreshIndicator(
         onRefresh: _reload,
         child: ListView(
@@ -345,57 +398,65 @@ class _ColaboradoresUsuarioMobileScreenState
         physics: AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(16, topInset, 16, 24),
         children: <Widget>[
-          _entry(
-            order: 0,
-            child: _headerCard(showPerformanceShortcut: exibirAtalhoDesempenho),
-          ),
-          SizedBox(height: 14),
-          _entry(order: 1, child: _searchBox()),
+          if (_colaboradores.isNotEmpty)
+            _entry(
+              order: 0,
+              child: _headerCard(
+                showPerformanceShortcut: exibirAtalhoDesempenho,
+              ),
+            ),
+          if (_colaboradores.length > 5) ...[
+            const SizedBox(height: 14),
+            _entry(order: 1, child: _searchBox()),
+          ],
+          ..._convitesPendentes(),
           if (_erro != null) ...<Widget>[
             SizedBox(height: 12),
             _inlineError(_erro!),
           ],
-          SizedBox(height: 16),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  _t(
-                    'colaboradores.foundCollaborators',
-                    'Colaboradores encontrados',
-                  ),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: _surfaceElevatedColor,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: _strongBorderColor),
-                ),
-                child: Text(
-                  _formatCount(_items.length),
-                  style: TextStyle(
-                    color: _accentColor,
-                    fontWeight: FontWeight.w900,
+          if (_colaboradores.isNotEmpty) ...[
+            SizedBox(height: 16),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    _t(
+                      'colaboradores.foundCollaborators',
+                      'Colaboradores encontrados',
+                    ),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: 12),
-          if (_items.isEmpty)
-            _emptyState(searchResult: true)
-          else
-            ..._items.toList().asMap().entries.map(
-              (MapEntry<int, ColaboradorUsuarioResumo> entry) => _entry(
-                order: entry.key + 2,
-                child: _colaboradorCard(entry.value),
-              ),
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: _surfaceElevatedColor,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: _strongBorderColor),
+                  ),
+                  child: Text(
+                    _formatCount(_items.length),
+                    style: TextStyle(
+                      color: _accentColor,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
             ),
+            SizedBox(height: 12),
+            if (_items.isEmpty)
+              _emptyState(searchResult: true)
+            else
+              ..._items.toList().asMap().entries.map(
+                (MapEntry<int, ColaboradorUsuarioResumo> entry) => _entry(
+                  order: entry.key + 2,
+                  child: _colaboradorCard(entry.value),
+                ),
+              ),
+          ],
         ],
       ),
     );

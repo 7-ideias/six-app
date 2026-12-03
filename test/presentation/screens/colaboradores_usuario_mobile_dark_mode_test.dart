@@ -51,7 +51,7 @@ void main() {
       _hasDecoratedAncestorColor(
         tester,
         find.text('Equipe'),
-        SixMobileColorScheme.dark.surface,
+        SixMobileColorScheme.dark.primary,
       ),
       isTrue,
     );
@@ -63,14 +63,68 @@ void main() {
       ),
       isTrue,
     );
-    expect(
-      _hasDecoratedAncestorColor(
+    expect(find.text('Buscar colaborador...'), findsNothing);
+  });
+
+  for (final total in [5, 6]) {
+    testWidgets('busca mobile com $total colaboradores', (tester) async {
+      await _pumpCollaborators(
         tester,
+        apiClient: _FakeColaboradorUsuarioApiClient(
+          colaboradores: List.generate(
+            total,
+            (i) => _colaborador(
+              id: '$i',
+              nome: 'Pessoa $i',
+              nomeDeGuerra: '',
+              email: '',
+              celular: '',
+            ),
+          ),
+        ),
+      );
+      expect(
         find.text('Buscar colaborador...'),
-        SixMobileColorScheme.dark.surface,
+        total == 6 ? findsOneWidget : findsNothing,
+      );
+    });
+  }
+
+  testWidgets('convite pendente aparece mesmo sem vínculos ativos', (
+    tester,
+  ) async {
+    await _pumpCollaborators(
+      tester,
+      apiClient: const _FakeColaboradorUsuarioApiClient(
+        pendentes: [
+          ConviteColaboradorPendente(nome: 'Ana', email: 'ana@example.com'),
+        ],
       ),
-      isTrue,
     );
+    expect(find.text('Aguardando aceite do convite'), findsOneWidget);
+    expect(find.text('ana@example.com'), findsOneWidget);
+    expect(find.text('Nenhum colaborador encontrado'), findsNothing);
+    expect(find.text('Ativo'), findsNothing);
+  });
+
+  testWidgets('escolha da jornada antecede os dados essenciais', (
+    tester,
+  ) async {
+    await _pumpCollaborators(
+      tester,
+      apiClient: const _FakeColaboradorUsuarioApiClient(),
+    );
+    await tester.tap(find.byIcon(Icons.add_rounded).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Escolha a jornada'), findsOneWidget);
+    expect(find.text('Dados essenciais'), findsNothing);
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escolha a jornada'), findsNothing);
+    expect(find.text('Dados essenciais'), findsOneWidget);
+    await tester.tap(find.text('Voltar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escolha a jornada'), findsOneWidget);
   });
 
   testWidgets('collaborators empty state keeps dark mobile surface', (
@@ -82,11 +136,11 @@ void main() {
     );
 
     expect(_scaffoldBackground(tester), SixMobileColorScheme.dark.background);
-    expect(find.text('Nenhum colaborador encontrado'), findsOneWidget);
+    expect(find.text('Cadastre seu primeiro colaborador'), findsOneWidget);
     expect(
       _hasDecoratedAncestorColor(
         tester,
-        find.text('Nenhum colaborador encontrado'),
+        find.text('Cadastre seu primeiro colaborador'),
         SixMobileColorScheme.dark.surface,
       ),
       isTrue,
@@ -125,7 +179,7 @@ void main() {
                 ),
               )
               .dy >
-          tester.getTopLeft(find.text('Buscar colaborador...')).dy,
+          tester.getTopLeft(find.text('Colaboradores encontrados')).dy,
       isFalse,
     );
   });
@@ -251,25 +305,43 @@ bool _hasDecoratedAncestorColor(
   Finder child,
   Color expected,
 ) {
+  final inkSurfaces = tester.widgetList<Ink>(
+    find.ancestor(of: child, matching: find.byType(Ink)),
+  );
+  if (inkSurfaces.any(
+    (ink) =>
+        ink.decoration is BoxDecoration &&
+        (ink.decoration as BoxDecoration).color == expected,
+  )) {
+    return true;
+  }
   return tester
       .widgetList<Container>(
         find.ancestor(of: child, matching: find.byType(Container)),
       )
       .any((Container container) {
         final Decoration? decoration = container.decoration;
-        return decoration is BoxDecoration && decoration.color == expected;
+        return decoration is BoxDecoration &&
+            (decoration.color == expected ||
+                (decoration.gradient?.colors.contains(expected) ?? false));
       });
 }
 
 class _FakeColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
+  @override
+  Future<List<ConviteColaboradorPendente>> listarConvitesPendentes() async =>
+      pendentes;
+
   @override
   Future<Map<String, dynamic>> buscarAutorizacoes(String id) async =>
       (await buscarColaborador(id)).toJson()['objAutorizacoes'] ?? {};
 
   const _FakeColaboradorUsuarioApiClient({
     this.colaboradores = const <ColaboradorUsuarioResumo>[],
+    this.pendentes = const [],
   });
 
+  final List<ConviteColaboradorPendente> pendentes;
   final List<ColaboradorUsuarioResumo> colaboradores;
 
   @override

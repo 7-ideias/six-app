@@ -3128,6 +3128,9 @@ class _FakeClienteUsuarioApiClient implements ClienteUsuarioApiClient {
 
 class _FakeColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
   @override
+  Future<List<ConviteColaboradorPendente>> listarConvitesPendentes() async => [];
+
+  @override
   Future<Map<String, dynamic>> buscarAutorizacoes(String id) async =>
       (await buscarColaborador(id)).toJson()['objAutorizacoes'] ?? {};
 

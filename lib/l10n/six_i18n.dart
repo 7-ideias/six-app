@@ -1622,6 +1622,8 @@ const Map<String, Map<String, String>> _fallbacks = {
         'Escolha como o colaborador vai receber o convite.',
     'colaborador.invite.sendingEmail': 'Enviando...',
     'colaborador.invite.emailSent': 'Convite enviado por e-mail.',
+    'colaborador.invite.awaitingAcceptance': 'Aguardando aceite do convite',
+    'colaborador.invite.pendingLoadError': 'Não foi possível carregar os convites pendentes.',
     'colaborador.invite.shareSubject': 'Convite SixoApp',
     'colaborador.invite.shareMessage':
         'Olá! Use este link para aceitar o convite de colaborador no SixoApp:\n{link}',
@@ -5194,6 +5196,8 @@ const Map<String, Map<String, String>> _fallbacks = {
         'Choose how the collaborator will receive the invite.',
     'colaborador.invite.sendingEmail': 'Sending...',
     'colaborador.invite.emailSent': 'Invite sent by email.',
+    'colaborador.invite.awaitingAcceptance': 'Awaiting invitation acceptance',
+    'colaborador.invite.pendingLoadError': 'Pending invitations could not be loaded.',
     'colaborador.invite.shareSubject': 'SixoApp invite',
     'colaborador.invite.shareMessage':
         'Hi! Use this link to accept the collaborator invite in SixoApp:\n{link}',
@@ -8495,6 +8499,8 @@ const Map<String, Map<String, String>> _fallbacks = {
         'Elige cómo el colaborador recibirá la invitación.',
     'colaborador.invite.sendingEmail': 'Enviando...',
     'colaborador.invite.emailSent': 'Invitación enviada por e-mail.',
+    'colaborador.invite.awaitingAcceptance': 'Pendiente de aceptación',
+    'colaborador.invite.pendingLoadError': 'No se pudieron cargar las invitaciones pendientes.',
     'colaborador.invite.shareSubject': 'Invitación SixoApp',
     'colaborador.invite.shareMessage':
         '¡Hola! Usa este link para aceptar la invitación de colaborador en SixoApp:\n{link}',
