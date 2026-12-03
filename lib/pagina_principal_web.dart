@@ -546,8 +546,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         return;
       }
 
-      final String mensagem =
-          json['mensagem']?.toString() ?? 'Evento recebido do backend';
+      final mensagem = json['mensagem']?.toString().trim();
+      if (mensagem == null || mensagem.isEmpty) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(mensagem), behavior: SnackBarBehavior.floating),
