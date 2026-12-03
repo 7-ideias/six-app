@@ -3128,6 +3128,9 @@ class _FakeClienteUsuarioApiClient implements ClienteUsuarioApiClient {
 
 class _FakeColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
   @override
+  Future<void> excluirConvitePendente(String id) => throw UnimplementedError();
+
+  @override
   Future<List<ConviteColaboradorPendente>> listarConvitesPendentes() async => [];
 
   @override

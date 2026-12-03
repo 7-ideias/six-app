@@ -66,7 +66,7 @@ void main() {
     expect(find.text('Buscar colaborador...'), findsNothing);
   });
 
-  for (final total in [5, 6]) {
+  for (final total in [2, 3]) {
     testWidgets('busca mobile com $total colaboradores', (tester) async {
       await _pumpCollaborators(
         tester,
@@ -85,7 +85,7 @@ void main() {
       );
       expect(
         find.text('Buscar colaborador...'),
-        total == 6 ? findsOneWidget : findsNothing,
+        total == 3 ? findsOneWidget : findsNothing,
       );
     });
   }
@@ -95,9 +95,9 @@ void main() {
   ) async {
     await _pumpCollaborators(
       tester,
-      apiClient: const _FakeColaboradorUsuarioApiClient(
+      apiClient: _FakeColaboradorUsuarioApiClient(
         pendentes: [
-          ConviteColaboradorPendente(nome: 'Ana', email: 'ana@example.com'),
+          ConviteColaboradorPendente(id: 'id-ana', nome: 'Ana', email: 'ana@example.com'),
         ],
       ),
     );
@@ -105,6 +105,12 @@ void main() {
     expect(find.text('ana@example.com'), findsOneWidget);
     expect(find.text('Nenhum colaborador encontrado'), findsNothing);
     expect(find.text('Ativo'), findsNothing);
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ana@example.com?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Excluir convite'));
+    await tester.pumpAndSettle();
+    expect(find.text('ana@example.com'), findsNothing);
   });
 
   testWidgets('escolha da jornada antecede os dados essenciais', (
@@ -328,6 +334,12 @@ bool _hasDecoratedAncestorColor(
 }
 
 class _FakeColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
+  @override
+  Future<void> excluirConvitePendente(String id) async {
+    expect(id, 'id-ana');
+    pendentes.removeWhere((convite) => convite.id == id);
+  }
+
   @override
   Future<List<ConviteColaboradorPendente>> listarConvitesPendentes() async =>
       pendentes;

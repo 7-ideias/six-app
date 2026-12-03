@@ -16,6 +16,13 @@ class _RegionalizacaoService extends Fake implements RegionalizacaoService {}
 class _Directory extends Fake implements ColaboradorUsuarioApiClient {
   _Directory(this.status);
   final int status;
+  bool excluido = false;
+
+  @override
+  Future<void> excluirConvitePendente(String id) async {
+    expect(id, 'convite-ana');
+    excluido = true;
+  }
 
   @override
   Future<List<ColaboradorUsuarioResumo>> listarColaboradores() async =>
@@ -34,9 +41,10 @@ class _Directory extends Fake implements ColaboradorUsuarioApiClient {
     if (status == 403 || status == 500) {
       throw ColaboradorUsuarioApiException(statusCode: status, body: '');
     }
-    return status == 200
+    return status == 200 && !excluido
         ? [
           const ConviteColaboradorPendente(
+            id: 'convite-ana',
             nome: 'Ana',
             email: 'ana@example.com',
           ),
@@ -64,10 +72,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       final ctx = tester.element(find.byType(ColaboradoresUsuarioListPage));
+      if (status == 204) {
+        expect(find.text(ctx.t('colaboradores.firstCollaboratorTitle')), findsOneWidget);
+        expect(find.byIcon(Icons.search_rounded), findsNothing);
+        return;
+      }
       expect(
         find.text(ctx.t('colaborador.invite.awaitingAcceptance')),
         findsOneWidget,
       );
+      expect(find.byIcon(Icons.search_rounded), findsNothing);
       final cards = find.byType(SixWebKpiCard);
       expect(cards, findsNWidgets(5));
       expect(tester.getTopLeft(cards.first).dy, tester.getTopLeft(cards.last).dy);
@@ -104,6 +118,15 @@ void main() {
           'https://example.com/profile.png',
         );
         expect(find.text('RS'), findsOneWidget);
+        await tester.ensureVisible(find.text(ctx.t('colaborador.invite.awaitingAcceptance')));
+        await tester.tap(find.text(ctx.t('colaborador.invite.awaitingAcceptance')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('ana@example.com'), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, ctx.t('colaborador.invite.delete')));
+        await tester.pumpAndSettle();
+        expect(tester.widget<SixWebKpiCard>(cards.last).value, 0);
       }
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 2));

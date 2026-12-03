@@ -1,3 +1,4 @@
+import '../components/confirmar_exclusao_convite.dart';
 import '../components/web/six_web_empty_state_card.dart';
 import 'package:sixpos/domain/services/etiqueta/edicao_permissoes_colaborador.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -111,7 +112,9 @@ class _ColaboradoresUsuarioListPageState
   bool _loading = false;
   String? _erro;
   List<ColaboradorUsuarioResumo> _colaboradores = <ColaboradorUsuarioResumo>[];
+  final Set<String> _excluindo = {};
   String _filter = '';
+  bool get _showSearch => _colaboradores.length >= 3;
   List<ConviteColaboradorPendente> _pendentes = const [];
   String? _erroConvitesKey;
 
@@ -146,6 +149,21 @@ class _ColaboradoresUsuarioListPageState
     super.dispose();
   }
 
+  Future<void> _excluirConvite(ConviteColaboradorPendente convite) async {
+    if (!_excluindo.add(convite.id)) return;
+    try {
+      final atualizar = await confirmarExclusaoConvite(
+        context: context,
+        convite: convite,
+        api: _api,
+        abrirDialogo: showSixWebDialog<bool>,
+      );
+      if (mounted && atualizar) await _reload();
+    } finally {
+      _excluindo.remove(convite.id);
+    }
+  }
+
   Future<void> _reload() async {
     setState(() {
       _loading = true;
@@ -169,6 +187,10 @@ class _ColaboradoresUsuarioListPageState
       if (!mounted) return;
       setState(() {
         _colaboradores = data;
+        if (!_showSearch && _filter.isNotEmpty) {
+          _search.clear();
+          _filter = '';
+        }
         _pendentes = pendentes;
         _erroConvitesKey = erroConvitesKey;
         _loading = false;
@@ -386,10 +408,10 @@ class _ColaboradoresUsuarioListPageState
     );
   }
 
-  Future<void> _abrirConvitesPendentes() {
+  Future<void> _abrirConvitesPendentes() async {
     final erro = _erroConvitesKey;
     final convites = _pendentes;
-    return showSixWebDialog<void>(
+    final selecionado = await showSixWebDialog<ConviteColaboradorPendente>(
       context: context,
       builder: (dialogContext) {
         final tokens = WebThemeTokens.of(dialogContext);
@@ -423,6 +445,11 @@ class _ColaboradoresUsuarioListPageState
                           leading: Icon(Icons.mail_outline_rounded, color: tokens.info),
                           title: Text(convite.nome.isEmpty ? convite.email : convite.nome),
                           subtitle: convite.nome.isEmpty ? null : Text(convite.email),
+                          trailing: convite.id.isEmpty ? null : IconButton(
+                            tooltip: context.t('colaborador.invite.delete'),
+                            icon: const Icon(Icons.delete_outline_rounded),
+                            onPressed: () => Navigator.of(dialogContext).pop(convite),
+                          ),
                         );
                       },
                     ),
@@ -431,6 +458,7 @@ class _ColaboradoresUsuarioListPageState
         );
       },
     );
+    if (selecionado != null && mounted) await _excluirConvite(selecionado);
   }
 
   Widget _body() {
@@ -466,8 +494,10 @@ class _ColaboradoresUsuarioListPageState
             padding: SixWebPageShell.scrollPadding,
             children: <Widget>[
               SixWebEntry(order: 0, child: _kpis(columns)),
-              SixWebPageShell.sectionGap,
-              SixWebEntry(order: 4, child: _searchSection()),
+              if (_showSearch) ...[
+                SixWebPageShell.sectionGap,
+                SixWebEntry(order: 4, child: _searchSection()),
+              ],
               if (_erro != null) ...<Widget>[
                 SixWebPageShell.sectionGap,
                 _inlineError(_erro!),

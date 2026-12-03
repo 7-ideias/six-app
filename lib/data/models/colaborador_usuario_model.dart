@@ -1,8 +1,9 @@
 import 'dart:convert';
 
 class ConviteColaboradorPendente {
-  const ConviteColaboradorPendente({required this.nome, required this.email});
+  const ConviteColaboradorPendente({this.id = '', required this.nome, required this.email});
 
+  final String id;
   final String nome;
   final String email;
 
