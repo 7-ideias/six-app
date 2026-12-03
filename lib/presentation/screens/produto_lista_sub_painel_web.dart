@@ -1073,11 +1073,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
             final bool paginacaoCompactaNoConteudo =
                 !widget.isSelecao && isCompact;
 
-            if (widget.modoEdicao &&
-                !widget.isSelecao &&
-                !_carregandoCatalogoEdicao &&
-                _erroCatalogoEdicao == null &&
-                todosProdutos.isEmpty) {
+            if (widget.modoEdicao && !widget.isSelecao && todosProdutos.isEmpty) {
               return ColoredBox(
                 color: tokens.workspaceBackground,
                 child: Column(
@@ -1086,7 +1082,16 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                     Expanded(
                       child: Padding(
                         padding: EdgeInsets.all(horizontalPadding),
-                        child: _buildCatalogoVazio(context),
+                        child: _carregandoCatalogoEdicao
+                            ? const Center(
+                                child: SizedBox(
+                                  width: 160,
+                                  child: LinearProgressIndicator(),
+                                ),
+                              )
+                            : _erroCatalogoEdicao != null
+                                ? _buildCatalogError(context)
+                                : _buildCatalogoVazio(context),
                       ),
                     ),
                   ],
