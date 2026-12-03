@@ -27,7 +27,7 @@ resolve_node() {
   local candidate
 
   shopt -s nullglob
-  candidates=("$runtime_dir"/*/bin/node)
+  candidates=("$runtime_dir"/*/bin/node "$HOME"/.cache/JetBrains/IntelliJIdea*/acp-agents/.runtimes/node/*/bin/node)
   shopt -u nullglob
 
   if ((${#candidates[@]} > 0)); then
