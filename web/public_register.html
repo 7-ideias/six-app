@@ -15,7 +15,7 @@
   <meta property="og:image" content="/site-assets/images/sixoapp-mark.png">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="SixoApp - Criar conta">
-  <meta name="twitter:description" content="Comece sua conta no SixoApp com login, senha ou Conta Google.">
+  <meta name="twitter:description" content="Comece sua conta no SixoApp com e-mail, senha ou Conta Google.">
   <meta name="twitter:image" content="/site-assets/images/sixoapp-mark.png">
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/site-assets/images/sixoapp-mark.png">
@@ -61,7 +61,7 @@
         <section class="register-card auth-card" aria-labelledby="register-title" data-register-form-card>
           <div class="register-card-header auth-card-header">
             <h2 id="register-title" data-i18n="form.title">Criar conta SixoApp</h2>
-            <p data-i18n="form.subtitle">Use sua Conta Google ou crie um login e senha.</p>
+            <p data-i18n="form.subtitle">Use sua Conta Google ou crie um e-mail e senha.</p>
           </div>
 
           <form class="register-form" id="register-form" data-register-form novalidate>
@@ -82,32 +82,32 @@
 
             <p class="form-alert" id="register-feedback" data-register-feedback role="alert" aria-live="polite" tabindex="-1" hidden></p>
 
-            <div class="auth-divider" aria-hidden="true"><span data-google-divider>ou crie com login e senha</span></div>
+            <div class="auth-divider" aria-hidden="true"><span data-google-divider>ou crie com e-mail e senha</span></div>
 
             <details class="auth-method-details" data-register-password-method>
               <summary class="auth-method-summary">
                 <span class="auth-method-summary-icon" aria-hidden="true">Aa</span>
                 <span class="auth-method-summary-copy">
-                  <strong><span data-i18n="form.login.label">Login</span> + <span data-i18n="form.password.label">Senha</span></strong>
-                  <small data-i18n="form.subtitle">Informe um login e uma senha para começar.</small>
+                  <strong><span data-i18n="form.login.label">E-mail</span> + <span data-i18n="form.password.label">Senha</span></strong>
+                  <small data-i18n="form.subtitle">Informe um e-mail e uma senha para começar.</small>
                 </span>
                 <span class="auth-method-summary-chevron" aria-hidden="true">⌄</span>
               </summary>
 
               <div class="auth-method-details-body">
                 <div class="field">
-                  <label for="register-login" data-i18n="form.login.label">Login</label>
+                  <label for="register-login" data-i18n="form.login.label">E-mail</label>
                   <div class="input-shell">
                     <input
                       id="register-login"
                       data-register-login
                       name="login"
-                      type="text"
+                      type="email"
                       autocomplete="username"
                       spellcheck="false"
                       required
-                      inputmode="text"
-                      placeholder="Informe seu login de acesso"
+                      inputmode="email"
+                      placeholder="nome@exemplo.com"
                       data-i18n-placeholder="form.login.placeholder"
                       disabled>
                   </div>

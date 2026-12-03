@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
 import '../exceptions/registro_otp_exception.dart';
+import '../utils/registration_email.dart';
 import 'http_client_factory.dart';
 
 class NovaEmpresaService {
@@ -31,23 +32,18 @@ class NovaEmpresaService {
     String? comercioId,
     List<String> permissoes = const ['ADMINISTRADOR'],
   }) async {
-    final identificador = (login ?? username ?? email ?? celular ?? '').trim();
-    if (identificador.isEmpty) {
-      throw Exception('Informe o login para criar a conta.');
+    final identificador = (login ?? username ?? email ?? '').trim();
+    if (!isRegistrationEmail(identificador)) {
+      throw const FormatException('Informe um e-mail válido.');
     }
 
-    final emailNormalizado = (email ?? '').trim();
     final payload = <String, dynamic>{
       'login': identificador,
-      'username': (username == null || username.trim().isEmpty)
-          ? identificador
-          : username.trim(),
+      'username': identificador,
       'senha': senha,
       'senhaInicial': senha,
       'permissoes': permissoes,
-      if (emailNormalizado.isNotEmpty) 'email': emailNormalizado,
-      if (emailNormalizado.isEmpty && identificador.contains('@'))
-        'email': identificador,
+      'email': identificador,
       if (nome != null && nome.isNotEmpty) 'nome': nome,
       if (sobrenome != null && sobrenome.isNotEmpty) 'sobrenome': sobrenome,
       if (celular != null && celular.isNotEmpty) 'celular': celular,

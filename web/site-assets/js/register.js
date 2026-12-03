@@ -32,11 +32,11 @@ import {
 
   const GOOGLE_COPY = Object.freeze({
     pt: Object.freeze({
-      'google.form.subtitle': 'Crie com Google sem senha do SixoApp ou escolha um login e senha tradicionais.',
-      'google.traditional.subtitle': 'Use esta opção somente se preferir criar um login e uma senha do SixoApp.',
+      'google.form.subtitle': 'Crie sua conta com o Google ou use seu e-mail e uma senha.',
+      'google.traditional.subtitle': 'Use seu e-mail e escolha uma senha para o SixoApp.',
       'google.helper.enabled': 'Crie sua conta diretamente com o Google. Nenhuma senha do SixoApp será criada.',
       'google.helper.disabled': 'Aceite os termos acima para criar sua conta com Google.',
-      'google.divider': 'ou crie com login e senha',
+      'google.divider': 'ou crie com e-mail e senha',
       'google.terms.prefix': 'Concordo com os ',
       'google.terms.link': 'Termos de Serviço',
       'google.privacy.prefix': ' e a ',
@@ -59,11 +59,11 @@ import {
       'google.error.registrationRequired': 'Não foi possível localizar o cadastro.',
     }),
     en: Object.freeze({
-      'google.form.subtitle': 'Create with Google without a SixoApp password, or choose a traditional login and password.',
-      'google.traditional.subtitle': 'Use this option only if you prefer to create a SixoApp login and password.',
+      'google.form.subtitle': 'Create your account with Google or use your email and a password.',
+      'google.traditional.subtitle': 'Use your email and choose a password for SixoApp.',
       'google.helper.enabled': 'Create your account directly with Google. No SixoApp password will be created.',
       'google.helper.disabled': 'Accept the terms above to create your account with Google.',
-      'google.divider': 'or create a login and password',
+      'google.divider': 'or create an email and password',
       'google.terms.prefix': 'I agree to the ',
       'google.terms.link': 'Terms of Service',
       'google.privacy.prefix': ' and the ',
@@ -86,11 +86,11 @@ import {
       'google.error.registrationRequired': 'Could not find the registration.',
     }),
     es: Object.freeze({
-      'google.form.subtitle': 'Crea con Google sin contraseña de SixoApp o elige un login y contraseña tradicionales.',
-      'google.traditional.subtitle': 'Usa esta opción solo si prefieres crear un login y una contraseña de SixoApp.',
+      'google.form.subtitle': 'Crea tu cuenta con Google o usa tu correo electrónico y una contraseña.',
+      'google.traditional.subtitle': 'Usa tu correo electrónico y elige una contraseña para SixoApp.',
       'google.helper.enabled': 'Crea tu cuenta directamente con Google. No se creará una contraseña de SixoApp.',
       'google.helper.disabled': 'Acepta los términos para crear tu cuenta con Google.',
-      'google.divider': 'o crea un login y contraseña',
+      'google.divider': 'o crea un correo electrónico y contraseña',
       'google.terms.prefix': 'Acepto los ',
       'google.terms.link': 'Términos de Servicio',
       'google.privacy.prefix': ' y la ',
@@ -233,7 +233,7 @@ import {
     if (error.code === 'terms') return elements.terms.focus();
     if (error.code === 'passwordTooShort') return elements.password.focus();
     if (error.code === 'passwordMismatch') return elements.confirmPassword.focus();
-    if (!elements.login.value.trim()) return elements.login.focus();
+    if (error.code === 'invalidEmail' || !elements.login.value.trim()) return elements.login.focus();
     if (!elements.password.value) return elements.password.focus();
     elements.confirmPassword.focus();
   }
