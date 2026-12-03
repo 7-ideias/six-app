@@ -1,3 +1,4 @@
+import 'package:sixpos/domain/services/etiqueta/etiqueta_service.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/presentation/components/mobile/permissoes_colaborador_mobile.dart';
 import 'package:flutter/material.dart';
@@ -17,9 +18,14 @@ import 'colaborador_cadastro_mobile_screen.dart';
 import 'desempenho_colaborador_mobile_screen.dart';
 
 class ColaboradoresUsuarioMobileScreen extends StatefulWidget {
-  const ColaboradoresUsuarioMobileScreen({super.key, this.apiClient});
+  const ColaboradoresUsuarioMobileScreen({
+    super.key,
+    this.apiClient,
+    this.etiquetaService,
+  });
 
   final ColaboradorUsuarioApiClient? apiClient;
+  final EtiquetaService? etiquetaService;
 
   @override
   State<ColaboradoresUsuarioMobileScreen> createState() =>
@@ -45,6 +51,8 @@ class _ColaboradoresUsuarioMobileScreenState
   Color get _errorBorderColor => _colors.errorBorder;
 
   late final ColaboradorUsuarioApiClient _api;
+  late final EtiquetaService _etiquetaService =
+      widget.etiquetaService ?? EtiquetaService();
   final TextEditingController _search = TextEditingController();
 
   bool _loading = false;
@@ -213,31 +221,51 @@ class _ColaboradoresUsuarioMobileScreenState
         return;
       }
 
-      final Map<String, dynamic>? payload =
-          await showModalBottomSheet<Map<String, dynamic>>(
-            context: context,
-            isScrollControlled: true,
-            useSafeArea: true,
-            barrierColor: Colors.black.withValues(alpha: 0.36),
-            backgroundColor: Colors.transparent,
-            builder: (BuildContext bottomSheetContext) {
-              return Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.viewInsetsOf(bottomSheetContext).bottom,
-                ),
-                child: _EditarColaboradorMobileSheet(
-                  resumo: resumo,
-                  detalhe: detalhe,
-                ),
-              );
-            },
+      final edicao = await showModalBottomSheet<_EdicaoColaborador>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        barrierColor: Colors.black.withValues(alpha: 0.36),
+        backgroundColor: Colors.transparent,
+        builder: (BuildContext bottomSheetContext) {
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(bottomSheetContext).bottom,
+            ),
+            child: _EditarColaboradorMobileSheet(
+              resumo: resumo,
+              detalhe: detalhe,
+              etiquetaService: _etiquetaService,
+            ),
           );
+        },
+      );
 
-      if (payload == null) {
+      if (edicao == null) {
         return;
       }
 
-      await _api.editarColaborador(payload);
+      await _api.editarColaborador(edicao.payload);
+      final acesso = edicao.novoAcessoEtiquetas;
+      if (acesso != null) {
+        bool confirmado;
+        try {
+          confirmado = await _etiquetaService.atualizarPermissaoColaborador(
+            resumo.idUnicoPessoal,
+            permitido: acesso,
+          ) == acesso;
+        } catch (_) {
+          confirmado = false;
+        }
+        if (!confirmado) {
+          if (!mounted) return;
+          _reload();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.t('colaboradores.labelsSaveError'))),
+          );
+          return;
+        }
+      }
       if (!mounted) {
         return;
       }
@@ -1462,12 +1490,19 @@ class _ColaboradoresUsuarioMobileScreenState
 
 enum _ColaboradorCardAction { edit }
 
+typedef _EdicaoColaborador = ({
+  Map<String, dynamic> payload,
+  bool? novoAcessoEtiquetas,
+});
+
 class _EditarColaboradorMobileSheet extends StatefulWidget {
   const _EditarColaboradorMobileSheet({
     required this.resumo,
     required this.detalhe,
+    required this.etiquetaService,
   });
 
+  final EtiquetaService etiquetaService;
   final ColaboradorUsuarioResumo resumo;
   final ColaboradorUsuarioDetalhe detalhe;
 
@@ -1494,10 +1529,15 @@ class _EditarColaboradorMobileSheetState
   late final TextEditingController _celular;
 
   late final Set<PermissaoColaborador> _marcadas;
+  late final Future<bool> _acessoEtiquetas;
+  bool? _novoAcessoEtiquetas;
 
   @override
   void initState() {
     super.initState();
+    _acessoEtiquetas = widget.etiquetaService.buscarPermissaoColaborador(
+      widget.resumo.idUnicoPessoal,
+    );
     _nome = TextEditingController(
       text:
           widget.detalhe.nome.isNotEmpty
@@ -1696,6 +1736,28 @@ class _EditarColaboradorMobileSheetState
               SizedBox(height: 10),
               PermissoesColaboradorMobile(
                 marcadas: _marcadas,
+                permissaoEtiquetas: FutureBuilder<bool>(
+                  future: _acessoEtiquetas,
+                  builder: (context, snapshot) {
+                    final atual = snapshot.data;
+                    final descricao = snapshot.hasError
+                        ? 'colaboradores.labelsReadError'
+                        : atual == null
+                            ? 'colaboradores.labelsLoading'
+                            : 'colaboradores.labelsAccessHint';
+                    return PermissaoColaboradorMobileTile(
+                      icone: Icons.local_offer_outlined,
+                      titulo: context.t('colaboradores.labels'),
+                      descricao: context.t(descricao),
+                      marcado: _novoAcessoEtiquetas ?? atual ?? false,
+                      onChanged: atual == null ? null : (valor) {
+                        setState(() {
+                          _novoAcessoEtiquetas = valor == atual ? null : valor;
+                        });
+                      },
+                    );
+                  },
+                ),
                 onChanged:
                     (p, valor) => setState(() {
                       if (valor) {
@@ -1721,7 +1783,10 @@ class _EditarColaboradorMobileSheetState
                         if (!_formKey.currentState!.validate()) {
                           return;
                         }
-                        Navigator.of(context).pop(_payload());
+                        Navigator.of(context).pop<_EdicaoColaborador>((
+                          payload: _payload(),
+                          novoAcessoEtiquetas: _novoAcessoEtiquetas,
+                        ));
                       },
                       icon: Icon(Icons.save_outlined, size: 18),
                       label: Text(_t('common.save', 'Salvar')),
