@@ -259,7 +259,7 @@ import {
         state.step = 'password';
       } else if (state.step === 'password') {
         const senha = elements.password.value;
-        if (!senha.trim() || senha.length < 8 || senha.length > 64) return setFeedback('access.length', true);
+        if (!senha.trim() || senha.length !== 8) return setFeedback('access.length', true);
         if (senha !== elements.repeat.value) return setFeedback('access.mismatch', true);
         await post('criar-senha', { prova: state.proof, senha });
         elements.repeat.value = elements.password.value = '';
@@ -303,6 +303,15 @@ import {
     });
     cleanupLegacyFlutterWorker();
 
+    elements.otp.addEventListener('input', () => {
+      const input = elements.otp;
+      const digits = input.value.replace(/[^0-9]/g, '').slice(0, 6);
+      if (input.value !== digits) {
+        const caret = input.value.slice(0, input.selectionStart).replace(/[^0-9]/g, '').length;
+        input.value = digits;
+        input.setSelectionRange(caret, caret);
+      }
+    });
     elements.form.addEventListener('submit', submitConfirmation);
     elements.retry.addEventListener('click', loadInvite);
     elements.form.addEventListener('input', clearFeedback);

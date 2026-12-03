@@ -16,12 +16,13 @@ import '../../providers/locale_settings_provider.dart';
 import '../components/web/six_web_animated_dialog.dart';
 import '../components/web/six_managed_web_hero.dart';
 import '../components/web_dashboard_widgets.dart';
+import '../components/user_profile_avatar_image.dart';
 import '../layouts/six_web_page_shell.dart';
 import '../theme/web_theme_tokens.dart';
 import 'colaborador_convite_web_body.dart';
 
 Future<void> showNovoColaboradorWebDialog(BuildContext context, String title) async {
-  await showSixWebAnimatedDialog<void>(
+  final sentTo = await showSixWebAnimatedDialog<String>(
       context: context,
       barrierDismissible: true,
       barrierLabel: title,
@@ -55,6 +56,29 @@ Future<void> showNovoColaboradorWebDialog(BuildContext context, String title) as
         );
       },
     );
+  if (!context.mounted || sentTo == null) return;
+
+  await showSixWebAnimatedDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    barrierLabel: context.t('colaborador.invite.emailSent'),
+    builder: (dialogContext) {
+      final tokens = WebThemeTokens.of(dialogContext);
+      return AlertDialog(
+        backgroundColor: tokens.surfaceElevated,
+        icon: Icon(Icons.mark_email_read_outlined, color: tokens.success),
+        title: Text(dialogContext.t('colaborador.invite.emailSent')),
+        content: sentTo.isEmpty ? null : SelectableText(sentTo),
+        actions: [
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogContext.t('common.close')),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 class ColaboradoresUsuarioListPage extends StatefulWidget {
@@ -86,6 +110,8 @@ class _ColaboradoresUsuarioListPageState
   String? _erro;
   List<ColaboradorUsuarioResumo> _colaboradores = <ColaboradorUsuarioResumo>[];
   String _filter = '';
+  List<ConviteColaboradorPendente> _pendentes = const [];
+  String? _erroConvitesKey;
 
   List<ColaboradorUsuarioResumo> get _items {
     final String term = _filter.toLowerCase().replaceAll(
@@ -127,9 +153,22 @@ class _ColaboradoresUsuarioListPageState
     try {
       final List<ColaboradorUsuarioResumo> data =
           await _api.listarColaboradores();
+      List<ConviteColaboradorPendente> pendentes = const [];
+      String? erroConvitesKey;
+      try {
+        pendentes = await _api.listarConvitesPendentes();
+      } on ColaboradorUsuarioApiException catch (error) {
+        erroConvitesKey = error.statusCode == 403
+            ? 'colaborador.invite.pendingForbidden'
+            : 'colaborador.invite.pendingLoadError';
+      } catch (_) {
+        erroConvitesKey = 'colaborador.invite.pendingLoadError';
+      }
       if (!mounted) return;
       setState(() {
         _colaboradores = data;
+        _pendentes = pendentes;
+        _erroConvitesKey = erroConvitesKey;
         _loading = false;
       });
     } on ColaboradorUsuarioApiException catch (error) {
@@ -477,6 +516,53 @@ class _ColaboradoresUsuarioListPageState
     );
   }
 
+  Future<void> _abrirConvitesPendentes() {
+    final erro = _erroConvitesKey;
+    final convites = _pendentes;
+    return showSixWebDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final tokens = WebThemeTokens.of(dialogContext);
+        return Dialog(
+          backgroundColor: tokens.surfaceElevated,
+          surfaceTintColor: Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: tokens.cardBorder),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: SixWebModalBody(
+              title: Text(dialogContext.t('colaborador.invite.awaitingAcceptance'),
+                  style: Theme.of(dialogContext).textTheme.titleLarge),
+              onClose: () => Navigator.of(dialogContext).pop(),
+              body: erro != null || convites.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(dialogContext.t(erro ?? 'colaborador.invite.nonePending')),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      itemCount: convites.length,
+                      separatorBuilder: (_, _) => Divider(height: 1, color: tokens.cardBorder),
+                      itemBuilder: (_, index) {
+                        final convite = convites[index];
+                        return ListTile(
+                          leading: Icon(Icons.mail_outline_rounded, color: tokens.info),
+                          title: Text(convite.nome.isEmpty ? convite.email : convite.nome),
+                          subtitle: convite.nome.isEmpty ? null : Text(convite.email),
+                        );
+                      },
+                    ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _body() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     if (_loading && _colaboradores.isEmpty) {
@@ -487,62 +573,53 @@ class _ColaboradoresUsuarioListPageState
       return _errorState();
     }
 
-    if (_colaboradores.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _reload,
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            return ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: SixWebPageShell.scrollPadding,
-              children: <Widget>[
-                SixWebEntry(order: 0, child: _empty(firstCollaborator: true)),
-              ],
-            );
-          },
-        ),
-      );
-    }
 
     return RefreshIndicator(
       onRefresh: _reload,
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
-          final bool compact = constraints.maxWidth < 900;
+          final columns = (constraints.maxWidth / 220).floor().clamp(1, 5);
           return ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: SixWebPageShell.scrollPadding,
             children: <Widget>[
-              SixWebEntry(order: 0, child: _kpis(compact)),
+              SixWebEntry(order: 0, child: _kpis(columns)),
               SixWebPageShell.sectionGap,
               SixWebEntry(order: 4, child: _searchSection()),
+              if (_colaboradores.isEmpty && _pendentes.isEmpty && _erroConvitesKey == null) ...[
+                SixWebPageShell.sectionGap,
+                _empty(firstCollaborator: true),
+              ],
               if (_erro != null) ...<Widget>[
                 SixWebPageShell.sectionGap,
                 _inlineError(_erro!),
               ],
-              SixWebPageShell.sectionGap,
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      _t(
-                        'colaboradores.foundCollaborators',
-                        'Colaboradores encontrados',
-                      ),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: tokens.primaryText,
-                        fontWeight: FontWeight.w900,
+              if (_colaboradores.isNotEmpty) ...[
+                SixWebPageShell.sectionGap,
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        _t(
+                          'colaboradores.foundCollaborators',
+                          'Colaboradores encontrados',
+                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: tokens.primaryText,
+                              fontWeight: FontWeight.w900,
+                            ),
                       ),
                     ),
-                  ),
-                  _countChip(_formatCount(_items.length)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (_items.isEmpty)
-                _empty(searchResult: true)
-              else
-                ..._items.map(_card),
+                    _countChip(_formatCount(_items.length)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_items.isEmpty)
+                  _empty(searchResult: true)
+                else
+                  ..._items.map(_card),
+              ],
             ],
           );
         },
@@ -550,7 +627,7 @@ class _ColaboradoresUsuarioListPageState
     );
   }
 
-  Widget _kpis(bool compact) {
+  Widget _kpis(int columns) {
     final int comEmail =
         _colaboradores
             .where((ColaboradorUsuarioResumo c) => c.email.trim().isNotEmpty)
@@ -597,14 +674,24 @@ class _ColaboradoresUsuarioListPageState
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: metrics.length,
+      itemCount: metrics.length + 1,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: compact ? 2 : 4,
+        crossAxisCount: columns,
         crossAxisSpacing: SixWebPageShell.sectionSpacing,
         mainAxisSpacing: SixWebPageShell.sectionSpacing,
         mainAxisExtent: 118,
       ),
       itemBuilder: (_, int index) {
+        if (index == metrics.length) {
+          return SixWebKpiCard(
+            icon: Icons.mark_email_unread_outlined,
+            label: context.t('colaborador.invite.awaitingAcceptance'),
+            value: _pendentes.length.toDouble(),
+            formatter: (valor) => _erroConvitesKey == null ? _formatCount(valor.round()) : '—',
+            highlight: _pendentes.isNotEmpty,
+            onTap: _abrirConvitesPendentes,
+          );
+        }
         final _Metric metric = metrics[index];
         return SixWebKpiCard(
           icon: metric.icon,
@@ -679,13 +766,19 @@ class _ColaboradoresUsuarioListPageState
                   CircleAvatar(
                     radius: 24,
                     backgroundColor: tokens.info.withValues(alpha: 0.10),
-                    child: Text(
-                      _initials(colaborador.nome),
-                      style: TextStyle(
-                        color: tokens.info,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
+                    child: colaborador.foto.trim().isNotEmpty
+                        ? UserProfileAvatarImage(
+                            imageValue: colaborador.foto,
+                            circle: true,
+                            size: 48,
+                            fallbackIcon: Icons.person_outline_rounded,
+                            fallbackIconSize: 24,
+                            fallbackColor: tokens.info,
+                          )
+                        : Text(
+                            _initials(colaborador.nome),
+                            style: TextStyle(color: tokens.info, fontWeight: FontWeight.w900),
+                          ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

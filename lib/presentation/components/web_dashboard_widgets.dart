@@ -299,6 +299,7 @@ class SixWebKpiCard extends StatelessWidget {
     required this.value,
     required this.formatter,
     this.highlight = false,
+    this.onTap,
   });
 
   final IconData icon;
@@ -306,6 +307,7 @@ class SixWebKpiCard extends StatelessWidget {
   final double value;
   final SixWebMetricFormatter formatter;
   final bool highlight;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -316,15 +318,10 @@ class SixWebKpiCard extends StatelessWidget {
     final Color muted = tokens.secondaryText;
     final Color accent = tokens.info;
 
-    return Container(
+    final radius = BorderRadius.circular(22);
+    final side = BorderSide(color: highlight ? tokens.selectedBorder : tokens.cardBorder);
+    final content = Padding(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: highlight ? tokens.selectedBorder : tokens.cardBorder,
-        ),
-      ),
       child: Row(
         children: <Widget>[
           Container(
@@ -378,7 +375,23 @@ class SixWebKpiCard extends StatelessWidget {
               ],
             ),
           ),
+          if (onTap != null)
+            Icon(Icons.chevron_right_rounded, size: 20, color: accent),
         ],
+      ),
+    );
+    if (onTap == null) {
+      return DecoratedBox(
+        decoration: BoxDecoration(color: background, borderRadius: radius, border: Border.fromBorderSide(side)),
+        child: content,
+      );
+    }
+    return Semantics(
+      button: true,
+      child: Material(
+        color: background,
+        shape: RoundedRectangleBorder(borderRadius: radius, side: side),
+        child: InkWell(borderRadius: radius, onTap: onTap, child: content),
       ),
     );
   }

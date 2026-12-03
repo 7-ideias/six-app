@@ -329,15 +329,8 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
       idioma:
           context.read<LocaleSettingsProvider>().currentLocale.toLanguageTag(),
     );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _t('colaborador.invite.emailSent', 'Convite enviado por e-mail.'),
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    Navigator.of(context).pop(convite.emailConvidado);
   }
 
   void _selecionarTipo(String tipo) {

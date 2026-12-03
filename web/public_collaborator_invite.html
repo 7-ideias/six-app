@@ -41,9 +41,9 @@
       <div class="auth-nav-actions">
         <a class="button button-quiet home-link" href="/" data-i18n="nav.home">Página inicial</a>
         <div class="language-switcher" role="group" aria-label="Selecionar idioma" data-i18n-aria="language.aria">
-          <button type="button" data-lang-option="pt" aria-pressed="true">PT</button>
-          <button type="button" data-lang-option="en" aria-pressed="false">EN</button>
-          <button type="button" data-lang-option="es" aria-pressed="false">ES</button>
+          <button type="button" data-lang-option="pt" aria-pressed="true" aria-label="Português" lang="pt"><img src="/site-assets/images/invite-flag-pt.webp" width="20" height="20" alt=""> PT</button>
+          <button type="button" data-lang-option="en" aria-pressed="false" aria-label="English" lang="en"><img src="/site-assets/images/invite-flag-en.webp" width="20" height="20" alt=""> EN</button>
+          <button type="button" data-lang-option="es" aria-pressed="false" aria-label="Español" lang="es"><img src="/site-assets/images/invite-flag-es.webp" width="20" height="20" alt=""> ES</button>
         </div>
       </div>
     </nav>
@@ -106,17 +106,22 @@
             <p data-invite-destination></p>
             <div class="field" data-step="code" hidden>
               <label for="otp" data-i18n="access.code">Código de 6 dígitos</label>
-              <div class="input-shell"><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
-              <button class="invite-secondary-link" type="button" data-resend data-i18n="access.resend">Enviar outro código</button>
+              <div class="invite-otp">
+                <div class="invite-otp-slots" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required>
+              </div>
+              <button class="invite-resend" type="button" data-resend><span aria-hidden="true">↻</span><span data-i18n="access.resend">Enviar outro código</span></button>
             </div>
             <div data-step="password" hidden>
               <div class="field">
-                <label for="new-password" data-i18n="access.password">Senha (8 a 64 caracteres)</label>
-                <div class="input-shell"><input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="64"></div>
+                <label for="new-password" data-i18n="access.password">Senha (8 caracteres)</label>
+                <div class="input-shell"><input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="8"></div>
               </div>
               <div class="field">
                 <label for="repeat" data-i18n="access.repeat">Confirme a senha</label>
-                <div class="input-shell"><input id="repeat" type="password" autocomplete="new-password" maxlength="64"></div>
+                <div class="input-shell"><input id="repeat" type="password" autocomplete="new-password" maxlength="8"></div>
               </div>
               <label><input type="checkbox" data-show> <span data-i18n="access.show">Mostrar senhas</span></label>
             </div>

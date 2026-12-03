@@ -11,6 +11,7 @@ import '../../models/colaborador_usuario_model.dart';
 import '../../models/permissao_colaborador.dart';
 
 abstract class ColaboradorUsuarioApiClient {
+  Future<List<ConviteColaboradorPendente>> listarConvitesPendentes();
   Future<List<ColaboradorUsuarioResumo>> listarColaboradores();
   Future<List<ColaboradorUsuarioResumo>> listarTecnicosAssistenciaTecnica();
   Future<ColaboradorUsuarioDetalhe> buscarColaborador(String idUnicoDoUsuario);
@@ -44,6 +45,31 @@ class HttpColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
           'Bear'
           'er $token',
     };
+  }
+
+  @override
+  Future<List<ConviteColaboradorPendente>> listarConvitesPendentes() async {
+    final response = await _httpClient.get(
+      Uri.parse(
+        '${AppConfig.baseUrl}/private/api/colaborador/convites/pendentes',
+      ),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode != 200) {
+      throw ColaboradorUsuarioApiException(
+        statusCode: response.statusCode,
+        body: response.body,
+      );
+    }
+    return (jsonDecode(utf8.decode(response.bodyBytes)) as List)
+        .cast<Map<String, dynamic>>()
+        .map(
+          (item) => ConviteColaboradorPendente(
+            nome: item['nome'] as String? ?? '',
+            email: item['email'] as String? ?? '',
+          ),
+        )
+        .toList(growable: false);
   }
 
   @override

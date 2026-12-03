@@ -1,5 +1,15 @@
 import 'dart:convert';
 
+class ConviteColaboradorPendente {
+  const ConviteColaboradorPendente({required this.nome, required this.email});
+
+  final String nome;
+  final String email;
+
+  bool corresponde(String filtro) =>
+      '$nome $email'.toLowerCase().contains(filtro.trim().toLowerCase());
+}
+
 class ColaboradorUsuarioResumo {
   ColaboradorUsuarioResumo({
     required this.idUnicoPessoal,
