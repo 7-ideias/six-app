@@ -21,7 +21,7 @@ import '../theme/web_theme_tokens.dart';
 import 'colaborador_convite_web_body.dart';
 
 Future<void> showNovoColaboradorWebDialog(BuildContext context, String title) async {
-  await showSixWebAnimatedDialog<void>(
+  final sentTo = await showSixWebAnimatedDialog<String>(
       context: context,
       barrierDismissible: true,
       barrierLabel: title,
@@ -55,6 +55,29 @@ Future<void> showNovoColaboradorWebDialog(BuildContext context, String title) as
         );
       },
     );
+  if (!context.mounted || sentTo == null) return;
+
+  await showSixWebAnimatedDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    barrierLabel: context.t('colaborador.invite.emailSent'),
+    builder: (dialogContext) {
+      final tokens = WebThemeTokens.of(dialogContext);
+      return AlertDialog(
+        backgroundColor: tokens.surfaceElevated,
+        icon: Icon(Icons.mark_email_read_outlined, color: tokens.success),
+        title: Text(dialogContext.t('colaborador.invite.emailSent')),
+        content: sentTo.isEmpty ? null : SelectableText(sentTo),
+        actions: [
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogContext.t('common.close')),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 class ColaboradoresUsuarioListPage extends StatefulWidget {
