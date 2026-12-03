@@ -105,12 +105,12 @@ class _ProdutoCatalogoWebView extends StatelessWidget {
     final bool canOpenLabels =
         permissions.podeAcessarEtiquetas && onOpenEtiquetas != null;
 
-    return SixWebPageShell(
+    return SixWebPageShell.scrollable(
       child: Material(
         color: WebThemeTokens.of(context).workspaceBackground,
         child: Column(
           children: <Widget>[
-            SixManagedWebHero(
+            SixWebPageInset(child: SixManagedWebHero(
               page: WebHeaderAssetPage.produtos,
               icon: Icons.inventory_2_outlined,
               title: context.t('catalogHub.web.title', fallback: 'Produtos'),
@@ -190,12 +190,12 @@ class _ProdutoCatalogoWebView extends StatelessWidget {
                     ),
                   ),
               ],
-            ),
+            )),
             Expanded(
               child: SixWebPageBody(
                 child: RefreshIndicator(
                   onRefresh: provider.reload,
-                  child: ListView(
+                  child: SixWebPageScrollArea(child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: SixWebPageShell.scrollPadding,
                     children: <Widget>[
@@ -240,7 +240,7 @@ class _ProdutoCatalogoWebView extends StatelessWidget {
                         ],
                       ],
                     ],
-                  ),
+                  )),
                 ),
               ),
             ),

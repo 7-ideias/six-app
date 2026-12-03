@@ -129,10 +129,10 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
 
     return Material(
       color: tokens.workspaceBackground,
-      child: SixWebPageShell(
+      child: SixWebPageShell.scrollable(
         child: Column(
           children: <Widget>[
-            SixManagedWebHero(
+            SixWebPageInset(child: SixManagedWebHero(
               page: WebHeaderAssetPage.usuariosSixo,
               icon: Icons.hub_outlined,
               title: context.t(
@@ -154,13 +154,13 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
                     ),
                   ),
               ],
-            ),
+            )),
             Expanded(
               child: SixWebPageBody(
                 child:
                     isSuper
                         ? _buildAllowedContent(context)
-                        : _WebMessageState(
+                        : SixWebPageInset(child: _WebMessageState(
                           icon: Icons.lock_outline_rounded,
                           title: context.t(
                             'usuariosSixo.forbiddenTitle',
@@ -171,7 +171,7 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
                             fallback:
                                 'Seu perfil não possui permissão para consultar os usuários do Sixo.',
                           ),
-                        ),
+                        )),
               ),
             ),
           ],
@@ -187,7 +187,7 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
           padding: EdgeInsets.zero,
           child: Column(
             children: <Widget>[
-              _buildToolbar(context, constraints.maxWidth < 720),
+              SixWebPageInset(child: _buildToolbar(context, SixWebPageInsets.contentWidth(context, constraints) < 720)),
               SixWebPageShell.sectionGap,
               Expanded(
                 child: AnimatedSwitcher(
@@ -278,16 +278,16 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
           'usuariosSixo.loading',
           fallback: 'Carregando usuários do Sixo',
         ),
-        child: ListView.separated(
+        child: SixWebPageScrollArea(child: ListView.separated(
           key: const ValueKey<String>('sixo-users-web-loading'),
           itemCount: 5,
           separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (_, _) => const SixWebLoadingBlock(height: 112),
-        ),
+        )),
       );
     }
     if (_loadFailed) {
-      return _WebMessageState(
+      return SixWebPageInset(child: _WebMessageState(
         key: const ValueKey<String>('sixo-users-web-error'),
         icon: Icons.cloud_off_outlined,
         title: context.t(
@@ -300,12 +300,12 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
         ),
         actionLabel: context.t('common.tryAgain', fallback: 'Tentar novamente'),
         onAction: _loadUsers,
-      );
+      ));
     }
 
     final List<AdminUsuarioEmpresaAtiva> users = _filteredUsers;
     if (users.isEmpty) {
-      return _WebMessageState(
+      return SixWebPageInset(child: _WebMessageState(
         key: const ValueKey<String>('sixo-users-web-empty'),
         icon: Icons.person_search_outlined,
         title: context.t(
@@ -316,14 +316,14 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
           'usuariosSixo.emptyMessage',
           fallback: 'Ajuste a busca para consultar outros usuários.',
         ),
-      );
+      ));
     }
 
     return Column(
       key: const ValueKey<String>('sixo-users-web-list'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Padding(
+        SixWebPageInset(child: Padding(
           padding: const EdgeInsets.only(left: 2, bottom: 10),
           child: Text(
             '${users.length} ${context.t('usuariosSixo.resultsLabel', fallback: 'encontrados')}',
@@ -332,9 +332,9 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
               fontWeight: FontWeight.w800,
             ),
           ),
-        ),
+        )),
         Expanded(
-          child: ListView.separated(
+          child: SixWebPageScrollArea(child: ListView.separated(
             itemCount: users.length,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (BuildContext context, int index) {
@@ -348,7 +348,7 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
                 ),
               );
             },
-          ),
+          )),
         ),
       ],
     );

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/screens/faturas_cartao_web.dart';
 import 'package:flutter/material.dart';
@@ -170,8 +171,8 @@ class _CartoesCreditoWebState extends State<CartoesCreditoWeb> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: Center(child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 1180),
+    body: SafeArea(child: Center(child: SixWebPageScrollArea(
+      maxContentWidth: 1180,
       child: ListView(padding: const EdgeInsets.all(24), children: [
         SixWebDashboardHeader(
           icon: Icons.credit_card_rounded,

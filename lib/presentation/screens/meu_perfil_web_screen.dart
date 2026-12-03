@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'esqueceu_senha_web.dart';
 import '../../l10n/password_recovery_texts.dart';
 import 'dart:math' as math;
@@ -789,7 +790,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
 
   Widget _buildFormContent(BuildContext context) {
     final String emailDaConta = _usuarioProvider.usuario?.email.trim() ?? '';
-    return SingleChildScrollView(
+    return SixWebPageScrollArea(child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
       child: Column(
         children: <Widget>[
@@ -996,7 +997,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _buildFooter(BuildContext context) {
@@ -1090,7 +1091,7 @@ class _MeuPerfilLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
+    return SixWebPageScrollArea(child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
       child: Column(
         children: const <Widget>[
@@ -1099,7 +1100,7 @@ class _MeuPerfilLoading extends StatelessWidget {
           _MeuPerfilSkeletonSection(rows: 2),
         ],
       ),
-    );
+    ));
   }
 }
 

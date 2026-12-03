@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -68,7 +69,7 @@ class _EtiquetasWebPageState extends State<EtiquetasWebPage> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: _load,
-              child: ListView(
+              child: SixWebPageScrollArea(child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 22, 24, 30),
                 children: <Widget>[
                   SixWebEntry(child: _topContext()),
@@ -87,7 +88,7 @@ class _EtiquetasWebPageState extends State<EtiquetasWebPage> {
                     SixWebEntry(order: 2, child: _modelsList()),
                   ],
                 ],
-              ),
+              )),
             ),
           ),
         ],

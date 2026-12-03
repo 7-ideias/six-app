@@ -463,7 +463,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
   }
 
   Widget _buildCarregamentoCompras() {
-    return SixWebPageShell(
+    return SixWebPageShell.scrollable(
       key: const ValueKey('compras-loading'),
       child: Semantics(
         liveRegion: true,
@@ -471,9 +471,9 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
         excludeSemantics: true,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final compacto = constraints.maxWidth < 840;
+            final compacto = SixWebPageInsets.contentWidth(context, constraints) < 840;
             final heroHeight = compacto ? 180.0 : 196.0;
-            return ListView(
+            return SixWebPageScrollArea(child: ListView(
               padding: SixWebPageShell.scrollPadding,
               children: [
                 if (MediaQuery.disableAnimationsOf(context))
@@ -491,7 +491,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
                     child: SixWebLoadingBlock(height: 88),
                   ),
               ],
-            );
+            ));
           },
         ),
       ),
@@ -502,16 +502,16 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
     final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final List<_CompraDemo> compras = _comprasFiltradas;
-    return SixWebPageShell(
+    return SixWebPageShell.scrollable(
       child: LayoutBuilder(
         key: const ValueKey<String>('compras-lista'),
         builder: (BuildContext context, BoxConstraints constraints) {
-          final bool compacto = constraints.maxWidth < 840;
+          final bool compacto = SixWebPageInsets.contentWidth(context, constraints) < 840;
           const EdgeInsets padding = SixWebPageShell.scrollPadding;
           return Column(
             children: <Widget>[
               Expanded(
-                child: CustomScrollView(
+                child: SixWebPageScrollArea(child: CustomScrollView(
                   slivers: <Widget>[
                     SliverPadding(
                       padding: padding,
@@ -564,9 +564,9 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
                       ),
                     ),
                   ],
-                ),
+                )),
               ),
-              Container(
+              SixWebPageInset(child: Container(
                 width: double.infinity,
                 padding: EdgeInsets.symmetric(
                   horizontal: compacto ? 16 : 26,
@@ -597,7 +597,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
                     ),
                   ],
                 ),
-              ),
+              )),
             ],
           );
         },

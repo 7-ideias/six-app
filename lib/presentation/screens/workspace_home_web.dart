@@ -225,13 +225,13 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
 
           return LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              final bool narrow = widget.compact || constraints.maxWidth < 900;
+              final bool narrow = widget.compact || SixWebPageInsets.contentWidth(context, constraints) < 900;
 
               return Container(
                 key: const Key('workspace-home-root'),
                 decoration: BoxDecoration(color: tokens.workspaceBackground),
-                child: SixWebPageShell(
-                  child: SingleChildScrollView(
+                child: SixWebPageShell.scrollable(
+                  child: SixWebPageScrollArea(child: SingleChildScrollView(
                     padding: SixWebPageShell.scrollPadding,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -523,7 +523,7 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                         ],
                       ],
                     ),
-                  ),
+                  )),
                 ),
               );
             },

@@ -536,7 +536,9 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
       final theme = WebThemeTokens.applyTo(baseTheme, palette: tokens).copyWith(
         inputDecorationTheme: _buildWebInputDecorationTheme(tokens),
       );
-      return SixWebPageShell(child: Theme(data: theme, child: content));
+      return SixWebPageShell.scrollable(
+        child: SixWebPageScrollArea(child: Theme(data: theme, child: content)),
+      );
     }
     return AnimatedTheme(
       data: baseTheme,
