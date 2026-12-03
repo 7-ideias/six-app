@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'novos_acessos_service.dart';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -326,6 +327,10 @@ class FirebasePushNotificationService {
     final Map<String, dynamic> payload = _payloadFrom(message);
     if (!_isForCurrentInbox(payload)) return;
     NotificacaoService().registrarPayload(payload);
+    if (ehAvisoPermissoes(payload)) {
+      unawaited(NovosAcessosService.instance.atualizar());
+      return;
+    }
 
     final String title = _titleFrom(message);
     final String body = _bodyFrom(message);
@@ -355,7 +360,7 @@ class FirebasePushNotificationService {
       'titulo': _titleFrom(message),
       'mensagem': _bodyFrom(message),
       'canal': 'FIREBASE_PUSH',
-      'recebidoEmIso': DateTime.now().toUtc().toIso8601String(),
+      'recebidoEmIso': message.data['recebidoEmIso'] ?? (message.sentTime ?? DateTime.now()).toUtc().toIso8601String(),
       if (message.messageId != null) 'messageId': message.messageId,
       if (message.sentTime != null)
         'sentTime': message.sentTime!.toIso8601String(),

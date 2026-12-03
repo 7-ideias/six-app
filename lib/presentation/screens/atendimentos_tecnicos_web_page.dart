@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -501,6 +502,7 @@ class _AtendimentosTecnicosWebPageState
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, PermissaoColaborador.assistencia);
     final theme = Theme.of(context);
     final tokens = WebThemeTokens.of(context);
     final content = FutureBuilder<_AtendimentoTecnicoViewState>(

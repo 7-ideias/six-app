@@ -6,6 +6,7 @@ import 'presentation/navigation/web_logout.dart';
 import 'presentation/navigation/web_destination_routes.dart';
 
 import 'core/services/auth_service.dart';
+import 'core/services/novos_acessos_service.dart';
 import 'core/services/billing_http_client.dart';
 import 'core/services/billing_return_service.dart';
 import 'core/services/agenda_email_link_service.dart';
@@ -79,14 +80,15 @@ void main() async {
         : SharedPreferencesThemePreferenceStorage(prefs),
   );
 
+  await AuthService().restoreNotificationInbox();
   if (!kIsWeb) {
-    await AuthService().restoreNotificationInbox();
     await FirebasePushNotificationService.initializeBeforeRunApp();
   }
 
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider.value(value: NovosAcessosService.instance),
         ChangeNotifierProvider<ThemeProvider>.value(value: themeProvider),
         ChangeNotifierProvider(
           create: (_) => ProdutosListProvider<ProdutoModel>(

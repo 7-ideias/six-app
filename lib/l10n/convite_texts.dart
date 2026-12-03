@@ -11,6 +11,9 @@ String conviteText(BuildContext context, String key) {
 
 const _labels = <String, Map<String, String>>{
   "pt": {
+    "alreadyPending": "Já existe um convite aguardando aceite para este e-mail neste comércio.",
+    "alreadyLinked": "Este e-mail já está vinculado a este comércio.",
+    "duplicateInvite": "Este e-mail já tem um convite ou cadastro neste comércio.",
     "send": "Enviar código",
     "confirm": "Confirmar código",
     "code": "Código de 6 dígitos",
@@ -39,6 +42,9 @@ const _labels = <String, Map<String, String>>{
     "mail": "E-mail do convite",
   },
   "en": {
+    "alreadyPending": "This email already has a pending invitation to this business.",
+    "alreadyLinked": "This email is already linked to this business.",
+    "duplicateInvite": "This email already has an invitation or membership in this business.",
     "send": "Send code",
     "confirm": "Verify code",
     "code": "6-digit code",
@@ -67,6 +73,9 @@ const _labels = <String, Map<String, String>>{
     "mail": "Invited email",
   },
   "es": {
+    "alreadyPending": "Este correo ya tiene una invitación pendiente en este comercio.",
+    "alreadyLinked": "Este correo ya está vinculado a este comercio.",
+    "duplicateInvite": "Este correo ya tiene una invitación o un registro en este comercio.",
     "send": "Enviar código",
     "confirm": "Confirmar código",
     "code": "Código de 6 dígitos",

@@ -196,6 +196,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'colaboradores.labelsLoading': 'Carregando permissão…',
     'colaboradores.labelsReadError': 'Não foi possível consultar esta permissão.',
     'colaboradores.labelsSaveError': 'Cadastro salvo. Não foi possível confirmar a alteração de etiquetas.',
+    'staff.newAccessBadge': 'Novo',
     'staff.permission.vendas': 'Vendas',
     'staff.permission.vendas.description': 'Pode realizar vendas no comércio.',
     'staff.permission.assistencia': 'Assistência técnica',
@@ -3694,6 +3695,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'colaboradores.labelsLoading': 'Loading permission…',
     'colaboradores.labelsReadError': 'Could not load this permission.',
     'colaboradores.labelsSaveError': 'Staff details saved. The label permission change could not be confirmed.',
+    'staff.newAccessBadge': 'New',
     'staff.permission.vendas': 'Sales',
     'staff.permission.vendas.description':
         'Can register sales for this business.',
@@ -6966,6 +6968,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'colaboradores.labelsLoading': 'Cargando permiso…',
     'colaboradores.labelsReadError': 'No se pudo consultar este permiso.',
     'colaboradores.labelsSaveError': 'Datos guardados. No se pudo confirmar el cambio del permiso de etiquetas.',
+    'staff.newAccessBadge': 'Nuevo',
     'staff.permission.vendas': 'Ventas',
     'staff.permission.vendas.description':
         'Puede registrar ventas en el comercio.',

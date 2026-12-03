@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/controllers/web_header_assets_context_controller.dart';
 import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import 'package:sixpos/presentation/components/six_visual_asset_shimmer.dart';
@@ -150,12 +151,12 @@ class _ProdutoCatalogoWebView extends StatelessWidget {
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
                                 leading: const Icon(Icons.inventory_2_outlined),
-                                title: Text(
+                                title: NovoAcesso(PermissaoColaborador.produtos, child: Text(
                                   context.t(
                                     'catalogHub.actions.newProduct',
                                     fallback: 'Novo produto',
                                   ),
-                                ),
+                                )),
                               ),
                             ),
                           if (canCreateService && onNovoServico != null)
@@ -167,12 +168,12 @@ class _ProdutoCatalogoWebView extends StatelessWidget {
                                 leading: const Icon(
                                   Icons.home_repair_service_outlined,
                                 ),
-                                title: Text(
+                                title: NovoAcesso(PermissaoColaborador.servicos, child: Text(
                                   context.t(
                                     'catalogHub.actions.newService',
                                     fallback: 'Novo serviço',
                                   ),
-                                ),
+                                )),
                               ),
                             ),
                         ],
@@ -314,13 +315,13 @@ class _ProdutoCatalogoWebView extends StatelessWidget {
                 : FilledButton.icon(
                   onPressed: criar,
                   icon: const Icon(Icons.add_rounded),
-                  label: Text(
+                  label: NovoAcesso(produto ? PermissaoColaborador.produtos : PermissaoColaborador.servicos, child: Text(
                     context.t(
                       produto
                           ? 'staff.permission.produtos'
                           : 'staff.permission.servicos',
                     ),
-                  ),
+                  )),
                 ),
       );
     }
@@ -882,6 +883,7 @@ class _CatalogManagementSection extends StatelessWidget {
       ],
       if (canOpenLabels)
         _CatalogModuleData(
+          permissao: PermissaoColaborador.etiquetas,
           icon: Icons.local_offer_outlined,
           title: context.t('catalogHub.modules.labels', fallback: 'Etiquetas'),
           subtitle: context.t(
@@ -950,7 +952,9 @@ class _CatalogManagementSection extends StatelessWidget {
 }
 
 class _CatalogModuleData {
+  final PermissaoColaborador? permissao;
   const _CatalogModuleData({
+    this.permissao,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -1046,9 +1050,9 @@ class _CatalogModuleCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(data.title, style: theme.textTheme.titleSmall?.copyWith(
+                        NovoAcesso(data.permissao, child: Text(data.title, style: theme.textTheme.titleSmall?.copyWith(
                           color: tokens.primaryText, fontWeight: FontWeight.w900,
-                        )),
+                        ))),
                         const SizedBox(height: 5),
                         Text(data.subtitle, style: theme.textTheme.bodySmall?.copyWith(
                           color: tokens.secondaryText, height: 1.35,

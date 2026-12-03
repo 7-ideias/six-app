@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -60,6 +61,7 @@ class _EtiquetasWebPageState extends State<EtiquetasWebPage> {
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, !_loading && _error == null ? PermissaoColaborador.etiquetas : null);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     return Material(
       color: tokens.workspaceBackground,
@@ -72,17 +74,19 @@ class _EtiquetasWebPageState extends State<EtiquetasWebPage> {
               child: SixWebPageScrollArea(child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 22, 24, 30),
                 children: <Widget>[
-                  SixWebEntry(child: _topContext()),
-                  const SizedBox(height: 18),
-                  if (_loading) ...<Widget>[
+                  if (_models.isNotEmpty) ...[
+                    SixWebEntry(child: _topContext()),
+                    const SizedBox(height: 18),
+                  ],
+                  if (_loading && _models.isEmpty) ...<Widget>[
                     const SixWebLoadingBlock(height: 118),
                     const SizedBox(height: 12),
                     const SixWebLoadingBlock(height: 118),
                     const SizedBox(height: 12),
                     const SixWebLoadingBlock(height: 118),
-                  ] else if (_models.isEmpty)
+                  ] else if (_models.isEmpty && _error == null)
                     SixWebEntry(order: 1, child: _emptyState())
-                  else ...<Widget>[
+                  else if (_models.isNotEmpty) ...<Widget>[
                     SixWebEntry(order: 1, child: _searchBar()),
                     const SizedBox(height: 14),
                     SixWebEntry(order: 2, child: _modelsList()),

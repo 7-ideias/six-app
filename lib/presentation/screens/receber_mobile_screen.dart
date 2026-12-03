@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/models/usuario_model.dart';
@@ -129,6 +130,7 @@ class _ReceberMobileScreenState extends State<ReceberMobileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, PermissaoColaborador.receber);
     return SixMobilePageShell(
       title: _t(context, 'atendimento.mobile.receiveTitle', 'Receber'),
       backgroundColor: _backgroundColor,

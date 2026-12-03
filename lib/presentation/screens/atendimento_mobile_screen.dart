@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'dart:async';
@@ -666,9 +667,9 @@ class _AtendimentoEditorialCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(data.title, style: const TextStyle(
+                        NovoAcesso(data.id == 'receive' ? PermissaoColaborador.receber : null, child: Text(data.title, style: const TextStyle(
                           color: Colors.white, fontSize: 18, height: 1.12, fontWeight: FontWeight.w700,
-                        )),
+                        ))),
                         if (subtitle != null) ...<Widget>[
                           const SizedBox(height: 6),
                           Text(subtitle!, style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.3)),

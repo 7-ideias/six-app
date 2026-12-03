@@ -1,6 +1,8 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/controllers/pdv_selecao_imagens_controller.dart';
 import 'package:sixpos/presentation/components/web/pdv_seletor_itens_web.dart';
+import 'package:sixpos/presentation/components/web/six_web_empty_state_card.dart';
 import 'package:sixpos/presentation/components/web/six_web_select_field.dart';
 import 'package:sixpos/core/utils/catalogo_selecao_pdv.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -253,7 +255,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   String ordenacao = 'nomeAsc';
   String tipoSelecionado = 'PRODUTO';
   bool _isGerandoRelatorio = false;
-  bool _carregandoCatalogoEdicao = false;
+  bool _carregandoCatalogoEdicao = true;
   bool _salvandoPreferencia = false;
   bool _filtrosPdvAbertos = false;
   bool _revisandoPdv = false;
@@ -689,6 +691,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
 
     final List<ProdutoModel> produtos = <ProdutoModel>[];
     final List<ProdutoModel> servicos = <ProdutoModel>[];
+    final provider = context.read<ProdutosListProvider<ProdutoModel>>();
     Object? erroProdutos;
     Object? erroServicos;
 
@@ -698,6 +701,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         tipo: 'PRODUTO',
         onSucesso: (List<ProdutoModel> items) => produtos.addAll(items),
       );
+      erroProdutos = provider.erro;
     } catch (error, stackTrace) {
       erroProdutos = error;
       _logError(
@@ -715,6 +719,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         tipo: 'SERVICO',
         onSucesso: (List<ProdutoModel> items) => servicos.addAll(items),
       );
+      erroServicos = provider.erro;
     } catch (error, stackTrace) {
       erroServicos = error;
       _logError(
@@ -1069,6 +1074,32 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
             final bool paginacaoCompactaNoConteudo =
                 !widget.isSelecao && isCompact;
 
+            if (widget.modoEdicao && !widget.isSelecao && todosProdutos.isEmpty) {
+              return ColoredBox(
+                color: tokens.workspaceBackground,
+                child: Column(
+                  children: [
+                    _buildHeader(context, 0, isCompact, catalogoVazio: true),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.all(horizontalPadding),
+                        child: _carregandoCatalogoEdicao
+                            ? const Center(
+                                child: SizedBox(
+                                  width: 160,
+                                  child: LinearProgressIndicator(),
+                                ),
+                              )
+                            : _erroCatalogoEdicao != null
+                                ? _buildCatalogError(context)
+                                : _buildCatalogoVazio(context),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
             return AnimatedContainer(
               duration: WebThemeTokens.transitionDuration,
               curve: WebThemeTokens.transitionCurve,
@@ -1238,7 +1269,40 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, int totalItens, bool isCompact) {
+  Widget _buildCatalogoVazio(BuildContext context) {
+    final podeCadastrar = context
+            .watch<ColaboradorAutorizacoesProvider?>()
+            ?.podeCadastrarTipo(tipoSelecionado) ==
+        true;
+    return SixWebEmptyStateCard(
+      icon: _isProdutoSelecionado
+          ? Icons.inventory_2_outlined
+          : Icons.design_services_outlined,
+      title: context.t('catalogHub.states.emptyTitle', fallback: 'Comece seu catálogo'),
+      description: context.t(
+        'catalogHub.states.emptyDescription',
+        fallback: 'Cadastre o primeiro produto ou serviço.',
+      ),
+      action: podeCadastrar
+          ? FilledButton.icon(
+              onPressed: _abrirNovoProduto,
+              icon: const Icon(Icons.add_rounded),
+              label: NovoAcesso(_isProdutoSelecionado ? PermissaoColaborador.produtos : PermissaoColaborador.servicos, child: Text(
+                _isProdutoSelecionado
+                    ? context.t('catalogHub.actions.newProduct', fallback: 'Novo produto')
+                    : context.t('catalogHub.actions.newService', fallback: 'Novo serviço'),
+              )),
+            )
+          : null,
+    );
+  }
+
+  Widget _buildHeader(
+    BuildContext context,
+    int totalItens,
+    bool isCompact, {
+    bool catalogoVazio = false,
+  }) {
     final tokens = WebThemeTokens.of(context);
     final bool selectionMode = _usarTokensSelecaoWeb;
     final Color accent = tokens.info;
@@ -1364,13 +1428,13 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                   .watch<ColaboradorAutorizacoesProvider?>()
                   ?.podeCadastrarTipo(tipoSelecionado) ==
               true)
-            _headerButton(
+            NovoAcesso(_isProdutoSelecionado ? PermissaoColaborador.produtos : PermissaoColaborador.servicos, child: _headerButton(
               context,
               Icons.add_rounded,
               context.t('produto.webList.newItem', fallback: 'Novo item'),
               _abrirNovoProduto,
               filled: true,
-            ),
+            )),
           _headerButton(
             context,
             Icons.picture_as_pdf_outlined,
@@ -1411,20 +1475,24 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
               ? Column(
                 children: <Widget>[
                   Row(children: [Expanded(child: titleBlock), _closeButton(context)]),
-                  const SizedBox(height: 14),
-                  Align(alignment: Alignment.centerRight, child: actions),
+                  if (!catalogoVazio) ...[
+                    const SizedBox(height: 14),
+                    Align(alignment: Alignment.centerRight, child: actions),
+                  ],
                 ],
               )
               : Row(
                 children: <Widget>[
                   Expanded(child: titleBlock),
-                  const SizedBox(width: 16),
-                  Flexible(child: Align(alignment: Alignment.centerRight, child: actions)),
+                  if (!catalogoVazio) ...[
+                    const SizedBox(width: 16),
+                    Flexible(child: Align(alignment: Alignment.centerRight, child: actions)),
+                  ],
                   const SizedBox(width: 10),
                   _closeButton(context),
                 ],
               ),
-          if (widget.modoEdicao && !widget.isSelecao) ...<Widget>[
+          if (widget.modoEdicao && !widget.isSelecao && !catalogoVazio) ...<Widget>[
             const SizedBox(height: 12),
             _editBanner(context, totalItens),
           ],

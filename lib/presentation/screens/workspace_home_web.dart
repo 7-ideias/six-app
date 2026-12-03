@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -1919,13 +1920,19 @@ class _QuickActionButton extends StatelessWidget {
             ? SixWebActionStyles.primary(context)
             : SixWebActionStyles.secondary(context);
 
+    final permissao = switch (action.keySuffix) {
+      'new-sale' => PermissaoColaborador.vendas,
+      'new-technical-service' => PermissaoColaborador.assistencia,
+      'cash' => PermissaoColaborador.receber,
+      _ => null,
+    };
     if (action.primary) {
       return FilledButton.icon(
         key: Key('workspace-home-quick-action-${action.keySuffix}'),
         style: style,
         onPressed: action.onPressed,
         icon: Icon(action.icon, size: 18),
-        label: Text(action.label),
+        label: NovoAcesso(permissao, child: Text(action.label)),
       );
     }
 
@@ -1934,7 +1941,7 @@ class _QuickActionButton extends StatelessWidget {
       style: style,
       onPressed: action.onPressed,
       icon: Icon(action.icon, size: 18),
-      label: Text(action.label),
+      label: NovoAcesso(permissao, child: Text(action.label)),
     );
   }
 }

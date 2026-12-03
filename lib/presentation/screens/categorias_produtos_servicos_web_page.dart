@@ -4,6 +4,8 @@ import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sixpos/l10n/six_i18n.dart';
+import 'package:sixpos/presentation/components/web/six_web_empty_state_card.dart';
 import 'package:sixpos/data/models/categoria_catalogo_model.dart';
 import 'package:sixpos/data/services/categoria_catalogo/categoria_catalogo_api_client.dart';
 import 'package:sixpos/presentation/components/web_dashboard_widgets.dart';
@@ -323,40 +325,48 @@ class _CategoriasProdutosServicosWebPageState
           'Organize produtos e serviços por grupos comerciais, operacionais e de atendimento.',
       onBack: widget.onBack,
       actions: <Widget>[
-        OutlinedButton.icon(
-          onPressed: _loading ? null : _recarregar,
-          icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Atualizar'),
-          style: SixWebActionStyles.secondary(context),
-        ),
-        FilledButton.icon(
-          onPressed: _loading ? null : () => _abrirFormulario(),
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('Nova categoria'),
-          style: SixWebActionStyles.primary(context),
-        ),
+        if (_categorias.isNotEmpty || _erro != null)
+          OutlinedButton.icon(
+            onPressed: _loading ? null : _recarregar,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Atualizar'),
+            style: SixWebActionStyles.secondary(context),
+          ),
+        if (_categorias.isNotEmpty) _novaCategoria(),
       ],
     );
   }
 
+  Widget _novaCategoria() => FilledButton.icon(
+    onPressed: _loading ? null : () => _abrirFormulario(),
+    icon: const Icon(Icons.add_rounded),
+    label: Text(context.t('agenda.category.create')),
+    style: SixWebActionStyles.primary(context),
+  );
+
   Widget _body() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     if (_loading && _categorias.isEmpty) {
-      return SixWebPageScrollArea(child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          widget.embedded ? 24 : 16,
-          widget.embedded ? 24 : 16,
-          widget.embedded ? 24 : 16,
-          28,
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: SizedBox(width: 360, child: SixWebLoadingBlock(height: 150)),
         ),
-        children: const <Widget>[
-          SixWebLoadingBlock(height: 118),
-          SizedBox(height: 18),
-          SixWebLoadingBlock(height: 118),
-          SizedBox(height: 18),
-          SixWebLoadingBlock(height: 220),
-        ],
-      ));
+      );
+    }
+
+    if (_categorias.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: _erro != null
+            ? Center(child: _inlineError(_erro!))
+            : SixWebEmptyStateCard(
+                icon: Icons.category_outlined,
+                title: context.t('web.navigation.catalog.categories'),
+                description: context.t('agenda.category.empty'),
+                action: _novaCategoria(),
+              ),
+      );
     }
 
     return RefreshIndicator(

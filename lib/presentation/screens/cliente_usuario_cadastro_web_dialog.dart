@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -1179,6 +1180,7 @@ class _ClienteUsuarioCadastroWebBodyState
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, widget.cliente != null ? PermissaoColaborador.clientes : null);
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool telaGrande = constraints.maxWidth >= 1120;

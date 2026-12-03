@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/produto_service.dart';
 import 'package:sixpos/data/models/produto_model.dart';
@@ -64,6 +65,7 @@ class _ComprasMobileScreenState extends State<ComprasMobileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, _acesso.consultar ? PermissaoColaborador.comprasRead : null);
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
@@ -103,8 +105,8 @@ class _ComprasMobileScreenState extends State<ComprasMobileScreen> {
                           child: ListTile(
                             onTap: () => _abrir(compra),
                             leading: const CircleAvatar(child: Icon(Icons.shopping_cart_outlined),),
-                            title: Text(compra['fornecedorNome']?.toString().isNotEmpty == true
-                                ? compra['fornecedorNome'].toString() : 'Rascunho sem fornecedor',),
+                            title: NovoAcesso(_acesso.editar && compra['status'] == 'RASCUNHO' ? PermissaoColaborador.comprasEdit : null, child: Text(compra['fornecedorNome']?.toString().isNotEmpty == true
+                                ? compra['fornecedorNome'].toString() : 'Rascunho sem fornecedor',)),
                             subtitle: Text([
                               'Status: ${compra['status'] ?? '-'}',
                               if (compra['status'] == 'CONFIRMADA')
@@ -129,7 +131,7 @@ class _ComprasMobileScreenState extends State<ComprasMobileScreen> {
                 ),
       floatingActionButton: !_acesso.criar ? null : FloatingActionButton.extended(
         onPressed: () => _abrir(), icon: const Icon(Icons.add_rounded),
-        label: const Text('Nova compra'),
+        label: NovoAcesso(PermissaoColaborador.comprasCreate, child: const Text('Nova compra')),
       ),
     );
   }
@@ -270,6 +272,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
           : await widget.api.atualizar(widget.inicial!['id'].toString(), _payload(),);
       if (confirmar) {
         await widget.api.confirmar(saved['id'].toString());
+        confirmarUsoDePermissao(PermissaoColaborador.comprasConfirm);
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -303,6 +306,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
     setState(() => busy = true);
     try {
       final confirmado = await widget.api.confirmar(widget.inicial!['id'].toString(),);
+      confirmarUsoDePermissao(PermissaoColaborador.comprasConfirm);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(confirmado['integracaoFinanceiraStatus'] == 'CONCLUIDA'
@@ -358,6 +362,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
       if (motivo == null || motivo.trim().isEmpty) return;
       setState(() => busy = true);
       await widget.api.cancelar(widget.inicial!['id'].toString(), motivo);
+      if (mounted) confirmarUsoDePermissao(PermissaoColaborador.comprasCancel);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context,).showSnackBar(SnackBar(content: Text('$e')));
@@ -436,6 +441,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, widget.inicial == null ? PermissaoColaborador.comprasCreate : readOnly ? null : PermissaoColaborador.comprasEdit);
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(widget.inicial == null ? 'Nova compra' :
@@ -510,14 +516,14 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
             const SizedBox(height: 10),
             if (widget.acesso.confirmar)
             FilledButton(onPressed: busy ? null : () => _salvar(confirmar: true),
-              child: Text(busy ? 'Salvando...' : 'Confirmar compra',),),
+              child: NovoAcesso(PermissaoColaborador.comprasConfirm, child: Text(busy ? 'Salvando...' : 'Confirmar compra',)),),
           ],
           if (readOnly && widget.inicial != null &&
               widget.inicial!['status'] == 'RASCUNHO' && widget.acesso.confirmar) ...[
             FilledButton.icon(
               onPressed: busy ? null : _confirmarRascunhoExistente,
               icon: const Icon(Icons.check_circle_outline),
-              label: const Text('Confirmar rascunho'),
+              label: NovoAcesso(PermissaoColaborador.comprasConfirm, child: const Text('Confirmar rascunho')),
             ),
           ],
           if (widget.inicial != null && widget.inicial!['status'] == 'CONFIRMADA') ...[
@@ -535,7 +541,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
             FilledButton.icon(
               onPressed: busy ? null : _receber,
               icon: const Icon(Icons.inventory_2_outlined),
-              label: const Text('Receber mercadorias'),
+              label: NovoAcesso(PermissaoColaborador.comprasReceive, child: const Text('Receber mercadorias')),
             ),
             if (widget.acesso.confirmar && <String>['PENDENTE', 'ERRO']
                 .contains(widget.inicial!['integracaoFinanceiraStatus'],)) ...[
@@ -550,7 +556,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
           if (widget.acesso.cancelar && widget.inicial != null && widget.inicial!['status'] != 'CANCELADA') ...[
             const SizedBox(height: 12),
             TextButton(onPressed: busy ? null : _cancelar,
-              child: const Text('Cancelar compra'),),
+              child: NovoAcesso(PermissaoColaborador.comprasCancel, child: const Text('Cancelar compra')),),
           ],
         ],),),
     );

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import '../../l10n/super_panel_texts.dart';
 import 'super_panel_mobile_screen.dart';
 import '../../providers/locale_settings_provider.dart';import 'financeiro_resumo_mobile_screen.dart';
@@ -1092,6 +1093,7 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
                   : _maturityLabel(context, item.maturity);
 
           return ManagementActionItemData(
+            permissao: item.permissao,
             title: item.title,
             subtitle: item.subtitle,
             icon: item.icon,
@@ -1180,6 +1182,7 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
               icon: Icons.shopping_cart_outlined,
               accentColor: colors.accent,
               emphasis: ManagementActionEmphasis.secondary,
+              permissao: PermissaoColaborador.comprasRead,
               onTap: () => _navigateTo(context, const ComprasMobileScreen()),
             ),
           if (podeAcessarCatalogo)
@@ -1285,7 +1288,8 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
             icon: Icons.local_shipping_outlined,
             accentColor: _peopleAccent,
             emphasis: ManagementActionEmphasis.secondary,
-            onTap: () => _navigateTo(context, const FornecedoresMobileScreen()),
+            permissao: PermissaoColaborador.fornecedoresRead,
+              onTap: () => _navigateTo(context, const FornecedoresMobileScreen()),
           ),
         ],
       ),
@@ -1720,7 +1724,9 @@ class _ManagementSection {
 }
 
 class _ManagementItem {
+  final PermissaoColaborador? permissao;
   const _ManagementItem({
+    this.permissao,
     required this.title,
     required this.subtitle,
     required this.icon,

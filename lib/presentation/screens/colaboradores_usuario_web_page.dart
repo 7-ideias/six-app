@@ -278,27 +278,11 @@ class _ColaboradoresUsuarioListPageState
         return;
       }
 
-      await _api.editarColaborador(edicao.payload);
-      final acesso = edicao.novoAcessoEtiquetas;
-      if (acesso != null) {
-        bool confirmado;
-        try {
-          confirmado = await _etiquetaService.atualizarPermissaoColaborador(
-            resumo.idUnicoPessoal,
-            permitido: acesso,
-          ) == acesso;
-        } catch (_) {
-          confirmado = false;
-        }
-        if (!confirmado) {
-          if (!mounted) return;
-          _reload();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.t('colaboradores.labelsSaveError'))),
-          );
-          return;
-        }
-      }
+      await _api.editarColaborador({
+        ...edicao.payload,
+        if (edicao.novoAcessoEtiquetas != null)
+          'etiquetasPermitidas': edicao.novoAcessoEtiquetas,
+      });
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -384,7 +368,8 @@ class _ColaboradoresUsuarioListPageState
         'Gestão de colaboradores, convites, contatos e permissões de acesso por comércio.',
       ),
       onBack: widget.onBack,
-      actions: _semColaboradoresOuConvites ? const <Widget>[] : <Widget>[
+      actions: (_semColaboradoresOuConvites ||
+          (_loading && _colaboradores.isEmpty && _pendentes.isEmpty)) ? const <Widget>[] : <Widget>[
         OutlinedButton.icon(
           onPressed: _loading ? null : _reload,
           icon: const Icon(Icons.refresh_rounded),

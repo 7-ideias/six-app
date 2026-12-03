@@ -40,7 +40,7 @@
 
       <div class="auth-nav-actions">
         <a class="button button-quiet home-link" href="/" data-i18n="nav.home">Página inicial</a>
-        <div class="language-switcher" role="group" aria-label="Selecionar idioma" data-i18n-aria="language.aria">
+        <div class="language-switcher with-flags" role="group" aria-label="Selecionar idioma" data-i18n-aria="language.aria">
           <button type="button" data-lang-option="pt" aria-pressed="true" aria-label="Português" lang="pt"><img src="/site-assets/images/invite-flag-pt.webp" width="20" height="20" alt=""> PT</button>
           <button type="button" data-lang-option="en" aria-pressed="false" aria-label="English" lang="en"><img src="/site-assets/images/invite-flag-en.webp" width="20" height="20" alt=""> EN</button>
           <button type="button" data-lang-option="es" aria-pressed="false" aria-label="Español" lang="es"><img src="/site-assets/images/invite-flag-es.webp" width="20" height="20" alt=""> ES</button>
@@ -106,8 +106,8 @@
             <p data-invite-destination></p>
             <div class="field" data-step="code" hidden>
               <label for="otp" data-i18n="access.code">Código de 6 dígitos</label>
-              <div class="invite-otp">
-                <div class="invite-otp-slots" aria-hidden="true">
+              <div class="public-otp">
+                <div class="public-otp-slots" aria-hidden="true">
                   <span></span><span></span><span></span><span></span><span></span><span></span>
                 </div>
                 <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required>

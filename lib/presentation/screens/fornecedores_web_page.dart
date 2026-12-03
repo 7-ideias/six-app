@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -205,6 +206,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, _acesso.consultar ? PermissaoColaborador.fornecedoresRead : null);
     context.watch<LocaleSettingsProvider?>();
     final tokens = WebThemeTokens.of(context);
     final filtrados = _filtrados;
@@ -220,7 +222,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
                 title: _t('title'),
                 subtitle: _t('subtitle'),
                 onBack: widget.onBack,
-                actions: [
+                actions: _carregando && _fornecedores.isEmpty ? const <Widget>[] : [
                   OutlinedButton.icon(
                     onPressed: _carregando ? null : _recarregar,
                     icon: const Icon(Icons.refresh_rounded),
@@ -241,7 +243,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
                       key: const Key('fornecedor-novo'),
                       onPressed: _carregando ? null : () => _editar(),
                       icon: const Icon(Icons.add_rounded),
-                      label: Text(_t('new')),
+                      label: NovoAcesso(PermissaoColaborador.fornecedoresCreate, child: Text(_t('new'))),
                       style: SixWebActionStyles.primary(context),
                     ),
                 ],
@@ -262,6 +264,8 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
                       )
                     : _erro != null
                     ? _errorState()
+                    : _fornecedores.isEmpty
+                    ? _emptyState()
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -562,7 +566,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
                         ? Icons.edit_outlined
                         : Icons.visibility_outlined,
                   ),
-                  label: Text(_t(_acesso.editar ? 'edit' : 'view')),
+                  label: NovoAcesso(_acesso.editar ? PermissaoColaborador.fornecedoresEdit : null, child: Text(_t(_acesso.editar ? 'edit' : 'view'))),
                   style: SixWebActionStyles.secondary(context),
                 ),
             ],
@@ -708,6 +712,7 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, widget.atual == null ? PermissaoColaborador.fornecedoresCreate : widget.podeEditar ? PermissaoColaborador.fornecedoresEdit : null);
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.all(18),
@@ -809,13 +814,16 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
                     const SizedBox(height: 12),
                     _campo('observacoes', 'Observações', maxLines: 3),
                     SwitchListTile.adaptive(
-                      title: const Text('Fornecedor ativo'),
+                      title: NovoAcesso(widget.atual != null && widget.podeAlterarAtivo ? PermissaoColaborador.fornecedoresDisable : null, child: const Text('Fornecedor ativo')),
                       subtitle: const Text(
                         'Desative sem perder o histórico do cadastro.',
                       ),
                       value: _ativo,
                       onChanged: widget.podeAlterarAtivo
-                          ? (v) => setState(() => _ativo = v)
+                          ? (v) {
+                              setState(() => _ativo = v);
+                              if (widget.atual != null) registrarAcessoAberto(context, PermissaoColaborador.fornecedoresDisable);
+                            }
                           : null,
                     ),
                   ],

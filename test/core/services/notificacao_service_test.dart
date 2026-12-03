@@ -70,6 +70,26 @@ void main() {
     expect(notificacaoService.total, 0);
   });
 
+  test('aviso de permissão exige destinatário e comércio e atualiza a sessão uma vez', () async {
+    final inbox = notificacaoService.inbox!;
+    final entregues = <NotificationInbox>[];
+    final sub = notificacaoService.mudancasDePermissoes.listen(entregues.add);
+    final aviso = {
+      'eventId': 'permissao-1',
+      'tipoDeEvento': eventoPermissoesAtualizadas,
+      'notificationRecipient': inbox.user,
+      'notificationCompany': inbox.company,
+    };
+    expect(notificacaoService.registrarPayload({...aviso, 'notificationRecipient': 'outro'}), isFalse);
+    expect(notificacaoService.registrarPayload({...aviso, 'notificationCompany': 'outra'}), isFalse);
+    expect(notificacaoService.registrarPayload({...aviso, 'canal': 'WEBSOCKET'}), isTrue);
+    expect(notificacaoService.registrarPayload({...aviso, 'canal': 'FIREBASE_PUSH'}), isFalse);
+    await Future<void>.delayed(Duration.zero);
+    expect(entregues, [inbox]);
+    expect(notificacaoService.total, 1);
+    await sub.cancel();
+  });
+
   test('usa eventId estavel para deduplicar canais diferentes', () {
     final SixNotificationEvent websocket =
         SixNotificationEvent.fromPayload(<String, dynamic>{

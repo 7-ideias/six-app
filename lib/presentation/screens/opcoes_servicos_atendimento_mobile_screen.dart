@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/models/usuario_model.dart';
@@ -362,7 +363,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Flexible(
-                                    child: Text(
+                                    child: NovoAcesso(data.preferencia == ServicosMobileCardPreferencia.novoServico ? PermissaoColaborador.assistencia : null, child: Text(
                                       data.title,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
@@ -372,7 +373,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
                                         height: 1.08,
                                         fontWeight: FontWeight.w900,
                                       ),
-                                    ),
+                                    )),
                                   ),
                                   SizedBox(height: tight ? 7 : 8),
                                   Flexible(

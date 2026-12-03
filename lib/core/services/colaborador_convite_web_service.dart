@@ -34,6 +34,15 @@ class ColaboradorConviteWebService {
       body: jsonEncode(request.toJson()),
     );
 
+    if (response.statusCode == 409) {
+      final body = response.body;
+      final key = body.contains('CONVITE_JA_PENDENTE')
+          ? 'alreadyPending'
+          : body.contains('COLABORADOR_JA_VINCULADO')
+              ? 'alreadyLinked'
+              : 'duplicateInvite';
+      throw ConviteException(key);
+    }
     if (response.statusCode != 200 && response.statusCode != 201) {
       throw Exception(
         'Erro ao gerar convite de colaborador: ${response.statusCode} ${response.body}',

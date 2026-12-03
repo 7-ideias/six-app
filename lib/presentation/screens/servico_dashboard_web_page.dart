@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:flutter/material.dart';
@@ -75,7 +76,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
                 subtitle:
                     'Resumo executivo do catálogo técnico, preços, garantias e pontos de atenção operacional.',
                 onBack: widget.onBack,
-                actions: <Widget>[
+                actions: snapshot.data?.isEmpty != false ? const <Widget>[] : <Widget>[
                   OutlinedButton.icon(
                     onPressed: _reload,
                     icon: const Icon(Icons.refresh_rounded),
@@ -85,12 +86,12 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
                   FilledButton.icon(
                     onPressed: widget.onNovoServico,
                     icon: const Icon(Icons.add_rounded),
-                    label: Text(
+                    label: NovoAcesso(PermissaoColaborador.servicos, child: Text(
                       context.t(
                         'workspaceHome.quickAction.newTechnicalService',
                         fallback: 'Serviços',
                       ),
-                    ),
+                    )),
                   ),
                   OutlinedButton.icon(
                     onPressed: widget.onOpenListaCompleta,
@@ -709,7 +710,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
             FilledButton.icon(
               onPressed: widget.onNovoServico,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Cadastrar serviço'),
+              label: NovoAcesso(PermissaoColaborador.servicos, child: const Text('Cadastrar serviço')),
             ),
           ],
         ),

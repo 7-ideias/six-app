@@ -27,6 +27,41 @@ class NotificacaoEventoSyncService {
   final http.Client _httpClient;
   final NotificacaoService _notificacaoService;
 
+  static final _avisosPendentes = <NotificationInbox, Future<void>>{};
+
+  Future<void> sincronizarAvisosPermissoes() {
+    final inbox = _notificacaoService.inbox;
+    if (inbox == null || inbox.company.isEmpty) return Future.value();
+    return _avisosPendentes.putIfAbsent(inbox, () => _buscarAvisos(inbox)
+        .whenComplete(() { _avisosPendentes.remove(inbox); }));
+  }
+
+  Future<void> _buscarAvisos(NotificationInbox inbox) async {
+    try {
+      final token = await _authService.getAccessToken();
+      if (token == null || !identical(inbox, _notificacaoService.inbox)) return;
+      final resposta = await _httpClient.get(
+        Uri.parse('${AppConfig.baseUrl}/private/api/notificacoes/permissoes'),
+        headers: {'Authorization': 'Bearer $token', 'idUnicoDaEmpresa': inbox.company},
+      );
+      if (resposta.statusCode != 200) return;
+      final eventos = jsonDecode(utf8.decode(resposta.bodyBytes)) as List;
+      final prefs = await SharedPreferences.getInstance();
+      final chave = '${inbox.storageKey}.ultimoAvisoPermissoes';
+      final ultimo = prefs.getString(chave);
+      final novos = eventos.takeWhile((e) => e['eventId'] != ultimo).toList();
+      for (final evento in novos.reversed) {
+        if (!identical(inbox, _notificacaoService.inbox)) return;
+        final payload = Map<String, dynamic>.from(evento['payload'] as Map);
+        if (!inbox.acceptsPush(payload) || !ehAvisoPermissoes(payload)) continue;
+        await _notificacaoService.registrarPayloadPersistente({...payload, 'canal': 'SYNC_BACKEND'});
+        await prefs.setString(chave, evento['eventId'] as String);
+      }
+    } catch (error) {
+      debugPrint('Falha ao sincronizar avisos de permissões: $error');
+    }
+  }
+
   Future<int> syncForLoggedUser() async {
     final inbox = _notificacaoService.inbox;
     if (inbox == null || inbox.company.isEmpty) return 0;
