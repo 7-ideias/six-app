@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'presentation/navigation/web_app_router.dart';
 import 'presentation/navigation/web_destination_routes.dart';
 import 'core/services/push_navigation_service.dart';
+import 'core/services/notificacao_service.dart';
 import 'core/services/push_destination_resolver.dart';
 import 'l10n/billing_texts.dart';
 import 'dart:async';
@@ -346,6 +347,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   @override
   void initState() {
     super.initState();
+    NotificacaoService().addListener(_atualizarCentral);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) PushNavigationService().bindExecutor(_campaignPushExecutor);
     });
@@ -427,6 +429,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   @override
   void dispose() {
+    NotificacaoService().removeListener(_atualizarCentral);
     final shellRoute = _browserShellRoute;
     if (shellRoute != null) _browserRouter?.unregisterShell(shellRoute);
     PushNavigationService().unbindExecutor(_campaignPushExecutor);
@@ -535,9 +538,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       };
 
       setState(() {
-        _notificacoes.insert(0, notificacao);
-        _quantidadeNotificacoesNaoLidas = (_quantidadeNotificacoesNaoLidas + 1)
-            .clamp(0, 9);
+        if (!ehAvisoPermissoes(json)) {
+          _notificacoes.insert(0, notificacao);
+          _quantidadeNotificacoesNaoLidas = (_quantidadeNotificacoesNaoLidas + 1).clamp(0, 9);
+        }
         _statusComunicacaoBackend = StatusComunicacaoBackend.conectado;
       });
 
@@ -551,6 +555,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       }
 
       final String mensagem =
+          ehAvisoPermissoes(json) ? '${json['titulo']}\n${json['mensagem']}' :
           json['mensagem']?.toString() ?? 'Evento recebido do backend';
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1224,19 +1229,29 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     );
   }
 
+  void _atualizarCentral() {
+    if (mounted) setState(() {});
+  }
+
+  Iterable<SixNotificationEvent> get _avisos =>
+      NotificacaoService().notificacoes.where((e) => ehAvisoPermissoes(e.payload));
+
+  int get _totalNaoLidas => _quantidadeNotificacoesNaoLidas + _avisos.where((e) => e.isUnread).length;
+
   String _badgeNotificacaoTexto() {
-    if (_quantidadeNotificacoesNaoLidas <= 0) {
+    if (_totalNaoLidas <= 0) {
       return '';
     }
 
-    if (_quantidadeNotificacoesNaoLidas > 9) {
+    if (_totalNaoLidas > 9) {
       return '+9';
     }
 
-    return '+$_quantidadeNotificacoesNaoLidas';
+    return '+$_totalNaoLidas';
   }
 
   void _abrirPainelNotificacoes() {
+    final itens = [for (final aviso in _avisos) aviso.payload, ..._notificacoes];
     showSixWebDialog<void>(
       context: context,
       builder: (BuildContext context) {
@@ -1276,6 +1291,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                     TextButton(
                       onPressed: () {
                         setState(() {
+                          NotificacaoService().limparAvisosPermissoes();
                           _notificacoes.clear();
                           _quantidadeNotificacoesNaoLidas = 0;
                         });
@@ -1293,7 +1309,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                 const SizedBox(height: 16),
                 Expanded(
                   child:
-                      _notificacoes.isEmpty
+                      itens.isEmpty
                           ? Center(
                             child: Text(
                               'Nenhuma notificação recebida.',
@@ -1306,12 +1322,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                           : ListView.separated(
                             controller: _notificacoesScrollController,
                             primary: false,
-                            itemCount: _notificacoes.length,
+                            itemCount: itens.length,
                             separatorBuilder:
                                 (_, __) => const SizedBox(height: 12),
                             itemBuilder: (BuildContext context, int index) {
                               final Map<String, dynamic> item =
-                                  _notificacoes[index];
+                                  itens[index];
                               final String ordemId =
                                   item['ordemId']?.toString() ?? '-';
                               final String status =
@@ -1364,9 +1380,13 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                                       ],
                                     ),
                                     const SizedBox(height: 12),
-                                    Text('Ordem: $ordemId'),
-                                    const SizedBox(height: 4),
-                                    Text('Status: $status'),
+                                    if (ehAvisoPermissoes(item))
+                                      Text(item['titulo'] as String)
+                                    else ...[
+                                      Text('Ordem: $ordemId'),
+                                      const SizedBox(height: 4),
+                                      Text('Status: $status'),
+                                    ],
                                     if (recebidoEm.isNotEmpty) ...<Widget>[
                                       const SizedBox(height: 8),
                                       Text(
@@ -1399,6 +1419,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       setState(() {
         _quantidadeNotificacoesNaoLidas = 0;
       });
+      NotificacaoService().marcarAvisosPermissoesComoLidos();
     });
   }
 
@@ -1407,7 +1428,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     final ColorScheme colorScheme = theme.colorScheme;
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final Color accent = _webHeaderAccentColor(colorScheme, tokens);
-    final bool temNaoLidas = _quantidadeNotificacoesNaoLidas > 0;
+    final bool temNaoLidas = _totalNaoLidas > 0;
     final String badgeTexto = _badgeNotificacaoTexto();
     final Color badgeForeground = _foregroundForBackground(tokens.warning);
 

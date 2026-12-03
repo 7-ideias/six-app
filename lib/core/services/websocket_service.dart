@@ -7,6 +7,7 @@ import 'package:stomp_dart_client/stomp_config.dart';
 import 'package:stomp_dart_client/stomp_frame.dart';
 
 import '../config/app_config.dart';
+import '../ui/app_feedback.dart';
 import 'auth_service.dart';
 import 'notificacao_evento_sync_service.dart';
 import 'notificacao_service.dart';
@@ -157,6 +158,7 @@ void _onConnect({
     if (empresaId != null) '/topic/empresa/$empresaId/dashboard',
     '/topic/system/assets',
     '/user/queue/chat-suporte',
+    '/user/queue/permissoes',
   ];
 
   for (final String destination in destinations) {
@@ -166,6 +168,8 @@ void _onConnect({
       destination: destination,
     );
   }
+
+  unawaited(NotificacaoEventoSyncService().sincronizarAvisosPermissoes());
 
   debugPrint('Conectado ao WebSocket em ${destinations.join(', ')}');
 }
@@ -193,6 +197,18 @@ void _assinarDestino({
                 ? decoded
                 : Map<String, dynamic>.from(decoded as Map);
 
+        if (ehAvisoPermissoes(jsonBody) != (destination == '/user/queue/permissoes')) {
+          return;
+        }
+        if (ehAvisoPermissoes(jsonBody)) {
+          final inbox = NotificacaoService().inbox;
+          if (inbox == null || jsonBody['notificationRecipient'] != inbox.user) return;
+          if (jsonBody['notificationCompany'] != inbox.company) {
+            // O aviso é pessoal. A caixa de entrada e as permissões continuam no comércio aberto.
+            AppFeedback.show('${jsonBody['titulo']}\n${jsonBody['mensagem']}');
+            return;
+          }
+        }
         final DateTime recebidoEm = DateTime.now().toUtc();
         final Map<String, dynamic> payload = <String, dynamic>{
           ...jsonBody,
@@ -206,7 +222,11 @@ void _assinarDestino({
           payload,
         );
         if (registrarComoNotificacao) {
-          NotificacaoService().registrarPayload(payload);
+          final novo = NotificacaoService().registrarPayload(payload);
+          if (ehAvisoPermissoes(payload)) {
+            if (!novo) return;
+            if (!kIsWeb) AppFeedback.show('${payload['titulo']}\n${payload['mensagem']}');
+          }
         }
         _stompMessageController.add(payload);
         if (!_ehEventoSilencioso(payload)) {

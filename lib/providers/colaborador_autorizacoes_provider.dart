@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
+import '../core/services/notificacao_service.dart';
 
 import '../core/enums/tipo_usuario_enum.dart';
 import '../core/services/auth_service.dart';
@@ -19,7 +23,39 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
        _apiClient = apiClient ?? HttpColaboradorUsuarioApiClient(),
        _etiquetaService = etiquetaService ?? EtiquetaService(),
        _fornecedorApiClient = fornecedorApiClient ?? HttpFornecedorUsuarioApiClient(),
-       _compraApiClient = compraApiClient ?? CompraApiClient();
+       _compraApiClient = compraApiClient ?? CompraApiClient() {
+    _avisos = NotificacaoService().mudancasDePermissoes.listen((inbox) {
+      _inboxPendente = inbox;
+      unawaited(_recarregarPorAviso());
+    });
+  }
+
+  late final StreamSubscription<NotificationInbox> _avisos;
+  NotificationInbox? _inboxPendente;
+  bool _processandoAviso = false;
+
+  Future<void> _recarregarPorAviso() async {
+    if (_processandoAviso || _loading) return;
+    _processandoAviso = true;
+    try {
+      while (_inboxPendente != null) {
+        final inbox = _inboxPendente;
+        _inboxPendente = null;
+        if (identical(inbox, NotificacaoService().inbox)) {
+          await carregarAutorizacoesDoUsuarioLogado(force: true);
+        }
+      }
+    } finally {
+      _processandoAviso = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _avisos.cancel();
+    _inboxPendente = null;
+    super.dispose();
+  }
 
   final AuthService _authService;
   final ColaboradorUsuarioApiClient _apiClient;
@@ -241,6 +277,7 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
     } finally {
       _loading = false;
       notifyListeners();
+      if (_inboxPendente != null) unawaited(_recarregarPorAviso());
     }
   }
 

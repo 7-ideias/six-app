@@ -278,27 +278,11 @@ class _ColaboradoresUsuarioListPageState
         return;
       }
 
-      await _api.editarColaborador(edicao.payload);
-      final acesso = edicao.novoAcessoEtiquetas;
-      if (acesso != null) {
-        bool confirmado;
-        try {
-          confirmado = await _etiquetaService.atualizarPermissaoColaborador(
-            resumo.idUnicoPessoal,
-            permitido: acesso,
-          ) == acesso;
-        } catch (_) {
-          confirmado = false;
-        }
-        if (!confirmado) {
-          if (!mounted) return;
-          _reload();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.t('colaboradores.labelsSaveError'))),
-          );
-          return;
-        }
-      }
+      await _api.editarColaborador({
+        ...edicao.payload,
+        if (edicao.novoAcessoEtiquetas != null)
+          'etiquetasPermitidas': edicao.novoAcessoEtiquetas,
+      });
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

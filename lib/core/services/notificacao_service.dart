@@ -5,6 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+const eventoPermissoesAtualizadas = 'PERMISSOES_ATUALIZADAS';
+
+bool ehAvisoPermissoes(Map<String, dynamic> payload) =>
+    payload['tipoDeEvento'] == eventoPermissoesAtualizadas;
+
 class NotificationInbox {
   NotificationInbox(this.user, this.company);
 
@@ -27,6 +32,8 @@ class NotificacaoService extends ChangeNotifier {
   NotificacaoService._internal();
 
   final List<SixNotificationEvent> _notificacoes = <SixNotificationEvent>[];
+  final _mudancasDePermissoes = StreamController<NotificationInbox>.broadcast();
+  Stream<NotificationInbox> get mudancasDePermissoes => _mudancasDePermissoes.stream;
   NotificationInbox? _inbox;
   NotificationInbox? get inbox => _inbox;
   bool _loaded = false;
@@ -66,7 +73,8 @@ class NotificacaoService extends ChangeNotifier {
   }
 
   bool registrarPayload(Map<String, dynamic> payload) {
-    if (_inbox == null) return false;
+    final inbox = _inbox;
+    if (inbox == null || (ehAvisoPermissoes(payload) && !inbox.acceptsPush(payload))) return false;
     final SixNotificationEvent event = SixNotificationEvent.fromPayload(
       payload,
     );
@@ -93,6 +101,7 @@ class NotificacaoService extends ChangeNotifier {
     }
 
     _notificacoes.insert(0, event);
+    if (ehAvisoPermissoes(payload)) _mudancasDePermissoes.add(inbox);
     if (_notificacoes.length > _maxNotificacoesPersistidas) {
       _notificacoes.removeRange(
         _maxNotificacoesPersistidas,
@@ -122,6 +131,23 @@ class NotificacaoService extends ChangeNotifier {
 
     for (int index = 0; index < _notificacoes.length; index++) {
       _notificacoes[index] = _notificacoes[index].copyWith(isUnread: false);
+    }
+    notifyListeners();
+    unawaited(_persistir());
+  }
+
+  void limparAvisosPermissoes() {
+    _notificacoes.removeWhere((e) => ehAvisoPermissoes(e.payload));
+    notifyListeners();
+    unawaited(_persistir());
+  }
+
+  void marcarAvisosPermissoesComoLidos() {
+    for (var i = 0; i < _notificacoes.length; i++) {
+      final evento = _notificacoes[i];
+      if (evento.isUnread && ehAvisoPermissoes(evento.payload)) {
+        _notificacoes[i] = evento.copyWith(isUnread: false);
+      }
     }
     notifyListeners();
     unawaited(_persistir());

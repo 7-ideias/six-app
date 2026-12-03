@@ -79,8 +79,8 @@ void main() async {
         : SharedPreferencesThemePreferenceStorage(prefs),
   );
 
+  await AuthService().restoreNotificationInbox();
   if (!kIsWeb) {
-    await AuthService().restoreNotificationInbox();
     await FirebasePushNotificationService.initializeBeforeRunApp();
   }
 

@@ -356,15 +356,17 @@ class HttpColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
 
   @override
   Future<void> editarColaborador(Map<String, dynamic> payload) async {
-    final Uri uri = Uri.parse(
-      '${AppConfig.baseUrl}/private/api/colaborador/editar',
-    );
+    final dados = Map<String, dynamic>.of(payload);
+    final etiquetas = dados.remove('etiquetasPermitidas');
+    final rota = etiquetas == null ? 'editar' : 'editar-com-etiquetas';
+    final uri = Uri.parse('${AppConfig.baseUrl}/private/api/colaborador/$rota')
+        .replace(queryParameters: etiquetas == null ? null : {'permitido': '$etiquetas'});
 
     final headers = await _getHeaders();
     final http.Response response = await _httpClient.post(
       uri,
       headers: headers,
-      body: jsonEncode(payload),
+      body: jsonEncode(dados),
     );
 
     if (response.statusCode != 200 &&

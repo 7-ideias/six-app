@@ -325,7 +325,8 @@ class FirebasePushNotificationService {
   static void _onForegroundMessage(RemoteMessage message) {
     final Map<String, dynamic> payload = _payloadFrom(message);
     if (!_isForCurrentInbox(payload)) return;
-    NotificacaoService().registrarPayload(payload);
+    final novo = NotificacaoService().registrarPayload(payload);
+    if (ehAvisoPermissoes(payload) && !novo) return;
 
     final String title = _titleFrom(message);
     final String body = _bodyFrom(message);
