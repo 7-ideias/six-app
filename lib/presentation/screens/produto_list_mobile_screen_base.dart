@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/pdv_categoria_button.dart';
 import 'package:sixpos/core/utils/catalogo_selecao_pdv.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -912,14 +913,14 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                         true)
                       Padding(
                         padding: EdgeInsets.only(right: 6),
-                        child: IconButton(
+                        child: NovoAcesso(tipoSelecionado == 'SERVICO' ? PermissaoColaborador.servicos : PermissaoColaborador.produtos, child: IconButton(
                           tooltip: _t(
                             'produto.mobile.newProduct',
                             'Novo produto',
                           ),
                           onPressed: _criarProduto,
                           icon: Icon(Icons.add_rounded, size: 22),
-                        ),
+                        )),
                       ),
                   ],
           bodyBuilder: (

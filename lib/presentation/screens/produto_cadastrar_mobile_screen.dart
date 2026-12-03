@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/screens/preferencias_sub_pedidos_catalogos_sub_07_unidades_medida_mobile_screen.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_selection_sheet.dart';
 import 'package:sixpos/presentation/components/unidades_status.dart';
@@ -2595,6 +2596,7 @@ class _CadastroProdutoMobileScreenState
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, _isModoEdicao ? null : _tipoSelecionado == 'SERVICO' ? PermissaoColaborador.servicos : PermissaoColaborador.produtos);
     return SixMobilePageShell(
       title: _isModoEdicao
           ? _t('produto.mobile.editProductTitle', 'Editar produto')

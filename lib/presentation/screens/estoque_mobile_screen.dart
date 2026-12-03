@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/utils/produto_cadastro_form_utils.dart';
 import 'package:sixpos/presentation/screens/produto_cadastrar_mobile_screen.dart';
@@ -1161,9 +1162,9 @@ class _EmptyInventoryState extends StatelessWidget {
             FilledButton.icon(
               onPressed: () => onCreate(ProdutoCadastroFormUtils.tipoProduto),
               icon: const Icon(Icons.add_box_outlined),
-              label: Text(
+              label: NovoAcesso(PermissaoColaborador.produtos, child: Text(
                 context.t('catalogHub.actions.newProduct'),
-              ),
+              )),
             ),
           ],
           if (context
@@ -1173,9 +1174,9 @@ class _EmptyInventoryState extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () => onCreate(ProdutoCadastroFormUtils.tipoServico),
               icon: const Icon(Icons.build_outlined),
-              label: Text(
+              label: NovoAcesso(PermissaoColaborador.servicos, child: Text(
                 context.t('catalogHub.actions.newService'),
-              ),
+              )),
             ),
           ],
         ],

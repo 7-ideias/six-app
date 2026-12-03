@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -528,20 +529,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     };
 
     onMensagemRecebida = (json) {
-      if (!mounted) {
-        return;
-      }
-
-      final Map<String, dynamic> notificacao = <String, dynamic>{
-        ...json,
-        'recebidoEm': DateTime.now().toUtc().toIso8601String(),
-      };
+      if (!mounted || ehAvisoPermissoes(json)) return;
 
       setState(() {
-        if (!ehAvisoPermissoes(json)) {
-          _notificacoes.insert(0, notificacao);
-          _quantidadeNotificacoesNaoLidas = (_quantidadeNotificacoesNaoLidas + 1).clamp(0, 9);
-        }
+        _notificacoes.insert(0, Map<String, dynamic>.of(json));
+        _quantidadeNotificacoesNaoLidas = (_quantidadeNotificacoesNaoLidas + 1).clamp(0, 9);
         _statusComunicacaoBackend = StatusComunicacaoBackend.conectado;
       });
 
@@ -555,7 +547,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       }
 
       final String mensagem =
-          ehAvisoPermissoes(json) ? '${json['titulo']}\n${json['mensagem']}' :
           json['mensagem']?.toString() ?? 'Evento recebido do backend';
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1255,6 +1246,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     showSixWebDialog<void>(
       context: context,
       builder: (BuildContext context) {
+        final regionalizacao = context.watch<LocaleSettingsProvider>();
         final ThemeData theme = Theme.of(context);
 
         return Dialog(
@@ -1335,8 +1327,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                               final String mensagem =
                                   item['mensagem']?.toString() ??
                                   'Sem mensagem';
-                              final String recebidoEm =
-                                  item['recebidoEm']?.toString() ?? '';
+                              final instante = DateTime.tryParse((item['recebidoEmIso'] ?? item['recebidoEm'] ?? '').toString());
+                              final recebidoEm = instante == null ? '' : regionalizacao.formatDateTime(instante);
 
                               return Container(
                                 padding: const EdgeInsets.all(16),
@@ -3623,6 +3615,15 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, switch (webNavigationDestinationForModuloCentralPdv(_moduloAtual)) {
+      WebNavigationDestination.operationsSales => PermissaoColaborador.resumo,
+      WebNavigationDestination.operationsPurchases => PermissaoColaborador.comprasRead,
+      WebNavigationDestination.peopleSuppliers => PermissaoColaborador.fornecedoresRead,
+      WebNavigationDestination.cash => PermissaoColaborador.receber,
+      WebNavigationDestination.reports => PermissaoColaborador.relatorios,
+      WebNavigationDestination.operationsPointOfSale when _moduloAtual == ModuloCentralPDV.vendas => PermissaoColaborador.vendas,
+      _ => null,
+    });
     final ThemeData theme = Theme.of(context);
     _pdvTheme = WebPdvTheme.resolve(theme);
     final double total = _calcularTotal();

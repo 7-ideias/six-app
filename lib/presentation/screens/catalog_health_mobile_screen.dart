@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/di/catalog_health_module.dart';
@@ -79,12 +80,12 @@ class _CatalogHealthMobileView extends StatelessWidget {
                                 Icon(Icons.add_rounded, size: 18),
                                 SizedBox(width: 10),
                                 Expanded(
-                                  child: Text(
+                                  child: NovoAcesso(PermissaoColaborador.produtos, child: Text(
                                     context.t(
                                       'catalogHealth.mobile.newProduct',
                                       fallback: 'Novo produto',
                                     ),
-                                  ),
+                                  )),
                                 ),
                               ],
                             ),
@@ -97,12 +98,12 @@ class _CatalogHealthMobileView extends StatelessWidget {
                                 Icon(Icons.design_services_outlined, size: 18),
                                 SizedBox(width: 10),
                                 Expanded(
-                                  child: Text(
+                                  child: NovoAcesso(PermissaoColaborador.servicos, child: Text(
                                     context.t(
                                       'workspaceHome.quickAction.newTechnicalService',
                                       fallback: 'Serviços',
                                     ),
-                                  ),
+                                  )),
                                 ),
                               ],
                             ),

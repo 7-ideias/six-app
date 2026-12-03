@@ -1,3 +1,7 @@
+import 'package:provider/provider.dart';
+import 'package:sixpos/providers/locale_settings_provider.dart';
+import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dart';
+import 'package:sixpos/domain/models/regionalizacao_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +23,13 @@ void main() {
   tearDown(() {
     NotificacaoService().limpar();
     SixThemeResolver().atualizarTema(TemaSistema.claro);
+  });
+
+  testWidgets('19:18 UTC respeita fuso e formato de 12 horas do comércio', (tester) async {
+    NotificacaoService().registrarPayload({..._payload('Horário do comércio'),
+      'recebidoEmIso': '2026-12-03T19:18:00Z'});
+    await _pumpNotifications(tester);
+    expect(find.text('04:18 PM'), findsOneWidget);
   });
 
   testWidgets('notifications empty state uses dark themed surface', (
@@ -62,7 +73,7 @@ void main() {
       readSurface: SixMobileColorScheme.light.surface,
       unreadSurface: SixMobileColorScheme.light.surfaceElevated,
       readBorder: SixMobileColorScheme.light.border,
-      unreadBorder: SixMobileColorScheme.light.accent.withValues(alpha: 0.58),
+      unreadBorder: SixMobileColorScheme.light.strongBorder,
       errorColor: SixMobileColorScheme.light.error,
     ),
     _ThemeCase(
@@ -71,14 +82,14 @@ void main() {
       readSurface: SixMobileColorScheme.dark.surface,
       unreadSurface: SixMobileColorScheme.dark.surfaceElevated,
       readBorder: SixMobileColorScheme.dark.border,
-      unreadBorder: SixMobileColorScheme.dark.accent.withValues(alpha: 0.58),
+      unreadBorder: SixMobileColorScheme.dark.strongBorder,
       errorColor: SixMobileColorScheme.dark.error,
     ),
   ]) {
     testWidgets(
       'read and unread notifications remain distinct in ${themeCase.description} mode',
       (WidgetTester tester) async {
-        NotificacaoService().registrarPayload(_payload('Mensagem lida'));
+        NotificacaoService().registrarPayload({..._payload('Mensagem lida'), 'numeroOperacao': '41'});
         NotificacaoService().marcarTodasComoLidas();
         NotificacaoService().registrarPayload(_payload('Mensagem nova'));
 
@@ -197,7 +208,7 @@ void main() {
       readSurface: SixMobileColorScheme.light.surface,
       unreadSurface: SixMobileColorScheme.light.surfaceElevated,
       readBorder: SixMobileColorScheme.light.border,
-      unreadBorder: SixMobileColorScheme.light.accent.withValues(alpha: 0.58),
+      unreadBorder: SixMobileColorScheme.light.strongBorder,
       errorColor: SixMobileColorScheme.light.error,
     ),
     _ThemeCase(
@@ -206,7 +217,7 @@ void main() {
       readSurface: SixMobileColorScheme.dark.surface,
       unreadSurface: SixMobileColorScheme.dark.surfaceElevated,
       readBorder: SixMobileColorScheme.dark.border,
-      unreadBorder: SixMobileColorScheme.dark.accent.withValues(alpha: 0.58),
+      unreadBorder: SixMobileColorScheme.dark.strongBorder,
       errorColor: SixMobileColorScheme.dark.error,
     ),
   ]) {
@@ -231,6 +242,16 @@ void main() {
       },
     );
   }
+}
+
+class _Regional extends Fake implements RegionalizacaoService {}
+
+class _NotificationLocale extends LocaleSettingsProvider {
+  _NotificationLocale() : super(regionalizacaoService: _Regional());
+  @override
+  AppRegionalFormatting get currentFormatting => super.currentFormatting.copyWith(
+    timeZone: 'America/Sao_Paulo', timeFormat: '12h',
+  );
 }
 
 class _ThemeCase {
@@ -280,7 +301,9 @@ Future<void> _pumpNotifications(
   );
 
   await tester.pumpWidget(
-    MaterialApp(
+    ChangeNotifierProvider<LocaleSettingsProvider>(
+      create: (_) => _NotificationLocale(),
+      child: MaterialApp(
       locale: const Locale('pt'),
       supportedLocales: _testSupportedLocales,
       localizationsDelegates: _testLocalizationsDelegates,
@@ -288,7 +311,7 @@ Future<void> _pumpNotifications(
       darkTheme: ThemeData.dark(),
       themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
       home: child,
-    ),
+    )),
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 260));

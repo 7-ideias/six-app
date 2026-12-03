@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import '../../l10n/super_panel_texts.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -267,6 +268,7 @@ class _SidebarItem extends StatelessWidget {
       children: <Widget>[
         _SidebarTile(
           icon: item.icon,
+          permissao: _permissaoDestino(item),
           label: label,
           active: active && !item.hasChildren,
           groupActive: active && item.hasChildren,
@@ -433,6 +435,7 @@ class _SidebarTile extends StatelessWidget {
     required this.active,
     required this.groupActive,
     required this.onTap,
+    this.permissao,
     this.trailing,
   });
 
@@ -441,6 +444,7 @@ class _SidebarTile extends StatelessWidget {
   final bool active;
   final bool groupActive;
   final VoidCallback onTap;
+  final PermissaoColaborador? permissao;
   final Widget? trailing;
 
   @override
@@ -546,7 +550,7 @@ class _SidebarTile extends StatelessWidget {
                   Icon(icon, size: 19, color: foreground),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
+                    child: NovoAcesso(permissao, child: Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -555,7 +559,7 @@ class _SidebarTile extends StatelessWidget {
                         fontWeight:
                             highlighted ? FontWeight.w800 : FontWeight.w700,
                       ),
-                    ),
+                    )),
                   ),
                   if (trailing != null) ...<Widget>[
                     const SizedBox(width: 6),
@@ -589,6 +593,7 @@ class _SidebarChildTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return _SidebarTile(
       icon: item.icon,
+      permissao: _permissaoDestino(item),
       label: _navigationLabel(context, item),
       active: active,
       groupActive: false,
@@ -714,7 +719,7 @@ class _CollapsedChildMenuEntry extends StatelessWidget {
           Icon(item.icon, size: 18, color: active ? accent : foreground),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
+            child: NovoAcesso(_permissaoDestino(item), child: Text(
               _navigationLabel(context, item),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -722,7 +727,7 @@ class _CollapsedChildMenuEntry extends StatelessWidget {
                 color: active ? tokens.primaryText : textColor,
                 fontWeight: active ? FontWeight.w800 : FontWeight.w600,
               ),
-            ),
+            )),
           ),
         ],
       ),
@@ -870,6 +875,17 @@ class _SidebarVersionPill extends StatelessWidget {
     );
   }
 }
+
+PermissaoColaborador? _permissaoDestino(WebNavigationItem item) => switch (item.destination) {
+  WebNavigationDestination.catalogLabels => PermissaoColaborador.etiquetas,
+  WebNavigationDestination.operationsSales => PermissaoColaborador.resumo,
+  WebNavigationDestination.operationsPurchases => PermissaoColaborador.comprasRead,
+  WebNavigationDestination.peopleSuppliers => PermissaoColaborador.fornecedoresRead,
+  WebNavigationDestination.cash => PermissaoColaborador.receber,
+  WebNavigationDestination.reports => PermissaoColaborador.relatorios,
+  WebNavigationDestination.operationsPointOfSale => PermissaoColaborador.vendas,
+  _ => null,
+};
 
 String _navigationLabel(BuildContext context, WebNavigationItem item) {
   if (item.destination == WebNavigationDestination.productIdeas) {

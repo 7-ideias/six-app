@@ -7,7 +7,7 @@ import 'package:stomp_dart_client/stomp_config.dart';
 import 'package:stomp_dart_client/stomp_frame.dart';
 
 import '../config/app_config.dart';
-import '../ui/app_feedback.dart';
+import 'novos_acessos_service.dart';
 import 'auth_service.dart';
 import 'notificacao_evento_sync_service.dart';
 import 'notificacao_service.dart';
@@ -169,6 +169,7 @@ void _onConnect({
     );
   }
 
+  unawaited(NovosAcessosService.instance.atualizar());
   unawaited(NotificacaoEventoSyncService().sincronizarAvisosPermissoes());
 
   debugPrint('Conectado ao WebSocket em ${destinations.join(', ')}');
@@ -197,6 +198,12 @@ void _assinarDestino({
                 ? decoded
                 : Map<String, dynamic>.from(decoded as Map);
 
+        if (destination == '/user/queue/permissoes' && jsonBody['tipoDeEvento'] == 'ACESSO_DESCOBERTO') {
+          if (NotificacaoService().inbox?.acceptsPush(jsonBody) == true) {
+            unawaited(NovosAcessosService.instance.atualizar());
+          }
+          return;
+        }
         if (ehAvisoPermissoes(jsonBody) != (destination == '/user/queue/permissoes')) {
           return;
         }
@@ -204,15 +211,13 @@ void _assinarDestino({
           final inbox = NotificacaoService().inbox;
           if (inbox == null || jsonBody['notificationRecipient'] != inbox.user) return;
           if (jsonBody['notificationCompany'] != inbox.company) {
-            // O aviso é pessoal. A caixa de entrada e as permissões continuam no comércio aberto.
-            AppFeedback.show('${jsonBody['titulo']}\n${jsonBody['mensagem']}');
             return;
           }
         }
         final DateTime recebidoEm = DateTime.now().toUtc();
         final Map<String, dynamic> payload = <String, dynamic>{
           ...jsonBody,
-          'recebidoEm': _formatarDataHoraLocal(recebidoEm),
+          'recebidoEm': jsonBody['recebidoEmIso'] ?? recebidoEm.toIso8601String(),
           'recebidoEmIso':
               jsonBody['recebidoEmIso'] ?? recebidoEm.toIso8601String(),
           'canal': jsonBody['canal'] ?? 'WEBSOCKET',
@@ -222,10 +227,10 @@ void _assinarDestino({
           payload,
         );
         if (registrarComoNotificacao) {
-          final novo = NotificacaoService().registrarPayload(payload);
+          NotificacaoService().registrarPayload(payload);
           if (ehAvisoPermissoes(payload)) {
-            if (!novo) return;
-            if (!kIsWeb) AppFeedback.show('${payload['titulo']}\n${payload['mensagem']}');
+            unawaited(NovosAcessosService.instance.atualizar());
+            return;
           }
         }
         _stompMessageController.add(payload);
@@ -295,13 +300,4 @@ String? _normalizarEmpresaId(String? idUnicoDaEmpresa) {
   }
 
   return empresaId;
-}
-
-String _formatarDataHoraLocal(DateTime value) {
-  final String day = value.day.toString().padLeft(2, '0');
-  final String month = value.month.toString().padLeft(2, '0');
-  final String year = value.year.toString();
-  final String hour = value.hour.toString().padLeft(2, '0');
-  final String minute = value.minute.toString().padLeft(2, '0');
-  return '$day/$month/$year $hour:$minute';
 }

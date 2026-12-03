@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/empresa_model.dart';
@@ -184,6 +185,7 @@ class _FornecedoresMobileScreenState extends State<FornecedoresMobileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, _acesso.consultar ? PermissaoColaborador.fornecedoresRead : null);
     final mobile = MediaQuery.sizeOf(context).width < 700;
     final theme = Theme.of(context);
     final filtrados = _filtrados;
@@ -239,7 +241,7 @@ class _FornecedoresMobileScreenState extends State<FornecedoresMobileScreen> {
                       key: const Key('fornecedor-novo'),
                       onPressed: _carregando ? null : () => _editar(),
                       icon: const Icon(Icons.add_rounded),
-                      label: Text(mobile ? 'Novo' : 'Novo fornecedor'),
+                      label: NovoAcesso(PermissaoColaborador.fornecedoresCreate, child: Text(mobile ? 'Novo' : 'Novo fornecedor')),
                     ),
                 ],
               ),
@@ -415,11 +417,11 @@ class _FornecedoresMobileScreenState extends State<FornecedoresMobileScreen> {
               ),
               if (!mobile) const SizedBox(width: 12),
               Chip(label: Text(f.ativo ? 'Ativo' : 'Inativo')),
-              IconButton(
+              NovoAcesso(_acesso.editar ? PermissaoColaborador.fornecedoresEdit : null, child: IconButton(
                 tooltip: 'Consultar ou editar fornecedor',
                 onPressed: () => _editar(f),
                 icon: const Icon(Icons.chevron_right_rounded),
-              ),
+              )),
             ],
           ),
         ),
@@ -560,6 +562,7 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, widget.atual == null ? PermissaoColaborador.fornecedoresCreate : widget.podeEditar ? PermissaoColaborador.fornecedoresEdit : null);
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.all(18),
@@ -660,13 +663,16 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
                     const SizedBox(height: 12),
                     _campo('observacoes', 'Observações', maxLines: 3),
                     SwitchListTile.adaptive(
-                      title: const Text('Fornecedor ativo'),
+                      title: NovoAcesso(widget.atual != null && widget.podeAlterarAtivo ? PermissaoColaborador.fornecedoresDisable : null, child: const Text('Fornecedor ativo')),
                       subtitle: const Text(
                         'Desative sem perder o histórico do cadastro.',
                       ),
                       value: _ativo,
                       onChanged: widget.podeAlterarAtivo
-                          ? (v) => setState(() => _ativo = v)
+                          ? (v) {
+                              setState(() => _ativo = v);
+                              if (widget.atual != null) registrarAcessoAberto(context, PermissaoColaborador.fornecedoresDisable);
+                            }
                           : null,
                     ),
                   ],

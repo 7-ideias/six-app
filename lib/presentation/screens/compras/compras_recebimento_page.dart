@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/services/compras/compra_api_client.dart';
@@ -105,6 +106,7 @@ class _ComprasRecebimentoPageState extends State<ComprasRecebimentoPage> {
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, PermissaoColaborador.comprasReceive);
     final theme = Theme.of(context);
     final itens = _itens;
     final possuiSaldo = itens.any((item) =>

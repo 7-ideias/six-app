@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/controllers/pdv_selecao_imagens_controller.dart';
 import 'package:sixpos/presentation/components/web/pdv_seletor_itens_web.dart';
@@ -1286,11 +1287,11 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
           ? FilledButton.icon(
               onPressed: _abrirNovoProduto,
               icon: const Icon(Icons.add_rounded),
-              label: Text(
+              label: NovoAcesso(_isProdutoSelecionado ? PermissaoColaborador.produtos : PermissaoColaborador.servicos, child: Text(
                 _isProdutoSelecionado
                     ? context.t('catalogHub.actions.newProduct', fallback: 'Novo produto')
                     : context.t('catalogHub.actions.newService', fallback: 'Novo serviço'),
-              ),
+              )),
             )
           : null,
     );
@@ -1427,13 +1428,13 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                   .watch<ColaboradorAutorizacoesProvider?>()
                   ?.podeCadastrarTipo(tipoSelecionado) ==
               true)
-            _headerButton(
+            NovoAcesso(_isProdutoSelecionado ? PermissaoColaborador.produtos : PermissaoColaborador.servicos, child: _headerButton(
               context,
               Icons.add_rounded,
               context.t('produto.webList.newItem', fallback: 'Novo item'),
               _abrirNovoProduto,
               filled: true,
-            ),
+            )),
           _headerButton(
             context,
             Icons.picture_as_pdf_outlined,

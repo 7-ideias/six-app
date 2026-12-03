@@ -124,7 +124,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
           FilledButton.icon(
             onPressed: () => _receberCompra(compra),
             icon: const Icon(Icons.inventory_2_outlined, size: 18),
-            label: const Text('Receber mercadorias'),
+            label: NovoAcesso(PermissaoColaborador.comprasReceive, child: const Text('Receber mercadorias')),
           ),
         if (compra.status == _CompraDemoStatus.confirmada && _acesso.confirmar &&
             <String>['ERRO', 'PENDENTE'].contains(compra.integracaoFinanceiraStatus))
@@ -137,10 +137,10 @@ extension _ComprasWebEditor on _ComprasWebPageState {
           OutlinedButton.icon(
             onPressed: () => _solicitarCancelamento(compra),
             icon: Icon(Icons.cancel_outlined, size: 18, color: tokens.danger),
-            label: Text(
+            label: NovoAcesso(PermissaoColaborador.comprasCancel, child: Text(
               context.comprasT('compras.action.cancel'),
               style: TextStyle(color: tokens.danger),
-            ),
+            )),
           ),
       ],
     );
@@ -1832,7 +1832,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                 FilledButton.icon(
                   onPressed: _executando ? null : () => _confirmarCompra(compra),
                   icon: const Icon(Icons.check_circle_outline, size: 19),
-                  label: Text(context.comprasT('compras.action.confirm')),
+                  label: NovoAcesso(PermissaoColaborador.comprasConfirm, child: Text(context.comprasT('compras.action.confirm'))),
                 ),
             ],
           ),
@@ -1890,7 +1890,8 @@ extension _ComprasWebEditor on _ComprasWebPageState {
     final bool? confirmado = await showSixWebDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
-        return AlertDialog(
+        registrarAcessoAberto(dialogContext, PermissaoColaborador.comprasConfirm);
+          return AlertDialog(
           title: SixWebAlertTitle(
             onClose: () => Navigator.of(dialogContext).pop(false),
             child: Text(context.comprasT('compras.confirm.title')),
@@ -3050,6 +3051,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
       final String? motivoConfirmado = await showSixWebDialog<String>(
         context: context,
         builder: (BuildContext dialogContext) {
+          registrarAcessoAberto(dialogContext, PermissaoColaborador.comprasCancel);
           return AlertDialog(
             title: SixWebAlertTitle(
               onClose: () => Navigator.of(dialogContext).pop(),

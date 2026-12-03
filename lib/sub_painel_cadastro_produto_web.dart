@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/components/web/catalogo_unidades_web.dart';
@@ -3083,6 +3084,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, _isModoEdicao ? null : _tipoSelecionado == 'SERVICO' ? PermissaoColaborador.servicos : PermissaoColaborador.produtos);
     return LayoutBuilder(
       builder: (context, constraints) {
         final WebThemeTokens tokens = WebThemeTokens.of(context);

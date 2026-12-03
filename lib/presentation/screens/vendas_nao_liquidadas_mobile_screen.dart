@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -1045,6 +1046,7 @@ class _VendasNaoLiquidadasMobileScreenState
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, PermissaoColaborador.receber);
     context.select<LocaleSettingsProvider, String>(
       (LocaleSettingsProvider provider) =>
           '${provider.currencyCode}|${provider.thousandSeparator}|'

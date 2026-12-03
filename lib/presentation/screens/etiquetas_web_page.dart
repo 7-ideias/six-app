@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -60,6 +61,7 @@ class _EtiquetasWebPageState extends State<EtiquetasWebPage> {
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, !_loading && _error == null ? PermissaoColaborador.etiquetas : null);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     return Material(
       color: tokens.workspaceBackground,

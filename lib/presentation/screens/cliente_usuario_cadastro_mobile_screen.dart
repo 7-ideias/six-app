@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -1413,6 +1414,7 @@ class _ClienteUsuarioCadastroMobileScreenState
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, widget.cliente != null ? PermissaoColaborador.clientes : null);
     final String currencySymbol = context
         .select<LocaleSettingsProvider, String>(
           (LocaleSettingsProvider provider) => provider.currencySymbol,

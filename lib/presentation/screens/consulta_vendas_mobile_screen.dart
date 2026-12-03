@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -764,6 +765,7 @@ class _ConsultaVendasMobileScreenState
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, PermissaoColaborador.resumo);
     final LocaleSettingsProvider regionalizacao =
         context.watch<LocaleSettingsProvider>();
     final ResumoConsultaVendas resumo =

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
@@ -955,7 +956,9 @@ class _MetricValueText extends StatelessWidget {
 }
 
 class ManagementActionItemData {
+  final PermissaoColaborador? permissao;
   ManagementActionItemData({
+    this.permissao,
     required this.title,
     required this.subtitle,
     required this.icon,
@@ -1147,7 +1150,7 @@ class ManagementActionTile extends StatelessWidget {
                         Row(
                           children: <Widget>[
                             Flexible(
-                              child: Text(
+                              child: NovoAcesso(item.permissao, child: Text(
                                 item.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -1156,7 +1159,7 @@ class ManagementActionTile extends StatelessWidget {
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w800,
                                 ),
-                              ),
+                              )),
                             ),
                             if (statusLabel != null &&
                                 statusLabel.trim().isNotEmpty) ...<Widget>[

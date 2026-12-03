@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
@@ -270,6 +271,11 @@ class _OpcoesVendaMobileScreenState extends State<OpcoesVendaMobileScreen> {
                                           ? compactCardHeight
                                           : cardHeight,
                                   compact: actions[index].compact,
+                                  permissao: switch (actions[index].preferencia) {
+                                    VendasMobileCardPreferencia.novaVenda => PermissaoColaborador.vendas,
+                                    VendasMobileCardPreferencia.vendasAReceber => PermissaoColaborador.receber,
+                                    VendasMobileCardPreferencia.consultarVendas => PermissaoColaborador.resumo,
+                                  },
                                   title: actions[index].title,
                                   subtitle: actions[index].subtitle,
                                   accentColor: actions[index].accentColor,
@@ -325,7 +331,9 @@ class _OpcoesVendaMobileScreenState extends State<OpcoesVendaMobileScreen> {
 }
 
 class _OperationActionCard extends StatelessWidget {
+  final PermissaoColaborador permissao;
   const _OperationActionCard({
+    required this.permissao,
     super.key,
     required this.title,
     required this.subtitle,
@@ -492,7 +500,7 @@ class _OperationActionCard extends StatelessWidget {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
-                                  Text(
+                                  NovoAcesso(permissao, child: Text(
                                     title,
                                     maxLines: compact ? 1 : 2,
                                     overflow: TextOverflow.ellipsis,
@@ -514,7 +522,7 @@ class _OperationActionCard extends StatelessWidget {
                                               ]
                                               : const <Shadow>[],
                                     ),
-                                  ),
+                                  )),
                                   SizedBox(height: compact ? 5 : 6),
                                   Text(
                                     subtitle,

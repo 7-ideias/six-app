@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/cliente_usuario_model.dart';
@@ -1445,14 +1446,14 @@ class _ClientesUsuarioMobileScreenState
                             ],
                           ),
                         ),
-                        IconButton(
+                        NovoAcesso(PermissaoColaborador.clientes, child: IconButton(
                           tooltip: 'Editar cliente',
                           onPressed: () {
                             Navigator.of(bottomSheetContext).pop();
                             _openForm(cliente: cliente);
                           },
                           icon: Icon(Icons.edit_outlined),
-                        ),
+                        )),
                       ],
                     ),
                     SizedBox(height: 18),

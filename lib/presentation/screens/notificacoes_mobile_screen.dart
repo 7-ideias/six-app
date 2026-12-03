@@ -1,4 +1,7 @@
+import 'package:provider/provider.dart';
+import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:flutter/material.dart';
+import '../../l10n/six_i18n.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_page_shell.dart';
@@ -265,7 +268,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
                           ),
                         ),
                         Text(
-                          event.timeLabel,
+                          context.watch<LocaleSettingsProvider>().formatTime(event.receivedAt.toUtc()),
                           style: TextStyle(
                             color: colors.mutedText,
                             fontSize: 11,
@@ -394,7 +397,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
                 _buildDetailRow(context, 'Entidade', event.entity),
                 _buildDetailRow(context, 'Canal', event.channel),
                 _buildDetailRow(context, 'Status', event.status),
-                _buildDetailRow(context, 'Horário', event.timeLabel),
+                _buildDetailRow(context, 'Horário', context.watch<LocaleSettingsProvider>().formatTime(event.receivedAt.toUtc())),
                 if (event.payload['valorTotal'] != null)
                   _buildDetailRow(
                     context,
@@ -451,9 +454,20 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
     final Map<String, List<SixNotificationEvent>> groups =
         <String, List<SixNotificationEvent>>{};
 
+    final locale = context.watch<LocaleSettingsProvider>();
+    final hoje = locale.nowInCompany;
+    final inicio = DateTime.utc(hoje.year, hoje.month, hoje.day);
     for (final SixNotificationEvent event in events) {
+      final instante = event.receivedAt.toUtc();
+      final data = locale.instantInCompany(instante);
+      final dias = inicio.difference(DateTime.utc(data.year, data.month, data.day)).inDays;
+      final titulo = switch (dias) {
+        0 => context.t('usuariosSixo.lastLogin.today'),
+        1 => context.t('usuariosSixo.lastLogin.yesterday'),
+        _ => locale.formatDate(instante),
+      };
       groups
-          .putIfAbsent(event.groupTitle, () => <SixNotificationEvent>[])
+          .putIfAbsent(titulo, () => <SixNotificationEvent>[])
           .add(event);
     }
 

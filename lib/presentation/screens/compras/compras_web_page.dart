@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/six_visual_asset_shimmer.dart';
 import 'package:sixpos/presentation/components/web_dashboard_widgets.dart' show SixWebLoadingBlock;
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -378,11 +379,13 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
       ..moedaContabil = moeda;
     setState(() {
       _compraSelecionada = compra;
+      registrarAcessoAberto(context, PermissaoColaborador.comprasCreate);
       _etapaAtual = _CompraDemoStep.dados;
     });
   }
 
   void _abrirCompra(_CompraDemo compra) {
+    if (compra.editavel && _acesso.editar) registrarAcessoAberto(context, PermissaoColaborador.comprasEdit);
     setState(() {
       _compraSelecionada = compra;
       _etapaAtual =
@@ -645,7 +648,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
         FilledButton.icon(
           onPressed: _executando ? null : _novaCompra,
           icon: const Icon(Icons.add_rounded),
-          label: Text(context.comprasT('compras.new')),
+          label: NovoAcesso(PermissaoColaborador.comprasCreate, child: Text(context.comprasT('compras.new'))),
         ),
       ],
     );
@@ -966,11 +969,11 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
             compra.editavel ? Icons.edit_outlined : Icons.visibility_outlined,
             size: 18,
           ),
-          label: Text(
+          label: NovoAcesso(compra.editavel && _acesso.editar ? PermissaoColaborador.comprasEdit : null, child: Text(
             compra.editavel
                 ? context.comprasT('common.edit')
                 : context.comprasT('compras.action.view'),
-          ),
+          )),
         ),
         PopupMenuButton<String>(
           tooltip: context.comprasT('compras.action.more'),

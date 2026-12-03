@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -510,7 +511,7 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
   Widget _editButton(ClienteUsuario cliente) => FilledButton.icon(
     onPressed: () => _openForm(cliente: cliente),
     icon: const Icon(Icons.edit_outlined, size: 18),
-    label: const Text('Editar'),
+    label: NovoAcesso(PermissaoColaborador.clientes, child: const Text('Editar')),
     style: _filledCtaStyle(),
   );
 

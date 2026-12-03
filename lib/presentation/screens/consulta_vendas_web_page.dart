@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:async';
@@ -722,6 +723,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
 
   @override
   Widget build(BuildContext context) {
+    registrarAcessoVisivel(context, PermissaoColaborador.resumo);
     final ThemeData baseTheme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final ThemeData webTheme = WebThemeTokens.applyTo(baseTheme, palette: tokens);
