@@ -490,7 +490,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
               key: const ValueKey<String>('operacoes-caixa-loading'),
               child: _buildLoading(theme),
             )
-            : KeyedSubtree(
+            : SizedBox.expand(
               key: const ValueKey<String>('operacoes-caixa-content'),
               child: SingleChildScrollView(
                 controller: _scrollController,
