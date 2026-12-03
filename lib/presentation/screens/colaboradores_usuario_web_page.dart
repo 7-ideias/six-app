@@ -110,7 +110,7 @@ class _ColaboradoresUsuarioListPageState
   List<ColaboradorUsuarioResumo> _colaboradores = <ColaboradorUsuarioResumo>[];
   String _filter = '';
   List<ConviteColaboradorPendente> _pendentes = const [];
-  bool _falhaConvites = false;
+  String? _erroConvitesKey;
 
   List<ColaboradorUsuarioResumo> get _items {
     final String term = _filter.toLowerCase().replaceAll(
@@ -153,17 +153,21 @@ class _ColaboradoresUsuarioListPageState
       final List<ColaboradorUsuarioResumo> data =
           await _api.listarColaboradores();
       List<ConviteColaboradorPendente> pendentes = const [];
-      bool falhaConvites = false;
+      String? erroConvitesKey;
       try {
         pendentes = await _api.listarConvitesPendentes();
+      } on ColaboradorUsuarioApiException catch (error) {
+        erroConvitesKey = error.statusCode == 403
+            ? 'colaborador.invite.pendingForbidden'
+            : 'colaborador.invite.pendingLoadError';
       } catch (_) {
-        falhaConvites = true;
+        erroConvitesKey = 'colaborador.invite.pendingLoadError';
       }
       if (!mounted) return;
       setState(() {
         _colaboradores = data;
         _pendentes = pendentes;
-        _falhaConvites = falhaConvites;
+        _erroConvitesKey = erroConvitesKey;
         _loading = false;
       });
     } on ColaboradorUsuarioApiException catch (error) {
@@ -511,41 +515,30 @@ class _ColaboradoresUsuarioListPageState
     );
   }
 
-  List<Widget> _convitesPendentes() {
-    if (_falhaConvites) {
-      return [_inlineError(context.t('colaborador.invite.pendingLoadError'))];
-    }
+  Widget _convitesPendentes() {
     final itens = _pendentes.where((convite) => convite.corresponde(_filter));
-    if (itens.isEmpty) {
-      if (_colaboradores.isEmpty && _filter.trim().isNotEmpty) {
-        return [_empty(searchResult: true)];
-      }
-      return const [];
-    }
-    return [
-      const SizedBox(height: 16),
-      Semantics(
-        header: true,
-        child: Text(
-          context.t('colaborador.invite.awaitingAcceptance'),
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-      ),
-      for (final convite in itens)
-        Card(
-          color: WebThemeTokens.of(context).surfaceElevated,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: WebThemeTokens.of(context).cardBorder),
-          ),
-          child: ListTile(
-            leading: const Icon(Icons.mark_email_unread_outlined),
-            title: Text(convite.nome.isEmpty ? convite.email : convite.nome),
-            subtitle: convite.nome.isEmpty ? null : Text(convite.email),
-          ),
-        ),
-    ];
+    final erro = _erroConvitesKey;
+    return SixWebSectionCard(
+      title: context.t('colaborador.invite.awaitingAcceptance'),
+      icon: Icons.mark_email_unread_outlined,
+      trailing: erro == null ? _countChip(_formatCount(itens.length)) : null,
+      child: erro != null
+          ? _inlineError(context.t(erro))
+          : itens.isEmpty
+          ? Text(context.t(_filter.trim().isEmpty
+              ? 'colaborador.invite.nonePending'
+              : 'common.noResults'))
+          : Column(
+              children: [
+                for (final convite in itens)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(convite.nome.isEmpty ? convite.email : convite.nome),
+                    subtitle: convite.nome.isEmpty ? null : Text(convite.email),
+                  ),
+              ],
+            ),
+    );
   }
 
   Widget _body() {
@@ -558,22 +551,6 @@ class _ColaboradoresUsuarioListPageState
       return _errorState();
     }
 
-    if (_colaboradores.isEmpty && _pendentes.isEmpty && !_falhaConvites) {
-      return RefreshIndicator(
-        onRefresh: _reload,
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            return ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: SixWebPageShell.scrollPadding,
-              children: <Widget>[
-                SixWebEntry(order: 0, child: _empty(firstCollaborator: true)),
-              ],
-            );
-          },
-        ),
-      );
-    }
 
     return RefreshIndicator(
       onRefresh: _reload,
@@ -588,7 +565,12 @@ class _ColaboradoresUsuarioListPageState
                 SixWebEntry(order: 0, child: _kpis(compact)),
               SixWebPageShell.sectionGap,
               SixWebEntry(order: 4, child: _searchSection()),
-              ..._convitesPendentes(),
+              SixWebPageShell.sectionGap,
+              _convitesPendentes(),
+              if (_colaboradores.isEmpty && _pendentes.isEmpty && _erroConvitesKey == null) ...[
+                SixWebPageShell.sectionGap,
+                _empty(firstCollaborator: true),
+              ],
               if (_erro != null) ...<Widget>[
                 SixWebPageShell.sectionGap,
                 _inlineError(_erro!),

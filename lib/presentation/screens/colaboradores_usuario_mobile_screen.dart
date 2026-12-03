@@ -101,6 +101,8 @@ class _ColaboradoresUsuarioMobileScreenState
       bool falhaConvites = false;
       try {
         pendentes = await _api.listarConvitesPendentes();
+      } on ColaboradorUsuarioApiException catch (error) {
+        falhaConvites = error.statusCode != 403;
       } catch (_) {
         falhaConvites = true;
       }

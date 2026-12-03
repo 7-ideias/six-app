@@ -1624,6 +1624,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'colaborador.invite.emailSent': 'Convite enviado por e-mail.',
     'colaborador.invite.awaitingAcceptance': 'Aguardando aceite do convite',
     'colaborador.invite.pendingLoadError': 'Não foi possível carregar os convites pendentes.',
+    'colaborador.invite.nonePending': 'Nenhum convite aguardando aceite neste comércio.',
+    'colaborador.invite.pendingForbidden': 'Seu perfil não tem permissão para consultar os convites deste comércio.',
     'colaborador.invite.shareSubject': 'Convite SixoApp',
     'colaborador.invite.shareMessage':
         'Olá! Use este link para aceitar o convite de colaborador no SixoApp:\n{link}',
@@ -5198,6 +5200,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'colaborador.invite.emailSent': 'Invite sent by email.',
     'colaborador.invite.awaitingAcceptance': 'Awaiting invitation acceptance',
     'colaborador.invite.pendingLoadError': 'Pending invitations could not be loaded.',
+    'colaborador.invite.nonePending': 'No invitations are awaiting acceptance for this business.',
+    'colaborador.invite.pendingForbidden': 'Your profile does not have permission to view invitations for this business.',
     'colaborador.invite.shareSubject': 'SixoApp invite',
     'colaborador.invite.shareMessage':
         'Hi! Use this link to accept the collaborator invite in SixoApp:\n{link}',
@@ -8501,6 +8505,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'colaborador.invite.emailSent': 'Invitación enviada por e-mail.',
     'colaborador.invite.awaitingAcceptance': 'Pendiente de aceptación',
     'colaborador.invite.pendingLoadError': 'No se pudieron cargar las invitaciones pendientes.',
+    'colaborador.invite.nonePending': 'No hay invitaciones pendientes de aceptación en este comercio.',
+    'colaborador.invite.pendingForbidden': 'Tu perfil no tiene permiso para consultar las invitaciones de este comercio.',
     'colaborador.invite.shareSubject': 'Invitación SixoApp',
     'colaborador.invite.shareMessage':
         '¡Hola! Usa este link para aceptar la invitación de colaborador en SixoApp:\n{link}',

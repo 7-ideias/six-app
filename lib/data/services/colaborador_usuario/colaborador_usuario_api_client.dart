@@ -55,8 +55,6 @@ class HttpColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
       ),
       headers: await _getHeaders(),
     );
-    // A lista de colaboradores também é usada por perfis sem acesso a convites.
-    if (response.statusCode == 403) return const [];
     if (response.statusCode != 200) {
       throw ColaboradorUsuarioApiException(
         statusCode: response.statusCode,
