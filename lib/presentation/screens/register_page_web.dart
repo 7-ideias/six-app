@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:sixpos/core/utils/browser_location.dart';
 import 'package:sixpos/core/utils/legal_links.dart';
+import 'package:sixpos/core/utils/registration_email.dart';
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/l10n/web_root_l10n.dart';
 
 import '../../core/services/nova_empresa_service.dart';
@@ -102,6 +104,11 @@ class _RegisterPageWebState extends State<RegisterPageWeb> {
       return;
     }
 
+    if (!isRegistrationEmail(login)) {
+      _showSnack(context.t('clientes.form.invalidEmail'));
+      return;
+    }
+
     if (senha.length < 8) {
       _showSnack(_l10n.authErrPasswordTooShort);
       return;
@@ -147,9 +154,9 @@ class _RegisterPageWebState extends State<RegisterPageWeb> {
               const SizedBox(height: 28),
               WebAuthTextField(
                 controller: _loginCtrl,
-                hint: 'Informe seu login de acesso',
-                label: 'Login',
-                keyboardType: TextInputType.text,
+                hint: _l10n.authEmailHint,
+                label: _l10n.authEmailLabel,
+                keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: 14),

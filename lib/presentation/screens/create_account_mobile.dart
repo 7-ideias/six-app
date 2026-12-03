@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:sixpos/core/utils/legal_links.dart';
+import 'package:sixpos/core/utils/registration_email.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -222,6 +223,11 @@ class _CreateAccountMobileState extends State<CreateAccountMobile> {
       );
       return;
     }
+    if (!isRegistrationEmail(login)) {
+      _showSnack(context.t('clientes.form.invalidEmail'));
+      return;
+    }
+
     if (password.length < 8) {
       _showSnack(
         context.t(

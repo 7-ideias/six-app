@@ -28,7 +28,7 @@ test('normalizacao preserva somente trim do login', () => {
 test('validacao exige aceite dos termos', () => {
   assert.throws(
     () => validateRegisterFields({
-      login: 'usuario',
+      login: 'usuario@example.com',
       senha: '12345678',
       confirmarSenha: '12345678',
       aceitaTermos: false,
@@ -41,7 +41,7 @@ test('validacao exige aceite dos termos', () => {
 test('validacao exige todos os campos', () => {
   assert.throws(
     () => validateRegisterFields({
-      login: 'usuario',
+      login: 'usuario@example.com',
       senha: '',
       confirmarSenha: '12345678',
       aceitaTermos: true,
@@ -54,7 +54,7 @@ test('validacao exige todos os campos', () => {
 test('validacao exige senha com minimo de 8 caracteres', () => {
   assert.throws(
     () => validateRegisterFields({
-      login: 'usuario',
+      login: 'usuario@example.com',
       senha: '1234567',
       confirmarSenha: '1234567',
       aceitaTermos: true,
@@ -67,7 +67,7 @@ test('validacao exige senha com minimo de 8 caracteres', () => {
 test('validacao exige senha e confirmacao iguais', () => {
   assert.throws(
     () => validateRegisterFields({
-      login: 'usuario',
+      login: 'usuario@example.com',
       senha: '12345678',
       confirmarSenha: '87654321',
       aceitaTermos: true,
@@ -80,35 +80,28 @@ test('validacao exige senha e confirmacao iguais', () => {
 test('validacao preserva senha sem trim', () => {
   assert.deepEqual(
     validateRegisterFields({
-      login: '  usuario  ',
+      login: '  usuario@example.com  ',
       senha: '  senha com espacos  ',
       confirmarSenha: '  senha com espacos  ',
       aceitaTermos: true,
     }),
     {
-      login: 'usuario',
+      login: 'usuario@example.com',
       senha: '  senha com espacos  ',
     },
   );
 });
 
-test('payload usa contrato simplificado de nova empresa', () => {
-  assert.deepEqual(
-    buildRegisterPayload({
-      login: 'usuario',
-      senha: 'senha-segura',
-    }),
-    {
-      login: 'usuario',
-      username: 'usuario',
-      senha: 'senha-segura',
-      senhaInicial: 'senha-segura',
-      permissoes: ['ADMINISTRADOR'],
-    },
-  );
+test('email inválido impede o envio do cadastro', async () => {
+  for (const login of ['usuario', 'a@', 'a@b', 'a@@b.com', 'a b@c.com', 'a..b@c.com', 'a@-b.com']) {
+    await assert.rejects(() => performPublicRegister({
+      login, senha: 'password1', confirmarSenha: 'password1', aceitaTermos: true,
+      fetchImpl: assert.fail,
+    }), error => registerErrorKeyFromError(error) === 'error.invalidEmail');
+  }
 });
 
-test('payload inclui email apenas quando login parece email', () => {
+test('payload usa o mesmo e-mail para login e username', () => {
   assert.deepEqual(
     buildRegisterPayload({
       login: 'user@sixapp.com',
@@ -194,7 +187,7 @@ test('performPublicRegister resolve em 2xx sem ler ou persistir corpo', async ()
   let called = false;
   await performPublicRegister({
     apiBaseUrl: 'https://api.sixappback.com',
-    login: 'user',
+    login: 'user@example.com',
     senha: 'password1',
     confirmarSenha: 'password1',
     aceitaTermos: true,
@@ -203,8 +196,9 @@ test('performPublicRegister resolve em 2xx sem ler ou persistir corpo', async ()
       assert.equal(url, 'https://api.sixappback.com/public/api/login/nova-empresa');
       assert.equal(options.credentials, 'include');
       assert.deepEqual(JSON.parse(options.body), {
-        login: 'user',
-        username: 'user',
+        login: 'user@example.com',
+        username: 'user@example.com',
+        email: 'user@example.com',
         senha: 'password1',
         senhaInicial: 'password1',
         permissoes: ['ADMINISTRADOR'],
@@ -228,7 +222,7 @@ test('performPublicRegister converte status HTTP em erro tipado', async () => {
   await assert.rejects(
     () => performPublicRegister({
       apiBaseUrl: 'https://api.sixappback.com',
-      login: 'user',
+      login: 'user@example.com',
       senha: 'password1',
       confirmarSenha: 'password1',
       aceitaTermos: true,
@@ -248,7 +242,7 @@ test('performPublicRegister ignora corpo remoto inseguro', async () => {
   await assert.rejects(
     () => performPublicRegister({
       apiBaseUrl: 'https://api.sixappback.com',
-      login: 'user',
+      login: 'user@example.com',
       senha: 'password1',
       confirmarSenha: 'password1',
       aceitaTermos: true,
@@ -268,7 +262,7 @@ test('performPublicRegister trata timeout', async () => {
   await assert.rejects(
     () => performPublicRegister({
       apiBaseUrl: 'https://api.sixappback.com',
-      login: 'user',
+      login: 'user@example.com',
       senha: 'password1',
       confirmarSenha: 'password1',
       aceitaTermos: true,
@@ -283,7 +277,7 @@ test('performPublicRegister trata erro de rede', async () => {
   await assert.rejects(
     () => performPublicRegister({
       apiBaseUrl: 'https://api.sixappback.com',
-      login: 'user',
+      login: 'user@example.com',
       senha: 'password1',
       confirmarSenha: 'password1',
       aceitaTermos: true,

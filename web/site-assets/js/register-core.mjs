@@ -21,7 +21,7 @@ export const REGISTER_DICTIONARY = Object.freeze({
     ogTitle: 'SixoApp - Criar conta',
     ogDescription: 'Cadastro público do SixoApp para iniciar a gestão do seu comércio.',
     twitterTitle: 'SixoApp - Criar conta',
-    twitterDescription: 'Comece sua conta no SixoApp com login e senha.',
+    twitterDescription: 'Comece sua conta no SixoApp com e-mail e senha.',
     'access.skip': 'Ir para o formulário de cadastro',
     'brand.aria': 'SixoApp',
     'nav.aria': 'Navegação de cadastro',
@@ -34,9 +34,9 @@ export const REGISTER_DICTIONARY = Object.freeze({
     'context.item.two': 'Nenhum token é salvo durante o cadastro.',
     'context.item.three': 'Depois de criar a conta, o próximo passo é entrar pelo login.',
     'form.title': 'Criar conta SixoApp',
-    'form.subtitle': 'Informe um login e uma senha para começar.',
-    'form.login.label': 'Login',
-    'form.login.placeholder': 'Informe seu login de acesso',
+    'form.subtitle': 'Informe um e-mail e uma senha para começar.',
+    'form.login.label': 'E-mail',
+    'form.login.placeholder': 'nome@exemplo.com',
     'form.password.label': 'Senha',
     'form.password.placeholder': 'Mínimo 8 caracteres',
     'form.confirmPassword.label': 'Confirme a senha',
@@ -61,6 +61,7 @@ export const REGISTER_DICTIONARY = Object.freeze({
     'success.body': 'Sua conta foi criada com sucesso. Faça login para começar a usar o SixoApp.',
     'success.login': 'Ir para o login',
     'error.acceptTerms': 'Aceite os Termos e Condições para continuar.',
+    'error.invalidEmail': 'Informe um e-mail válido.',
     'error.fillAllFields': 'Preencha todos os campos.',
     'error.passwordTooShort': 'A senha precisa ter ao menos 8 caracteres.',
     'error.passwordMismatch': 'As senhas não coincidem.',
@@ -84,7 +85,7 @@ export const REGISTER_DICTIONARY = Object.freeze({
     ogTitle: 'SixoApp - Create Account',
     ogDescription: 'SixoApp public registration to start managing your business.',
     twitterTitle: 'SixoApp - Create Account',
-    twitterDescription: 'Start your SixoApp account with login and password.',
+    twitterDescription: 'Start your SixoApp account with email and password.',
     'access.skip': 'Skip to the registration form',
     'brand.aria': 'SixoApp',
     'nav.aria': 'Registration navigation',
@@ -97,9 +98,9 @@ export const REGISTER_DICTIONARY = Object.freeze({
     'context.item.two': 'No token is stored during registration.',
     'context.item.three': 'After creating the account, the next step is to sign in.',
     'form.title': 'Create a SixoApp account',
-    'form.subtitle': 'Enter a login and password to start.',
-    'form.login.label': 'Login',
-    'form.login.placeholder': 'Enter your access login',
+    'form.subtitle': 'Enter an email and password to start.',
+    'form.login.label': 'Email',
+    'form.login.placeholder': 'name@example.com',
     'form.password.label': 'Password',
     'form.password.placeholder': 'Minimum 8 characters',
     'form.confirmPassword.label': 'Confirm password',
@@ -124,6 +125,7 @@ export const REGISTER_DICTIONARY = Object.freeze({
     'success.body': 'Your account was created successfully. Sign in to start using SixoApp.',
     'success.login': 'Go to sign in',
     'error.acceptTerms': 'Accept the Terms and Conditions to continue.',
+    'error.invalidEmail': 'Enter a valid email address.',
     'error.fillAllFields': 'Fill in all fields.',
     'error.passwordTooShort': 'The password must have at least 8 characters.',
     'error.passwordMismatch': 'The passwords do not match.',
@@ -147,7 +149,7 @@ export const REGISTER_DICTIONARY = Object.freeze({
     ogTitle: 'SixoApp - Crear cuenta',
     ogDescription: 'Registro público de SixoApp para iniciar la gestión de tu comercio.',
     twitterTitle: 'SixoApp - Crear cuenta',
-    twitterDescription: 'Comienza tu cuenta en SixoApp con login y contraseña.',
+    twitterDescription: 'Comienza tu cuenta en SixoApp con correo electrónico y contraseña.',
     'access.skip': 'Ir al formulario de registro',
     'brand.aria': 'SixoApp',
     'nav.aria': 'Navegacion de registro',
@@ -160,9 +162,9 @@ export const REGISTER_DICTIONARY = Object.freeze({
     'context.item.two': 'No se guarda ningún token durante el registro.',
     'context.item.three': 'Después de crear la cuenta, el siguiente paso es entrar por el login.',
     'form.title': 'Crear cuenta SixoApp',
-    'form.subtitle': 'Informa un login y una contraseña para comenzar.',
-    'form.login.label': 'Login',
-    'form.login.placeholder': 'Informa tu login de acceso',
+    'form.subtitle': 'Informa un correo electrónico y una contraseña para comenzar.',
+    'form.login.label': 'Correo electrónico',
+    'form.login.placeholder': 'nombre@ejemplo.com',
     'form.password.label': 'Contraseña',
     'form.password.placeholder': 'Mínimo 8 caracteres',
     'form.confirmPassword.label': 'Confirma la contraseña',
@@ -187,6 +189,7 @@ export const REGISTER_DICTIONARY = Object.freeze({
     'success.body': 'Tu cuenta fue creada con éxito. Entra para comenzar a usar SixoApp.',
     'success.login': 'Ir al login',
     'error.acceptTerms': 'Acepta los Términos y Condiciones para continuar.',
+    'error.invalidEmail': 'Ingresa un correo electrónico válido.',
     'error.fillAllFields': 'Completa todos los campos.',
     'error.passwordTooShort': 'La contraseña debe tener al menos 8 caracteres.',
     'error.passwordMismatch': 'Las contraseñas no coinciden.',
@@ -247,6 +250,15 @@ export function normalizeRegisterLogin(value) {
   return String(value || '').trim();
 }
 
+function validateEmail(value) {
+  const atom = "[A-Za-z0-9!#$%&'*+/=?^_\\x60{|}~-]+";
+  const label = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?';
+  const email = new RegExp(`^${atom}(?:\\.${atom})*@${label}(?:\\.${label})+$`);
+  if (value.length > 254 || value.indexOf('@') > 64 || !email.test(value)) {
+    throw new PublicRegisterValidationError('invalidEmail');
+  }
+}
+
 export function buildRegisterPayload({
   login,
   senha,
@@ -254,7 +266,9 @@ export function buildRegisterPayload({
 }) {
   const normalizedLogin = normalizeRegisterLogin(login);
   const rawPassword = String(senha || '');
+  validateEmail(normalizedLogin);
   const payload = {
+    email: normalizedLogin,
     login: normalizedLogin,
     username: normalizedLogin,
     senha: rawPassword,
@@ -263,10 +277,6 @@ export function buildRegisterPayload({
       ? [...permissoes]
       : [REGISTER_ADMIN_PERMISSION],
   };
-
-  if (normalizedLogin.includes('@')) {
-    payload.email = normalizedLogin;
-  }
 
   return Object.freeze(payload);
 }
@@ -289,6 +299,7 @@ export function validateRegisterFields({
     throw new PublicRegisterValidationError('allFields');
   }
 
+  validateEmail(normalizedLogin);
   if (rawPassword.length < 8) {
     throw new PublicRegisterValidationError('passwordTooShort');
   }
@@ -333,6 +344,7 @@ export function buildRegisterRequest({
 }
 
 export function registerValidationErrorKey(code) {
+  if (code === 'invalidEmail') return 'error.invalidEmail';
   if (code === 'terms') return 'error.acceptTerms';
   if (code === 'passwordTooShort') return 'error.passwordTooShort';
   if (code === 'passwordMismatch') return 'error.passwordsNotEqual';
