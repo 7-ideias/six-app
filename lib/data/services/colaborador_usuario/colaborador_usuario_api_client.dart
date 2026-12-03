@@ -12,6 +12,7 @@ import '../../models/permissao_colaborador.dart';
 
 abstract class ColaboradorUsuarioApiClient {
   Future<List<ConviteColaboradorPendente>> listarConvitesPendentes();
+  Future<void> excluirConvitePendente(String id);
   Future<List<ColaboradorUsuarioResumo>> listarColaboradores();
   Future<List<ColaboradorUsuarioResumo>> listarTecnicosAssistenciaTecnica();
   Future<ColaboradorUsuarioDetalhe> buscarColaborador(String idUnicoDoUsuario);
@@ -65,11 +66,23 @@ class HttpColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
         .cast<Map<String, dynamic>>()
         .map(
           (item) => ConviteColaboradorPendente(
+            id: item['id'] as String? ?? '',
             nome: item['nome'] as String? ?? '',
             email: item['email'] as String? ?? '',
           ),
         )
         .toList(growable: false);
+  }
+
+  @override
+  Future<void> excluirConvitePendente(String id) async {
+    final response = await _httpClient.delete(
+      Uri.parse('${AppConfig.baseUrl}/private/api/colaborador/convites/${Uri.encodeComponent(id)}'),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode != 204) {
+      throw ColaboradorUsuarioApiException(statusCode: response.statusCode, body: response.body);
+    }
   }
 
   @override

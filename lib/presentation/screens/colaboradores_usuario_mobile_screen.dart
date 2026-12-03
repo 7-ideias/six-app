@@ -1,3 +1,4 @@
+import '../components/confirmar_exclusao_convite.dart';
 import 'package:sixpos/domain/services/etiqueta/edicao_permissoes_colaborador.dart';
 import 'package:sixpos/domain/services/etiqueta/etiqueta_service.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
@@ -58,7 +59,9 @@ class _ColaboradoresUsuarioMobileScreenState
 
   bool _loading = false;
   String? _erro;
+  final Set<String> _excluindo = {};
   String _filter = '';
+  bool get _showSearch => _colaboradores.length >= 3;
   List<ConviteColaboradorPendente> _pendentes = const [];
   bool _falhaConvites = false;
   List<ColaboradorUsuarioResumo> _colaboradores = <ColaboradorUsuarioResumo>[];
@@ -97,6 +100,21 @@ class _ColaboradoresUsuarioMobileScreenState
     super.dispose();
   }
 
+  Future<void> _excluirConvite(ConviteColaboradorPendente convite) async {
+    if (!_excluindo.add(convite.id)) return;
+    try {
+      final atualizar = await confirmarExclusaoConvite(
+        context: context,
+        convite: convite,
+        api: _api,
+        abrirDialogo: showDialog<bool>,
+      );
+      if (mounted && atualizar) await _reload();
+    } finally {
+      _excluindo.remove(convite.id);
+    }
+  }
+
   Future<void> _reload() async {
     setState(() {
       _loading = true;
@@ -122,7 +140,7 @@ class _ColaboradoresUsuarioMobileScreenState
         _colaboradores = data;
         _pendentes = pendentes;
         _falhaConvites = falhaConvites;
-        if (data.length <= 5 && _filter.isNotEmpty) {
+        if (!_showSearch && _filter.isNotEmpty) {
           _search.clear();
           _filter = '';
         }
@@ -374,6 +392,11 @@ class _ColaboradoresUsuarioMobileScreenState
             leading: const Icon(Icons.mark_email_unread_outlined),
             title: Text(convite.nome.isEmpty ? convite.email : convite.nome),
             subtitle: convite.nome.isEmpty ? null : Text(convite.email),
+            trailing: convite.id.isEmpty ? null : IconButton(
+              tooltip: context.t('colaborador.invite.delete'),
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: () => _excluirConvite(convite),
+            ),
           ),
         ),
     ];
@@ -420,7 +443,7 @@ class _ColaboradoresUsuarioMobileScreenState
                 showPerformanceShortcut: exibirAtalhoDesempenho,
               ),
             ),
-          if (_colaboradores.length > 5) ...[
+          if (_showSearch) ...[
             const SizedBox(height: 14),
             _entry(order: 1, child: _searchBox()),
           ],

@@ -6,6 +6,25 @@ import 'package:http/testing.dart';
 import 'package:sixpos/data/services/colaborador_usuario/colaborador_usuario_api_client.dart';
 
 void main() {
+  test('exclui pelo ID retornado na listagem do comércio atual', () async {
+    final client = HttpColaboradorUsuarioApiClient(
+      accessTokenProvider: () async => 'token',
+      empresaIdProvider: () async => 'loja',
+      httpClient: MockClient((request) async {
+        expect(request.headers['idUnicoDaEmpresa'], 'loja');
+        expect(request.headers['Authorization'], 'Bearer token');
+        if (request.method == 'GET') {
+          return http.Response('[{"id":"id-unico","email":"ana@example.com"}]', 200);
+        }
+        expect(request.method, 'DELETE');
+        expect(request.url.path, '/private/api/colaborador/convites/id-unico');
+        return http.Response('', 204);
+      }),
+    );
+    final convites = await client.listarConvitesPendentes();
+    await client.excluirConvitePendente(convites.single.id);
+  });
+
   group('HttpColaboradorUsuarioApiClient.listarTecnicosAssistenciaTecnica', () {
     test(
       'retorna somente colaboradores ativos com flag tecnica true',
