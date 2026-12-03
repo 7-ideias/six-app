@@ -24,6 +24,7 @@ class AdminNavigationShell extends StatelessWidget {
     required this.loggingOut,
     required this.child,
     this.standardPageSpacing = false,
+    this.childHandlesScrolling = false,
   });
 
   final AdminPortalTexts texts;
@@ -36,6 +37,7 @@ class AdminNavigationShell extends StatelessWidget {
   final bool loggingOut;
   final Widget child;
   final bool standardPageSpacing;
+  final bool childHandlesScrolling;
 
   static const double sidebarWidth = 252;
   static const double compactBreakpoint = 900;
@@ -70,6 +72,7 @@ class AdminNavigationShell extends StatelessWidget {
                     onRefresh: onRefresh,
                     onLogout: onLogout,
                     standardPageSpacing: standardPageSpacing,
+                    childHandlesScrolling: childHandlesScrolling,
                     child: child,
                   ),
             ),
@@ -91,6 +94,7 @@ class AdminNavigationShell extends StatelessWidget {
                   onRefresh: onRefresh,
                   onLogout: onLogout,
                   standardPageSpacing: standardPageSpacing,
+                  childHandlesScrolling: childHandlesScrolling,
                   child: child,
                 ),
               ),
@@ -114,6 +118,7 @@ class _AdminNavigationMainArea extends StatelessWidget {
     required this.child,
     this.onOpenMenu,
     this.standardPageSpacing = false,
+    this.childHandlesScrolling = false,
   });
 
   final AdminPortalTexts texts;
@@ -126,6 +131,7 @@ class _AdminNavigationMainArea extends StatelessWidget {
   final VoidCallback? onOpenMenu;
   final Widget child;
   final bool standardPageSpacing;
+  final bool childHandlesScrolling;
 
   @override
   Widget build(BuildContext context) {
@@ -222,7 +228,9 @@ class _AdminNavigationMainArea extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: standardPageSpacing
+            child: childHandlesScrolling
+                ? child
+                : standardPageSpacing
                 ? SixWebPageShell(
                     child: SingleChildScrollView(
                       padding: SixWebPageShell.scrollPadding,
