@@ -1609,6 +1609,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'workspaceHome.loading.subtitle':
         'Buscando a situação atual desta empresa.',
     'workspaceHome.error.title': 'Não foi possível carregar o resumo do dia.',
+    'colaboradores.newCollaborator': 'Novo colaborador',
     'colaboradores.firstCollaboratorTitle': 'Cadastre seu primeiro colaborador',
     'colaboradores.firstCollaboratorSubtitle':
         'Comece adicionando quem vai ajudar nas vendas, atendimentos ou gestão do comércio.',
@@ -5193,6 +5194,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'workspaceHome.loading.subtitle':
         'Fetching the current situation for this business.',
     'workspaceHome.error.title': 'Could not load the day summary.',
+    'colaboradores.newCollaborator': 'New collaborator',
     'colaboradores.firstCollaboratorTitle': 'Add your first collaborator',
     'colaboradores.firstCollaboratorSubtitle':
         'Start by adding who will help with sales, service, or business management.',
@@ -8506,6 +8508,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'workspaceHome.loading.subtitle':
         'Buscando la situación actual de este comercio.',
     'workspaceHome.error.title': 'No fue posible cargar el resumen del día.',
+    'colaboradores.newCollaborator': 'Nuevo colaborador',
     'colaboradores.firstCollaboratorTitle': 'Registra tu primer colaborador',
     'colaboradores.firstCollaboratorSubtitle':
         'Empieza agregando a quien ayudará en ventas, atención o gestión del comercio.',

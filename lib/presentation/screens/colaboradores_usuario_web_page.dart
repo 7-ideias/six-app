@@ -1,3 +1,4 @@
+import '../components/web/six_web_empty_state_card.dart';
 import 'package:sixpos/domain/services/etiqueta/edicao_permissoes_colaborador.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -366,6 +367,13 @@ class _ColaboradoresUsuarioListPageState
     );
   }
 
+  bool get _semColaboradoresOuConvites =>
+      !_loading &&
+      _erro == null &&
+      _colaboradores.isEmpty &&
+      _pendentes.isEmpty &&
+      _erroConvitesKey == null;
+
   Widget _header() {
     return SixManagedWebHero(
       page: WebHeaderAssetPage.colaboradores,
@@ -376,7 +384,7 @@ class _ColaboradoresUsuarioListPageState
         'Gestão de colaboradores, convites, contatos e permissões de acesso por comércio.',
       ),
       onBack: widget.onBack,
-      actions: <Widget>[
+      actions: _semColaboradoresOuConvites ? const <Widget>[] : <Widget>[
         OutlinedButton.icon(
           onPressed: _loading ? null : _reload,
           icon: const Icon(Icons.refresh_rounded),
@@ -450,6 +458,18 @@ class _ColaboradoresUsuarioListPageState
       return _errorState();
     }
 
+    if (_semColaboradoresOuConvites) {
+      return SixWebEmptyStateCard(
+        icon: Icons.group_add_outlined,
+        title: context.t('colaboradores.firstCollaboratorTitle'),
+        description: context.t('colaboradores.firstCollaboratorSubtitle'),
+        action: FilledButton.icon(
+          onPressed: _openNovoColaborador,
+          icon: const Icon(Icons.add_rounded),
+          label: Text(context.t('colaboradores.newCollaborator')),
+        ),
+      );
+    }
 
     return RefreshIndicator(
       onRefresh: _reload,
@@ -463,10 +483,6 @@ class _ColaboradoresUsuarioListPageState
               SixWebEntry(order: 0, child: _kpis(columns)),
               SixWebPageShell.sectionGap,
               SixWebEntry(order: 4, child: _searchSection()),
-              if (_colaboradores.isEmpty && _pendentes.isEmpty && _erroConvitesKey == null) ...[
-                SixWebPageShell.sectionGap,
-                _empty(firstCollaborator: true),
-              ],
               if (_erro != null) ...<Widget>[
                 SixWebPageShell.sectionGap,
                 _inlineError(_erro!),
@@ -493,7 +509,7 @@ class _ColaboradoresUsuarioListPageState
                 ),
                 const SizedBox(height: 12),
                 if (_items.isEmpty)
-                  _empty(searchResult: true)
+                  _emptySearchResult()
                 else
                   ..._items.map(_card),
               ],
@@ -888,52 +904,18 @@ class _ColaboradoresUsuarioListPageState
     }
   }
 
-  Widget _empty({bool firstCollaborator = false, bool searchResult = false}) {
-    final String title =
-        firstCollaborator
-            ? _t(
-              'colaboradores.firstCollaboratorTitle',
-              'Cadastre seu primeiro colaborador',
-            )
-            : searchResult
-            ? _t(
-              'colaboradores.noCollaboratorFound',
-              'Nenhum colaborador encontrado',
-            )
-            : _t(
-              'colaboradores.noCollaboratorRegistered',
-              'Nenhum colaborador cadastrado',
-            );
-    final String subtitle =
-        firstCollaborator
-            ? _t(
-              'colaboradores.firstCollaboratorSubtitle',
-              'Comece adicionando quem vai ajudar nas vendas, atendimentos ou gestão do comércio.',
-            )
-            : searchResult
-            ? _t(
-              'colaboradores.noCollaboratorFoundSubtitle',
-              'Tente buscar por outro nome, e-mail, celular ou apelido.',
-            )
-            : _t(
-              'colaboradores.noCollaboratorRegisteredSubtitle',
-              'Convide colaboradores para operar vendas, atendimento técnico e rotinas do comércio com permissões controladas.',
-            );
-
+  Widget _emptySearchResult() {
     return SixWebSectionCard(
-      title: title,
-      subtitle: subtitle,
+      title: _t(
+        'colaboradores.noCollaboratorFound',
+        'Nenhum colaborador encontrado',
+      ),
+      subtitle: _t(
+        'colaboradores.noCollaboratorFoundSubtitle',
+        'Tente buscar por outro nome, e-mail, celular ou apelido.',
+      ),
       icon: Icons.group_add_outlined,
-      child:
-          searchResult
-              ? const SizedBox.shrink()
-              : FilledButton.icon(
-                onPressed: _openNovoColaborador,
-                icon: const Icon(Icons.group_add_outlined),
-                label: Text(
-                  _t('colaboradores.newCollaborator', 'Novo colaborador'),
-                ),
-              ),
+      child: const SizedBox.shrink(),
     );
   }
 
