@@ -386,3 +386,75 @@
 
 .invite-card [hidden] { display: none !important; }
 .invite-card [data-step="password"] { display: grid; gap: 1rem; }
+
+.invite-otp {
+  --slot-gap: 6px;
+  container-type: inline-size;
+  position: relative;
+  overflow: clip;
+  border-radius: 12px;
+}
+
+.invite-otp-slots {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--slot-gap);
+}
+
+.invite-otp-slots span {
+  height: 52px;
+  border: 1px solid #cbd8ea;
+  border-radius: 12px;
+  background: #f7faff;
+}
+
+.invite-otp:focus-within .invite-otp-slots span {
+  border-color: #145bff;
+}
+
+.invite-otp input {
+  /* Each native monospace character spans one cell and the following gap. */
+  --pitch: calc((100cqw + var(--slot-gap)) / 6);
+  position: absolute;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: calc(100% + var(--pitch));
+  padding: 0 0 0 calc((var(--pitch) - var(--slot-gap) - 1ch) / 2);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #102342;
+  font: 700 24px/1 monospace;
+  letter-spacing: calc(var(--pitch) - 1ch);
+}
+
+.invite-resend {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #cbd8ea;
+  border-radius: 10px;
+  background: #eef4ff;
+  color: #154790;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.invite-resend:hover { background: #e1edff; }
+.invite-resend:focus-visible { outline: 2px solid #145bff; outline-offset: 2px; }
+.invite-resend:disabled { opacity: .6; cursor: wait; }
+
+.collaborator-invite-page .language-switcher button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: 8px;
+}
+
+.collaborator-invite-page .language-switcher img { object-fit: contain; }
