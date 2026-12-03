@@ -869,6 +869,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   Widget _buildPainelAbertura(ThemeData theme) {
+    final cashDeskLabel = context.t('caixa.operacoes.mobile.cashDesk');
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -888,24 +889,29 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             spacing: 12,
             runSpacing: 12,
             children: <Widget>[
-              SixWebSelectField(
+              _buildFieldBox(
+                theme,
                 width: 340,
-                label: context.t('caixa.operacoes.mobile.cashDesk'),
-                icon: Icons.store_mall_directory_outlined,
-                value: _caixaSelecionado?.id ?? '',
-                displayValue: _caixaSelecionado?.nome ?? context.t('caixa.operacoes.mobile.select'),
-                items: [for (final desk in _caixasDisponiveis) desk.id],
-                itemLabel: (id) => _primeiroCaixaPorId(id)?.nome ?? id,
-                enabled: !_confirmandoAberturaCaixa &&
-                    (_usuarioEhAdministrador || _caixasDisponiveis.isNotEmpty),
-                onSelected: (id) => setState(() => _caixaSelecionado = _primeiroCaixaPorId(id)),
-                addLabel: context.t('cashDesk.create.add'),
-                onAdd: _usuarioEhAdministrador ? () => _editarNomeCaixa() : null,
-                editLabel: context.t('cashDesk.rename.title'),
-                onEdit: _usuarioEhAdministrador ? (id) {
-                  final caixa = _primeiroCaixaPorId(id);
-                  if (caixa != null) _editarNomeCaixa(caixa);
-                } : null,
+                label: cashDeskLabel,
+                child: SixWebSelectField(
+                  label: cashDeskLabel,
+                  showInlineLabel: false,
+                  icon: Icons.store_mall_directory_outlined,
+                  value: _caixaSelecionado?.id ?? '',
+                  displayValue: _caixaSelecionado?.nome ?? context.t('caixa.operacoes.mobile.select'),
+                  items: [for (final desk in _caixasDisponiveis) desk.id],
+                  itemLabel: (id) => _primeiroCaixaPorId(id)?.nome ?? id,
+                  enabled: !_confirmandoAberturaCaixa &&
+                      (_usuarioEhAdministrador || _caixasDisponiveis.isNotEmpty),
+                  onSelected: (id) => setState(() => _caixaSelecionado = _primeiroCaixaPorId(id)),
+                  addLabel: context.t('cashDesk.create.add'),
+                  onAdd: _usuarioEhAdministrador ? () => _editarNomeCaixa() : null,
+                  editLabel: context.t('cashDesk.rename.title'),
+                  onEdit: _usuarioEhAdministrador ? (id) {
+                    final caixa = _primeiroCaixaPorId(id);
+                    if (caixa != null) _editarNomeCaixa(caixa);
+                  } : null,
+                ),
               ),
               _buildFieldBox(
                 theme,
