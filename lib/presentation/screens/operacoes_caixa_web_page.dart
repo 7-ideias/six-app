@@ -486,9 +486,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         _isLoading && _sessaoAtual == null && _resumo == null;
     final Widget body =
         initialLoading
-            ? KeyedSubtree(
+            ? SizedBox.expand(
               key: const ValueKey<String>('operacoes-caixa-loading'),
-              child: _buildLoading(theme),
+              child: _buildLoading(),
             )
             : SizedBox.expand(
               key: const ValueKey<String>('operacoes-caixa-content'),
@@ -622,22 +622,30 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     );
   }
 
-  Widget _buildLoading(ThemeData theme) {
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        decoration: _softBox(theme),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2.4),
-            ),
-            SizedBox(width: 12),
-            Text('Carregando operações de caixa...'),
-          ],
+  Widget _buildLoading() {
+    return Semantics(
+      label: context.t('common.loading'),
+      liveRegion: true,
+      child: SingleChildScrollView(
+        primary: false,
+        padding: SixWebPageShell.scrollPadding,
+        child: LayoutBuilder(
+          builder: (context, constraints) => Column(
+            children: [
+              sixWebResponsiveGroup(
+                compact: constraints.maxWidth < 820,
+                spacing: SixWebPageShell.sectionSpacing,
+                children: const [
+                  SixWebLoadingBlock(height: 104, highlight: true),
+                  SixWebLoadingBlock(height: 104),
+                  SixWebLoadingBlock(height: 104),
+                  SixWebLoadingBlock(height: 104),
+                ],
+              ),
+              SixWebPageShell.sectionGap,
+              const SixWebLoadingBlock(height: 240),
+            ],
+          ),
         ),
       ),
     );
