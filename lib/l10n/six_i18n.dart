@@ -224,7 +224,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'staff.permissionsHint':
         'Escolha o que o colaborador pode fazer neste comércio.',
     'pdv.openForPayment':
-        'Abra seu caixa para receber com esta forma de pagamento.',
+        'Abra seu caixa para receber esta venda.',
     'pdv.sellWithoutPayment':
         'Você pode registrar a venda para receber depois.',
     'pdv.registeredPending': 'Venda registrada para receber depois.',
@@ -3725,7 +3725,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'staff.permissions': 'Staff permissions',
     'staff.permissionsHint':
         'Choose what this staff member can do in this business.',
-    'pdv.openForPayment': 'Open your register to receive this payment method.',
+    'pdv.openForPayment': 'Open your register to collect payment for this sale.',
     'pdv.sellWithoutPayment': 'You can register the sale for later payment.',
     'pdv.registeredPending': 'Sale registered for later payment.',
     "homeToday.title": "My day",
@@ -7006,7 +7006,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'staff.permissions': 'Permisos del colaborador',
     'staff.permissionsHint':
         'Elige qué puede hacer el colaborador en este comercio.',
-    'pdv.openForPayment': 'Abre tu caja para cobrar con esta forma de pago.',
+    'pdv.openForPayment': 'Abre tu caja para cobrar esta venta.',
     'pdv.sellWithoutPayment': 'Puedes registrar la venta para cobrar después.',
     'pdv.registeredPending': 'Venta registrada para cobrar después.',
     "homeToday.title": "Mi día",

@@ -413,6 +413,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('menu de venda oculta a consulta sem permissão', (tester) async {
+    await _pumpNovaVenda(tester, consultar: false);
+    expect(find.byKey(const ValueKey<String>('nova-venda-action-history')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('nova-venda-action-new-sale')), findsOneWidget);
+  });
+
   testWidgets('menu de nova venda abre PDV, recebimentos e histórico', (
     WidgetTester tester,
   ) async {
@@ -880,6 +886,7 @@ Future<void> _pumpAtendimentosTecnicosLista(
 
 Future<List<String>> _pumpNovaVenda(
   WidgetTester tester, {
+  bool consultar = true,
   Size size = const Size(390, 900),
 }) async {
   final List<String> navigations = <String>[];
@@ -909,7 +916,7 @@ Future<List<String>> _pumpNovaVenda(
           devicePixelRatio: 1,
         ),
         child: ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => PermissoesPdvTeste(),
+          create: (_) => PermissoesPdvTeste(consultar: consultar),
           child: OpcoesVendaMobileScreen(
             procedureCoordinator: procedureCoordinator,
             onNavigate:

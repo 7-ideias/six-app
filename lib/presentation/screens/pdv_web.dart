@@ -363,8 +363,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
     }
 
     if (!_podeReceberPdv) return;
-    if (resultado.recebimentos.any((f) => f.exigeSessaoCaixa) &&
-        !await _garantirSessaoCaixaParaRecebimento()) return;
+    if (!await _garantirSessaoCaixaParaRecebimento()) return;
     if (!mounted) return;
     setState(() => _recebendoVendaNaoLiquidada = true);
     try {

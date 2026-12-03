@@ -419,8 +419,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     final SixMobileRecebimentoResultado? resultado =
         await _abrirRecebimentoBottomSheet();
     if (resultado == null || !mounted || !_podeReceber) return;
-    if (resultado.recebimentos.any((f) => f.exigeSessaoCaixa) &&
-        !await _garantirCaixaAbertoParaVenda()) return;
+    if (!await _garantirCaixaAbertoParaVenda()) return;
     if (!mounted) return;
 
     if (!await _executarProcedimentoAntesDeFinalizarVenda()) {

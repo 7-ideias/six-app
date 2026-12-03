@@ -187,8 +187,11 @@ class _OpcoesVendaMobileScreenState extends State<OpcoesVendaMobileScreen> {
 
     final permissoes = context.watch<ColaboradorAutorizacoesProvider?>();
     return _ordemCardsController.ordem
-        .where((item) => item != VendasMobileCardPreferencia.vendasAReceber ||
-            permissoes?.podeReceberVendaPdv == true)
+        .where((item) => switch (item) {
+          VendasMobileCardPreferencia.novaVenda => permissoes?.podeRegistrarVendaPdv == true,
+          VendasMobileCardPreferencia.vendasAReceber => permissoes?.podeReceberVendaPdv == true,
+          VendasMobileCardPreferencia.consultarVendas => permissoes?.podeConsultarVendas == true,
+        })
         .map((preferencia) => actions[preferencia]!)
         .toList(growable: false);
   }

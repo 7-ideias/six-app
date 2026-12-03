@@ -2911,7 +2911,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
     if (!_podeReceberPdv) return;
     if (!somenteSelecao &&
-        _formasPagamentoConfirmadas.any((f) => f.financeiro?.exigeSessaoCaixa ?? true) &&
         !await _garantirSessaoCaixaParaRecebimento()) return;
     if (!mounted) return;
 

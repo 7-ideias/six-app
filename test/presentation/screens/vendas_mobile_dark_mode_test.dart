@@ -300,6 +300,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('caixa fechado impede abrir recebimento de venda', (tester) async {
+    final api = _FakeVendaNaoLiquidadaApiClient(vendas: [_sale(idRecebimento: 'venda-fechada')]);
+    final actions = _FakeAgendaActions();
+    final caixa = _FakeCaixaApiClient()..caixaAberto = false;
+    await _pumpReceivables(tester, themeCase: _darkTheme, apiClient: api, acoesFinanceiras: actions, caixaApiClient: caixa);
+    await _openFirstSaleDetail(tester);
+    await _tapScrollableButton<FilledButton>(tester, 'Receber');
+    expect(caixa.sessaoAtualCalls, 1);
+    expect(find.text('Receber venda em aberto'), findsNothing);
+    expect(api.liquidarCalls, 0);
+    expect(actions.abatimentoCalls, 0);
+  });
+
   testWidgets(
     'receiving total liquidates the selected sale with fake services',
     (WidgetTester tester) async {
@@ -348,7 +361,7 @@ void main() {
       expect(api.lastLiquidarInput?.itens, hasLength(2));
       expect(api.lastLiquidarInput?.recebimentos, hasLength(1));
       expect(api.lastLiquidarInput?.recebimentos?.single.valor, 180);
-      expect(caixaApiClient.sessaoAtualCalls, 1);
+      expect(caixaApiClient.sessaoAtualCalls, 2);
       expect(actions.abatimentoCalls, 0);
       expect(find.text('Venda recebida com sucesso.'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -402,7 +415,7 @@ void main() {
     expect(actions.lastParcialRequest?.recebimentos, hasLength(1));
     expect(actions.lastParcialRequest?.recebimentos?.single.codigo, 'tipo2');
     expect(actions.lastParcialRequest?.recebimentos?.single.valor, 90);
-    expect(caixaApiClient.sessaoAtualCalls, 1);
+    expect(caixaApiClient.sessaoAtualCalls, 2);
     expect(find.text('Parcial recebida com sucesso.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -689,7 +702,7 @@ Future<void> _pumpMobile(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(create: (_) => PermissoesPdvTeste()),
+        ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(create: (_) => PermissoesPdvTeste(consultar: true)),
         ChangeNotifierProvider<LocaleSettingsProvider>(
       create: (_) => LocaleSettingsProvider(
         regionalizacaoService: RegionalizacaoService(
@@ -1015,6 +1028,7 @@ class _FakeAgendaActions extends AgendaFinanceiraAcoesFinanceiras {
 class _FakeCaixaApiClient implements CaixaApiClient {
   int informacoesBasicasCalls = 0;
   int sessaoAtualCalls = 0;
+  bool caixaAberto = true;
 
   @override
   Future<InformacoesBasicasCaixaResponse> getInformacoesBasicasDoCaixa() async {
@@ -1054,6 +1068,7 @@ class _FakeCaixaApiClient implements CaixaApiClient {
   @override
   Future<CaixaSessao?> getSessaoAtual() async {
     sessaoAtualCalls += 1;
+    if (!caixaAberto) return null;
     return CaixaSessao(
       idSessaoCaixa: 'sessao-1',
       nomeCaixa: 'Caixa mobile',

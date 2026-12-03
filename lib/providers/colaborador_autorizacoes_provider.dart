@@ -127,6 +127,7 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
   bool get podeCancelarCompras => _ehAdministrador || _compraAcesso.cancelar;
   bool get podeReceberCompras => _ehAdministrador || _compraAcesso.receber;
 
+  bool get podeConsultarVendas => ehAdministrador || podeVerQuantoVendeu;
   bool get podeRegistrarVendaPdv => ehAdministrador || podeFazerVenda;
   bool get podeReceberVendaPdv => ehAdministrador || podeReceberNoCaixa;
 

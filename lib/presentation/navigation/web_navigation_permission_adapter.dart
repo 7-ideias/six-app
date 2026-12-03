@@ -25,7 +25,7 @@ abstract final class WebNavigationPermissionAdapter {
     }
     return <WebNavigationPermission>{
       if (provider.podeFazerVenda) WebNavigationPermission.podeFazerVenda,
-      if (provider.podeFazerVenda || provider.podeVerQuantoVendeu)
+      if (provider.podeConsultarVendas)
         WebNavigationPermission.podeConsultarVendas,
       if (provider.podeFazerDevolucao)
         WebNavigationPermission.podeFazerDevolucao,

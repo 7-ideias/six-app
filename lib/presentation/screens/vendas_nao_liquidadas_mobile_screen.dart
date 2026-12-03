@@ -218,41 +218,46 @@ class _VendasNaoLiquidadasMobileScreenState
   Future<void> _receberVenda(VendaNaoLiquidadaModel venda) async {
     if (_cancelando) return;
 
-    final SixMobileRecebimentoResultado? resultado =
-        await SixMobileRecebimentoBottomSheet.show(
-          context,
-          destinosFinanceiros: true,
-          titulo: _txt(
-            'vendasNaoLiquidadas.receberTitulo',
-            'Receber venda em aberto',
-          ),
-          descricao: venda.descricao,
-          contato:
-              venda.nomeCliente.trim().isEmpty
-                  ? null
-                  : venda.nomeCliente.trim(),
-          valorOriginal: venda.valorOriginal,
-          valorJaRecebido: _valorJaRecebido(venda),
-          valorAberto: venda.valorAberto,
-          codigoTipoInicial: venda.codigoTipoRecebimento,
-          idUnicoDaOperacao:
-              venda.idOperacaoApp.trim().isNotEmpty
-                  ? venda.idOperacaoApp
-                  : venda.idOperacaoFinanceira,
-          dataOperacao: venda.dataCompetencia,
-          permitirParcial: true,
-          observacaoInicial: 'Recebimento realizado no PDV mobile.',
-          caixaApiClient: _caixaApiClient,
-        );
-
-    if (resultado == null || !mounted) return;
-    final dataLiquidacao = context.read<LocaleSettingsProvider>().calendarNow;
     setState(() => _cancelando = true);
     try {
-      final exigeCaixa = resultado.recebimentos.any((f) => f.exigeSessaoCaixa);
-      final idSessaoCaixa = exigeCaixa ? await _buscarIdSessaoCaixaAberta() : null;
+      final sessaoInicial = await _buscarIdSessaoCaixaAberta();
       if (!mounted) return;
-      if (exigeCaixa && idSessaoCaixa == null) {
+      if (sessaoInicial == null) {
+        _snack(context.t('pdv.openForPayment'));
+        return;
+      }
+      final SixMobileRecebimentoResultado? resultado =
+          await SixMobileRecebimentoBottomSheet.show(
+            context,
+            destinosFinanceiros: true,
+            titulo: _txt(
+              'vendasNaoLiquidadas.receberTitulo',
+              'Receber venda em aberto',
+            ),
+            descricao: venda.descricao,
+            contato:
+                venda.nomeCliente.trim().isEmpty
+                    ? null
+                    : venda.nomeCliente.trim(),
+            valorOriginal: venda.valorOriginal,
+            valorJaRecebido: _valorJaRecebido(venda),
+            valorAberto: venda.valorAberto,
+            codigoTipoInicial: venda.codigoTipoRecebimento,
+            idUnicoDaOperacao:
+                venda.idOperacaoApp.trim().isNotEmpty
+                    ? venda.idOperacaoApp
+                    : venda.idOperacaoFinanceira,
+            dataOperacao: venda.dataCompetencia,
+            permitirParcial: true,
+            observacaoInicial: 'Recebimento realizado no PDV mobile.',
+            caixaApiClient: _caixaApiClient,
+          );
+
+      if (resultado == null || !mounted) return;
+      final dataLiquidacao = context.read<LocaleSettingsProvider>().calendarNow;
+      final idSessaoCaixa = await _buscarIdSessaoCaixaAberta();
+      if (!mounted) return;
+      if (idSessaoCaixa != sessaoInicial) {
         _snack(context.t('pdv.openForPayment'));
         return;
       }

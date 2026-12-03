@@ -171,52 +171,56 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
   Future<void> _receberVenda(VendaNaoLiquidadaModel venda) async {
     if (_processando) return;
 
-    final SixWebRecebimentoResultado? resultado =
-        await SixWebRecebimentoDialog.show(
-          context,
-          destinosFinanceiros: true,
-          titulo: 'Receber venda em aberto',
-          descricao: venda.descricao,
-          contato:
-              venda.nomeCliente.trim().isEmpty
-                  ? null
-                  : venda.nomeCliente.trim(),
-          valorAberto: venda.valorAberto,
-          codigoTipoInicial: venda.codigoTipoRecebimento,
-          permitirParcial: true,
-          observacaoInicial: context.t(
-            'vendasAReceber.defaultReceiptNote',
-            fallback: 'Recebimento realizado no frente de caixa web.',
-          ),
-        );
-
-    if (resultado == null) return;
-    if (!mounted) return;
-
-    final String observacaoTotalPadrao = context.t(
-      'vendasAReceber.defaultTotalReceiptNote',
-      fallback: 'Recebimento total realizado no frente de caixa web.',
-    );
-    final String observacaoParcialPadrao = context.t(
-      'vendasAReceber.defaultPartialReceiptNote',
-      fallback: 'Recebimento parcial realizado no frente de caixa web.',
-    );
-    final String vendaRecebidaMensagem = context.t(
-      'vendasAReceber.saleReceived',
-      fallback: 'Venda recebida com sucesso.',
-    );
-    final String parcialRecebidaMensagem = context.t(
-      'vendasAReceber.partialReceived',
-      fallback: 'Parcial recebida com sucesso.',
-    );
-
-    final dataLiquidacao = context.read<LocaleSettingsProvider>().calendarNow;
     setState(() => _processando = true);
     try {
-      final exigeCaixa = resultado.recebimentos.any((f) => f.exigeSessaoCaixa);
-      final idSessaoCaixa = exigeCaixa ? await _buscarIdSessaoCaixaAberta() : null;
+      final sessaoInicial = await _buscarIdSessaoCaixaAberta();
       if (!mounted) return;
-      if (exigeCaixa && idSessaoCaixa == null) {
+      if (sessaoInicial == null) {
+        _snack(context.t('pdv.openForPayment'));
+        return;
+      }
+      final SixWebRecebimentoResultado? resultado =
+          await SixWebRecebimentoDialog.show(
+            context,
+            destinosFinanceiros: true,
+            titulo: 'Receber venda em aberto',
+            descricao: venda.descricao,
+            contato:
+                venda.nomeCliente.trim().isEmpty
+                    ? null
+                    : venda.nomeCliente.trim(),
+            valorAberto: venda.valorAberto,
+            codigoTipoInicial: venda.codigoTipoRecebimento,
+            permitirParcial: true,
+            observacaoInicial: context.t(
+              'vendasAReceber.defaultReceiptNote',
+              fallback: 'Recebimento realizado no frente de caixa web.',
+            ),
+          );
+
+      if (resultado == null || !mounted) return;
+
+      final String observacaoTotalPadrao = context.t(
+        'vendasAReceber.defaultTotalReceiptNote',
+        fallback: 'Recebimento total realizado no frente de caixa web.',
+      );
+      final String observacaoParcialPadrao = context.t(
+        'vendasAReceber.defaultPartialReceiptNote',
+        fallback: 'Recebimento parcial realizado no frente de caixa web.',
+      );
+      final String vendaRecebidaMensagem = context.t(
+        'vendasAReceber.saleReceived',
+        fallback: 'Venda recebida com sucesso.',
+      );
+      final String parcialRecebidaMensagem = context.t(
+        'vendasAReceber.partialReceived',
+        fallback: 'Parcial recebida com sucesso.',
+      );
+
+      final dataLiquidacao = context.read<LocaleSettingsProvider>().calendarNow;
+      final idSessaoCaixa = await _buscarIdSessaoCaixaAberta();
+      if (!mounted) return;
+      if (idSessaoCaixa != sessaoInicial) {
         _snack(context.t('pdv.openForPayment'));
         return;
       }
