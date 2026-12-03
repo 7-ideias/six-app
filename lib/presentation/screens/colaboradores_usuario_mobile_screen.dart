@@ -1,3 +1,4 @@
+import 'package:sixpos/domain/services/etiqueta/edicao_permissoes_colaborador.dart';
 import 'package:sixpos/domain/services/etiqueta/etiqueta_service.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/presentation/components/mobile/permissoes_colaborador_mobile.dart';
@@ -1528,16 +1529,11 @@ class _EditarColaboradorMobileSheetState
   late final TextEditingController _email;
   late final TextEditingController _celular;
 
-  late final Set<PermissaoColaborador> _marcadas;
-  late final Future<bool> _acessoEtiquetas;
-  bool? _novoAcessoEtiquetas;
+  late final EdicaoPermissoesColaborador _permissoes;
 
   @override
   void initState() {
     super.initState();
-    _acessoEtiquetas = widget.etiquetaService.buscarPermissaoColaborador(
-      widget.resumo.idUnicoPessoal,
-    );
     _nome = TextEditingController(
       text:
           widget.detalhe.nome.isNotEmpty
@@ -1567,7 +1563,11 @@ class _EditarColaboradorMobileSheetState
     final Map<String, dynamic> autorizacoes = _ensureMap(
       json['objAutorizacoes'],
     );
-    _marcadas = PermissaoColaborador.ler(autorizacoes);
+    _permissoes = EdicaoPermissoesColaborador(autorizacoes);
+    _permissoes.carregarEtiquetas(widget.etiquetaService, widget.resumo.idUnicoPessoal)
+        .then((_) {
+          if (mounted) setState(() {});
+        });
   }
 
   @override
@@ -1600,7 +1600,7 @@ class _EditarColaboradorMobileSheetState
     final Map<String, dynamic> autorizacoes = _ensureMap(
       json['objAutorizacoes'],
     );
-    PermissaoColaborador.aplicar(autorizacoes, _marcadas);
+    PermissaoColaborador.aplicar(autorizacoes, _permissoes.marcadas);
     json['objAutorizacoes'] = autorizacoes;
     return json;
   }
@@ -1735,35 +1735,14 @@ class _EditarColaboradorMobileSheetState
               ),
               SizedBox(height: 10),
               PermissoesColaboradorMobile(
-                marcadas: _marcadas,
-                permissaoEtiquetas: FutureBuilder<bool>(
-                  future: _acessoEtiquetas,
-                  builder: (context, snapshot) {
-                    final atual = snapshot.data;
-                    final descricao = snapshot.hasError
-                        ? 'colaboradores.labelsReadError'
-                        : atual == null
-                            ? 'colaboradores.labelsLoading'
-                            : 'colaboradores.labelsAccessHint';
-                    return PermissaoColaboradorMobileTile(
-                      icone: Icons.local_offer_outlined,
-                      titulo: context.t('colaboradores.labels'),
-                      descricao: context.t(descricao),
-                      marcado: _novoAcessoEtiquetas ?? atual ?? false,
-                      onChanged: atual == null ? null : (valor) {
-                        setState(() {
-                          _novoAcessoEtiquetas = valor == atual ? null : valor;
-                        });
-                      },
-                    );
-                  },
-                ),
+                marcadas: _permissoes.marcadas,
+                indisponiveis: _permissoes.indisponiveis,
                 onChanged:
                     (p, valor) => setState(() {
                       if (valor) {
-                        _marcadas.add(p);
+                        _permissoes.marcadas.add(p);
                       } else {
-                        _marcadas.remove(p);
+                        _permissoes.marcadas.remove(p);
                       }
                     }),
               ),
@@ -1785,7 +1764,7 @@ class _EditarColaboradorMobileSheetState
                         }
                         Navigator.of(context).pop<_EdicaoColaborador>((
                           payload: _payload(),
-                          novoAcessoEtiquetas: _novoAcessoEtiquetas,
+                          novoAcessoEtiquetas: _permissoes.novoAcessoEtiquetas,
                         ));
                       },
                       icon: Icon(Icons.save_outlined, size: 18),

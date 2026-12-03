@@ -8,9 +8,9 @@ class PermissoesColaboradorWeb extends StatelessWidget {
     super.key,
     required this.marcadas,
     required this.onChanged,
-    this.permissaoEtiquetas,
+    this.indisponiveis = const {},
   });
-  final Widget? permissaoEtiquetas;
+  final Map<PermissaoColaborador, String> indisponiveis;
   final Set<PermissaoColaborador> marcadas;
   final void Function(PermissaoColaborador, bool)? onChanged;
 
@@ -44,13 +44,13 @@ class PermissoesColaboradorWeb extends StatelessWidget {
                       child: PermissaoColaboradorWebTile(
                         icone: p.icone,
                         titulo: context.t(p.titulo),
-                        descricao: context.t(p.descricao),
+                        descricao: context.t(indisponiveis[p] ?? p.descricao),
                         marcado: marcadas.contains(p),
-                        onChanged: onChanged == null ? null : (v) => onChanged!(p, v),
+                        onChanged: onChanged == null || indisponiveis.containsKey(p)
+                    ? null
+                    : (v) => onChanged!(p, v),
                       ),
                     ),
-                  if (grupo == GrupoPermissao.catalogo && permissaoEtiquetas != null)
-                    SizedBox(width: largura, child: permissaoEtiquetas),
                 ],
               );
             },

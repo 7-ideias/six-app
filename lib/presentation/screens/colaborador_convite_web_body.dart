@@ -128,9 +128,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
 
   String _t(String key, String fallback) => context.t(key, fallback: fallback);
 
-  List<String> _permissoesSelecionadas() => [
-    for (final p in _marcadas) p.codigo,
-  ];
+  List<String> _permissoesSelecionadas() => PermissaoColaborador.codigosConvite(_marcadas);
 
   QualidadeCadastroColaborador get _qualidade {
     final double valor = _parseDecimal(_valorBase.text);

@@ -293,6 +293,8 @@ Exemplo de intenção:
 
 ## Multi-tenant e permissões
 
+* Para permissões de colaboradores, use `PermissaoColaborador` como catálogo único do convite e da edição em Web, Android e iOS. Cada permissão declara ali seu grupo, código do backend, ícone e chaves de tradução. As telas devem renderizar esse catálogo e respeitar o estado carregado para o comércio.
+* Ao incluir uma permissão, verifique se o backend aceita o código no convite, aplica o acesso no aceite e permite consultar, conceder e revogar na edição. Cubra os quatro formulários nos testes de permissões.
 * Toda operação deve respeitar o comércio atual selecionado/autorizado.
 * Não assumir que o usuário possui acesso total apenas por estar autenticado.
 * Exibir ou ocultar ações conforme permissões do usuário quando essa informação estiver disponível.

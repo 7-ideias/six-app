@@ -133,7 +133,7 @@ class _ColaboradorCadastroMobileScreenState
 
   String _t(String key, String fallback) => context.t(key, fallback: fallback);
 
-  List<String> _permissoes() => [for (final p in _marcadas) p.codigo];
+  List<String> _permissoes() => PermissaoColaborador.codigosConvite(_marcadas);
 
   double _parseDecimal(String value) {
     String raw = value.trim().replaceAll(' ', '');

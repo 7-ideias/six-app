@@ -1,3 +1,4 @@
+import 'package:sixpos/domain/services/etiqueta/edicao_permissoes_colaborador.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
@@ -1169,16 +1170,11 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
   late final TextEditingController _email;
   late final TextEditingController _celular;
 
-  late final Set<PermissaoColaborador> _marcadas;
-  late final Future<bool> _acessoEtiquetas;
-  bool? _novoAcessoEtiquetas;
+  late final EdicaoPermissoesColaborador _permissoes;
 
   @override
   void initState() {
     super.initState();
-    _acessoEtiquetas = widget.etiquetaService.buscarPermissaoColaborador(
-      widget.resumo.idUnicoPessoal,
-    );
     _nome = TextEditingController(
       text:
           widget.detalhe.nome.isNotEmpty
@@ -1208,7 +1204,11 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
     final Map<String, dynamic> autorizacoes = _ensureMap(
       json['objAutorizacoes'],
     );
-    _marcadas = PermissaoColaborador.ler(autorizacoes);
+    _permissoes = EdicaoPermissoesColaborador(autorizacoes);
+    _permissoes.carregarEtiquetas(widget.etiquetaService, widget.resumo.idUnicoPessoal)
+        .then((_) {
+          if (mounted) setState(() {});
+        });
   }
 
   @override
@@ -1241,7 +1241,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
     final Map<String, dynamic> autorizacoes = _ensureMap(
       json['objAutorizacoes'],
     );
-    PermissaoColaborador.aplicar(autorizacoes, _marcadas);
+    PermissaoColaborador.aplicar(autorizacoes, _permissoes.marcadas);
     json['objAutorizacoes'] = autorizacoes;
     return json;
   }
@@ -1336,33 +1336,14 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                 ),
                 const SizedBox(height: 10),
                 PermissoesColaboradorWeb(
-                  marcadas: _marcadas,
-                  permissaoEtiquetas: FutureBuilder<bool>(
-                    future: _acessoEtiquetas,
-                    builder: (context, snapshot) {
-                      final atual = snapshot.data;
-                      final descricao = snapshot.hasError
-                          ? 'colaboradores.labelsReadError'
-                          : atual == null
-                              ? 'colaboradores.labelsLoading'
-                              : 'colaboradores.labelsAccessHint';
-                      return PermissaoColaboradorWebTile(
-                        icone: Icons.local_offer_outlined,
-                        titulo: context.t('colaboradores.labels'),
-                        descricao: context.t(descricao),
-                        marcado: _novoAcessoEtiquetas ?? atual ?? false,
-                        onChanged: atual == null ? null : (valor) {
-                          setState(() => _novoAcessoEtiquetas = valor == atual ? null : valor);
-                        },
-                      );
-                    },
-                  ),
+                  marcadas: _permissoes.marcadas,
+                  indisponiveis: _permissoes.indisponiveis,
                   onChanged:
                       (p, valor) => setState(() {
                         if (valor) {
-                          _marcadas.add(p);
+                          _permissoes.marcadas.add(p);
                         } else {
-                          _marcadas.remove(p);
+                          _permissoes.marcadas.remove(p);
                         }
                       }),
                 ),
@@ -1381,7 +1362,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
             if (!_formKey.currentState!.validate()) return;
             Navigator.of(context).pop<_EdicaoColaborador>((
               payload: _payload(),
-              novoAcessoEtiquetas: _novoAcessoEtiquetas,
+              novoAcessoEtiquetas: _permissoes.novoAcessoEtiquetas,
             ));
           },
           icon: const Icon(Icons.save_outlined),
