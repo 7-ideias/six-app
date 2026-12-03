@@ -5,6 +5,7 @@ import 'package:sixpos/presentation/components/user_profile_avatar_image.dart';
 import 'package:sixpos/data/models/colaborador_usuario_model.dart';
 import 'package:sixpos/data/services/colaborador_usuario/colaborador_usuario_api_client.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
+import 'package:sixpos/presentation/components/web_dashboard_widgets.dart';
 import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dart';
 import 'package:sixpos/presentation/screens/colaborador_convite_web_body.dart';
 import 'package:sixpos/presentation/screens/colaboradores_usuario_web_page.dart';
@@ -67,13 +68,30 @@ void main() {
         find.text(ctx.t('colaborador.invite.awaitingAcceptance')),
         findsOneWidget,
       );
+      final cards = find.byType(SixWebKpiCard);
+      expect(cards, findsNWidgets(5));
+      expect(tester.getTopLeft(cards.first).dy, tester.getTopLeft(cards.last).dy);
+      final pendingCard = tester.widget<SixWebKpiCard>(cards.last);
+      expect(pendingCard.highlight, status == 200);
+      expect(pendingCard.formatter(pendingCard.value), switch (status) {
+        200 => '1',
+        204 => '0',
+        _ => '—',
+      });
       final expected = switch (status) {
         200 => 'ana@example.com',
         403 => ctx.t('colaborador.invite.pendingForbidden'),
         500 => ctx.t('colaborador.invite.pendingLoadError'),
         _ => ctx.t('colaborador.invite.nonePending'),
       };
+      expect(find.text(expected), findsNothing);
+      await tester.tap(find.text(ctx.t('colaborador.invite.awaitingAcceptance')));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
       expect(find.text(expected), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close_rounded).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
       if (status == 200) {
         final avatar = find.byType(UserProfileAvatarImage);
         await tester.scrollUntilVisible(
