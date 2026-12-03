@@ -151,8 +151,8 @@ class _AdminNovasIdeiasWebPageState extends State<AdminNovasIdeiasWebPage> {
   Widget build(BuildContext context) {
     final _IdeasTexts texts = _IdeasTexts.of(context);
     if (widget.embeddedInMainShell) {
-      return SixWebPageShell(
-        child: SingleChildScrollView(
+      return SixWebPageShell.scrollable(
+        child: SixWebPageScrollArea(child: SingleChildScrollView(
           padding: SixWebPageShell.scrollPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -169,7 +169,7 @@ class _AdminNovasIdeiasWebPageState extends State<AdminNovasIdeiasWebPage> {
               _buildContent(texts),
             ],
           ),
-        ),
+        )),
       );
     }
     final String profileType = context

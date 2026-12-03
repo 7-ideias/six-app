@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:provider/provider.dart';
@@ -177,8 +178,8 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
       child: Material(
         color: colors.workspaceBackground,
         child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: widget.admin ? 680 : 1152),
+          child: SixWebPageScrollArea(
+            maxContentWidth: widget.admin ? 680 : 1152,
             child: ListView(
               shrinkWrap: true,
               padding: const EdgeInsets.all(28),

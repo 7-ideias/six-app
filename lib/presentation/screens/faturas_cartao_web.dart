@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/core/utils/uuid_v4.dart';
 import 'package:sixpos/presentation/components/web/compra_cartao_web_editor.dart';
@@ -131,7 +132,7 @@ class _FaturasCartaoWebState extends State<FaturasCartaoWeb> {
     ]),
    ]))));
  }
- @override Widget build(BuildContext context)=>Scaffold(body:SafeArea(child:ListView(padding:const EdgeInsets.all(24),children:[
+ @override Widget build(BuildContext context)=>Scaffold(body:SafeArea(child:SixWebPageScrollArea(child: ListView(padding:const EdgeInsets.all(24),children:[
   SixWebDashboardHeader(icon:Icons.credit_card_rounded,title:context.t('invoices.title'),
    subtitle:context.t('space.${widget.espaco}'),onBack:()=>Navigator.of(context).maybePop(),actions:[
     OutlinedButton.icon(onPressed:_loading||_acting?null:_load,icon:const Icon(Icons.refresh),label:Text(context.t('cards.refresh'))),
@@ -150,7 +151,7 @@ class _FaturasCartaoWebState extends State<FaturasCartaoWeb> {
   if(!_loading&&_erro==null&&_cartoes.isEmpty)Text(context.t('invoices.noCards')),
   if(!_loading&&_erro==null&&_cartoes.isNotEmpty&&_faturas.isEmpty)Padding(padding:const EdgeInsets.all(24),child:Text(context.t('invoices.empty'))),
   if(!_loading)..._faturas.map(_fatura),
- ])));
+ ]))));
 }
 
 Future<void> abrirFaturasCartaoWeb(BuildContext context,{required String espaco,String? cartaoId,String? faturaId}) =>

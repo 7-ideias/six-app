@@ -160,7 +160,7 @@ class _AdminPlanosWebPageState extends State<AdminPlanosWebPage> {
     if (!context.watch<ColaboradorAutorizacoesProvider>().ehSuperUsuario) {
       return Center(child: Text(texts.superOnly));
     }
-    return SingleChildScrollView(
+    return SixWebPageScrollArea(child: SingleChildScrollView(
       child: SixWebPageShell(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -180,7 +180,7 @@ class _AdminPlanosWebPageState extends State<AdminPlanosWebPage> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildContent(_PlansTexts texts) {

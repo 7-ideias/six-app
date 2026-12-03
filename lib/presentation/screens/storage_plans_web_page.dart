@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -90,7 +91,7 @@ class _StoragePlansWebPageState extends State<StoragePlansWebPage> {
                   ],
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
+                  child: SixWebPageScrollArea(child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -282,7 +283,7 @@ class _StoragePlansWebPageState extends State<StoragePlansWebPage> {
                             ),
                       ],
                     ),
-                  ),
+                  )),
                 ),
               ],
             ),

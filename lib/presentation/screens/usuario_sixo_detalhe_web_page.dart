@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../l10n/admin_password_reset_texts.dart';
@@ -255,14 +256,14 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
 
   Widget _buildBody(BuildContext context) {
     if (_loading) {
-      return ListView(
+      return SixWebPageScrollArea(child: ListView(
         padding: const EdgeInsets.all(24),
         children: const <Widget>[
           SixWebLoadingBlock(height: 150),
           SizedBox(height: 14),
           SixWebLoadingBlock(height: 260),
         ],
-      );
+      ));
     }
     if (_loadFailed || _detail == null) {
       return Center(
@@ -280,7 +281,7 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
     }
 
     final AdminUsuarioDetalhe detail = _detail!;
-    return SingleChildScrollView(
+    return SixWebPageScrollArea(child: SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Align(
         alignment: Alignment.topCenter,
@@ -389,7 +390,7 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Map<String, dynamic> _accountValues(AdminUsuarioDetalhe detail) {

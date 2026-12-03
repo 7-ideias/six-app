@@ -164,10 +164,10 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
     }
 
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final Widget content = SixWebPageShell(
+    final Widget content = SixWebPageShell.scrollable(
       child: Column(
         children: <Widget>[
-          _header(),
+          SixWebPageInset(child: _header()),
           Expanded(child: SixWebPageBody(child: _body())),
         ],
       ),
@@ -221,13 +221,13 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
   Widget _body() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     if (_loading && _response == null) return const _LoadingClientes();
-    if (_erro != null && _response == null) return _errorState();
+    if (_erro != null && _response == null) return SixWebPageInset(child: _errorState());
     return RefreshIndicator(
       onRefresh: _reload,
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
-          final bool compact = constraints.maxWidth < 900;
-          return ListView(
+          final bool compact = SixWebPageInsets.contentWidth(context, constraints) < 900;
+          return SixWebPageScrollArea(child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: SixWebPageShell.scrollPadding,
             children: <Widget>[
@@ -256,7 +256,7 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
               const SizedBox(height: 12),
               if (_items.isEmpty) _empty() else ..._items.map(_card),
             ],
-          );
+          ));
         },
       ),
     );
@@ -729,7 +729,7 @@ class _LoadingClientes extends StatelessWidget {
   const _LoadingClientes();
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) => SixWebPageScrollArea(child: ListView(
     padding: SixWebPageShell.scrollPadding,
     children: const <Widget>[
       SixWebLoadingBlock(height: 118),
@@ -740,7 +740,7 @@ class _LoadingClientes extends StatelessWidget {
       SizedBox(height: 12),
       SixWebLoadingBlock(height: 172),
     ],
-  );
+  ));
 }
 
 class _Metric {

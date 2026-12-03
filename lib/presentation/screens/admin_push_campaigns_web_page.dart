@@ -339,14 +339,14 @@ class _CampaignState extends State<AdminPushCampaignsWebPage> {
               ],
             );
     if (widget.embeddedInMainShell) {
-      return SixWebPageShell(
-        child: SingleChildScrollView(
+      return SixWebPageShell.scrollable(
+        child: SixWebPageScrollArea(child: SingleChildScrollView(
           padding: SixWebPageShell.scrollPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [content],
           ),
-        ),
+        )),
       );
     }
     return AdminNavigationShell(

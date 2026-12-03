@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -1560,7 +1561,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
       minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
     );
 
-    return SingleChildScrollView(
+    return SixWebPageScrollArea(child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1641,12 +1642,12 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
           ],
         ],
       ),
-    );
+    ));
   }
 
   Widget _buildResumoRecebimento() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return SingleChildScrollView(
+    return SixWebPageScrollArea(child: SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1678,7 +1679,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _buildBarraAcoes() {

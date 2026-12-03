@@ -54,8 +54,8 @@ class _SuperPanelWebPageState extends State<SuperPanelWebPage> {
       builder: (context, _) {
         final tokens = WebThemeTokens.of(context);
         final resumo = _controller.resumo;
-        return SixWebPageShell(
-          child: SingleChildScrollView(
+        return SixWebPageShell.scrollable(
+          child: SixWebPageScrollArea(child: SingleChildScrollView(
             padding: SixWebPageShell.scrollPadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -137,7 +137,7 @@ class _SuperPanelWebPageState extends State<SuperPanelWebPage> {
                 ],
               ],
             ),
-          ),
+          )),
         );
       },
     );

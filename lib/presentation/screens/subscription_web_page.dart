@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:flutter/material.dart';
@@ -67,8 +68,8 @@ class SubscriptionWebPage extends StatelessWidget {
               ? Center(child: Text(billingText(context, 'forbidden')))
               : Align(
                 alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1100),
+                child: SixWebPageScrollArea(
+                  maxContentWidth: 1100,
                   child: SingleChildScrollView(
                     padding: EdgeInsets.all(
                       MediaQuery.sizeOf(context).width < 600 ? 12 : 24,

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -269,8 +270,8 @@ class _RecebiveisVendasWebState extends State<RecebiveisVendasWeb> {
     return Scaffold(
       appBar: AppBar(title: Text(context.t('machine.receivables'))),
       body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
+        child: SixWebPageScrollArea(
+          maxContentWidth: 1100,
           child: ListView(padding: const EdgeInsets.all(24), children: content),
         ),
       ),

@@ -1483,7 +1483,7 @@ class _AtendimentosTecnicosListaWebPageState
 
     final theme = Theme.of(context);
     final tokens = WebThemeTokens.of(context);
-    final content = SixWebPageShell(
+    final content = SixWebPageShell.scrollable(
       child: FutureBuilder<_ListaAtendimentosState>(
         future: _future,
         builder: (context, snapshot) {
@@ -1491,22 +1491,22 @@ class _AtendimentosTecnicosListaWebPageState
             return _buildLoading();
           }
           if (snapshot.hasError) {
-            return _ErrorState(
+            return SixWebPageInset(child: _ErrorState(
               mensagem: snapshot.error.toString(),
               onRetry: _recarregar,
-            );
+            ));
           }
           final state = snapshot.data!;
           final statusOptions = state.dominios.statusAtendimentoTecnico;
           final atendimentos = _filtrar(state.atendimentos, statusOptions);
           return LayoutBuilder(
             builder: (context, constraints) {
-              final isCompact = constraints.maxWidth < 920;
+              final isCompact = SixWebPageInsets.contentWidth(context, constraints) < 920;
               return AnimatedContainer(
                 duration: WebThemeTokens.transitionDuration,
                 curve: WebThemeTokens.transitionCurve,
                 color: tokens.workspaceBackground,
-                child: CustomScrollView(
+                child: SixWebPageScrollArea(child: CustomScrollView(
                   slivers: <Widget>[
                     SliverToBoxAdapter(
                       child: _buildHeader(
@@ -1567,7 +1567,7 @@ class _AtendimentosTecnicosListaWebPageState
                         ),
                       ),
                   ],
-                ),
+                )),
               );
             },
           );
@@ -3742,8 +3742,8 @@ class _AtendimentosTecnicosWebSkeletonState
                 color: tokens.workspaceBackground,
                 child: LayoutBuilder(
                   builder: (BuildContext context, BoxConstraints constraints) {
-                    final bool isCompact = constraints.maxWidth < 920;
-                    return CustomScrollView(
+                    final bool isCompact = SixWebPageInsets.contentWidth(context, constraints) < 920;
+                    return SixWebPageScrollArea(child: CustomScrollView(
                       physics: const NeverScrollableScrollPhysics(),
                       slivers: <Widget>[
                         SliverToBoxAdapter(
@@ -3781,7 +3781,7 @@ class _AtendimentosTecnicosWebSkeletonState
                           ),
                         ),
                       ],
-                    );
+                    ));
                   },
                 ),
               );

@@ -94,7 +94,7 @@ class _EstoqueDashboardWebPageState extends State<EstoqueDashboardWebPage> {
   @override
   Widget build(BuildContext context) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return SixWebPageShell(
+    return SixWebPageShell.scrollable(
       child: Material(
         color: tokens.workspaceBackground,
         child: FutureBuilder<EstoqueDashboardModel>(
@@ -109,15 +109,15 @@ class _EstoqueDashboardWebPageState extends State<EstoqueDashboardWebPage> {
             if (snapshot.connectionState == ConnectionState.waiting) {
               child = _loading();
             } else if (snapshot.hasError) {
-              child = _error(snapshot.error);
+              child = SixWebPageInset(child: _error(snapshot.error));
             } else {
               final EstoqueDashboardModel data = snapshot.data ?? _empty();
-              child = data.isEmpty ? _emptyState() : _dashboard(data);
+              child = data.isEmpty ? SixWebPageInset(child: _emptyState()) : _dashboard(data);
             }
 
             return Column(
               children: <Widget>[
-                SixManagedWebHero(
+                SixWebPageInset(child: SixManagedWebHero(
                   page: WebHeaderAssetPage.estoque,
                   icon: Icons.warehouse_outlined,
                   title: SixWebOperationalTexts.title(
@@ -158,7 +158,7 @@ class _EstoqueDashboardWebPageState extends State<EstoqueDashboardWebPage> {
                       style: _headerOutlinedButtonStyle(tokens),
                     ),
                   ],
-                ),
+                )),
                 Expanded(
                   child: SixWebPageBody(
                     child: AnimatedSwitcher(
@@ -197,8 +197,8 @@ class _EstoqueDashboardWebPageState extends State<EstoqueDashboardWebPage> {
 
   Widget _loading() => LayoutBuilder(
     builder: (BuildContext context, BoxConstraints constraints) {
-      final bool compact = constraints.maxWidth < 1180;
-      return SingleChildScrollView(
+      final bool compact = SixWebPageInsets.contentWidth(context, constraints) < 1180;
+      return SixWebPageScrollArea(child: SingleChildScrollView(
         padding: SixWebPageShell.scrollPadding,
         child: Column(
           children: <Widget>[
@@ -225,7 +225,7 @@ class _EstoqueDashboardWebPageState extends State<EstoqueDashboardWebPage> {
             const SixWebLoadingBlock(height: 240),
           ],
         ),
-      );
+      ));
     },
   );
 
@@ -248,8 +248,8 @@ class _EstoqueDashboardWebPageState extends State<EstoqueDashboardWebPage> {
 
   Widget _dashboard(EstoqueDashboardModel data) => LayoutBuilder(
     builder: (BuildContext context, BoxConstraints constraints) {
-      final bool compact = constraints.maxWidth < 1180;
-      return SingleChildScrollView(
+      final bool compact = SixWebPageInsets.contentWidth(context, constraints) < 1180;
+      return SixWebPageScrollArea(child: SingleChildScrollView(
         padding: SixWebPageShell.scrollPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,7 +314,7 @@ class _EstoqueDashboardWebPageState extends State<EstoqueDashboardWebPage> {
             ),
           ],
         ),
-      );
+      ));
     },
   );
 
