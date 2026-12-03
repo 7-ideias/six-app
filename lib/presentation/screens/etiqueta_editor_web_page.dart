@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/etiqueta_models.dart';
 import 'package:sixpos/presentation/components/web_dashboard_widgets.dart';
@@ -152,7 +153,7 @@ class _EtiquetaEditorWebPageState extends State<EtiquetaEditorWebPage> {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final String? geometryError = _geometryError();
 
-    return Material(
+    final editor = Material(
       color: tokens.workspaceBackground,
       child: Column(
         children: <Widget>[
@@ -248,6 +249,15 @@ class _EtiquetaEditorWebPageState extends State<EtiquetaEditorWebPage> {
           ),
         ],
       ),
+    );
+
+    final close = widget.onClose;
+    if (close == null) return editor;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): close,
+      },
+      child: Focus(autofocus: true, child: editor),
     );
   }
 
