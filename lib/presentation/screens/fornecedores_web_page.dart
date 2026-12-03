@@ -220,7 +220,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
                 title: _t('title'),
                 subtitle: _t('subtitle'),
                 onBack: widget.onBack,
-                actions: [
+                actions: _carregando && _fornecedores.isEmpty ? const <Widget>[] : [
                   OutlinedButton.icon(
                     onPressed: _carregando ? null : _recarregar,
                     icon: const Icon(Icons.refresh_rounded),
@@ -262,6 +262,8 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
                       )
                     : _erro != null
                     ? _errorState()
+                    : _fornecedores.isEmpty
+                    ? _emptyState()
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [

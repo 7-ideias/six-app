@@ -743,25 +743,31 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                   children: <Widget>[
                     _buildCabecalho(context, tokens),
                     SixWebPageShell.sectionGap,
-                    _buildResumo(context, tokens, regionalizacao),
-                    for (final entry in (_resultado?.totalLicencasPorMoeda ?? const <String, double>{}).entries)
-                      Text('${_t(context, 'Assinaturas após reembolsos', 'Subscriptions after refunds', 'Suscripciones tras reembolsos')} · ${entry.key} ${regionalizacao.formatDecimal(entry.value)}'),
-                    SixWebPageShell.sectionGap,
-                    _buildFiltros(context, tokens, regionalizacao),
-                    if (_resultado?.consultaLicencasDisponivel == true)
-                      SixWebSelectField(
-                        label: _t(context, 'Origem da venda', 'Sale source', 'Origen de la venta'),
-                        value: _origens[_origem]!,
-                        items: _origens.values.toList(),
-                        enabled: !_carregando,
-                        icon: Icons.filter_list,
-                        onSelected: (label) {
-                          setState(() => _origem = _origens.entries.firstWhere((entry) => entry.value == label).key);
-                          _carregar(pagina: 0);
-                        },
-                      ),
-                    SixWebPageShell.sectionGap,
-                    _buildResultados(context, tokens, regionalizacao, compacto),
+                    if (_resultado == null && _erro == null)
+                      _carregamentoInicial(context, tokens)
+                    else if (_resultado == null)
+                      _ErroConsulta(tokens: tokens, mensagem: _erro!, onRetry: _carregar)
+                    else ...<Widget>[
+                      _buildResumo(context, tokens, regionalizacao),
+                      for (final entry in (_resultado?.totalLicencasPorMoeda ?? const <String, double>{}).entries)
+                        Text('${_t(context, 'Assinaturas após reembolsos', 'Subscriptions after refunds', 'Suscripciones tras reembolsos')} · ${entry.key} ${regionalizacao.formatDecimal(entry.value)}'),
+                      SixWebPageShell.sectionGap,
+                      _buildFiltros(context, tokens, regionalizacao),
+                      if (_resultado?.consultaLicencasDisponivel == true)
+                        SixWebSelectField(
+                          label: _t(context, 'Origem da venda', 'Sale source', 'Origen de la venta'),
+                          value: _origens[_origem]!,
+                          items: _origens.values.toList(),
+                          enabled: !_carregando,
+                          icon: Icons.filter_list,
+                          onSelected: (label) {
+                            setState(() => _origem = _origens.entries.firstWhere((entry) => entry.value == label).key);
+                            _carregar(pagina: 0);
+                          },
+                        ),
+                      SixWebPageShell.sectionGap,
+                      _buildResultados(context, tokens, regionalizacao, compacto),
+                    ],
                   ],
                 ),
               ));
@@ -827,7 +833,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
         es:
             'Consulte, filtre y acompañe todo el ciclo de ventas de este comercio.',
       ),
-      actions: <Widget>[acoes],
+      actions: _resultado == null && _erro == null ? const <Widget>[] : <Widget>[acoes],
     );
   }
 
@@ -1397,6 +1403,28 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
     );
   }
 
+  Widget _carregamentoInicial(BuildContext context, WebThemeTokens tokens) =>
+      SixBackendLoading(
+        title: _text(
+          context,
+          'sales.query.loadingTitle',
+          pt: 'Carregando vendas',
+          en: 'Loading sales',
+          es: 'Cargando ventas',
+        ),
+        subtitle: _text(
+          context,
+          'sales.query.loadingSubtitle',
+          pt: 'Buscando os dados operacionais desta empresa.',
+          en: 'Fetching operational data for this business.',
+          es: 'Buscando los datos operativos de este comercio.',
+        ),
+        leadingIcon: Icons.receipt_long_outlined,
+        animation: SixBackendLoadingAnimation.skeletonPulse,
+        backgroundColor: tokens.cardBackground,
+        borderColor: tokens.cardBorder,
+      );
+
   Widget _buildResultados(
     BuildContext context,
     WebThemeTokens tokens,
@@ -1482,33 +1510,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
               color: tokens.info,
               backgroundColor: tokens.surfaceMuted,
             ),
-          if (_carregando && resultado == null)
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: SixBackendLoading(
-                title: _text(
-                  context,
-                  'sales.query.loadingTitle',
-                  pt: 'Carregando vendas',
-                  en: 'Loading sales',
-                  es: 'Cargando ventas',
-                ),
-                subtitle: _text(
-                  context,
-                  'sales.query.loadingSubtitle',
-                  pt: 'Buscando os dados operacionais desta empresa.',
-                  en: 'Fetching operational data for this business.',
-                  es: 'Buscando los datos operativos de este comercio.',
-                ),
-                leadingIcon: Icons.receipt_long_outlined,
-                animation: SixBackendLoadingAnimation.skeletonPulse,
-                backgroundColor: tokens.cardBackground,
-                borderColor: tokens.cardBorder,
-              ),
-            )
-          else if (_erro != null && resultado == null)
-            _ErroConsulta(tokens: tokens, mensagem: _erro!, onRetry: _carregar)
-          else if (resultado == null || resultado.vendas.isEmpty)
+          if (resultado == null || resultado.vendas.isEmpty)
             _EstadoVazioVendas(tokens: tokens)
           else if (compacto)
             _VendasCompactList(

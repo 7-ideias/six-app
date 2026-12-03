@@ -91,6 +91,13 @@ Use motion funcional e curto: entrada progressiva com `fade + leve deslocamento`
 
 Em KPIs, cards de resumo, totalizadores e dashboards Web, valores numéricos importantes devem animar na entrada e quando o valor mudar, especialmente valores monetários, saldos, totais, quantidades e percentuais. Para valores monetários, mantenha o valor bruto como `num`/`double` durante a animação e aplique `LocaleSettingsProvider.formatCurrency` ou helper regionalizado equivalente apenas no render do `TweenAnimationBuilder<double>`, usando chave estável baseada no identificador do indicador e no valor final. Não passe moeda já formatada como string para componentes que precisam animar, recalcular ou reagir a filtros.
 
+### Primeiro quadro de telas com consulta assíncrona
+
+- Enquanto a primeira consulta estiver pendente, mostre o cabeçalho estável (incluindo fechar ou voltar) e um skeleton neutro. Aplique a condição também às ações do cabeçalho. Aguarde inclusive a restauração assíncrona de preferências que precede a consulta.
+- Exiba o convite ao primeiro cadastro somente após uma consulta bem-sucedida à coleção completa. Use a ação permitida ao perfil. Uma falha deve mostrar o erro e oferecer nova tentativa.
+- Exiba filtros, contadores, exportação e paginação quando houver dados para operá-los. Se uma busca, um período ou uma página vier sem resultados, mantenha os controles para alterar a consulta. Preserve ações independentes da listagem e os dados já confirmados durante a atualização.
+- Valide o primeiro quadro com uma resposta controlada por `Completer` em teste de widget ou com rede lenta no navegador. Antes de concluir a resposta, confira que nenhum controle de lista, contador zero ou convite ao cadastro aparece por um instante. Confira sucesso vazio, sucesso com itens, filtro sem resultados e erro com nova tentativa. Em formulários que começam com um modelo local pronto, apresente o formulário imediatamente.
+
 ## Formulários, Tabelas E Filtros
 
 Formulários Web devem preservar leitura, validação clara, labels/placeholder via i18n quando forem texto do app, botões proporcionais e layout que degrade bem em largura compacta.

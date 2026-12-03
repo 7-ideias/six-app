@@ -191,7 +191,7 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
         WebHeaderAssetPage.clientes,
       ),
       onBack: widget.onBack,
-      actions: <Widget>[
+      actions: _response == null ? const <Widget>[] : <Widget>[
         OutlinedButton.icon(
           onPressed: _loading ? null : _reload,
           icon: const Icon(Icons.refresh_rounded),
@@ -206,7 +206,7 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
           ),
           style: _outlinedCtaStyle(),
         ),
-        FilledButton.icon(
+        if (_clientes.isNotEmpty) FilledButton.icon(
           onPressed: _loading ? null : () => _openForm(),
           icon: const Icon(Icons.person_add_alt_1_rounded),
           label: Text(
@@ -222,6 +222,9 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     if (_loading && _response == null) return const _LoadingClientes();
     if (_erro != null && _response == null) return SixWebPageInset(child: _errorState());
+    if (_clientes.isEmpty && _erro == null) {
+      return SixWebPageInset(child: Center(child: SingleChildScrollView(child: _empty())));
+    }
     return RefreshIndicator(
       onRefresh: _reload,
       child: LayoutBuilder(

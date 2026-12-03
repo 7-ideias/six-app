@@ -347,21 +347,12 @@ class _CategoriasProdutosServicosWebPageState
   Widget _body() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     if (_loading && _categorias.isEmpty) {
-      return SixWebPageScrollArea(child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          widget.embedded ? 24 : 16,
-          widget.embedded ? 24 : 16,
-          widget.embedded ? 24 : 16,
-          28,
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: SizedBox(width: 360, child: SixWebLoadingBlock(height: 150)),
         ),
-        children: const <Widget>[
-          SixWebLoadingBlock(height: 118),
-          SizedBox(height: 18),
-          SixWebLoadingBlock(height: 118),
-          SizedBox(height: 18),
-          SixWebLoadingBlock(height: 220),
-        ],
-      ));
+      );
     }
 
     if (_categorias.isEmpty) {

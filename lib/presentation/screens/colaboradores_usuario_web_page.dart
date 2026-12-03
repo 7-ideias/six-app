@@ -384,7 +384,8 @@ class _ColaboradoresUsuarioListPageState
         'Gestão de colaboradores, convites, contatos e permissões de acesso por comércio.',
       ),
       onBack: widget.onBack,
-      actions: _semColaboradoresOuConvites ? const <Widget>[] : <Widget>[
+      actions: (_semColaboradoresOuConvites ||
+          (_loading && _colaboradores.isEmpty && _pendentes.isEmpty)) ? const <Widget>[] : <Widget>[
         OutlinedButton.icon(
           onPressed: _loading ? null : _reload,
           icon: const Icon(Icons.refresh_rounded),

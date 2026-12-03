@@ -75,7 +75,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
                 subtitle:
                     'Resumo executivo do catálogo técnico, preços, garantias e pontos de atenção operacional.',
                 onBack: widget.onBack,
-                actions: <Widget>[
+                actions: snapshot.data?.isEmpty != false ? const <Widget>[] : <Widget>[
                   OutlinedButton.icon(
                     onPressed: _reload,
                     icon: const Icon(Icons.refresh_rounded),
