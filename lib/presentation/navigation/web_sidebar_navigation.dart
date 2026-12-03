@@ -1,4 +1,5 @@
 import 'package:sixpos/presentation/components/novo_acesso.dart';
+import '../../data/models/permissao_colaborador.dart' show GrupoPermissao;
 import '../../l10n/super_panel_texts.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -268,7 +269,10 @@ class _SidebarItem extends StatelessWidget {
       children: <Widget>[
         _SidebarTile(
           icon: item.icon,
-          permissao: _permissaoDestino(item),
+          permissoes:
+              item.hasChildren && groupExpanded
+                  ? const []
+                  : _permissoesDoItem(item),
           label: label,
           active: active && !item.hasChildren,
           groupActive: active && item.hasChildren,
@@ -334,19 +338,24 @@ class _SidebarItem extends StatelessWidget {
   void _revealExpandedGroup(BuildContext context) {
     final position = Scrollable.maybeOf(context)?.position;
     final group = context.findRenderObject();
-    if (position == null || !position.hasContentDimensions ||
-        group is! RenderBox || !group.hasSize) return;
+    if (position == null ||
+        !position.hasContentDimensions ||
+        group is! RenderBox ||
+        !group.hasSize)
+      return;
 
     // A tall group opens at its heading so the first options stay in view.
     final fits = group.size.height <= position.viewportDimension;
     position.ensureVisible(
       group,
-      alignmentPolicy: fits
-          ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
-          : ScrollPositionAlignmentPolicy.explicit,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 200),
+      alignmentPolicy:
+          fits
+              ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+              : ScrollPositionAlignmentPolicy.explicit,
+      duration:
+          MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
     );
   }
@@ -374,6 +383,7 @@ class _CollapsedSidebarItem extends StatelessWidget {
             message: label,
             waitDuration: const Duration(milliseconds: 350),
             child: _SidebarIconButton(
+              permissoes: _permissoesDoItem(item),
               icon: item.icon,
               active: active,
               onTap: () {
@@ -435,7 +445,7 @@ class _SidebarTile extends StatelessWidget {
     required this.active,
     required this.groupActive,
     required this.onTap,
-    this.permissao,
+    required this.permissoes,
     this.trailing,
   });
 
@@ -444,7 +454,7 @@ class _SidebarTile extends StatelessWidget {
   final bool active;
   final bool groupActive;
   final VoidCallback onTap;
-  final PermissaoColaborador? permissao;
+  final List<PermissaoColaborador> permissoes;
   final Widget? trailing;
 
   @override
@@ -550,16 +560,19 @@ class _SidebarTile extends StatelessWidget {
                   Icon(icon, size: 19, color: foreground),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: NovoAcesso(permissao, child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: textColor,
-                        fontWeight:
-                            highlighted ? FontWeight.w800 : FontWeight.w700,
+                    child: NovoAcesso.grupo(
+                      permissoes,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: textColor,
+                          fontWeight:
+                              highlighted ? FontWeight.w800 : FontWeight.w700,
+                        ),
                       ),
-                    )),
+                    ),
                   ),
                   if (trailing != null) ...<Widget>[
                     const SizedBox(width: 6),
@@ -593,7 +606,7 @@ class _SidebarChildTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return _SidebarTile(
       icon: item.icon,
-      permissao: _permissaoDestino(item),
+      permissoes: _permissoesDoItem(item),
       label: _navigationLabel(context, item),
       active: active,
       groupActive: false,
@@ -610,11 +623,13 @@ class _SidebarChildTile extends StatelessWidget {
 class _SidebarIconButton extends StatelessWidget {
   const _SidebarIconButton({
     required this.icon,
+    required this.permissoes,
     required this.active,
     required this.onTap,
   });
 
   final IconData icon;
+  final List<PermissaoColaborador> permissoes;
   final bool active;
   final VoidCallback onTap;
 
@@ -666,7 +681,11 @@ class _SidebarIconButton extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: <Widget>[
-              Icon(icon, size: 21, color: active ? accent : iconColor),
+              NovoAcesso.grupo(
+                permissoes,
+                compacto: true,
+                child: Icon(icon, size: 21, color: active ? accent : iconColor),
+              ),
               Positioned(
                 left: 4,
                 child: AnimatedContainer(
@@ -719,15 +738,18 @@ class _CollapsedChildMenuEntry extends StatelessWidget {
           Icon(item.icon, size: 18, color: active ? accent : foreground),
           const SizedBox(width: 10),
           Expanded(
-            child: NovoAcesso(_permissaoDestino(item), child: Text(
-              _navigationLabel(context, item),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: active ? tokens.primaryText : textColor,
-                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+            child: NovoAcesso.grupo(
+              _permissoesDoItem(item),
+              child: Text(
+                _navigationLabel(context, item),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: active ? tokens.primaryText : textColor,
+                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                ),
               ),
-            )),
+            ),
           ),
         ],
       ),
@@ -876,16 +898,45 @@ class _SidebarVersionPill extends StatelessWidget {
   }
 }
 
-PermissaoColaborador? _permissaoDestino(WebNavigationItem item) => switch (item.destination) {
-  WebNavigationDestination.catalogLabels => PermissaoColaborador.etiquetas,
-  WebNavigationDestination.operationsSales => PermissaoColaborador.resumo,
-  WebNavigationDestination.operationsPurchases => PermissaoColaborador.comprasRead,
-  WebNavigationDestination.peopleSuppliers => PermissaoColaborador.fornecedoresRead,
-  WebNavigationDestination.cash => PermissaoColaborador.receber,
-  WebNavigationDestination.reports => PermissaoColaborador.relatorios,
-  WebNavigationDestination.operationsPointOfSale => PermissaoColaborador.vendas,
-  _ => null,
-};
+List<PermissaoColaborador> _permissoesDoItem(WebNavigationItem item) {
+  if (item.hasChildren) {
+    return [for (final filho in item.children) ..._permissoesDoItem(filho)];
+  }
+  return switch (item.destination) {
+    WebNavigationDestination.peopleSuppliers =>
+      PermissaoColaborador.values
+          .where((p) => p.grupo == GrupoPermissao.fornecedores)
+          .toList(),
+    WebNavigationDestination.operationsPurchases =>
+      PermissaoColaborador.values
+          .where((p) => p.grupo == GrupoPermissao.compras)
+          .toList(),
+    WebNavigationDestination.peopleCustomers => const [
+      PermissaoColaborador.clientes,
+    ],
+    WebNavigationDestination.catalogProducts => const [
+      PermissaoColaborador.produtos,
+    ],
+    WebNavigationDestination.catalogServices => const [
+      PermissaoColaborador.servicos,
+    ],
+    WebNavigationDestination.catalogLabels => const [
+      PermissaoColaborador.etiquetas,
+    ],
+    WebNavigationDestination.operationsSales => const [
+      PermissaoColaborador.resumo,
+    ],
+    WebNavigationDestination.cash => const [PermissaoColaborador.receber],
+    WebNavigationDestination.reports => const [PermissaoColaborador.relatorios],
+    WebNavigationDestination.operationsPointOfSale => const [
+      PermissaoColaborador.vendas,
+    ],
+    WebNavigationDestination.operationsTechnicalServices => const [
+      PermissaoColaborador.assistencia,
+    ],
+    _ => const [],
+  };
+}
 
 String _navigationLabel(BuildContext context, WebNavigationItem item) {
   if (item.destination == WebNavigationDestination.productIdeas) {

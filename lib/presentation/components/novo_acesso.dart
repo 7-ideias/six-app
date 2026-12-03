@@ -9,21 +9,44 @@ import '../../l10n/six_i18n.dart';
 export '../../data/models/permissao_colaborador.dart' show PermissaoColaborador;
 
 class NovoAcesso extends StatelessWidget {
-  const NovoAcesso(this.permissao, {super.key, required this.child});
+  const NovoAcesso(this.permissao, {super.key, required this.child})
+    : permissoes = const [],
+      compacto = false;
+  const NovoAcesso.grupo(
+    this.permissoes, {
+    super.key,
+    required this.child,
+    this.compacto = false,
+  }) : permissao = null;
+  final List<PermissaoColaborador> permissoes;
+  final bool compacto;
   final PermissaoColaborador? permissao;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final codigo = permissao?.codigo;
-    if (codigo == null) return child;
+    if (codigo == null && permissoes.isEmpty) return child;
     final service =
         context.read<NovosAcessosService?>() ?? NovosAcessosService.instance;
     return ListenableBuilder(
       listenable: service,
       builder: (context, _) {
-        if (service.evento(codigo) == null) return child;
+        final pendente =
+            codigo != null
+                ? service.evento(codigo) != null
+                : permissoes.any((p) => service.evento(p.codigo) != null);
+        if (!pendente) return child;
         final cores = Theme.of(context).colorScheme;
+        if (compacto) {
+          return Badge(
+            backgroundColor: cores.error,
+            child: Semantics(
+              label: context.t('staff.newAccessBadge'),
+              child: child,
+            ),
+          );
+        }
         return Wrap(
           spacing: 5,
           runSpacing: 2,

@@ -11,6 +11,9 @@ import 'package:sixpos/core/services/notificacao_service.dart';
 import 'package:sixpos/core/services/novos_acessos_service.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 
+import 'package:sixpos/presentation/navigation/web_sidebar_navigation.dart';
+import 'package:sixpos/presentation/navigation/web_navigation_registry.dart';
+
 class _Auth extends Fake implements AuthService {
   @override
   Future<String?> getAccessToken() async => 'token-de-teste';
@@ -23,6 +26,68 @@ void main() {
     await NotificacaoService().selectInbox('pessoa', 'loja');
   });
   for (final brightness in Brightness.values) {
+    testWidgets('menu sinaliza edição de fornecedor em ${brightness.name}', (
+      tester,
+    ) async {
+      final service = NovosAcessosService(
+        auth: _Auth(),
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({PermissaoColaborador.fornecedoresEdit.codigo: 'nova'}),
+            200,
+          ),
+        ),
+      );
+      await service.atualizar();
+      final people =
+          WebNavigationRegistry.findActiveById(WebNavigationIds.people)!;
+      Future<void> render({required bool open, bool wide = true}) async {
+        await tester.pumpWidget(
+          ChangeNotifierProvider.value(
+            value: service,
+            child: MaterialApp(
+              theme: ThemeData(brightness: brightness),
+              home: Scaffold(
+                body: SizedBox(
+                  width: wide ? 248 : 72,
+                  child: WebSidebarNavigation(
+                    items: [people],
+                    activeDestination: null,
+                    expanded: wide,
+                    expandedGroupIds: {if (open) people.id},
+                    appVersion: '1',
+                    onToggleGroup: (_) {},
+                    onDestinationSelected: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await render(open: false);
+      expect(find.widgetWithText(Wrap, 'New'), findsOneWidget);
+      await render(open: true);
+      final selo = find.widgetWithText(Wrap, 'New');
+      expect(selo, findsOneWidget);
+      expect(
+        find.descendant(
+          of: selo,
+          matching: find.textContaining(
+            RegExp('Suppliers|Fornecedores', caseSensitive: false),
+          ),
+        ),
+        findsOneWidget,
+      );
+      await render(open: false, wide: false);
+      expect(find.byType(Badge), findsOneWidget);
+      expect(
+        service.evento(PermissaoColaborador.fornecedoresEdit.codigo),
+        'nova',
+      );
+    });
     testWidgets('selo no CTA correto e descoberta em tema ${brightness.name}', (
       tester,
     ) async {
