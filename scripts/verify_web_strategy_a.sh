@@ -45,6 +45,13 @@ require_not_contains() {
   fi
 }
 
+require_no_legacy_google_signin() {
+  # Match legacy google-signin metadata, without rejecting google-signing-in.
+  if grep -Eq 'google-signin([^[:alnum:]_]|$)' "$1"; then
+    fail "$1 contem integracao legada google-signin"
+  fi
+}
+
 require_no_public_forbidden_terms() {
   local path="$1"
   for pattern in 'Six POS' 'Six ERP' 'Seven'; do
@@ -200,7 +207,7 @@ require_not_contains build/web/login.html 'flutter.js'
 require_not_contains build/web/login.html 'canvaskit'
 require_not_contains build/web/login.html 'CanvasKit'
 require_not_contains build/web/login.html 'accounts.google.com'
-require_not_contains build/web/login.html 'google-signin'
+require_no_legacy_google_signin build/web/login.html
 require_not_contains build/web/login.html 'fonts.googleapis'
 require_not_contains build/web/login.html '<link rel="manifest"'
 require_not_contains build/web/login.html 'manifest.json'
@@ -230,7 +237,7 @@ require_not_contains build/web/register.html 'flutter.js'
 require_not_contains build/web/register.html 'canvaskit'
 require_not_contains build/web/register.html 'CanvasKit'
 require_not_contains build/web/register.html 'accounts.google.com'
-require_not_contains build/web/register.html 'google-signin'
+require_no_legacy_google_signin build/web/register.html
 require_not_contains build/web/register.html 'fonts.googleapis'
 require_not_contains build/web/register.html '<link rel="manifest"'
 require_not_contains build/web/register.html 'manifest.json'
@@ -262,7 +269,7 @@ require_not_contains build/web/collaborator-invite.html 'flutter.js'
 require_not_contains build/web/collaborator-invite.html 'canvaskit'
 require_not_contains build/web/collaborator-invite.html 'CanvasKit'
 require_not_contains build/web/collaborator-invite.html 'accounts.google.com'
-require_not_contains build/web/collaborator-invite.html 'google-signin'
+require_no_legacy_google_signin build/web/collaborator-invite.html
 require_not_contains build/web/collaborator-invite.html 'fonts.googleapis'
 require_not_contains build/web/collaborator-invite.html '<link rel="manifest"'
 require_not_contains build/web/collaborator-invite.html 'manifest.json'
@@ -293,7 +300,7 @@ require_not_contains build/web/customer-signup.html 'flutter.js'
 require_not_contains build/web/customer-signup.html 'canvaskit'
 require_not_contains build/web/customer-signup.html 'CanvasKit'
 require_not_contains build/web/customer-signup.html 'accounts.google.com'
-require_not_contains build/web/customer-signup.html 'google-signin'
+require_no_legacy_google_signin build/web/customer-signup.html
 require_not_contains build/web/customer-signup.html 'fonts.googleapis'
 require_not_contains build/web/customer-signup.html '<link rel="manifest"'
 require_not_contains build/web/customer-signup.html 'manifest.json'
@@ -323,7 +330,7 @@ require_not_contains build/web/forgot-password.html 'flutter.js'
 require_not_contains build/web/forgot-password.html 'canvaskit'
 require_not_contains build/web/forgot-password.html 'CanvasKit'
 require_not_contains build/web/forgot-password.html 'accounts.google.com'
-require_not_contains build/web/forgot-password.html 'google-signin'
+require_no_legacy_google_signin build/web/forgot-password.html
 require_not_contains build/web/forgot-password.html 'fonts.googleapis'
 require_not_contains build/web/forgot-password.html '<link rel="manifest"'
 require_not_contains build/web/forgot-password.html 'manifest.json'
@@ -354,7 +361,7 @@ require_not_contains build/web/onboarding.html 'flutter.js'
 require_not_contains build/web/onboarding.html 'canvaskit'
 require_not_contains build/web/onboarding.html 'CanvasKit'
 require_not_contains build/web/onboarding.html 'accounts.google.com'
-require_not_contains build/web/onboarding.html 'google-signin'
+require_no_legacy_google_signin build/web/onboarding.html
 require_not_contains build/web/onboarding.html 'fonts.googleapis'
 require_not_contains build/web/onboarding.html '<link rel="manifest"'
 require_not_contains build/web/onboarding.html 'manifest.json'
@@ -383,7 +390,7 @@ require_not_contains build/web/checkout.html 'flutter.js'
 require_not_contains build/web/checkout.html 'canvaskit'
 require_not_contains build/web/checkout.html 'CanvasKit'
 require_not_contains build/web/checkout.html 'accounts.google.com'
-require_not_contains build/web/checkout.html 'google-signin'
+require_no_legacy_google_signin build/web/checkout.html
 require_not_contains build/web/checkout.html 'fonts.googleapis'
 require_not_contains build/web/checkout.html '<link rel="manifest"'
 require_not_contains build/web/checkout.html 'manifest.json'
