@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -3510,11 +3511,14 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
           );
 
           return Padding(
-            padding: padding,
-            child: WorkspaceHomeWeb(
-              compact: compact,
-              resolver: _webNavigationResolver,
-              onNovoAtendimentoTecnico: _abrirNovoAtendimentoTecnico,
+            padding: EdgeInsets.only(top: padding.top, bottom: padding.bottom),
+            child: SixWebPageInsets(
+              horizontal: padding.left,
+              child: WorkspaceHomeWeb(
+                compact: compact,
+                resolver: _webNavigationResolver,
+                onNovoAtendimentoTecnico: _abrirNovoAtendimentoTecnico,
+              ),
             ),
           );
         },
@@ -3529,6 +3533,31 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         final bool compact = constraints.maxWidth < 760;
         final EdgeInsets padding =
             inicio ? EdgeInsets.zero : EdgeInsets.all(compact ? 12 : 16);
+
+        const pageScrollModules = {
+          ModuloCentralPDV.cockpit,
+          ModuloCentralPDV.fornecedoresList,
+          ModuloCentralPDV.clientesList,
+          ModuloCentralPDV.colaboradoresList,
+          ModuloCentralPDV.operacoesCaixa,
+          ModuloCentralPDV.atendimentoTecnico,
+          ModuloCentralPDV.compras,
+          ModuloCentralPDV.produtos,
+          ModuloCentralPDV.servicos,
+          ModuloCentralPDV.estoque,
+          ModuloCentralPDV.desempenho,
+          ModuloCentralPDV.configuracoes,
+          ModuloCentralPDV.categorias,
+        };
+        if (pageScrollModules.contains(_moduloAtual)) {
+          return Padding(
+            padding: EdgeInsets.only(top: padding.top, bottom: padding.bottom),
+            child: SixWebPageInsets(
+              horizontal: padding.left,
+              child: Column(children: [_buildConteudoCentral(total)]),
+            ),
+          );
+        }
 
         return Padding(
           padding: padding,

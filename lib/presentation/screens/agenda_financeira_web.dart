@@ -1932,10 +1932,10 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
           final theme = Theme.of(context);
           final Widget content = Focus(
             autofocus: podeFecharTela,
-            child: SixWebPageShell(
+            child: SixWebPageShell.scrollable(
               child: RefreshIndicator(
                 onRefresh: () => _consultar(mostrarFeedback: true),
-                child: ListView(
+                child: SixWebPageScrollArea(child: ListView(
                   padding: SixWebPageShell.scrollPadding,
                   children: <Widget>[
                     _buildHeader(
@@ -1958,7 +1958,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
                     SixWebPageShell.sectionGap,
                     _buildConteudoAba(theme),
                   ],
-                ),
+                )),
               ),
             ),
           );

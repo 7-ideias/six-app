@@ -6,12 +6,12 @@ extension _PdvPageWebCockpitSection on _PaginaPrincipalWebState {
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final ColorScheme colors = Theme.of(context).colorScheme;
-          final bool compact = constraints.maxWidth < 900;
+          final bool compact = SixWebPageInsets.contentWidth(context, constraints) < 900;
           final double horizontalPadding = compact ? 16 : 24;
 
           return ColoredBox(
             color: colors.surfaceContainerLowest,
-            child: SingleChildScrollView(
+            child: SixWebPageScrollArea(child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 horizontalPadding,
                 18,
@@ -19,7 +19,7 @@ extension _PdvPageWebCockpitSection on _PaginaPrincipalWebState {
                 24,
               ),
               child: _buildSalesGaugeGrid(context),
-            ),
+            )),
           );
         },
       ),

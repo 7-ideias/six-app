@@ -732,11 +732,11 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
       child: Container(
         key: const Key('consulta-vendas-web-root'),
         color: tokens.workspaceBackground,
-        child: SixWebPageShell(
+        child: SixWebPageShell.scrollable(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final bool compacto = constraints.maxWidth < 980;
-              return SingleChildScrollView(
+              final bool compacto = SixWebPageInsets.contentWidth(context, constraints) < 980;
+              return SixWebPageScrollArea(child: SingleChildScrollView(
                 padding: SixWebPageShell.scrollPadding,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -764,7 +764,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                     _buildResultados(context, tokens, regionalizacao, compacto),
                   ],
                 ),
-              );
+              ));
             },
           ),
         ),

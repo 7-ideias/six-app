@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../components/web/catalogo_unidades_web.dart';
@@ -5370,8 +5371,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           absorbing: _salvandoConfiguracoes,
           child: Column(children: [
             Expanded(child: LayoutBuilder(builder: (context, constraints) {
-              final padding = constraints.maxWidth < 700 ? 16.0 : 32.0;
-              return SingleChildScrollView(
+              final padding = SixWebPageInsets.contentWidth(context, constraints) < 700 ? 16.0 : 32.0;
+              return SixWebPageScrollArea(child: SingleChildScrollView(
                 key: PageStorageKey(diretorio ? 'settings-directory' : 'settings-${_secaoAtual.name}'),
                 controller: _conteudoScrollController,
                 padding: EdgeInsets.all(padding),
@@ -5391,11 +5392,11 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                         _buildConteudoSecao(),
                       ]),
                 ),
-              );
+              ));
             })),
             if (!diretorio && _secaoAtual != SecaoConfiguracaoSix.formasRecebimento &&
                 _secoesEditadas.contains(_secaoAtual))
-              _buildAcoesEdicao(),
+              SixWebPageInset(child: _buildAcoesEdicao()),
           ]),
         ),
       ),

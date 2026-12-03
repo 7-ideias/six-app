@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../data/models/storage_plan.dart';
 import '../../providers/locale_settings_provider.dart';
@@ -240,10 +241,10 @@ class _StorageUsageWebPageState extends State<StorageUsageWebPage> {
                 Padding(padding: const EdgeInsets.all(20), child: details)
               else
                 Expanded(
-                  child: SingleChildScrollView(
+                  child: SixWebPageScrollArea(child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
                     child: details,
-                  ),
+                  )),
                 ),
             ],
           ),

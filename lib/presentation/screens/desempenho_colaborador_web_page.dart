@@ -142,12 +142,12 @@ class _DesempenhoColaboradorWebPageState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = WebThemeTokens.of(context);
-    return SixWebPageShell(
+    return SixWebPageShell.scrollable(
       child: Material(
         color: tokens.workspaceBackground,
         child: Column(
           children: <Widget>[
-            _buildHeader(),
+            SixWebPageInset(child: _buildHeader()),
             Expanded(
               child: SixWebPageBody(
                 child: AnimatedSwitcher(
@@ -199,7 +199,7 @@ class _DesempenhoColaboradorWebPageState
   Widget _buildBody(ThemeData theme) {
     if (_error != null) {
       final WebThemeTokens tokens = WebThemeTokens.of(context);
-      return Center(
+      return SixWebPageInset(child: Center(
         key: const ValueKey<String>('desempenho-error'),
         child: _InfoCard(
           maxWidth: 520,
@@ -235,7 +235,7 @@ class _DesempenhoColaboradorWebPageState
             ],
           ),
         ),
-      );
+      ));
     }
 
     if (_loading) {
@@ -253,14 +253,14 @@ class _DesempenhoColaboradorWebPageState
   Widget _buildDashboard(ThemeData theme, {required bool loading}) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool compact = constraints.maxWidth < 1180;
+        final bool compact = SixWebPageInsets.contentWidth(context, constraints) < 1180;
         final results = loading
             ? const SixWebLoadingBlock(height: 208)
             : _buildResultados(theme);
         final goals = loading
             ? const SixWebLoadingBlock(height: 208)
             : _buildMetas(theme);
-        return SingleChildScrollView(
+        return SixWebPageScrollArea(child: SingleChildScrollView(
           padding: SixWebPageShell.scrollPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,7 +289,7 @@ class _DesempenhoColaboradorWebPageState
                 ),
             ],
           ),
-        );
+        ));
       },
     );
   }

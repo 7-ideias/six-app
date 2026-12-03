@@ -208,9 +208,9 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
     context.watch<LocaleSettingsProvider?>();
     final tokens = WebThemeTokens.of(context);
     final filtrados = _filtrados;
-    final body = SixWebPageShell(
+    final body = SixWebPageShell.scrollable(
       child: LayoutBuilder(
-        builder: (context, constraints) => CustomScrollView(
+        builder: (context, constraints) => SixWebPageScrollArea(child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
               child: SixManagedWebHero(
@@ -267,7 +267,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
                         children: [
                           SixWebEntry(
                             order: 0,
-                            child: _metrics(constraints.maxWidth),
+                            child: _metrics(SixWebPageInsets.contentWidth(context, constraints)),
                           ),
                           SixWebPageShell.sectionGap,
                           SixWebEntry(order: 1, child: _searchSection()),
@@ -302,7 +302,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
               ),
             const SliverToBoxAdapter(child: SizedBox(height: 12)),
           ],
-        ),
+        )),
       ),
     );
     if (widget.embedded) {

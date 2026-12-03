@@ -492,7 +492,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             )
             : SizedBox.expand(
               key: const ValueKey<String>('operacoes-caixa-content'),
-              child: SingleChildScrollView(
+              child: SixWebPageScrollArea(child: SingleChildScrollView(
                 controller: _scrollController,
                 padding: SixWebPageShell.scrollPadding,
                 child: LayoutBuilder(
@@ -581,10 +581,10 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     );
                   },
                 ),
-              ),
+              )),
             );
 
-    return SixWebPageShell(
+    return SixWebPageShell.scrollable(
       child: Material(
         color: tokens.workspaceBackground,
         child: Theme(
@@ -599,7 +599,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
           ),
           child: Column(
             children: <Widget>[
-              _buildHeader(),
+              SixWebPageInset(child: _buildHeader()),
               Expanded(
                 child: SixWebPageBody(
                   child: AnimatedContainer(
@@ -626,7 +626,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     return Semantics(
       label: context.t('common.loading'),
       liveRegion: true,
-      child: SingleChildScrollView(
+      child: SixWebPageScrollArea(child: SingleChildScrollView(
         primary: false,
         padding: SixWebPageShell.scrollPadding,
         child: LayoutBuilder(
@@ -647,7 +647,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 

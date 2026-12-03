@@ -231,13 +231,13 @@ class _AdminNavigationMainArea extends StatelessWidget {
             child: childHandlesScrolling
                 ? child
                 : standardPageSpacing
-                ? SixWebPageShell(
-                    child: SingleChildScrollView(
+                ? SixWebPageShell.scrollable(
+                    child: SixWebPageScrollArea(child: SingleChildScrollView(
                       padding: SixWebPageShell.scrollPadding,
                       child: child,
-                    ),
+                    )),
                   )
-                : SingleChildScrollView(
+                : SixWebPageScrollArea(child: SingleChildScrollView(
                     padding: EdgeInsets.fromLTRB(
                       compact ? AdminSpacing.lg : AdminSpacing.xl,
                       AdminSpacing.lg,
@@ -252,7 +252,7 @@ class _AdminNavigationMainArea extends StatelessWidget {
                         child: child,
                       ),
                     ),
-                  ),
+                  )),
           ),
         ],
       ),

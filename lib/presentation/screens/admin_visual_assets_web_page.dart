@@ -275,17 +275,17 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
         context.watch<ColaboradorAutorizacoesProvider>();
     if (!auth.ehSuperUsuario) return const SizedBox.shrink();
 
-    final Widget content = SixWebPageShell(
+    final Widget content = SixWebPageShell.scrollable(
       child: Stack(
         fit: StackFit.expand,
         children: [
-          SingleChildScrollView(
+          SixWebPageScrollArea(child: SingleChildScrollView(
             controller: _scrollController,
             padding: const EdgeInsets.only(bottom: 72),
             child: _buildContent(texts),
-          ),
-          PositionedDirectional(
-            end: 8,
+          )),
+          Builder(builder: (context) => PositionedDirectional(
+            end: SixWebPageInsets.of(context) + 8,
             bottom: 8,
             child: ListenableBuilder(
               listenable: _scrollController,
@@ -311,7 +311,7 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
                 );
               },
             ),
-          ),
+          )),
         ],
       ),
     );

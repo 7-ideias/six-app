@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/components/web/financeiro_configuracao_web_dialog.dart';
 import 'package:sixpos/presentation/components/web_dashboard_widgets.dart';
@@ -282,10 +283,10 @@ class _ConfiguracoesEspacoWebState extends State<ConfiguracoesEspacoWeb> {
             ],
           ),
           Expanded(
-            child: ListView(
+            child: SixWebPageScrollArea(child: ListView(
               padding: const EdgeInsets.all(24),
               children: content,
-            ),
+            )),
           ),
         ],
       ),

@@ -341,10 +341,10 @@ class _ColaboradoresUsuarioListPageState
     context.watch<LocaleSettingsProvider>();
     final WebThemeTokens tokens = WebThemeTokens.of(context);
 
-    final Widget content = SixWebPageShell(
+    final Widget content = SixWebPageShell.scrollable(
       child: Column(
         children: <Widget>[
-          _header(),
+          SixWebPageInset(child: _header()),
           Expanded(child: SixWebPageBody(child: _body())),
         ],
       ),
@@ -455,11 +455,11 @@ class _ColaboradoresUsuarioListPageState
     }
 
     if (_erro != null && _colaboradores.isEmpty) {
-      return _errorState();
+      return SixWebPageInset(child: _errorState());
     }
 
     if (_semColaboradoresOuConvites) {
-      return SixWebEmptyStateCard(
+      return SixWebPageInset(child: SixWebEmptyStateCard(
         icon: Icons.group_add_outlined,
         title: context.t('colaboradores.firstCollaboratorTitle'),
         description: context.t('colaboradores.firstCollaboratorSubtitle'),
@@ -468,15 +468,15 @@ class _ColaboradoresUsuarioListPageState
           icon: const Icon(Icons.add_rounded),
           label: Text(context.t('colaboradores.newCollaborator')),
         ),
-      );
+      ));
     }
 
     return RefreshIndicator(
       onRefresh: _reload,
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
-          final columns = (constraints.maxWidth / 220).floor().clamp(1, 5);
-          return ListView(
+          final columns = (SixWebPageInsets.contentWidth(context, constraints) / 220).floor().clamp(1, 5);
+          return SixWebPageScrollArea(child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: SixWebPageShell.scrollPadding,
             children: <Widget>[
@@ -514,7 +514,7 @@ class _ColaboradoresUsuarioListPageState
                   ..._items.map(_card),
               ],
             ],
-          );
+          ));
         },
       ),
     );
@@ -1386,7 +1386,7 @@ class _LoadingColaboradores extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return SixWebPageScrollArea(child: ListView(
       padding: SixWebPageShell.scrollPadding,
       children: const <Widget>[
         SixWebLoadingBlock(height: 118),
@@ -1397,7 +1397,7 @@ class _LoadingColaboradores extends StatelessWidget {
         SizedBox(height: 12),
         SixWebLoadingBlock(height: 172),
       ],
-    );
+    ));
   }
 }
 

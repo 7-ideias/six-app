@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -41,7 +42,7 @@ class _GastosCategoriasWebState extends State<GastosCategoriasWeb> {
   final r=context.watch<LocaleSettingsProvider>();final theme=Theme.of(context);final colors=theme.colorScheme;
   final cats=(_dados?.categorias??<GastoCategoria>[]).where((c)=>(_categoria==null||c.categoria==_categoria)&&_itens(c).isNotEmpty).toList();
   final itens=cats.expand(_itens);final realizado=itens.where((i)=>i.situacao=='REALIZADO').fold(0.0,(double s,i)=>s+i.valor);final previsto=itens.where((i)=>i.situacao=='PREVISTO').fold(0.0,(double s,i)=>s+i.valor);
-  return Scaffold(body:SafeArea(child:ListView(padding:const EdgeInsets.all(24),children:[
+  return Scaffold(body:SafeArea(child:SixWebPageScrollArea(child: ListView(padding:const EdgeInsets.all(24),children:[
    SixWebDashboardHeader(icon:Icons.category_outlined,title:context.t('gastos.title'),subtitle:context.t('space.${widget.espaco}'),onBack:()=>Navigator.of(context).maybePop(),actions:[OutlinedButton.icon(onPressed:_loading?null:_carregar,icon:const Icon(Icons.refresh),label:Text(context.t('cards.refresh')))]),
    const SizedBox(height:20),Wrap(spacing:12,runSpacing:12,crossAxisAlignment:WrapCrossAlignment.center,children:[
     OutlinedButton.icon(onPressed:_loading?null:_periodo,icon:const Icon(Icons.date_range),label:Text('${r.formatDate(_inicio)} – ${r.formatDate(_fim)}')),
@@ -67,7 +68,7 @@ class _GastosCategoriasWebState extends State<GastosCategoriasWeb> {
       ]))],
     )),
    ],
-  ])));
+  ]))));
  }
 }
 Future<void> abrirGastosCategoriasWeb(BuildContext context,{required String espaco,required DateTime inicio,required DateTime fim})=>showFinanceiroConfiguracaoWebDialog<void>(context:context,title:context.t('gastos.title'),child:GastosCategoriasWeb(espaco:espaco,inicio:inicio,fim:fim));

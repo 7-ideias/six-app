@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -60,15 +61,15 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             child = _loading();
           } else if (snapshot.hasError) {
-            child = _error(snapshot.error);
+            child = SixWebPageInset(child: _error(snapshot.error));
           } else {
             final ServicoDashboardModel data = snapshot.data ?? _empty();
-            child = data.isEmpty ? _emptyState() : _dashboard(data);
+            child = data.isEmpty ? SixWebPageInset(child: _emptyState()) : _dashboard(data);
           }
 
           return Column(
             children: <Widget>[
-              SixWebDashboardHeader(
+              SixWebPageInset(child: SixWebDashboardHeader(
                 icon: Icons.home_repair_service_outlined,
                 title: 'Serviços',
                 subtitle:
@@ -98,7 +99,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
                     style: SixWebActionStyles.secondary(context),
                   ),
                 ],
-              ),
+              )),
               Expanded(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 280),
@@ -132,8 +133,8 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
 
   Widget _loading() => LayoutBuilder(
     builder: (BuildContext context, BoxConstraints constraints) {
-      final bool compact = constraints.maxWidth < 1180;
-      return SingleChildScrollView(
+      final bool compact = SixWebPageInsets.contentWidth(context, constraints) < 1180;
+      return SixWebPageScrollArea(child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           children: <Widget>[
@@ -157,7 +158,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
             ),
           ],
         ),
-      );
+      ));
     },
   );
 
@@ -180,8 +181,8 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
 
   Widget _dashboard(ServicoDashboardModel data) => LayoutBuilder(
     builder: (BuildContext context, BoxConstraints constraints) {
-      final bool compact = constraints.maxWidth < 1180;
-      return SingleChildScrollView(
+      final bool compact = SixWebPageInsets.contentWidth(context, constraints) < 1180;
+      return SixWebPageScrollArea(child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,7 +233,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
             ),
           ],
         ),
-      );
+      ));
     },
   );
 

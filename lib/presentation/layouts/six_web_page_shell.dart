@@ -1,9 +1,19 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'six_web_page_scrollbar.dart';
 import '../theme/six_web_action_styles.dart';
+
+export 'six_web_page_scrollbar.dart';
 
 /// Margens únicas para páginas operacionais, medidas após a barra lateral.
 class SixWebPageShell extends StatelessWidget {
-  const SixWebPageShell({super.key, required this.child});
+  const SixWebPageShell({super.key, required this.child})
+    : _deferInsets = false;
+  const SixWebPageShell.scrollable({super.key, required this.child})
+    : _deferInsets = true;
+
+  final bool _deferInsets;
 
   static const double maxContentWidth = 1680;
   static const double verticalPadding = 20;
@@ -28,6 +38,24 @@ class SixWebPageShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
+        if (_deferInsets) {
+          final outer = SixWebPageInsets.of(context);
+          final width = SixWebPageInsets.contentWidth(context, constraints);
+          final gutter = math.max(
+            gutterFor(width),
+            (width - maxContentWidth) / 2,
+          );
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: verticalPadding),
+            child: SixWebPageInsets(
+              horizontal: outer + gutter,
+              child: Theme(
+                data: SixWebActionStyles.apply(Theme.of(context)),
+                child: SizedBox(width: double.infinity, child: child),
+              ),
+            ),
+          );
+        }
         return Padding(
           padding: EdgeInsets.symmetric(
             horizontal: gutterFor(constraints.maxWidth),

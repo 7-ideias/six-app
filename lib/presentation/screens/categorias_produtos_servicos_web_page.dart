@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -293,7 +294,7 @@ class _CategoriasProdutosServicosWebPageState
   @override
   Widget build(BuildContext context) {
     final Widget content = Column(
-      children: <Widget>[_header(), Expanded(child: _body())],
+      children: <Widget>[SixWebPageInset(child: _header()), Expanded(child: _body())],
     );
     final Widget closeAwareContent =
         widget.onBack == null
@@ -341,7 +342,7 @@ class _CategoriasProdutosServicosWebPageState
   Widget _body() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     if (_loading && _categorias.isEmpty) {
-      return ListView(
+      return SixWebPageScrollArea(child: ListView(
         padding: EdgeInsets.fromLTRB(
           widget.embedded ? 24 : 16,
           widget.embedded ? 24 : 16,
@@ -355,15 +356,15 @@ class _CategoriasProdutosServicosWebPageState
           SizedBox(height: 18),
           SixWebLoadingBlock(height: 220),
         ],
-      );
+      ));
     }
 
     return RefreshIndicator(
       onRefresh: _recarregar,
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
-          final bool compact = constraints.maxWidth < 900;
-          return ListView(
+          final bool compact = SixWebPageInsets.contentWidth(context, constraints) < 900;
+          return SixWebPageScrollArea(child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(
               widget.embedded ? 24 : 16,
@@ -412,7 +413,7 @@ class _CategoriasProdutosServicosWebPageState
                   );
                 }),
             ],
-          );
+          ));
         },
       ),
     );
