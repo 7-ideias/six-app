@@ -1444,7 +1444,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                         _inlineInfo(
                           theme,
                           Icons.person_outline_rounded,
-                          movimento.nomeColaborador,
+                          '${_rotuloOperador(movimento)} · ${_operadorMovimento(movimento)}',
                         ),
                         _inlineInfo(theme, Icons.store_outlined, _caixaDoMovimento(movimento)),
                         _inlineInfo(theme, Icons.payments_outlined, forma),
@@ -3020,6 +3020,15 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     }
   }
 
+  String _rotuloOperador(MovimentoCaixa movimento) => context.t(
+    movimento.ehRecebimento ? 'cashDesk.movement.receivedBy' : 'cashDesk.movement.recordedBy',
+  );
+
+  String _operadorMovimento(MovimentoCaixa movimento) =>
+      movimento.nomeColaborador.trim().isEmpty
+          ? context.t('cashDesk.movement.unknownOperator')
+          : movimento.nomeColaborador;
+
   String _caixaDoMovimento(MovimentoCaixa movimento) =>
       movimento.nomeDoCaixa(_sessoesAbertasVisiveis, _caixasDisponiveis) ??
       context.t('cashDesk.movement.unknownDesk');
@@ -3027,12 +3036,12 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   Future<void> _abrirDetalhesMovimento(MovimentoCaixa movimento) async {
     final venda = movimento.identificadorVendaVinculada;
     final campos = <String, String>{
-      context.t('caixa.operacoes.closeDialogCashDesk'): _caixaDoMovimento(movimento),
+      context.t(movimento.ehRecebimento ? 'cashDesk.movement.receivingDesk' : 'caixa.operacoes.closeDialogCashDesk'): _caixaDoMovimento(movimento),
       context.t('caixa.operacoes.cancelDialogOperation'): _labelTipo(movimento.tipoMovimento),
       context.t('caixa.operacoes.cancelDialogAmount'): _formatCurrency(movimento.valor),
       context.t('caixa.operacoes.historyStatus'): _labelStatusMovimento(movimento.status),
       context.t('caixa.operacoes.cancelDialogMethod'): _descricaoTipoRecebimentoMovimento(movimento),
-      context.t('agenda.form.responsible'): movimento.nomeColaborador,
+      _rotuloOperador(movimento): _operadorMovimento(movimento),
       context.t('cashDesk.movement.dateTime'): _formatDateTime(movimento.dataHoraMovimento),
       context.t('caixa.operacoes.launchDialogReferenceLabel'): movimento.referencia,
       context.t('cashDesk.movement.code'): movimento.codigoOperacao,

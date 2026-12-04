@@ -351,6 +351,11 @@ class MovimentoCaixa {
     return caixas.where((c) => c.id == sessao.idCaixaOuGuiche).firstOrNull?.nome;
   }
 
+  bool get ehRecebimento {
+    final tipo = tipoMovimento.trim().toUpperCase();
+    return tipo == 'VENDA' || tipo.startsWith('VENDA_') || tipo.startsWith('RECEBIMENTO');
+  }
+
   bool get recebimentoVinculadoAoFinanceiro =>
       tipoMovimento.trim().toUpperCase() == 'RECEBIMENTO_FINANCEIRO' &&
       codigoOperacao.trim().isNotEmpty;

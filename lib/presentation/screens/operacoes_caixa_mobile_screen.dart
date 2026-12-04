@@ -2124,6 +2124,7 @@ class _OperacoesCaixaMobileScreenState
                             _labelStatusMovimento(movimento.status),
                           ),
                           _inlineInfo(Icons.store_outlined, _caixaDoMovimento(movimento)),
+                          _inlineInfo(Icons.person_outline_rounded, '${_rotuloOperador(movimento)} · ${_operadorMovimento(movimento)}'),
                           _inlineInfo(Icons.payments_outlined, forma),
                           _inlineInfo(
                             Icons.schedule_rounded,
@@ -2147,6 +2148,15 @@ class _OperacoesCaixaMobileScreenState
       ),
     );
   }
+
+  String _rotuloOperador(MovimentoCaixa movimento) => context.t(
+    movimento.ehRecebimento ? 'cashDesk.movement.receivedBy' : 'cashDesk.movement.recordedBy',
+  );
+
+  String _operadorMovimento(MovimentoCaixa movimento) =>
+      movimento.nomeColaborador.trim().isEmpty
+          ? context.t('cashDesk.movement.unknownOperator')
+          : movimento.nomeColaborador;
 
   String _caixaDoMovimento(MovimentoCaixa movimento) =>
       movimento.nomeDoCaixa(_sessoesAbertasVisiveis, _caixasDisponiveis) ??
@@ -2296,7 +2306,7 @@ class _OperacoesCaixaMobileScreenState
                     SizedBox(height: 16),
                     _movementDetailTile(
                       icon: Icons.store_outlined,
-                      label: context.t('caixa.operacoes.closeDialogCashDesk'),
+                      label: context.t(movimento.ehRecebimento ? 'cashDesk.movement.receivingDesk' : 'caixa.operacoes.closeDialogCashDesk'),
                       value: _caixaDoMovimento(movimento),
                     ),
                     SizedBox(height: 10),
@@ -2311,11 +2321,8 @@ class _OperacoesCaixaMobileScreenState
                     SizedBox(height: 10),
                     _movementDetailTile(
                       icon: Icons.person_outline_rounded,
-                      label: _txt(
-                        'caixa.operacoes.mobile.responsible',
-                        'Responsável',
-                      ),
-                      value: movimento.nomeColaborador,
+                      label: _rotuloOperador(movimento),
+                      value: _operadorMovimento(movimento),
                     ),
                     SizedBox(height: 10),
                     _movementDetailTile(
