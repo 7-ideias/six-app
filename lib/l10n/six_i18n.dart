@@ -1477,6 +1477,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'caixa.operacoes.closeDialogSubtitle':
         'Revise o resumo antes de concluir. Esta ação não poderá ser desfeita.',
     'caixa.operacoes.closeDialogCashDesk': 'Caixa',
+    'produto.web.photoReadError': 'Não foi possível ler a foto. Selecione o arquivo novamente.',
     'cashDesk.movement.unknownDesk': 'Caixa não identificado',
     'cashDesk.movement.receivedBy': 'Recebido por',
     'cashDesk.movement.recordedBy': 'Registrado por',
@@ -5084,6 +5085,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'caixa.operacoes.closeDialogSubtitle':
         'Review the summary before continuing. This action cannot be undone.',
     'caixa.operacoes.closeDialogCashDesk': 'Cash register',
+    'produto.web.photoReadError': 'Could not read the photo. Select the file again.',
     'cashDesk.movement.unknownDesk': 'Unknown register',
     'cashDesk.movement.receivedBy': 'Received by',
     'cashDesk.movement.recordedBy': 'Recorded by',
@@ -8418,6 +8420,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'caixa.operacoes.closeDialogSubtitle':
         'Revise el resumen antes de continuar. Esta acción no se puede deshacer.',
     'caixa.operacoes.closeDialogCashDesk': 'Caja',
+    'produto.web.photoReadError': 'No se pudo leer la foto. Selecciona el archivo de nuevo.',
     'cashDesk.movement.unknownDesk': 'Caja sin identificar',
     'cashDesk.movement.receivedBy': 'Recibido por',
     'cashDesk.movement.recordedBy': 'Registrado por',
