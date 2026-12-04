@@ -9,9 +9,11 @@ class SixMobileSelectionOption<T> {
     required this.title,
     this.subtitle,
     this.trailingBuilder,
+    this.enabled = true,
     this.icon = Icons.check_circle_outline_rounded,
   });
 
+  final bool enabled;
   final WidgetBuilder? trailingBuilder;
   final T value;
   final String title;
@@ -382,8 +384,7 @@ class _SixMobileSelectionSheetState<T>
                                 subtitle: option.subtitle,
                                 icon: option.icon,
                                 selected: selected,
-                                onTap: () =>
-                                    Navigator.of(context).pop(option.value),
+                                onTap: option.enabled ? () => Navigator.of(context).pop(option.value) : null,
                               );
                             },
                           ),
@@ -792,13 +793,14 @@ class _SelectionOptionTile extends StatelessWidget {
   final String? subtitle;
   final IconData icon;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final SixMobileColorScheme colors = context.sixMobileColors;
     return Semantics(
       button: true,
+      enabled: onTap != null,
       selected: selected,
       label: title,
       child: Material(

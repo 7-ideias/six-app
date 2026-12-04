@@ -4,6 +4,7 @@ class InformacoesBasicasCaixaResponse {
   final bool possuiSessaoAberta;
   final bool podeEditarTiposRecebimento;
   final List<TiposRecebimento> tiposRecebimento;
+  final Set<String> idsGuichesOcupados;
   final List<String> caixas;
   final List<CaixaOuGuiche> caixaOuGuiche;
   final List<FormaMovimento> formas;
@@ -12,6 +13,7 @@ class InformacoesBasicasCaixaResponse {
   InformacoesBasicasCaixaResponse({
     required this.possuiSessaoAberta,
     required this.tiposRecebimento,
+    this.idsGuichesOcupados = const {},
     required this.caixas,
     required this.caixaOuGuiche,
     required this.formas,
@@ -27,6 +29,7 @@ class InformacoesBasicasCaixaResponse {
           (json['tiposRecebimento'] as List? ?? [])
               .map((item) => TiposRecebimento.fromJson(item))
               .toList(),
+      idsGuichesOcupados: (json['idsGuichesOcupados'] as List? ?? []).whereType<String>().toSet(),
       caixas: List<String>.from(json['caixas'] ?? []),
       caixaOuGuiche: _parseCaixaOuGuiche(json['caixaOuGuiche']),
       formas:

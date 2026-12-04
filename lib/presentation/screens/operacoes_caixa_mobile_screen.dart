@@ -1,3 +1,4 @@
+import '../../data/services/caixa/caixa_api_client.dart' show CaixaApiException;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -90,7 +91,17 @@ class _OperacoesCaixaMobileScreenState
   String? _erro;
 
   CaixaSessao? _sessaoAtual;
+  Set<String> _ocupados = {};
   CaixaOuGuiche? _caixaSelecionado;
+  CaixaOuGuiche? get _caixaParaAbrir {
+    final selecionado = _caixaSelecionado;
+    if (selecionado != null && !_ocupados.contains(selecionado.id)) return selecionado;
+    return _caixasDisponiveis.where((c) => !_ocupados.contains(c.id)).firstOrNull;
+  }
+
+  String get _avisoSelecao => context.t(_caixasDisponiveis.isNotEmpty && _caixaParaAbrir == null
+      ? 'cashDesk.allOccupied' : 'caixa.operacoes.mobile.select');
+
   CaixaSessao? _sessaoFiltroSelecionada;
   OperacaoCaixaTipo? _tipoSelecionado;
   TiposRecebimento? _tipoRecebimentoSelecionado;
@@ -222,6 +233,18 @@ class _OperacoesCaixaMobileScreenState
     return null;
   }
 
+  Future<bool> _atualizarOcupacao() async {
+    try {
+      final info = await _caixaService.buscarInformacoesBasicasDoCaixa();
+      if (!mounted) return false;
+      setState(() => _ocupados = info.idsGuichesOcupados);
+      return true;
+    } catch (error) {
+      if (mounted) _snack(_mensagemErro(error));
+      return false;
+    }
+  }
+
   Future<void> _carregarDadosIniciais({String? idCaixaPreferencial}) async {
     if (mounted) {
       setState(() {
@@ -327,6 +350,7 @@ class _OperacoesCaixaMobileScreenState
       setState(() {
         _usuarioEhAdministrador = usuarioEhAdministrador;
         _filtroModo = filtroModo;
+        _ocupados = {...informacoesBasicas.idsGuichesOcupados, for (final s in sessoesAbertas) s.idCaixaOuGuiche};
         _caixasDisponiveis = caixas;
         _sessoesAbertasVisiveis = sessoesAbertas;
         _tiposRecebimento = informacoesBasicas.tiposRecebimento;
@@ -1258,8 +1282,8 @@ class _OperacoesCaixaMobileScreenState
         children: <Widget>[
           SixMobileSelectionField(
             label: _txt('caixa.operacoes.mobile.cashDesk', 'Caixa / guichê'),
-            value: _caixaSelecionado?.nome,
-            hint: _txt('caixa.operacoes.mobile.select', 'Selecione'),
+            value: _caixaParaAbrir?.nome,
+            hint: _avisoSelecao,
             icon: Icons.store_mall_directory_outlined,
             enabled: !_busy && !_confirmandoAberturaCaixa,
             onTap: _selecionarCaixa,
@@ -1284,7 +1308,7 @@ class _OperacoesCaixaMobileScreenState
           ),
           SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: _busy || _confirmandoAberturaCaixa ? null : _abrirCaixa,
+            onPressed: _busy || _confirmandoAberturaCaixa || _caixaParaAbrir == null ? null : _abrirCaixa,
             icon: Icon(Icons.play_arrow_rounded),
             label: Text(_txt('caixa.operacoes.mobile.openCash', 'Abrir caixa')),
             style: FilledButton.styleFrom(
@@ -2879,6 +2903,7 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Future<void> _selecionarCaixa() async {
+    if (!await _atualizarOcupacao() || !mounted) return;
     final add = Object();
     final selected = await showSixMobileSelectionSheet<Object>(
       context: context,
@@ -2887,7 +2912,7 @@ class _OperacoesCaixaMobileScreenState
           'Escolha o caixa que será aberto para a operação.'),
       emptyTitle: _txt('caixa.operacoes.mobile.noCashDesk', 'Nenhum caixa disponível.'),
       searchHint: _txt('common.search', 'Buscar'),
-      selectedValue: _caixaSelecionado,
+      selectedValue: _caixaParaAbrir,
       options: [
         if (_usuarioEhAdministrador)
           SixMobileSelectionOption(value: add, title: context.t('cashDesk.create.add'), icon: Icons.add_rounded),
@@ -2895,6 +2920,8 @@ class _OperacoesCaixaMobileScreenState
           SixMobileSelectionOption(
             value: desk,
             title: desk.nome,
+            subtitle: _ocupados.contains(desk.id) ? context.t('cashDesk.occupied') : null,
+            enabled: !_ocupados.contains(desk.id),
             icon: Icons.store_mall_directory_outlined,
             trailingBuilder: _usuarioEhAdministrador ? (sheetContext) => IconButton(
               tooltip: '${context.t('cashDesk.rename.title')} · ${desk.nome}',
@@ -3650,7 +3677,7 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Future<void> _abrirCaixa() async {
-    final CaixaOuGuiche? caixaSelecionado = _caixaSelecionado;
+    final CaixaOuGuiche? caixaSelecionado = _caixaParaAbrir;
     if (caixaSelecionado == null) {
       _snack(
         _txt(
@@ -3697,6 +3724,14 @@ class _OperacoesCaixaMobileScreenState
       _snack(
         _txt('caixa.operacoes.mobile.openSuccess', 'Caixa aberto com sucesso.'),
       );
+    } on CaixaApiException catch (erro) {
+      if (!mounted) return;
+      if (erro.statusCode == 409) {
+        await _carregarDadosIniciais();
+        if (mounted) _snack(context.t('cashDesk.occupied'));
+      } else {
+        _snack(_mensagemErro(erro));
+      }
     } catch (error) {
       if (mounted) _snack(_mensagemErro(error));
     } finally {

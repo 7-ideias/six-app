@@ -88,7 +88,17 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
 
   CaixaSessao? _sessaoAtual;
   CaixaSessao? _sessaoFiltroSelecionada;
+  Set<String> _ocupados = {};
   CaixaOuGuiche? _caixaSelecionado;
+  CaixaOuGuiche? get _caixaParaAbrir {
+    final selecionado = _caixaSelecionado;
+    if (selecionado != null && !_ocupados.contains(selecionado.id)) return selecionado;
+    return _caixasDisponiveis.where((c) => !_ocupados.contains(c.id)).firstOrNull;
+  }
+
+  String get _avisoSelecao => context.t(_caixasDisponiveis.isNotEmpty && _caixaParaAbrir == null
+      ? 'cashDesk.allOccupied' : 'caixa.operacoes.mobile.select');
+
   InformacoesCaixaComSomatorioResponse? _movimentosComSomatorio;
   ResumoCaixa? _resumo;
   _OperacoesCaixaFiltroModo _filtroModo = _OperacoesCaixaFiltroModo.porCaixa;
@@ -218,6 +228,18 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     return null;
   }
 
+  Future<bool> _atualizarOcupacao() async {
+    try {
+      final info = await _caixaService.buscarInformacoesBasicasDoCaixa();
+      if (!mounted) return false;
+      setState(() => _ocupados = info.idsGuichesOcupados);
+      return true;
+    } catch (error) {
+      if (mounted) _mostrarErro(error.toString());
+      return false;
+    }
+  }
+
   Future<void> _carregarDadosIniciais({String? idCaixaPreferencial}) async {
     setState(() => _isLoading = true);
     try {
@@ -303,6 +325,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       setState(() {
         _usuarioEhAdministrador = usuarioEhAdministrador;
         _filtroModo = filtroModo;
+        _ocupados = {...informacoesBasicas.idsGuichesOcupados, for (final s in sessoesAbertas) s.idCaixaOuGuiche};
         _caixasDisponiveis = caixas;
         _sessoesAbertasVisiveis = sessoesAbertas;
         _tiposRecebimento = informacoesBasicas.tiposRecebimento;
@@ -905,10 +928,15 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                   label: cashDeskLabel,
                   showInlineLabel: false,
                   icon: Icons.store_mall_directory_outlined,
-                  value: _caixaSelecionado?.id ?? '',
-                  displayValue: _caixaSelecionado?.nome ?? context.t('caixa.operacoes.mobile.select'),
+                  value: _caixaParaAbrir?.id ?? '',
+                  displayValue: _caixaParaAbrir?.nome ?? _avisoSelecao,
                   items: [for (final desk in _caixasDisponiveis) desk.id],
-                  itemLabel: (id) => _primeiroCaixaPorId(id)?.nome ?? id,
+                  beforeOpen: _atualizarOcupacao,
+                  itemEnabled: (id) => !_ocupados.contains(id),
+                  itemLabel: (id) {
+                    final nome = _primeiroCaixaPorId(id)?.nome ?? id;
+                    return _ocupados.contains(id) ? '$nome · ${context.t('cashDesk.occupied')}' : nome;
+                  },
                   enabled: !_confirmandoAberturaCaixa &&
                       (_usuarioEhAdministrador || _caixasDisponiveis.isNotEmpty),
                   onSelected: (id) => setState(() => _caixaSelecionado = _primeiroCaixaPorId(id)),
@@ -946,7 +974,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
           const SizedBox(height: 18),
           FilledButton.icon(
             onPressed:
-                _isLoading || _confirmandoAberturaCaixa ? null : _abrirCaixa,
+                _isLoading || _confirmandoAberturaCaixa || _caixaParaAbrir == null ? null : _abrirCaixa,
             icon: const Icon(Icons.play_arrow_rounded),
             label: const Text('Abrir caixa'),
           ),
@@ -2522,7 +2550,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   Future<void> _abrirCaixa() async {
-    final caixaSelecionado = _caixaSelecionado;
+    final caixaSelecionado = _caixaParaAbrir;
     if (caixaSelecionado == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Selecione um caixa / guichê.')),
@@ -2559,6 +2587,14 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Caixa aberto com sucesso.')),
       );
+    } on CaixaApiException catch (erro) {
+      if (!mounted) return;
+      if (erro.statusCode == 409) {
+        await _carregarDadosIniciais();
+        if (mounted) _mostrarErro(context.t('cashDesk.occupied'));
+      } else {
+        _mostrarErro(erro.toString());
+      }
     } catch (e) {
       _mostrarErro('Erro ao abrir caixa: $e');
     } finally {
