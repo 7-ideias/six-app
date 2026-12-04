@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../components/numero_venda_input.dart';
+
 import 'consulta_vendas_mobile_screen.dart';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -55,6 +57,7 @@ class _DevolucoesProdutosMobileScreenState
   final FocusNode _buscaFocus = FocusNode();
   VendaComRecebimentoPendente? _pendente;
   bool _naoEncontrada = false;
+  bool _numeroInvalido = false;
   String? _erro;
   DevolucaoProdutoResponse? _resultado;
   bool _carregandoApoio = true;
@@ -119,12 +122,33 @@ class _DevolucoesProdutosMobileScreenState
     }
   }
 
+  void _limparNumero() {
+    _identificadorController.clear();
+    _atualizarNumero();
+    _buscaFocus.requestFocus();
+  }
+
+  void _atualizarNumero() {
+    setState(() {
+      _numeroInvalido = false;
+      _naoEncontrada = false;
+      _pendente = null;
+      if (_venda != null) {
+        _venda = null;
+        _descartarEditores();
+        _observacoesController.clear();
+        _chaveIdempotenciaAtual = null;
+      }
+    });
+  }
+
   Future<void> _buscarVenda() async {
     if (_buscandoVenda || _salvando) return;
     FocusScope.of(context).unfocus();
     final String identificador = _identificadorController.text.trim();
-    if (identificador.isEmpty) {
-      _mostrarMensagem(_t('devolucao.mobile.validation.saleRequired'));
+    if (!NumeroVendaInput.valido(identificador)) {
+      setState(() => _numeroInvalido = true);
+      _buscaFocus.requestFocus();
       return;
     }
     setState(() {
@@ -620,11 +644,7 @@ class _DevolucoesProdutosMobileScreenState
                   child: Text(context.t('devolucao.lookup.view')),
                 ),
               TextButton(
-                onPressed: () {
-                  setState(() => _pendente = null);
-                  _identificadorController.clear();
-                  _buscaFocus.requestFocus();
-                },
+                onPressed: _limparNumero,
                 child: Text(context.t('devolucao.lookup.another')),
               ),
             ],
@@ -647,19 +667,24 @@ class _DevolucoesProdutosMobileScreenState
             controller: _identificadorController,
             focusNode: _buscaFocus,
             readOnly: _buscandoVenda || _salvando,
-            onChanged: (_) {
-              if (_naoEncontrada || _pendente != null) {
-                setState(() {
-                  _naoEncontrada = false;
-                  _pendente = null;
-                });
-              }
-            },
+            onChanged: (_) => _atualizarNumero(),
+            keyboardType: TextInputType.number,
+            inputFormatters: [NumeroVendaInput.formato],
+            style: Theme.of(context).textTheme.bodyMedium,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _buscarVenda(),
             decoration: InputDecoration(
               labelText: context.t('devolucao.lookup.number'),
-              errorText: _naoEncontrada ? context.t('devolucao.lookup.missing') : null,
+              errorText: _numeroInvalido
+                  ? context.t('devolucao.lookup.numberFormat')
+                  : _naoEncontrada ? context.t('devolucao.lookup.missing') : null,
+              suffixIcon: _identificadorController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: context.t('devolucao.lookup.clearNumber'),
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: _buscandoVenda || _salvando ? null : _limparNumero,
+                    ),
               prefixIcon: const Icon(Icons.receipt_long_outlined),
               filled: true,
               fillColor: _colors.softSurface,

@@ -3336,6 +3336,8 @@ const Map<String, Map<String, String>> _fallbacks = {
 
     // Devoluções mobile
     'devolucao.mobile.title': 'Devoluções',
+    'devolucao.lookup.numberFormat': 'Informe os 13 dígitos do número da venda.',
+    'devolucao.lookup.clearNumber': 'Limpar número da venda',
     'devolucao.lookup.number': 'Número da venda',
     'devolucao.lookup.guide': 'Informe o número exibido em Consultar vendas ou no comprovante.',
     'devolucao.lookup.sale': 'Venda {number}',
@@ -6645,6 +6647,8 @@ const Map<String, Map<String, String>> _fallbacks = {
 
     // Mobile returns
     'devolucao.mobile.title': 'Returns',
+    'devolucao.lookup.numberFormat': 'Enter the 13-digit sale number.',
+    'devolucao.lookup.clearNumber': 'Clear sale number',
     'devolucao.lookup.number': 'Sale number',
     'devolucao.lookup.guide': 'Enter the number shown in the sales list or on the receipt.',
     'devolucao.lookup.sale': 'Sale {number}',
@@ -10044,6 +10048,8 @@ const Map<String, Map<String, String>> _fallbacks = {
 
     // Devoluciones mobile
     'devolucao.mobile.title': 'Devoluciones',
+    'devolucao.lookup.numberFormat': 'Introduce los 13 dígitos del número de venta.',
+    'devolucao.lookup.clearNumber': 'Borrar número de venta',
     'devolucao.lookup.number': 'Número de venta',
     'devolucao.lookup.guide': 'Introduce el número que aparece en la consulta de ventas o en el comprobante.',
     'devolucao.lookup.sale': 'Venta {number}',

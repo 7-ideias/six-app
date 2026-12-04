@@ -1815,6 +1815,70 @@ class _TableHeaderCell extends StatelessWidget {
   }
 }
 
+class _TituloVendaNaLista extends StatelessWidget {
+  const _TituloVendaNaLista({required this.venda, required this.style});
+
+  final VendaConsultaResumo venda;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final licenca = venda.licenca;
+    if (licenca != null) {
+      return Text('Sixo · ${licenca.plano}', style: style);
+    }
+    final numero = venda.identificadorPreferencial;
+    return Row(
+      children: [
+        Flexible(
+          child: Text(numero, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+        ),
+        if (numero.isNotEmpty) _CopiarNumeroVenda(numero: numero),
+      ],
+    );
+  }
+}
+
+class _CopiarNumeroVenda extends StatelessWidget {
+  const _CopiarNumeroVenda({required this.numero});
+
+  final String numero;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: _t(context, 'Copiar número da venda', 'Copy sale number', 'Copiar número de venta'),
+      visualDensity: VisualDensity.compact,
+      iconSize: 16,
+      color: Theme.of(context).colorScheme.primary,
+      onPressed: () => _copiarNumeroDaVenda(context, numero),
+      icon: const Icon(Icons.content_copy_rounded),
+    );
+  }
+}
+
+Future<void> _copiarNumeroDaVenda(BuildContext context, String codigo) async {
+  await Clipboard.setData(ClipboardData(text: codigo));
+  if (!context.mounted) return;
+  final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+    context,
+  );
+  messenger?.hideCurrentSnackBar();
+  messenger?.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      content: Text(
+        _t(
+          context,
+          'Número da venda copiado.',
+          'Sale number copied.',
+          'Número de venta copiado.',
+        ),
+      ),
+    ),
+  );
+}
+
 class _VendaWideRow extends StatelessWidget {
   const _VendaWideRow({
     required this.venda,
@@ -1845,10 +1909,8 @@ class _VendaWideRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      venda.licenca == null ? venda.identificadorPreferencial : 'Sixo · ${venda.licenca!.plano}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    _TituloVendaNaLista(
+                      venda: venda,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: tokens.primaryText,
                         fontWeight: FontWeight.w900,
@@ -2017,8 +2079,8 @@ class _VendasCompactList extends StatelessWidget {
                   Row(
                     children: <Widget>[
                       Expanded(
-                        child: Text(
-                          venda.licenca == null ? venda.identificadorPreferencial : 'Sixo · ${venda.licenca!.plano}',
+                        child: _TituloVendaNaLista(
+                          venda: venda,
                           style: Theme.of(
                             context,
                           ).textTheme.titleSmall?.copyWith(
@@ -2660,7 +2722,7 @@ class _VendaDetalheDialogState extends State<_VendaDetalheDialog> {
                 detalhe.resumo.permiteDevolucao
                     ? () {
                       Navigator.of(context).pop();
-                      widget.onAbrirDevolucoes(detalhe.resumo.idOperacao);
+                      widget.onAbrirDevolucoes(detalhe.resumo.identificadorPreferencial);
                     }
                     : null,
           ),
@@ -2825,28 +2887,6 @@ class _DetalheResumoHeader extends StatelessWidget {
   final WebThemeTokens tokens;
   final VoidCallback? onAbrirDevolucoes;
 
-  Future<void> _copiarNumeroDaVenda(BuildContext context, String codigo) async {
-    await Clipboard.setData(ClipboardData(text: codigo));
-    if (!context.mounted) return;
-    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
-      context,
-    );
-    messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text(
-          _t(
-            context,
-            'Número da venda copiado.',
-            'Sale number copied.',
-            'Número de venta copiado.',
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final LocaleSettingsProvider regionalizacao =
@@ -2928,28 +2968,7 @@ class _DetalheResumoHeader extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 4),
-                            Tooltip(
-                              message: _t(
-                                context,
-                                'Copiar número da venda',
-                                'Copy sale number',
-                                'Copiar número de venta',
-                              ),
-                              child: IconButton(
-                                visualDensity: VisualDensity.compact,
-                                splashRadius: 18,
-                                onPressed:
-                                    () => _copiarNumeroDaVenda(
-                                      context,
-                                      venda.identificadorPreferencial,
-                                    ),
-                                icon: Icon(
-                                  Icons.content_copy_rounded,
-                                  size: 18,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                              ),
-                            ),
+                            _CopiarNumeroVenda(numero: venda.identificadorPreferencial),
                           ],
                         ),
                       ],
