@@ -23,7 +23,7 @@ typedef OperacoesCaixaUsuarioLoader = Future<void> Function();
 typedef OperacoesCaixaCollaboratorNameProvider = String Function();
 typedef OperacoesCaixaNowProvider = DateTime Function();
 
-enum _OperacoesCaixaFiltroModo { todosOsCaixas, porCaixa }
+
 
 class OperacoesCaixaMobileScreen extends StatefulWidget {
   const OperacoesCaixaMobileScreen({
@@ -108,7 +108,18 @@ class _OperacoesCaixaMobileScreenState
   InformacoesCaixaComSomatorioResponse? _movimentosComSomatorio;
   ResumoCaixa? _resumo;
 
-  _OperacoesCaixaFiltroModo _filtroModo = _OperacoesCaixaFiltroModo.porCaixa;
+  Set<String>? _idsFiltro;
+  Set<String> get _selecaoAtual => _idsFiltro ?? {
+    if (_caixaSelecionado != null) _caixaSelecionado!.id,
+  };
+  String get _rotuloFiltro {
+    final ids = _selecaoAtual;
+    if (ids.isEmpty) return context.t('cashDesk.filter.all');
+    if (ids.length == 1) return _caixasDisponiveis.where((c) => ids.contains(c.id)).firstOrNull?.nome ?? '';
+    return context.t('agenda.web.selectedCount').replaceAll('{count}', context.read<LocaleSettingsProvider>().formatInteger(ids.length));
+  }
+  List<CaixaSessao> get _sessoesDoFiltro => sessoesDoFiltroCaixa(_sessoesAbertasVisiveis, _selecaoAtual, _caixasDisponiveis);
+
   List<CaixaOuGuiche> _caixasDisponiveis = <CaixaOuGuiche>[];
   List<CaixaSessao> _sessoesAbertasVisiveis = <CaixaSessao>[];
   List<TiposRecebimento> _tiposRecebimento = <TiposRecebimento>[];
@@ -164,8 +175,8 @@ class _OperacoesCaixaMobileScreenState
   }
 
   bool get _temCaixaAberto {
-    if (_exibindoTodosOsCaixas) {
-      return _sessoesAbertasVisiveis.any(_sessaoCaixaAberta);
+    if (_visaoConsolidada) {
+      return _sessoesDoFiltro.any(_sessaoCaixaAberta);
     }
     final CaixaSessao? sessao = _sessaoEmFoco;
     return sessao != null && _sessaoCaixaAberta(sessao);
@@ -174,12 +185,12 @@ class _OperacoesCaixaMobileScreenState
   bool get _podeFiltrarTodosOsCaixas =>
       _usuarioEhAdministrador && _caixasDisponiveis.length > 1;
 
-  bool get _exibindoTodosOsCaixas =>
+  bool get _visaoConsolidada =>
       _podeFiltrarTodosOsCaixas &&
-      _filtroModo == _OperacoesCaixaFiltroModo.todosOsCaixas;
+      _idsFiltro != null && _idsFiltro!.length != 1;
 
   CaixaSessao? get _sessaoEmFoco {
-    if (_exibindoTodosOsCaixas) {
+    if (_visaoConsolidada) {
       return null;
     }
     final CaixaSessao? selecionada = _sessaoFiltroSelecionada;
@@ -297,8 +308,13 @@ class _OperacoesCaixaMobileScreenState
             a.ordemExibicao.compareTo(b.ordemExibicao),
       );
 
+      final bool podeExibirTodosOsCaixas =
+          usuarioEhAdministrador && caixas.length > 1;
+      final idsFiltro = podeExibirTodosOsCaixas
+          ? _idsFiltro?.intersection(caixas.map((c) => c.id).toSet())
+          : null;
       final String? idPreferencial =
-          idCaixaPreferencial ?? _caixaSelecionado?.id;
+          (idsFiltro?.length == 1 ? idsFiltro!.single : idCaixaPreferencial) ?? _caixaSelecionado?.id;
       final String? idSessaoAnterior = _sessaoEmFoco?.idSessaoCaixa;
       CaixaOuGuiche? caixaPreferencial;
       if (idPreferencial != null) {
@@ -334,28 +350,26 @@ class _OperacoesCaixaMobileScreenState
       }
 
       if (!mounted) return;
-      final bool podeExibirTodosOsCaixas =
-          usuarioEhAdministrador && caixas.length > 1;
-      final _OperacoesCaixaFiltroModo filtroModo =
-          podeExibirTodosOsCaixas
-              ? _filtroModo
-              : _OperacoesCaixaFiltroModo.porCaixa;
+      final consolidado = idsFiltro != null && idsFiltro.length != 1;
       final CaixaSessao? sessaoEmFoco =
-          filtroModo == _OperacoesCaixaFiltroModo.todosOsCaixas
+          consolidado
               ? null
+              : caixaPreferencial != null
+              ? sessoesDoFiltroCaixa(sessoesAbertas, {caixaPreferencial.id}, caixas).firstOrNull
               : sessaoPreferencial ??
                   sessao ??
                   (sessoesAbertas.isNotEmpty ? sessoesAbertas.first : null);
       final bool mudouSessao = sessaoEmFoco?.idSessaoCaixa != idSessaoAnterior;
       setState(() {
         _usuarioEhAdministrador = usuarioEhAdministrador;
-        _filtroModo = filtroModo;
+        _idsFiltro = idsFiltro;
         _ocupados = {...informacoesBasicas.idsGuichesOcupados, for (final s in sessoesAbertas) s.idCaixaOuGuiche};
         _caixasDisponiveis = caixas;
         _sessoesAbertasVisiveis = sessoesAbertas;
         _tiposRecebimento = informacoesBasicas.tiposRecebimento;
         _caixaSelecionado =
             caixaPreferencial ??
+            caixas.where((c) => c.id == sessaoEmFoco?.idCaixaOuGuiche).firstOrNull ??
             (_caixasDisponiveis.isNotEmpty ? _caixasDisponiveis.first : null);
         _tipoRecebimentoSelecionado =
             tipoPreferencial ??
@@ -363,7 +377,7 @@ class _OperacoesCaixaMobileScreenState
         _sessaoAtual = sessaoEmFoco;
         _sessaoFiltroSelecionada = sessaoEmFoco;
         if (sessaoEmFoco == null &&
-            filtroModo != _OperacoesCaixaFiltroModo.todosOsCaixas) {
+            !consolidado) {
           _movimentos = <MovimentoCaixa>[];
           _movimentosComSomatorio = null;
           _resumo = null;
@@ -371,7 +385,7 @@ class _OperacoesCaixaMobileScreenState
           _loadingSomatorio = false;
           _loadingResumo = false;
         } else if (mudouSessao ||
-            filtroModo == _OperacoesCaixaFiltroModo.todosOsCaixas) {
+            consolidado) {
           _movimentos = <MovimentoCaixa>[];
           _movimentosComSomatorio = null;
           _resumo = null;
@@ -385,10 +399,8 @@ class _OperacoesCaixaMobileScreenState
         }
       });
 
-      if (filtroModo == _OperacoesCaixaFiltroModo.todosOsCaixas) {
-        if (sessoesAbertas.isNotEmpty) {
-          await _carregarMovimentosEResumoDeTodasAsSessoes(sessoesAbertas);
-        }
+      if (consolidado) {
+        await _carregarMovimentosEResumoConsolidados(_sessoesDoFiltro);
       } else if (sessaoEmFoco != null) {
         await _carregarMovimentosEResumo(sessaoEmFoco.idSessaoCaixa);
       }
@@ -424,7 +436,7 @@ class _OperacoesCaixaMobileScreenState
     ]);
   }
 
-  Future<void> _carregarMovimentosEResumoDeTodasAsSessoes(
+  Future<void> _carregarMovimentosEResumoConsolidados(
     List<CaixaSessao> sessoes,
   ) async {
     if (mounted) {
@@ -572,7 +584,7 @@ class _OperacoesCaixaMobileScreenState
               'caixa.operacoes.mobile.newMovement',
               'Nova movimentação',
             ),
-            onPressed: _busy ? null : _abrirFormularioMovimentoSheet,
+            onPressed: _busy || _visaoConsolidada ? null : _abrirFormularioMovimentoSheet,
             icon: Icon(Icons.add_circle_outline_rounded),
           ),
           IconButton(
@@ -636,7 +648,7 @@ class _OperacoesCaixaMobileScreenState
 
     return _successState(
       key: ValueKey<String>(
-        _exibindoTodosOsCaixas
+        _visaoConsolidada
             ? 'operacoes-caixa-todos-os-caixas'
             : _sessaoEmFoco == null
             ? 'operacoes-caixa-sem-sessao'
@@ -673,7 +685,7 @@ class _OperacoesCaixaMobileScreenState
             delay: Duration(milliseconds: 70),
             reduceMotion: reduceMotion,
           )
-        else if (!_temCaixaAberto)
+        else if (!_temCaixaAberto && !(_visaoConsolidada && _selecaoAtual.isNotEmpty))
           _entry(
             _buildPainelAbertura(),
             delay: Duration(milliseconds: 70),
@@ -686,12 +698,14 @@ class _OperacoesCaixaMobileScreenState
             reduceMotion: reduceMotion,
           ),
           SizedBox(height: 12),
+          if (!_visaoConsolidada) ...[
           _entry(
             _buildPrepararFechamentoCard(),
             delay: Duration(milliseconds: 150),
             reduceMotion: reduceMotion,
           ),
           SizedBox(height: 12),
+          ],
           _entry(
             _buildHistorico(),
             delay: Duration(milliseconds: 190),
@@ -801,14 +815,14 @@ class _OperacoesCaixaMobileScreenState
     final String status =
         loading
             ? _txt('common.loading', 'Carregando...')
-            : _exibindoTodosOsCaixas
-            ? _txt('caixa.operacoes.mobile.allCashDesks', 'Todos os caixas')
+            : _visaoConsolidada
+            ? _rotuloFiltro
             : _temCaixaAberto
             ? _txt('caixa.operacoes.mobile.cashOpen', 'Caixa aberto')
             : _txt('caixa.operacoes.mobile.waitingOpen', 'Aguardando abertura');
     final String statusLabel =
-        _exibindoTodosOsCaixas
-            ? '${_sessoesAbertasVisiveis.length} ${_txt('caixa.operacoes.mobile.openCashDesksCount', 'caixas abertos')}'
+        _visaoConsolidada
+            ? '${_sessoesDoFiltro.length} ${_txt('caixa.operacoes.mobile.openCashDesksCount', 'caixas abertos')}'
             : sessao != null &&
                 _temCaixaAberto &&
                 sessao.nomeCaixa.trim().isNotEmpty
@@ -965,7 +979,7 @@ class _OperacoesCaixaMobileScreenState
                   ],
                 ),
               ),
-              if (_exibindoTodosOsCaixas) ...<Widget>[
+              if (_visaoConsolidada) ...<Widget>[
                 SizedBox(height: 10),
                 _CaixaHeroCarousel(
                   semanticLabel: _txt(
@@ -979,7 +993,7 @@ class _OperacoesCaixaMobileScreenState
                           'caixa.operacoes.mobile.openCashDesks',
                           'Caixas abertos',
                         ),
-                        value: '${_sessoesAbertasVisiveis.length}',
+                        value: '${_sessoesDoFiltro.length}',
                         icon: Icons.storefront_outlined,
                         accent: _summaryTraceColor,
                         wide: true,
@@ -1035,95 +1049,13 @@ class _OperacoesCaixaMobileScreenState
     );
   }
 
-  Widget _buildFiltroCaixasCard() {
-    final CaixaOuGuiche? caixaSelecionada = _caixaSelecionado;
-    return _sectionCard(
-      icon: Icons.filter_alt_outlined,
-      title: _txt('caixa.operacoes.mobile.cashFilterTitle', 'Visualização'),
-      subtitle: _txt(
-        'caixa.operacoes.mobile.cashFilterSubtitle',
-        'Administradores podem alternar entre todos os caixas abertos ou um caixa específico.',
-      ),
-      child: Column(
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _filterModeButton(
-                  label: _txt(
-                    'caixa.operacoes.mobile.allCashDesks',
-                    'Todos os caixas',
-                  ),
-                  selected:
-                      _filtroModo == _OperacoesCaixaFiltroModo.todosOsCaixas,
-                  onTap:
-                      () => _alterarFiltroModo(
-                        _OperacoesCaixaFiltroModo.todosOsCaixas,
-                      ),
-                ),
-              ),
-              SizedBox(width: 10),
-              Expanded(
-                child: _filterModeButton(
-                  label: _txt('caixa.operacoes.mobile.byCashDesk', 'Por caixa'),
-                  selected: _filtroModo == _OperacoesCaixaFiltroModo.porCaixa,
-                  onTap:
-                      () => _alterarFiltroModo(
-                        _OperacoesCaixaFiltroModo.porCaixa,
-                      ),
-                ),
-              ),
-            ],
-          ),
-          if (_filtroModo == _OperacoesCaixaFiltroModo.porCaixa) ...<Widget>[
-            SizedBox(height: 12),
-            _selectorField(
-              label: _txt('caixa.operacoes.mobile.cashDesk', 'Caixa / guichê'),
-              value:
-                  caixaSelecionada?.nome ??
-                  _txt('caixa.operacoes.mobile.select', 'Selecione'),
-              icon: Icons.store_mall_directory_outlined,
-              onTap: _selecionarCaixaFiltro,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _filterModeButton({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final Color foreground =
-        selected ? SixMobilePalette.onAccent : SixMobilePalette.titleText;
-    final Color background =
-        selected
-            ? SixMobilePalette.accent
-            : SixMobilePalette.softNeutralSurface;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: _transitionDuration,
-        curve: Curves.easeOutCubic,
-        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? SixMobilePalette.accent : SixMobilePalette.border,
-          ),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: foreground, fontWeight: FontWeight.w800),
-        ),
-      ),
-    );
-  }
+  Widget _buildFiltroCaixasCard() => SixMobileSelectionField(
+    label: context.t('cashDesk.filter.title'),
+    value: _rotuloFiltro,
+    icon: Icons.filter_alt_outlined,
+    enabled: !_busy && !_loading,
+    onTap: _selecionarCaixaFiltro,
+  );
 
   Widget _heroMetricItem({
     required String label,
@@ -2968,49 +2900,19 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Future<void> _selecionarCaixaFiltro() async {
-    if (_caixasDisponiveis.isEmpty) {
-      _snack(
-        _txt('caixa.operacoes.mobile.noCashDesk', 'Nenhum caixa disponível.'),
-      );
-      return;
-    }
-    final CaixaOuGuiche? selected = await _showSelector<CaixaOuGuiche>(
-      title: _txt('caixa.operacoes.mobile.cashDesk', 'Caixa / guichê'),
-      subtitle: _txt(
-        'caixa.operacoes.mobile.cashDeskViewSelectorSubtitle',
-        'Escolha o caixa que deseja visualizar.',
-      ),
-      searchHint: _txt('common.search', 'Buscar'),
-      selected: _caixaSelecionado,
-      options: _caixasDisponiveis
-          .map(
-            (CaixaOuGuiche item) => _SelectorOption<CaixaOuGuiche>(
-              value: item,
-              title: item.nome,
-              subtitle: item.id,
-              icon: Icons.store_mall_directory_outlined,
-            ),
-          )
-          .toList(growable: false),
+    final ids = await showSixMobileMultiSelectionSheet<String>(
+      context: context,
+      title: context.t('cashDesk.filter.title'),
+      allLabel: context.t('cashDesk.filter.all'),
+      searchHint: context.t('common.search'),
+      emptyTitle: _txt('caixa.operacoes.mobile.noCashDesk', 'Nenhum caixa disponível.'),
+      selectedValues: _selecaoAtual,
+      options: [for (final caixa in _caixasDisponiveis)
+        SixMobileSelectionOption(value: caixa.id, title: caixa.nome, icon: Icons.store_outlined)],
     );
-    if (!mounted || selected == null) return;
-    await _aplicarCaixaFiltro(selected);
-  }
-
-  Future<void> _alterarFiltroModo(_OperacoesCaixaFiltroModo modo) async {
-    if (_filtroModo == modo) return;
-    setState(() => _filtroModo = modo);
-    await _carregarDadosIniciais(idCaixaPreferencial: _caixaSelecionado?.id);
-  }
-
-  Future<void> _aplicarCaixaFiltro(CaixaOuGuiche caixa) async {
-    final CaixaSessao? sessao = _sessaoAbertaPorCaixaId(caixa.id);
-    setState(() {
-      _filtroModo = _OperacoesCaixaFiltroModo.porCaixa;
-      _caixaSelecionado = caixa;
-      _sessaoFiltroSelecionada = sessao;
-    });
-    await _carregarDadosIniciais(idCaixaPreferencial: caixa.id);
+    if (!mounted || ids == null) return;
+    setState(() => _idsFiltro = ids);
+    await _carregarDadosIniciais();
   }
 
   Future<void> _selecionarTipoOperacao() async {
@@ -3938,7 +3840,7 @@ class _OperacoesCaixaMobileScreenState
   }
 
   bool _garantirSessaoEspecificaSelecionada() {
-    if (!_exibindoTodosOsCaixas && _idSessaoEmFoco != null) {
+    if (!_visaoConsolidada && _idSessaoEmFoco != null) {
       return true;
     }
     _snack(

@@ -107,6 +107,20 @@ class CaixaOuGuiche {
   }
 }
 
+/// Resolve sessões de versões antigas que gravavam apenas o nome do caixa.
+List<CaixaSessao> sessoesDoFiltroCaixa(
+  List<CaixaSessao> sessoes,
+  Set<String> ids,
+  List<CaixaOuGuiche> caixas,
+) {
+  if (ids.isEmpty) return sessoes;
+  final nomes = {for (final c in caixas) if (ids.contains(c.id)) c.nome.trim().toLowerCase()};
+  return sessoes.where((s) {
+    final id = s.idCaixaOuGuiche.trim();
+    return id.isNotEmpty ? ids.contains(id) : nomes.contains(s.nomeCaixa.trim().toLowerCase());
+  }).toList(growable: false);
+}
+
 class TiposRecebimento {
   final String codigoTipo;
   final String descricaoExibicao;
