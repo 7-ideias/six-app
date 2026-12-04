@@ -2123,6 +2123,7 @@ class _OperacoesCaixaMobileScreenState
                             Icons.circle,
                             _labelStatusMovimento(movimento.status),
                           ),
+                          _inlineInfo(Icons.store_outlined, _caixaDoMovimento(movimento)),
                           _inlineInfo(Icons.payments_outlined, forma),
                           _inlineInfo(
                             Icons.schedule_rounded,
@@ -2146,6 +2147,10 @@ class _OperacoesCaixaMobileScreenState
       ),
     );
   }
+
+  String _caixaDoMovimento(MovimentoCaixa movimento) =>
+      movimento.nomeDoCaixa(_sessoesAbertasVisiveis, _caixasDisponiveis) ??
+      context.t('cashDesk.movement.unknownDesk');
 
   Future<void> _abrirDetalhesMovimentoSheet(MovimentoCaixa movimento) async {
     final Color color = _corPorNatureza(movimento.natureza);
@@ -2289,6 +2294,12 @@ class _OperacoesCaixaMobileScreenState
                       ],
                     ),
                     SizedBox(height: 16),
+                    _movementDetailTile(
+                      icon: Icons.store_outlined,
+                      label: context.t('caixa.operacoes.closeDialogCashDesk'),
+                      value: _caixaDoMovimento(movimento),
+                    ),
+                    SizedBox(height: 10),
                     _movementDetailTile(
                       icon: Icons.payments_outlined,
                       label: _txt(
@@ -3815,6 +3826,22 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Future<void> _cancelarMovimento(MovimentoCaixa movimento) async {
+    if (movimento.recebimentoVinculadoAoFinanceiro) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.t('caixa.operacoes.cancelDialogTitle')),
+          content: Text(context.t('cashDesk.movement.cancelInAgenda')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(context.t('common.close')),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     final String forma = _descricaoTipoRecebimentoMovimento(movimento);
     final bool confirmou = await _confirmarAcao(
       title: _txt(

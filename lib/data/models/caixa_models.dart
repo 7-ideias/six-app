@@ -342,6 +342,29 @@ class MovimentoCaixa {
     required this.status,
   });
 
+  String? nomeDoCaixa(Iterable<CaixaSessao> sessoes, Iterable<CaixaOuGuiche> caixas) {
+    if (idSessaoCaixa.isEmpty) return null;
+    final sessao = sessoes.where((s) => s.idSessaoCaixa == idSessaoCaixa).firstOrNull;
+    if (sessao == null) return null;
+    final nome = sessao.nomeCaixa.trim();
+    if (nome.isNotEmpty) return nome;
+    return caixas.where((c) => c.id == sessao.idCaixaOuGuiche).firstOrNull?.nome;
+  }
+
+  bool get recebimentoVinculadoAoFinanceiro =>
+      tipoMovimento.trim().toUpperCase() == 'RECEBIMENTO_FINANCEIRO' &&
+      codigoOperacao.trim().isNotEmpty;
+
+  String? get identificadorVendaVinculada {
+    final tipo = tipoMovimento.trim().toUpperCase();
+    final venda = tipo == 'VENDA' || tipo.startsWith('VENDA_');
+    if (!venda && tipo != 'RECEBIMENTO_FINANCEIRO') return null;
+    if (codigoOperacao.trim().isNotEmpty) return codigoOperacao.trim();
+    final ref = referencia.trim();
+    if (!venda || ref.isEmpty || {'sem referência', 'sem referencia'}.contains(ref.toLowerCase())) return null;
+    return ref;
+  }
+
   MovimentoCaixa copyWith({
     String? id,
     String? tipo,

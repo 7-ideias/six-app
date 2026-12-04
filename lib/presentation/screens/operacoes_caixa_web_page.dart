@@ -1446,6 +1446,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                           Icons.person_outline_rounded,
                           movimento.nomeColaborador,
                         ),
+                        _inlineInfo(theme, Icons.store_outlined, _caixaDoMovimento(movimento)),
                         _inlineInfo(theme, Icons.payments_outlined, forma),
                         _inlineInfo(
                           theme,
@@ -2712,18 +2713,31 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   Future<void> _cancelarMovimento(MovimentoCaixa movimento) async {
-    final CaixaSessao? sessaoAtual = _sessaoEmFoco;
-    if (sessaoAtual == null) return;
-
+    if (movimento.recebimentoVinculadoAoFinanceiro) {
+      await showSixWebDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.t('caixa.operacoes.cancelDialogTitle')),
+          content: Text(context.t('cashDesk.movement.cancelInAgenda')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(context.t('common.close')),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     final forma = _descricaoTipoRecebimentoMovimento(movimento);
     final confirmou = await showSixWebCashMovementCancelDialog(
       context: context,
-      operationLabel: _labelTipo(movimento.tipoMovimento),
+      operationLabel: '${_labelTipo(movimento.tipoMovimento)} · ${_caixaDoMovimento(movimento)}',
       paymentMethodLabel: forma,
       amountLabel: _formatCurrency(movimento.valor),
       onConfirm: () async {
         await _caixaService.cancelarMovimentacao(movimento.idMovimento);
-        await _carregarMovimentosEResumo(sessaoAtual.idSessaoCaixa);
+        if (mounted) await _carregarDadosIniciais();
       },
       errorMessageBuilder: _mensagemErroCancelamentoMovimento,
     );
@@ -3006,46 +3020,58 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     }
   }
 
+  String _caixaDoMovimento(MovimentoCaixa movimento) =>
+      movimento.nomeDoCaixa(_sessoesAbertasVisiveis, _caixasDisponiveis) ??
+      context.t('cashDesk.movement.unknownDesk');
+
   Future<void> _abrirDetalhesMovimento(MovimentoCaixa movimento) async {
-    if (_isMovimentoVenda(movimento)) {
-      final String identificadorVenda = _identificadorVendaMovimento(movimento);
-      if (identificadorVenda.isEmpty) {
-        _mostrarErro(
-          'Não foi possível identificar o código da venda desta movimentação.',
-        );
-        return;
-      }
-
-      await showVendaDetalheWebDialog(
-        context: context,
-        identificador: identificadorVenda,
-      );
-      return;
+    final venda = movimento.identificadorVendaVinculada;
+    final campos = <String, String>{
+      context.t('caixa.operacoes.closeDialogCashDesk'): _caixaDoMovimento(movimento),
+      context.t('caixa.operacoes.cancelDialogOperation'): _labelTipo(movimento.tipoMovimento),
+      context.t('caixa.operacoes.cancelDialogAmount'): _formatCurrency(movimento.valor),
+      context.t('caixa.operacoes.historyStatus'): _labelStatusMovimento(movimento.status),
+      context.t('caixa.operacoes.cancelDialogMethod'): _descricaoTipoRecebimentoMovimento(movimento),
+      context.t('agenda.form.responsible'): movimento.nomeColaborador,
+      context.t('cashDesk.movement.dateTime'): _formatDateTime(movimento.dataHoraMovimento),
+      context.t('caixa.operacoes.launchDialogReferenceLabel'): movimento.referencia,
+      context.t('cashDesk.movement.code'): movimento.codigoOperacao,
+      context.t('caixa.operacoes.launchDialogObservationLabel'): movimento.observacao,
+    };
+    final abrirVenda = await showSixWebDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.t('cashDesk.movement.details')),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final campo in campos.entries.where((item) => item.value.trim().isNotEmpty))
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(campo.key),
+                    subtitle: SelectableText(campo.value),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(context.t('common.close'))),
+          if (venda != null)
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(context.t('cashDesk.movement.openSale')),
+            ),
+        ],
+      ),
+    );
+    if (abrirVenda == true && mounted && venda != null) {
+      await showVendaDetalheWebDialog(context: context, identificador: venda);
     }
-
-    if (!mounted) return;
-    final String forma = _descricaoTipoRecebimentoMovimento(movimento);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('Forma relacionada: $forma')));
-  }
-
-  bool _isMovimentoVenda(MovimentoCaixa movimento) {
-    final String tipoMovimento = movimento.tipoMovimento.trim().toLowerCase();
-    return tipoMovimento == 'venda' || tipoMovimento.startsWith('venda_');
-  }
-
-  String _identificadorVendaMovimento(MovimentoCaixa movimento) {
-    final String codigoOperacao = movimento.codigoOperacao.trim();
-    if (codigoOperacao.isNotEmpty) {
-      return codigoOperacao;
-    }
-
-    final String referencia = movimento.referencia.trim();
-    if (referencia.toLowerCase() == 'sem referencia') {
-      return '';
-    }
-    return referencia;
   }
 
   String _labelTipo(dynamic tipo) {

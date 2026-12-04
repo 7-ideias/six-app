@@ -1477,6 +1477,12 @@ const Map<String, Map<String, String>> _fallbacks = {
     'caixa.operacoes.closeDialogSubtitle':
         'Revise o resumo antes de concluir. Esta ação não poderá ser desfeita.',
     'caixa.operacoes.closeDialogCashDesk': 'Caixa',
+    'cashDesk.movement.unknownDesk': 'Caixa não identificado',
+    'cashDesk.movement.details': 'Detalhes do lançamento',
+    'cashDesk.movement.cancelInAgenda': 'Cancele este recebimento pela Agenda Financeira para atualizar o caixa e o financeiro juntos.',
+    'cashDesk.movement.openSale': 'Ver detalhes da venda',
+    'cashDesk.movement.dateTime': 'Data e hora',
+    'cashDesk.movement.code': 'Código da operação',
     'caixa.operacoes.closeDialogMovements': 'Movimentos',
     'caixa.operacoes.closeDialogExpectedBalance': 'Saldo esperado',
     'caixa.operacoes.closeDialogChecklistComplete':
@@ -5072,6 +5078,12 @@ const Map<String, Map<String, String>> _fallbacks = {
     'caixa.operacoes.closeDialogSubtitle':
         'Review the summary before continuing. This action cannot be undone.',
     'caixa.operacoes.closeDialogCashDesk': 'Cash register',
+    'cashDesk.movement.unknownDesk': 'Unknown register',
+    'cashDesk.movement.details': 'Movement details',
+    'cashDesk.movement.cancelInAgenda': 'Cancel this receipt in the Financial Agenda to update both the register and the financial record.',
+    'cashDesk.movement.openSale': 'View sale details',
+    'cashDesk.movement.dateTime': 'Date and time',
+    'cashDesk.movement.code': 'Operation code',
     'caixa.operacoes.closeDialogMovements': 'Transactions',
     'caixa.operacoes.closeDialogExpectedBalance': 'Expected balance',
     'caixa.operacoes.closeDialogChecklistComplete':
@@ -8394,6 +8406,12 @@ const Map<String, Map<String, String>> _fallbacks = {
     'caixa.operacoes.closeDialogSubtitle':
         'Revise el resumen antes de continuar. Esta acción no se puede deshacer.',
     'caixa.operacoes.closeDialogCashDesk': 'Caja',
+    'cashDesk.movement.unknownDesk': 'Caja sin identificar',
+    'cashDesk.movement.details': 'Detalles del movimiento',
+    'cashDesk.movement.cancelInAgenda': 'Cancela este cobro en la Agenda Financiera para actualizar la caja y el registro financiero a la vez.',
+    'cashDesk.movement.openSale': 'Ver detalles de la venta',
+    'cashDesk.movement.dateTime': 'Fecha y hora',
+    'cashDesk.movement.code': 'Código de operación',
     'caixa.operacoes.closeDialogMovements': 'Movimientos',
     'caixa.operacoes.closeDialogExpectedBalance': 'Saldo esperado',
     'caixa.operacoes.closeDialogChecklistComplete':
