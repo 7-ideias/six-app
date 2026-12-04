@@ -670,7 +670,7 @@ class _OperacoesCaixaMobileScreenState
           _buildHeaderCard(loading: aguardandoDadosIniciais),
           reduceMotion: reduceMotion,
         ),
-        if (_podeFiltrarTodosOsCaixas) ...<Widget>[
+        if (_usuarioEhAdministrador) ...<Widget>[
           SizedBox(height: 12),
           _entry(
             _buildFiltroCaixasCard(),
@@ -2869,6 +2869,10 @@ class _OperacoesCaixaMobileScreenState
       return;
     }
     final atual = selected is ({CaixaOuGuiche edit}) ? selected.edit : null;
+    await _editarNomeCaixa(atual: atual);
+  }
+
+  Future<CaixaOuGuiche?> _editarNomeCaixa({CaixaOuGuiche? atual, bool selecionar = true}) async {
     final novo = await showModalBottomSheet<CaixaOuGuiche>(
       context: context,
       isScrollControlled: true,
@@ -2887,16 +2891,17 @@ class _OperacoesCaixaMobileScreenState
         )),
       ),
     );
-    if (!mounted || novo == null) return;
+    if (!mounted || novo == null) return null;
     setState(() {
       _caixasDisponiveis = [
         for (final desk in _caixasDisponiveis) desk.id == novo.id ? novo : desk,
         if (!_caixasDisponiveis.any((desk) => desk.id == novo.id)) novo,
       ];
-      if (atual == null || _caixaSelecionado?.id == novo.id) {
+      if (selecionar && (atual == null || _caixaSelecionado?.id == novo.id)) {
         _caixaSelecionado = novo;
       }
     });
+    return novo;
   }
 
   Future<void> _selecionarCaixaFiltro() async {
@@ -2904,6 +2909,13 @@ class _OperacoesCaixaMobileScreenState
       context: context,
       title: context.t('cashDesk.filter.title'),
       allLabel: context.t('cashDesk.filter.all'),
+    createAction: _usuarioEhAdministrador ? (
+      label: context.t('cashDesk.create.add'),
+      create: () async {
+        final caixa = await _editarNomeCaixa(selecionar: false);
+        return caixa == null ? null : SixMobileSelectionOption(value: caixa.id, title: caixa.nome, icon: Icons.store_outlined);
+      },
+    ) : null,
       searchHint: context.t('common.search'),
       emptyTitle: _txt('caixa.operacoes.mobile.noCashDesk', 'Nenhum caixa disponível.'),
       selectedValues: _selecaoAtual,

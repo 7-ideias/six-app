@@ -15,30 +15,31 @@ void main() {
         supportedLocales: const <Locale>[Locale('pt')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Builder(
-          builder: (BuildContext context) => Scaffold(
-            body: FilledButton(
-              onPressed: () async {
-                result = await showSixMobileMultiSelectionSheet<String>(
-                  context: context,
-                  title: 'Vendedores',
-                  options: const <SixMobileSelectionOption<String>>[
-                    SixMobileSelectionOption<String>(
-                      value: 'ana',
-                      title: 'Ana',
-                    ),
-                    SixMobileSelectionOption<String>(
-                      value: 'bruno',
-                      title: 'Bruno',
-                    ),
-                  ],
-                  selectedValues: const <String>{},
-                  allLabel: 'Todos os vendedores',
-                  emptyTitle: 'Nenhum vendedor',
-                );
-              },
-              child: const Text('Abrir mobile'),
-            ),
-          ),
+          builder:
+              (BuildContext context) => Scaffold(
+                body: FilledButton(
+                  onPressed: () async {
+                    result = await showSixMobileMultiSelectionSheet<String>(
+                      context: context,
+                      title: 'Vendedores',
+                      options: const <SixMobileSelectionOption<String>>[
+                        SixMobileSelectionOption<String>(
+                          value: 'ana',
+                          title: 'Ana',
+                        ),
+                        SixMobileSelectionOption<String>(
+                          value: 'bruno',
+                          title: 'Bruno',
+                        ),
+                      ],
+                      selectedValues: const <String>{},
+                      allLabel: 'Todos os vendedores',
+                      emptyTitle: 'Nenhum vendedor',
+                    );
+                  },
+                  child: const Text('Abrir mobile'),
+                ),
+              ),
         ),
       ),
     );
@@ -92,4 +93,95 @@ void main() {
 
     expect(result, isEmpty);
   });
+  for (final brightness in Brightness.values) {
+    for (final web in [true, false]) {
+      testWidgets('cadastro no filtro mantém a seleção ($web, $brightness)', (
+        tester,
+      ) async {
+        Set<String>? applied;
+        var attempts = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(brightness: brightness),
+            locale: const Locale('pt'),
+            supportedLocales: const [Locale('pt')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  if (web) {
+                    return SixWebMultiSelectField(
+                      width: 260,
+                      label: 'Filtrar caixas',
+                      value: 'Caixa 1',
+                      options: const [
+                        SixWebMultiSelectOption(value: '1', label: 'Caixa 1'),
+                      ],
+                      selectedValues: const {'1'},
+                      allLabel: 'Todos',
+                      searchHint: 'Buscar',
+                      emptyLabel: 'Vazio',
+                      onChanged: (ids) => applied = ids,
+                      createAction: (
+                        label: 'Adicionar caixa',
+                        create:
+                            () async =>
+                                ++attempts == 1
+                                    ? null
+                                    : const SixWebMultiSelectOption(
+                                      value: '2',
+                                      label: 'Caixa 2',
+                                    ),
+                      ),
+                    );
+                  }
+                  return TextButton(
+                    child: const Text('Filtrar caixas'),
+                    onPressed: () async {
+                      applied = await showSixMobileMultiSelectionSheet<String>(
+                        context: context,
+                        title: 'Filtrar caixas',
+                        allLabel: 'Todos',
+                        emptyTitle: 'Vazio',
+                        options: const [
+                          SixMobileSelectionOption(
+                            value: '1',
+                            title: 'Caixa 1',
+                          ),
+                        ],
+                        selectedValues: const {'1'},
+                        createAction: (
+                          label: 'Adicionar caixa',
+                          create:
+                              () async =>
+                                  ++attempts == 1
+                                      ? null
+                                      : const SixMobileSelectionOption(
+                                        value: '2',
+                                        title: 'Caixa 2',
+                                      ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Filtrar caixas'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Adicionar caixa'));
+        await tester.pumpAndSettle();
+        expect(find.text('Caixa 2'), findsNothing);
+        await tester.tap(find.text('Adicionar caixa'));
+        await tester.pumpAndSettle();
+        expect(applied, isNull);
+        await tester.tap(find.text('Caixa 2'));
+        await tester.tap(find.text('Aplicar'));
+        await tester.pumpAndSettle();
+        expect(applied, {'1', '2'});
+      });
+    }
+  }
 }

@@ -535,9 +535,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        if (_podeFiltrarTodosOsCaixas || (_temCaixaAberto && !_visaoConsolidada)) ...[
+                        if (_usuarioEhAdministrador || (_temCaixaAberto && !_visaoConsolidada)) ...[
                           SixWebCashSessionBar(
-                            filter: _podeFiltrarTodosOsCaixas ? _buildFiltroCaixaAction() : null,
+                            filter: _usuarioEhAdministrador ? _buildFiltroCaixaAction() : null,
                             onClose: _temCaixaAberto && !_visaoConsolidada ? _confirmarEncerramentoSessao : null,
                           ),
                           SixWebPageShell.sectionGap,
@@ -956,7 +956,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                   editLabel: context.t('cashDesk.rename.title'),
                   onEdit: _usuarioEhAdministrador ? (id) {
                     final caixa = _primeiroCaixaPorId(id);
-                    if (caixa != null) _editarNomeCaixa(caixa);
+                    if (caixa != null) _editarNomeCaixa(atual: caixa);
                   } : null,
                 ),
               ),
@@ -1945,7 +1945,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     );
   }
 
-  Future<void> _editarNomeCaixa([CaixaOuGuiche? atual]) async {
+  Future<CaixaOuGuiche?> _editarNomeCaixa({CaixaOuGuiche? atual, bool selecionar = true}) async {
     final novo = await showSixWebDialog<CaixaOuGuiche>(
       context: context,
       barrierDismissible: false,
@@ -1958,16 +1958,17 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         )),
       ),
     );
-    if (!mounted || novo == null) return;
+    if (!mounted || novo == null) return null;
     setState(() {
       _caixasDisponiveis = [
         for (final desk in _caixasDisponiveis) desk.id == novo.id ? novo : desk,
         if (!_caixasDisponiveis.any((desk) => desk.id == novo.id)) novo,
       ];
-      if (atual == null || _caixaSelecionado?.id == novo.id) {
+      if (selecionar && (atual == null || _caixaSelecionado?.id == novo.id)) {
         _caixaSelecionado = novo;
       }
     });
+    return novo;
   }
 
   Widget _buildFiltroCaixaAction() => SixWebMultiSelectField(
@@ -1977,6 +1978,13 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     icon: Icons.store_outlined,
     enabled: !_isLoading,
     allLabel: context.t('cashDesk.filter.all'),
+    createAction: _usuarioEhAdministrador ? (
+      label: context.t('cashDesk.create.add'),
+      create: () async {
+        final caixa = await _editarNomeCaixa(selecionar: false);
+        return caixa == null ? null : SixWebMultiSelectOption(value: caixa.id, label: caixa.nome);
+      },
+    ) : null,
     searchHint: context.t('common.search'),
     emptyLabel: _txt('caixa.operacoes.mobile.noCashDesk', 'Nenhum caixa disponível.'),
     selectedValues: _selecaoAtual,
