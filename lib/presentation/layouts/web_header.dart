@@ -7,6 +7,7 @@ class WebHeader extends StatelessWidget {
     super.key,
     required this.title,
     required this.sidebarExpanded,
+    required this.workspaceWidth,
     required this.onToggleSidebar,
     this.currentCommerceName,
     this.actions = const <Widget>[],
@@ -14,6 +15,7 @@ class WebHeader extends StatelessWidget {
 
   final String title;
   final bool sidebarExpanded;
+  final double workspaceWidth;
   final VoidCallback onToggleSidebar;
   final String? currentCommerceName;
   final List<Widget> actions;
@@ -39,7 +41,7 @@ class WebHeader extends StatelessWidget {
           final String commerceName = currentCommerceName?.trim() ?? '';
           final bool showCommerceContext = !compact && commerceName.isNotEmpty;
 
-          return Row(
+          final leading = Row(
             children: <Widget>[
               IconButton(
                 style: IconButton.styleFrom(
@@ -64,41 +66,42 @@ class WebHeader extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: tokens.primaryText,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: tokens.primaryText,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-              if (showCommerceContext || actions.isNotEmpty) ...<Widget>[
-                const SizedBox(width: 16),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (showCommerceContext)
-                      _CommerceContextPill(
-                        currentCommerceName: commerceName,
-                      ),
-                    for (int index = 0; index < actions.length; index++)
-                      Padding(
-                        padding: EdgeInsets.only(
-                          left: showCommerceContext || index > 0 ? 8 : 0,
-                        ),
-                        child: actions[index],
-                      ),
-                  ],
+            ],
+          );
+
+          return Row(
+            children: <Widget>[
+              if (showCommerceContext) ...<Widget>[
+                // The workspace includes the animated sidebar to the left.
+                SizedBox(
+                  width: constraints.maxWidth + 16 - workspaceWidth / 2 -
+                      _CommerceContextPill.maxWidth / 2,
+                  child: leading,
                 ),
-              ],
+                SizedBox(
+                  width: _CommerceContextPill.maxWidth,
+                  child: Center(
+                    child: _CommerceContextPill(currentCommerceName: commerceName),
+                  ),
+                ),
+                const Spacer(),
+              ] else
+                Expanded(child: leading),
+              for (int index = 0; index < actions.length; index++)
+                Padding(
+                  padding: EdgeInsets.only(left: index == 0 ? 16 : 8),
+                  child: actions[index],
+                ),
             ],
           );
         },
@@ -110,6 +113,7 @@ class WebHeader extends StatelessWidget {
 class _CommerceContextPill extends StatelessWidget {
   const _CommerceContextPill({required this.currentCommerceName});
 
+  static const double maxWidth = 260;
   final String currentCommerceName;
 
   @override
@@ -118,7 +122,8 @@ class _CommerceContextPill extends StatelessWidget {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
 
     return Container(
-      constraints: const BoxConstraints(maxWidth: 260),
+      key: const Key('web-header-commerce'),
+      constraints: const BoxConstraints(maxWidth: maxWidth),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: tokens.surfaceMuted,
@@ -135,33 +140,14 @@ class _CommerceContextPill extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Flexible(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  _headerText(
-                    context,
-                    'web.shell.currentCommerce',
-                    'Comércio atual',
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: tokens.mutedText,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  currentCommerceName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: tokens.primaryText,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+            child: Text(
+              currentCommerceName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: tokens.primaryText,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],

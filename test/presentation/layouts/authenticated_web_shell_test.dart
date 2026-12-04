@@ -22,8 +22,14 @@ void main() {
       expect(_headerTitle('Comércio atual'), findsNothing);
 
       await _pumpShell(tester, actions: actions);
-      expect(_headerTitle('Comércio atual'), findsOneWidget);
+      expect(_headerTitle('Comércio atual'), findsNothing);
       expect(_headerTitle('Comércio Teste'), findsOneWidget);
+      final pill = find.byKey(const Key('web-header-commerce'));
+      final workspace = find.byKey(const Key('web-shell-workspace'));
+      expect(tester.getCenter(pill).dx, tester.getCenter(workspace).dx);
+      await tester.tap(find.byIcon(Icons.menu_open_rounded));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(pill).dx, tester.getCenter(workspace).dx);
     });
 
     testWidgets('renderiza a navegacao ativa do registry sem relatorios', (

@@ -180,6 +180,7 @@ class _AuthenticatedWebShellState extends State<AuthenticatedWebShell> {
                         data: webTheme,
                         child: WebHeader(
                           title: activeTitle,
+                          workspaceWidth: constraints.maxWidth,
                           sidebarExpanded: expanded,
                           onToggleSidebar: _toggleSidebar,
                           currentCommerceName: widget.currentCommerceName,
