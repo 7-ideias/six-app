@@ -65,29 +65,6 @@ abstract final class WebNavigationRegistry {
           destination: WebNavigationDestination.operationsPointOfSale,
         ),
         WebNavigationItem(
-          id: WebNavigationIds.operationsSales,
-          labelKey: 'web.navigation.operations.sales',
-          labelFallback: 'Vendas',
-          icon: Icons.receipt_long_outlined,
-          visibility: WebNavigationVisibilityRule.anyOf(
-            <WebNavigationPermission>[
-              WebNavigationPermission.podeConsultarVendas,
-            ],
-          ),
-          destination: WebNavigationDestination.operationsSales,
-        ),
-        WebNavigationItem(
-          id: WebNavigationIds.cash,
-          labelKey: 'web.navigation.cash',
-          labelFallback: 'Caixa',
-          icon: Icons.payments_outlined,
-          visibility:
-              WebNavigationVisibilityRule.anyOf(<WebNavigationPermission>[
-                WebNavigationPermission.podeReceberNoCaixa,
-              ]),
-          destination: WebNavigationDestination.cash,
-        ),
-        WebNavigationItem(
           id: WebNavigationIds.operationsTechnicalServices,
           labelKey: 'web.navigation.operations.technicalService',
           labelFallback: 'Assistências técnicas',
@@ -98,6 +75,29 @@ abstract final class WebNavigationRegistry {
             ],
           ),
           destination: WebNavigationDestination.operationsTechnicalServices,
+        ),
+        WebNavigationItem(
+          id: WebNavigationIds.operationsSales,
+          labelKey: 'web.navigation.operations.sales',
+          labelFallback: 'Consultar vendas',
+          icon: Icons.search_rounded,
+          visibility: WebNavigationVisibilityRule.anyOf(
+            <WebNavigationPermission>[
+              WebNavigationPermission.podeConsultarVendas,
+            ],
+          ),
+          destination: WebNavigationDestination.operationsSales,
+        ),
+        WebNavigationItem(
+          id: WebNavigationIds.cash,
+          labelKey: 'web.navigation.operations.cash',
+          labelFallback: 'Operações de caixa',
+          icon: Icons.payments_outlined,
+          visibility:
+              WebNavigationVisibilityRule.anyOf(<WebNavigationPermission>[
+                WebNavigationPermission.podeReceberNoCaixa,
+              ]),
+          destination: WebNavigationDestination.cash,
         ),
         WebNavigationItem(
           id: WebNavigationIds.operationsPurchases,

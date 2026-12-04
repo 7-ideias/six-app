@@ -24,16 +24,16 @@ void main() {
       );
       expect(_childIds(operations), <String>[
         WebNavigationIds.operationsPos,
+        WebNavigationIds.operationsTechnicalServices,
         WebNavigationIds.operationsSales,
         WebNavigationIds.cash,
-        WebNavigationIds.operationsTechnicalServices,
         WebNavigationIds.operationsPurchases,
       ]);
       expect(_childLabels(operations), <String>[
         'Frente de caixa',
-        'Vendas',
-        'Caixa',
         'Assistências técnicas',
+        'Consultar vendas',
+        'Operações de caixa',
         'Compras',
       ]);
       expect(
@@ -66,7 +66,7 @@ void main() {
       expect(_childIds(financial), <String>[WebNavigationIds.financialAgenda]);
 
       expect(_requiredItem(WebNavigationIds.home).labelFallback, 'Início');
-      expect(_requiredItem(WebNavigationIds.cash).labelFallback, 'Caixa');
+      expect(_requiredItem(WebNavigationIds.cash).labelFallback, 'Operações de caixa');
       expect(
         _requiredItem(WebNavigationIds.settings).labelFallback,
         'Configurações',
@@ -206,8 +206,8 @@ void main() {
         WebNavigationIds.operationsPurchases,
       );
 
-      expect(technicalIndex, greaterThanOrEqualTo(0));
-      expect(purchasesIndex, technicalIndex + 1);
+      expect(technicalIndex, childIds.indexOf(WebNavigationIds.operationsPos) + 1);
+      expect(purchasesIndex, childIds.indexOf(WebNavigationIds.cash) + 1);
       expect(
         operations.children[purchasesIndex].destination,
         WebNavigationDestination.operationsPurchases,

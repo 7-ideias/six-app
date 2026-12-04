@@ -40,7 +40,7 @@ void main() {
       await _pumpShell(tester, actions: actions);
 
       expect(find.text('Início'), findsWidgets);
-      expect(find.text('Operações'), findsWidgets);
+      expect(find.text('Atendimento'), findsWidgets);
       expect(find.text('Catálogo'), findsWidgets);
       expect(find.text('Pessoas'), findsWidgets);
       expect(find.text('Financeiro'), findsWidgets);
@@ -57,10 +57,10 @@ void main() {
       );
       expect(find.byKey(const Key('web-shell-content')), findsOneWidget);
 
-      await tester.tap(find.text('Operações'));
+      await tester.tap(find.text('Atendimento'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Caixa'), findsWidgets);
+      expect(find.text('Operações de caixa'), findsWidgets);
     });
 
     testWidgets(
@@ -170,7 +170,7 @@ void main() {
         await _pumpShell(tester, actions: actions, size: const Size(1366, 768));
 
         for (final String groupLabel in <String>[
-          'Operações',
+          'Atendimento',
           'Catálogo',
           'Pessoas',
           'Financeiro',
@@ -230,11 +230,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(_headerTitle('Clientes'), findsOneWidget);
 
-      await tester.tap(find.text('Operações'));
+      await tester.tap(find.text('Atendimento'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Caixa'));
+      await tester.tap(find.text('Operações de caixa'));
       await tester.pumpAndSettle();
-      expect(_headerTitle('Caixa'), findsWidgets);
+      expect(_headerTitle('Operações de caixa'), findsWidgets);
 
       await tester.tap(
         find
@@ -528,7 +528,8 @@ const List<String> _webShellI18nKeys = <String>[
   'web.navigation.people.customers',
   'web.navigation.people.collaborators',
   'web.navigation.people.performance',
-  'web.navigation.cash',
+  'web.navigation.operations.cash',
+  'web.navigation.operations.sales',
   'web.navigation.financial',
   'web.navigation.financial.agenda',
   'web.navigation.settings',
