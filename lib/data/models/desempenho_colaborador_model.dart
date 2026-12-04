@@ -162,7 +162,7 @@ class DesempenhoColaboradorComparativoModel {
   final int metasBatidas;
   final int metasEmRisco;
   final double scoreMedio;
-  final double valorTotalVendido;
+  final double? valorTotalVendido;
   final int quantidadeVendas;
   final int quantidadeAtendimentos;
   final int quantidadeAtendimentosFinalizados;
@@ -177,7 +177,9 @@ class DesempenhoColaboradorComparativoModel {
       metasBatidas: _toInt(json['metasBatidas']),
       metasEmRisco: _toInt(json['metasEmRisco']),
       scoreMedio: _toDouble(json['scoreMedio']),
-      valorTotalVendido: _toDouble(json['valorTotalVendido']),
+      valorTotalVendido: json['valorTotalVendido'] == null
+          ? null
+          : _toDouble(json['valorTotalVendido']),
       quantidadeVendas: _toInt(json['quantidadeVendas']),
       quantidadeAtendimentos: _toInt(json['quantidadeAtendimentos']),
       quantidadeAtendimentosFinalizados: _toInt(
@@ -228,7 +230,7 @@ class DesempenhoColaboradorComparativoModel {
             metasEmRisco:
                 metas.where((item) => item.percentualAtingido < 70).length,
             scoreMedio: score,
-            valorTotalVendido: 0,
+            valorTotalVendido: null,
             quantidadeVendas: 0,
             quantidadeAtendimentos: 0,
             quantidadeAtendimentosFinalizados: 0,

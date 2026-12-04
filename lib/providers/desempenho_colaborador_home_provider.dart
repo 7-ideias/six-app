@@ -111,6 +111,10 @@ class DesempenhoColaboradorHomeProvider extends ChangeNotifier {
 
   List<DesempenhoColaboradorItemModel> get resultados =>
       List.unmodifiable(_resumo.resultados.take(maxResultados));
+  bool get showTeamComparison =>
+      isAdmin && (comparativos.length > 1 ||
+          (comparativos.isNotEmpty && metasAtivas.isEmpty));
+
   List<DesempenhoColaboradorItemModel> get metasAtivas => _resumo.resultados;
   List<DesempenhoColaboradorComparativoModel> get comparativos =>
       _resumo.comparativos;

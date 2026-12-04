@@ -570,14 +570,23 @@ class _KpiGrid extends StatelessWidget {
       _KpiData(
         id: 'score',
         icon: Icons.speed_rounded,
-        label: context.t('performance.dashboard.score', fallback: 'Desempenho'),
-        numericValue: data.scoreMedio,
+        label: context.t(
+          'performance.dashboard.score',
+          fallback: 'Atingimento das metas',
+        ),
+        numericValue: data.totalMetas > 0 ? data.scoreMedio : null,
+        textValue: context.t(
+          'performance.dashboard.noGoal',
+          fallback: 'Sem meta',
+        ),
         numericFormatter:
             (double value) =>
                 regionalizacao.formatPercent(value, decimalPlaces: 1),
         caption: context
             .t(
-              'performance.dashboard.activeGoals',
+              data.totalMetas == 1
+                  ? 'performance.dashboard.oneActiveGoal'
+                  : 'performance.dashboard.activeGoals',
               fallback: '{count} metas ativas',
             )
             .replaceAll(
@@ -796,7 +805,7 @@ class _PerformanceChart extends StatelessWidget {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final List<_ChartItem> items =
         _chartItems(context, provider).take(10).toList();
-    final bool teamComparison = provider.isAdmin && provider.comparativos.length > 1;
+    final bool teamComparison = provider.showTeamComparison;
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
       decoration: BoxDecoration(
@@ -857,22 +866,45 @@ class _PerformanceChart extends StatelessWidget {
                       width: 148,
                       child: Column(
                         children: [
-                          PerformanceProgressRing(
-                            percent: item.value,
-                            formattedPercent: regionalizacao.formatPercent(
-                              item.value,
-                              decimalPlaces: item.value % 1 == 0 ? 0 : 1,
+                          if (item.hasGoal)
+                            PerformanceProgressRing(
+                              percent: item.value,
+                              formattedPercent: regionalizacao.formatPercent(
+                                item.value,
+                                decimalPlaces: item.value % 1 == 0 ? 0 : 1,
+                              ),
+                              label: item.label,
+                              size: 96,
+                              color: tokens.info,
+                              trackColor: tokens.divider,
+                              textColor: tokens.primaryText,
+                            )
+                          else
+                            SizedBox(
+                              height: 96,
+                              child: Center(
+                                child: Text(
+                                  context.t('performance.dashboard.noGoal', fallback: 'Sem meta'),
+                                ),
+                              ),
                             ),
-                            label: item.label,
-                            size: 96,
-                            color: tokens.info,
-                            trackColor: tokens.divider,
-                            textColor: tokens.primaryText,
-                          ),
                           const SizedBox(height: 8),
                           ExcludeSemantics(
+                            excluding: item.hasGoal,
                             child: Text(item.label, textAlign: TextAlign.center),
                           ),
+                          if (item.sales != null)
+                            Text(
+                              context
+                                  .t(
+                                    'performance.dashboard.memberSales',
+                                    fallback: '{amount} em vendas',
+                                  )
+                                  .replaceAll(
+                                    '{amount}',
+                                    regionalizacao.formatCurrency(item.sales!),
+                                  ),
+                            ),
                         ],
                       ),
                     ),
@@ -888,7 +920,7 @@ class _PerformanceChart extends StatelessWidget {
     BuildContext context,
     DesempenhoColaboradorHomeProvider provider,
   ) {
-    if (provider.isAdmin && provider.comparativos.length > 1) {
+    if (provider.showTeamComparison) {
       final List<_ChartItem> comparativos = provider.comparativos
           .map(
             (item) => _ChartItem(
@@ -897,6 +929,8 @@ class _PerformanceChart extends StatelessWidget {
                       ? provider.nomeDoParticipante(item.idColaborador)
                       : item.nomeColaborador,
               value: item.scoreMedio,
+              hasGoal: item.totalMetas > 0,
+              sales: item.valorTotalVendido,
             ),
           )
           .toList(growable: false);
@@ -917,7 +951,15 @@ class _PerformanceChart extends StatelessWidget {
 }
 
 class _ChartItem {
-  const _ChartItem({required this.label, required this.value});
+  const _ChartItem({
+    required this.label,
+    required this.value,
+    this.hasGoal = true,
+    this.sales,
+  });
+
+  final bool hasGoal;
+  final double? sales;
 
   final String label;
   final double value;
