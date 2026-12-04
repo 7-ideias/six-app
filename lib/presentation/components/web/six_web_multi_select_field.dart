@@ -417,19 +417,18 @@ class _SixWebMultiSelectMenuEntryState
                       ),
             ),
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 6,
               children: <Widget>[
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
                   child: Text(context.t('common.cancel')),
                 ),
-                const SizedBox(width: 4),
                 TextButton(
                   onPressed: () => setState(_selection.clear),
                   child: Text(context.t('common.clear')),
                 ),
-                const SizedBox(width: 8),
                 FilledButton(
                   onPressed:
                       () => Navigator.of(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_selection_sheet.dart';
 import 'package:sixpos/presentation/components/web/six_web_multi_select_field.dart';
@@ -12,6 +13,7 @@ void main() {
       MaterialApp(
         locale: const Locale('pt'),
         supportedLocales: const <Locale>[Locale('pt')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Builder(
           builder: (BuildContext context) => Scaffold(
             body: FilledButton(
@@ -59,6 +61,7 @@ void main() {
       MaterialApp(
         locale: const Locale('pt'),
         supportedLocales: const <Locale>[Locale('pt')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Scaffold(
           body: Align(
             alignment: Alignment.topLeft,
