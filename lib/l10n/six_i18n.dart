@@ -1777,6 +1777,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'performance.dashboard.cashCaption': 'Situação do comércio atual',
     'performance.dashboard.cashCaptionMine': 'Situação do meu caixa',
     'performance.dashboard.teamComparison': 'Comparativo da equipe',
+    'performance.dashboard.teamAverageCaption': 'Atingimento médio das metas por colaborador.',
     'performance.dashboard.goalProgress': 'Progresso das metas',
     'performance.dashboard.chartCaption':
         'Percentual realizado em relação ao objetivo do período.',
@@ -5384,6 +5385,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'performance.dashboard.cashCaption': 'Current business status',
     'performance.dashboard.cashCaptionMine': 'My current cash register',
     'performance.dashboard.teamComparison': 'Team comparison',
+    'performance.dashboard.teamAverageCaption': 'Average goal attainment per team member.',
     'performance.dashboard.goalProgress': 'Goal progress',
     'performance.dashboard.chartCaption':
         'Percentage completed against the period target.',
@@ -8727,6 +8729,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'performance.dashboard.cashCaption': 'Situación actual del comercio',
     'performance.dashboard.cashCaptionMine': 'Situación de mi caja',
     'performance.dashboard.teamComparison': 'Comparativo del equipo',
+    'performance.dashboard.teamAverageCaption': 'Cumplimiento medio de las metas por colaborador.',
     'performance.dashboard.goalProgress': 'Progreso de las metas',
     'performance.dashboard.chartCaption':
         'Porcentaje realizado respecto al objetivo del período.',

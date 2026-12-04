@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +9,7 @@ import '../../../design_system/themes/six_mobile_color_scheme.dart';
 import '../../../l10n/six_i18n.dart';
 import '../../../providers/desempenho_colaborador_home_provider.dart';
 import '../../../providers/locale_settings_provider.dart';
+import '../performance_progress_ring.dart';
 import '../six_backend_loading.dart';
 
 class PerformanceHomeMobileDashboard extends StatelessWidget {
@@ -88,6 +88,7 @@ class PerformanceHomeMobileDashboard extends StatelessWidget {
                             'performance-mobile-chart-${provider.loadRevision}',
                           ),
                           provider: provider,
+                          regionalizacao: regionalizacao,
                         ),
                         const SizedBox(height: 12),
                         _MobileGoals(
@@ -806,29 +807,22 @@ class _MobileKpiCard extends StatelessWidget {
   }
 }
 
-class _MobileChart extends StatefulWidget {
-  const _MobileChart({super.key, required this.provider});
+class _MobileChart extends StatelessWidget {
+  const _MobileChart({
+    super.key,
+    required this.provider,
+    required this.regionalizacao,
+  });
 
   final DesempenhoColaboradorHomeProvider provider;
-
-  @override
-  State<_MobileChart> createState() => _MobileChartState();
-}
-
-class _MobileChartState extends State<_MobileChart> {
-  int _touchedIndex = -1;
+  final LocaleSettingsProvider regionalizacao;
 
   @override
   Widget build(BuildContext context) {
     final SixMobileColorScheme colors = context.sixMobileColors;
     final List<_MobileChartItem> items =
-        _items(context, widget.provider).take(6).toList();
-    final bool reduceMotion =
-        MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.accessibleNavigationOf(context);
-    final String chartKey = items
-        .map((item) => '${item.label}:${item.value.toStringAsFixed(3)}')
-        .join('|');
+        _items(context, provider).take(6).toList();
+    final bool teamComparison = provider.isAdmin && provider.comparativos.length > 1;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 16, 10, 12),
@@ -842,14 +836,10 @@ class _MobileChartState extends State<_MobileChart> {
         children: <Widget>[
           Text(
             context.t(
-              widget.provider.isAdmin && widget.provider.comparativos.length > 1
+              teamComparison
                   ? 'performance.dashboard.teamComparison'
                   : 'performance.dashboard.goalProgress',
-              fallback:
-                  widget.provider.isAdmin &&
-                          widget.provider.comparativos.length > 1
-                      ? 'Comparativo da equipe'
-                      : 'Progresso das metas',
+              fallback: teamComparison ? 'Comparativo da equipe' : 'Progresso das metas',
             ),
             style: TextStyle(
               color: colors.titleText,
@@ -860,7 +850,9 @@ class _MobileChartState extends State<_MobileChart> {
           const SizedBox(height: 4),
           Text(
             context.t(
-              'performance.dashboard.chartCaption',
+              teamComparison
+                  ? 'performance.dashboard.teamAverageCaption'
+                  : 'performance.dashboard.chartCaption',
               fallback: 'Percentual realizado no período.',
             ),
             style: TextStyle(color: colors.mutedText, fontSize: 11),
@@ -880,161 +872,28 @@ class _MobileChartState extends State<_MobileChart> {
               ),
             )
           else
-            SizedBox(
-              height: 190,
-              child: Semantics(
-                label: context.t(
-                  widget.provider.isAdmin &&
-                          widget.provider.comparativos.length > 1
-                      ? 'performance.dashboard.teamComparison'
-                      : 'performance.dashboard.goalProgress',
-                  fallback:
-                      widget.provider.isAdmin &&
-                              widget.provider.comparativos.length > 1
-                          ? 'Comparativo da equipe'
-                          : 'Progresso das metas',
-                ),
-                child: TweenAnimationBuilder<double>(
-                  key: ValueKey<String>('performance-mobile-bars-$chartKey'),
-                  tween: Tween<double>(begin: reduceMotion ? 1 : 0, end: 1),
-                  duration:
-                      reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 650),
-                  curve: Curves.easeOutCubic,
-                  builder: (
-                    BuildContext context,
-                    double reveal,
-                    Widget? child,
-                  ) {
-                    return BarChart(
-                      BarChartData(
-                        minY: 0,
-                        maxY: math.max(
-                          120.0,
-                          items.fold<double>(
-                                0,
-                                (value, item) => math.max(value, item.value),
-                              ) +
-                              12,
-                        ),
-                        alignment: BarChartAlignment.spaceAround,
-                        borderData: FlBorderData(show: false),
-                        gridData: FlGridData(
-                          drawVerticalLine: false,
-                          getDrawingHorizontalLine:
-                              (_) => FlLine(
-                                color: colors.border.withValues(alpha: .7),
-                                strokeWidth: 1,
-                              ),
-                        ),
-                        titlesData: FlTitlesData(
-                          topTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          rightTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          leftTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          bottomTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 38,
-                              getTitlesWidget: (double value, TitleMeta meta) {
-                                final int index = value.round();
-                                if (index < 0 || index >= items.length) {
-                                  return const SizedBox.shrink();
-                                }
-                                return Padding(
-                                  padding: const EdgeInsets.only(top: 7),
-                                  child: SizedBox(
-                                    width: 48,
-                                    child: Text(
-                                      items[index].label,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: colors.mutedText,
-                                        fontSize: 9,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                        barTouchData: BarTouchData(
-                          touchCallback: (FlTouchEvent event, response) {
-                            final int nextIndex =
-                                event.isInterestedForInteractions &&
-                                        response?.spot != null
-                                    ? response!.spot!.touchedBarGroupIndex
-                                    : -1;
-                            if (nextIndex != _touchedIndex) {
-                              setState(() => _touchedIndex = nextIndex);
-                            }
-                          },
-                          touchTooltipData: BarTouchTooltipData(
-                            tooltipBgColor: colors.surfaceElevated,
-                            getTooltipItem:
-                                (
-                                  group,
-                                  groupIndex,
-                                  rod,
-                                  rodIndex,
-                                ) => BarTooltipItem(
-                                  '${items[groupIndex].label}\n${items[groupIndex].value.toStringAsFixed(1)}%',
-                                  TextStyle(
-                                    color: colors.titleText,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                          ),
-                        ),
-                        barGroups: items
-                            .asMap()
-                            .entries
-                            .map((entry) {
-                              final double value = entry.value.value;
-                              final Color color =
-                                  value >= 70 ? colors.accent : colors.error;
-                              final bool highlighted =
-                                  _touchedIndex == entry.key;
-                              final bool dimmed =
-                                  _touchedIndex >= 0 && !highlighted;
-                              return BarChartGroupData(
-                                x: entry.key,
-                                barRods: <BarChartRodData>[
-                                  BarChartRodData(
-                                    toY: value * reveal,
-                                    width: highlighted ? 22 : 18,
-                                    color: color.withValues(
-                                      alpha: dimmed ? .34 : 1,
-                                    ),
-                                    borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(6),
-                                    ),
-                                    backDrawRodData: BackgroundBarChartRodData(
-                                      show: true,
-                                      toY: 100,
-                                      color: colors.softSurface,
-                                    ),
-                                  ),
-                                ],
-                              );
-                            })
-                            .toList(growable: false),
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    PerformanceProgressRing(
+                      percent: item.value,
+                      formattedPercent: regionalizacao.formatPercent(
+                        item.value,
+                        decimalPlaces: item.value % 1 == 0 ? 0 : 1,
                       ),
-                      swapAnimationDuration: Duration.zero,
-                    );
-                  },
+                      label: item.label,
+                      size: 54,
+                      color: colors.primary,
+                      trackColor: colors.border,
+                      textColor: colors.titleText,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(child: ExcludeSemantics(child: Text(item.label))),
+                  ],
                 ),
               ),
-            ),
         ],
       ),
     );
