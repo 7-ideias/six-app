@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:sixpos/data/models/produto_imagem_model.dart';
 import 'package:sixpos/data/services/unidades/catalogo_unidades.dart';
@@ -172,6 +173,9 @@ class _FotoSelecionada extends XFile {
   _FotoSelecionada() : super.fromData(base64Decode(_png), mimeType: 'image/png');
   @override
   String get name => 'nova.png';
+
+  @override
+  Future<Uint8List> readAsBytes() async => base64Decode(_png);
 }
 
 class _FakeProdutoService extends ProdutoService {
