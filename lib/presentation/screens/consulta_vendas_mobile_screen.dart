@@ -734,20 +734,12 @@ class _ConsultaVendasMobileScreenState
       );
       return;
     }
-    await showModalBottomSheet<void>(
+    await showVendaDetalheMobileSheet(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.48),
-      builder: (BuildContext context) {
-        return _VendaDetalheMobileSheet(
-          api: _api,
-          identificador: venda.idOperacao,
-          scaffoldMessengerKey: _scaffoldMessengerKey,
-          title: venda.identificadorPreferencial,
-        );
-      },
+      api: _api,
+      identificador: venda.idOperacao,
+      title: venda.identificadorPreferencial,
+      scaffoldMessengerKey: _scaffoldMessengerKey,
     );
   }
 
@@ -3090,17 +3082,45 @@ class _ConsultaVendasDateSheetState extends State<_ConsultaVendasDateSheet> {
   }
 }
 
+Future<void> showVendaDetalheMobileSheet({
+  required BuildContext context,
+  required String identificador,
+  required String title,
+  ConsultaVendasApiClient? api,
+  VendaDetalheResponse? initialDetail,
+  GlobalKey<ScaffoldMessengerState>? scaffoldMessengerKey,
+}) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.48),
+    builder: (BuildContext context) {
+      return _VendaDetalheMobileSheet(
+        api: api ?? HttpConsultaVendasApiClient(),
+        initialDetail: initialDetail,
+        identificador: identificador,
+        scaffoldMessengerKey: scaffoldMessengerKey,
+        title: title,
+      );
+    },
+  );
+}
+
 class _VendaDetalheMobileSheet extends StatefulWidget {
   const _VendaDetalheMobileSheet({
     required this.api,
     required this.identificador,
-    required this.scaffoldMessengerKey,
+    this.initialDetail,
+    this.scaffoldMessengerKey,
     required this.title,
   });
 
   final ConsultaVendasApiClient api;
   final String identificador;
-  final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey;
+  final VendaDetalheResponse? initialDetail;
+  final GlobalKey<ScaffoldMessengerState>? scaffoldMessengerKey;
   final String title;
 
   @override
@@ -3116,7 +3136,9 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> {
   @override
   void initState() {
     super.initState();
-    _carregar();
+    _detalhe = widget.initialDetail;
+    _carregando = _detalhe == null;
+    if (_carregando) _carregar();
   }
 
   Future<void> _carregar() async {
@@ -3142,7 +3164,7 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> {
     await Clipboard.setData(ClipboardData(text: value));
     if (!mounted) return;
     final ScaffoldMessengerState? messenger =
-        widget.scaffoldMessengerKey.currentState;
+        widget.scaffoldMessengerKey?.currentState ?? ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
 
     messenger

@@ -3336,6 +3336,14 @@ const Map<String, Map<String, String>> _fallbacks = {
 
     // Devoluções mobile
     'devolucao.mobile.title': 'Devoluções',
+    'devolucao.lookup.number': 'Número da venda',
+    'devolucao.lookup.guide': 'Informe o número exibido em Consultar vendas ou no comprovante.',
+    'devolucao.lookup.sale': 'Venda {number}',
+    'devolucao.lookup.open': 'Em aberto',
+    'devolucao.lookup.explanation': 'Para devolver ou trocar produtos, conclua o recebimento desta venda.',
+    'devolucao.lookup.view': 'Ver venda',
+    'devolucao.lookup.another': 'Buscar outra venda',
+    'devolucao.lookup.missing': 'Não encontramos uma venda com esse número.',
     'devolucao.mobile.introTitle': 'Localize a venda',
     'devolucao.mobile.introSubtitle':
         'Use o código do comprovante para iniciar uma devolução ou troca.',
@@ -6637,6 +6645,14 @@ const Map<String, Map<String, String>> _fallbacks = {
 
     // Mobile returns
     'devolucao.mobile.title': 'Returns',
+    'devolucao.lookup.number': 'Sale number',
+    'devolucao.lookup.guide': 'Enter the number shown in the sales list or on the receipt.',
+    'devolucao.lookup.sale': 'Sale {number}',
+    'devolucao.lookup.open': 'Open',
+    'devolucao.lookup.explanation': 'Collect the outstanding payment before returning or exchanging products.',
+    'devolucao.lookup.view': 'View sale',
+    'devolucao.lookup.another': 'Find another sale',
+    'devolucao.lookup.missing': 'We couldn’t find a sale with that number.',
     'devolucao.mobile.introTitle': 'Find the sale',
     'devolucao.mobile.introSubtitle':
         'Use the receipt code to start a return or exchange.',
@@ -10028,6 +10044,14 @@ const Map<String, Map<String, String>> _fallbacks = {
 
     // Devoluciones mobile
     'devolucao.mobile.title': 'Devoluciones',
+    'devolucao.lookup.number': 'Número de venta',
+    'devolucao.lookup.guide': 'Introduce el número que aparece en la consulta de ventas o en el comprobante.',
+    'devolucao.lookup.sale': 'Venta {number}',
+    'devolucao.lookup.open': 'Pendiente de pago',
+    'devolucao.lookup.explanation': 'Completa el cobro de esta venta antes de devolver o cambiar productos.',
+    'devolucao.lookup.view': 'Ver venta',
+    'devolucao.lookup.another': 'Buscar otra venta',
+    'devolucao.lookup.missing': 'No encontramos una venta con ese número.',
     'devolucao.mobile.introTitle': 'Localiza la venta',
     'devolucao.mobile.introSubtitle':
         'Usa el código del comprobante para iniciar una devolución o cambio.',

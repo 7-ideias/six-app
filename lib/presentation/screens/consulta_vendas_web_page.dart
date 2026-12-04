@@ -48,6 +48,7 @@ Future<void> showVendaDetalheWebDialog({
   required BuildContext context,
   required String identificador,
   ConsultaVendasApiClient? apiClient,
+  VendaDetalheResponse? initialDetail,
   ValueChanged<String>? onAbrirDevolucoes,
 }) async {
   final ConsultaVendasApiClient api =
@@ -101,6 +102,7 @@ Future<void> showVendaDetalheWebDialog({
           animation: animation,
           child: _VendaDetalheDialog(
             api: api,
+            initialDetail: initialDetail,
             identificador: identificador,
             onAbrirDevolucoes: abrirDevolucoes,
           ),
@@ -2405,11 +2407,13 @@ class _InlineError extends StatelessWidget {
 
 class _VendaDetalheDialog extends StatefulWidget {
   const _VendaDetalheDialog({
+    this.initialDetail,
     required this.api,
     required this.identificador,
     required this.onAbrirDevolucoes,
   });
 
+  final VendaDetalheResponse? initialDetail;
   final ConsultaVendasApiClient api;
   final String identificador;
   final ValueChanged<String> onAbrirDevolucoes;
@@ -2425,7 +2429,8 @@ class _VendaDetalheDialogState extends State<_VendaDetalheDialog> {
   @override
   void initState() {
     super.initState();
-    _carregar();
+    _detalhe = widget.initialDetail;
+    if (_detalhe == null) _carregar();
   }
 
   Future<void> _carregar() async {

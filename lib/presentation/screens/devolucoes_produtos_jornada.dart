@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'consulta_vendas_web_page.dart';
+
 import 'package:flutter/material.dart';
 import '../theme/six_web_action_styles.dart';
 import 'package:provider/provider.dart';
@@ -59,6 +61,9 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
   String? _produtoTrocaSelecionadoId;
   String? _codigoTipoRecebimento;
   String? _chaveIdempotenciaAtual;
+  final FocusNode _buscaFocus = FocusNode();
+  VendaComRecebimentoPendente? _pendente;
+  bool _naoEncontrada = false;
   String? _erro;
   DevolucaoProdutoResponse? _resultado;
 
@@ -78,6 +83,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
 
   @override
   void dispose() {
+    _buscaFocus.dispose();
     _identificadorController.dispose();
     _observacoesController.dispose();
     _descartarEditores();
@@ -119,22 +125,25 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
   }
 
   Future<void> _buscarVenda() async {
-    if (_buscandoVenda) return;
+    if (_buscandoVenda || _salvando) return;
     FocusScope.of(context).unfocus();
     final String identificador = _identificadorController.text.trim();
     if (identificador.isEmpty) {
-      _mostrarMensagem('Informe o código ou identificador da venda.');
+      _mostrarMensagem(context.t('devolucao.mobile.validation.saleRequired'));
       return;
     }
 
     setState(() {
       _buscandoVenda = true;
+      _pendente = null;
+      _naoEncontrada = false;
+      _venda = null;
       _erro = null;
       _resultado = null;
     });
 
     try {
-      final VendaElegivelDevolucao venda = await _service.buscarVendaElegivel(
+      final VendaElegivelDevolucao venda = await _service.localizarVenda(
         identificador,
       );
       if (!mounted) return;
@@ -152,8 +161,14 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _venda = null;
-        _erro = _mensagemErro(error);
+        if (error is VendaComRecebimentoPendente) {
+          _pendente = error;
+        } else if (error is DevolucaoProdutoApiException &&
+            error.statusCode == 404 && error.codigo == 'DEV_001') {
+          _naoEncontrada = true;
+        } else {
+          _erro = _mensagemErro(error);
+        }
       });
     } finally {
       if (mounted) setState(() => _buscandoVenda = false);
@@ -480,6 +495,10 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                       ),
                     ],
                     _buildBuscaVenda(),
+                    if (_pendente != null) ...<Widget>[
+                      const SizedBox(height: 12),
+                      _buildVendaPendente(_pendente!),
+                    ],
                     if (_buscandoVenda) ...<Widget>[
                       SixWebPageShell.sectionGap,
                       _buildSkeleton(height: 100),
@@ -670,27 +689,85 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
     );
   }
 
+  Widget _buildVendaPendente(VendaComRecebimentoPendente pendente) {
+    final detalhe = pendente.detalhe;
+    final resumo = detalhe?.resumo;
+    final numero = resumo?.identificadorPreferencial ?? pendente.numero;
+    final reg = context.watch<LocaleSettingsProvider>();
+    final titulo = context.t('devolucao.lookup.sale').replaceAll('{number}', numero);
+    final subtitulo = [
+      if (resumo != null) reg.formatCurrency(resumo.valorTotal),
+      if (resumo?.dataOperacao != null) reg.formatDateTime(resumo!.dataOperacao!),
+    ].join(' · ');
+    return _SectionCard(
+      title: titulo,
+      subtitle: subtitulo.isEmpty ? null : subtitulo,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _InfoChip(icon: Icons.schedule_outlined, label: context.t('devolucao.lookup.open')),
+          const SizedBox(height: 8),
+          Text(context.t('devolucao.lookup.explanation')),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (detalhe != null)
+                FilledButton(
+                  onPressed: () => showVendaDetalheWebDialog(
+                    context: context,
+                    identificador: detalhe.resumo.idOperacao,
+                    initialDetail: detalhe,
+                  ),
+                  child: Text(context.t('devolucao.lookup.view')),
+                ),
+              TextButton(
+                onPressed: () {
+                  setState(() => _pendente = null);
+                  _identificadorController.clear();
+                  _buscaFocus.requestFocus();
+                },
+                child: Text(context.t('devolucao.lookup.another')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBuscaVenda() {
     return _SectionCard(
-      title: '1. Localizar venda',
-      subtitle:
-          'Use o identificador interno ou o código mostrado no comprovante.',
+      title: '1. ${context.t("devolucao.mobile.introTitle")}',
+      subtitle: context.t('devolucao.lookup.guide'),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final bool empilhar = constraints.maxWidth < 620;
           final Widget campo = TextField(
             controller: _identificadorController,
+            focusNode: _buscaFocus,
+            readOnly: _buscandoVenda || _salvando,
+            onChanged: (_) {
+              if (_naoEncontrada || _pendente != null) {
+                setState(() {
+                  _naoEncontrada = false;
+                  _pendente = null;
+                });
+              }
+            },
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _buscarVenda(),
-            decoration: const InputDecoration(
-              labelText: 'Código ou ID da venda',
+            decoration: InputDecoration(
+              labelText: context.t('devolucao.lookup.number'),
+              errorText: _naoEncontrada ? context.t('devolucao.lookup.missing') : null,
               prefixIcon: Icon(Icons.receipt_long_outlined),
               border: OutlineInputBorder(),
             ),
           );
           final Widget botao = FilledButton.icon(
             style: widget.web ? _webPrimaryButtonStyle(context) : null,
-            onPressed: _buscandoVenda ? null : _buscarVenda,
+            onPressed: _buscandoVenda || _salvando ? null : _buscarVenda,
             icon:
                 _buscandoVenda
                     ? const SizedBox(
@@ -699,7 +776,9 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                     : const Icon(Icons.search_rounded),
-            label: Text(_buscandoVenda ? 'Buscando...' : 'Buscar venda'),
+            label: Text(context.t(_buscandoVenda
+                ? 'devolucao.mobile.searching'
+                : 'devolucao.mobile.searchSale')),
           );
 
           if (empilhar) {
