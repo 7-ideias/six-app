@@ -154,7 +154,7 @@ class WebAuthenticatedBootstrapService {
         apiClient: HttpAparenciaApiClient(),
       );
       final config = await aparenciaService.buscarAparencia();
-      SixThemeResolver().atualizarConfiguracao(config);
+      SixThemeResolver().atualizarPaleta(config.paleta);
     } catch (e) {
       debugPrint('Erro ao carregar aparência no login web: $e');
     }

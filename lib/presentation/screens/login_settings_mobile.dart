@@ -276,15 +276,7 @@ class _LoginSettingsMobileState extends State<LoginSettingsMobile> {
       'account.settings.theme.dark.title',
       fallback: 'Tema escuro',
     );
-    final String themeSubtitle = context.t(
-      isDarkMode
-          ? 'account.settings.theme.dark.enabled'
-          : 'account.settings.theme.dark.disabled',
-      fallback:
-          isDarkMode
-              ? 'Interface com fundo escuro ativada'
-              : 'Reduz o brilho da interface neste aparelho',
-    );
+    final String themeSubtitle = context.t('appearanceSettings.personalThemeHint');
     final String themeSemantics = context.t(
       isDarkMode
           ? 'account.settings.theme.dark.disable'

@@ -207,6 +207,17 @@ class UsuarioService {
     await _apiClient.atualizarPreferenciasIndividuais(body);
   }
 
+  Future<void> salvarModoTema(String email, String modo) async {
+    final provider = UsuarioProvider();
+    if (provider.usuario?.email != email) return;
+    await _apiClient.atualizarPreferenciasIndividuais({'modoTema': modo});
+    final atual = provider.usuario;
+    if (atual == null || atual.email != email) return;
+    final preferencias = atual.preferenciasIndividuaisDoUsuario.copyWith(modoTema: modo);
+    provider.setUsuario(atual.copyWith(preferenciasIndividuaisDoUsuario: preferencias));
+    await salvarPreferenciasIndividuaisNoCache(preferencias);
+  }
+
   Future<void> atualizarDadosDoUsuario(UsuarioModel usuario) async {
     try {
       final UsuarioModel? usuarioAtualizado = await _apiClient

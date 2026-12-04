@@ -1,6 +1,7 @@
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'l10n/storage_texts.dart';
+import 'l10n/six_i18n.dart';
 import 'presentation/screens/storage_usage_web_page.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -141,14 +142,14 @@ class _ConfiguracoesRapidasWeb extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Modo escuro rápido',
+                        context.t('appearanceSettings.dark'),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w900,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Alternância simples mantida para compatibilidade com o painel antigo.',
+                        context.t('appearanceSettings.personalThemeHint'),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

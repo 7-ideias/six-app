@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sixpos/design_system/helpers/six_theme_resolver.dart';
 import 'package:sixpos/domain/models/aparencia_models.dart';
 import 'package:sixpos/providers/theme_provider.dart';
+import 'package:sixpos/providers/usuario_provider.dart';
+import 'package:sixpos/data/models/usuario_model.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +16,35 @@ void main() {
   tearDown(() {
     SixThemeResolver().atualizarTema(TemaSistema.claro);
   });
+
+  for (final local in [true, false]) {
+    test('tema individual acompanha a conta e ignora a paleta (local=$local)', () async {
+      final usuarios = UsuarioProvider()..clear();
+      final provider = ThemeProvider(enableLocalPersistence: local);
+      final modos = <String, String>{};
+      void login(String email) => usuarios.setUsuario(UsuarioModel.fromJson({
+        'email': email,
+        'preferenciasIndividuaisDoUsuario': {'modoTema': modos[email]},
+      }));
+      provider.vincularUsuario(salvar: (email, modo) async {
+        modos[email] = modo;
+        login(email);
+      });
+      addTearDown(() { provider.dispose(); usuarios.clear(); });
+      login('admin@example.com');
+      await provider.toggleTheme(true);
+      SixThemeResolver().atualizarPaleta(PaletaSistema.defaultPalette());
+      expect(provider.themeMode, ThemeMode.dark);
+      usuarios.clear();
+      login('colaborador@example.com');
+      expect(provider.themeMode, ThemeMode.light);
+      await provider.toggleTheme(true);
+      await provider.toggleTheme(false);
+      login('admin@example.com');
+      expect(provider.themeMode, ThemeMode.dark);
+      expect(modos['colaborador@example.com'], 'claro');
+    });
+  }
 
   test('usa tema claro quando nao existe preferencia salva', () async {
     final _FakeThemePreferenceStorage storage = _FakeThemePreferenceStorage();

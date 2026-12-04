@@ -2,6 +2,10 @@ import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/ui/app_feedback.dart';
+import '../domain/services/usuario/usuario_service.dart';
+import '../l10n/six_i18n.dart';
+import 'usuario_provider.dart';
 import '../design_system/helpers/six_theme_resolver.dart';
 import '../design_system/themes/app_theme.dart';
 import '../design_system/themes/six_mobile_typography.dart';
@@ -54,6 +58,35 @@ class ThemeProvider extends ChangeNotifier {
   final ThemePreferenceStorage? _storage;
   final SixThemeResolver _resolver = SixThemeResolver();
 
+  UsuarioProvider? _usuarios;
+  late TemaSistema _temaVisitante;
+  String? _conta;
+  int _revisao = 0;
+  bool _pendente = false;
+  Future<void> _fila = Future.value();
+  late Future<void> Function(String, String) _salvarModo;
+
+  void vincularUsuario({Future<void> Function(String, String)? salvar}) {
+    if (_usuarios != null) return;
+    _salvarModo = salvar ?? UsuarioService().salvarModoTema;
+    _temaVisitante = _resolver.tema;
+    _usuarios = UsuarioProvider()..addListener(_lerModoIndividual);
+    _lerModoIndividual();
+  }
+
+  void _lerModoIndividual() {
+    final usuario = _usuarios?.usuario;
+    if (_conta != usuario?.email) {
+      _revisao++;
+      _pendente = false;
+      _conta = usuario?.email;
+    }
+    if (_pendente) return;
+    _resolver.atualizarTema(usuario == null
+        ? _temaVisitante
+        : _themeFromCode(usuario.preferenciasIndividuaisDoUsuario.modoTema) ?? TemaSistema.claro);
+  }
+
   bool get usesLocalPersistence => _enableLocalPersistence;
 
   static Future<ThemeProvider> load({
@@ -82,6 +115,7 @@ class ThemeProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _usuarios?.removeListener(_lerModoIndividual);
     _resolver.removeListener(_handleResolverChanged);
     super.dispose();
   }
@@ -133,6 +167,29 @@ class ThemeProvider extends ChangeNotifier {
 
     _resolver.atualizarTema(effectiveTheme);
 
+    final conta = _conta;
+    if (conta != null) {
+      final revisao = ++_revisao;
+      _pendente = true;
+      _fila = _fila.then((_) async {
+        if (revisao != _revisao) return;
+        try {
+          await _salvarModo(conta, effectiveTheme.name);
+        } catch (erro) {
+          if (revisao == _revisao) {
+            _pendente = false;
+            _lerModoIndividual();
+            final context = AppFeedback.scaffoldMessengerKey.currentContext;
+            if (context != null) AppFeedback.show(context.t('paymentSettings.saveError'));
+          }
+        } finally {
+          if (revisao == _revisao) _pendente = false;
+        }
+      });
+      await _fila;
+      return;
+    }
+    _temaVisitante = effectiveTheme;
     if (!_enableLocalPersistence) {
       return;
     }

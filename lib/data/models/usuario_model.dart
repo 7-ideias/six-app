@@ -1001,6 +1001,7 @@ List<T> _normalizarOrdemDeCards<T extends Object>(
 }
 
 class PreferenciasIndividuaisDoUsuarioModel {
+  final String? modoTema;
   final String idiomaDePreferencia;
   final ModoDeExibicaoUsuario modoDeExibicaoProdutosWeb;
   final ModoDeExibicaoUsuario modoDeExibicaoProdutosMobile;
@@ -1033,6 +1034,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
   final List<ReceberMobileCardPreferencia> ordemCardsReceberMobile;
 
   PreferenciasIndividuaisDoUsuarioModel({
+    this.modoTema,
     this.idiomaDePreferencia = '',
     ModoDeExibicaoUsuario? modoDeExibicaoProdutos,
     ModoDeExibicaoUsuario? modoDeExibicaoServicos,
@@ -1244,6 +1246,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
         );
 
     return PreferenciasIndividuaisDoUsuarioModel(
+      modoTema: json['modoTema'] as String?,
       idiomaDePreferencia: json['idiomaDePreferencia']?.toString() ?? '',
       modoDeExibicaoProdutosWeb:
           ModoDeExibicaoUsuarioApi.tryFromCodigo(
@@ -1368,6 +1371,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
 
   Map<String, dynamic> toJson() {
     return {
+      if (modoTema != null) 'modoTema': modoTema,
       if (idiomaDePreferencia.trim().isNotEmpty)
         'idiomaDePreferencia': idiomaDePreferencia,
       'modoDeExibicaoProdutos': modoDeExibicaoProdutos.codigo,
@@ -1416,6 +1420,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
   }
 
   PreferenciasIndividuaisDoUsuarioModel copyWith({
+    String? modoTema,
     String? idiomaDePreferencia,
     ModoDeExibicaoUsuario? modoDeExibicaoProdutos,
     ModoDeExibicaoUsuario? modoDeExibicaoServicos,
@@ -1465,6 +1470,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
               )
             : this.agendaFinanceiraFiltrosWeb);
     return PreferenciasIndividuaisDoUsuarioModel(
+      modoTema: modoTema ?? this.modoTema,
       idiomaDePreferencia: idiomaDePreferencia ?? this.idiomaDePreferencia,
       modoDeExibicaoProdutosWeb:
           modoDeExibicaoProdutosWeb ??

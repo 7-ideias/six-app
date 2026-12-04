@@ -77,7 +77,8 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
-    'appearanceSettings.theme': 'Tema da aplicação',
+    'appearanceSettings.theme': 'Meu tema',
+    'appearanceSettings.personalThemeHint': 'Minha preferência em todos os comércios.',
     'appearanceSettings.light': 'Claro',
     'appearanceSettings.dark': 'Escuro',
     'appearanceSettings.density': 'Densidade visual',
@@ -3598,7 +3599,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
-    'appearanceSettings.theme': 'App theme',
+    'appearanceSettings.theme': 'My theme',
+    'appearanceSettings.personalThemeHint': 'My preference across all businesses.',
     'appearanceSettings.light': 'Light',
     'appearanceSettings.dark': 'Dark',
     'appearanceSettings.density': 'Display density',
@@ -6892,7 +6894,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
-    'appearanceSettings.theme': 'Tema de la aplicación',
+    'appearanceSettings.theme': 'Mi tema',
+    'appearanceSettings.personalThemeHint': 'Mi preferencia en todos los comercios.',
     'appearanceSettings.light': 'Claro',
     'appearanceSettings.dark': 'Oscuro',
     'appearanceSettings.density': 'Densidad visual',

@@ -237,13 +237,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
         _densidadeSelecionada = SixThemeResolver().densidade.label;
         _palette = config.paleta;
 
-        // O login já aplicou o tema da empresa. O usuário pode ter usado
-        // o atalho do avatar desde então ou durante a busca da paleta.
-        final resolver = SixThemeResolver();
-        resolver.atualizarConfiguracao(ConfiguracaoAparenciaSistema(
-          tema: resolver.tema,
-          paleta: config.paleta,
-        ));
+        _temaLegadoEmpresa = config.tema;
+        SixThemeResolver().atualizarPaleta(config.paleta);
       });
     } catch (e) {
       debugPrint('Erro ao carregar aparência: $e');
@@ -1026,6 +1021,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
 
   // Aparência
   String _densidadeSelecionada = 'Confortável';
+  TemaSistema _temaLegadoEmpresa = TemaSistema.claro;
   PaletaSistema _palette = SixThemeResolver().paleta;
 
   // Comunicação
@@ -1228,12 +1224,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
 
   void _aplicarAparenciaPreview() {
     final resolver = SixThemeResolver();
-    resolver.atualizarConfiguracao(
-      ConfiguracaoAparenciaSistema(
-        tema: resolver.tema,
-        paleta: _palette,
-      ),
-    );
+    resolver.atualizarPaleta(_palette);
     resolver.atualizarDensidade(
       DensidadeVisualSistema.fromLabel(_densidadeSelecionada),
     );
@@ -1285,22 +1276,10 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
       }
 
       if (_secaoAtual == SecaoConfiguracaoSix.aparencia) {
-        final resolver = SixThemeResolver();
-        final temaAtual = resolver.tema;
-        final temaSalvo = temaAtual == TemaSistema.automatico
-            ? (MediaQuery.platformBrightnessOf(context) == Brightness.dark
-                ? TemaSistema.escuro
-                : TemaSistema.claro)
-            : temaAtual;
-        final configuracao = ConfiguracaoAparenciaSistema(
-          tema: temaSalvo,
+        await _aparenciaService.salvarAparencia(ConfiguracaoAparenciaSistema(
+          tema: _temaLegadoEmpresa,
           paleta: _palette,
-        );
-
-        await _aparenciaService.salvarAparencia(configuracao);
-        if (mounted && resolver.tema == TemaSistema.automatico) {
-          resolver.atualizarTema(temaSalvo);
-        }
+        ));
       }
 
       if (!mounted) return;
@@ -2946,7 +2925,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               runSpacing: 12,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                AppearanceThemeSelector(onEdited: _marcarAlteracao),
+                const AppearanceThemeSelector(),
                 SizedBox(
                   width: 220,
                   child: SixWebSelectField(

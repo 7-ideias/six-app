@@ -43,6 +43,11 @@ class SixThemeResolver extends ChangeNotifier {
   TemaSistema _temaAtual = TemaSistema.claro;
   DensidadeVisualSistema _densidadeAtual = DensidadeVisualSistema.confortavel;
 
+  void atualizarPaleta(PaletaSistema paleta) {
+    _paletaAtual = paleta;
+    notifyListeners();
+  }
+
   void atualizarConfiguracao(ConfiguracaoAparenciaSistema configuracao) {
     _paletaAtual = configuracao.paleta;
     _temaAtual = configuracao.tema;
