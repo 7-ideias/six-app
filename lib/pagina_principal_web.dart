@@ -77,6 +77,10 @@ import 'package:sixpos/l10n/app_localizations.dart';
 import 'data/models/cliente_usuario_model.dart';
 import 'data/models/caixa_models.dart';
 import 'data/models/produto_model.dart';
+import 'data/models/produto_imagem_model.dart';
+import 'core/utils/produto_helper.dart';
+import 'providers/produtos_list_provider.dart';
+import 'presentation/components/produto_web_image.dart';
 import 'data/models/operacao_models.dart';
 import 'data/models/streak_models.dart';
 import 'data/models/venda_nao_liquidada_models.dart';
@@ -2370,6 +2374,30 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     _restaurarFocoLeituraRapidaSeCabivel();
   }
 
+  Future<void> _carregarFotosDaVendaAberta(VendaNaoLiquidadaModel venda) async {
+    final catalogo = context.read<ProdutosListProvider<ProdutoModel>?>();
+    if (catalogo == null) return;
+    final tipos = venda.itens.where((item) => item.idProduto.trim().isNotEmpty)
+        .map((item) => item.ehServico ? 'SERVICO' : 'PRODUTO').toSet();
+    for (final tipo in tipos) {
+      if (!mounted || !identical(_vendaNaoLiquidadaEmConsulta, venda)) return;
+      try {
+        final produtos = await catalogo.consultar(await ProdutoHelper.headersListagem(tipo));
+        if (!mounted || !identical(_vendaNaoLiquidadaEmConsulta, venda)) return;
+        final porId = {for (final produto in produtos) produto.id: produto};
+        setState(() {
+          for (final item in _produtosSelecionados) {
+            if (item['vendaNaoLiquidadaSnapshot'] == true && item['tipoProduto'] == tipo) {
+              item['imagem'] = ProdutoWebImageResolver.imagemPrincipal(porId[item['id']]?.imagens);
+            }
+          }
+        });
+      } catch (error) {
+        debugPrint('Falha ao carregar fotos do catálogo do PDV: ${error.runtimeType}');
+      }
+    }
+  }
+
   _PdvItemMutationResult _adicionarProdutoNaListaSemSetState(
     ProdutoModel produto,
   ) {
@@ -2402,6 +2430,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       'ehServico': _ehServicoTipoWeb(tipoNormalizado),
       'chaveItem': chaveProduto,
       'produtoOriginal': produto,
+      'imagem': ProdutoWebImageResolver.imagemPrincipal(produto.imagens),
     });
 
     return _PdvItemMutationResult(itemKey: chaveProduto, isNewItem: true);

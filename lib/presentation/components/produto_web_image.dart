@@ -95,6 +95,12 @@ class ProdutoWebImageSource {
 class ProdutoWebImageResolver {
   const ProdutoWebImageResolver._();
 
+  static ProdutoImagemModel? imagemPrincipal(List<ProdutoImagemModel>? imagens) {
+    if (imagens == null) return null;
+    return imagens.where(hasLocalDataSource).firstOrNull ??
+        imagens.where((foto) => hasRenderableSource(foto, preferThumbnail: true)).firstOrNull;
+  }
+
   static ProdutoWebImageSource resolve(
     ProdutoImagemModel? image, {
     Uint8List? previewBytes,

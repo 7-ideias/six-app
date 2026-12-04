@@ -233,6 +233,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       _moduloAtual = ModuloCentralPDV.vendas;
     });
 
+    unawaited(_carregarFotosDaVendaAberta(venda));
     FocusManager.instance.primaryFocus?.unfocus();
     await _carregarSessaoCaixaPdv();
     if (!mounted) return;
@@ -1421,12 +1422,16 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                       color: _pdvTheme.iconColor.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(
-                      ehServico
-                          ? Icons.design_services_outlined
-                          : Icons.inventory_2_outlined,
-                      color: _pdvTheme.iconColor,
-                      size: 20,
+                    clipBehavior: Clip.antiAlias,
+                    child: ProdutoWebImage(
+                      image: produto['imagem'] as ProdutoImagemModel?,
+                      preferThumbnail: true,
+                      loadingSize: 16,
+                      fallback: Icon(
+                        ehServico ? Icons.design_services_outlined : Icons.inventory_2_outlined,
+                        color: _pdvTheme.iconColor,
+                        size: 20,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
