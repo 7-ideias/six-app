@@ -85,6 +85,9 @@ class _HomePageMobileState extends State<HomePageMobile> {
     milliseconds: 180,
   );
 
+  int? _selectedChartIndex;
+  DashboardInicioModel? _selectedChartData;
+
   // Formatters
   final NumberFormat _compactFmt = NumberFormat.compactCurrency(
     locale: 'pt_BR',
@@ -2202,18 +2205,45 @@ class _HomePageMobileState extends State<HomePageMobile> {
   Widget _buildDashboardChart(DashboardInicioModel data) {
     if (data.chartData.isEmpty) return SizedBox.shrink();
 
-    final List<FlSpot> vendaSpots =
-        data.chartData
-            .asMap()
-            .entries
-            .map((e) => FlSpot(e.key.toDouble(), e.value.vendas))
-            .toList();
-    final List<FlSpot> recebSpots =
-        data.chartData
-            .asMap()
-            .entries
-            .map((e) => FlSpot(e.key.toDouble(), e.value.recebimentos))
-            .toList();
+    final List<FlSpot> vendaSpots = data.chartData
+        .asMap()
+        .entries
+        .map((e) => FlSpot(e.key.toDouble(), e.value.vendas))
+        .toList();
+    final List<FlSpot> recebSpots = data.chartData
+        .asMap()
+        .entries
+        .map((e) => FlSpot(e.key.toDouble(), e.value.recebimentos))
+        .toList();
+
+    final bars = <LineChartBarData>[
+      LineChartBarData(
+        spots: vendaSpots,
+        color: _accentColor,
+        barWidth: 2.5,
+        isCurved: true,
+        dotData: FlDotData(show: false),
+        belowBarData: BarAreaData(
+          show: true,
+          color: _accentColor.withValues(alpha: 0.07),
+        ),
+      ),
+      LineChartBarData(
+        spots: recebSpots,
+        color: Color(0xFF16A34A),
+        barWidth: 2,
+        isCurved: true,
+        dashArray: <int>[5, 3],
+        dotData: FlDotData(show: false),
+      ),
+    ];
+    final index = _selectedChartIndex;
+    final selected =
+        identical(data, _selectedChartData) &&
+            index != null &&
+            index < data.chartData.length
+        ? index
+        : null;
 
     return Container(
       padding: EdgeInsets.fromLTRB(14, 14, 10, 10),
@@ -2251,90 +2281,96 @@ class _HomePageMobileState extends State<HomePageMobile> {
           SizedBox(height: 12),
           SizedBox(
             height: 160,
-            child: LineChart(
-              LineChartData(
-                lineTouchData: LineTouchData(
-                  touchTooltipData: LineTouchTooltipData(
-                    tooltipBgColor: _surfaceColor,
-                    getTooltipItems: (List<LineBarSpot> spots) {
-                      return spots.map((LineBarSpot spot) {
-                        return LineTooltipItem(
-                          _compactFmt.format(spot.y),
-                          TextStyle(
-                            color: spot.bar.color ?? _accentColor,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        );
-                      }).toList();
-                    },
-                  ),
-                ),
-                gridData: FlGridData(
-                  show: true,
-                  drawVerticalLine: false,
-                  getDrawingHorizontalLine:
-                      (double v) => FlLine(
-                        color: _borderColor.withValues(alpha: 0.5),
-                        strokeWidth: 1,
+            child: LayoutBuilder(
+              builder: (context, constraints) => GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (tap) {
+                  final last = data.chartData.length - 1;
+                  final point =
+                      (tap.localPosition.dx / constraints.maxWidth * last)
+                          .round()
+                          .clamp(0, last)
+                          .toInt();
+                  setState(() {
+                    _selectedChartData = data;
+                    _selectedChartIndex = selected == point ? null : point;
+                  });
+                },
+                child: IgnorePointer(
+                  child: LineChart(
+                    LineChartData(
+                      lineTouchData: LineTouchData(
+                        enabled: false,
+                        touchTooltipData: LineTouchTooltipData(
+                          tooltipBgColor: _surfaceColor,
+                          getTooltipItems: (List<LineBarSpot> spots) {
+                            return spots.map((LineBarSpot spot) {
+                              return LineTooltipItem(
+                                _compactFmt.format(spot.y),
+                                TextStyle(
+                                  color: spot.bar.color ?? _accentColor,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
+                              );
+                            }).toList();
+                          },
+                        ),
                       ),
-                ),
-                titlesData: FlTitlesData(
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 22,
-                      getTitlesWidget: (double v, TitleMeta meta) {
-                        final int idx = v.round();
-                        if (idx < 0 || idx >= data.chartData.length) {
-                          return SizedBox.shrink();
-                        }
-                        return Padding(
-                          padding: EdgeInsets.only(top: 4),
-                          child: Text(
-                            data.chartData[idx].label,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: _mutedTextColor,
-                              fontWeight: FontWeight.w500,
-                            ),
+                      gridData: FlGridData(
+                        show: true,
+                        drawVerticalLine: false,
+                        getDrawingHorizontalLine: (double v) => FlLine(
+                          color: _borderColor.withValues(alpha: 0.5),
+                          strokeWidth: 1,
+                        ),
+                      ),
+                      titlesData: FlTitlesData(
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 22,
+                            getTitlesWidget: (double v, TitleMeta meta) {
+                              final int idx = v.round();
+                              if (idx < 0 || idx >= data.chartData.length) {
+                                return SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: EdgeInsets.only(top: 4),
+                                child: Text(
+                                  data.chartData[idx].label,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: _mutedTextColor,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      },
+                        ),
+                        leftTitles: AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        topTitles: AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        rightTitles: AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                      ),
+                      borderData: FlBorderData(show: false),
+                      lineBarsData: bars,
+                      showingTooltipIndicators: [
+                        if (selected != null)
+                          ShowingTooltipIndicators([
+                            for (var i = 0; i < bars.length; i++)
+                              LineBarSpot(bars[i], i, bars[i].spots[selected]),
+                          ]),
+                      ],
                     ),
-                  ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  topTitles: AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  rightTitles: AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
                   ),
                 ),
-                borderData: FlBorderData(show: false),
-                lineBarsData: <LineChartBarData>[
-                  LineChartBarData(
-                    spots: vendaSpots,
-                    color: _accentColor,
-                    barWidth: 2.5,
-                    isCurved: true,
-                    dotData: FlDotData(show: false),
-                    belowBarData: BarAreaData(
-                      show: true,
-                      color: _accentColor.withValues(alpha: 0.07),
-                    ),
-                  ),
-                  LineChartBarData(
-                    spots: recebSpots,
-                    color: Color(0xFF16A34A),
-                    barWidth: 2,
-                    isCurved: true,
-                    dashArray: <int>[5, 3],
-                    dotData: FlDotData(show: false),
-                  ),
-                ],
               ),
             ),
           ),
