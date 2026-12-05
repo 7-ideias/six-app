@@ -10,6 +10,9 @@ bool acionarPdvFrenteCaixaPeloElemento(Element element) {
 }
 
 extension _PdvWeb on _PaginaPrincipalWebState {
+  bool get _somenteRecebimento => _podeReceberPdv &&
+      !context.read<ColaboradorAutorizacoesProvider>().podeRegistrarVendaPdv;
+
   bool get _vendaPossuiItens => _produtosSelecionados.isNotEmpty;
 
   bool get _consultandoVendaNaoLiquidada =>
@@ -1297,7 +1300,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       enabled: _pdvPodeEditarVenda,
       decoration: InputDecoration(
         isDense: true,
-        hintText:
+        hintText: _somenteRecebimento ? null :
             l10n?.pdvWebReadOrSearchToStartMessage ??
             'Leia um código de barras ou busque um produto para iniciar a venda.',
         labelText: l10n?.pdvWebBarcodeFieldLabel ?? 'Código de barras',
@@ -1651,13 +1654,14 @@ extension _PdvWeb on _PaginaPrincipalWebState {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
-              Icons.shopping_cart_outlined,
+              _somenteRecebimento ? Icons.payments_outlined : Icons.shopping_cart_outlined,
               color: _pdvTheme.iconColor,
               size: 28,
             ),
             const SizedBox(height: 8),
             Text(
-              l10n?.pdvWebNoItemsAddedTitle ?? 'Nenhum item adicionado',
+              _somenteRecebimento ? context.t('pdv.receiveOnly.title') :
+                  l10n?.pdvWebNoItemsAddedTitle ?? 'Nenhum item adicionado',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontWeight: FontWeight.w800,
@@ -1666,7 +1670,10 @@ extension _PdvWeb on _PaginaPrincipalWebState {
             ),
             const SizedBox(height: 6),
             Text(
-              l10n?.pdvWebReadOrSearchToStartMessage ??
+              _somenteRecebimento
+                  ? context.t('pdv.receiveOnly.message').replaceAll(
+                      '{action}', context.t('atendimento.mobile.salesToReceiveTitle'))
+                  : l10n?.pdvWebReadOrSearchToStartMessage ??
                   'Leia um código de barras ou busque um produto para iniciar a venda.',
               textAlign: TextAlign.center,
               style: TextStyle(color: _pdvTheme.secondaryText),
@@ -2316,7 +2323,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                     ),
                 ],
               )
-              : Text(
+              : _somenteRecebimento ? const SizedBox.shrink() : Text(
                 l10n?.pdvWebReadyToStartSaleHint ??
                     'Leia um item para iniciar uma nova venda.',
                 style: TextStyle(
@@ -2345,7 +2352,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                 onPressed: _abrirVendasAReceberWeb,
                 icon: const Icon(Icons.receipt_long_outlined),
                 label: _buildPdvSalesToReceiveLabel(
-                  l10n?.pdvWebSalesToReceiveAction ?? 'Vendas a receber',
+                  context.t('atendimento.mobile.salesToReceiveTitle'),
                 ),
                 style: _pdvOutlinedCtaStyle(),
               ),

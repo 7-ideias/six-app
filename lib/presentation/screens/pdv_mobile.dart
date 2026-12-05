@@ -1384,6 +1384,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   }
 
   Widget _buildInitialSaleHero() {
+    final somenteRecebimento = !_editandoVendaNaoLiquidada && _podeReceber &&
+        !context.read<ColaboradorAutorizacoesProvider>().podeRegistrarVendaPdv;
     return Container(
       key: ValueKey<String>('pdv-initial-hero'),
       width: double.infinity,
@@ -1422,6 +1424,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           Text(
             _editandoVendaNaoLiquidada
                 ? 'Revise os itens antes de receber.'
+                : somenteRecebimento ? context.t('pdv.receiveOnly.title')
                 : (_caixaAbertoParaVenda
                     ? 'Seu caixa está pronto.'
                     : context.t('pdv.sellWithoutPayment')),
@@ -1437,7 +1440,10 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           Text(
             _editandoVendaNaoLiquidada
                 ? 'Escolha uma opção abaixo para continuar.'
-                : 'Escolha uma opção abaixo para começar.',
+                : somenteRecebimento
+                    ? context.t('pdv.receiveOnly.message').replaceAll(
+                        '{action}', context.t('atendimento.mobile.salesToReceiveTitle'))
+                    : 'Escolha uma opção abaixo para começar.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: SixMobilePalette.mutedText,
