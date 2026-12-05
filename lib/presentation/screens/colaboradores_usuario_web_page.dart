@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/acesso_colaborador_text.dart';
 import '../components/delegacao_suporte_switch.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import '../components/confirmar_exclusao_convite.dart';
@@ -311,7 +312,9 @@ class _ColaboradoresUsuarioListPageState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _t(
+            edicao.payload['ativo'] is bool
+                ? acessoColaboradorText(context, edicao.payload['ativo'] == true ? 'enabled' : 'disabled')
+                : _t(
               'colaboradores.updatedSuccessfully',
               'Colaborador atualizado com sucesso.',
             ),
@@ -1169,6 +1172,8 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
   late final TextEditingController _email;
   late final TextEditingController _celular;
 
+  final _buscaPermissao = TextEditingController();
+  late bool _ativo;
   late final EdicaoPermissoesColaborador _permissoes;
 
   @override
@@ -1203,6 +1208,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
     final Map<String, dynamic> autorizacoes = _ensureMap(
       json['objAutorizacoes'],
     );
+    _ativo = widget.resumo.ativo;
     _permissoes = EdicaoPermissoesColaborador(autorizacoes);
     _permissoes.carregarEtiquetas(widget.etiquetaService, widget.resumo.idUnicoPessoal)
         .then((_) {
@@ -1213,6 +1219,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
   @override
   void dispose() {
     _nome.dispose();
+    _buscaPermissao.dispose();
     _nomeDeGuerra.dispose();
     _email.dispose();
     _celular.dispose();
@@ -1232,7 +1239,8 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
     final Map<String, dynamic> pessoa = _ensureMap(json['objPessoa']);
     pessoa['nome'] = _nome.text.trim();
     pessoa['nomeDeGuerra'] = _nomeDeGuerra.text.trim();
-    pessoa['email'] = _email.text.trim();
+    pessoa.remove('email');
+    if (_ativo != widget.resumo.ativo) json['ativo'] = _ativo;
     pessoa['celular'] = _celular.text.trim();
     pessoa['senha'] = null;
     json['objPessoa'] = pessoa;
@@ -1267,65 +1275,71 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
+            padding: const EdgeInsets.only(top: 10),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: <Widget>[
-                    SizedBox(
-                      width: 310,
-                      child: TextFormField(
-                        controller: _nome,
-                        decoration: _input(
-                          _t('colaboradores.name', 'Nome'),
-                          Icons.person_outline,
-                        ),
-                        validator:
-                            (String? value) =>
-                                value == null || value.trim().isEmpty
-                                    ? _t(
-                                      'colaboradores.nameRequired',
-                                      'Informe o nome.',
-                                    )
-                                    : null,
-                      ),
-                    ),
-                    SizedBox(
-                      width: 310,
-                      child: TextFormField(
-                        controller: _nomeDeGuerra,
-                        decoration: _input(
-                          _t('colaboradores.nickname', 'Nome de guerra'),
-                          Icons.badge_outlined,
+                LayoutBuilder(builder: (context, bounds) {
+                  final width = bounds.maxWidth;
+                  final half = width < 560 ? width : (width - 12) / 2;
+                  return Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: <Widget>[
+                      SizedBox(
+                        width: half,
+                        child: TextFormField(
+                          controller: _nome,
+                          decoration: _input(
+                            _t('colaboradores.name', 'Nome'),
+                            Icons.person_outline,
+                          ),
+                          validator:
+                              (String? value) =>
+                                  value == null || value.trim().isEmpty
+                                      ? _t(
+                                        'colaboradores.nameRequired',
+                                        'Informe o nome.',
+                                      )
+                                      : null,
                         ),
                       ),
-                    ),
-                    SizedBox(
-                      width: 310,
-                      child: TextFormField(
-                        controller: _email,
-                        decoration: _input(
-                          _t('colaboradores.email', 'E-mail'),
-                          Icons.email_outlined,
-                        ),
-                        keyboardType: TextInputType.emailAddress,
-                      ),
-                    ),
-                    SizedBox(
-                      width: 310,
-                      child: TextFormField(
-                        controller: _celular,
-                        decoration: _input(
-                          _t('colaboradores.phone', 'Celular'),
-                          Icons.phone_outlined,
+                      SizedBox(
+                        width: half,
+                        child: TextFormField(
+                          controller: _nomeDeGuerra,
+                          decoration: _input(
+                            _t('colaboradores.nickname', 'Nome de guerra'),
+                            Icons.badge_outlined,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                      SizedBox(
+                        width: width < 560 ? width : (width - 12) * .60,
+                        child: TextFormField(
+                          controller: _email,
+                          readOnly: true,
+                          decoration: _input(
+                            _t('colaboradores.email', 'E-mail'),
+                            Icons.lock_outline,
+                          ),
+                          keyboardType: TextInputType.emailAddress,
+                        ),
+                      ),
+                      SizedBox(
+                        width: width < 560 ? width : (width - 12) * .40,
+                        child: TextFormField(
+                          controller: _celular,
+                          decoration: _input(
+                            _t('colaboradores.phone', 'Celular'),
+                            Icons.phone_outlined,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
                 const SizedBox(height: 18),
                 Text(
                   context.t('staff.permissions'),
@@ -1334,9 +1348,32 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                if (context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true)
+                if (widget.resumo.possuiVinculo)
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(acessoColaboradorText(context, 'access')),
+                    subtitle: Text(acessoColaboradorText(context, 'hint')),
+                    value: _ativo,
+                    onChanged: (value) => setState(() => _ativo = value),
+                  ),
+                TextField(
+                  controller: _buscaPermissao,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: acessoColaboradorText(context, 'search'),
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _buscaPermissao.text.isEmpty ? null : IconButton(
+                      tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(_buscaPermissao.clear),
+                    ),
+                  ),
+                ),
+                if (context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true &&
+                    (_buscaPermissao.text.trim().isEmpty || PermissaoColaborador.normalizarBusca(context.t('chatSupport.delegate.title')).contains(PermissaoColaborador.normalizarBusca(_buscaPermissao.text))))
                   DelegacaoSuporteSwitch(pessoa: widget.resumo.idUnicoPessoal),
                 PermissoesColaboradorWeb(
+                  filtro: _buscaPermissao.text,
                   marcadas: _permissoes.marcadas,
                   indisponiveis: _permissoes.indisponiveis,
                   onChanged:

@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/acesso_colaborador_text.dart';
 import '../components/delegacao_suporte_switch.dart';
 import '../components/confirmar_exclusao_convite.dart';
 import 'package:sixpos/domain/services/etiqueta/edicao_permissoes_colaborador.dart';
@@ -277,7 +278,9 @@ class _ColaboradoresUsuarioMobileScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _t(
+            edicao.payload['ativo'] is bool
+                ? acessoColaboradorText(context, edicao.payload['ativo'] == true ? 'enabled' : 'disabled')
+                : _t(
               'colaboradores.updatedSuccessfully',
               'Colaborador atualizado com sucesso.',
             ),
@@ -1537,6 +1540,8 @@ class _EditarColaboradorMobileSheetState
   late final TextEditingController _email;
   late final TextEditingController _celular;
 
+  final _buscaPermissao = TextEditingController();
+  late bool _ativo;
   late final EdicaoPermissoesColaborador _permissoes;
 
   @override
@@ -1571,6 +1576,7 @@ class _EditarColaboradorMobileSheetState
     final Map<String, dynamic> autorizacoes = _ensureMap(
       json['objAutorizacoes'],
     );
+    _ativo = widget.resumo.ativo;
     _permissoes = EdicaoPermissoesColaborador(autorizacoes);
     _permissoes.carregarEtiquetas(widget.etiquetaService, widget.resumo.idUnicoPessoal)
         .then((_) {
@@ -1581,6 +1587,7 @@ class _EditarColaboradorMobileSheetState
   @override
   void dispose() {
     _nome.dispose();
+    _buscaPermissao.dispose();
     _nomeDeGuerra.dispose();
     _email.dispose();
     _celular.dispose();
@@ -1600,7 +1607,8 @@ class _EditarColaboradorMobileSheetState
     final Map<String, dynamic> pessoa = _ensureMap(json['objPessoa']);
     pessoa['nome'] = _nome.text.trim();
     pessoa['nomeDeGuerra'] = _nomeDeGuerra.text.trim();
-    pessoa['email'] = _email.text.trim();
+    pessoa.remove('email');
+    if (_ativo != widget.resumo.ativo) json['ativo'] = _ativo;
     pessoa['celular'] = _celular.text.trim();
     pessoa['senha'] = null;
     json['objPessoa'] = pessoa;
@@ -1719,9 +1727,10 @@ class _EditarColaboradorMobileSheetState
               SizedBox(height: 12),
               TextFormField(
                 controller: _email,
+                        readOnly: true,
                 decoration: _input(
                   _t('colaboradores.email', 'E-mail'),
-                  Icons.email_outlined,
+                  Icons.lock_outline,
                 ),
                 keyboardType: TextInputType.emailAddress,
               ),
@@ -1742,9 +1751,32 @@ class _EditarColaboradorMobileSheetState
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
               ),
               SizedBox(height: 10),
-              if (context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true)
+              if (widget.resumo.possuiVinculo)
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(acessoColaboradorText(context, 'access')),
+                    subtitle: Text(acessoColaboradorText(context, 'hint')),
+                    value: _ativo,
+                    onChanged: (value) => setState(() => _ativo = value),
+                  ),
+                TextField(
+                  controller: _buscaPermissao,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: acessoColaboradorText(context, 'search'),
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _buscaPermissao.text.isEmpty ? null : IconButton(
+                      tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(_buscaPermissao.clear),
+                    ),
+                  ),
+                ),
+                if (context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true &&
+                    (_buscaPermissao.text.trim().isEmpty || PermissaoColaborador.normalizarBusca(context.t('chatSupport.delegate.title')).contains(PermissaoColaborador.normalizarBusca(_buscaPermissao.text))))
                 DelegacaoSuporteSwitch(pessoa: widget.resumo.idUnicoPessoal),
               PermissoesColaboradorMobile(
+                filtro: _buscaPermissao.text,
                 marcadas: _permissoes.marcadas,
                 indisponiveis: _permissoes.indisponiveis,
                 onChanged:

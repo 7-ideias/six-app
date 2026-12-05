@@ -9,6 +9,7 @@ import 'package:stomp_dart_client/stomp_frame.dart';
 import '../config/app_config.dart';
 import 'novos_acessos_service.dart';
 import 'auth_service.dart';
+import 'billing_http_client.dart';
 import 'notificacao_evento_sync_service.dart';
 import 'notificacao_service.dart';
 
@@ -198,6 +199,11 @@ void _assinarDestino({
                 ? decoded
                 : Map<String, dynamic>.from(decoded as Map);
 
+        if (destination == '/user/queue/permissoes' && jsonBody['tipoDeEvento'] == 'COLABORADOR_INATIVO') {
+          final inbox = NotificacaoService().inbox;
+          if (inbox != null && inbox.acceptsPush(jsonBody)) revokedCompany.value = inbox.company;
+          return;
+        }
         if (destination == '/user/queue/permissoes' && jsonBody['tipoDeEvento'] == 'ACESSO_DESCOBERTO') {
           if (NotificacaoService().inbox?.acceptsPush(jsonBody) == true) {
             unawaited(NovosAcessosService.instance.atualizar());
