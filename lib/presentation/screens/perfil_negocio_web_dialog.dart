@@ -17,14 +17,37 @@ Future<bool> showPerfilNegocioWebDialog(BuildContext context) async {
   return result == true;
 }
 
-class PerfilNegocioWebDialog extends StatefulWidget {
+class PerfilNegocioWebDialog extends StatelessWidget {
   const PerfilNegocioWebDialog({super.key});
 
   @override
-  State<PerfilNegocioWebDialog> createState() => _PerfilNegocioWebDialogState();
+  Widget build(BuildContext context) => _PerfilNegocioEditorWeb(
+    modal: true,
+    onFinished: (saved) => Navigator.pop(context, saved),
+  );
 }
 
-class _PerfilNegocioWebDialogState extends State<PerfilNegocioWebDialog> {
+class PerfilNegocioSettingsSection extends StatelessWidget {
+  const PerfilNegocioSettingsSection({super.key, required this.onFinished});
+
+  final ValueChanged<bool> onFinished;
+
+  @override
+  Widget build(BuildContext context) =>
+      _PerfilNegocioEditorWeb(modal: false, onFinished: onFinished);
+}
+
+class _PerfilNegocioEditorWeb extends StatefulWidget {
+  const _PerfilNegocioEditorWeb({required this.modal, required this.onFinished});
+
+  final bool modal;
+  final ValueChanged<bool> onFinished;
+
+  @override
+  State<_PerfilNegocioEditorWeb> createState() => _PerfilNegocioEditorWebState();
+}
+
+class _PerfilNegocioEditorWebState extends State<_PerfilNegocioEditorWeb> {
   PerfilNegocioEditorController? _controller;
   String? _bootstrapError;
   int _etapa = 0;
@@ -68,6 +91,12 @@ class _PerfilNegocioWebDialogState extends State<PerfilNegocioWebDialog> {
   @override
   Widget build(BuildContext context) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
+    if (!widget.modal) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [_content(tokens), _actions(tokens)],
+      );
+    }
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
@@ -141,7 +170,7 @@ class _PerfilNegocioWebDialogState extends State<PerfilNegocioWebDialog> {
           ),
           IconButton(
             tooltip: perfilNegocioText(context, 'cancel'),
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => widget.onFinished(false),
             icon: const Icon(Icons.close_rounded),
           ),
         ],
@@ -202,7 +231,7 @@ class _PerfilNegocioWebDialogState extends State<PerfilNegocioWebDialog> {
             )
           else
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => widget.onFinished(false),
               child: Text(perfilNegocioText(context, 'cancel')),
             ),
           const Spacer(),
@@ -244,7 +273,7 @@ class _PerfilNegocioWebDialogState extends State<PerfilNegocioWebDialog> {
       return;
     }
 
-    final bool? confirmed = await showSixWebDialog<bool>(
+    final bool? confirmed = !widget.modal || (await showSixWebDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
         title: SixWebAlertTitle(
@@ -263,10 +292,10 @@ class _PerfilNegocioWebDialogState extends State<PerfilNegocioWebDialog> {
           ),
         ],
       ),
-    );
-    if (confirmed != true) return;
+    ) == true);
+    if (!mounted || confirmed != true) return;
 
     final bool salvo = await controller.salvar();
-    if (salvo && mounted) Navigator.pop(context, true);
+    if (salvo && mounted) widget.onFinished(true);
   }
 }

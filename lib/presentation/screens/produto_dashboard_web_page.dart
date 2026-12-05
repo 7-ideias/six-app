@@ -114,7 +114,7 @@ class _ProdutoCatalogoWebView extends StatelessWidget {
             SixWebPageInset(child: SixManagedWebHero(
               page: WebHeaderAssetPage.produtos,
               icon: Icons.inventory_2_outlined,
-              title: context.t('catalogHub.web.title', fallback: 'Produtos'),
+              title: context.t('gestao.catalog.productsServices', fallback: 'Produtos e Serviços'),
               subtitle: context.t(
                 'catalogHub.web.subtitle',
                 fallback:

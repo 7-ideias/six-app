@@ -132,8 +132,8 @@ abstract final class WebNavigationRegistry {
         ),
         WebNavigationItem(
           id: WebNavigationIds.catalogProducts,
-          labelKey: 'web.navigation.catalog.products',
-          labelFallback: 'Produtos',
+          labelKey: 'gestao.catalog.productsServices',
+          labelFallback: 'Produtos e Serviços',
           icon: Icons.inventory_2_outlined,
           visibility:
               WebNavigationVisibilityRule.anyOf(<WebNavigationPermission>[

@@ -28,6 +28,7 @@ import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import 'package:sixpos/presentation/components/six_visual_asset_shimmer.dart';
 import 'package:sixpos/presentation/controllers/mobile_card_order_preference_controller.dart';
 import 'package:sixpos/presentation/coordinators/operational_procedure_flow_coordinator.dart';
+import 'package:sixpos/presentation/screens/compras/compras_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/devolucoes_produtos_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/notificacoes_mobile_screen.dart';
 import 'consulta_vendas_mobile_screen.dart';
@@ -531,7 +532,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
             title: context.t('web.navigation.operations.purchases'),
             contextualImageUrl: _businessImageUrl(AtendimentoMobileAssetSlot.compras),
             contextualImageFullCard: _businessImageFullCard(AtendimentoMobileAssetSlot.compras),
-            onTap: null,
+            onTap: () => _go(const ComprasMobileScreen()),
           ),
           AtendimentoMobileCardPreferencia.devolucao: _PrimaryActionData(
             preferencia: AtendimentoMobileCardPreferencia.devolucao,
@@ -551,6 +552,9 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
         };
 
     return _ordemCardsController.ordem.where((item) {
+      if (item == AtendimentoMobileCardPreferencia.compras) {
+        return permissoes.podeConsultarCompras;
+      }
       if (item == AtendimentoMobileCardPreferencia.receber ||
           item == AtendimentoMobileCardPreferencia.operacoesCaixa) return permissoes.podeReceberVendaPdv;
       if (item == AtendimentoMobileCardPreferencia.novaVenda) {
@@ -671,7 +675,11 @@ class _AtendimentoEditorialCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        NovoAcesso(data.id == 'receive' ? PermissaoColaborador.receber : null, child: Text(data.title, style: const TextStyle(
+                        NovoAcesso(switch (data.preferencia) {
+                          AtendimentoMobileCardPreferencia.receber => PermissaoColaborador.receber,
+                          AtendimentoMobileCardPreferencia.compras => PermissaoColaborador.comprasRead,
+                          _ => null,
+                        }, child: Text(data.title, style: const TextStyle(
                           color: Colors.white, fontSize: 18, height: 1.12, fontWeight: FontWeight.w700,
                         ))),
                         if (subtitle != null) ...<Widget>[
