@@ -1,3 +1,4 @@
+import '../components/mobile/six_mobile_app_bar_profile_action.dart';
 import '../components/mobile/finance_context_mobile.dart';
 import 'cartoes_credito_mobile_screen.dart';
 import 'gastos_categorias_mobile_screen.dart';
@@ -21,11 +22,13 @@ class FinanceiroResumoMobileScreen extends StatefulWidget {
     super.key,
     this.overviewProvider,
     this.notificationIcon,
+    this.bottomNavigationBar,
     this.onNotifications,
     this.onNavigate,
   });
   final ManagementOverviewProvider? overviewProvider;
   final Widget? notificationIcon;
+  final Widget? bottomNavigationBar;
   final VoidCallback? onNotifications;
   final void Function(BuildContext, Widget)? onNavigate;
   @override
@@ -450,6 +453,9 @@ class _FinanceiroResumoMobileScreenState
       _pessoal ? 'finance.mobile.personalTitle' : 'finance.mobile.companyTitle',
     );
     return SixMobilePageShell(
+      bottomNavigationBar: widget.bottomNavigationBar,
+      automaticallyImplyLeading: widget.bottomNavigationBar == null,
+      leading: widget.bottomNavigationBar == null ? null : const SixMobileAppBarProfileAction(),
       title: title,
       titleWidget: AnimatedSwitcher(
         duration: _motionDuration,

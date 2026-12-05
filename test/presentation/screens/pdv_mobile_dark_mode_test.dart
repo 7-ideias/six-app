@@ -49,7 +49,7 @@ void main() {
     SixThemeResolver().atualizarTema(TemaSistema.claro);
   });
 
-  testWidgets('PDV entry runs sale-start procedure before opening the route', (
+  testWidgets('PDV executa o procedimento uma vez ao adicionar e respeita cancelamento', (
     WidgetTester tester,
   ) async {
     final List<Widget> destinations = <Widget>[];
@@ -88,17 +88,29 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(configurations, hasLength(1));
+    expect(configurations, isEmpty);
+    expect(destinations.single, isA<pdv_host.PdvMobileScreen>());
+    var selecoes = 0;
+    await _pumpPdv(
+      tester,
+      themeCase: _themeCases.first,
+      receber: false,
+      procedureCoordinator: coordinator,
+      productSelectionLauncher: () async {
+        selecoes++;
+        return null;
+      },
+    );
+    expect(configurations, isEmpty);
+    await _tapText(tester, 'Adicionar produto ou serviço');
+    await tester.pumpAndSettle();
+    await _tapText(tester, 'Adicionar produto ou serviço');
+    await tester.pumpAndSettle();
+    expect(selecoes, 2);
     expect(
       configurations.single.operationPoint,
       ProcedureOperationPoint.saleStartBefore,
     );
-    expect(
-      configurations.single.enforcementMode,
-      ProcedureEnforcementMode.required,
-    );
-    expect(destinations, hasLength(1));
-    expect(destinations.single, isA<pdv_host.PdvMobileScreen>());
 
     final OperationalProcedureFlowCoordinator cancellingCoordinator =
         OperationalProcedureFlowCoordinator(
@@ -108,22 +120,19 @@ void main() {
           ),
           runner: (_, __, ___) async => const ProcedureFlowResult.cancelled(),
         );
-    destinations.clear();
-
-    await _pumpMobile(
+    await _pumpPdv(
       tester,
-      brightness: Brightness.light,
-      child: OpcoesVendaMobileScreen(
-        procedureCoordinator: cancellingCoordinator,
-        onNavigate: (_, Widget page) => destinations.add(page),
-      ),
+      themeCase: _themeCases.first,
+      receber: false,
+      procedureCoordinator: cancellingCoordinator,
+      productSelectionLauncher: () async {
+        selecoes++;
+        return null;
+      },
     );
-    await tester.tap(
-      find.byKey(const ValueKey<String>('nova-venda-action-new-sale')),
-    );
+    await _tapText(tester, 'Adicionar produto ou serviço');
     await tester.pumpAndSettle();
-
-    expect(destinations, isEmpty);
+    expect(selecoes, 2);
     expect(tester.takeException(), isNull);
   });
 
@@ -144,14 +153,14 @@ void main() {
       settle: false,
     );
     await tester.pump();
-    expect(find.text('Adicionar produto'), findsNothing);
+    expect(find.text('Adicionar produto ou serviço'), findsNothing);
     session.complete(null);
     await tester.pumpAndSettle();
-    expect(find.text('Adicionar produto'), findsNothing);
+    expect(find.text('Adicionar produto ou serviço'), findsNothing);
     await tester.tap(find.text('Abrir caixa'));
     await tester.pumpAndSettle();
     expect(aberturas, 1);
-    expect(find.text('Adicionar produto'), findsWidgets);
+    expect(find.text('Adicionar produto ou serviço'), findsWidgets);
   });
 
   testWidgets('vendedor registra venda sem caixa e sem receber nos dois temas', (
@@ -193,7 +202,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Operações de caixa'), findsNothing);
-      await tester.tap(find.text('Adicionar produto').first);
+      await tester.tap(find.text('Adicionar produto ou serviço').first);
       await tester.pumpAndSettle();
       expect(productSelectionCalls, 1);
       expect(cashNavigationCalls, 0);
@@ -227,7 +236,7 @@ void main() {
         },
       );
 
-      await _tapText(tester, 'Adicionar produto');
+      await _tapText(tester, 'Adicionar produto ou serviço');
       await tester.pumpAndSettle();
 
       expect(catalogCalls, 1);
@@ -322,7 +331,7 @@ void main() {
           ],
     );
 
-    await _tapText(tester, 'Adicionar produto');
+    await _tapText(tester, 'Adicionar produto ou serviço');
     await tester.pumpAndSettle();
     await _selectPayment(tester, 'Pix');
     await _selectPayment(tester, 'Dinheiro');
@@ -393,7 +402,7 @@ void main() {
           ],
     );
 
-    await _tapText(tester, 'Adicionar produto');
+    await _tapText(tester, 'Adicionar produto ou serviço');
     await tester.pumpAndSettle();
     await _selectPayment(tester, 'Pix');
     await _enterPaymentValue(tester, index: 0, value: '1,00');
@@ -455,7 +464,7 @@ void main() {
           ],
     );
 
-    await _tapText(tester, 'Adicionar produto');
+    await _tapText(tester, 'Adicionar produto ou serviço');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(OutlinedButton, 'Receber depois'));
     await tester.pumpAndSettle();
@@ -464,11 +473,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(configurations, hasLength(1));
-    expect(
-      configurations.single.operationPoint,
+    expect(configurations.map((item) => item.operationPoint), [
+      ProcedureOperationPoint.saleStartBefore,
       ProcedureOperationPoint.saleFinishBefore,
-    );
+    ]);
     expect(operacaoService.finalizarCalls, 1);
   });
 
@@ -539,7 +547,7 @@ void main() {
             ],
       );
 
-      await _tapText(tester, 'Adicionar produto');
+      await _tapText(tester, 'Adicionar produto ou serviço');
       await tester.pumpAndSettle();
       expect(find.text(_veryLongProductName), findsOneWidget);
       expect(find.text(_veryLongServiceName), findsOneWidget);
@@ -569,7 +577,7 @@ void main() {
           ],
     );
 
-    await _tapText(tester, 'Adicionar produto');
+    await _tapText(tester, 'Adicionar produto ou serviço');
     await tester.pumpAndSettle();
     await _selectPayment(tester, 'Pix');
 

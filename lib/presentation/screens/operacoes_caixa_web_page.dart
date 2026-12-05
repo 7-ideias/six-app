@@ -1,3 +1,4 @@
+import '../components/web/six_web_multi_select_field.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:convert';
@@ -29,7 +30,7 @@ import 'consulta_vendas_web_page.dart';
 import '../layouts/six_web_page_shell.dart';
 import '../theme/web_theme_tokens.dart';
 
-enum _OperacoesCaixaFiltroModo { todosOsCaixas, porCaixa }
+
 
 class OperacoesCaixaWebPage extends StatefulWidget {
   const OperacoesCaixaWebPage({super.key, this.embedded = false, this.onBack});
@@ -88,10 +89,31 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
 
   CaixaSessao? _sessaoAtual;
   CaixaSessao? _sessaoFiltroSelecionada;
+  Set<String> _ocupados = {};
   CaixaOuGuiche? _caixaSelecionado;
+  CaixaOuGuiche? get _caixaParaAbrir {
+    final selecionado = _caixaSelecionado;
+    if (selecionado != null && !_ocupados.contains(selecionado.id)) return selecionado;
+    return _caixasDisponiveis.where((c) => !_ocupados.contains(c.id)).firstOrNull;
+  }
+
+  String get _avisoSelecao => context.t(_caixasDisponiveis.isNotEmpty && _caixaParaAbrir == null
+      ? 'cashDesk.allOccupied' : 'caixa.operacoes.mobile.select');
+
   InformacoesCaixaComSomatorioResponse? _movimentosComSomatorio;
   ResumoCaixa? _resumo;
-  _OperacoesCaixaFiltroModo _filtroModo = _OperacoesCaixaFiltroModo.porCaixa;
+  Set<String>? _idsFiltro;
+  Set<String> get _selecaoAtual => _idsFiltro ?? {
+    if (_caixaSelecionado != null) _caixaSelecionado!.id,
+  };
+  String get _rotuloFiltro {
+    final ids = _selecaoAtual;
+    if (ids.isEmpty) return context.t('cashDesk.filter.all');
+    if (ids.length == 1) return _caixasDisponiveis.where((c) => ids.contains(c.id)).firstOrNull?.nome ?? '';
+    return context.t('agenda.web.selectedCount').replaceAll('{count}', context.read<LocaleSettingsProvider>().formatInteger(ids.length));
+  }
+  List<CaixaSessao> get _sessoesDoFiltro => sessoesDoFiltroCaixa(_sessoesAbertasVisiveis, _selecaoAtual, _caixasDisponiveis);
+
 
   List<CaixaOuGuiche> _caixasDisponiveis = <CaixaOuGuiche>[];
   List<CaixaSessao> _sessoesAbertasVisiveis = <CaixaSessao>[];
@@ -123,20 +145,20 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   bool get _podeFiltrarTodosOsCaixas =>
       _usuarioEhAdministrador && _caixasDisponiveis.length > 1;
 
-  bool get _exibindoTodosOsCaixas =>
+  bool get _visaoConsolidada =>
       _podeFiltrarTodosOsCaixas &&
-      _filtroModo == _OperacoesCaixaFiltroModo.todosOsCaixas;
+      _idsFiltro != null && _idsFiltro!.length != 1;
 
   bool get _temCaixaAberto {
-    if (_exibindoTodosOsCaixas) {
-      return _sessoesAbertasVisiveis.any(_sessaoCaixaAberta);
+    if (_visaoConsolidada) {
+      return _sessoesDoFiltro.any(_sessaoCaixaAberta);
     }
     final CaixaSessao? sessao = _sessaoEmFoco;
     return sessao != null && _sessaoCaixaAberta(sessao);
   }
 
   CaixaSessao? get _sessaoEmFoco {
-    if (_exibindoTodosOsCaixas) {
+    if (_visaoConsolidada) {
       return null;
     }
     final CaixaSessao? selecionada = _sessaoFiltroSelecionada;
@@ -202,7 +224,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       return null;
     }
     for (final CaixaSessao sessao in sessoes) {
-      if (sessao.nomeCaixa.trim().toLowerCase() == nomeNormalizado) {
+      if (sessao.idCaixaOuGuiche.trim().isEmpty && sessao.nomeCaixa.trim().toLowerCase() == nomeNormalizado) {
         return sessao;
       }
     }
@@ -216,6 +238,18 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       }
     }
     return null;
+  }
+
+  Future<bool> _atualizarOcupacao() async {
+    try {
+      final info = await _caixaService.buscarInformacoesBasicasDoCaixa();
+      if (!mounted) return false;
+      setState(() => _ocupados = info.idsGuichesOcupados);
+      return true;
+    } catch (error) {
+      if (mounted) _mostrarErro(error.toString());
+      return false;
+    }
   }
 
   Future<void> _carregarDadosIniciais({String? idCaixaPreferencial}) async {
@@ -250,7 +284,12 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                   .map((nome) => CaixaOuGuiche(id: nome, nome: nome))
                   .toList(growable: false);
 
-      final idPreferencial = idCaixaPreferencial ?? _caixaSelecionado?.id;
+      final bool podeExibirTodosOsCaixas =
+          usuarioEhAdministrador && caixas.length > 1;
+      final idsFiltro = podeExibirTodosOsCaixas
+          ? _idsFiltro?.intersection(caixas.map((c) => c.id).toSet())
+          : null;
+      final idPreferencial = (idsFiltro?.length == 1 ? idsFiltro!.single : idCaixaPreferencial) ?? _caixaSelecionado?.id;
       CaixaOuGuiche? caixaPreferencial;
       if (idPreferencial != null) {
         for (final caixa in caixas) {
@@ -275,12 +314,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       }
 
       if (!mounted) return;
-      final bool podeExibirTodosOsCaixas =
-          usuarioEhAdministrador && caixas.length > 1;
-      final _OperacoesCaixaFiltroModo filtroModo =
-          podeExibirTodosOsCaixas
-              ? _filtroModo
-              : _OperacoesCaixaFiltroModo.porCaixa;
+      final consolidado = idsFiltro != null && idsFiltro.length != 1;
       final CaixaSessao? sessaoDoCaixaPreferencial =
           caixaPreferencial != null
               ? _primeiraSessaoDaListaPorCaixaId(
@@ -293,7 +327,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                   )
               : null;
       final CaixaSessao? sessaoEmFoco =
-          filtroModo == _OperacoesCaixaFiltroModo.todosOsCaixas
+          consolidado
               ? null
               : caixaPreferencial != null
               ? sessaoDoCaixaPreferencial
@@ -302,12 +336,14 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                   (sessoesAbertas.isNotEmpty ? sessoesAbertas.first : null);
       setState(() {
         _usuarioEhAdministrador = usuarioEhAdministrador;
-        _filtroModo = filtroModo;
+        _idsFiltro = idsFiltro;
+        _ocupados = {...informacoesBasicas.idsGuichesOcupados, for (final s in sessoesAbertas) s.idCaixaOuGuiche};
         _caixasDisponiveis = caixas;
         _sessoesAbertasVisiveis = sessoesAbertas;
         _tiposRecebimento = informacoesBasicas.tiposRecebimento;
         _caixaSelecionado =
             caixaPreferencial ??
+            caixas.where((c) => c.id == sessaoEmFoco?.idCaixaOuGuiche).firstOrNull ??
             (_caixasDisponiveis.isNotEmpty ? _caixasDisponiveis.first : null);
         _sessaoAtual = sessaoEmFoco;
         _sessaoFiltroSelecionada = sessaoEmFoco;
@@ -316,10 +352,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         _resumo = null;
       });
 
-      if (filtroModo == _OperacoesCaixaFiltroModo.todosOsCaixas) {
-        if (sessoesAbertas.isNotEmpty) {
-          await _carregarMovimentosEResumoDeTodasAsSessoes(sessoesAbertas);
-        }
+      if (consolidado) {
+        await _carregarMovimentosEResumoConsolidados(_sessoesDoFiltro);
       } else if (sessaoEmFoco != null) {
         await _carregarMovimentosEResumo(sessaoEmFoco.idSessaoCaixa);
       }
@@ -363,7 +397,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     }
   }
 
-  Future<void> _carregarMovimentosEResumoDeTodasAsSessoes(
+  Future<void> _carregarMovimentosEResumoConsolidados(
     List<CaixaSessao> sessoes,
   ) async {
     try {
@@ -501,16 +535,16 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        if (_podeFiltrarTodosOsCaixas || (_temCaixaAberto && !_exibindoTodosOsCaixas)) ...[
+                        if (_usuarioEhAdministrador || (_temCaixaAberto && !_visaoConsolidada)) ...[
                           SixWebCashSessionBar(
-                            filter: _podeFiltrarTodosOsCaixas ? _buildFiltroCaixaAction() : null,
-                            onClose: _temCaixaAberto && !_exibindoTodosOsCaixas ? _confirmarEncerramentoSessao : null,
+                            filter: _usuarioEhAdministrador ? _buildFiltroCaixaAction() : null,
+                            onClose: _temCaixaAberto && !_visaoConsolidada ? _confirmarEncerramentoSessao : null,
                           ),
                           SixWebPageShell.sectionGap,
                         ],
                         SixWebEntry(order: 0, child: _buildKpis(theme)),
                         SixWebPageShell.sectionGap,
-                        if (!_temCaixaAberto)
+                        if (!_temCaixaAberto && !(_visaoConsolidada && _selecaoAtual.isNotEmpty))
                           SixWebEntry(
                             order: 1,
                             child: _buildPainelAbertura(theme),
@@ -656,10 +690,10 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     final movimentos = _resumo?.quantidadeMovimentos ?? _movimentos.length;
     final format = context.read<LocaleSettingsProvider>().formatInteger;
     final status =
-        _exibindoTodosOsCaixas
+        _visaoConsolidada
             ? context
                 .t('caixa.operacoes.openRegisters')
-                .replaceAll('{n}', format(_sessoesAbertasVisiveis.length))
+                .replaceAll('{n}', format(_sessoesDoFiltro.length))
             : context.t(
               _temCaixaAberto
                   ? 'homeToday.cashOpen'
@@ -674,7 +708,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         .replaceAll('{n}', format(movimentos));
     return SixWebCashHeader(
       subtitle: '$empresa • $movementCount • $status',
-      showSessionActions: _temCaixaAberto && !_exibindoTodosOsCaixas,
+      showSessionActions: _temCaixaAberto && !_visaoConsolidada,
       showClosingPanel: _mostrarPainelFechamento,
       onBack: widget.embedded && widget.onBack == null ? null : _sairDaTela,
       onAdd: _isLoading ? null : _abrirDialogoLancamentoOperacional,
@@ -686,8 +720,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   Widget _buildKpis(ThemeData theme) {
     final resumo = _resumo;
     final String helperMovimentos =
-        _exibindoTodosOsCaixas
-            ? '${_sessoesAbertasVisiveis.length} caixa(s) abertos'
+        _visaoConsolidada
+            ? '${_sessoesDoFiltro.length} caixa(s) abertos'
             : _usaPeriodoHistoricoPersonalizado
             ? _txt(
               'caixa.operacoes.historyPeriodCustomRange',
@@ -905,10 +939,15 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                   label: cashDeskLabel,
                   showInlineLabel: false,
                   icon: Icons.store_mall_directory_outlined,
-                  value: _caixaSelecionado?.id ?? '',
-                  displayValue: _caixaSelecionado?.nome ?? context.t('caixa.operacoes.mobile.select'),
+                  value: _caixaParaAbrir?.id ?? '',
+                  displayValue: _caixaParaAbrir?.nome ?? _avisoSelecao,
                   items: [for (final desk in _caixasDisponiveis) desk.id],
-                  itemLabel: (id) => _primeiroCaixaPorId(id)?.nome ?? id,
+                  beforeOpen: _atualizarOcupacao,
+                  itemEnabled: (id) => !_ocupados.contains(id),
+                  itemLabel: (id) {
+                    final nome = _primeiroCaixaPorId(id)?.nome ?? id;
+                    return _ocupados.contains(id) ? '$nome · ${context.t('cashDesk.occupied')}' : nome;
+                  },
                   enabled: !_confirmandoAberturaCaixa &&
                       (_usuarioEhAdministrador || _caixasDisponiveis.isNotEmpty),
                   onSelected: (id) => setState(() => _caixaSelecionado = _primeiroCaixaPorId(id)),
@@ -917,7 +956,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                   editLabel: context.t('cashDesk.rename.title'),
                   onEdit: _usuarioEhAdministrador ? (id) {
                     final caixa = _primeiroCaixaPorId(id);
-                    if (caixa != null) _editarNomeCaixa(caixa);
+                    if (caixa != null) _editarNomeCaixa(atual: caixa);
                   } : null,
                 ),
               ),
@@ -946,7 +985,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
           const SizedBox(height: 18),
           FilledButton.icon(
             onPressed:
-                _isLoading || _confirmandoAberturaCaixa ? null : _abrirCaixa,
+                _isLoading || _confirmandoAberturaCaixa || _caixaParaAbrir == null ? null : _abrirCaixa,
             icon: const Icon(Icons.play_arrow_rounded),
             label: const Text('Abrir caixa'),
           ),
@@ -969,29 +1008,29 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             theme,
             title: 'Caixa',
             value:
-                _exibindoTodosOsCaixas
-                    ? 'Todos os caixas'
+                _visaoConsolidada
+                    ? _rotuloFiltro
                     : sessao?.nomeCaixa ?? '--',
             icon: Icons.store_mall_directory_outlined,
           ),
           _miniMetric(
             theme,
-            title: _exibindoTodosOsCaixas ? 'Sessões abertas' : 'Abertura',
+            title: _visaoConsolidada ? 'Sessões abertas' : 'Abertura',
             value:
-                _exibindoTodosOsCaixas
-                    ? '${_sessoesAbertasVisiveis.length}'
+                _visaoConsolidada
+                    ? '${_sessoesDoFiltro.length}'
                     : _formatDateTime(sessao?.dataHoraAbertura),
             icon: Icons.schedule_rounded,
           ),
           _miniMetric(
             theme,
             title:
-                _exibindoTodosOsCaixas ? 'Troco consolidado' : 'Troco inicial',
+                _visaoConsolidada ? 'Troco consolidado' : 'Troco inicial',
             valueWidget: _animatedCurrencyText(
               theme,
               animationKey: 'contexto-troco-inicial',
               value:
-                  _exibindoTodosOsCaixas
+                  _visaoConsolidada
                       ? (_resumo?.trocoInicial ?? 0)
                       : (sessao?.valorAbertura ?? 0),
               fontSize: 14.5,
@@ -1405,8 +1444,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                         _inlineInfo(
                           theme,
                           Icons.person_outline_rounded,
-                          movimento.nomeColaborador,
+                          '${_rotuloOperador(movimento)} · ${_operadorMovimento(movimento)}',
                         ),
+                        _inlineInfo(theme, Icons.store_outlined, _caixaDoMovimento(movimento)),
                         _inlineInfo(theme, Icons.payments_outlined, forma),
                         _inlineInfo(
                           theme,
@@ -1562,7 +1602,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   Widget _buildPainelFechamento(ThemeData theme) {
-    if (_exibindoTodosOsCaixas) {
+    if (_visaoConsolidada) {
       return const SizedBox.shrink();
     }
     final resumo = _resumo;
@@ -1906,7 +1946,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     );
   }
 
-  Future<void> _editarNomeCaixa([CaixaOuGuiche? atual]) async {
+  Future<CaixaOuGuiche?> _editarNomeCaixa({CaixaOuGuiche? atual, bool selecionar = true}) async {
     final novo = await showSixWebDialog<CaixaOuGuiche>(
       context: context,
       barrierDismissible: false,
@@ -1919,117 +1959,46 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         )),
       ),
     );
-    if (!mounted || novo == null) return;
+    if (!mounted || novo == null) return null;
     setState(() {
       _caixasDisponiveis = [
         for (final desk in _caixasDisponiveis) desk.id == novo.id ? novo : desk,
         if (!_caixasDisponiveis.any((desk) => desk.id == novo.id)) novo,
       ];
-      if (atual == null || _caixaSelecionado?.id == novo.id) {
+      if (selecionar && (atual == null || _caixaSelecionado?.id == novo.id)) {
         _caixaSelecionado = novo;
       }
     });
+    return novo;
   }
 
-  Widget _buildFiltroCaixaAction() {
-    final tokens = WebThemeTokens.of(context);
-    final String selectedLabel =
-        _exibindoTodosOsCaixas
-            ? _txt('caixa.operacoes.filter.allCashDesks', 'Todos os caixas')
-            : (_caixaSelecionado?.nome ??
-                _txt('caixa.operacoes.filter.select', 'Selecionar caixa'));
-    return PopupMenuButton<String>(
-      enabled: !_isLoading,
-      tooltip: _txt('caixa.operacoes.filter.tooltip', 'Filtrar caixa'),
-      color: tokens.surfaceElevated,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      onSelected: (String selected) async {
-        if (selected == '__all__') {
-          await _alterarFiltroModo(_OperacoesCaixaFiltroModo.todosOsCaixas);
-          return;
-        }
-        final CaixaOuGuiche? caixa = _primeiroCaixaPorId(selected);
-        if (caixa != null) {
-          await _selecionarCaixaFiltro(caixa);
-        }
+  Widget _buildFiltroCaixaAction() => SixWebMultiSelectField(
+    width: 260,
+    label: context.t('cashDesk.filter.title'),
+    value: _rotuloFiltro,
+    icon: Icons.store_outlined,
+    enabled: !_isLoading,
+    allLabel: context.t('cashDesk.filter.all'),
+    createAction: _usuarioEhAdministrador ? (
+      label: context.t('cashDesk.create.add'),
+      create: () async {
+        final caixa = await _editarNomeCaixa(selecionar: false);
+        return caixa == null ? null : SixWebMultiSelectOption(value: caixa.id, label: caixa.nome);
       },
-      itemBuilder: (context) {
-        final List<PopupMenuEntry<String>> items = <PopupMenuEntry<String>>[];
-        items.add(
-          PopupMenuItem<String>(
-            value: '__all__',
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  _exibindoTodosOsCaixas
-                      ? Icons.check_circle_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                  size: 18,
-                  color:
-                      _exibindoTodosOsCaixas
-                          ? tokens.info
-                          : tokens.secondaryText,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _txt(
-                      'caixa.operacoes.filter.allCashDesks',
-                      'Todos os caixas',
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: tokens.primaryText,
-                      fontWeight:
-                          _exibindoTodosOsCaixas
-                              ? FontWeight.w800
-                              : FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-        items.add(const PopupMenuDivider(height: 8));
-        items.addAll(
-          _caixasDisponiveis.map((caixa) {
-            final bool selected =
-                !_exibindoTodosOsCaixas && _caixaSelecionado?.id == caixa.id;
-            return PopupMenuItem<String>(
-              value: caixa.id,
-              child: Row(
-                children: <Widget>[
-                  Icon(
-                    selected
-                        ? Icons.check_circle_rounded
-                        : Icons.store_mall_directory_outlined,
-                    size: 18,
-                    color: selected ? Theme.of(context).colorScheme.primary : tokens.secondaryText,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      caixa.nome,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: tokens.primaryText,
-                        fontWeight:
-                            selected ? FontWeight.w800 : FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }),
-        );
-        return items;
-      },
-      child: SixWebCashFilterLabel(selectedLabel),
-    );
-  }
+    ) : null,
+    searchHint: context.t('common.search'),
+    emptyLabel: _txt('caixa.operacoes.mobile.noCashDesk', 'Nenhum caixa disponível.'),
+    selectedValues: _selecaoAtual,
+    options: [for (final caixa in _caixasDisponiveis)
+      SixWebMultiSelectOption(value: caixa.id, label: caixa.nome)],
+    onChanged: (ids) {
+      setState(() {
+        _idsFiltro = ids;
+        _mostrarPainelFechamento = false;
+      });
+      _carregarDadosIniciais();
+    },
+  );
 
   InputDecoration _inputDecoration(
     ThemeData theme, {
@@ -2522,7 +2491,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   Future<void> _abrirCaixa() async {
-    final caixaSelecionado = _caixaSelecionado;
+    final caixaSelecionado = _caixaParaAbrir;
     if (caixaSelecionado == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Selecione um caixa / guichê.')),
@@ -2559,29 +2528,19 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Caixa aberto com sucesso.')),
       );
+    } on CaixaApiException catch (erro) {
+      if (!mounted) return;
+      if (erro.statusCode == 409) {
+        await _carregarDadosIniciais();
+        if (mounted) _mostrarErro(context.t('cashDesk.occupied'));
+      } else {
+        _mostrarErro(erro.toString());
+      }
     } catch (e) {
       _mostrarErro('Erro ao abrir caixa: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
-  }
-
-  Future<void> _alterarFiltroModo(_OperacoesCaixaFiltroModo modo) async {
-    if (_filtroModo == modo) return;
-    setState(() => _filtroModo = modo);
-    await _carregarDadosIniciais(idCaixaPreferencial: _caixaSelecionado?.id);
-  }
-
-  Future<void> _selecionarCaixaFiltro(CaixaOuGuiche caixa) async {
-    final CaixaSessao? sessao = _sessaoAbertaPorCaixa(caixa);
-    setState(() {
-      _filtroModo = _OperacoesCaixaFiltroModo.porCaixa;
-      _caixaSelecionado = caixa;
-      _sessaoAtual = sessao;
-      _sessaoFiltroSelecionada = sessao;
-      _mostrarPainelFechamento = false;
-    });
-    await _carregarDadosIniciais(idCaixaPreferencial: caixa.id);
   }
 
   Future<bool> _confirmarAberturaCaixa({
@@ -2754,18 +2713,31 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   Future<void> _cancelarMovimento(MovimentoCaixa movimento) async {
-    final CaixaSessao? sessaoAtual = _sessaoEmFoco;
-    if (sessaoAtual == null) return;
-
+    if (movimento.recebimentoVinculadoAoFinanceiro) {
+      await showSixWebDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.t('caixa.operacoes.cancelDialogTitle')),
+          content: Text(context.t('cashDesk.movement.cancelInAgenda')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(context.t('common.close')),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     final forma = _descricaoTipoRecebimentoMovimento(movimento);
     final confirmou = await showSixWebCashMovementCancelDialog(
       context: context,
-      operationLabel: _labelTipo(movimento.tipoMovimento),
+      operationLabel: '${_labelTipo(movimento.tipoMovimento)} · ${_caixaDoMovimento(movimento)}',
       paymentMethodLabel: forma,
       amountLabel: _formatCurrency(movimento.valor),
       onConfirm: () async {
         await _caixaService.cancelarMovimentacao(movimento.idMovimento);
-        await _carregarMovimentosEResumo(sessaoAtual.idSessaoCaixa);
+        if (mounted) await _carregarDadosIniciais();
       },
       errorMessageBuilder: _mensagemErroCancelamentoMovimento,
     );
@@ -3048,46 +3020,67 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     }
   }
 
+  String _rotuloOperador(MovimentoCaixa movimento) => context.t(
+    movimento.ehRecebimento ? 'cashDesk.movement.receivedBy' : 'cashDesk.movement.recordedBy',
+  );
+
+  String _operadorMovimento(MovimentoCaixa movimento) =>
+      movimento.nomeColaborador.trim().isEmpty
+          ? context.t('cashDesk.movement.unknownOperator')
+          : movimento.nomeColaborador;
+
+  String _caixaDoMovimento(MovimentoCaixa movimento) =>
+      movimento.nomeDoCaixa(_sessoesAbertasVisiveis, _caixasDisponiveis) ??
+      context.t('cashDesk.movement.unknownDesk');
+
   Future<void> _abrirDetalhesMovimento(MovimentoCaixa movimento) async {
-    if (_isMovimentoVenda(movimento)) {
-      final String identificadorVenda = _identificadorVendaMovimento(movimento);
-      if (identificadorVenda.isEmpty) {
-        _mostrarErro(
-          'Não foi possível identificar o código da venda desta movimentação.',
-        );
-        return;
-      }
-
-      await showVendaDetalheWebDialog(
-        context: context,
-        identificador: identificadorVenda,
-      );
-      return;
+    final venda = movimento.identificadorVendaVinculada;
+    final campos = <String, String>{
+      context.t(movimento.ehRecebimento ? 'cashDesk.movement.receivingDesk' : 'caixa.operacoes.closeDialogCashDesk'): _caixaDoMovimento(movimento),
+      context.t('caixa.operacoes.cancelDialogOperation'): _labelTipo(movimento.tipoMovimento),
+      context.t('caixa.operacoes.cancelDialogAmount'): _formatCurrency(movimento.valor),
+      context.t('caixa.operacoes.historyStatus'): _labelStatusMovimento(movimento.status),
+      context.t('caixa.operacoes.cancelDialogMethod'): _descricaoTipoRecebimentoMovimento(movimento),
+      _rotuloOperador(movimento): _operadorMovimento(movimento),
+      context.t('cashDesk.movement.dateTime'): _formatDateTime(movimento.dataHoraMovimento),
+      context.t('caixa.operacoes.launchDialogReferenceLabel'): movimento.referencia,
+      context.t('cashDesk.movement.code'): movimento.codigoOperacao,
+      context.t('caixa.operacoes.launchDialogObservationLabel'): movimento.observacao,
+    };
+    final abrirVenda = await showSixWebDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.t('cashDesk.movement.details')),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final campo in campos.entries.where((item) => item.value.trim().isNotEmpty))
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(campo.key),
+                    subtitle: SelectableText(campo.value),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(context.t('common.close'))),
+          if (venda != null)
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(context.t('cashDesk.movement.openSale')),
+            ),
+        ],
+      ),
+    );
+    if (abrirVenda == true && mounted && venda != null) {
+      await showVendaDetalheWebDialog(context: context, identificador: venda);
     }
-
-    if (!mounted) return;
-    final String forma = _descricaoTipoRecebimentoMovimento(movimento);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('Forma relacionada: $forma')));
-  }
-
-  bool _isMovimentoVenda(MovimentoCaixa movimento) {
-    final String tipoMovimento = movimento.tipoMovimento.trim().toLowerCase();
-    return tipoMovimento == 'venda' || tipoMovimento.startsWith('venda_');
-  }
-
-  String _identificadorVendaMovimento(MovimentoCaixa movimento) {
-    final String codigoOperacao = movimento.codigoOperacao.trim();
-    if (codigoOperacao.isNotEmpty) {
-      return codigoOperacao;
-    }
-
-    final String referencia = movimento.referencia.trim();
-    if (referencia.toLowerCase() == 'sem referencia') {
-      return '';
-    }
-    return referencia;
   }
 
   String _labelTipo(dynamic tipo) {

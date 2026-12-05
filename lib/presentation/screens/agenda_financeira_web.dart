@@ -3419,7 +3419,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                                 _info('Telefone', _texto(contato['telefone'])),
                                 _info('E-mail', _texto(contato['email'])),
                                 _info(
-                                  'Responsável',
+                                  context.t('cashDesk.movement.entryOwner'),
                                   _texto(
                                     responsavel['nome'],
                                     item['responsavel'],
@@ -3742,6 +3742,16 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                 _texto(liquidacao['tipoLiquidacao'], liquidacao['tipo']),
               ),
               _info('Data', formatarData(liquidacao['dataLiquidacao'])),
+              _info(
+                context.t(_texto(detalhe['tipo'], item['tipo']).toUpperCase() == 'PAGAR'
+                    ? 'cashDesk.movement.paidBy' : 'cashDesk.movement.receivedBy'),
+                _texto(liquidacao['nomeOperadorBaixa'], context.t('cashDesk.movement.unknownOperator')),
+              ),
+              _info(
+                context.t(_texto(detalhe['tipo'], item['tipo']).toUpperCase() == 'PAGAR'
+                    ? 'caixa.operacoes.closeDialogCashDesk' : 'cashDesk.movement.receivingDesk'),
+                _texto(liquidacao['nomeCaixaBaixa'], context.t('cashDesk.movement.unknownDesk')),
+              ),
               if (_numero(liquidacao['desconto'], null) > 0)
                 _info(
                   context.t('agenda.adjustments.discount'),

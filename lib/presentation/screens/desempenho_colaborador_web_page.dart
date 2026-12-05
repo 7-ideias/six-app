@@ -1,7 +1,8 @@
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../providers/locale_settings_provider.dart';
-import 'package:provider/provider.dart';import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:flutter/material.dart';
 import '../theme/six_web_action_styles.dart';
 import 'package:intl/intl.dart';
 
@@ -13,14 +14,16 @@ import '../../l10n/six_i18n.dart';
 import '../components/six_visual_asset_shimmer.dart';
 import '../components/web_dashboard_widgets.dart' show SixWebLoadingBlock;
 import '../components/web/six_managed_web_hero.dart';
+import '../components/web/six_web_multi_select_field.dart';
 import '../components/web/six_web_operational_texts.dart';
 import '../layouts/six_web_page_shell.dart';
 import '../theme/web_theme_tokens.dart';
 
 class DesempenhoColaboradorWebPage extends StatefulWidget {
-  const DesempenhoColaboradorWebPage({super.key, this.onBack});
+  const DesempenhoColaboradorWebPage({super.key, this.onBack, this.apiClient});
 
   final VoidCallback? onBack;
+  final DesempenhoColaboradorApiClient? apiClient;
 
   @override
   State<DesempenhoColaboradorWebPage> createState() =>
@@ -31,8 +34,8 @@ enum _SituacaoParticipante { ativos, inativos, todos }
 
 class _DesempenhoColaboradorWebPageState
     extends State<DesempenhoColaboradorWebPage> {
-  final DesempenhoColaboradorApiClient _api =
-      HttpDesempenhoColaboradorApiClient();
+  late final DesempenhoColaboradorApiClient _api =
+      widget.apiClient ?? HttpDesempenhoColaboradorApiClient();
   final NumberFormat _currencyFormat = NumberFormat.currency(
     locale: 'pt_BR',
     symbol: r'R$',
@@ -40,7 +43,8 @@ class _DesempenhoColaboradorWebPageState
 
   late DateTime _inicio;
   late DateTime _fim;
-  String? _idParticipante;
+  Set<String> _selecionados = {};
+  int _revisao = 0;
   _SituacaoParticipante _situacao = _SituacaoParticipante.ativos;
   bool _loading = true;
   bool _saving = false;
@@ -60,6 +64,7 @@ class _DesempenhoColaboradorWebPageState
   }
 
   Future<void> _load() async {
+    final revisao = ++_revisao;
     setState(() {
       _loading = true;
       _error = null;
@@ -69,21 +74,34 @@ class _DesempenhoColaboradorWebPageState
       final List<ColaboradorUsuarioResumo> participantes =
           await _api.listarParticipantes();
       final List<MetaColaboradorModel> metas = await _api.listarMetas();
-      final DesempenhoColaboradorResumoModel resumo = await _api.buscarResumo(
-        dataInicio: _inicio,
-        dataFim: _fim,
-        idColaborador: _idParticipante,
-      );
+      if (!mounted || revisao != _revisao) return;
+      final visiveis =
+          participantes
+              .where(_situacaoPermite)
+              .map((p) => p.idUnicoPessoal.trim())
+              .where((id) => id.isNotEmpty)
+              .toSet();
+      final selecionados = _selecionados.intersection(visiveis);
+      final ids = selecionados.isEmpty ? visiveis : selecionados;
+      final resumo =
+          ids.isEmpty
+              ? DesempenhoColaboradorResumoModel.empty()
+              : await _api.buscarResumo(
+                dataInicio: _inicio,
+                dataFim: _fim,
+                idsColaboradores: ids.toList(),
+              );
 
-      if (!mounted) return;
+      if (!mounted || revisao != _revisao) return;
       setState(() {
+        _selecionados = selecionados;
         _participantes = participantes;
         _metas = metas;
         _resumo = resumo;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || revisao != _revisao) return;
       setState(() {
         _error = error.toString();
         _loading = false;
@@ -91,47 +109,30 @@ class _DesempenhoColaboradorWebPageState
     }
   }
 
-  List<ColaboradorUsuarioResumo> get _participantesVisiveis {
-    switch (_situacao) {
-      case _SituacaoParticipante.ativos:
-        return _participantes
-            .where((item) => item.ativo)
-            .toList(growable: false);
-      case _SituacaoParticipante.inativos:
-        return _participantes
-            .where((item) => !item.ativo)
-            .toList(growable: false);
-      case _SituacaoParticipante.todos:
-        return _participantes;
-    }
-  }
+  bool _situacaoPermite(ColaboradorUsuarioResumo p) => switch (_situacao) {
+    _SituacaoParticipante.ativos => p.ativo,
+    _SituacaoParticipante.inativos => !p.ativo,
+    _SituacaoParticipante.todos => true,
+  };
 
-  Set<String> get _idsVisiveis =>
-      _participantesVisiveis
-          .map((item) => item.idUnicoPessoal)
-          .where((id) => id.trim().isNotEmpty)
-          .toSet();
+  List<ColaboradorUsuarioResumo> get _participantesVisiveis =>
+      _participantes.where(_situacaoPermite).toList(growable: false);
+
+  Set<String> get _idsFiltrados =>
+      _selecionados.isNotEmpty
+          ? _selecionados
+          : _participantesVisiveis.map((p) => p.idUnicoPessoal.trim()).toSet();
 
   List<MetaColaboradorModel> get _metasVisiveis {
-    return _metas
-        .where((meta) {
-          if (_idParticipante != null) {
-            return meta.idColaborador == _idParticipante;
-          }
-          return _idsVisiveis.contains(meta.idColaborador);
-        })
-        .toList(growable: false);
+    final ids = _idsFiltrados;
+    return _metas.where((meta) => ids.contains(meta.idColaborador)).toList();
   }
 
   List<DesempenhoColaboradorItemModel> get _resultadosVisiveis {
+    final ids = _idsFiltrados;
     return _resumo.resultados
-        .where((item) {
-          if (_idParticipante != null) {
-            return item.idColaborador == _idParticipante;
-          }
-          return _idsVisiveis.contains(item.idColaborador);
-        })
-        .toList(growable: false);
+        .where((item) => ids.contains(item.idColaborador))
+        .toList();
   }
 
   int get _totalAtivos => _participantes.where((item) => item.ativo).length;
@@ -316,13 +317,28 @@ class _DesempenhoColaboradorWebPageState
                 context.read<LocaleSettingsProvider>().calendarNow;
             _setPeriod(now, now);
           }),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: compact ? 320 : 340),
-            child: _SelectorButton(
-              icon: Icons.badge_outlined,
-              label: _selectedParticipantName,
-              onTap: _selectParticipant,
-            ),
+          SixWebMultiSelectField(
+            width: compact ? 260 : 300,
+            icon: Icons.badge_outlined,
+            label: context.t('performance.mobile.participant'),
+            value: _selectedParticipantName,
+            options: [
+              for (final p in _participantesVisiveis)
+                if (p.idUnicoPessoal.trim().isNotEmpty)
+                  SixWebMultiSelectOption(
+                    value: p.idUnicoPessoal.trim(),
+                    label: p.displayName,
+                    subtitle: p.email,
+                  ),
+            ],
+            selectedValues: _selecionados,
+            allLabel: context.t('performance.mobile.allParticipants'),
+            searchHint: context.t('performance.mobile.searchParticipant'),
+            emptyLabel: context.t('performance.mobile.noParticipant'),
+            onChanged: (ids) {
+              setState(() => _selecionados = ids);
+              _load();
+            },
           ),
           _situacaoChip(
             theme,
@@ -405,15 +421,9 @@ class _DesempenhoColaboradorWebPageState
         ),
       ),
       onSelected: (_) {
-        setState(() {
-          _situacao = value;
-          if (_idParticipante != null &&
-              !_participantesVisiveis.any(
-                (item) => item.idUnicoPessoal == _idParticipante,
-              )) {
-            _idParticipante = null;
-          }
-        });
+        if (_situacao == value) return;
+        setState(() => _situacao = value);
+        _load();
       },
     );
   }
@@ -726,41 +736,6 @@ class _DesempenhoColaboradorWebPageState
     }
   }
 
-  Future<void> _selectParticipant() async {
-    final WebThemeTokens pageTokens = WebThemeTokens.of(context);
-    final String? selected = await showSixWebDialog<String>(
-      context: context,
-      barrierColor: pageTokens.workspaceBackground.withValues(
-        alpha: Theme.of(context).brightness == Brightness.dark ? 0.70 : 0.42,
-      ),
-      builder: (BuildContext context) {
-        final WebThemeTokens tokens = WebThemeTokens.of(context);
-        return Dialog(
-          backgroundColor: tokens.surfaceElevated,
-          surfaceTintColor: Colors.transparent,
-          insetPadding: const EdgeInsets.all(24),
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(26),
-            side: BorderSide(color: tokens.cardBorder),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560, maxHeight: 620),
-            child: _ParticipantSelectorDialog(
-              participantes: _participantesVisiveis,
-              selectedId: _idParticipante,
-              allowAll: true,
-            ),
-          ),
-        );
-      },
-    );
-
-    if (!mounted || selected == null) return;
-    setState(() => _idParticipante = selected == '__ALL__' ? null : selected);
-    await _load();
-  }
-
   void _setPeriod(DateTime inicio, DateTime fim) {
     setState(() {
       _inicio = DateTime(inicio.year, inicio.month, inicio.day);
@@ -790,31 +765,21 @@ class _DesempenhoColaboradorWebPageState
   }
 
   String get _selectedParticipantName {
-    if (_idParticipante == null) {
-      switch (_situacao) {
-        case _SituacaoParticipante.ativos:
-          return 'Todos os ativos';
-        case _SituacaoParticipante.inativos:
-          return 'Todos os não ativos';
-        case _SituacaoParticipante.todos:
-          return 'Todos os participantes';
-      }
+    if (_selecionados.isEmpty) {
+      return context.t(switch (_situacao) {
+        _SituacaoParticipante.ativos => 'performance.mobile.allActive',
+        _SituacaoParticipante.inativos => 'performance.mobile.allInactive',
+        _SituacaoParticipante.todos => 'performance.mobile.allParticipants',
+      });
     }
-    return _participantes
-        .firstWhere(
-          (item) => item.idUnicoPessoal == _idParticipante,
-          orElse:
-              () => ColaboradorUsuarioResumo(
-                idUnicoPessoal: _idParticipante ?? '',
-                nome: 'Participante',
-                nomeDeGuerra: '',
-                celularDeAcesso: '',
-                email: '',
-                foto: '',
-                dataCadastro: null,
-              ),
-        )
-        .displayName;
+    if (_selecionados.length == 1) {
+      return _participantes
+          .firstWhere((p) => p.idUnicoPessoal.trim() == _selecionados.single)
+          .displayName;
+    }
+    return context
+        .t('agenda.web.selectedCount')
+        .replaceAll('{count}', '${_selecionados.length}');
   }
 
   String _formatValue(double value, DesempenhoIndicadorOption indicador) {
@@ -1125,7 +1090,6 @@ class _GoalFormState extends State<_GoalForm> {
             child: _ParticipantSelectorDialog(
               participantes: widget.participantes,
               selectedId: _participante.idUnicoPessoal,
-              allowAll: false,
             ),
           ),
         );
@@ -1256,12 +1220,10 @@ class _ParticipantSelectorDialog extends StatelessWidget {
   const _ParticipantSelectorDialog({
     required this.participantes,
     required this.selectedId,
-    required this.allowAll,
   });
 
   final List<ColaboradorUsuarioResumo> participantes;
   final String? selectedId;
-  final bool allowAll;
 
   @override
   Widget build(BuildContext context) {
@@ -1291,14 +1253,6 @@ class _ParticipantSelectorDialog extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          if (allowAll)
-            _SelectorTile(
-              title: 'Todos os participantes',
-              subtitle: 'Visão consolidada conforme o filtro de situação',
-              selected: selectedId == null,
-              icon: Icons.groups_2_outlined,
-              onTap: () => Navigator.of(context).pop('__ALL__'),
-            ),
           Flexible(
             child: ListView.builder(
               shrinkWrap: true,

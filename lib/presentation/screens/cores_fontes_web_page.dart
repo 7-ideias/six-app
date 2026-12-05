@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../components/web/appearance_palette_preview.dart';
+import '../components/web/appearance_theme_selector.dart';
 import '../components/web/appearance_palette_editor.dart';
 import '../../providers/empresa_provider.dart';
 
@@ -30,7 +31,6 @@ class _CoresFontesWebPageState extends State<CoresFontesWebPage> {
   bool _possuiAlteracoes = false;
   bool _salvouComSucesso = false;
 
-  String _temaSelecionado = 'Claro';
   String _densidadeSelecionada = 'Confortável';
   PaletaSistema _palette = SixThemeResolver().paleta;
 
@@ -49,7 +49,7 @@ class _CoresFontesWebPageState extends State<CoresFontesWebPage> {
     if (!_salvouComSucesso) {
       final ConfiguracaoAparenciaSistema? original = _configOriginal;
       if (original != null) {
-        SixThemeResolver().atualizarConfiguracao(original);
+        SixThemeResolver().atualizarPaleta(original.paleta);
       }
 
       final DensidadeVisualSistema? densidade = _densidadeOriginal;
@@ -72,7 +72,6 @@ class _CoresFontesWebPageState extends State<CoresFontesWebPage> {
       _densidadeOriginal = densidade;
 
       setState(() {
-        _temaSelecionado = config.tema.label;
         _densidadeSelecionada = densidade.label;
         _palette = config.paleta;
       });
@@ -81,15 +80,6 @@ class _CoresFontesWebPageState extends State<CoresFontesWebPage> {
     } finally {
       if (mounted) setState(() => _carregando = false);
     }
-  }
-
-  void _alterarTema(String? valor) {
-    if (valor == null) return;
-    setState(() {
-      _temaSelecionado = valor;
-      _possuiAlteracoes = true;
-    });
-    _aplicarPreviewGlobal();
   }
 
   void _alterarDensidade(String? valor) {
@@ -110,12 +100,7 @@ class _CoresFontesWebPageState extends State<CoresFontesWebPage> {
   }
 
   void _aplicarPreviewGlobal() {
-    final ConfiguracaoAparenciaSistema preview = ConfiguracaoAparenciaSistema(
-      tema: TemaSistema.fromLabel(_temaSelecionado),
-      paleta: _palette,
-    );
-
-    SixThemeResolver().atualizarConfiguracao(preview);
+    SixThemeResolver().atualizarPaleta(_palette);
     SixThemeResolver().atualizarDensidade(
       DensidadeVisualSistema.fromLabel(_densidadeSelecionada),
     );
@@ -127,12 +112,12 @@ class _CoresFontesWebPageState extends State<CoresFontesWebPage> {
 
     try {
       final ConfiguracaoAparenciaSistema configuracao = ConfiguracaoAparenciaSistema(
-        tema: TemaSistema.fromLabel(_temaSelecionado),
+        tema: _configOriginal?.tema ?? TemaSistema.claro,
         paleta: _palette,
       );
 
       await _aparenciaService.salvarAparencia(configuracao);
-      SixThemeResolver().atualizarConfiguracao(configuracao);
+      SixThemeResolver().atualizarPaleta(configuracao.paleta);
       SixThemeResolver().atualizarDensidade(
         DensidadeVisualSistema.fromLabel(_densidadeSelecionada),
       );
@@ -153,7 +138,6 @@ class _CoresFontesWebPageState extends State<CoresFontesWebPage> {
   void _restaurarPadrao() {
     final PaletaSistema padrao = PaletaSistema.defaultPalette();
     setState(() {
-      _temaSelecionado = TemaSistema.claro.label;
       _densidadeSelecionada = DensidadeVisualSistema.confortavel.label;
       _palette = padrao;
       _possuiAlteracoes = true;
@@ -316,12 +300,7 @@ class _CoresFontesWebPageState extends State<CoresFontesWebPage> {
           subtitle: 'Controle a leitura da interface em balcão, notebook e telas maiores.',
           child: Column(
             children: <Widget>[
-              _buildDropdown(
-                label: 'Tema do sistema',
-                value: _temaSelecionado,
-                items: const <String>['Claro', 'Escuro', 'Automático'],
-                onChanged: _alterarTema,
-              ),
+              const AppearanceThemeSelector(),
               const SizedBox(height: 14),
               _buildDropdown(
                 label: 'Densidade visual',

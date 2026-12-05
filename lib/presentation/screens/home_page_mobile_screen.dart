@@ -758,9 +758,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
                       if (ehAdmin || autorizacoes.podeVerQuantoVendeu)
                         'FINANCEIRO': () =>
                             _openTodaySection(WorkspaceHomeSection.financial),
-                      if (ehAdmin ||
-                          autorizacoes.podeFazerVenda ||
-                          autorizacoes.podeVerQuantoVendeu)
+                      if (autorizacoes.podeConsultarVendas)
                         'VENDAS': () => _navigateTo(
                           context,
                           const ConsultaVendasMobileScreen(),
@@ -807,7 +805,6 @@ class _HomePageMobileState extends State<HomePageMobile> {
                         WorkspaceHomeSection.stock,
                         WorkspaceHomeSection.cash,
                       },
-                      procedure: ProcedureOperationPoint.saleStartBefore,
                     ),
                 onService:
                     () => _openTodayPage(

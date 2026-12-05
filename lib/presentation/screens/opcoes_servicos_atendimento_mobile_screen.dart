@@ -207,7 +207,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
   @override
   Widget build(BuildContext context) {
     return SixMobilePageShell(
-      title: _t(context, 'atendimento.mobile.servicesMenuTitle', 'Serviços'),
+      title: context.t('web.navigation.operations.technicalService'),
       backgroundColor: _backgroundColor,
       primaryColor: _primaryColor,
       secondaryColor: _secondaryColor,

@@ -52,7 +52,6 @@ void main() {
           _childIds(_requiredItem(visible, WebNavigationIds.operations)),
           <String>[
             WebNavigationIds.operationsPos,
-            WebNavigationIds.operationsSales,
           ],
         );
         expect(

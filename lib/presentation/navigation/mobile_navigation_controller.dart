@@ -5,10 +5,12 @@ class MobileNavigationController extends ValueNotifier<int> {
     : super(initialIndex);
 
   static const int dashIndex = 0;
-  static const int managementIndex = 1;
-  static const int serviceIndex = 2;
+  static const int serviceIndex = 1;
+  static const int catalogIndex = 2;
+  static const int peopleIndex = 3;
+  static const int financeIndex = 4;
   static const int firstIndex = dashIndex;
-  static const int lastIndex = serviceIndex;
+  static const int lastIndex = financeIndex;
 
   void select(int index) {
     final bool isValid = index >= firstIndex && index <= lastIndex;

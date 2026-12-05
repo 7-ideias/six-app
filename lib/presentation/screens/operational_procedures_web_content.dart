@@ -1,3 +1,4 @@
+import '../components/six_backend_loading.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -24,7 +25,7 @@ class _OperationalProceduresWebContentState
   final HttpOperationalProcedureApiClient _api =
       HttpOperationalProcedureApiClient();
   List<OperationalProcedure> _procedures = const <OperationalProcedure>[];
-  OperationalProcedureAnalytics? _analytics;
+
   bool _loading = true;
   bool _saving = false;
   bool _showAnalytics = false;
@@ -44,17 +45,10 @@ class _OperationalProceduresWebContentState
       _error = null;
     });
     try {
-      final results = await Future.wait<dynamic>(<Future<dynamic>>[
-        _api.fetchProcedures(idioma: _locale),
-        OperationalProcedureService(
-          apiClient: _api,
-          localeTag: _locale,
-        ).fetchAnalytics(),
-      ]);
+      final result = await _api.fetchProcedures(idioma: _locale);
       if (!mounted) return;
       setState(() {
-        _procedures = (results[0] as OperationalProcedureSummary).procedures;
-        _analytics = results[1] as OperationalProcedureAnalytics;
+        _procedures = result.procedures;
       });
     } catch (error) {
       if (mounted) setState(() => _error = error);
@@ -149,16 +143,17 @@ class _OperationalProceduresWebContentState
                   ),
                 ),
               ),
-            IconButton.filledTonal(
-              onPressed: _loading ? null : _load,
-              tooltip: context.t('common.refresh', fallback: 'Atualizar'),
-              icon: const Icon(Icons.refresh_rounded),
-            ),
+            if (!_showAnalytics)
+              IconButton.filledTonal(
+                onPressed: _loading ? null : _load,
+                tooltip: context.t('common.refresh', fallback: 'Atualizar'),
+                icon: const Icon(Icons.refresh_rounded),
+              ),
           ],
         ),
         const SizedBox(height: 18),
         if (_showAnalytics)
-          _AnalyticsWeb(analytics: _analytics)
+          const _ProcedureAnalyticsPanel()
         else
           _ConfigurationsWeb(
             procedures: _procedures,
@@ -349,108 +344,206 @@ class _ProcedureRow extends StatelessWidget {
   }
 }
 
+class OperationalProcedureAnalyticsWebScreen extends StatelessWidget {
+  const OperationalProcedureAnalyticsWebScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: WebThemeTokens.of(context).workspaceBackground,
+    appBar: AppBar(title: Text(context.t('procedimentos.analyticsTitle'))),
+    body: ListView(
+      padding: const EdgeInsets.all(20),
+      children: const [_ProcedureAnalyticsPanel()],
+    ),
+  );
+}
+
+class _ProcedureAnalyticsPanel extends StatefulWidget {
+  const _ProcedureAnalyticsPanel();
+
+  @override
+  State<_ProcedureAnalyticsPanel> createState() =>
+      _ProcedureAnalyticsPanelState();
+}
+
+class _ProcedureAnalyticsPanelState extends State<_ProcedureAnalyticsPanel> {
+  int _days = 30;
+  String? _locale;
+  late Future<OperationalProcedureAnalytics> _result;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    if (_locale != locale) {
+      _locale = locale;
+      _result = _fetch();
+    }
+  }
+
+  Future<OperationalProcedureAnalytics> _fetch() => OperationalProcedureService(
+    localeTag: _locale!,
+  ).fetchAnalytics(days: _days).timeout(const Duration(seconds: 20));
+
+  void _reload(int days) => setState(() {
+    _days = days;
+    _result = _fetch();
+  });
+
+  @override
+  Widget build(BuildContext context) =>
+      FutureBuilder<OperationalProcedureAnalytics>(
+        future: _result,
+        builder: (context, snapshot) {
+          final waiting = snapshot.connectionState != ConnectionState.done;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final days in const [7, 30, 90])
+                    ChoiceChip(
+                      label: Text('$days ${context.t('common.days')}'),
+                      selected: _days == days,
+                      onSelected: (_) {
+                        if (days != _days) _reload(days);
+                      },
+                    ),
+                  IconButton(
+                    tooltip: context.t('homeToday.refresh'),
+                    onPressed: waiting ? null : () => _reload(_days),
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (waiting)
+                SixBackendLoading(
+                  title: context.t('homeToday.loading'),
+                  subtitle: context.t('homeToday.loadingHint'),
+                  animation: SixBackendLoadingAnimation.skeletonPulse,
+                )
+              else if (snapshot.hasError)
+                Text(context.t('homeToday.error'))
+              else
+                _AnalyticsWeb(analytics: snapshot.requireData),
+            ],
+          );
+        },
+      );
+}
+
 class _AnalyticsWeb extends StatelessWidget {
   const _AnalyticsWeb({required this.analytics});
 
-  final OperationalProcedureAnalytics? analytics;
+  final OperationalProcedureAnalytics analytics;
 
   @override
   Widget build(BuildContext context) {
-    final OperationalProcedureAnalytics data =
-        analytics ??
-        const OperationalProcedureAnalytics(
-          periodDays: 30,
-          totalExecutions: 0,
-          completed: 0,
-          skipped: 0,
-          completionRate: 0,
-          negativeResponses: 0,
-          averageDurationSeconds: 0,
-          sampleLimited: false,
-          byContext: <OperationalProcedureContextMetric>[],
-          byProcedure: <OperationalProcedureMetric>[],
-          byQuestion: <OperationalProcedureQuestionMetric>[],
-          recentExecutions: <OperationalProcedureExecutionResult>[],
-        );
-    final LocaleSettingsProvider locale = context
-        .read<LocaleSettingsProvider>();
+    final data = analytics;
+    final LocaleSettingsProvider locale =
+        context.read<LocaleSettingsProvider>();
     return Column(
       children: <Widget>[
-        GridView.count(
-          crossAxisCount: 4,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          childAspectRatio: 2.25,
-          children: <Widget>[
-            SixWebKpiCard(
-              icon: Icons.fact_check_outlined,
-              label: context.t(
-                'procedimentos.analyticsExecutions',
-                fallback: 'Execuções',
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns =
+                constraints.maxWidth >= 840
+                    ? 4
+                    : constraints.maxWidth >= 430
+                    ? 2
+                    : 1;
+            return GridView(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                mainAxisExtent:
+                    120 *
+                    MediaQuery.textScalerOf(
+                      context,
+                    ).scale(1).clamp(1.0, 3.0).toDouble(),
               ),
-              value: data.totalExecutions.toDouble(),
-              formatter: locale.formatInteger,
-            ),
-            SixWebKpiCard(
-              icon: Icons.task_alt_rounded,
-              label: context.t(
-                'procedimentos.analyticsCompletion',
-                fallback: 'Taxa de conclusão',
-              ),
-              value: data.completionRate,
-              formatter: locale.formatPercent,
-              highlight: true,
-            ),
-            SixWebKpiCard(
-              icon: Icons.warning_amber_rounded,
-              label: context.t(
-                'procedimentos.analyticsNegative',
-                fallback: 'Respostas negativas',
-              ),
-              value: data.negativeResponses.toDouble(),
-              formatter: locale.formatInteger,
-            ),
-            SixWebKpiCard(
-              icon: Icons.timer_outlined,
-              label: context.t(
-                'procedimentos.analyticsAverageTime',
-                fallback: 'Tempo médio',
-              ),
-              value: data.averageDurationSeconds,
-              formatter: (double value) => '${locale.formatInteger(value)}s',
-            ),
-          ],
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              children: <Widget>[
+                SixWebKpiCard(
+                  icon: Icons.fact_check_outlined,
+                  label: context.t(
+                    'procedimentos.analyticsExecutions',
+                    fallback: 'Execuções',
+                  ),
+                  value: data.totalExecutions.toDouble(),
+                  formatter: locale.formatInteger,
+                ),
+                SixWebKpiCard(
+                  icon: Icons.task_alt_rounded,
+                  label: context.t(
+                    'procedimentos.analyticsCompletion',
+                    fallback: 'Taxa de conclusão',
+                  ),
+                  value: data.completionRate,
+                  formatter: locale.formatPercent,
+                  highlight: true,
+                ),
+                SixWebKpiCard(
+                  icon: Icons.warning_amber_rounded,
+                  label: context.t(
+                    'procedimentos.analyticsNegative',
+                    fallback: 'Respostas negativas',
+                  ),
+                  value: data.negativeResponses.toDouble(),
+                  formatter: locale.formatInteger,
+                ),
+                SixWebKpiCard(
+                  icon: Icons.timer_outlined,
+                  label: context.t(
+                    'procedimentos.analyticsAverageTime',
+                    fallback: 'Tempo médio',
+                  ),
+                  value: data.averageDurationSeconds,
+                  formatter:
+                      (double value) => '${locale.formatInteger(value)}s',
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 14),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: SixWebSectionCard(
-                title: context.t(
-                  'procedimentos.analyticsByQuestion',
-                  fallback: 'Resultados por pergunta',
-                ),
-                icon: Icons.quiz_outlined,
-                child: _QuestionTable(items: data.byQuestion),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final questions = SixWebSectionCard(
+              title: context.t(
+                'procedimentos.analyticsByQuestion',
+                fallback: 'Resultados por pergunta',
               ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: SixWebSectionCard(
-                title: context.t(
-                  'procedimentos.analyticsRecent',
-                  fallback: 'Execuções recentes',
-                ),
-                icon: Icons.history_rounded,
-                child: _RecentTable(
-                  items: data.recentExecutions,
-                  locale: locale,
-                ),
+              icon: Icons.quiz_outlined,
+              child: _QuestionTable(items: data.byQuestion),
+            );
+            final recent = SixWebSectionCard(
+              title: context.t(
+                'procedimentos.analyticsRecent',
+                fallback: 'Execuções recentes',
               ),
-            ),
-          ],
+              icon: Icons.history_rounded,
+              child: _RecentTable(items: data.recentExecutions, locale: locale),
+            );
+            if (constraints.maxWidth < 720)
+              return Column(
+                children: [questions, const SizedBox(height: 14), recent],
+              );
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: questions),
+                const SizedBox(width: 14),
+                Expanded(child: recent),
+              ],
+            );
+          },
         ),
       ],
     );

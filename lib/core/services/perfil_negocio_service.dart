@@ -66,7 +66,7 @@ class PerfilNegocioService {
   Future<AtendimentoMobileAssetsModel> atendimentoMobileAssets(
     String empresaId,
   ) async => AtendimentoMobileAssetsModel.fromJson(
-    await _request('GET', '/atendimento-mobile/assets', empresaId),
+    await _request('GET', '/atendimento-mobile/assets?incluirConsultaVendas=true&incluirCompras=true', empresaId),
   );
   Future<GestaoMobileAssetsModel> gestaoMobileAssets(String empresaId) async =>
       GestaoMobileAssetsModel.fromJson(

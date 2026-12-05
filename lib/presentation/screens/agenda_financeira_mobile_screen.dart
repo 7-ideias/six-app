@@ -3719,15 +3719,22 @@ class _AgendaFinanceiraMobileScreenState
                       'Forma realizada',
                       AgendaFinanceiraResumoVisual.formaRealizada(item)!,
                     ),
-                  for (final liquidacao in _mapearLiquidacoes(
-                    item['liquidacoes'],
-                  ))
-                    if ((liquidacao['contaFinanceiraNome']?.toString() ?? '')
-                        .isNotEmpty)
-                      _detalheLinha(
-                        context.t('space.actualAccount'),
-                        '${liquidacao['contaFinanceiraNome']} · ${_formatarMoeda(_toDouble(liquidacao['valorLiquidado']))}',
-                      ),
+                  for (final campo in ['liquidacoes', 'liquidacoesEstornadas'])
+                    for (final baixa in _mapearLiquidacoes(item[campo])) ...[
+                      const Divider(),
+                      if (campo == 'liquidacoesEstornadas')
+                        Text(context.t('agenda.adjustments.reversed')),
+                      _detalheLinha(context.t('caixa.operacoes.cancelDialogAmount'),
+                          _formatarMoeda(_toDouble(baixa['valorLiquidado']))),
+                      _detalheLinha(context.t(item['tipo']?.toString().toUpperCase() == 'PAGAR'
+                          ? 'cashDesk.movement.paidBy' : 'cashDesk.movement.receivedBy'),
+                          baixa['nomeOperadorBaixa']?.toString() ?? context.t('cashDesk.movement.unknownOperator')),
+                      _detalheLinha(context.t(item['tipo']?.toString().toUpperCase() == 'PAGAR'
+                          ? 'caixa.operacoes.closeDialogCashDesk' : 'cashDesk.movement.receivingDesk'),
+                          baixa['nomeCaixaBaixa']?.toString() ?? context.t('cashDesk.movement.unknownDesk')),
+                      if ((baixa['contaFinanceiraNome']?.toString() ?? '').isNotEmpty)
+                        _detalheLinha(context.t('space.actualAccount'), baixa['contaFinanceiraNome'].toString()),
+                    ],
                   _detalheLinha(
                     'Valor original',
                     _formatarMoeda(_toDouble(item['valorOriginal'])),

@@ -13,6 +13,8 @@ class SixWebSelectField extends StatefulWidget {
     this.leadingBuilder,
     this.displayValue,
     this.itemLabel,
+    this.itemEnabled,
+    this.beforeOpen,
     this.addLabel,
     this.onAdd,
     this.editLabel,
@@ -30,6 +32,8 @@ class SixWebSelectField extends StatefulWidget {
   final IconData? icon;
   final Widget Function(String value, bool selected)? leadingBuilder;
   final String? displayValue;
+  final Future<bool> Function()? beforeOpen;
+  final bool Function(String value)? itemEnabled;
   final String Function(String value)? itemLabel;
   final String? addLabel;
   final VoidCallback? onAdd;
@@ -54,6 +58,19 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
     final canEdit = widget.onEdit != null && widget.editLabel != null;
     final canAdd = widget.onAdd != null && widget.addLabel != null;
     if (!widget.enabled || (widget.items.isEmpty && !canAdd)) return;
+
+    if (_open) return;
+    final beforeOpen = widget.beforeOpen;
+    if (beforeOpen != null) {
+      _open = true;
+      try {
+        if (!await beforeOpen() || !mounted) return;
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+      } finally {
+        _open = false;
+      }
+    }
 
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final bool dark = Theme.of(context).brightness == Brightness.dark;
@@ -96,6 +113,7 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
 
             return PopupMenuItem<String>(
               value: item,
+              enabled: widget.itemEnabled?.call(item) ?? true,
               height: 50,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: Container(

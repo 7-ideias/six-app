@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:sixpos/data/models/operational_procedure_persistence_models.dart';
+import 'package:sixpos/domain/services/operational_procedures/operational_procedure_service.dart';
 import 'package:sixpos/data/services/workspace_home/workspace_home_api_client.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
 import 'package:sixpos/domain/services/workspace_home/workspace_home_service.dart';
@@ -30,6 +32,45 @@ class WorkspaceHomeProvider extends ChangeNotifier {
   bool _disposed = false;
   String? _errorCode;
   String? _scope;
+  Future<OperationalProcedureAnalytics>? _procedureSummary;
+  String? _procedureLocale;
+
+  Future<OperationalProcedureAnalytics>? procedureSummary(String locale) {
+    final scope = _scope;
+    if (scope == null) return null;
+    if (_procedureLocale != locale) _procedureSummary = null;
+    _procedureLocale = locale;
+    return _procedureSummary ??= _fetchProcedureSummary(scope, locale);
+  }
+
+  void reloadProcedureSummary() {
+    _procedureSummary = null;
+    _notify();
+  }
+
+  Future<OperationalProcedureAnalytics> _fetchProcedureSummary(
+    String scope,
+    String locale,
+  ) async {
+    final service = _service as WorkspaceHomeSectionsService;
+    final generation = _generation;
+    Future<void> checkScope() async {
+      if (await service.currentScope() != scope ||
+          _scope != scope ||
+          generation != _generation ||
+          _disposed) {
+        throw StateError('Home context changed');
+      }
+    }
+
+    await checkScope();
+    final result = await OperationalProcedureService(
+      localeTag: locale,
+    ).fetchAnalytics().timeout(const Duration(seconds: 20));
+    await checkScope();
+    return result;
+  }
+
   int _loadRevision = 0;
   int _generation = 0;
   Future<void>? _pending;
@@ -80,6 +121,10 @@ class WorkspaceHomeProvider extends ChangeNotifier {
         final sectionsService = service as WorkspaceHomeSectionsService;
         final scope = await sectionsService.currentScope();
         if (!active()) return;
+        if (_scope != scope ||
+            sections.length == WorkspaceHomeSection.values.length) {
+          _procedureSummary = null;
+        }
         if (_scope != scope) {
           _home = null;
           _blocks.clear();
@@ -89,8 +134,8 @@ class WorkspaceHomeProvider extends ChangeNotifier {
             _blocks[section] = const WorkspaceHomeBlock(loading: true);
           }
           _scope = scope;
-          _notify();
         }
+        _notify();
         final queue = sections.toList();
         int next = 0;
         Future<void> worker() async {
@@ -187,6 +232,7 @@ class WorkspaceHomeProvider extends ChangeNotifier {
 
   void clear() {
     _generation++;
+    _procedureSummary = null;
     _pending = null;
     _home = null;
     _scope = null;

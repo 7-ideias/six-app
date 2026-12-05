@@ -4535,26 +4535,8 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
     );
   }
 
-  ProdutoImagemModel? _primeiraImagem(ProdutoModel produto) {
-    final imagens = produto.imagens;
-    if (imagens == null || imagens.isEmpty) return null;
-
-    for (final ProdutoImagemModel imagem in imagens) {
-      if (ProdutoWebImageResolver.hasLocalDataSource(imagem)) return imagem;
-    }
-
-    for (final ProdutoImagemModel imagem in imagens) {
-      if (_hasImageContent(imagem)) return imagem;
-    }
-    return null;
-  }
-
-  bool _hasImageContent(ProdutoImagemModel image) {
-    return ProdutoWebImageResolver.hasRenderableSource(
-      image,
-      preferThumbnail: true,
-    );
-  }
+  ProdutoImagemModel? _primeiraImagem(ProdutoModel produto) =>
+      ProdutoWebImageResolver.imagemPrincipal(produto.imagens);
 
   String _normalizarTipoProduto(String tipo) {
     final String normalizado = tipo.trim().toUpperCase();

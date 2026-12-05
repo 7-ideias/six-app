@@ -7,9 +7,9 @@ import '../../../providers/theme_provider.dart';
 
 /// The current mode comes from the same provider used by the avatar menu.
 class AppearanceThemeSelector extends StatelessWidget {
-  const AppearanceThemeSelector({super.key, required this.onEdited});
+  const AppearanceThemeSelector({super.key, this.onEdited});
 
-  final VoidCallback onEdited;
+  final VoidCallback? onEdited;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +41,7 @@ class AppearanceThemeSelector extends StatelessWidget {
           selected: {isDark ? TemaSistema.escuro : TemaSistema.claro},
           onSelectionChanged: (values) {
             context.read<ThemeProvider>().setTheme(values.single);
-            onEdited();
+            onEdited?.call();
           },
         ),
       ],

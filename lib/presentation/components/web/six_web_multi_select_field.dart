@@ -23,6 +23,7 @@ class SixWebMultiSelectField extends StatefulWidget {
     required this.options,
     required this.selectedValues,
     required this.allLabel,
+    this.createAction,
     required this.searchHint,
     required this.emptyLabel,
     required this.onChanged,
@@ -37,6 +38,8 @@ class SixWebMultiSelectField extends StatefulWidget {
   final List<SixWebMultiSelectOption> options;
   final Set<String> selectedValues;
   final String allLabel;
+  final ({String label, Future<SixWebMultiSelectOption?> Function() create})?
+  createAction;
   final String searchHint;
   final String emptyLabel;
   final ValueChanged<Set<String>> onChanged;
@@ -94,6 +97,7 @@ class _SixWebMultiSelectFieldState extends State<SixWebMultiSelectField> {
           options: widget.options,
           selectedValues: widget.selectedValues,
           allLabel: widget.allLabel,
+          createAction: widget.createAction,
           searchHint: widget.searchHint,
           emptyLabel: widget.emptyLabel,
         ),
@@ -235,6 +239,7 @@ class _SixWebMultiSelectMenuEntry extends PopupMenuEntry<Set<String>> {
     required this.options,
     required this.selectedValues,
     required this.allLabel,
+    this.createAction,
     required this.searchHint,
     required this.emptyLabel,
   });
@@ -243,6 +248,8 @@ class _SixWebMultiSelectMenuEntry extends PopupMenuEntry<Set<String>> {
   final List<SixWebMultiSelectOption> options;
   final Set<String> selectedValues;
   final String allLabel;
+  final ({String label, Future<SixWebMultiSelectOption?> Function() create})?
+  createAction;
   final String searchHint;
   final String emptyLabel;
 
@@ -261,7 +268,27 @@ class _SixWebMultiSelectMenuEntryState
     extends State<_SixWebMultiSelectMenuEntry> {
   final TextEditingController _searchController = TextEditingController();
   late final Set<String> _selection;
+  late final _options = [...widget.options];
+  bool _creating = false;
   String _query = '';
+
+  Future<void> _createOption() async {
+    final action = widget.createAction;
+    if (_creating || action == null) return;
+    setState(() => _creating = true);
+    try {
+      final option = await action.create();
+      if (!mounted || option == null) return;
+      setState(() {
+        _options.removeWhere((item) => item.value == option.value);
+        _options.add(option);
+        _searchController.clear();
+        _query = '';
+      });
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
 
   @override
   void initState() {
@@ -277,8 +304,8 @@ class _SixWebMultiSelectMenuEntryState
 
   List<SixWebMultiSelectOption> get _filteredOptions {
     final String query = _query.trim().toLowerCase();
-    if (query.isEmpty) return widget.options;
-    return widget.options
+    if (query.isEmpty) return _options;
+    return _options
         .where(
           (SixWebMultiSelectOption option) =>
               option.label.toLowerCase().contains(query) ||
@@ -382,6 +409,15 @@ class _SixWebMultiSelectMenuEntryState
               ),
             ),
             const SizedBox(height: 8),
+            if (widget.createAction != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _creating ? null : _createOption,
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(widget.createAction!.label),
+                ),
+              ),
             _SixWebMultiSelectTile(
               label: widget.allLabel,
               icon: Icons.groups_rounded,
@@ -417,19 +453,18 @@ class _SixWebMultiSelectMenuEntryState
                       ),
             ),
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 6,
               children: <Widget>[
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
                   child: Text(context.t('common.cancel')),
                 ),
-                const SizedBox(width: 4),
                 TextButton(
                   onPressed: () => setState(_selection.clear),
                   child: Text(context.t('common.clear')),
                 ),
-                const SizedBox(width: 8),
                 FilledButton(
                   onPressed:
                       () => Navigator.of(

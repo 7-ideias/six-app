@@ -4,6 +4,7 @@ class InformacoesBasicasCaixaResponse {
   final bool possuiSessaoAberta;
   final bool podeEditarTiposRecebimento;
   final List<TiposRecebimento> tiposRecebimento;
+  final Set<String> idsGuichesOcupados;
   final List<String> caixas;
   final List<CaixaOuGuiche> caixaOuGuiche;
   final List<FormaMovimento> formas;
@@ -12,6 +13,7 @@ class InformacoesBasicasCaixaResponse {
   InformacoesBasicasCaixaResponse({
     required this.possuiSessaoAberta,
     required this.tiposRecebimento,
+    this.idsGuichesOcupados = const {},
     required this.caixas,
     required this.caixaOuGuiche,
     required this.formas,
@@ -27,6 +29,7 @@ class InformacoesBasicasCaixaResponse {
           (json['tiposRecebimento'] as List? ?? [])
               .map((item) => TiposRecebimento.fromJson(item))
               .toList(),
+      idsGuichesOcupados: (json['idsGuichesOcupados'] as List? ?? []).whereType<String>().toSet(),
       caixas: List<String>.from(json['caixas'] ?? []),
       caixaOuGuiche: _parseCaixaOuGuiche(json['caixaOuGuiche']),
       formas:
@@ -102,6 +105,20 @@ class CaixaOuGuiche {
 
     return CaixaOuGuiche(id: idRaw.toString(), nome: nomeRaw.toString());
   }
+}
+
+/// Resolve sessões de versões antigas que gravavam apenas o nome do caixa.
+List<CaixaSessao> sessoesDoFiltroCaixa(
+  List<CaixaSessao> sessoes,
+  Set<String> ids,
+  List<CaixaOuGuiche> caixas,
+) {
+  if (ids.isEmpty) return sessoes;
+  final nomes = {for (final c in caixas) if (ids.contains(c.id)) c.nome.trim().toLowerCase()};
+  return sessoes.where((s) {
+    final id = s.idCaixaOuGuiche.trim();
+    return id.isNotEmpty ? ids.contains(id) : nomes.contains(s.nomeCaixa.trim().toLowerCase());
+  }).toList(growable: false);
 }
 
 class TiposRecebimento {
@@ -324,6 +341,34 @@ class MovimentoCaixa {
     required this.dataHoraMovimento,
     required this.status,
   });
+
+  String? nomeDoCaixa(Iterable<CaixaSessao> sessoes, Iterable<CaixaOuGuiche> caixas) {
+    if (idSessaoCaixa.isEmpty) return null;
+    final sessao = sessoes.where((s) => s.idSessaoCaixa == idSessaoCaixa).firstOrNull;
+    if (sessao == null) return null;
+    final nome = sessao.nomeCaixa.trim();
+    if (nome.isNotEmpty) return nome;
+    return caixas.where((c) => c.id == sessao.idCaixaOuGuiche).firstOrNull?.nome;
+  }
+
+  bool get ehRecebimento {
+    final tipo = tipoMovimento.trim().toUpperCase();
+    return tipo == 'VENDA' || tipo.startsWith('VENDA_') || tipo.startsWith('RECEBIMENTO');
+  }
+
+  bool get recebimentoVinculadoAoFinanceiro =>
+      tipoMovimento.trim().toUpperCase() == 'RECEBIMENTO_FINANCEIRO' &&
+      codigoOperacao.trim().isNotEmpty;
+
+  String? get identificadorVendaVinculada {
+    final tipo = tipoMovimento.trim().toUpperCase();
+    final venda = tipo == 'VENDA' || tipo.startsWith('VENDA_');
+    if (!venda && tipo != 'RECEBIMENTO_FINANCEIRO') return null;
+    if (codigoOperacao.trim().isNotEmpty) return codigoOperacao.trim();
+    final ref = referencia.trim();
+    if (!venda || ref.isEmpty || {'sem referência', 'sem referencia'}.contains(ref.toLowerCase())) return null;
+    return ref;
+  }
 
   MovimentoCaixa copyWith({
     String? id,

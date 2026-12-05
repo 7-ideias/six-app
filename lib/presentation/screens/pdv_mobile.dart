@@ -3,6 +3,9 @@ import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/data/models/venda_descricao_padrao.dart';
 import 'dart:convert';
 
+import 'atendimentos_tecnicos_pendentes_pagamento_mobile_screen.dart';
+import 'vendas_nao_liquidadas_mobile_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -137,13 +140,13 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     _caixaService = widget.caixaService ?? CaixaModule.caixaService;
     _vendaNaoLiquidadaApiClient =
         widget.vendaNaoLiquidadaApiClient ?? VendaNaoLiquidadaApiClient();
+    OperationalProcedurePendingExecutionStore.instance.beginSaleFlow();
     _procedureCoordinator =
         widget.procedureCoordinator ?? OperationalProcedureFlowCoordinator();
     _operationalProcedureService =
         widget.operationalProcedureService ?? OperationalProcedureService();
     final venda = widget.vendaNaoLiquidada;
     if (venda != null) {
-      OperationalProcedurePendingExecutionStore.instance.beginSaleFlow();
       _itens.addAll(
         venda.itens.map(_VendaItemMobile.fromVendaNaoLiquidadaItem),
       );
@@ -239,7 +242,35 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     await _carregarSessaoCaixa();
   }
 
+  Future<void> _abrirRecebiveis(Widget pagina) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => pagina),
+    );
+    if (mounted) await _carregarSessaoCaixa();
+  }
+
+  bool _aberturaCatalogoEmCurso = false;
+  bool _procedimentoInicialConcluido = false;
+
   Future<void> _abrirSelecaoProduto() async {
+    if (!_podeVender || _enviando || _aberturaCatalogoEmCurso) return;
+    _aberturaCatalogoEmCurso = true;
+    try {
+      if (!_editandoVendaNaoLiquidada && !_procedimentoInicialConcluido) {
+        final result = await _procedureCoordinator.execute(
+          context: context,
+          operationPoint: ProcedureOperationPoint.saleStartBefore,
+        );
+        if (!mounted || !result.shouldContinue) return;
+        _procedimentoInicialConcluido = true;
+      }
+      if (mounted && _podeVender) await _selecionarItensDoCatalogo();
+    } finally {
+      _aberturaCatalogoEmCurso = false;
+    }
+  }
+
+  Future<void> _selecionarItensDoCatalogo() async {
     final PdvMobileProductSelectionLauncher? productSelectionLauncher =
         widget.productSelectionLauncher;
     final NavigatorState navigator = Navigator.of(context);
@@ -419,8 +450,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     final SixMobileRecebimentoResultado? resultado =
         await _abrirRecebimentoBottomSheet();
     if (resultado == null || !mounted || !_podeReceber) return;
-    if (resultado.recebimentos.any((f) => f.exigeSessaoCaixa) &&
-        !await _garantirCaixaAbertoParaVenda()) return;
+    if (!await _garantirCaixaAbertoParaVenda()) return;
     if (!mounted) return;
 
     if (!await _executarProcedimentoAntesDeFinalizarVenda()) {
@@ -726,6 +756,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   void _limparVenda() {
     setState(() {
+      _procedimentoInicialConcluido = false;
       _itens.clear();
     });
   }
@@ -817,9 +848,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       title:
           _editandoVendaNaoLiquidada
               ? 'Receber venda'
-              : (temItens
-                  ? 'Balcão de venda'
-                  : _txt('atendimento.mobile.newSaleTitle', 'Vendas')),
+              : context.t('web.navigation.operations.pos'),
       backgroundColor: SixMobilePalette.background,
       primaryColor: SixMobilePalette.primary,
       secondaryColor: SixMobilePalette.secondary,
@@ -831,7 +860,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       scrolledSurfaceOpacity: 0.66,
       actions: _aguardandoCaixaParaVenda ? const <Widget>[] : <Widget>[
         IconButton(
-          tooltip: 'Adicionar produto',
+          tooltip: context.t('pdv.addProductOrService'),
           onPressed:
               _enviando || !_podeVender ? null : _abrirSelecaoProduto,
           icon: Icon(Icons.add_rounded),
@@ -908,10 +937,27 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                       ],
                     ),
                   ),
-                ] else ...<Widget>[
-                  SizedBox(height: _initialBottomBreathingSpace(context)),
                 ],
               ],
+              if (_podeReceber && !temItens && !_editandoVendaNaoLiquidada) ...[
+                const SizedBox(height: 12),
+                _buildQuickActionButton(
+                  label: context.t('atendimento.mobile.salesToReceiveTitle'),
+                  helper: context.t('atendimento.mobile.salesToReceiveSubtitle'),
+                  icon: Icons.payments_outlined,
+                  onTap: () => _abrirRecebiveis(VendasNaoLiquidadasMobileScreen()),
+                ),
+                const SizedBox(height: 8),
+                _buildQuickActionButton(
+                  label: context.t('atendimento.mobile.servicesToReceiveTitle'),
+                  helper: context.t('atendimento.mobile.servicesToReceiveSubtitle'),
+                  icon: Icons.build_circle_outlined,
+                  onTap: () => _abrirRecebiveis(
+                    AtendimentosTecnicosPendentesPagamentoMobileScreen(),
+                  ),
+                ),
+              ],
+              if (!temItens) SizedBox(height: _initialBottomBreathingSpace(context)),
             ],
           ),
         );
@@ -1086,7 +1132,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                       children: <Widget>[
                         Expanded(
                           child: _buildQuickActionButton(
-                            label: 'Adicionar produto',
+                            label: context.t('pdv.addProductOrService'),
                             helper: 'Produtos e serviços',
                             icon: Icons.add_shopping_cart_rounded,
                             onTap:
@@ -1126,7 +1172,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                       duration: _entryDuration,
                       beginOffset: Offset(0, 0.035),
                       child: _buildQuickActionButton(
-                        label: 'Adicionar produto',
+                        label: context.t('pdv.addProductOrService'),
                         helper: 'Escolher no catálogo',
                         icon: Icons.add_shopping_cart_rounded,
                         onTap:
@@ -1354,7 +1400,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           Text(
             _editandoVendaNaoLiquidada
                 ? 'Venda em aberto'
-                : _txt('atendimento.mobile.newSaleTitle', 'Vendas'),
+                : context.t('web.navigation.operations.pos'),
             textAlign: TextAlign.center,
             style: TextStyle(
               color: SixMobilePalette.titleText,

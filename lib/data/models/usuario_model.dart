@@ -817,9 +817,11 @@ extension GestaoMobileCardPreferenciaApi on GestaoMobileCardPreferencia {
 enum AtendimentoMobileCardPreferencia {
   novaVenda,
   novoServico,
+  consultarVendas,
   receber,
   operacoesCaixa,
   devolucao,
+  compras,
 }
 
 extension AtendimentoMobileCardPreferenciaApi
@@ -830,10 +832,14 @@ extension AtendimentoMobileCardPreferenciaApi
         return 'NOVA_VENDA';
       case AtendimentoMobileCardPreferencia.novoServico:
         return 'NOVO_SERVICO';
+      case AtendimentoMobileCardPreferencia.consultarVendas:
+        return 'CONSULTAR_VENDAS';
       case AtendimentoMobileCardPreferencia.receber:
         return 'RECEBER';
       case AtendimentoMobileCardPreferencia.operacoesCaixa:
         return 'OPERACOES_CAIXA';
+      case AtendimentoMobileCardPreferencia.compras:
+        return 'COMPRAS';
       case AtendimentoMobileCardPreferencia.devolucao:
         return 'DEVOLUCAO';
     }
@@ -847,10 +853,14 @@ extension AtendimentoMobileCardPreferenciaApi
       case 'NOVO_SERVICO':
       case 'SERVICOS':
         return AtendimentoMobileCardPreferencia.novoServico;
+      case 'CONSULTAR_VENDAS':
+        return AtendimentoMobileCardPreferencia.consultarVendas;
       case 'RECEBER':
         return AtendimentoMobileCardPreferencia.receber;
       case 'OPERACOES_CAIXA':
         return AtendimentoMobileCardPreferencia.operacoesCaixa;
+      case 'COMPRAS':
+        return AtendimentoMobileCardPreferencia.compras;
       case 'DEVOLUCAO':
       case 'DEVOLUCOES':
         return AtendimentoMobileCardPreferencia.devolucao;
@@ -861,11 +871,21 @@ extension AtendimentoMobileCardPreferenciaApi
 
   static List<AtendimentoMobileCardPreferencia> normalizarOrdem(
     dynamic value,
-  ) => _normalizarOrdemDeCards<AtendimentoMobileCardPreferencia>(
-    value,
-    AtendimentoMobileCardPreferencia.values,
-    tryFromCodigo,
-  );
+  ) {
+    final ordemPadrao = AtendimentoMobileCardPreferencia.values;
+    final ordem = value is List && (value.length == 5 || value.length == 6)
+        ? [
+            ...value,
+            if (value.length == 5) AtendimentoMobileCardPreferencia.consultarVendas,
+            AtendimentoMobileCardPreferencia.compras,
+          ]
+        : value;
+    return _normalizarOrdemDeCards<AtendimentoMobileCardPreferencia>(
+      ordem,
+      ordemPadrao,
+      tryFromCodigo,
+    );
+  }
 }
 
 enum VendasMobileCardPreferencia { novaVenda, vendasAReceber, consultarVendas }
@@ -1001,6 +1021,7 @@ List<T> _normalizarOrdemDeCards<T extends Object>(
 }
 
 class PreferenciasIndividuaisDoUsuarioModel {
+  final String? modoTema;
   final String idiomaDePreferencia;
   final ModoDeExibicaoUsuario modoDeExibicaoProdutosWeb;
   final ModoDeExibicaoUsuario modoDeExibicaoProdutosMobile;
@@ -1033,6 +1054,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
   final List<ReceberMobileCardPreferencia> ordemCardsReceberMobile;
 
   PreferenciasIndividuaisDoUsuarioModel({
+    this.modoTema,
     this.idiomaDePreferencia = '',
     ModoDeExibicaoUsuario? modoDeExibicaoProdutos,
     ModoDeExibicaoUsuario? modoDeExibicaoServicos,
@@ -1244,6 +1266,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
         );
 
     return PreferenciasIndividuaisDoUsuarioModel(
+      modoTema: json['modoTema'] as String?,
       idiomaDePreferencia: json['idiomaDePreferencia']?.toString() ?? '',
       modoDeExibicaoProdutosWeb:
           ModoDeExibicaoUsuarioApi.tryFromCodigo(
@@ -1368,6 +1391,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
 
   Map<String, dynamic> toJson() {
     return {
+      if (modoTema != null) 'modoTema': modoTema,
       if (idiomaDePreferencia.trim().isNotEmpty)
         'idiomaDePreferencia': idiomaDePreferencia,
       'modoDeExibicaoProdutos': modoDeExibicaoProdutos.codigo,
@@ -1416,6 +1440,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
   }
 
   PreferenciasIndividuaisDoUsuarioModel copyWith({
+    String? modoTema,
     String? idiomaDePreferencia,
     ModoDeExibicaoUsuario? modoDeExibicaoProdutos,
     ModoDeExibicaoUsuario? modoDeExibicaoServicos,
@@ -1465,6 +1490,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
               )
             : this.agendaFinanceiraFiltrosWeb);
     return PreferenciasIndividuaisDoUsuarioModel(
+      modoTema: modoTema ?? this.modoTema,
       idiomaDePreferencia: idiomaDePreferencia ?? this.idiomaDePreferencia,
       modoDeExibicaoProdutosWeb:
           modoDeExibicaoProdutosWeb ??

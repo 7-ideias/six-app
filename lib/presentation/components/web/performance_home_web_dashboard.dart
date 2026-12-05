@@ -1,8 +1,6 @@
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
-import 'dart:math' as math;
 
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../../data/models/colaborador_usuario_model.dart';
@@ -12,6 +10,7 @@ import '../../../providers/desempenho_colaborador_home_provider.dart';
 import '../../../providers/locale_settings_provider.dart';
 import '../../layouts/six_web_page_shell.dart';
 import '../../theme/web_theme_tokens.dart';
+import '../performance_progress_ring.dart';
 import '../six_backend_loading.dart';
 import '../web_dashboard_widgets.dart';
 
@@ -103,6 +102,7 @@ class PerformanceHomeWebDashboard extends StatelessWidget {
                               'performance-chart-${provider.loadRevision}',
                             ),
                             provider: provider,
+                            regionalizacao: regionalizacao,
                           ),
                           order: 1,
                         ),
@@ -570,14 +570,23 @@ class _KpiGrid extends StatelessWidget {
       _KpiData(
         id: 'score',
         icon: Icons.speed_rounded,
-        label: context.t('performance.dashboard.score', fallback: 'Desempenho'),
-        numericValue: data.scoreMedio,
+        label: context.t(
+          'performance.dashboard.score',
+          fallback: 'Atingimento das metas',
+        ),
+        numericValue: data.totalMetas > 0 ? data.scoreMedio : null,
+        textValue: context.t(
+          'performance.dashboard.noGoal',
+          fallback: 'Sem meta',
+        ),
         numericFormatter:
             (double value) =>
                 regionalizacao.formatPercent(value, decimalPlaces: 1),
         caption: context
             .t(
-              'performance.dashboard.activeGoals',
+              data.totalMetas == 1
+                  ? 'performance.dashboard.oneActiveGoal'
+                  : 'performance.dashboard.activeGoals',
               fallback: '{count} metas ativas',
             )
             .replaceAll(
@@ -781,29 +790,22 @@ class _KpiCard extends StatelessWidget {
   }
 }
 
-class _PerformanceChart extends StatefulWidget {
-  const _PerformanceChart({super.key, required this.provider});
+class _PerformanceChart extends StatelessWidget {
+  const _PerformanceChart({
+    super.key,
+    required this.provider,
+    required this.regionalizacao,
+  });
 
   final DesempenhoColaboradorHomeProvider provider;
-
-  @override
-  State<_PerformanceChart> createState() => _PerformanceChartState();
-}
-
-class _PerformanceChartState extends State<_PerformanceChart> {
-  int _touchedIndex = -1;
+  final LocaleSettingsProvider regionalizacao;
 
   @override
   Widget build(BuildContext context) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final List<_ChartItem> items =
-        _chartItems(context, widget.provider).take(10).toList();
-    final bool reduceMotion =
-        MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.accessibleNavigationOf(context);
-    final String chartKey = items
-        .map((item) => '${item.label}:${item.value.toStringAsFixed(3)}')
-        .join('|');
+        _chartItems(context, provider).take(10).toList();
+    final bool teamComparison = provider.showTeamComparison;
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
       decoration: BoxDecoration(
@@ -816,14 +818,10 @@ class _PerformanceChartState extends State<_PerformanceChart> {
         children: <Widget>[
           Text(
             context.t(
-              widget.provider.isAdmin && widget.provider.comparativos.length > 1
+              teamComparison
                   ? 'performance.dashboard.teamComparison'
                   : 'performance.dashboard.goalProgress',
-              fallback:
-                  widget.provider.isAdmin &&
-                          widget.provider.comparativos.length > 1
-                      ? 'Comparativo da equipe'
-                      : 'Progresso das metas',
+              fallback: teamComparison ? 'Comparativo da equipe' : 'Progresso das metas',
             ),
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
               color: tokens.primaryText,
@@ -833,7 +831,9 @@ class _PerformanceChartState extends State<_PerformanceChart> {
           const SizedBox(height: 4),
           Text(
             context.t(
-              'performance.dashboard.chartCaption',
+              teamComparison
+                  ? 'performance.dashboard.teamAverageCaption'
+                  : 'performance.dashboard.chartCaption',
               fallback:
                   'Percentual realizado em relação ao objetivo do período.',
             ),
@@ -855,172 +855,60 @@ class _PerformanceChartState extends State<_PerformanceChart> {
             )
           else
             SizedBox(
-              height: 250,
-              child: Semantics(
-                label: context.t(
-                  widget.provider.isAdmin &&
-                          widget.provider.comparativos.length > 1
-                      ? 'performance.dashboard.teamComparison'
-                      : 'performance.dashboard.goalProgress',
-                  fallback:
-                      widget.provider.isAdmin &&
-                              widget.provider.comparativos.length > 1
-                          ? 'Comparativo da equipe'
-                          : 'Progresso das metas',
-                ),
-                child: TweenAnimationBuilder<double>(
-                  key: ValueKey<String>('performance-web-bars-$chartKey'),
-                  tween: Tween<double>(begin: reduceMotion ? 1 : 0, end: 1),
-                  duration:
-                      reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 680),
-                  curve: Curves.easeOutCubic,
-                  builder: (
-                    BuildContext context,
-                    double reveal,
-                    Widget? child,
-                  ) {
-                    return BarChart(
-                      BarChartData(
-                        minY: 0,
-                        maxY: math.max(
-                          120.0,
-                          items.fold<double>(
-                                0,
-                                (value, item) => math.max(value, item.value),
-                              ) +
-                              12,
-                        ),
-                        alignment: BarChartAlignment.spaceAround,
-                        gridData: FlGridData(
-                          drawVerticalLine: false,
-                          getDrawingHorizontalLine:
-                              (_) =>
-                                  FlLine(color: tokens.divider, strokeWidth: 1),
-                        ),
-                        borderData: FlBorderData(show: false),
-                        titlesData: FlTitlesData(
-                          topTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          rightTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          leftTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 38,
-                              getTitlesWidget:
-                                  (double value, TitleMeta meta) => Text(
-                                    '${value.round()}%',
-                                    style: TextStyle(
-                                      color: tokens.mutedText,
-                                      fontSize: 10,
-                                    ),
-                                  ),
-                            ),
-                          ),
-                          bottomTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 42,
-                              getTitlesWidget: (double value, TitleMeta meta) {
-                                final int index = value.round();
-                                if (index < 0 || index >= items.length)
-                                  return const SizedBox.shrink();
-                                return Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: SizedBox(
-                                    width: 74,
-                                    child: Text(
-                                      items[index].label,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: tokens.secondaryText,
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                        barTouchData: BarTouchData(
-                          touchCallback: (FlTouchEvent event, response) {
-                            final int nextIndex =
-                                event.isInterestedForInteractions &&
-                                        response?.spot != null
-                                    ? response!.spot!.touchedBarGroupIndex
-                                    : -1;
-                            if (nextIndex != _touchedIndex) {
-                              setState(() => _touchedIndex = nextIndex);
-                            }
-                          },
-                          touchTooltipData: BarTouchTooltipData(
-                            tooltipBgColor: tokens.surfaceElevated,
-                            getTooltipItem:
-                                (
-                                  group,
-                                  groupIndex,
-                                  rod,
-                                  rodIndex,
-                                ) => BarTooltipItem(
-                                  '${items[groupIndex].label}\n${items[groupIndex].value.toStringAsFixed(1)}%',
-                                  TextStyle(
-                                    color: tokens.primaryText,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceEvenly,
+                spacing: 16,
+                runSpacing: 20,
+                children: [
+                  for (final item in items)
+                    SizedBox(
+                      width: 148,
+                      child: Column(
+                        children: [
+                          if (item.hasGoal)
+                            PerformanceProgressRing(
+                              percent: item.value,
+                              formattedPercent: regionalizacao.formatPercent(
+                                item.value,
+                                decimalPlaces: item.value % 1 == 0 ? 0 : 1,
+                              ),
+                              label: item.label,
+                              size: 96,
+                              color: tokens.info,
+                              trackColor: tokens.divider,
+                              textColor: tokens.primaryText,
+                            )
+                          else
+                            SizedBox(
+                              height: 96,
+                              child: Center(
+                                child: Text(
+                                  context.t('performance.dashboard.noGoal', fallback: 'Sem meta'),
                                 ),
+                              ),
+                            ),
+                          const SizedBox(height: 8),
+                          ExcludeSemantics(
+                            excluding: item.hasGoal,
+                            child: Text(item.label, textAlign: TextAlign.center),
                           ),
-                        ),
-                        barGroups: items
-                            .asMap()
-                            .entries
-                            .map((entry) {
-                              final double value = entry.value.value;
-                              final Color baseColor =
-                                  value >= 100
-                                      ? tokens.success
-                                      : value >= 70
-                                      ? tokens.info
-                                      : value >= 40
-                                      ? tokens.warning
-                                      : tokens.danger;
-                              final bool highlighted =
-                                  _touchedIndex == entry.key;
-                              final bool dimmed =
-                                  _touchedIndex >= 0 && !highlighted;
-                              return BarChartGroupData(
-                                x: entry.key,
-                                barRods: <BarChartRodData>[
-                                  BarChartRodData(
-                                    toY: value * reveal,
-                                    color: baseColor.withValues(
-                                      alpha: dimmed ? .34 : 1,
-                                    ),
-                                    width: highlighted ? 27 : 22,
-                                    borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(7),
-                                    ),
-                                    backDrawRodData: BackgroundBarChartRodData(
-                                      show: true,
-                                      toY: 100,
-                                      color: tokens.surfaceMuted,
-                                    ),
+                          if (item.sales != null)
+                            Text(
+                              context
+                                  .t(
+                                    'performance.dashboard.memberSales',
+                                    fallback: '{amount} em vendas',
+                                  )
+                                  .replaceAll(
+                                    '{amount}',
+                                    regionalizacao.formatCurrency(item.sales!),
                                   ),
-                                ],
-                              );
-                            })
-                            .toList(growable: false),
+                            ),
+                        ],
                       ),
-                      swapAnimationDuration: Duration.zero,
-                    );
-                  },
-                ),
+                    ),
+                ],
               ),
             ),
         ],
@@ -1032,7 +920,7 @@ class _PerformanceChartState extends State<_PerformanceChart> {
     BuildContext context,
     DesempenhoColaboradorHomeProvider provider,
   ) {
-    if (provider.isAdmin && provider.comparativos.length > 1) {
+    if (provider.showTeamComparison) {
       final List<_ChartItem> comparativos = provider.comparativos
           .map(
             (item) => _ChartItem(
@@ -1041,6 +929,8 @@ class _PerformanceChartState extends State<_PerformanceChart> {
                       ? provider.nomeDoParticipante(item.idColaborador)
                       : item.nomeColaborador,
               value: item.scoreMedio,
+              hasGoal: item.totalMetas > 0,
+              sales: item.valorTotalVendido,
             ),
           )
           .toList(growable: false);
@@ -1061,7 +951,15 @@ class _PerformanceChartState extends State<_PerformanceChart> {
 }
 
 class _ChartItem {
-  const _ChartItem({required this.label, required this.value});
+  const _ChartItem({
+    required this.label,
+    required this.value,
+    this.hasGoal = true,
+    this.sales,
+  });
+
+  final bool hasGoal;
+  final double? sales;
 
   final String label;
   final double value;

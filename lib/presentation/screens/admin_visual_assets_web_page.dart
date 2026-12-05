@@ -593,6 +593,12 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
 }
 
 bool _inImageGroup(AdminVisualAssetSlotPanel slot, String group) {
+  if (slot.platform == 'MOBILE' && const {
+    'GESTAO_CATALOGO',
+    'GESTAO_PESSOAS',
+    'GESTAO_FINANCEIRO',
+    'GESTAO_CONFIGURACOES',
+  }.contains(slot.slot)) return false;
   if (slot.slot.startsWith('PDV_SELECAO_')) return group == 'PDV';
   return slot.platform == group;
 }
@@ -3094,6 +3100,8 @@ class _VisualAssetsTexts {
         'Web · Sixo users',
         'Web · Usuarios de Sixo',
       ],
+      'ATENDIMENTO_COMPRAS': ['Atendimento · Compras', 'Operations · Purchases', 'Atención · Compras'],
+      'ATENDIMENTO_CONSULTAR_VENDAS': ['Atendimento · Consultar vendas', 'Operations · View sales', 'Atención · Consultar ventas'],
       'VENDAS_MOBILE_VENDAS': ['Vendas · Nova venda', 'Sales · New sale', 'Ventas · Nueva venta',],
       'VENDAS_MOBILE_RECEBER': ['Vendas · A receber', 'Sales · Receivables', 'Ventas · Por cobrar',],
       'VENDAS_MOBILE_CONSULTAR': ['Vendas · Consultar vendas', 'Sales · History', 'Ventas · Consultar ventas',],

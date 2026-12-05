@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import '../../providers/usuario_provider.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -471,6 +472,7 @@ class AuthService {
   }
 
   Future<void> _clearLocalAuthData() async {
+    UsuarioProvider().clear();
     await NotificacaoService().selectInbox(null, null);
     _webSessionConfirmed = false;
     _refreshTimer?.cancel();

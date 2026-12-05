@@ -29,7 +29,6 @@ import 'package:sixpos/presentation/components/mobile/six_mobile_app_bar_profile
 import 'package:sixpos/presentation/components/mobile/six_mobile_page_shell.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_reorderable_card.dart';
 import 'package:sixpos/data/models/gestao_mobile_assets_model.dart';
-import 'package:sixpos/presentation/navigation/mobile_navigation_controller.dart';
 import 'package:sixpos/presentation/screens/agenda_financeira_mobile_screen.dart';
 import 'formas_recebimento_configuracao_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/catalog_health_mobile_screen.dart';
@@ -64,6 +63,7 @@ class GestaoMobileScreen extends StatefulWidget {
     this.overviewProvider,
     this.onNavigate,
     this.area,
+    this.tabIndex,
     @visibleForTesting this.showBottomNavigationBar = true,
     @visibleForTesting this.assetsContextController,
   });
@@ -71,6 +71,7 @@ class GestaoMobileScreen extends StatefulWidget {
   final ManagementOverviewProvider? overviewProvider;
   final ManagementMobileNavigate? onNavigate;
   final GestaoMobileArea? area;
+  final int? tabIndex;
   final bool showBottomNavigationBar;
   final GestaoMobileAssetsContextController? assetsContextController;
 
@@ -121,22 +122,26 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
       );
     }
     _notificacaoService.addListener(_onNotificacoesChanged);
-    _usuarioProvider.addListener(_onUsuarioChanged);
-    _businessVisuals =
-        (widget.assetsContextController ?? GestaoMobileAssetsContextController())
-          ..addListener(_onBusinessVisualsChanged)
-          ..initialize();
-    unawaited(_restaurarOrdemCardsGestaoMobile());
+    if (widget.area == null) {
+      _usuarioProvider.addListener(_onUsuarioChanged);
+      _businessVisuals =
+          (widget.assetsContextController ?? GestaoMobileAssetsContextController())
+            ..addListener(_onBusinessVisualsChanged)
+            ..initialize();
+      unawaited(_restaurarOrdemCardsGestaoMobile());
+    }
     _garantirWebSocketMobile();
   }
 
   @override
   void dispose() {
     _notificacaoService.removeListener(_onNotificacoesChanged);
-    _usuarioProvider.removeListener(_onUsuarioChanged);
-    _businessVisuals
-      ..removeListener(_onBusinessVisualsChanged)
-      ..dispose();
+    if (widget.area == null) {
+      _usuarioProvider.removeListener(_onUsuarioChanged);
+      _businessVisuals
+        ..removeListener(_onBusinessVisualsChanged)
+        ..dispose();
+    }
     super.dispose();
   }
 
@@ -242,8 +247,13 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
     final SixMobileColorScheme colors = context.sixMobileColors;
     final GestaoMobileArea? area = widget.area;
     final bool isHub = area == null;
+    final tabIndex = widget.tabIndex;
+    final nav = tabIndex != null && !kIsWeb && widget.showBottomNavigationBar
+        ? NavBarMobile(initialIndex: tabIndex)
+        : null;
     if (area == GestaoMobileArea.financeiro) {
       return FinanceiroResumoMobileScreen(
+        bottomNavigationBar: nav,
         overviewProvider: widget.overviewProvider,
         onNavigate: widget.onNavigate,
         notificationIcon: _buildNotificationIcon(),
@@ -254,15 +264,15 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
     final Widget shell = SixMobilePageShell(
       title:
           isHub
-              ? ''
+              ? context.t('gestao.title', fallback: 'Gestão')
               : _areaTitle(context, area),
       backgroundColor: colors.background,
       primaryColor: colors.primary,
       secondaryColor: colors.secondary,
       accentColor: colors.accent,
       enableAnimatedBackground: !isHub,
-      automaticallyImplyLeading: !isHub,
-      leading: isHub ? SixMobileAppBarProfileAction() : null,
+      automaticallyImplyLeading: !isHub && nav == null,
+      leading: isHub || nav != null ? SixMobileAppBarProfileAction() : null,
       actions: <Widget>[
         IconButton(
           tooltip: context.t(
@@ -274,12 +284,7 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
         ),
       ],
       bodyBuilder: isHub ? _buildHubContent : _buildAreaContent,
-      bottomNavigationBar:
-          !isHub || kIsWeb || !widget.showBottomNavigationBar
-              ? null
-              : NavBarMobile(
-                initialIndex: MobileNavigationController.managementIndex,
-              ),
+      bottomNavigationBar: nav,
     );
 
     if (isHub || area == GestaoMobileArea.configuracoes) {
@@ -389,25 +394,6 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
           _sectionContentBottomPadding,
         ),
         children: <Widget>[
-          Text(
-            context.t('gestao.title', fallback: 'Gestão'),
-            style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-              color: colors.titleText,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            context.t(
-              'gestao.hub.title',
-              fallback: 'O que você quer gerenciar?',
-            ),
-            key: const ValueKey<String>('gestao-hub-intro'),
-            style: Theme.of(context,).textTheme.bodyLarge?.copyWith(
-              color: colors.mutedText
-            ),
-          ),
-          const SizedBox(height: 22),
           if (context
               .watch<ColaboradorAutorizacoesProvider>()
               .ehSuperUsuario) ...[

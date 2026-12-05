@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/navigation/mobile_navigation_controller.dart';
 import '../../support/pdv_permissoes_teste.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'dart:convert';
@@ -34,17 +35,25 @@ void main() {
     UsuarioProvider().clear();
   });
 
-  testWidgets('navbar mobile mantém apenas os três destinos principais', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(home: Scaffold(bottomNavigationBar: NavBarMobile())),
-    );
-
-    expect(find.text('dash'), findsOneWidget);
-    expect(find.text('Gestão'), findsOneWidget);
-    expect(find.text('Atendimento'), findsOneWidget);
-    expect(find.text('Devoluções'), findsNothing);
+  testWidgets('a barra abre os cinco destinos e mantém a aba ativa', (tester) async {
+    final controller = MobileNavigationController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: MobileNavigationScope(
+      controller: controller,
+      child: const Scaffold(bottomNavigationBar: NavBarMobile()),
+    )));
+    expect(find.text('Configurações'), findsNothing);
+    for (final entry in {
+      'Atendimento': MobileNavigationController.serviceIndex,
+      'Catálogo': MobileNavigationController.catalogIndex,
+      'Pessoas': MobileNavigationController.peopleIndex,
+      'Financeiro': MobileNavigationController.financeIndex,
+      'Início': MobileNavigationController.dashIndex,
+    }.entries) {
+      await tester.tap(find.text(entry.key));
+      await tester.pumpAndSettle();
+      expect(controller.value, entry.value);
+    }
   });
 
   testWidgets('exibe ações principais sem seção acompanhe hoje', (
@@ -52,12 +61,13 @@ void main() {
   ) async {
     await _pumpAtendimento(tester);
 
-    expect(find.text('O que você deseja fazer?'), findsOneWidget);
-    expect(find.text('Vendas'), findsOneWidget);
+    expect(find.text('Como podemos ajudar hoje?'), findsNothing);
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('Atendimento')), findsOneWidget);
+    expect(find.text('Frente de caixa'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey<String>('servicos-action-new-service')),
-        matching: find.text('Serviços'),
+        of: find.byKey(const ValueKey<String>('atendimento-action-new-service')),
+        matching: find.text('Assistências técnicas'),
       ),
       findsOneWidget,
     );
@@ -65,9 +75,19 @@ void main() {
     expect(find.text('Acompanhe hoje'), findsNothing);
     expect(find.text('Mais opções'), findsNothing);
     expect(find.text('Operações de caixa'), findsOneWidget);
-    expect(find.text('Devoluções'), findsOneWidget);
-    expect(find.text('7'), findsWidgets);
+    expect(find.text('Devoluções e trocas'), findsOneWidget);
+    expect(find.text('Consultar vendas'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Compras aparece sem navegar ao toque', (tester) async {
+    final destinos = await _pumpAtendimento(tester);
+    final card = find.byKey(const ValueKey<String>('atendimento-action-purchases'));
+    await tester.ensureVisible(card);
+    expect(find.descendant(of: card, matching: find.text('Compras')), findsOneWidget);
+    await tester.tap(card);
+    await tester.pump();
+    expect(destinos, isEmpty);
   });
 
   testWidgets('mantém layout sem overflow entre 320 e 430 px', (
@@ -85,88 +105,31 @@ void main() {
   ) async {
     await _pumpAtendimento(tester, size: const Size(320, 940), textScale: 1.35);
 
-    expect(find.text('Vendas'), findsOneWidget);
+    expect(find.text('Frente de caixa'), findsOneWidget);
     _expectActionCardHierarchy(tester);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('aplica ilustrações duotone e superfícies de marca nos temas', (
+  testWidgets('exibe a consulta bloqueada quando o perfil não pode consultar', (tester) async {
+    final destinos = await _pumpAtendimento(tester, consultar: false);
+    final card = find.byKey(const ValueKey<String>('atendimento-action-consult-sales'));
+    await tester.ensureVisible(card);
+    expect(find.descendant(of: card, matching: find.text('Consultar vendas')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('Acesso restrito')), findsOneWidget);
+    await tester.tap(card);
+    await tester.pump();
+    expect(destinos, isEmpty);
+  });
+
+  testWidgets('consulta sem arte preserva o card nos temas claro e escuro', (
     WidgetTester tester,
   ) async {
-    for (final Brightness brightness in <Brightness>[
-      Brightness.light,
-      Brightness.dark,
-    ]) {
+    for (final brightness in Brightness.values) {
       await _pumpAtendimento(tester, brightness: brightness);
-
-      final Finder hero = find.byKey(
-        const ValueKey<String>('atendimento-hero-art'),
-      );
-      expect(
-        tester
-            .widgetList<ShaderMask>(
-              find.descendant(of: hero, matching: find.byType(ShaderMask)),
-            )
-            .length,
-        greaterThan(1),
-      );
-
-      for (final String id in <String>[
-        'new-sale',
-        'new-service',
-        'receive',
-        'cash',
-        'return',
-      ]) {
-        final Finder action = find.byKey(
-          ValueKey<String>('atendimento-action-$id'),
-        );
-        final Finder surface = find.byKey(
-          ValueKey<String>('atendimento-action-surface-$id'),
-        );
-        final Finder halo = find.byKey(
-          ValueKey<String>('atendimento-action-halo-$id'),
-        );
-
-        expect(
-          tester
-              .widgetList<ShaderMask>(
-                find.descendant(of: action, matching: find.byType(ShaderMask)),
-              )
-              .length,
-          greaterThan(2),
-          reason: '$id em $brightness',
-        );
-        expect(
-          find.descendant(
-            of: action,
-            matching: find.byKey(
-              const ValueKey<String>('six-canetinha-brilho'),
-            ),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: action,
-            matching: find.byKey(
-              const ValueKey<String>('six-canetinha-contorno-reforco'),
-            ),
-          ),
-          findsOneWidget,
-        );
-
-        final Ink surfaceWidget = tester.widget<Ink>(surface);
-        final BoxDecoration surfaceDecoration =
-            surfaceWidget.decoration! as BoxDecoration;
-        expect(surfaceDecoration.gradient, isA<LinearGradient>());
-
-        final Container haloWidget = tester.widget<Container>(halo);
-        final BoxDecoration haloDecoration =
-            haloWidget.decoration! as BoxDecoration;
-        expect(haloDecoration.gradient, isA<LinearGradient>());
-      }
-
+      final card = find.byKey(const ValueKey<String>('atendimento-action-consult-sales'));
+      expect(find.descendant(of: card, matching: find.text('Consultar vendas')), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.byType(Image)), findsNothing);
+      _expectActionCardHierarchy(tester);
       expect(tester.takeException(), isNull);
     }
   });
@@ -197,12 +160,18 @@ void main() {
     );
     await tester.pump();
 
+    final consulta = find.byKey(const ValueKey<String>('atendimento-action-consult-sales'));
+    await tester.ensureVisible(consulta);
+    await tester.tap(consulta);
+    await tester.pump();
+
     expect(navigations, <String>[
-      'NovaVendaMobileScreen',
-      'ServicosAtendimentoMobileScreen',
+      'PdvMobileScreen',
+      'OpcoesServicosAtendimentoMobileScreen',
       'ReceberMobileScreen',
       'OperacoesCaixaMobileScreen',
       'DevolucoesProdutosMobileScreen',
+      'ConsultaVendasMobileScreen',
     ]);
     expect(find.text('Em breve'), findsNothing);
   });
@@ -262,56 +231,10 @@ void main() {
     });
 
     await _pumpAtendimento(tester);
-    final Finder primaryRow = find.byKey(
-      const ValueKey<String>('atendimento-actions-row-primary'),
-    );
-    final Finder compactRow = find.byKey(
-      const ValueKey<String>('atendimento-actions-row-compact'),
-    );
-    final Finder returnAction = find.byKey(
-      const ValueKey<String>('atendimento-action-return'),
-    );
-    final Finder cashAction = find.byKey(
-      const ValueKey<String>('atendimento-action-cash'),
-    );
-    final Finder receiveAction = find.byKey(
-      const ValueKey<String>('atendimento-action-receive'),
-    );
-    final Finder saleAction = find.byKey(
-      const ValueKey<String>('atendimento-action-new-sale'),
-    );
-    final Finder serviceAction = find.byKey(
-      const ValueKey<String>('atendimento-action-new-service'),
-    );
-
-    final double primaryCardWidth = (tester.getSize(primaryRow).width - 12) / 2;
-    final double compactCardWidth = (tester.getSize(compactRow).width - 16) / 3;
-
-    expect(tester.getSize(returnAction).width, closeTo(primaryCardWidth, 0.01));
-    expect(tester.getSize(cashAction).width, closeTo(primaryCardWidth, 0.01));
-    expect(
-      tester.getSize(receiveAction).width,
-      closeTo(compactCardWidth, 0.01),
-    );
-    expect(tester.getSize(saleAction).width, closeTo(compactCardWidth, 0.01));
-    expect(
-      tester.getSize(serviceAction).width,
-      closeTo(compactCardWidth, 0.01),
-    );
-    expect(
-      tester
-          .getTopLeft(
-            find.byKey(const ValueKey<String>('atendimento-action-receive')),
-          )
-          .dx,
-      lessThan(
-        tester
-            .getTopLeft(
-              find.byKey(const ValueKey<String>('atendimento-action-new-sale')),
-            )
-            .dx,
-      ),
-    );
+    _expectActionCardHierarchy(tester);
+    final receber = find.byKey(const ValueKey<String>('atendimento-action-receive'));
+    final vender = find.byKey(const ValueKey<String>('atendimento-action-new-sale'));
+    expect(tester.getTopLeft(receber).dx, lessThan(tester.getTopLeft(vender).dx));
 
     await _pumpNovaVenda(tester);
     expect(
@@ -411,6 +334,12 @@ void main() {
     await _pumpReceber(tester);
     expect(find.byType(ShaderMask), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('menu de venda oculta a consulta sem permissão', (tester) async {
+    await _pumpNovaVenda(tester, consultar: false);
+    expect(find.byKey(const ValueKey<String>('nova-venda-action-history')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('nova-venda-action-new-sale')), findsOneWidget);
   });
 
   testWidgets('menu de nova venda abre PDV, recebimentos e histórico', (
@@ -643,108 +572,19 @@ void main() {
 }
 
 void _expectActionCardHierarchy(WidgetTester tester) {
-  final double saleHeight =
-      tester
-          .getSize(
-            find.byKey(
-              const ValueKey<String>('atendimento-action-new-sale'),
-              skipOffstage: false,
-            ),
-          )
-          .height;
-  final double saleWidth =
-      tester
-          .getSize(
-            find.byKey(
-              const ValueKey<String>('atendimento-action-new-sale'),
-              skipOffstage: false,
-            ),
-          )
-          .width;
-  final double serviceHeight =
-      tester
-          .getSize(
-            find.byKey(
-              const ValueKey<String>('atendimento-action-new-service'),
-              skipOffstage: false,
-            ),
-          )
-          .height;
-  final double serviceWidth =
-      tester
-          .getSize(
-            find.byKey(
-              const ValueKey<String>('atendimento-action-new-service'),
-              skipOffstage: false,
-            ),
-          )
-          .width;
-  final double receiveHeight =
-      tester
-          .getSize(
-            find.byKey(
-              const ValueKey<String>('atendimento-action-receive'),
-              skipOffstage: false,
-            ),
-          )
-          .height;
-  final double receiveWidth =
-      tester
-          .getSize(
-            find.byKey(
-              const ValueKey<String>('atendimento-action-receive'),
-              skipOffstage: false,
-            ),
-          )
-          .width;
-  final double cashHeight =
-      tester
-          .getSize(
-            find.byKey(
-              const ValueKey<String>('atendimento-action-cash'),
-              skipOffstage: false,
-            ),
-          )
-          .height;
-  final double cashWidth =
-      tester
-          .getSize(
-            find.byKey(
-              const ValueKey<String>('atendimento-action-cash'),
-              skipOffstage: false,
-            ),
-          )
-          .width;
-  final double returnHeight =
-      tester
-          .getSize(
-            find.byKey(
-              const ValueKey<String>('atendimento-action-return'),
-              skipOffstage: false,
-            ),
-          )
-          .height;
-  final double returnWidth =
-      tester
-          .getSize(
-            find.byKey(
-              const ValueKey<String>('atendimento-action-return'),
-              skipOffstage: false,
-            ),
-          )
-          .width;
-
-  expect(serviceHeight, saleHeight, reason: 'novo serviço');
-  expect(serviceWidth, saleWidth, reason: 'largura novo serviço');
-  expect(cashHeight, receiveHeight, reason: 'altura operações de caixa');
-  expect(returnHeight, receiveHeight, reason: 'altura devoluções');
-  expect(cashWidth, receiveWidth, reason: 'largura operações de caixa');
-  expect(returnWidth, receiveWidth, reason: 'largura devoluções');
-  expect(saleHeight, greaterThan(receiveHeight), reason: 'hierarquia visual');
+  Size size(String id) => tester.getSize(
+    find.byKey(ValueKey<String>('atendimento-action-$id'), skipOffstage: false),
+  );
+  final reference = size('new-sale');
+  expect(reference.height, greaterThan(reference.width));
+  for (final id in ['new-service', 'consult-sales', 'receive', 'cash', 'return', 'purchases']) {
+    expect(size(id), reference, reason: id);
+  }
 }
 
 Future<List<String>> _pumpAtendimento(
   WidgetTester tester, {
+  bool consultar = true,
   Size size = const Size(390, 900),
   double textScale = 1,
   Brightness brightness = Brightness.light,
@@ -781,7 +621,7 @@ Future<List<String>> _pumpAtendimento(
           textScaler: TextScaler.linear(textScale),
         ),
         child: ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => PermissoesPdvTeste(),
+          create: (_) => PermissoesPdvTeste(consultar: consultar),
           child: AtendimentoMobileScreen(
             procedureCoordinator: procedureCoordinator,
             showBottomNavigationBar: false,
@@ -880,6 +720,7 @@ Future<void> _pumpAtendimentosTecnicosLista(
 
 Future<List<String>> _pumpNovaVenda(
   WidgetTester tester, {
+  bool consultar = true,
   Size size = const Size(390, 900),
 }) async {
   final List<String> navigations = <String>[];
@@ -909,7 +750,7 @@ Future<List<String>> _pumpNovaVenda(
           devicePixelRatio: 1,
         ),
         child: ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => PermissoesPdvTeste(),
+          create: (_) => PermissoesPdvTeste(consultar: consultar),
           child: OpcoesVendaMobileScreen(
             procedureCoordinator: procedureCoordinator,
             onNavigate:

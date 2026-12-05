@@ -45,6 +45,7 @@ class NavBarMobile extends StatelessWidget {
           ],
         ),
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: <Widget>[
             _NavItem(
               assetPath: _NavBarAssets.inicio,
@@ -68,14 +69,35 @@ class NavBarMobile extends StatelessWidget {
               ),
             ),
             _NavItem(
-              assetPath: _NavBarAssets.gestao,
-              label: context.t('mobile.nav.management'),
+              icon: Icons.inventory_2_outlined,
+              label: context.t('gestao.catalog.title'),
               selected:
-                  selectedIndex == MobileNavigationController.managementIndex,
+                  selectedIndex == MobileNavigationController.catalogIndex,
               onTap: () => _select(
                 context,
                 controller,
-                MobileNavigationController.managementIndex,
+                MobileNavigationController.catalogIndex,
+              ),
+            ),
+            _NavItem(
+              icon: Icons.people_outline_rounded,
+              label: context.t('gestao.people.title'),
+              selected: selectedIndex == MobileNavigationController.peopleIndex,
+              onTap: () => _select(
+                context,
+                controller,
+                MobileNavigationController.peopleIndex,
+              ),
+            ),
+            _NavItem(
+              icon: Icons.account_balance_wallet_outlined,
+              label: context.t('gestao.finance.title'),
+              selected:
+                  selectedIndex == MobileNavigationController.financeIndex,
+              onTap: () => _select(
+                context,
+                controller,
+                MobileNavigationController.financeIndex,
               ),
             ),
           ],
@@ -96,39 +118,44 @@ class NavBarMobile extends StatelessWidget {
 
     if (index == initialIndex) return;
 
-    final Widget page;
-    switch (index) {
-      case MobileNavigationController.dashIndex:
-        page = const HomePageMobile(title: 'dash');
-        break;
-      case MobileNavigationController.managementIndex:
-        page = const GestaoMobileScreen();
-        break;
-      case MobileNavigationController.serviceIndex:
-        page = const AtendimentoMobileScreen();
-        break;
-      default:
-        return;
-    }
-
     Navigator.of(
       context,
-    ).pushReplacement(MaterialPageRoute<void>(builder: (_) => page));
+    ).pushReplacement(MaterialPageRoute<void>(builder: (_) => pageFor(index)));
   }
+
+  static Widget pageFor(int index) => switch (index) {
+    MobileNavigationController.dashIndex => const HomePageMobile(title: 'dash'),
+    MobileNavigationController.serviceIndex => const AtendimentoMobileScreen(),
+    MobileNavigationController.catalogIndex => const GestaoMobileScreen(
+      area: GestaoMobileArea.catalogo,
+      tabIndex: MobileNavigationController.catalogIndex,
+    ),
+    MobileNavigationController.peopleIndex => const GestaoMobileScreen(
+      area: GestaoMobileArea.pessoas,
+      tabIndex: MobileNavigationController.peopleIndex,
+    ),
+    MobileNavigationController.financeIndex => const GestaoMobileScreen(
+      area: GestaoMobileArea.financeiro,
+      tabIndex: MobileNavigationController.financeIndex,
+    ),
+    _ => throw ArgumentError.value(index, 'index'),
+  };
 }
 
 class _NavItem extends StatelessWidget {
   const _NavItem({
-    required this.assetPath,
+    this.assetPath,
+    this.icon,
     required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+    this.selected = false,
+    this.onTap,
+  }) : assert((assetPath == null) != (icon == null));
 
-  final String assetPath;
+  final String? assetPath;
+  final IconData? icon;
   final String label;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -143,6 +170,7 @@ class _NavItem extends StatelessWidget {
 
     return Expanded(
       child: Semantics(
+        enabled: onTap != null,
         button: true,
         selected: selected,
         label: label,
@@ -183,16 +211,18 @@ class _NavItem extends StatelessWidget {
                             : Colors.transparent,
                         shape: BoxShape.circle,
                       ),
-                      child: SvgPicture.asset(
-                        assetPath,
-                        width: 23,
-                        height: 23,
-                        colorFilter: ColorFilter.mode(
-                          foregroundColor,
-                          BlendMode.srcIn,
-                        ),
-                        excludeFromSemantics: true,
-                      ),
+                      child: icon != null
+                          ? Icon(icon, size: 23, color: foregroundColor)
+                          : SvgPicture.asset(
+                              assetPath!,
+                              width: 23,
+                              height: 23,
+                              colorFilter: ColorFilter.mode(
+                                foregroundColor,
+                                BlendMode.srcIn,
+                              ),
+                              excludeFromSemantics: true,
+                            ),
                     ),
                   ),
                   const SizedBox(height: 1),
@@ -221,5 +251,4 @@ abstract final class _NavBarAssets {
 
   static const String inicio = 'assets/images/navbar/nav-inicio.svg';
   static const String atendimento = 'assets/images/navbar/nav-atendimento.svg';
-  static const String gestao = 'assets/images/navbar/nav-gestao.svg';
 }

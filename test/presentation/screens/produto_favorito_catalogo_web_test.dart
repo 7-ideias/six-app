@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:sixpos/data/models/produto_imagem_model.dart';
 import 'package:sixpos/data/services/unidades/catalogo_unidades.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -103,9 +107,21 @@ void main() {
       await tester.tap(find.text('Continuar'));
       await tester.pumpAndSettle();
     }
+    final originalPicker = ImagePickerPlatform.instance;
+    addTearDown(() => ImagePickerPlatform.instance = originalPicker);
+    ImagePickerPlatform.instance = _GaleriaProduto();
+    final trocarFoto = find.text('Trocar imagem');
+    await tester.ensureVisible(trocarFoto);
+    await tester.tap(trocarFoto);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Salvar alteração'));
     await tester.pump();
 
+    final fotos = service.lastUpdatedProduct!.imagens!;
+    expect(fotos, hasLength(2));
+    expect(fotos.first.nomeArquivo, 'nova.png');
+    expect(fotos.first.toJson()['imagemBase64'], _png);
+    expect(fotos.last.id, 'outra-foto');
     expect(service.lastUpdatedProduct?.favorito, isTrue);
     expect(service.lastUpdatedProduct?.disponivelParaCatalogo, isTrue);
     expect(tester.takeException(), isNull);
@@ -118,6 +134,10 @@ ProdutoModel _produto() {
     ativo: true,
     codigoDeBarras: '789123',
     nomeProduto: 'Cabo USB',
+    imagens: [
+      ProdutoImagemModel(id: 'original', origem: 'UPLOAD'),
+      ProdutoImagemModel(id: 'outra-foto', origem: 'UPLOAD'),
+    ],
     tipoProduto: 'PRODUTO',
     objCategoria: ObjCategoria(idCategoria: 'cat-1', nomeCategoria: 'Peças'),
     objAgrupamento: ObjAgrupamento(grupoDoProduto: 'Cabos'),
@@ -139,8 +159,33 @@ ProdutoModel _produto() {
   );
 }
 
+const _png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==';
+
+class _GaleriaProduto extends ImagePickerPlatform {
+  @override
+  Future<XFile?> getImageFromSource({
+    required ImageSource source,
+    ImagePickerOptions options = const ImagePickerOptions(),
+  }) async => _FotoSelecionada();
+}
+
+class _FotoSelecionada extends XFile {
+  _FotoSelecionada() : super.fromData(base64Decode(_png), mimeType: 'image/png');
+  @override
+  String get name => 'nova.png';
+
+  @override
+  Future<Uint8List> readAsBytes() async => base64Decode(_png);
+}
+
 class _FakeProdutoService extends ProdutoService {
   ProdutoModel? lastUpdatedProduct;
+
+  @override
+  Future<void> atualizarFavoritoProduto({required String produtoId, required bool ativo, required bool favorito}) async {}
+
+  @override
+  Future<void> atualizarDisponivelParaCatalogoProduto({required String produtoId, required bool ativo, required bool disponivelParaCatalogo}) async {}
 
   @override
   Future<void> atualizarProduto(ProdutoModel produto) async {

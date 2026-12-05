@@ -1,3 +1,4 @@
+import '../navigation/mobile_navigation_controller.dart';
 import 'package:sixpos/presentation/screens/produto_list_mobile_screen.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -42,7 +43,7 @@ class _CadastroMobileScreenState extends State<CadastroMobileScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: kIsWeb ? null : NavBarMobile(initialIndex: 2),
+      bottomNavigationBar: kIsWeb ? null : const NavBarMobile(initialIndex: MobileNavigationController.serviceIndex),
     );
   }
 }

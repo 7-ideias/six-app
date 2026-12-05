@@ -9,9 +9,11 @@ class SixMobileSelectionOption<T> {
     required this.title,
     this.subtitle,
     this.trailingBuilder,
+    this.enabled = true,
     this.icon = Icons.check_circle_outline_rounded,
   });
 
+  final bool enabled;
   final WidgetBuilder? trailingBuilder;
   final T value;
   final String title;
@@ -65,6 +67,7 @@ Future<Set<T>?> showSixMobileMultiSelectionSheet<T>({
   required List<SixMobileSelectionOption<T>> options,
   required Set<T> selectedValues,
   required String allLabel,
+  ({String label, Future<SixMobileSelectionOption<T>?> Function() create})? createAction,
   required String emptyTitle,
   String? subtitle,
   String? searchHint,
@@ -83,6 +86,7 @@ Future<Set<T>?> showSixMobileMultiSelectionSheet<T>({
         options: options,
         selectedValues: selectedValues,
         allLabel: allLabel,
+        createAction: createAction,
         searchHint: searchHint,
         emptyTitle: emptyTitle,
         emptyMessage: emptyMessage,
@@ -382,8 +386,7 @@ class _SixMobileSelectionSheetState<T>
                                 subtitle: option.subtitle,
                                 icon: option.icon,
                                 selected: selected,
-                                onTap: () =>
-                                    Navigator.of(context).pop(option.value),
+                                onTap: option.enabled ? () => Navigator.of(context).pop(option.value) : null,
                               );
                             },
                           ),
@@ -404,6 +407,7 @@ class _SixMobileMultiSelectionSheet<T> extends StatefulWidget {
     required this.options,
     required this.selectedValues,
     required this.allLabel,
+    this.createAction,
     required this.emptyTitle,
     this.subtitle,
     this.searchHint,
@@ -415,6 +419,7 @@ class _SixMobileMultiSelectionSheet<T> extends StatefulWidget {
   final List<SixMobileSelectionOption<T>> options;
   final Set<T> selectedValues;
   final String allLabel;
+  final ({String label, Future<SixMobileSelectionOption<T>?> Function() create})? createAction;
   final String? searchHint;
   final String emptyTitle;
   final String? emptyMessage;
@@ -428,7 +433,27 @@ class _SixMobileMultiSelectionSheetState<T>
     extends State<_SixMobileMultiSelectionSheet<T>> {
   final TextEditingController _searchController = TextEditingController();
   late final Set<T> _selection;
+  late final _options = [...widget.options];
+  bool _creating = false;
   String _query = '';
+
+  Future<void> _createOption() async {
+    final action = widget.createAction;
+    if (_creating || action == null) return;
+    setState(() => _creating = true);
+    try {
+      final option = await action.create();
+      if (!mounted || option == null) return;
+      setState(() {
+        _options.removeWhere((item) => item.value == option.value);
+        _options.add(option);
+        _searchController.clear();
+        _query = '';
+      });
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
 
   @override
   void initState() {
@@ -444,8 +469,8 @@ class _SixMobileMultiSelectionSheetState<T>
 
   List<SixMobileSelectionOption<T>> get _filteredOptions {
     final String normalized = _query.trim().toLowerCase();
-    if (normalized.isEmpty) return widget.options;
-    return widget.options
+    if (normalized.isEmpty) return _options;
+    return _options
         .where(
           (SixMobileSelectionOption<T> option) =>
               option.title.toLowerCase().contains(normalized) ||
@@ -593,6 +618,15 @@ class _SixMobileMultiSelectionSheetState<T>
                             borderSide: BorderSide(color: colors.border),
                           ),
                         ),
+                      ),
+                    ),
+                  if (widget.createAction != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: _creating ? null : _createOption,
+                        icon: const Icon(Icons.add_rounded),
+                        label: Text(widget.createAction!.label),
                       ),
                     ),
                   Divider(height: 1, color: colors.border),
@@ -792,13 +826,14 @@ class _SelectionOptionTile extends StatelessWidget {
   final String? subtitle;
   final IconData icon;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final SixMobileColorScheme colors = context.sixMobileColors;
     return Semantics(
       button: true,
+      enabled: onTap != null,
       selected: selected,
       label: title,
       child: Material(

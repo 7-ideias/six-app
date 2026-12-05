@@ -1,5 +1,9 @@
 import 'dart:math';
 
+import '../components/numero_venda_input.dart';
+
+import 'consulta_vendas_mobile_screen.dart';
+
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -50,6 +54,10 @@ class _DevolucoesProdutosMobileScreenState
   List<DevolucaoProdutoResponse> _recentes = <DevolucaoProdutoResponse>[];
   String? _codigoTipoRecebimento;
   String? _chaveIdempotenciaAtual;
+  final FocusNode _buscaFocus = FocusNode();
+  VendaComRecebimentoPendente? _pendente;
+  bool _naoEncontrada = false;
+  bool _numeroInvalido = false;
   String? _erro;
   DevolucaoProdutoResponse? _resultado;
   bool _carregandoApoio = true;
@@ -67,6 +75,7 @@ class _DevolucoesProdutosMobileScreenState
 
   @override
   void dispose() {
+    _buscaFocus.dispose();
     _identificadorController.dispose();
     _observacoesController.dispose();
     _descartarEditores();
@@ -113,20 +122,45 @@ class _DevolucoesProdutosMobileScreenState
     }
   }
 
+  void _limparNumero() {
+    _identificadorController.clear();
+    _atualizarNumero();
+    _buscaFocus.requestFocus();
+  }
+
+  void _atualizarNumero() {
+    setState(() {
+      _numeroInvalido = false;
+      _naoEncontrada = false;
+      _pendente = null;
+      if (_venda != null) {
+        _venda = null;
+        _descartarEditores();
+        _observacoesController.clear();
+        _chaveIdempotenciaAtual = null;
+      }
+    });
+  }
+
   Future<void> _buscarVenda() async {
+    if (_buscandoVenda || _salvando) return;
     FocusScope.of(context).unfocus();
     final String identificador = _identificadorController.text.trim();
-    if (identificador.isEmpty) {
-      _mostrarMensagem(_t('devolucao.mobile.validation.saleRequired'));
+    if (!NumeroVendaInput.valido(identificador)) {
+      setState(() => _numeroInvalido = true);
+      _buscaFocus.requestFocus();
       return;
     }
     setState(() {
       _buscandoVenda = true;
+      _pendente = null;
+      _naoEncontrada = false;
+      _venda = null;
       _erro = null;
       _resultado = null;
     });
     try {
-      final VendaElegivelDevolucao venda = await _service.buscarVendaElegivel(
+      final VendaElegivelDevolucao venda = await _service.localizarVenda(
         identificador,
       );
       if (!mounted) return;
@@ -143,8 +177,14 @@ class _DevolucoesProdutosMobileScreenState
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _venda = null;
-        _erro = _mensagemErro(error);
+        if (error is VendaComRecebimentoPendente) {
+          _pendente = error;
+        } else if (error is DevolucaoProdutoApiException &&
+            error.statusCode == 404 && error.codigo == 'DEV_001') {
+          _naoEncontrada = true;
+        } else {
+          _erro = _mensagemErro(error);
+        }
       });
     } finally {
       if (mounted) setState(() => _buscandoVenda = false);
@@ -483,7 +523,7 @@ class _DevolucoesProdutosMobileScreenState
   @override
   Widget build(BuildContext context) {
     return SixMobilePageShell(
-      title: _t('devolucao.mobile.title'),
+      title: _t('web.navigation.operations.returns'),
       backgroundColor: SixMobilePalette.background,
       primaryColor: SixMobilePalette.primary,
       secondaryColor: SixMobilePalette.secondary,
@@ -521,6 +561,10 @@ class _DevolucoesProdutosMobileScreenState
               delay: const Duration(milliseconds: 35),
               child: _buildBuscaCard(),
             ),
+            if (_pendente != null) ...<Widget>[
+              const SizedBox(height: 12),
+              _buildVendaPendente(_pendente!),
+            ],
             if (_erro != null) ...<Widget>[
               const SizedBox(height: 12),
               _buildErroCard(),
@@ -565,22 +609,82 @@ class _DevolucoesProdutosMobileScreenState
     );
   }
 
+  Widget _buildVendaPendente(VendaComRecebimentoPendente pendente) {
+    final detalhe = pendente.detalhe;
+    final resumo = detalhe?.resumo;
+    final numero = resumo?.identificadorPreferencial ?? pendente.numero;
+    final reg = context.watch<LocaleSettingsProvider>();
+    final titulo = context.t('devolucao.lookup.sale').replaceAll('{number}', numero);
+    final subtitulo = [
+      if (resumo != null) reg.formatCurrency(resumo.valorTotal),
+      if (resumo?.dataOperacao != null) reg.formatDateTime(resumo!.dataOperacao!),
+    ].join(' · ');
+    return _MobileSectionCard(
+      icon: Icons.receipt_long_outlined,
+      title: titulo,
+      subtitle: subtitulo.isEmpty ? null : subtitulo,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _MiniDataChip(label: context.t('devolucao.lookup.open')),
+          const SizedBox(height: 8),
+          Text(context.t('devolucao.lookup.explanation')),
+          const SizedBox(height: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (detalhe != null)
+                FilledButton(
+                  onPressed: () => showVendaDetalheMobileSheet(
+                    context: context,
+                    identificador: detalhe.resumo.idOperacao,
+                    title: numero,
+                    initialDetail: detalhe,
+                  ),
+                  child: Text(context.t('devolucao.lookup.view')),
+                ),
+              TextButton(
+                onPressed: _limparNumero,
+                child: Text(context.t('devolucao.lookup.another')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBuscaCard() {
     return _MobileSectionCard(
       icon: Icons.assignment_return_outlined,
       title: _t('devolucao.mobile.introTitle'),
-      subtitle: _t('devolucao.mobile.introSubtitle'),
+      subtitle: context.t('devolucao.lookup.guide'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           TextField(
             key: const ValueKey<String>('devolucao-sale-search-field'),
             controller: _identificadorController,
+            focusNode: _buscaFocus,
+            readOnly: _buscandoVenda || _salvando,
+            onChanged: (_) => _atualizarNumero(),
+            keyboardType: TextInputType.number,
+            inputFormatters: [NumeroVendaInput.formato],
+            style: Theme.of(context).textTheme.bodyMedium,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _buscarVenda(),
             decoration: InputDecoration(
-              labelText: _t('devolucao.mobile.saleCodeLabel'),
-              hintText: _t('devolucao.mobile.saleCodeHint'),
+              labelText: context.t('devolucao.lookup.number'),
+              errorText: _numeroInvalido
+                  ? context.t('devolucao.lookup.numberFormat')
+                  : _naoEncontrada ? context.t('devolucao.lookup.missing') : null,
+              suffixIcon: _identificadorController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: context.t('devolucao.lookup.clearNumber'),
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: _buscandoVenda || _salvando ? null : _limparNumero,
+                    ),
               prefixIcon: const Icon(Icons.receipt_long_outlined),
               filled: true,
               fillColor: _colors.softSurface,
@@ -592,7 +696,7 @@ class _DevolucoesProdutosMobileScreenState
           const SizedBox(height: 12),
           FilledButton.icon(
             key: const ValueKey<String>('devolucao-search-sale'),
-            onPressed: _buscandoVenda ? null : _buscarVenda,
+            onPressed: _buscandoVenda || _salvando ? null : _buscarVenda,
             icon: _buscandoVenda
                 ? SizedBox(
                     width: 18,

@@ -171,25 +171,11 @@ void main() {
     expect(result?.outcome, ProcedureFlowOutcome.cancelled);
   });
 
-  test('mobile sale entries dispatch sale.start.before before opening sale', () {
-    final String menuSource =
-        File(
-          'lib/presentation/screens/atendimento_mobile_screen.dart',
-        ).readAsStringSync();
-    final String saleSource =
-        File(
-          'lib/presentation/screens/opcoes_venda_mobile_screen.dart',
-        ).readAsStringSync();
-
-    expect(
-      menuSource,
-      contains(
-        'OpcoesVendaMobileScreen(procedureCoordinator: _procedureCoordinator)',
-      ),
-    );
-    expect(saleSource, contains('ProcedureOperationPoint.saleStartBefore'));
-    expect(saleSource, contains('_procedureCoordinator'));
-    expect(saleSource, contains('Future<void> _startNewSale() async'));
+  test('mobile sale entry points defer sale.start.before to the POS', () {
+    for (final name in ['atendimento_mobile_screen', 'home_page_mobile_screen', 'opcoes_venda_mobile_screen']) {
+      final source = File('lib/presentation/screens/$name.dart').readAsStringSync();
+      expect(source, isNot(contains('ProcedureOperationPoint.saleStartBefore')));
+    }
   });
 
   test(

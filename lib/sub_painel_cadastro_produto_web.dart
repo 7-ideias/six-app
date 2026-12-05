@@ -7,12 +7,9 @@ import 'package:sixpos/presentation/components/unidades_status.dart';
 import 'package:sixpos/presentation/components/unidade_selecao_state.dart';
 import 'package:sixpos/data/services/unidades/catalogo_unidades.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:html' as html;
-import 'dart:typed_data';
 
 import 'package:sixpos/core/services/produto_service.dart';
 import 'package:sixpos/core/services/http_client_factory.dart';
@@ -29,6 +26,7 @@ import 'package:sixpos/presentation/components/produto_web_image.dart';
 import 'package:sixpos/presentation/components/six_top_notice.dart';
 import 'package:sixpos/presentation/theme/web_theme_tokens.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -295,6 +293,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
   int _sugestoesRequestId = 0;
   String? _produtoEmEdicaoId;
   int _slotSelecionadoIndex = 0;
+
+  bool get _lendoFoto => _imagemSlots.any((slot) => slot.isLoading);
 
   int get _totalImagensSelecionadas =>
       _imagemSlots.where((slot) => slot.image != null).length;
@@ -620,6 +620,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
   }
 
   void _aplicarSugestaoEmSlot(ImagemSugestao sugestao) {
+    if (_lendoFoto) return;
     if (!_temSlotLivre && _slotSelecionado.image != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -979,69 +980,34 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
   }
 
   Future<void> _selecionarFotoParaSlot(int slotIndex) async {
-    if (_isLoading || slotIndex < 0 || slotIndex >= _maxImageSlots) {
-      return;
-    }
-
-    final input = html.FileUploadInputElement()..accept = 'image/*';
-    input.click();
-
-    await input.onChange.first;
-
-    final html.File? file =
-        input.files?.isNotEmpty == true ? input.files!.first : null;
-    if (file == null) return;
-
-    final reader = html.FileReader();
-    final completer = Completer<void>();
-
-    reader.onLoad.listen((_) => completer.complete());
-    reader.onError.listen((_) {
-      if (!completer.isCompleted) {
-        completer.completeError(reader.error ?? 'Erro ao ler arquivo');
-      }
-    });
-
-    reader.readAsArrayBuffer(file);
-
-    setState(() {
-      _imagemSlots[slotIndex].isLoading = true;
-    });
-
+    if (_isLoading || _lendoFoto || slotIndex < 0 || slotIndex >= _maxImageSlots) return;
+    final slot = _imagemSlots[slotIndex];
+    setState(() => slot.isLoading = true);
     try {
-      await completer.future;
-      final result = reader.result;
-      if (!mounted) {
-        return;
-      }
-
-      if (result is ByteBuffer) {
-        final Uint8List bytes = Uint8List.view(result);
-        final ProdutoImagemModel imageModel = ProdutoImagemModel(
-          origem: 'UPLOAD',
-          nomeArquivo: file.name,
-          imagemBase64: base64Encode(bytes),
-        );
-
-        setState(() {
-          final slot = _imagemSlots[slotIndex];
-          slot.previewBytes = bytes;
-          slot.image = imageModel;
-          slot.isLoading = false;
-        });
-      } else {
-        setState(() {
-          _imagemSlots[slotIndex].isLoading = false;
-        });
-      }
-    } catch (_) {
+      final arquivo = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (arquivo == null || !mounted) return;
+      final bytes = await arquivo.readAsBytes();
       if (!mounted) return;
-      setState(() {
-        _imagemSlots[slotIndex].isLoading = false;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível carregar a imagem.')),
+      if (bytes.isEmpty) throw const FormatException('Empty image');
+      final imagem = ProdutoImagemModel(
+        origem: 'UPLOAD',
+        nomeArquivo: arquivo.name,
+        imagemBase64: base64Encode(bytes),
       );
+      setState(() {
+        slot.image = imagem;
+        slot.previewBytes = bytes;
+      });
+    } catch (_) {
+      if (mounted) {
+        SixTopNotice.show(
+          context,
+          message: context.t('produto.web.photoReadError'),
+          icon: Icons.error_outline_rounded,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => slot.isLoading = false);
     }
   }
 
@@ -1059,6 +1025,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
   }
 
   Future<void> _salvarProduto() async {
+    if (_lendoFoto || _isLoading) return;
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -1597,7 +1564,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
             children: <Widget>[
               FilledButton.icon(
                 onPressed:
-                    _isLoading || slotAtivo.isLoading
+                    _isLoading || _lendoFoto
                         ? null
                         : () => _selecionarFotoParaSlot(_slotSelecionadoIndex),
                 icon: const Icon(Icons.upload_file_outlined),
@@ -1612,7 +1579,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
               ),
               OutlinedButton.icon(
                 onPressed:
-                    _isLoading || slotAtivo.image == null
+                    _isLoading || _lendoFoto || slotAtivo.image == null
                         ? null
                         : () => _removerImagemDoSlot(_slotSelecionadoIndex),
                 icon: const Icon(Icons.delete_outline),
@@ -3034,7 +3001,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
               ),
               FilledButton.icon(
                 onPressed:
-                    _isLoading
+                    _isLoading || _lendoFoto
                         ? null
                         : (_etapaAtual == _totalEtapas - 1
                             ? _salvarProduto
