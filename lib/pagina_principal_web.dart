@@ -553,8 +553,20 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       final mensagem = json['mensagem']?.toString().trim();
       if (mensagem == null || mensagem.isEmpty) return;
 
+      final conversaId = idConversaDoAviso(json);
+      final nome = json['nomeRemetente']?.toString();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(mensagem), behavior: SnackBarBehavior.floating),
+        SnackBar(
+          content: Text(conversaId != null && nome != null
+              ? context.t('chatSupport.newMessageFrom', fallback: 'Nova mensagem de {name}')
+                  .replaceAll('{name}', nome)
+              : mensagem),
+          behavior: SnackBarBehavior.floating,
+          action: conversaId == null ? null : SnackBarAction(
+            label: context.t('chatSupport.openChat', fallback: 'Abrir conversa'),
+            onPressed: () => _abrirConversaDoAviso(json),
+          ),
+        ),
       );
     };
 
@@ -1245,9 +1257,18 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     return '+$_totalNaoLidas';
   }
 
+  void _abrirConversaDoAviso(Map<String, dynamic> item) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ChatSuporteWebPage(
+        idConversaInicial: idConversaDoAviso(item),
+        idEmpresaInicial: item['idUnicoDaEmpresa']?.toString(),
+      ),
+    ));
+  }
+
   void _abrirPainelNotificacoes() {
     final itens = [for (final aviso in _avisos) aviso.payload, ..._notificacoes];
-    showSixWebDialog<void>(
+    showSixWebDialog<Map<String, dynamic>>(
       context: context,
       builder: (BuildContext context) {
         final regionalizacao = context.watch<LocaleSettingsProvider>();
@@ -1334,7 +1355,9 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                               final instante = DateTime.tryParse((item['recebidoEmIso'] ?? item['recebidoEm'] ?? '').toString());
                               final recebidoEm = instante == null ? '' : regionalizacao.formatDateTime(instante);
 
-                              return Container(
+                              final conversaId = idConversaDoAviso(item);
+                              final remetente = item['nomeRemetente']?.toString();
+                              final card = Container(
                                 padding: const EdgeInsets.all(16),
                                 decoration: BoxDecoration(
                                   color: theme.colorScheme.surface,
@@ -1366,7 +1389,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                                         const SizedBox(width: 12),
                                         Expanded(
                                           child: Text(
-                                            mensagem,
+                                            conversaId != null && remetente != null
+                                                ? context.t('chatSupport.newMessageFrom',
+                                                    fallback: 'Nova mensagem de {name}')
+                                                    .replaceAll('{name}', remetente)
+                                                : mensagem,
                                             style: const TextStyle(
                                               fontWeight: FontWeight.w700,
                                               fontSize: 14,
@@ -1376,7 +1403,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                                       ],
                                     ),
                                     const SizedBox(height: 12),
-                                    if (ehAvisoPermissoes(item))
+                                    if (conversaId != null)
+                                      Text(
+                                        context.t('chatSupport.openChat', fallback: 'Abrir conversa'),
+                                        style: TextStyle(color: theme.colorScheme.primary),
+                                      )
+                                    else if (ehAvisoPermissoes(item))
                                       Text(item['titulo'] as String)
                                     else ...[
                                       Text('Ordem: $ordemId'),
@@ -1399,6 +1431,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                                   ],
                                 ),
                               );
+                              if (conversaId == null) return card;
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(18),
+                                onTap: () => Navigator.of(context).pop(item),
+                                child: card,
+                              );
                             },
                           ),
                 ),
@@ -1407,7 +1445,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
           ),
         );
       },
-    ).then((_) {
+    ).then((item) {
       if (!mounted) {
         return;
       }
@@ -1416,6 +1454,9 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         _quantidadeNotificacoesNaoLidas = 0;
       });
       NotificacaoService().marcarAvisosPermissoesComoLidos();
+      if (item != null) {
+        _abrirConversaDoAviso(item);
+      }
     });
   }
 
