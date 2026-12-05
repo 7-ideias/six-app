@@ -22,10 +22,12 @@ import '../components/six_backend_loading.dart';
 class ChatSuporteMobileScreen extends StatefulWidget {
   const ChatSuporteMobileScreen({
     super.key,
+    this.abrirCentral = false,
     this.idConversaInicial,
     this.idEmpresaInicial,
   });
 
+  final bool abrirCentral;
   final String? idConversaInicial;
   final String? idEmpresaInicial;
 
@@ -68,6 +70,7 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
         .read<ColaboradorAutorizacoesProvider>()
         .ehSuperUsuario;
     _provider = ChatSuporteProvider(
+      abrirCentral: widget.abrirCentral,
       ehSuper: isSuper,
       idConversaInicial: widget.idConversaInicial,
       idEmpresaInicial: widget.idEmpresaInicial,
@@ -146,6 +149,14 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
               )
             : null,
         actions: <Widget>[
+          if (_provider.podeAbrirCentral && !_provider.ehSuper)
+            IconButton(
+              tooltip: context.t('chatSupport.mobile.inboxTitle'),
+              icon: const Icon(Icons.support_agent_rounded),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const ChatSuporteMobileScreen(abrirCentral: true),
+              )),
+            ),
           IconButton(
             tooltip: context.t('common.refresh', fallback: 'Atualizar'),
             onPressed: _provider.carregando ? null : _provider.atualizar,

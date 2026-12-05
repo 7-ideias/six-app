@@ -1,3 +1,5 @@
+import '../components/delegacao_suporte_switch.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import '../components/confirmar_exclusao_convite.dart';
 import '../components/web/six_web_empty_state_card.dart';
 import 'package:sixpos/domain/services/etiqueta/edicao_permissoes_colaborador.dart';
@@ -1332,6 +1334,8 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                if (context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true)
+                  DelegacaoSuporteSwitch(pessoa: widget.resumo.idUnicoPessoal),
                 PermissoesColaboradorWeb(
                   marcadas: _permissoes.marcadas,
                   indisponiveis: _permissoes.indisponiveis,

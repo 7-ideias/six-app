@@ -15,15 +15,20 @@ class ChatSuporteProvider extends ChangeNotifier {
   );
 
   ChatSuporteProvider({
-    required this.ehSuper,
+    required bool ehSuper,
+    this.abrirCentral = false,
     this.idConversaInicial,
     this.idEmpresaInicial,
     ChatSuporteApiClient? apiClient,
     AuthService? authService,
-  }) : _apiClient = apiClient ?? ChatSuporteApiClient(),
+  }) : _modoAtendente = ehSuper,
+       _apiClient = apiClient ?? ChatSuporteApiClient(),
        _authService = authService ?? AuthService();
 
-  final bool ehSuper;
+  bool _modoAtendente;
+  bool get ehSuper => _modoAtendente;
+  final bool abrirCentral;
+  bool podeAbrirCentral = false;
   final String? idConversaInicial;
   final String? idEmpresaInicial;
   final ChatSuporteApiClient _apiClient;
@@ -79,6 +84,14 @@ class ChatSuporteProvider extends ChangeNotifier {
     _erro = null;
     notifyListeners();
     try {
+      if (!ehSuper) {
+        try {
+          podeAbrirCentral = await _apiClient.podeAtender();
+        } catch (_) {
+          // Permite usar a conversa pessoal durante uma atualização do backend.
+        }
+        _modoAtendente = abrirCentral && podeAbrirCentral;
+      }
       if (ehSuper) {
         await _carregarConversas();
         final String idInicial = idConversaInicial?.trim() ?? '';
@@ -95,6 +108,10 @@ class ChatSuporteProvider extends ChangeNotifier {
                 idInicial,
                 idUnicoDaEmpresa: idEmpresaInicial,
               );
+        if (podeAbrirCentral && conversa.idSolicitante != _idUsuarioAtual) {
+          _modoAtendente = true;
+          await _carregarConversas();
+        }
         await selecionarConversa(conversa);
       }
     } on ChatSuporteApiException catch (exception) {
@@ -137,6 +154,22 @@ class ChatSuporteProvider extends ChangeNotifier {
         }
       }
     } on ChatSuporteApiException catch (exception) {
+      if (ehSuper && exception.statusCode == 403 && podeAbrirCentral) {
+        _conversas = [];
+        _mensagens = [];
+        _arquivos.clear();
+        _conversaSelecionada = null;
+        _modoAtendente = false;
+        podeAbrirCentral = false;
+        try {
+          await selecionarConversa(await _apiClient.buscarMinhaConversa());
+        } on ChatSuporteApiException catch (erro) {
+          _erro = erro.codigo;
+        } catch (_) {
+          _erro = 'CHAT_SUPORTE_ERRO_INESPERADO';
+        }
+        return;
+      }
       _erro = exception.codigo;
     } catch (_) {
       _erro = 'CHAT_SUPORTE_ERRO_INESPERADO';

@@ -22,6 +22,7 @@ import '../theme/web_theme_tokens.dart';
 
 Future<void> abrirChatSuporteWeb(
   BuildContext context, {
+  bool abrirCentral = false,
   String? idConversaInicial,
   String? idEmpresaInicial,
 }) async {
@@ -39,6 +40,7 @@ Future<void> abrirChatSuporteWeb(
           width: 1240,
           height: 860,
           child: ChatSuporteWebPage(
+            abrirCentral: abrirCentral,
             idConversaInicial: idConversaInicial,
             idEmpresaInicial: idEmpresaInicial,
           ),
@@ -51,11 +53,13 @@ Future<void> abrirChatSuporteWeb(
 class ChatSuporteWebPage extends StatefulWidget {
   const ChatSuporteWebPage({
     super.key,
+    this.abrirCentral = false,
     this.idConversaInicial,
     this.idEmpresaInicial,
     this.embedded = false,
   });
 
+  final bool abrirCentral;
   final String? idConversaInicial;
   final String? idEmpresaInicial;
   final bool embedded;
@@ -95,6 +99,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   void initState() {
     super.initState();
     _provider = ChatSuporteProvider(
+      abrirCentral: widget.abrirCentral,
       ehSuper: context.read<ColaboradorAutorizacoesProvider>().ehSuperUsuario,
       idConversaInicial: widget.idConversaInicial,
       idEmpresaInicial: widget.idEmpresaInicial,
@@ -648,6 +653,12 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
             ),
           ),
           _statusChip(context, tokens, conversa.status),
+          if (_provider.podeAbrirCentral && !_provider.ehSuper)
+            IconButton(
+              tooltip: context.t('chatSupport.web.inboxTitle'),
+              icon: const Icon(Icons.support_agent_rounded),
+              onPressed: () => abrirChatSuporteWeb(context, abrirCentral: true),
+            ),
           if (!_provider.ehSuper && !widget.embedded) ...[
             IconButton(tooltip: context.t('common.refresh', fallback: 'Atualizar'),
                 onPressed: _provider.atualizar, icon: const Icon(Icons.refresh_rounded)),

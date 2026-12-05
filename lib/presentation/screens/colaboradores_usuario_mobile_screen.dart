@@ -1,3 +1,4 @@
+import '../components/delegacao_suporte_switch.dart';
 import '../components/confirmar_exclusao_convite.dart';
 import 'package:sixpos/domain/services/etiqueta/edicao_permissoes_colaborador.dart';
 import 'package:sixpos/domain/services/etiqueta/etiqueta_service.dart';
@@ -1741,6 +1742,8 @@ class _EditarColaboradorMobileSheetState
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
               ),
               SizedBox(height: 10),
+              if (context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true)
+                DelegacaoSuporteSwitch(pessoa: widget.resumo.idUnicoPessoal),
               PermissoesColaboradorMobile(
                 marcadas: _permissoes.marcadas,
                 indisponiveis: _permissoes.indisponiveis,
