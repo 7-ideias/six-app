@@ -19,7 +19,7 @@ EmpresaVinculoWebModel company(String id, String name, String role,
 void main() {
   final a = company('a', 'Michelli', 'ADMINISTRADOR');
   final b = company('b', 'Oficina', 'COLABORADOR');
-  final companies = distinctActiveCompanies([
+  final companies = companiesForLoginNotice(const [], [
     b, a, a,
     company(' ', 'Inválido', 'ADMINISTRADOR'),
     company('c', 'Convite', 'COLABORADOR', status: 'PENDENTE'),
@@ -27,6 +27,13 @@ void main() {
   ]);
   test('counts distinct active memberships and preserves each role', () {
     expect(companies, [a, b]);
+  });
+  test('keeps both login IDs when membership details are incomplete', () {
+    final rows = companiesForLoginNotice(['a', 'b', ' a ', ''], [a]);
+    expect(rows.map((row) => row.idUnicoDaEmpresa), unorderedEquals(['a', 'b']));
+    expect(rows.singleWhere((row) => row.idUnicoDaEmpresa == 'a'), a);
+    expect(rows.singleWhere((row) => row.idUnicoDaEmpresa == 'b').papel, isEmpty);
+    expect(companiesForLoginNotice(['a', 'b'], []).length, 2);
   });
   for (final mobile in [false, true]) {
     for (final brightness in Brightness.values) {

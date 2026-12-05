@@ -44,6 +44,7 @@ class AuthService {
   static const String _accessTokenKey = 'accessToken';
   static const String _refreshTokenKey = 'refreshToken';
   static const String _userDataKey = 'userData';
+  static const String _loginCompanyIdsKey = 'loginCompanyIds';
   static const String _empresaIdKey = 'idUnicoDaEmpresa';
   static const String _accessTokenExpiresAtKey = 'accessTokenExpiresAt';
   static const Duration _refreshSafetyWindow = Duration(seconds: 30);
@@ -309,6 +310,7 @@ class AuthService {
     final previousSubject = _extrairSubjectDoJwt(prefs.getString(_accessTokenKey));
     final currentSubject = _extrairSubjectDoJwt(authData.accessToken);
     final companies = authData.idUnicoDaEmpresa;
+    await prefs.setStringList(_loginCompanyIdsKey, companies);
     final company = currentSubject != null && currentSubject == previousSubject &&
             companies.contains(previousCompany)
         ? previousCompany : companies.isEmpty ? null : companies.first;
@@ -481,6 +483,7 @@ class AuthService {
     await prefs.remove(_accessTokenKey);
     await prefs.remove(_refreshTokenKey);
     await prefs.remove(_userDataKey);
+    await prefs.remove(_loginCompanyIdsKey);
     await prefs.remove(_empresaIdKey);
     paymentRequiredCompany.value = null;
     await prefs.remove(_accessTokenExpiresAtKey);
@@ -492,6 +495,11 @@ class AuthService {
     try {
       await GoogleAuthService().signOut();
     } catch (_) {}
+  }
+
+  Future<List<String>> getLoginCompanyIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_loginCompanyIdsKey) ?? const <String>[];
   }
 
   Future<String?> getEmpresaId() async {
