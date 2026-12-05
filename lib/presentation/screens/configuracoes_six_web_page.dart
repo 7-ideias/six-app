@@ -1,3 +1,4 @@
+import 'perfil_negocio_web_dialog.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -1339,6 +1340,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
 
   String _descricaoSecao(SecaoConfiguracaoSix secao) {
     switch (secao) {
+      case SecaoConfiguracaoSix.perfilNegocio:
+        return context.t('settingsDirectory.hint.perfilNegocio');
       case SecaoConfiguracaoSix.armazenamento:
         return storageText(context, 'subtitle');
       case SecaoConfiguracaoSix.formasRecebimento:
@@ -1730,7 +1733,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   Widget _buildCaminho() {
-    final podeSalvar = _secaoAtual != SecaoConfiguracaoSix.formasRecebimento;
+    final podeSalvar = _secaoAtual != SecaoConfiguracaoSix.formasRecebimento &&
+        _secaoAtual != SecaoConfiguracaoSix.perfilNegocio;
     return Row(children: [
       Expanded(
         child: Wrap(
@@ -1770,6 +1774,17 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
 
   Widget _buildConteudoSecao() {
     switch (_secaoAtual) {
+      case SecaoConfiguracaoSix.perfilNegocio:
+        return PerfilNegocioSettingsSection(
+          onFinished: (saved) {
+            setState(() => _diretorioAberto = true);
+            if (saved) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(context.t('settingsDirectory.profileSaved'))),
+              );
+            }
+          },
+        );
       case SecaoConfiguracaoSix.armazenamento:
         if (!context.watch<ColaboradorAutorizacoesProvider>().podeConsultarPlanoEConsumo) return _buildSecaoGeral();
         return const SizedBox(height: 560, child: StorageUsageWebPage());

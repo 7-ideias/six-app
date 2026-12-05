@@ -15,6 +15,7 @@ enum GrupoConfiguracaoSix {
 
 enum SecaoConfiguracaoSix {
   geral(GrupoConfiguracaoSix.empresa),
+  perfilNegocio(GrupoConfiguracaoSix.empresa),
   regionalizacao(GrupoConfiguracaoSix.empresa),
   aparencia(GrupoConfiguracaoSix.empresa),
   comunicacao(GrupoConfiguracaoSix.empresa),
