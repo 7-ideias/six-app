@@ -12,6 +12,7 @@ import '../../core/services/auth_service.dart';
 import '../../core/services/biometric_auth_service.dart';
 import '../../core/services/google_auth_service.dart';
 import '../../core/services/mobile_session_restoration_service.dart';
+import '../components/mobile/login_company_mobile_sheet.dart';
 import 'create_account_mobile.dart';
 import 'esqueceu_senha_mobile.dart';
 import 'post_login_splash_mobile_page.dart';
@@ -322,7 +323,8 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
 
       switch (restoration.status) {
         case MobileSessionRestorationStatus.restored:
-          _navigateToPostLoginSplash();
+          await showLoginCompanyMobileSheet(context);
+          if (mounted) _navigateToPostLoginSplash();
           return;
         case MobileSessionRestorationStatus.noStoredSession:
         case MobileSessionRestorationStatus.invalidSession:
@@ -359,6 +361,8 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
     await _biometricAuthService.reconcileAuthenticatedUser(userId);
     if (!mounted) return;
 
+    await showLoginCompanyMobileSheet(context);
+    if (!mounted) return;
     await _maybeOfferBiometricEnrollment(userId);
     if (!mounted) return;
     _navigateToPostLoginSplash();

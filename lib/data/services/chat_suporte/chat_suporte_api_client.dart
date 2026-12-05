@@ -20,6 +20,23 @@ class ChatSuporteApiClient {
   final AuthService _authService;
   final bool _ownsHttpClient;
 
+  Future<bool> podeAtender() async {
+    final response = await _httpClient.get(_uri('$_base/acesso-atendente'),
+        headers: await _headers(includeCompany: false));
+    _validar(response, {200});
+    return jsonDecode(_body(response)) == true;
+  }
+
+  Future<bool> delegacao(String pessoa, {bool? habilitar}) async {
+    final uri = _uri('$_base/atendentes/${Uri.encodeComponent(pessoa)}');
+    final headers = await _headers();
+    final response = habilitar == null
+        ? await _httpClient.get(uri, headers: headers)
+        : await _httpClient.put(uri, headers: headers, body: jsonEncode(habilitar));
+    _validar(response, {200});
+    return jsonDecode(_body(response)) == true;
+  }
+
   Future<ChatSuporteConversaModel> buscarMinhaConversa() async {
     final http.Response response = await _httpClient.get(
       _uri('$_base/minha-conversa'),
@@ -129,6 +146,16 @@ class ChatSuporteApiClient {
     final http.Response response = await http.Response.fromStream(streamed);
     _validar(response, const <int>{201});
     return ChatSuporteEnvioMensagemModel.fromJson(_jsonObject(response));
+  }
+
+  Future<ChatSuporteConversaModel> avaliar(ChatSuporteConversaModel conversa, int nota) async {
+    final response = await _httpClient.post(
+      _uri('$_base/conversas/${Uri.encodeComponent(conversa.id)}/avaliacoes/${Uri.encodeComponent(conversa.avaliacaoId!)}'),
+      headers: await _headers(idUnicoDaEmpresa: conversa.idUnicoDaEmpresa),
+      body: jsonEncode(nota),
+    );
+    _validar(response, const {200});
+    return ChatSuporteConversaModel.fromJson(_jsonObject(response));
   }
 
   Future<void> apagarTexto(ChatSuporteMensagemModel mensagem, String empresa) async {

@@ -1,3 +1,4 @@
+import '../components/chat_suporte_avaliacao.dart';
 import '../components/mobile_motion.dart';
 import '../../data/services/chat_suporte/preparar_imagem_chat.dart';
 import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
@@ -21,6 +22,7 @@ import '../theme/web_theme_tokens.dart';
 
 Future<void> abrirChatSuporteWeb(
   BuildContext context, {
+  bool abrirCentral = false,
   String? idConversaInicial,
   String? idEmpresaInicial,
 }) async {
@@ -38,6 +40,7 @@ Future<void> abrirChatSuporteWeb(
           width: 1240,
           height: 860,
           child: ChatSuporteWebPage(
+            abrirCentral: abrirCentral,
             idConversaInicial: idConversaInicial,
             idEmpresaInicial: idEmpresaInicial,
           ),
@@ -50,11 +53,13 @@ Future<void> abrirChatSuporteWeb(
 class ChatSuporteWebPage extends StatefulWidget {
   const ChatSuporteWebPage({
     super.key,
+    this.abrirCentral = false,
     this.idConversaInicial,
     this.idEmpresaInicial,
     this.embedded = false,
   });
 
+  final bool abrirCentral;
   final String? idConversaInicial;
   final String? idEmpresaInicial;
   final bool embedded;
@@ -94,6 +99,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   void initState() {
     super.initState();
     _provider = ChatSuporteProvider(
+      abrirCentral: widget.abrirCentral,
       ehSuper: context.read<ColaboradorAutorizacoesProvider>().ehSuperUsuario,
       idConversaInicial: widget.idConversaInicial,
       idEmpresaInicial: widget.idEmpresaInicial,
@@ -149,7 +155,8 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
       color: tokens.workspaceBackground,
       child: Column(
         children: <Widget>[
-          SixWebDashboardHeader(
+          if (_provider.ehSuper || _provider.conversaSelecionada == null)
+            SixWebDashboardHeader(
             icon: Icons.support_agent_rounded,
             title: _provider.ehSuper
                 ? context.t(
@@ -556,6 +563,19 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                 )
               : _buildMessages(context, tokens),
         ),
+        if (_provider.ehSuper && conversa.notaAtendimento != null &&
+            conversa.status == ChatSuporteStatus.encerrada)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(context.t('chatSupport.rating.result', fallback: 'Avaliação do solicitante: {score}/5')
+                .replaceAll('{score}', conversa.notaAtendimento.toString())),
+          ),
+        if (!_provider.ehSuper && conversa.avaliacaoId != null &&
+            (conversa.notaAtendimento == null || conversa.status == ChatSuporteStatus.encerrada))
+          ChatSuporteAvaliacao(
+            nota: conversa.notaAtendimento,
+            onAvaliar: _provider.executandoAcao ? null : (nota) => _provider.avaliar(conversa, nota),
+          ),
         if (_provider.ehSuper && !canSend)
           _buildSuperAction(context, tokens, conversa)
         else
@@ -633,6 +653,18 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
             ),
           ),
           _statusChip(context, tokens, conversa.status),
+          if (_provider.podeAbrirCentral && !_provider.ehSuper)
+            IconButton(
+              tooltip: context.t('chatSupport.web.inboxTitle'),
+              icon: const Icon(Icons.support_agent_rounded),
+              onPressed: () => abrirChatSuporteWeb(context, abrirCentral: true),
+            ),
+          if (!_provider.ehSuper && !widget.embedded) ...[
+            IconButton(tooltip: context.t('common.refresh', fallback: 'Atualizar'),
+                onPressed: _provider.atualizar, icon: const Icon(Icons.refresh_rounded)),
+            IconButton(tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.close_rounded)),
+          ],
           if (_provider.ehSuper && _provider.conversaAtribuidaAMim) ...<Widget>[
             const SizedBox(width: 8),
             PopupMenuButton<String>(
@@ -805,11 +837,13 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            if (_provider.ehSuper || !mine)
+            if (_provider.ehSuper || !mine || message.perfilRemetente != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 5),
                 child: Text(
-                  message.nomeRemetente,
+                  message.perfilRemetente == null
+                      ? message.nomeRemetente
+                      : '${message.nomeRemetente} · ${context.t("chatSupport.role.${message.perfilRemetente}", fallback: message.perfilRemetente!)}',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: tokens.info,
                     fontWeight: FontWeight.w800,

@@ -44,6 +44,7 @@ class AuthService {
   static const String _accessTokenKey = 'accessToken';
   static const String _refreshTokenKey = 'refreshToken';
   static const String _userDataKey = 'userData';
+  static const String _loginCompanyIdsKey = 'loginCompanyIds';
   static const String _empresaIdKey = 'idUnicoDaEmpresa';
   static const String _accessTokenExpiresAtKey = 'accessTokenExpiresAt';
   static const Duration _refreshSafetyWindow = Duration(seconds: 30);
@@ -152,6 +153,9 @@ class AuthService {
   Future<void> _completeAuthenticatedSession(AuthResponseModel authData) async {
     await _saveAuthData(authData);
     _scheduleRefreshTimer(authData);
+    if (authData.idUnicoDaEmpresa.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet().length > 1) {
+      return; // O comércio será carregado após a seleção no login.
+    }
 
     try {
       await EmpresaService().buscarDadosDaEmpresa();
@@ -258,7 +262,7 @@ class AuthService {
           message: error.toString(),
         );
       }
-      await _saveAuthData(authData);
+      await _saveAuthData(authData, refreshing: true);
       _scheduleRefreshTimer(authData);
       return;
     }
@@ -302,15 +306,16 @@ class AuthService {
     });
   }
 
-  Future<void> _saveAuthData(AuthResponseModel authData) async {
+  Future<void> _saveAuthData(AuthResponseModel authData, {bool refreshing = false}) async {
     final prefs = await SharedPreferences.getInstance();
 
     final previousCompany = prefs.getString(_empresaIdKey);
     final previousSubject = _extrairSubjectDoJwt(prefs.getString(_accessTokenKey));
     final currentSubject = _extrairSubjectDoJwt(authData.accessToken);
     final companies = authData.idUnicoDaEmpresa;
+    await prefs.setStringList(_loginCompanyIdsKey, companies);
     final company = currentSubject != null && currentSubject == previousSubject &&
-            companies.contains(previousCompany)
+            previousCompany != null && (refreshing || companies.contains(previousCompany))
         ? previousCompany : companies.isEmpty ? null : companies.first;
     final notifications = NotificacaoService();
     if (notifications.inbox?.user != currentSubject ||
@@ -481,6 +486,7 @@ class AuthService {
     await prefs.remove(_accessTokenKey);
     await prefs.remove(_refreshTokenKey);
     await prefs.remove(_userDataKey);
+    await prefs.remove(_loginCompanyIdsKey);
     await prefs.remove(_empresaIdKey);
     paymentRequiredCompany.value = null;
     await prefs.remove(_accessTokenExpiresAtKey);
@@ -492,6 +498,11 @@ class AuthService {
     try {
       await GoogleAuthService().signOut();
     } catch (_) {}
+  }
+
+  Future<List<String>> getLoginCompanyIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_loginCompanyIdsKey) ?? const <String>[];
   }
 
   Future<String?> getEmpresaId() async {

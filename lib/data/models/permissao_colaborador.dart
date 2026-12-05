@@ -166,6 +166,24 @@ enum PermissaoColaborador {
     'staff.permission.permissoes.description',
   );
 
+  static String normalizarBusca(String texto) {
+    return texto.trim().toLowerCase()
+        .replaceAll(RegExp('[áàâãä]'), 'a')
+        .replaceAll(RegExp('[éèêë]'), 'e')
+        .replaceAll(RegExp('[íìîï]'), 'i')
+        .replaceAll(RegExp('[óòôõö]'), 'o')
+        .replaceAll(RegExp('[úùûü]'), 'u')
+        .replaceAll('ç', 'c')
+        .replaceAll('ñ', 'n');
+  }
+
+  static List<PermissaoColaborador> filtrar(String filtro, String Function(String) traduzir) {
+    final busca = normalizarBusca(filtro);
+    return values.where((permissao) =>
+        normalizarBusca(traduzir(permissao.titulo)).contains(busca) ||
+        normalizarBusca(traduzir(permissao.grupo.chave)).contains(busca)).toList();
+  }
+
   const PermissaoColaborador(
     this.grupo,
     this.codigo,

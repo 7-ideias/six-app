@@ -125,6 +125,12 @@ import {
   const inviteLogin = inviteParams.get('origem') === 'convite';
   const pendingInvite = inviteLogin ? inviteParams.get('convite') : null;
 
+  function finishInteractiveLogin() {
+    const target = new URL(destination(), window.location.origin);
+    target.searchParams.set('loginCompanyNotice', '1');
+    window.location.replace(target.pathname + target.search + target.hash);
+  }
+
   function destination() {
     if (pendingInvite && /^[A-Za-z0-9_-]{16,128}$/.test(pendingInvite)) return '/colaborador/convites/' + pendingInvite;
     return resolvePublicLoginRedirect(window.location.search, window.location.origin);
@@ -248,7 +254,7 @@ import {
         timeoutMs: LOGIN_TIMEOUT_MS,
       });
       elements.password.value = '';
-      window.location.replace(destination());
+      finishInteractiveLogin();
     } catch (error) {
       setLoading(elements, false);
       setFeedback(elements, loginErrorKeyFromError(error), true);
@@ -291,7 +297,7 @@ import {
         accessToken,
         idioma: state.language,
       });
-      window.location.replace(destination());
+      finishInteractiveLogin();
     } catch (error) {
       setGoogleBusy(elements, false);
       const key = googleErrorKey(error, 'login');
@@ -327,7 +333,7 @@ import {
         idioma: state.language,
       });
       elements.googleLinkPassword.value = '';
-      window.location.replace(destination());
+      finishInteractiveLogin();
     } catch (error) {
       setGoogleBusy(elements, false);
       setFeedback(elements, googleErrorKey(error, 'login'), true);

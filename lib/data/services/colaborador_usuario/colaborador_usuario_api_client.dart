@@ -201,7 +201,16 @@ class HttpColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
   Future<Map<String, dynamic>> buscarAutorizacoes(
     String idUnicoDoUsuario,
   ) async {
-    return _lerAutorizacoes(idUnicoDoUsuario, await _getHeaders());
+    final headers = await _getHeaders();
+    final vinculo = await _buscarAutorizacoesParaEdicao(idUnicoDoUsuario, headers);
+    if (vinculo['administradorDaEmpresa'] == true || vinculo.containsKey('objVendasPode')) {
+      return vinculo;
+    }
+    final cadastro = await _buscarCadastro(idUnicoDoUsuario, headers);
+    return {
+      if (cadastro != null) ..._ensureMap(cadastro.toJson()['objAutorizacoes']),
+      ...vinculo,
+    };
   }
 
   Future<Map<String, dynamic>> _lerAutorizacoes(

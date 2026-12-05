@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/acesso_colaborador_text.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -8,18 +9,22 @@ class PermissoesColaboradorMobile extends StatelessWidget {
     super.key,
     required this.marcadas,
     required this.onChanged,
+    this.filtro = '',
     this.indisponiveis = const {},
   });
+  final String filtro;
   final Map<PermissaoColaborador, String> indisponiveis;
   final Set<PermissaoColaborador> marcadas;
   final void Function(PermissaoColaborador, bool)? onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final visiveis = PermissaoColaborador.filtrar(filtro, (key) => context.t(key));
+    if (visiveis.isEmpty) return Text(acessoColaboradorText(context, 'empty'));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final grupo in GrupoPermissao.values) ...[
+        for (final grupo in GrupoPermissao.values.where((g) => visiveis.any((p) => p.grupo == g))) ...[
           Padding(
             padding: const EdgeInsets.only(top: 14, bottom: 6),
             child: Text(
@@ -27,7 +32,7 @@ class PermissoesColaboradorMobile extends StatelessWidget {
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
-          for (final p in PermissaoColaborador.values.where(
+          for (final p in visiveis.where(
             (p) => p.grupo == grupo,
           ))
             Padding(

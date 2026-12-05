@@ -11,15 +11,17 @@ async function openLogin(search) {
   const nodes = new Map();
   const destinations = [];
   let sessionChecks = 0;
+  const handlers = new Map();
   function element(selector) {
     if (!nodes.has(selector)) nodes.set(selector, {
       classList: { add() {}, remove() {}, toggle() {} },
-      addEventListener() {}, setAttribute() {}, querySelector() { return null; },
+      addEventListener(event, handler) { handlers.set(selector + event, handler); }, setAttribute() {}, querySelector() { return null; },
     });
     return nodes.get(selector);
   }
   runInNewContext(source, {
-    ...loginCore, URLSearchParams,
+    ...loginCore, URL, URLSearchParams,
+    performPublicLogin: async () => {},
     document: { querySelector: element, querySelectorAll: () => [], documentElement: element('html') },
     window: { SIXAPP_PUBLIC_CONFIG: { apiBaseUrl: 'https://api.example.test' }, location: { search, origin: 'https://www.sixoapp.com', replace: value => destinations.push(value) }, addEventListener() {} },
     takeGoogleReturn: () => null,
@@ -29,7 +31,7 @@ async function openLogin(search) {
     restorePublicLoginSession: async () => { sessionChecks++; return true; },
   });
   await new Promise(resolve => setImmediate(resolve));
-  return { destinations, sessionChecks, card: element('[data-login-card]') };
+  return { destinations, sessionChecks, element, handlers, card: element('[data-login-card]') };
 }
 
 test('Entrar on the public home opens the login form even with an existing session', async () => {
@@ -45,4 +47,12 @@ test('a protected subscription destination can still resume an existing session'
   const result = await openLogin('?redirect=%2Fapp%2Fassinatura');
   assert.equal(result.sessionChecks, 1);
   assert.deepEqual(result.destinations, ['/app/assinatura']);
+});
+
+test('interactive login requests the company notice before opening the app', async () => {
+  const result = await openLogin('');
+  result.element('[data-login-input]').value = 'account@example.test';
+  result.element('[data-password-input]').value = 'example';
+  await result.handlers.get('[data-login-form]submit')({ preventDefault() {} });
+  assert.deepEqual(result.destinations, ['/app?loginCompanyNotice=1']);
 });

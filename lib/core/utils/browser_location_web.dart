@@ -34,3 +34,14 @@ String? publicCheckoutSelectionImpl({required bool consume}) {
     return null;
   }
 }
+
+bool takeLoginCompanyNoticeImpl() {
+  final url = Uri.base;
+  if (url.queryParameters['loginCompanyNotice'] != '1') return false;
+  final params = Map<String, dynamic>.of(url.queryParametersAll)
+    ..remove('loginCompanyNotice');
+  final history = html.window.history;
+  final cleaned = url.replace(queryParameters: params);
+  history.replaceState(history.state, '', cleaned.toString());
+  return true;
+}

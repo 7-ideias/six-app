@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/six_i18n.dart';
 import '../../core/utils/browser_location.dart';
 import '../auth/web_auth_gate_controller.dart';
+import '../components/login_company_web_dialog.dart';
 import '../components/six_web_splash_scene.dart';
 import '../../providers/onboarding_inicial_provider.dart';
 import 'onboarding_inicial_web_page.dart';
@@ -232,8 +233,10 @@ class _BuildContextWebAuthGateBootstrap implements WebAuthGateBootstrap {
   final WebAuthenticatedBootstrapService _service;
 
   @override
-  Future<void> bootstrap({bool force = false}) {
-    return _service.bootstrap(context, force: force);
+  Future<void> bootstrap({bool force = false}) async {
+    final choosingCompany = context.mounted && takeLoginCompanyNotice();
+    if (choosingCompany) await showLoginCompanyWebDialog(context);
+    if (context.mounted) await _service.bootstrap(context, force: force || choosingCompany);
   }
 
   @override

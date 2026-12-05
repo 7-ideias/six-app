@@ -22,6 +22,7 @@ class ColaboradorUsuarioResumo {
     required this.dataCadastro,
     this.status = 'ATIVO',
     this.ativo = true,
+    this.possuiVinculo = false,
     this.ehUmTecnicoEFazAssistenciaTecnica,
   });
 
@@ -34,6 +35,7 @@ class ColaboradorUsuarioResumo {
   final DateTime? dataCadastro;
   final String status;
   final bool ativo;
+  final bool possuiVinculo;
   final bool? ehUmTecnicoEFazAssistenciaTecnica;
 
   bool get ehTecnicoAssistenciaTecnica =>
@@ -50,6 +52,7 @@ class ColaboradorUsuarioResumo {
       foto: _fotoFromJson(json),
       dataCadastro: DateTime.tryParse(json['dataCadastro']?.toString() ?? ''),
       status: status,
+      possuiVinculo: json['ativo'] is bool,
       ativo: _toBool(json['ativo'], fallback: status.toUpperCase() == 'ATIVO'),
       ehUmTecnicoEFazAssistenciaTecnica: _tecnicoAssistenciaTecnicaFromJson(
         json,
@@ -77,6 +80,7 @@ class ColaboradorUsuarioResumo {
       dataCadastro: dataCadastro,
       status: status ?? this.status,
       ativo: ativo ?? this.ativo,
+      possuiVinculo: possuiVinculo,
       ehUmTecnicoEFazAssistenciaTecnica:
           ehUmTecnicoEFazAssistenciaTecnica ??
           this.ehUmTecnicoEFazAssistenciaTecnica,

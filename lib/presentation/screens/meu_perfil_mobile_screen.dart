@@ -1,3 +1,5 @@
+import 'meus_comercios_mobile.dart';
+import '../../l10n/comercios_conta_texts.dart';
 import 'esqueceu_senha_mobile.dart';
 import '../../l10n/password_recovery_texts.dart';
 import 'package:flutter/material.dart';
@@ -667,6 +669,12 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 24),
         children: <Widget>[
+          ListTile(
+            leading: const Icon(Icons.storefront_outlined),
+            title: Text(comercioContaText(context, 'title')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MeusComerciosMobile())),
+          ),
           ListTile(
             leading: const Icon(Icons.lock_outline),
             title: Text(passwordRecoveryText(context, 'change')),
