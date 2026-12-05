@@ -4,6 +4,31 @@ import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import '../../theme/web_theme_tokens.dart';
 
+enum _Area {
+  atendimento('staff.groups.atendimento', Icons.storefront_outlined),
+  catalogo('staff.groups.catalogo', Icons.inventory_2_outlined),
+  pessoas('web.navigation.people', Icons.people_alt_outlined),
+  financeiro('staff.groups.financeiro', Icons.account_balance_wallet_outlined),
+  relatorios('web.navigation.reports', Icons.analytics_outlined),
+  administracao('staff.groups.administracao', Icons.settings_outlined);
+
+  const _Area(this.chave, this.icone);
+  final String chave;
+  final IconData icone;
+
+  static _Area daPermissao(PermissaoColaborador permissao) {
+    if (permissao == PermissaoColaborador.clientes) return pessoas;
+    if (permissao == PermissaoColaborador.relatorios) return relatorios;
+    return switch (permissao.grupo) {
+      GrupoPermissao.atendimento || GrupoPermissao.compras => atendimento,
+      GrupoPermissao.catalogo => catalogo,
+      GrupoPermissao.fornecedores => pessoas,
+      GrupoPermissao.financeiro => financeiro,
+      GrupoPermissao.administracao => administracao,
+    };
+  }
+}
+
 class PermissoesColaboradorWeb extends StatelessWidget {
   const PermissoesColaboradorWeb({
     super.key,
@@ -19,49 +44,85 @@ class PermissoesColaboradorWeb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final visiveis = PermissaoColaborador.filtrar(filtro, (key) => context.t(key));
-    if (visiveis.isEmpty) return Text(acessoColaboradorText(context, 'empty'));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final grupo in GrupoPermissao.values.where((g) => visiveis.any((p) => p.grupo == g))) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 14, bottom: 6),
-            child: Text(
-              context.t(grupo.chave),
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final colunas = (constraints.maxWidth / 300).floor().clamp(1, 4);
-              final largura =
-                  (constraints.maxWidth - (colunas - 1) * 10) / colunas;
-              return Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                children: [
-                  for (final p in visiveis.where(
-                    (p) => p.grupo == grupo,
-                  ))
-                    SizedBox(
-                      width: largura,
-                      child: PermissaoColaboradorWebTile(
-                        icone: p.icone,
-                        titulo: context.t(p.titulo),
-                        descricao: context.t(indisponiveis[p] ?? p.descricao),
-                        marcado: marcadas.contains(p),
-                        onChanged: onChanged == null || indisponiveis.containsKey(p)
-                    ? null
-                    : (v) => onChanged!(p, v),
+    final cores = WebThemeTokens.of(context);
+    final busca = PermissaoColaborador.normalizarBusca(filtro);
+    bool corresponde(String chave) =>
+        PermissaoColaborador.normalizarBusca(context.t(chave)).contains(busca);
+
+    final grupos = <_Area, List<PermissaoColaborador>>{};
+    for (final permissao in PermissaoColaborador.values) {
+      final area = _Area.daPermissao(permissao);
+      if (busca.isEmpty ||
+          corresponde(area.chave) ||
+          corresponde(permissao.titulo) ||
+          (permissao.grupo == GrupoPermissao.compras &&
+              corresponde(permissao.grupo.chave)) ||
+          (permissao.grupo == GrupoPermissao.fornecedores &&
+              corresponde(permissao.grupo.chave))) {
+        (grupos[area] ??= []).add(permissao);
+      }
+    }
+    if (grupos.isEmpty) return Text(acessoColaboradorText(context, 'empty'));
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const espaco = 10.0;
+        final colunas = ((constraints.maxWidth + espaco) / (300 + espaco))
+            .floor()
+            .clamp(1, 4);
+        final largura = (constraints.maxWidth - (colunas - 1) * espaco) / colunas;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final area in _Area.values)
+              if (grupos.containsKey(area)) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 20, bottom: 8),
+                  child: Row(
+                    children: [
+                      Icon(area.icone, size: 18, color: cores.secondaryText),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            context.t(area.chave),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
                       ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ],
-      ],
+                      const SizedBox(width: 12),
+                      Expanded(child: Divider(color: cores.divider)),
+                    ],
+                  ),
+                ),
+                Wrap(
+                  spacing: espaco,
+                  runSpacing: 8,
+                  children: [
+                    for (final permissao in grupos[area]!)
+                      SizedBox(
+                        width: largura,
+                        child: PermissaoColaboradorWebTile(
+                          icone: permissao.icone,
+                          titulo: context.t(permissao.titulo),
+                          descricao: context.t(
+                            indisponiveis[permissao] ?? permissao.descricao,
+                          ),
+                          marcado: marcadas.contains(permissao),
+                          onChanged: onChanged == null ||
+                                  indisponiveis.containsKey(permissao)
+                              ? null
+                              : (valor) => onChanged!(permissao, valor),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+          ],
+        );
+      },
     );
   }
 }
