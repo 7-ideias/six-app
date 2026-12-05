@@ -10,6 +10,18 @@ const eventoPermissoesAtualizadas = 'PERMISSOES_ATUALIZADAS';
 bool ehAvisoPermissoes(Map<String, dynamic> payload) =>
     payload['tipoDeEvento'] == eventoPermissoesAtualizadas;
 
+String? idConversaDoAviso(Map<String, dynamic> payload) {
+  if (payload['destination'] != 'support.chat' &&
+      !(payload['tipoDeEvento']?.toString() ?? '').startsWith('CHAT_SUPORTE_')) {
+    return null;
+  }
+  for (final key in ['conversationId', 'entityId']) {
+    final id = payload[key]?.toString().trim() ?? '';
+    if (id.isNotEmpty) return id;
+  }
+  return null;
+}
+
 class NotificationInbox {
   NotificationInbox(this.user, this.company);
 

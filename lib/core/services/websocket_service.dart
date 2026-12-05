@@ -234,7 +234,7 @@ void _assinarDestino({
           }
         }
         _stompMessageController.add(payload);
-        if (!_ehEventoSilencioso(payload)) {
+        if (registrarComoNotificacao) {
           onMensagemRecebida?.call(payload);
         }
       } catch (error) {

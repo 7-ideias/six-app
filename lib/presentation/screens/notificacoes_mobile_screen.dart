@@ -7,6 +7,7 @@ import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_page_shell.dart';
 
 import '../../core/services/notificacao_service.dart';
+import 'chat_suporte_mobile_screen.dart';
 
 class NotificacoesMobileScreen extends StatefulWidget {
   const NotificacoesMobileScreen({
@@ -171,6 +172,8 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
     SixNotificationEvent event,
   ) {
     final SixMobileColorScheme colors = context.sixMobileColors;
+    final conversaId = idConversaDoAviso(event.payload);
+    final remetente = event.payload['nomeRemetente']?.toString();
     final bool isUnread = event.isUnread;
     final Color cardColor = isUnread ? colors.surfaceElevated : colors.surface;
     final Color cardBorderColor =
@@ -185,7 +188,18 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        onTap: () => _showEventDetails(context, event),
+        onTap: () {
+          if (conversaId == null) {
+            _showEventDetails(context, event);
+            return;
+          }
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => ChatSuporteMobileScreen(
+              idConversaInicial: conversaId,
+              idEmpresaInicial: event.payload['idUnicoDaEmpresa']?.toString(),
+            ),
+          ));
+        },
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -257,7 +271,11 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
                       children: <Widget>[
                         Expanded(
                           child: Text(
-                            event.title,
+                            conversaId != null && remetente != null
+                                ? context.t('chatSupport.newMessageFrom',
+                                    fallback: 'Nova mensagem de {name}')
+                                    .replaceAll('{name}', remetente)
+                                : event.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -277,36 +295,44 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      event.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: colors.mutedText,
-                        fontSize: 12,
-                        height: 1.35,
+                    if (conversaId == null || remetente == null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        event.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colors.mutedText,
+                          fontSize: 12,
+                          height: 1.35,
+                        ),
                       ),
-                    ),
+                    ],
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: <Widget>[
-                        _buildChip(
-                          context,
-                          event.entity,
-                          emphasis: _shouldHighlightEntity(event),
-                        ),
-                        _buildChip(context, event.channel),
-                        _buildChip(
-                          context,
-                          event.status,
-                          emphasis: isUnread && !event.isError,
-                          isError: event.isError,
-                        ),
-                      ],
-                    ),
+                    if (conversaId != null)
+                      Text(
+                        context.t('chatSupport.openChat', fallback: 'Abrir conversa'),
+                        style: TextStyle(color: colors.accent),
+                      )
+                    else
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: <Widget>[
+                          _buildChip(
+                            context,
+                            event.entity,
+                            emphasis: _shouldHighlightEntity(event),
+                          ),
+                          _buildChip(context, event.channel),
+                          _buildChip(
+                            context,
+                            event.status,
+                            emphasis: isUnread && !event.isError,
+                            isError: event.isError,
+                          ),
+                        ],
+                      ),
                   ],
                 ),
               ),
