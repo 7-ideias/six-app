@@ -22,6 +22,37 @@ String? idConversaDoAviso(Map<String, dynamic> payload) {
   return null;
 }
 
+/// Recebe os avisos do mais recente ao mais antigo e mantém a ordem da central.
+Map<T, int> agruparAvisosDeChat<T extends Object>(
+  Iterable<T> avisos,
+  Map<String, dynamic> Function(T) payloadDe,
+) {
+  final resultado = <T, int>{};
+  final recentes = <String, T>{};
+  final idsPorConversa = <String, Set<String>>{};
+  for (final aviso in avisos) {
+    final payload = payloadDe(aviso);
+    final conversa = idConversaDoAviso(payload);
+    final tipo = payload['tipoDeEvento'];
+    if (conversa == null || !const {
+      'CHAT_SUPORTE_NOVA_MENSAGEM',
+      'CHAT_SUPORTE_RESPOSTA',
+      'CHAT_SUPORTE_NOVO_ATENDIMENTO',
+    }.contains(tipo)) {
+      resultado[aviso] = 1;
+      continue;
+    }
+    final recente = recentes.putIfAbsent(conversa, () => aviso);
+    final id = (payload['eventId'] ?? payload['messageId'])?.toString();
+    if (id != null && id.isNotEmpty &&
+        !idsPorConversa.putIfAbsent(conversa, () => <String>{}).add(id)) {
+      continue;
+    }
+    resultado[recente] = (resultado[recente] ?? 0) + 1;
+  }
+  return resultado;
+}
+
 class NotificationInbox {
   NotificationInbox(this.user, this.company);
 

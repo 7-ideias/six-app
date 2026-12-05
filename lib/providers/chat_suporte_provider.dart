@@ -181,6 +181,22 @@ class ChatSuporteProvider extends ChangeNotifier {
     }
   }
 
+  final _textosApagados = <String>{};
+
+  bool textoApagado(ChatSuporteMensagemModel mensagem) =>
+      mensagem.texto == null || _textosApagados.contains(mensagem.id);
+
+  bool podeApagarTexto(ChatSuporteMensagemModel mensagem) =>
+      mensagem.idRemetente == _idUsuarioAtual && !textoApagado(mensagem);
+
+  Future<void> apagarTexto(ChatSuporteMensagemModel mensagem) async {
+    final conversa = _conversaSelecionada;
+    if (conversa?.id != mensagem.idConversa || !podeApagarTexto(mensagem)) return;
+    await _apiClient.apagarTexto(mensagem, conversa!.idUnicoDaEmpresa);
+    _textosApagados.add(mensagem.id);
+    notifyListeners();
+  }
+
   Future<bool> enviarMensagem({
     required String texto,
     List<ChatSuporteImagemUpload> imagens = const <ChatSuporteImagemUpload>[],
@@ -409,6 +425,12 @@ class ChatSuporteProvider extends ChangeNotifier {
     if (idConversa.isEmpty) return;
     final ChatSuporteConversaModel? selecionada = _conversaSelecionada;
     if (!ehSuper && selecionada != null && selecionada.id != idConversa) {
+      return;
+    }
+    if (payload['tipoDeEvento'] == 'CHAT_SUPORTE_TEXTO_APAGADO') {
+      final id = payload['messageId']?.toString();
+      if (id != null) _textosApagados.add(id);
+      notifyListeners();
       return;
     }
     _refreshDebounce?.cancel();

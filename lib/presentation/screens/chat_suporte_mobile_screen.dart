@@ -1,3 +1,5 @@
+import '../components/mobile_motion.dart';
+import '../../data/services/chat_suporte/preparar_imagem_chat.dart';
 import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -33,7 +35,7 @@ class ChatSuporteMobileScreen extends StatefulWidget {
 
 class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
   static const int _maxImages = 5;
-  static const int _maxImageBytes = 5 * 1024 * 1024;
+  bool _preparandoImagens = false;
 
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
@@ -710,18 +712,28 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
                 padding: const EdgeInsets.only(bottom: 7),
                 child: _buildRemoteImage(context, colors, arquivo),
               ),
-            if (mensagem.texto != null)
+            if (!_provider.textoApagado(mensagem))
               Text(
                 mensagem.texto!,
                 style: Theme.of(
                   context,
                 ).textTheme.bodyMedium?.copyWith(color: colors.titleText),
               ),
+            if (_provider.textoApagado(mensagem) && mensagem.arquivos.isEmpty)
+              Text(context.t('chatSupport.deleted', fallback: 'Mensagem apagada'),
+                  style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 4),
             Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.end,
               children: <Widget>[
+                if (_provider.podeApagarTexto(mensagem))
+                  IconButton(
+                    tooltip: _rotuloApagar(mensagem),
+                    iconSize: 17,
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _confirmarApagar(mensagem),
+                  ),
                 Text(
                   context.read<LocaleSettingsProvider>().formatTime(
                     mensagem.criadaEm,
@@ -912,7 +924,7 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
                     'chatSupport.attach',
                     fallback: 'Adicionar imagem',
                   ),
-                  onPressed: _provider.enviando || _provider.executandoAcao
+                  onPressed: _preparandoImagens || _provider.enviando || _provider.executandoAcao
                       ? null
                       : () => _showImageSource(colors),
                   icon: const Icon(Icons.add_photo_alternate_outlined),
@@ -957,10 +969,10 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
                     fallback: 'Enviar mensagem',
                   ),
                   child: IconButton.filled(
-                    onPressed: _provider.enviando || _provider.executandoAcao
+                    onPressed: _preparandoImagens || _provider.enviando || _provider.executandoAcao
                         ? null
                         : _sendMessage,
-                    icon: _provider.enviando
+                    icon: _preparandoImagens || _provider.enviando
                         ? const SizedBox(
                             width: 20,
                             height: 20,
@@ -1139,30 +1151,21 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
   }
 
   Future<void> _pickFromGallery() async {
-    final List<XFile> files = await _imagePicker.pickMultiImage(
-      maxWidth: 2000,
-      maxHeight: 2000,
-      imageQuality: 85,
-    );
+    final List<XFile> files = await _imagePicker.pickMultiImage();
     await _addSelectedFiles(files);
   }
 
   Future<void> _pickFromCamera() async {
     final XFile? file = await _imagePicker.pickImage(
       source: ImageSource.camera,
-      maxWidth: 2000,
-      maxHeight: 2000,
-      imageQuality: 85,
     );
     if (file != null) await _addSelectedFiles(<XFile>[file]);
   }
 
   Future<void> _addSelectedFiles(List<XFile> files) async {
     if (!mounted) return;
-    final String tooLargeMessage = context.t(
-      'chatSupport.attach.tooLarge',
-      fallback: 'Cada imagem pode ter no máximo 5 MB.',
-    );
+    final readErrorMessage = context.t('chatSupport.attach.readError',
+        fallback: 'Não foi possível carregar as imagens selecionadas.');
     final int available = _maxImages - _selectedImages.length;
     if (available <= 0) {
       _showFeedback(
@@ -1173,22 +1176,26 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
       );
       return;
     }
-    final List<ChatSuporteImagemUpload> valid = <ChatSuporteImagemUpload>[];
-    for (final XFile file in files.take(available)) {
-      final Uint8List bytes = await file.readAsBytes();
-      if (bytes.length > _maxImageBytes) {
-        _showFeedback(tooLargeMessage);
-        continue;
+    if (!mounted || _preparandoImagens || files.isEmpty) return;
+      setState(() => _preparandoImagens = true);
+      try {
+        for (final file in files.take(_maxImages - _selectedImages.length)) {
+          try {
+            final imagem = await prepararImagemChat(file.name, await file.readAsBytes());
+            if (!mounted) return;
+            setState(() => _selectedImages.add(imagem));
+          } catch (_) {
+            _showFeedback(readErrorMessage);
+          }
+        }
+      } finally {
+        if (mounted) setState(() => _preparandoImagens = false);
       }
-      valid.add(ChatSuporteImagemUpload(nomeArquivo: file.name, dados: bytes));
-    }
-    if (!mounted || valid.isEmpty) return;
-    setState(() => _selectedImages.addAll(valid));
   }
 
   Future<void> _sendMessage() async {
     final String text = _messageController.text.trim();
-    if (text.isEmpty && _selectedImages.isEmpty) return;
+    if (_preparandoImagens || (text.isEmpty && _selectedImages.isEmpty)) return;
     final bool sent = await _provider.enviarMensagem(
       texto: text,
       imagens: List<ChatSuporteImagemUpload>.from(_selectedImages),
@@ -1426,9 +1433,10 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
     SixMobileColorScheme colors,
     ChatSuporteStatus status,
   ) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final Color foreground = switch (status) {
-      ChatSuporteStatus.aguardandoSuporte => colors.error,
-      ChatSuporteStatus.emAtendimento => colors.accent,
+      ChatSuporteStatus.aguardandoSuporte => dark ? Colors.amber.shade300 : Colors.amber.shade900,
+      ChatSuporteStatus.emAtendimento => dark ? Colors.green.shade300 : Colors.green.shade800,
       ChatSuporteStatus.encerrada => colors.mutedText,
     };
     return Container(
@@ -1438,13 +1446,30 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
         borderRadius: BorderRadius.circular(99),
         border: Border.all(color: foreground.withValues(alpha: 0.32)),
       ),
-      child: Text(
-        _statusLabel(context, status),
-        style: TextStyle(
-          color: foreground,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (status != ChatSuporteStatus.encerrada) ...[
+            ExcludeSemantics(
+              child: SixPulsingBadge(
+                enabled: !MediaQuery.disableAnimationsOf(context) &&
+                    !MediaQuery.accessibleNavigationOf(context),
+                child: Icon(
+                  status == ChatSuporteStatus.aguardandoSuporte
+                      ? Icons.hourglass_empty_rounded
+                      : Icons.circle,
+                  size: status == ChatSuporteStatus.aguardandoSuporte ? 14 : 9,
+                  color: foreground,
+                ),
+              ),
+            ),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            _statusLabel(context, status),
+            style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w800),
+          ),
+        ],
       ),
     );
   }
@@ -1580,6 +1605,37 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
         fallback: 'Não foi possível atualizar o chat. Tente novamente.',
       ),
     };
+  }
+
+  String _rotuloApagar(ChatSuporteMensagemModel mensagem) => mensagem.arquivos.isEmpty
+      ? context.t('chatSupport.deleteMessage', fallback: 'Apagar mensagem')
+      : context.t('chatSupport.deleteCaption', fallback: 'Apagar legenda');
+
+  Future<void> _confirmarApagar(ChatSuporteMensagemModel mensagem) async {
+    final titulo = _rotuloApagar(mensagem);
+    final detalhe = mensagem.arquivos.isEmpty
+        ? context.t('chatSupport.deleteMessageHint', fallback: 'O texto será apagado para todos na conversa.')
+        : context.t('chatSupport.deleteCaptionHint', fallback: 'A foto continuará na conversa. A legenda será apagada para todos.');
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(titulo),
+        content: Text(detalhe),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(MaterialLocalizations.of(dialogContext).cancelButtonLabel)),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(titulo)),
+        ],
+      ),
+    );
+    if (!mounted || confirmado != true) return;
+    try {
+      await _provider.apagarTexto(mensagem);
+    } catch (_) {
+      if (mounted) _showFeedback(context.t('chatSupport.error.generic',
+          fallback: 'Não foi possível atualizar o chat. Tente novamente.'));
+    }
   }
 
   void _showFeedback(String message) {

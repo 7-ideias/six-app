@@ -1,3 +1,5 @@
+import '../components/mobile_motion.dart';
+import '../../data/services/chat_suporte/preparar_imagem_chat.dart';
 import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:async';
@@ -17,6 +19,34 @@ import '../components/web/six_web_chat_support_close_dialog.dart';
 import '../components/web_dashboard_widgets.dart';
 import '../theme/web_theme_tokens.dart';
 
+Future<void> abrirChatSuporteWeb(
+  BuildContext context, {
+  String? idConversaInicial,
+  String? idEmpresaInicial,
+}) async {
+  await showSixWebDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) {
+      final compact = MediaQuery.sizeOf(context).width < 700;
+      return Dialog(
+        elevation: 16,
+        insetPadding: EdgeInsets.all(compact ? 12 : 32),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: 1240,
+          height: 860,
+          child: ChatSuporteWebPage(
+            idConversaInicial: idConversaInicial,
+            idEmpresaInicial: idEmpresaInicial,
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class ChatSuporteWebPage extends StatefulWidget {
   const ChatSuporteWebPage({
     super.key,
@@ -35,7 +65,7 @@ class ChatSuporteWebPage extends StatefulWidget {
 
 class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   static const int _maxImages = 5;
-  static const int _maxImageBytes = 5 * 1024 * 1024;
+  bool _preparandoImagens = false;
 
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _messageScrollController = ScrollController();
@@ -179,18 +209,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
     }
 
     if (!_provider.ehSuper) {
-      if (embedded) {
-        return _buildConversation(context, tokens);
-      }
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
-            child: _surface(tokens, child: _buildConversation(context, tokens)),
-          ),
-        ),
-      );
+      return _buildConversation(context, tokens);
     }
 
     return LayoutBuilder(
@@ -802,7 +821,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: _buildRemoteImage(context, tokens, file),
               ),
-            if (message.texto != null)
+            if (!_provider.textoApagado(message))
               SelectableText(
                 message.texto!,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -810,11 +829,21 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                   height: 1.38,
                 ),
               ),
+            if (_provider.textoApagado(message) && message.arquivos.isEmpty)
+              Text(context.t('chatSupport.deleted', fallback: 'Mensagem apagada'),
+                  style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 5),
             Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.end,
               children: <Widget>[
+                if (_provider.podeApagarTexto(message))
+                  IconButton(
+                    tooltip: _rotuloApagar(message),
+                    iconSize: 17,
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _confirmarApagar(message),
+                  ),
                 Text(
                   context.read<LocaleSettingsProvider>().formatTime(
                     message.criadaEm,
@@ -1006,7 +1035,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                   'chatSupport.attach',
                   fallback: 'Adicionar imagem',
                 ),
-                onPressed: _provider.enviando || _provider.executandoAcao
+                onPressed: _preparandoImagens || _provider.enviando || _provider.executandoAcao
                     ? null
                     : _pickImages,
                 icon: const Icon(Icons.add_photo_alternate_outlined),
@@ -1045,10 +1074,10 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
               ),
               const SizedBox(width: 10),
               FilledButton.icon(
-                onPressed: _provider.enviando || _provider.executandoAcao
+                onPressed: _preparandoImagens || _provider.enviando || _provider.executandoAcao
                     ? null
                     : _sendMessage,
-                icon: _provider.enviando
+                icon: _preparandoImagens || _provider.enviando
                     ? const SizedBox(
                         width: 18,
                         height: 18,
@@ -1117,10 +1146,6 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   }
 
   Future<void> _pickImages() async {
-    final String tooLargeMessage = context.t(
-      'chatSupport.attach.tooLarge',
-      fallback: 'Cada imagem pode ter no máximo 5 MB.',
-    );
     final String readErrorMessage = context.t(
       'chatSupport.attach.readError',
       fallback: 'Não foi possível carregar as imagens selecionadas.',
@@ -1136,24 +1161,22 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
       return;
     }
     try {
-      final List<XFile> files = await _imagePicker.pickMultiImage(
-        maxWidth: 2000,
-        maxHeight: 2000,
-        imageQuality: 85,
-      );
-      final List<ChatSuporteImagemUpload> valid = <ChatSuporteImagemUpload>[];
-      for (final XFile file in files.take(available)) {
-        final Uint8List bytes = await file.readAsBytes();
-        if (bytes.length > _maxImageBytes) {
-          _showFeedback(tooLargeMessage);
-          continue;
+      final List<XFile> files = await _imagePicker.pickMultiImage();
+      if (!mounted || _preparandoImagens || files.isEmpty) return;
+      setState(() => _preparandoImagens = true);
+      try {
+        for (final file in files.take(_maxImages - _selectedImages.length)) {
+          try {
+            final imagem = await prepararImagemChat(file.name, await file.readAsBytes());
+            if (!mounted) return;
+            setState(() => _selectedImages.add(imagem));
+          } catch (_) {
+            _showFeedback(readErrorMessage);
+          }
         }
-        valid.add(
-          ChatSuporteImagemUpload(nomeArquivo: file.name, dados: bytes),
-        );
+      } finally {
+        if (mounted) setState(() => _preparandoImagens = false);
       }
-      if (!mounted || valid.isEmpty) return;
-      setState(() => _selectedImages.addAll(valid));
     } catch (_) {
       _showFeedback(readErrorMessage);
     }
@@ -1161,7 +1184,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
 
   Future<void> _sendMessage() async {
     final String text = _messageController.text.trim();
-    if (text.isEmpty && _selectedImages.isEmpty) return;
+    if (_preparandoImagens || (text.isEmpty && _selectedImages.isEmpty)) return;
     final bool sent = await _provider.enviarMensagem(
       texto: text,
       imagens: List<ChatSuporteImagemUpload>.from(_selectedImages),
@@ -1406,7 +1429,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   ) {
     final Color foreground = switch (status) {
       ChatSuporteStatus.aguardandoSuporte => tokens.warning,
-      ChatSuporteStatus.emAtendimento => tokens.info,
+      ChatSuporteStatus.emAtendimento => tokens.success,
       ChatSuporteStatus.encerrada => tokens.statusNeutral,
     };
     return Container(
@@ -1416,13 +1439,30 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
         borderRadius: BorderRadius.circular(99),
         border: Border.all(color: foreground.withValues(alpha: 0.30)),
       ),
-      child: Text(
-        _statusLabel(context, status),
-        style: TextStyle(
-          color: foreground,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (status != ChatSuporteStatus.encerrada) ...[
+            ExcludeSemantics(
+              child: SixPulsingBadge(
+                enabled: !MediaQuery.disableAnimationsOf(context) &&
+                    !MediaQuery.accessibleNavigationOf(context),
+                child: Icon(
+                  status == ChatSuporteStatus.aguardandoSuporte
+                      ? Icons.hourglass_empty_rounded
+                      : Icons.circle,
+                  size: status == ChatSuporteStatus.aguardandoSuporte ? 14 : 9,
+                  color: foreground,
+                ),
+              ),
+            ),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            _statusLabel(context, status),
+            style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w800),
+          ),
+        ],
       ),
     );
   }
@@ -1549,6 +1589,37 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
         fallback: 'Não foi possível atualizar o chat. Tente novamente.',
       ),
     };
+  }
+
+  String _rotuloApagar(ChatSuporteMensagemModel mensagem) => mensagem.arquivos.isEmpty
+      ? context.t('chatSupport.deleteMessage', fallback: 'Apagar mensagem')
+      : context.t('chatSupport.deleteCaption', fallback: 'Apagar legenda');
+
+  Future<void> _confirmarApagar(ChatSuporteMensagemModel mensagem) async {
+    final titulo = _rotuloApagar(mensagem);
+    final detalhe = mensagem.arquivos.isEmpty
+        ? context.t('chatSupport.deleteMessageHint', fallback: 'O texto será apagado para todos na conversa.')
+        : context.t('chatSupport.deleteCaptionHint', fallback: 'A foto continuará na conversa. A legenda será apagada para todos.');
+    final confirmado = await showSixWebDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(titulo),
+        content: Text(detalhe),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(MaterialLocalizations.of(dialogContext).cancelButtonLabel)),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(titulo)),
+        ],
+      ),
+    );
+    if (!mounted || confirmado != true) return;
+    try {
+      await _provider.apagarTexto(mensagem);
+    } catch (_) {
+      if (mounted) _showFeedback(context.t('chatSupport.error.generic',
+          fallback: 'Não foi possível atualizar o chat. Tente novamente.'));
+    }
   }
 
   void _showFeedback(String message) {

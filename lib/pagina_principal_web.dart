@@ -872,9 +872,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     if (!mounted) return;
     setState(() => _assistenteIAMinimizado = minimizarSolicitado);
     if (abrirSuporteSolicitado) {
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => const ChatSuporteWebPage()),
-      );
+      await abrirChatSuporteWeb(context);
     }
   }
 
@@ -1093,11 +1091,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                   showMeuPerfilWebDialog(context);
                   return;
                 case _WebHeaderUserAction.support:
-                  Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ChatSuporteWebPage(),
-                    ),
-                  );
+                  abrirChatSuporteWeb(context);
                   return;
                 case _WebHeaderUserAction.logout:
                   confirmWebLogout(context);
@@ -1260,16 +1254,19 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   void _abrirConversaDoAviso(Map<String, dynamic> item) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ChatSuporteWebPage(
-        idConversaInicial: idConversaDoAviso(item),
-        idEmpresaInicial: item['idUnicoDaEmpresa']?.toString(),
-      ),
-    ));
+    abrirChatSuporteWeb(
+      context,
+      idConversaInicial: idConversaDoAviso(item),
+      idEmpresaInicial: item['idUnicoDaEmpresa']?.toString(),
+    );
   }
 
   void _abrirPainelNotificacoes() {
-    final itens = [for (final aviso in _avisos) aviso.payload, ..._notificacoes];
+    final grupos = agruparAvisosDeChat<Map<String, dynamic>>(
+      [for (final aviso in _avisos) aviso.payload, ..._notificacoes],
+      (item) => item,
+    );
+    final itens = grupos.keys.toList(growable: false);
     showSixWebDialog<Map<String, dynamic>>(
       context: context,
       builder: (BuildContext context) {
@@ -1405,6 +1402,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                                       ],
                                     ),
                                     const SizedBox(height: 12),
+                                    if ((grupos[item] ?? 0) > 1)
+                                      Badge(label: Text('${grupos[item]}')),
                                     if (conversaId != null)
                                       Text(
                                         context.t('chatSupport.openChat', fallback: 'Abrir conversa'),
