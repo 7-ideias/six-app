@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
 
+final revokedCompany = ValueNotifier<String?>(null);
 String? paymentRequiredCampaignId;
 final paymentRequiredCompany = ValueNotifier<String?>(null);
 Future<String?> Function()? billingCompanyResolver;
@@ -39,6 +40,11 @@ class BillingHttpClient extends http.BaseClient {
       }
     }
     final response = await inner.send(request);
+    if (ownApi && authenticated && response.statusCode == 403 &&
+        response.headers['x-six-access'] == 'COLABORADOR_INATIVO' &&
+        company != null && company == await billingCompanyResolver?.call()) {
+      revokedCompany.value = company;
+    }
     if (ownApi &&
         authenticated &&
         response.statusCode == 402 &&

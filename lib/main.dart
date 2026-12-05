@@ -1,5 +1,7 @@
 import 'presentation/screens/admin_push_campaigns_web_page.dart';
 import 'dart:async';
+import 'l10n/acesso_colaborador_text.dart';
+import 'core/services/websocket_service.dart' show disconnectStomp;
 
 import 'presentation/navigation/web_app_router.dart';
 import 'presentation/navigation/web_logout.dart';
@@ -147,6 +149,35 @@ class _MyAppState extends State<MyApp> {
   );
 
   String? _billingLogoutCompany;
+  Future<void>? _revokedLogout;
+
+  @override
+  void initState() {
+    super.initState();
+    revokedCompany.addListener(_onRevoked);
+    _onRevoked();
+  }
+
+  void _onRevoked() {
+    if (revokedCompany.value == null || _revokedLogout != null) return;
+    disconnectStomp();
+    setState(() {
+      _revokedLogout = AuthService().logout();
+    });
+  }
+
+  Future<void> _returnToLogin() async {
+    await _revokedLogout;
+    if (!mounted) return;
+    if (kIsWeb && replaceBrowserLocation('/login')) return;
+    PushNavigationService.navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => kIsWeb ? LoginPageWeb() : LoginPageMobile()),
+      (_) => false,
+    );
+    revokedCompany.value = null;
+    setState(() => _revokedLogout = null);
+  }
+
 
   Future<void> _exitWebBilling(BuildContext context, String company) async {
     if (_billingLogoutCompany != null) return;
@@ -191,6 +222,7 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
+    revokedCompany.removeListener(_onRevoked);
     if (kIsWeb) {
       _webRouter.dispose();
       _webRouteInformationProvider.dispose();
@@ -560,6 +592,19 @@ class _MyAppState extends State<MyApp> {
                 backButtonDispatcher: _webBackButtonDispatcher,
               )
             : child ?? const SizedBox.shrink();
+        if (_revokedLogout != null) {
+          return Stack(children: [
+            Offstage(child: resolvedChild),
+            Scaffold(body: Center(child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(acessoColaboradorText(context, 'blocked'), textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton(onPressed: _returnToLogin, child: Text(acessoColaboradorText(context, 'login'))),
+              ]),
+            ))),
+          ]);
+        }
         return ValueListenableBuilder<String?>(
           valueListenable: paymentRequiredCompany,
           builder: (context, requiredCompany, _) {
