@@ -18,6 +18,34 @@ import '../components/web/six_web_chat_support_close_dialog.dart';
 import '../components/web_dashboard_widgets.dart';
 import '../theme/web_theme_tokens.dart';
 
+Future<void> abrirChatSuporteWeb(
+  BuildContext context, {
+  String? idConversaInicial,
+  String? idEmpresaInicial,
+}) async {
+  await showSixWebDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) {
+      final compact = MediaQuery.sizeOf(context).width < 700;
+      return Dialog(
+        elevation: 16,
+        insetPadding: EdgeInsets.all(compact ? 12 : 32),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: 1240,
+          height: 860,
+          child: ChatSuporteWebPage(
+            idConversaInicial: idConversaInicial,
+            idEmpresaInicial: idEmpresaInicial,
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class ChatSuporteWebPage extends StatefulWidget {
   const ChatSuporteWebPage({
     super.key,
@@ -180,18 +208,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
     }
 
     if (!_provider.ehSuper) {
-      if (embedded) {
-        return _buildConversation(context, tokens);
-      }
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
-            child: _surface(tokens, child: _buildConversation(context, tokens)),
-          ),
-        ),
-      );
+      return _buildConversation(context, tokens);
     }
 
     return LayoutBuilder(

@@ -872,9 +872,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     if (!mounted) return;
     setState(() => _assistenteIAMinimizado = minimizarSolicitado);
     if (abrirSuporteSolicitado) {
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => const ChatSuporteWebPage()),
-      );
+      await abrirChatSuporteWeb(context);
     }
   }
 
@@ -1093,11 +1091,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                   showMeuPerfilWebDialog(context);
                   return;
                 case _WebHeaderUserAction.support:
-                  Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ChatSuporteWebPage(),
-                    ),
-                  );
+                  abrirChatSuporteWeb(context);
                   return;
                 case _WebHeaderUserAction.logout:
                   confirmWebLogout(context);
@@ -1260,12 +1254,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   void _abrirConversaDoAviso(Map<String, dynamic> item) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ChatSuporteWebPage(
-        idConversaInicial: idConversaDoAviso(item),
-        idEmpresaInicial: item['idUnicoDaEmpresa']?.toString(),
-      ),
-    ));
+    abrirChatSuporteWeb(
+      context,
+      idConversaInicial: idConversaDoAviso(item),
+      idEmpresaInicial: item['idUnicoDaEmpresa']?.toString(),
+    );
   }
 
   void _abrirPainelNotificacoes() {

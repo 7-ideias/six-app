@@ -621,14 +621,12 @@ class _HomePageMobileState extends State<HomePageMobile> {
   }
 
   void _abrirChatSuporte() {
+    if (kIsWeb) {
+      abrirChatSuporteWeb(context);
+      return;
+    }
     Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder:
-            (_) =>
-                kIsWeb
-                    ? const ChatSuporteWebPage()
-                    : const ChatSuporteMobileScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const ChatSuporteMobileScreen()),
     );
   }
 
