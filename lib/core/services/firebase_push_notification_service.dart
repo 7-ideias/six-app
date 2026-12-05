@@ -91,6 +91,11 @@ class FirebasePushNotificationService {
       return;
     }
 
+    // O toque que inicia o app pode chegar antes da restauração da sessão na UI.
+    if (NotificacaoService().inbox == null) {
+      await AuthService().restoreNotificationInbox();
+    }
+
     await initNotifications(
       onPayloadTap: (Map<String, dynamic> payload) async {
         if (!_isForCurrentInbox(payload)) return;
