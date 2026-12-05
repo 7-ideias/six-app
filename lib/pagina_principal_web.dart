@@ -1262,7 +1262,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   void _abrirPainelNotificacoes() {
-    final itens = [for (final aviso in _avisos) aviso.payload, ..._notificacoes];
+    final grupos = agruparAvisosDeChat<Map<String, dynamic>>(
+      [for (final aviso in _avisos) aviso.payload, ..._notificacoes],
+      (item) => item,
+    );
+    final itens = grupos.keys.toList(growable: false);
     showSixWebDialog<Map<String, dynamic>>(
       context: context,
       builder: (BuildContext context) {
@@ -1398,6 +1402,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                                       ],
                                     ),
                                     const SizedBox(height: 12),
+                                    if ((grupos[item] ?? 0) > 1)
+                                      Badge(label: Text('${grupos[item]}')),
                                     if (conversaId != null)
                                       Text(
                                         context.t('chatSupport.openChat', fallback: 'Abrir conversa'),

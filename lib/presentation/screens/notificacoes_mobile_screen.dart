@@ -53,7 +53,9 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
   @override
   Widget build(BuildContext context) {
     final List<SixNotificationEvent> events = _notificacaoService.notificacoes;
-    final Map<String, List<SixNotificationEvent>> groups = _groupEvents(events);
+    final ordenados = events.toList()..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
+    final contagens = agruparAvisosDeChat(ordenados, (evento) => evento.payload);
+    final groups = _groupEvents(contagens.keys.toList());
 
     return SixMobilePageShell(
       title: 'Notificações',
@@ -89,7 +91,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
                 _buildEmptyState(context)
               else
                 ...groups.entries.map(
-                  (entry) => _buildGroup(context, entry.key, entry.value),
+                  (entry) => _buildGroup(context, entry.key, entry.value, contagens),
                 ),
             ],
           ),
@@ -139,6 +141,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
     BuildContext context,
     String title,
     List<SixNotificationEvent> events,
+    Map<SixNotificationEvent, int> contagens,
   ) {
     final SixMobileColorScheme colors = context.sixMobileColors;
     return Padding(
@@ -159,7 +162,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
           ...events.map(
             (SixNotificationEvent event) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _buildNotificationCard(context, event),
+              child: _buildNotificationCard(context, event, contagens[event]!),
             ),
           ),
         ],
@@ -170,6 +173,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
   Widget _buildNotificationCard(
     BuildContext context,
     SixNotificationEvent event,
+    int quantidade,
   ) {
     final SixMobileColorScheme colors = context.sixMobileColors;
     final conversaId = idConversaDoAviso(event.payload);
@@ -285,6 +289,11 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen> {
                             ),
                           ),
                         ),
+                        if (quantidade > 1)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Badge(label: Text('$quantidade')),
+                          ),
                         Text(
                           context.watch<LocaleSettingsProvider>().formatTime(event.receivedAt.toUtc()),
                           style: TextStyle(
