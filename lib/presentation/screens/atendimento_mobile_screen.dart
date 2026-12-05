@@ -558,7 +558,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
       if (item == AtendimentoMobileCardPreferencia.receber ||
           item == AtendimentoMobileCardPreferencia.operacoesCaixa) return permissoes.podeReceberVendaPdv;
       if (item == AtendimentoMobileCardPreferencia.novaVenda) {
-        return permissoes.podeRegistrarVendaPdv;
+        return permissoes.podeAcessarFrenteCaixa;
       }
       return true;
     })

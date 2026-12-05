@@ -3594,13 +3594,7 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> {
         ),
         const SizedBox(height: 16),
         _DetailSection(
-          title: _triple(
-            context,
-            'sales.query.mobile.returnsSection',
-            'Devoluções e trocas',
-            'Returns and exchanges',
-            'Devoluciones y cambios',
-          ),
+          title: context.t('web.navigation.operations.returns'),
           emptyMessage: _triple(
             context,
             'sales.query.mobile.returnsEmpty',

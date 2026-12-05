@@ -613,7 +613,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          'Devoluções e trocas',
+          context.t('web.navigation.operations.returns'),
           style: theme.textTheme.headlineSmall?.copyWith(
             color: tokens?.primaryText,
             fontWeight: FontWeight.w900,

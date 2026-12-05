@@ -17,7 +17,7 @@ enum PermissaoColaborador {
     GrupoPermissao.atendimento,
     'VENDAS_CRIAR',
     Icons.point_of_sale_outlined,
-    'staff.permission.vendas',
+    'staff.pos.sell',
     'staff.permission.vendas.description',
     'objVendasPode',
     'fazVenda',
@@ -26,7 +26,7 @@ enum PermissaoColaborador {
     GrupoPermissao.atendimento,
     'ASSISTENCIA_TECNICA_CRIAR',
     Icons.handyman_outlined,
-    'staff.permission.assistencia',
+    'web.navigation.operations.technicalService',
     'staff.permission.assistencia.description',
     'objAssistenciaTecnicaPode',
     'lancaServico',
@@ -135,7 +135,7 @@ enum PermissaoColaborador {
     GrupoPermissao.financeiro,
     'FINANCEIRO_ACESSAR',
     Icons.account_balance_wallet_outlined,
-    'staff.permission.receber',
+    'staff.pos.receive',
     'staff.permission.receber.description',
     'objLancamentosFinanceirosPode',
     'podeReceberNoCaixa',
@@ -165,6 +165,8 @@ enum PermissaoColaborador {
     'staff.permission.permissoes',
     'staff.permission.permissoes.description',
   );
+
+  bool get operacaoFrenteCaixa => this == vendas || this == receber;
 
   static String normalizarBusca(String texto) {
     return texto.trim().toLowerCase()

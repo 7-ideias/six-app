@@ -124,7 +124,7 @@ class _OpcoesVendaMobileScreenState extends State<OpcoesVendaMobileScreen> {
           VendasMobileCardPreferencia.novaVenda: _SaleActionData(
             preferencia: VendasMobileCardPreferencia.novaVenda,
             id: 'new-sale',
-            title: _t(context, 'atendimento.mobile.newSaleTitle', 'Vendas'),
+            title: context.t('web.navigation.operations.pos'),
             subtitle: _t(
               context,
               'atendimento.mobile.newSaleSubtitle',
@@ -184,7 +184,7 @@ class _OpcoesVendaMobileScreenState extends State<OpcoesVendaMobileScreen> {
     final permissoes = context.watch<ColaboradorAutorizacoesProvider?>();
     return _ordemCardsController.ordem
         .where((item) => switch (item) {
-          VendasMobileCardPreferencia.novaVenda => permissoes?.podeRegistrarVendaPdv == true,
+          VendasMobileCardPreferencia.novaVenda => permissoes?.podeAcessarFrenteCaixa == true,
           VendasMobileCardPreferencia.vendasAReceber => permissoes?.podeReceberVendaPdv == true,
           VendasMobileCardPreferencia.consultarVendas => permissoes?.podeConsultarVendas == true,
         })

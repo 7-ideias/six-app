@@ -171,11 +171,11 @@ void main() {
       );
 
       await tester.ensureVisible(find.text('Ações rápidas'));
-      expect(find.text('Nova venda'), findsNothing);
-      expect(find.text('Serviços'), findsOneWidget);
+      expect(find.text('Frente de caixa'), findsNothing);
+      expect(find.text('Assistências técnicas'), findsOneWidget);
       expect(find.text('Agenda financeira'), findsNothing);
 
-      await tester.tap(find.text('Serviços'));
+      await tester.tap(find.text('Assistências técnicas'));
       await tester.pumpAndSettle();
 
       expect(novosAtendimentos, 1);
@@ -1112,8 +1112,8 @@ const List<String> _workspaceHomeI18nKeys = <String>[
   'workspaceHome.action.openTechnicalServices',
   'workspaceHome.action.openFinancial',
   'workspaceHome.action.openStock',
-  'workspaceHome.quickAction.newSale',
-  'workspaceHome.quickAction.newTechnicalService',
+  'web.navigation.operations.pos',
+  'web.navigation.operations.technicalService',
   'workspaceHome.quickAction.cash',
   'workspaceHome.quickAction.financialAgenda',
 ];

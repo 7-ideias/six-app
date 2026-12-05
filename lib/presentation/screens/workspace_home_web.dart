@@ -1827,11 +1827,12 @@ class _QuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<_QuickActionEntry> actions = <_QuickActionEntry>[
-      if (permissions.contains(WebNavigationPermission.podeFazerVenda))
+      if (permissions.contains(WebNavigationPermission.podeFazerVenda) ||
+          permissions.contains(WebNavigationPermission.podeReceberNoCaixa))
         _QuickActionEntry(
           keySuffix: 'new-sale',
           icon: Icons.point_of_sale_outlined,
-          label: _text(context, 'workspaceHome.quickAction.newSale', 'Vendas'),
+          label: context.t('web.navigation.operations.pos'),
           onPressed: onNewSale,
           primary: true,
         ),
@@ -1841,11 +1842,7 @@ class _QuickActions extends StatelessWidget {
         _QuickActionEntry(
           keySuffix: 'new-technical-service',
           icon: Icons.add_task_outlined,
-          label: _text(
-            context,
-            'workspaceHome.quickAction.newTechnicalService',
-            'Serviços',
-          ),
+          label: context.t('web.navigation.operations.technicalService'),
           onPressed: onNewTechnicalService,
         ),
       if (permissions.contains(WebNavigationPermission.podeReceberNoCaixa) ||

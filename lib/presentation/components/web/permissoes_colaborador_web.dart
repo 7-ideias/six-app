@@ -1,3 +1,4 @@
+import '../permissoes_frente_caixa_field.dart';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
@@ -49,18 +50,15 @@ class PermissoesColaboradorWeb extends StatelessWidget {
     bool corresponde(String chave) =>
         PermissaoColaborador.normalizarBusca(context.t(chave)).contains(busca);
 
-    String titulo(PermissaoColaborador permissao) =>
-        permissao == PermissaoColaborador.vendas
-            ? 'web.navigation.operations.pos'
-            : permissao.titulo;
+    final mostraCaixa = PermissoesFrenteCaixaField.corresponde(context, filtro);
 
     final grupos = <_Area, List<PermissaoColaborador>>{};
     for (final permissao in PermissaoColaborador.values) {
+      if (permissao.operacaoFrenteCaixa) continue;
       final area = _Area.daPermissao(permissao);
       if (busca.isEmpty ||
           corresponde(area.chave) ||
-          corresponde(titulo(permissao)) ||
-          (permissao == PermissaoColaborador.vendas && corresponde(permissao.titulo)) ||
+          corresponde(permissao.titulo) ||
           (permissao.grupo == GrupoPermissao.compras &&
               corresponde(permissao.grupo.chave)) ||
           (permissao.grupo == GrupoPermissao.fornecedores &&
@@ -68,7 +66,6 @@ class PermissoesColaboradorWeb extends StatelessWidget {
         (grupos[area] ??= []).add(permissao);
       }
     }
-    if (grupos.isEmpty) return Text(acessoColaboradorText(context, 'empty'));
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -80,8 +77,8 @@ class PermissoesColaboradorWeb extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final area in _Area.values)
-              if (grupos.containsKey(area)) ...[
+            for (final area in _Area.values) ...[
+                if (grupos.containsKey(area) || (area == _Area.atendimento && mostraCaixa))
                 Padding(
                   padding: const EdgeInsets.only(top: 20, bottom: 8),
                   child: Row(
@@ -103,7 +100,17 @@ class PermissoesColaboradorWeb extends StatelessWidget {
                     ],
                   ),
                 ),
-                Wrap(
+                if (area == _Area.atendimento)
+                  PermissoesFrenteCaixaField(
+                    key: const ValueKey('permissoes-frente-caixa'),
+                    marcadas: marcadas,
+                    indisponiveis: indisponiveis,
+                    onChanged: onChanged,
+                    visivel: mostraCaixa,
+                    ladoALado: true,
+                    tile: PermissaoColaboradorWebTile.new,
+                  ),
+                if (grupos.containsKey(area)) Wrap(
                   spacing: espaco,
                   runSpacing: 8,
                   children: [
@@ -112,7 +119,7 @@ class PermissoesColaboradorWeb extends StatelessWidget {
                         width: largura,
                         child: PermissaoColaboradorWebTile(
                           icone: permissao.icone,
-                          titulo: context.t(titulo(permissao)),
+                          titulo: context.t(permissao.titulo),
                           descricao: context.t(
                             indisponiveis[permissao] ?? permissao.descricao,
                           ),
@@ -126,6 +133,7 @@ class PermissoesColaboradorWeb extends StatelessWidget {
                   ],
                 ),
               ],
+            if (grupos.isEmpty && !mostraCaixa) Text(acessoColaboradorText(context, 'empty')),
           ],
         );
       },

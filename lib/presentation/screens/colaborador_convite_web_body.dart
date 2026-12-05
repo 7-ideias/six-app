@@ -297,6 +297,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
   }
 
   Future<void> _enviarUltimoConvitePorEmail() async {
+    if (!_formKey.currentState!.validate()) return;
     final ColaboradorConviteResponse? convite = _ultimoConvite;
     if (convite == null) {
       await _criarConvite(action: _ConviteWebAction.email);
@@ -1202,6 +1203,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
               _isLoading
                   ? null
                   : (p, valor) => setState(() {
+                    _ultimoConvite = null;
                     if (valor) {
                       _marcadas.add(p);
                     } else {

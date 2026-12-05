@@ -274,6 +274,7 @@ class _ColaboradorCadastroMobileScreenState
   }
 
   Future<void> _selecionarAcaoConvite() async {
+    if (!_formKey.currentState!.validate()) return;
     final _ConviteDeliveryAction? action =
         await showModalBottomSheet<_ConviteDeliveryAction>(
           context: context,
@@ -1171,6 +1172,7 @@ class _ColaboradorCadastroMobileScreenState
           _loading
               ? null
               : (p, valor) => setState(() {
+                _convite = null;
                 if (valor) {
                   _marcadas.add(p);
                 } else {

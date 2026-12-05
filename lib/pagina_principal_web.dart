@@ -1639,6 +1639,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _iniciarVenda() async {
+    if (!context.read<ColaboradorAutorizacoesProvider>().podeAcessarFrenteCaixa) return;
     setState(() {
       _moduloAtual = ModuloCentralPDV.vendas;
     });
@@ -2715,7 +2716,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     }
 
     if (_vendaNaoLiquidadaEmConsulta != null) {
-      if (event.logicalKey == LogicalKeyboardKey.f8) {
+      if (_podeReceberPdv && event.logicalKey == LogicalKeyboardKey.f8) {
         _acionarRecebimentoPrincipal();
         return KeyEventResult.handled;
       }
@@ -2747,7 +2748,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       return KeyEventResult.handled;
     }
 
-    if (event.logicalKey == LogicalKeyboardKey.f8 &&
+    if (_podeReceberPdv && event.logicalKey == LogicalKeyboardKey.f8 &&
         _produtosSelecionados.isNotEmpty) {
       _acionarRecebimentoPrincipal();
       return KeyEventResult.handled;
