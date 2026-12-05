@@ -3262,6 +3262,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     // Atendimento mobile
     'atendimento.mobile.title': 'Atendimento',
     'atendimento.mobile.returnsShort': 'Devoluções',
+    'atendimento.mobile.salesAccessRequired': 'Acesso restrito',
     'atendimento.mobile.editorialSubtitle': 'Como podemos ajudar hoje?',
     'atendimento.mobile.cashSummary': 'Abertura, movimentações e fechamento',
     'atendimento.mobile.heroTitle': 'O que você deseja fazer?',
@@ -6579,6 +6580,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     // Service mobile
     'atendimento.mobile.title': 'Service',
     'atendimento.mobile.returnsShort': 'Returns',
+    'atendimento.mobile.salesAccessRequired': 'Restricted access',
     'atendimento.mobile.editorialSubtitle': 'How can we help today?',
     'atendimento.mobile.cashSummary': 'Opening, transactions and closing',
     'atendimento.mobile.heroTitle': 'What do you want to do?',
@@ -9984,6 +9986,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     // Atención mobile
     'atendimento.mobile.title': 'Atención',
     'atendimento.mobile.returnsShort': 'Devoluciones',
+    'atendimento.mobile.salesAccessRequired': 'Acceso restringido',
     'atendimento.mobile.editorialSubtitle': '¿Cómo podemos ayudar hoy?',
     'atendimento.mobile.cashSummary': 'Apertura, movimientos y cierre',
     'atendimento.mobile.heroTitle': '¿Qué deseas hacer?',

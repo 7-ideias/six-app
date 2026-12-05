@@ -400,7 +400,10 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
                               cardBuilder: () => _AtendimentoEditorialCard(
                                 data: action,
                                 horizontal: horizontal,
-                                subtitle: horizontal && action.id == 'cash'
+                                subtitle: !action.enabled && action.preferencia ==
+                                        AtendimentoMobileCardPreferencia.consultarVendas
+                                    ? context.t('atendimento.mobile.salesAccessRequired')
+                                    : horizontal && action.id == 'cash'
                                     ? _txt(
                                         'atendimento.mobile.cashSummary',
                                         'Abertura, movimentações e fechamento',
@@ -460,6 +463,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
   }
 
   List<_PrimaryActionData> _orderedActions() {
+    final permissoes = context.watch<ColaboradorAutorizacoesProvider>();
     final Map<AtendimentoMobileCardPreferencia, _PrimaryActionData> actions =
         <AtendimentoMobileCardPreferencia, _PrimaryActionData>{
           AtendimentoMobileCardPreferencia.novaVenda: _PrimaryActionData(
@@ -498,6 +502,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
             title: context.t('web.navigation.operations.sales'),
             contextualImageUrl: _businessImageUrl(AtendimentoMobileAssetSlot.consultarVendas),
             contextualImageFullCard: _businessImageFullCard(AtendimentoMobileAssetSlot.consultarVendas),
+            enabled: permissoes.podeConsultarVendas,
             onTap: () => _go(ConsultaVendasMobileScreen()),
           ),
           AtendimentoMobileCardPreferencia.receber: _PrimaryActionData(
@@ -547,14 +552,12 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
           ),
         };
 
-    final permissoes = context.watch<ColaboradorAutorizacoesProvider>();
     return _ordemCardsController.ordem.where((item) {
       if (item == AtendimentoMobileCardPreferencia.receber ||
           item == AtendimentoMobileCardPreferencia.operacoesCaixa) return permissoes.podeReceberVendaPdv;
       if (item == AtendimentoMobileCardPreferencia.novaVenda) {
         return permissoes.podeRegistrarVendaPdv;
       }
-      if (item == AtendimentoMobileCardPreferencia.consultarVendas) return permissoes.podeConsultarVendas;
       return true;
     })
         .map((preferencia) => actions[preferencia]!)

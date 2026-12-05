@@ -90,6 +90,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('exibe a consulta bloqueada quando o perfil não pode consultar', (tester) async {
+    final destinos = await _pumpAtendimento(tester, consultar: false);
+    final card = find.byKey(const ValueKey<String>('atendimento-action-consult-sales'));
+    await tester.ensureVisible(card);
+    expect(find.descendant(of: card, matching: find.text('Consultar vendas')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('Acesso restrito')), findsOneWidget);
+    await tester.tap(card);
+    await tester.pump();
+    expect(destinos, isEmpty);
+  });
+
   testWidgets('consulta sem arte preserva o card nos temas claro e escuro', (
     WidgetTester tester,
   ) async {
@@ -553,6 +564,7 @@ void _expectActionCardHierarchy(WidgetTester tester) {
 
 Future<List<String>> _pumpAtendimento(
   WidgetTester tester, {
+  bool consultar = true,
   Size size = const Size(390, 900),
   double textScale = 1,
   Brightness brightness = Brightness.light,
@@ -589,7 +601,7 @@ Future<List<String>> _pumpAtendimento(
           textScaler: TextScaler.linear(textScale),
         ),
         child: ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => PermissoesPdvTeste(consultar: true),
+          create: (_) => PermissoesPdvTeste(consultar: consultar),
           child: AtendimentoMobileScreen(
             procedureCoordinator: procedureCoordinator,
             showBottomNavigationBar: false,
