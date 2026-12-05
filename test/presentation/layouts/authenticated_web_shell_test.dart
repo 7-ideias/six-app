@@ -72,7 +72,7 @@ void main() {
 
         await tester.tap(find.text('Catálogo'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Produtos'));
+        await tester.tap(find.text('Produtos e Serviços'));
         await tester.pumpAndSettle();
 
         expect(actions.calls, <WebNavigationDestination>[
@@ -154,7 +154,7 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.view_module_outlined));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Produtos'));
+      await tester.tap(find.text('Produtos e Serviços'));
       await tester.pumpAndSettle();
 
       expect(actions.calls, <WebNavigationDestination>[
@@ -216,9 +216,9 @@ void main() {
 
       await tester.tap(find.text('Catálogo'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Produtos'));
+      await tester.tap(find.text('Produtos e Serviços'));
       await tester.pumpAndSettle();
-      expect(_headerTitle('Produtos'), findsOneWidget);
+      expect(_headerTitle('Produtos e Serviços'), findsOneWidget);
 
       await tester.tap(find.text('Estoque'));
       await tester.pumpAndSettle();
@@ -311,7 +311,7 @@ void main() {
       );
 
       final AnimatedContainer selectedTile = tester.widget(
-        find.byKey(const ValueKey<String>('web-sidebar-tile-Produtos')),
+        find.byKey(const ValueKey<String>('web-sidebar-tile-Produtos e Serviços')),
       );
       final BoxDecoration decoration =
           selectedTile.decoration! as BoxDecoration;
@@ -370,7 +370,7 @@ void main() {
 
       await tester.tap(find.text('Catálogo'));
       await tester.pumpAndSettle();
-      expect(find.text('Produtos'), findsOneWidget);
+      expect(find.text('Produtos e Serviços'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('toggle-theme')));
       await tester.pump();
@@ -385,7 +385,7 @@ void main() {
       expect(_containerColor(tester, const Key('web-sidebar-container')),
           frame.navigationBackground);
       await tester.pumpAndSettle();
-      expect(find.text('Produtos'), findsOneWidget);
+      expect(find.text('Produtos e Serviços'), findsOneWidget);
       expect(childMounts, 1);
 
       await tester.tap(find.byIcon(Icons.menu_open_rounded));
@@ -421,7 +421,7 @@ void main() {
 
       await tester.tap(find.text('Catálogo'));
       await tester.pumpAndSettle();
-      expect(find.text('Produtos'), findsOneWidget);
+      expect(find.text('Produtos e Serviços'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('enter-pdv-expanded')));
       await tester.pumpAndSettle();
@@ -432,7 +432,7 @@ void main() {
       );
       state.exitExpandedMode();
       await tester.pumpAndSettle();
-      expect(find.text('Produtos'), findsOneWidget);
+      expect(find.text('Produtos e Serviços'), findsOneWidget);
     });
 
     testWidgets('possui traducoes locais da navegacao em pt, en e es', (
@@ -520,7 +520,7 @@ const List<String> _webShellI18nKeys = <String>[
   'web.navigation.operations.technicalService',
   'web.navigation.operations.reservations',
   'web.navigation.catalog',
-  'web.navigation.catalog.products',
+  'gestao.catalog.productsServices',
   'web.navigation.catalog.services',
   'web.navigation.catalog.stock',
   'web.navigation.catalog.categories',

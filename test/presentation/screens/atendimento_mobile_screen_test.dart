@@ -80,14 +80,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Compras aparece sem navegar ao toque', (tester) async {
+  testWidgets('Compras abre a tela de compras pelo Atendimento', (tester) async {
     final destinos = await _pumpAtendimento(tester);
     final card = find.byKey(const ValueKey<String>('atendimento-action-purchases'));
     await tester.ensureVisible(card);
     expect(find.descendant(of: card, matching: find.text('Compras')), findsOneWidget);
     await tester.tap(card);
     await tester.pump();
-    expect(destinos, isEmpty);
+    expect(destinos, ['ComprasMobileScreen']);
+  });
+
+  testWidgets('oculta Compras sem permissão de consulta', (tester) async {
+    await _pumpAtendimento(tester, consultarCompras: false);
+    expect(find.byKey(const ValueKey<String>('atendimento-action-purchases')), findsNothing);
   });
 
   testWidgets('mantém layout sem overflow entre 320 e 430 px', (
@@ -585,6 +590,7 @@ void _expectActionCardHierarchy(WidgetTester tester) {
 Future<List<String>> _pumpAtendimento(
   WidgetTester tester, {
   bool consultar = true,
+  bool consultarCompras = true,
   Size size = const Size(390, 900),
   double textScale = 1,
   Brightness brightness = Brightness.light,
@@ -621,7 +627,7 @@ Future<List<String>> _pumpAtendimento(
           textScaler: TextScaler.linear(textScale),
         ),
         child: ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => PermissoesPdvTeste(consultar: consultar),
+          create: (_) => PermissoesPdvTeste(consultar: consultar, consultarCompras: consultarCompras),
           child: AtendimentoMobileScreen(
             procedureCoordinator: procedureCoordinator,
             showBottomNavigationBar: false,
@@ -721,6 +727,7 @@ Future<void> _pumpAtendimentosTecnicosLista(
 Future<List<String>> _pumpNovaVenda(
   WidgetTester tester, {
   bool consultar = true,
+  bool consultarCompras = true,
   Size size = const Size(390, 900),
 }) async {
   final List<String> navigations = <String>[];
@@ -750,7 +757,7 @@ Future<List<String>> _pumpNovaVenda(
           devicePixelRatio: 1,
         ),
         child: ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => PermissoesPdvTeste(consultar: consultar),
+          create: (_) => PermissoesPdvTeste(consultar: consultar, consultarCompras: consultarCompras),
           child: OpcoesVendaMobileScreen(
             procedureCoordinator: procedureCoordinator,
             onNavigate:
