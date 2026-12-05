@@ -17,10 +17,34 @@ GOOGLE_WEB_CLIENT_ID_LEGACY="194419403668-manc56voom9d29bv0n7m4pilub8j864a.apps.
 echo "[LOG SIX] Building Flutter Web with public HTML home"
 echo "[LOG SIX] Web API base URL: $API_URL"
 
-flutter --version
-flutter pub get
-flutter gen-l10n
-flutter build web --release --no-wasm-dry-run --dart-define="API_BASE_URL=$API_URL"
+# Resolve only when manifests/SDK change or cached packages are unavailable.
+CACHE_DIR=".dart_tool/six_web_build"
+mkdir -p "$CACHE_DIR"
+DEPENDENCIES_KEY="$(python3 scripts/lib/web_build_fingerprint.py dependencies)"
+if [[ "${SIXAPP_REFRESH_DEPS:-0}" == 1 ]] ||
+   [[ "$(cat "$CACHE_DIR/dependencies" 2>/dev/null || true)" != "$DEPENDENCIES_KEY" ]] ||
+   ! python3 scripts/lib/web_build_fingerprint.py packages-valid; then
+  echo "[LOG SIX] Preparando dependencias (cache local primeiro)"
+  if [[ "${SIXAPP_REFRESH_DEPS:-0}" == 1 ]]; then
+    flutter pub get
+  else
+    flutter pub get --offline || flutter pub get
+  fi
+  python3 scripts/lib/web_build_fingerprint.py dependencies > "$CACHE_DIR/dependencies"
+fi
+
+BUILD_KEY="$(python3 scripts/lib/web_build_fingerprint.py sources):$API_URL"
+if [[ "${SIXAPP_REUSE_WEB_BUILD:-0}" == 1 && "${SIXAPP_FORCE_WEB_BUILD:-0}" != 1 &&
+      -f build/web/flutter.html && -f build/web/main.dart.js &&
+      "$(cat "$CACHE_DIR/sources" 2>/dev/null || true)" == "$BUILD_KEY" &&
+      "$(cat "$CACHE_DIR/outputs" 2>/dev/null || true)" == "$(python3 scripts/lib/web_build_fingerprint.py outputs)" ]]; then
+  echo "[LOG SIX] Reutilizando Flutter Web: codigo e configuracao sem alteracoes"
+  cp build/web/flutter.html build/web/index.html
+else
+  # Invalidate before compiling so failed/interrupted builds cannot be reused.
+  rm -f "$CACHE_DIR/sources" "$CACHE_DIR/outputs"
+  flutter build web --release --no-pub --no-wasm-dry-run --dart-define="API_BASE_URL=$API_URL"
+fi
 
 grep -Fq 'name="sixapp-entrypoint" content="flutter-app"' build/web/index.html || {
   echo "[ERRO SIX] Flutter build nao gerou index.html com marker flutter-app" >&2
@@ -99,3 +123,9 @@ echo "[LOG SIX] Public customer signup: build/web/customer-signup.html"
 echo "[LOG SIX] Public privacy policy: build/web/privacy.html"
 echo "[LOG SIX] Public terms of service: build/web/terms.html"
 echo "[LOG SIX] Flutter entry: build/web/flutter.html"
+
+# Publish cache metadata only after build composition and validation succeed.
+if [[ "${SIXAPP_REUSE_WEB_BUILD:-0}" == 1 ]]; then
+  printf '%s:%s\n' "$(python3 scripts/lib/web_build_fingerprint.py sources)" "$API_URL" > "$CACHE_DIR/sources"
+  python3 scripts/lib/web_build_fingerprint.py outputs > "$CACHE_DIR/outputs"
+fi
