@@ -39,6 +39,7 @@ void main() {
     for (final brightness in Brightness.values) {
       testWidgets('login notice mobile=$mobile brightness=$brightness', (tester) async {
         List<EmpresaVinculoWebModel> offered = [];
+        final selected = <String>[];
         await tester.pumpWidget(MaterialApp(
           theme: ThemeData(brightness: brightness),
           home: Scaffold(body: Builder(builder: (context) {
@@ -46,7 +47,7 @@ void main() {
               child: const Text('Login'),
               onPressed: () {
                 final show = mobile ? showLoginCompanyMobileSheet : showLoginCompanyWebDialog;
-                show(context, load: () async => offered);
+                show(context, load: () async => offered, select: (id) async { selected.add(id); });
               },
             );
           })),
@@ -67,9 +68,13 @@ void main() {
               matching: find.text(entry.value),
             ), findsOneWidget);
           }
+          expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
+          await tester.tap(find.text('Oficina'));
+          await tester.pump();
           await tester.tap(find.text('Continue'));
           await tester.pumpAndSettle();
           expect(find.text('Login'), findsOneWidget);
+          expect(selected, ['a', 'b']);
         }
       });
     }

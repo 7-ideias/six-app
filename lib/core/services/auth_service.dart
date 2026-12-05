@@ -153,6 +153,9 @@ class AuthService {
   Future<void> _completeAuthenticatedSession(AuthResponseModel authData) async {
     await _saveAuthData(authData);
     _scheduleRefreshTimer(authData);
+    if (authData.idUnicoDaEmpresa.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet().length > 1) {
+      return; // O comércio será carregado após a seleção no login.
+    }
 
     try {
       await EmpresaService().buscarDadosDaEmpresa();
@@ -259,7 +262,7 @@ class AuthService {
           message: error.toString(),
         );
       }
-      await _saveAuthData(authData);
+      await _saveAuthData(authData, refreshing: true);
       _scheduleRefreshTimer(authData);
       return;
     }
@@ -303,7 +306,7 @@ class AuthService {
     });
   }
 
-  Future<void> _saveAuthData(AuthResponseModel authData) async {
+  Future<void> _saveAuthData(AuthResponseModel authData, {bool refreshing = false}) async {
     final prefs = await SharedPreferences.getInstance();
 
     final previousCompany = prefs.getString(_empresaIdKey);
@@ -312,7 +315,7 @@ class AuthService {
     final companies = authData.idUnicoDaEmpresa;
     await prefs.setStringList(_loginCompanyIdsKey, companies);
     final company = currentSubject != null && currentSubject == previousSubject &&
-            companies.contains(previousCompany)
+            previousCompany != null && (refreshing || companies.contains(previousCompany))
         ? previousCompany : companies.isEmpty ? null : companies.first;
     final notifications = NotificacaoService();
     if (notifications.inbox?.user != currentSubject ||

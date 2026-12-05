@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/services/auth_service.dart';
 import '../../../data/models/colaborador_convite_model.dart';
+import '../../../core/services/empresa_service.dart';
+import '../../../providers/empresa_provider.dart';
 import 'usuario_service.dart';
 
 List<EmpresaVinculoWebModel> companiesForLoginNotice(
@@ -42,5 +44,17 @@ Future<List<EmpresaVinculoWebModel>> loadLoginCompanyNotice() async {
   } on Exception catch (error) {
     debugPrint('Aviso de comércios indisponível: ${error.runtimeType}');
     return companiesForLoginNotice(loginIds, const []);
+  }
+}
+
+Future<void> selectLoginCompany(String id) async {
+  await AuthService().setEmpresaId(id);
+  EmpresaProvider().clear();
+  if (!kIsWeb) {
+    try {
+      await EmpresaService().buscarDadosDaEmpresa();
+    } on Exception catch (error) {
+      debugPrint('Dados do comércio serão carregados sob demanda: ${error.runtimeType}');
+    }
   }
 }

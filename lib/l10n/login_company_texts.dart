@@ -12,6 +12,12 @@ class LoginCompanyTexts {
     _ => 'Encontramos $count comércios na sua conta',
   };
 
+  String get choose => switch (language) {
+    'en' => 'Choose the business you want to open.',
+    'es' => 'Elige el comercio al que quieres entrar.',
+    _ => 'Escolha o comércio que deseja acessar.',
+  };
+
   String get next => language == 'en' ? 'Continue' : 'Continuar';
 
   String role(String value) => switch (value.trim().toUpperCase()) {

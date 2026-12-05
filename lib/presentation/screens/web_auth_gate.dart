@@ -234,10 +234,9 @@ class _BuildContextWebAuthGateBootstrap implements WebAuthGateBootstrap {
 
   @override
   Future<void> bootstrap({bool force = false}) async {
-    await _service.bootstrap(context, force: force);
-    if (context.mounted && takeLoginCompanyNotice()) {
-      await showLoginCompanyWebDialog(context);
-    }
+    final choosingCompany = context.mounted && takeLoginCompanyNotice();
+    if (choosingCompany) await showLoginCompanyWebDialog(context);
+    if (context.mounted) await _service.bootstrap(context, force: force || choosingCompany);
   }
 
   @override
