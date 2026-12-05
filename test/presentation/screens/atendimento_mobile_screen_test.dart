@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/navigation/mobile_navigation_controller.dart';
 import '../../support/pdv_permissoes_teste.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'dart:convert';
@@ -34,21 +35,25 @@ void main() {
     UsuarioProvider().clear();
   });
 
-  testWidgets('navbar mobile exibe seis opções com três prévias sem ação', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(home: Scaffold(bottomNavigationBar: NavBarMobile())),
-    );
-
-    expect(find.text('Início'), findsOneWidget);
-    expect(find.text('Configurações'), findsOneWidget);
-    for (final label in ['Catálogo', 'Pessoas', 'Financeiro']) {
-      final item = find.ancestor(of: find.text(label), matching: find.byType(InkWell));
-      expect(tester.widget<InkWell>(item).onTap, isNull);
+  testWidgets('a barra abre os cinco destinos e mantém a aba ativa', (tester) async {
+    final controller = MobileNavigationController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: MobileNavigationScope(
+      controller: controller,
+      child: const Scaffold(bottomNavigationBar: NavBarMobile()),
+    )));
+    expect(find.text('Configurações'), findsNothing);
+    for (final entry in {
+      'Atendimento': MobileNavigationController.serviceIndex,
+      'Catálogo': MobileNavigationController.catalogIndex,
+      'Pessoas': MobileNavigationController.peopleIndex,
+      'Financeiro': MobileNavigationController.financeIndex,
+      'Início': MobileNavigationController.dashIndex,
+    }.entries) {
+      await tester.tap(find.text(entry.key));
+      await tester.pumpAndSettle();
+      expect(controller.value, entry.value);
     }
-    expect(find.text('Atendimento'), findsOneWidget);
-    expect(find.text('Devoluções'), findsNothing);
   });
 
   testWidgets('exibe ações principais sem seção acompanhe hoje', (

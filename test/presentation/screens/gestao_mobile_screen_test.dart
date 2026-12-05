@@ -103,11 +103,11 @@ void main() {
     final Rect lastCardRect = tester.getRect(
       find.byKey(const ValueKey<String>('gestao-hub-card-settings')),
     );
-    final Rect navigationRect = tester.getRect(find.byType(NavBarMobile));
+    expect(find.byType(NavBarMobile), findsNothing);
 
     expect(firstCardRect.top, greaterThanOrEqualTo(introRect.bottom));
     expect(find.text('O que você quer gerenciar?'), findsNothing);
-    expect(lastCardRect.bottom, lessThanOrEqualTo(navigationRect.top));
+    expect(lastCardRect.bottom, lessThanOrEqualTo(tester.view.physicalSize.height / tester.view.devicePixelRatio));
   });
 
   testWidgets('aciona catalogo e abre cadastro de fornecedores', (

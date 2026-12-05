@@ -44,65 +44,63 @@ class NavBarMobile extends StatelessWidget {
             ),
           ],
         ),
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: <Widget>[
-                  _NavItem(
-                    assetPath: _NavBarAssets.inicio,
-                    label: context.t('mobile.nav.home'),
-                    selected:
-                        selectedIndex == MobileNavigationController.dashIndex,
-                    onTap: () => _select(
-                      context,
-                      controller,
-                      MobileNavigationController.dashIndex,
-                    ),
-                  ),
-                  _NavItem(
-                    assetPath: _NavBarAssets.atendimento,
-                    label: context.t('mobile.nav.service'),
-                    selected:
-                        selectedIndex ==
-                        MobileNavigationController.serviceIndex,
-                    onTap: () => _select(
-                      context,
-                      controller,
-                      MobileNavigationController.serviceIndex,
-                    ),
-                  ),
-                  _NavItem(
-                    icon: Icons.inventory_2_outlined,
-                    label: context.t('gestao.catalog.title'),
-                  ),
-                  _NavItem(
-                    icon: Icons.people_outline_rounded,
-                    label: context.t('gestao.people.title'),
-                  ),
-                  _NavItem(
-                    icon: Icons.account_balance_wallet_outlined,
-                    label: context.t('gestao.finance.title'),
-                  ),
-                  _NavItem(
-                    icon: Icons.settings_outlined,
-                    label: context.t('gestao.settings.title'),
-                    selected:
-                        selectedIndex ==
-                        MobileNavigationController.managementIndex,
-                    onTap: () => _select(
-                      context,
-                      controller,
-                      MobileNavigationController.managementIndex,
-                    ),
-                  ),
-                ],
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: <Widget>[
+            _NavItem(
+              assetPath: _NavBarAssets.inicio,
+              label: context.t('mobile.nav.home'),
+              selected: selectedIndex == MobileNavigationController.dashIndex,
+              onTap: () => _select(
+                context,
+                controller,
+                MobileNavigationController.dashIndex,
               ),
             ),
-          ),
+            _NavItem(
+              assetPath: _NavBarAssets.atendimento,
+              label: context.t('mobile.nav.service'),
+              selected:
+                  selectedIndex == MobileNavigationController.serviceIndex,
+              onTap: () => _select(
+                context,
+                controller,
+                MobileNavigationController.serviceIndex,
+              ),
+            ),
+            _NavItem(
+              icon: Icons.inventory_2_outlined,
+              label: context.t('gestao.catalog.title'),
+              selected:
+                  selectedIndex == MobileNavigationController.catalogIndex,
+              onTap: () => _select(
+                context,
+                controller,
+                MobileNavigationController.catalogIndex,
+              ),
+            ),
+            _NavItem(
+              icon: Icons.people_outline_rounded,
+              label: context.t('gestao.people.title'),
+              selected: selectedIndex == MobileNavigationController.peopleIndex,
+              onTap: () => _select(
+                context,
+                controller,
+                MobileNavigationController.peopleIndex,
+              ),
+            ),
+            _NavItem(
+              icon: Icons.account_balance_wallet_outlined,
+              label: context.t('gestao.finance.title'),
+              selected:
+                  selectedIndex == MobileNavigationController.financeIndex,
+              onTap: () => _select(
+                context,
+                controller,
+                MobileNavigationController.financeIndex,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -120,25 +118,28 @@ class NavBarMobile extends StatelessWidget {
 
     if (index == initialIndex) return;
 
-    final Widget page;
-    switch (index) {
-      case MobileNavigationController.dashIndex:
-        page = const HomePageMobile(title: 'dash');
-        break;
-      case MobileNavigationController.managementIndex:
-        page = const GestaoMobileScreen();
-        break;
-      case MobileNavigationController.serviceIndex:
-        page = const AtendimentoMobileScreen();
-        break;
-      default:
-        return;
-    }
-
     Navigator.of(
       context,
-    ).pushReplacement(MaterialPageRoute<void>(builder: (_) => page));
+    ).pushReplacement(MaterialPageRoute<void>(builder: (_) => pageFor(index)));
   }
+
+  static Widget pageFor(int index) => switch (index) {
+    MobileNavigationController.dashIndex => const HomePageMobile(title: 'dash'),
+    MobileNavigationController.serviceIndex => const AtendimentoMobileScreen(),
+    MobileNavigationController.catalogIndex => const GestaoMobileScreen(
+      area: GestaoMobileArea.catalogo,
+      tabIndex: MobileNavigationController.catalogIndex,
+    ),
+    MobileNavigationController.peopleIndex => const GestaoMobileScreen(
+      area: GestaoMobileArea.pessoas,
+      tabIndex: MobileNavigationController.peopleIndex,
+    ),
+    MobileNavigationController.financeIndex => const GestaoMobileScreen(
+      area: GestaoMobileArea.financeiro,
+      tabIndex: MobileNavigationController.financeIndex,
+    ),
+    _ => throw ArgumentError.value(index, 'index'),
+  };
 }
 
 class _NavItem extends StatelessWidget {
@@ -167,8 +168,7 @@ class _NavItem extends StatelessWidget {
         : const Duration(milliseconds: 180);
     final Color foregroundColor = selected ? colors.accent : colors.mutedText;
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 48),
+    return Expanded(
       child: Semantics(
         enabled: onTap != null,
         button: true,

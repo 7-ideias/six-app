@@ -1,3 +1,6 @@
+import 'gestao_mobile_screen.dart';
+import 'super_panel_mobile_screen.dart';
+import '../../l10n/super_panel_texts.dart';
 import 'dart:async';
 import 'dart:ui';
 
@@ -371,6 +374,22 @@ class _LoginSettingsMobileState extends State<LoginSettingsMobile> {
                                         MeuPerfilMobileScreen(),
                                       ),
                                 ),
+                                if (autorizacoes.ehAdministrador)
+                                  _GroupedItemData(
+                                    icon: Icons.settings_outlined,
+                                    title: context.t('gestao.settings.title'),
+                                    subtitle: context.t('gestao.settings.subtitle'),
+                                    semanticsLabel: context.t('gestao.settings.title'),
+                                    onTap: () => _openScreen(context, const GestaoMobileScreen(area: GestaoMobileArea.configuracoes)),
+                                  ),
+                                if (autorizacoes.ehSuperUsuario)
+                                  _GroupedItemData(
+                                    icon: Icons.admin_panel_settings_outlined,
+                                    title: superPanelText(context, 'title'),
+                                    subtitle: superPanelText(context, 'subtitle'),
+                                    semanticsLabel: superPanelText(context, 'title'),
+                                    onTap: () => _openScreen(context, const SuperPanelMobileScreen()),
+                                  ),
                                 if (autorizacoes.podeConsultarPlanoEConsumo)
                                   _GroupedItemData(
                                     icon: Icons.credit_card_outlined,

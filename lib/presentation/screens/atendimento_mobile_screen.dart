@@ -1,3 +1,4 @@
+import '../navigation/mobile_navigation_controller.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -332,7 +333,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
       bottomNavigationBar:
           kIsWeb || !widget.showBottomNavigationBar
               ? null
-              : NavBarMobile(initialIndex: 2),
+              : const NavBarMobile(initialIndex: MobileNavigationController.serviceIndex),
     );
   }
 

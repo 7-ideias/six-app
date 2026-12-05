@@ -593,6 +593,12 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
 }
 
 bool _inImageGroup(AdminVisualAssetSlotPanel slot, String group) {
+  if (slot.platform == 'MOBILE' && const {
+    'GESTAO_CATALOGO',
+    'GESTAO_PESSOAS',
+    'GESTAO_FINANCEIRO',
+    'GESTAO_CONFIGURACOES',
+  }.contains(slot.slot)) return false;
   if (slot.slot.startsWith('PDV_SELECAO_')) return group == 'PDV';
   return slot.platform == group;
 }

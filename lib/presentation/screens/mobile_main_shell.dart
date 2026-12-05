@@ -21,12 +21,10 @@ import '../../providers/locale_settings_provider.dart';
 import '../../providers/streak_provider.dart';
 import '../navigation/mobile_navigation_controller.dart';
 import 'auth_entry_mobile.dart';
-import 'atendimento_mobile_screen.dart';
 import 'atendimentos_tecnicos_mobile_screen.dart';
 import 'clientes_usuario_mobile_screen.dart';
 import 'chat_suporte_mobile_screen.dart';
-import 'gestao_mobile_screen.dart';
-import 'home_page_mobile_screen.dart';
+import '../components/nav_bar_mobile.dart';
 import 'notificacoes_mobile_screen.dart';
 import 'vendas_nao_liquidadas_mobile_screen.dart';
 
@@ -84,8 +82,8 @@ class _MobileMainShellState extends State<MobileMainShell>
       curve: _transitionCurve,
     );
     _pushNavigationExecutor = _executePushNavigation;
-    _pages = List<Widget?>.filled(3, null);
-    _pages[widget.initialIndex] = _createPage(widget.initialIndex);
+    _pages = List<Widget?>.filled(MobileNavigationController.lastIndex + 1, null);
+    _pages[widget.initialIndex] = NavBarMobile.pageFor(widget.initialIndex);
     _selectedIndex = widget.initialIndex;
     _ultimaNotificacaoExibidaId = _notificacaoService.ultimaNotificacao?.id;
 
@@ -244,7 +242,7 @@ class _MobileMainShellState extends State<MobileMainShell>
     final int index = _navigationController.value;
     if (index == _selectedIndex) return;
 
-    _pages[index] ??= _createPage(index);
+    _pages[index] ??= NavBarMobile.pageFor(index);
 
     if (!mounted) return;
 
@@ -281,23 +279,6 @@ class _MobileMainShellState extends State<MobileMainShell>
       }
       AppFeedback.show(mensagem);
     });
-  }
-
-  Widget _createPage(int index) {
-    switch (index) {
-      case MobileNavigationController.dashIndex:
-        return const HomePageMobile(title: 'dash');
-      case MobileNavigationController.managementIndex:
-        return const GestaoMobileScreen();
-      case MobileNavigationController.serviceIndex:
-        return const AtendimentoMobileScreen();
-      default:
-        throw ArgumentError.value(
-          index,
-          'index',
-          'Índice de navegação inválido',
-        );
-    }
   }
 
   Future<void> _registrarOfensivaMobile() async {
@@ -356,7 +337,7 @@ class _MobileMainShellState extends State<MobileMainShell>
       case PushNavigationShellTab.dash:
         return MobileNavigationController.dashIndex;
       case PushNavigationShellTab.management:
-        return MobileNavigationController.managementIndex;
+        return MobileNavigationController.peopleIndex;
       case PushNavigationShellTab.service:
         return MobileNavigationController.serviceIndex;
     }
