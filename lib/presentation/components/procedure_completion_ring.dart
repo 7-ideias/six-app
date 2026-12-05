@@ -11,8 +11,12 @@ class ProcedureSummaryBody extends StatelessWidget {
     super.key,
     required this.summary,
     required this.builder,
+    required this.onReload,
+    required this.onOpen,
   });
   final Future<OperationalProcedureAnalytics> summary;
+  final VoidCallback onReload;
+  final VoidCallback onOpen;
   final Widget Function(OperationalProcedureAnalytics) builder;
 
   @override
@@ -21,20 +25,48 @@ class ProcedureSummaryBody extends StatelessWidget {
         key: ObjectKey(summary),
         future: summary,
         builder: (context, snapshot) {
-          if (snapshot.hasError) return Text(context.t('homeToday.error'));
-          final data = snapshot.data;
-          if (data == null) {
-            return SixBackendLoading(
+          final Widget body;
+          if (snapshot.hasError) {
+            body = Text(context.t('homeToday.error'));
+          } else if (snapshot.data case final data?) {
+            body =
+                data.totalExecutions == 0
+                    ? Text(context.t('procedimentos.analyticsEmpty'))
+                    : builder(data);
+          } else {
+            body = SixBackendLoading(
               title: context.t('homeToday.loading'),
               subtitle: context.t('homeToday.loadingHint'),
               compact: true,
               animation: SixBackendLoadingAnimation.skeletonPulse,
             );
           }
-          if (data.totalExecutions == 0) {
-            return Text(context.t('procedimentos.analyticsEmpty'));
-          }
-          return builder(data);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              body,
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: context.t('homeToday.refresh'),
+                    onPressed:
+                        snapshot.connectionState == ConnectionState.done
+                            ? onReload
+                            : null,
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                  Flexible(
+                    child: TextButton.icon(
+                      onPressed: onOpen,
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                      label: Text(context.t('procedimentos.analyticsTitle')),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
         },
       );
 }

@@ -1,3 +1,4 @@
+import '../components/six_backend_loading.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/operational_procedure_persistence_models.dart';
@@ -21,6 +22,7 @@ class _OperationalProcedureAnalyticsMobileScreenState
   Object? _error;
   bool _loading = true;
   int _days = 30;
+  int _request = 0;
 
   @override
   void initState() {
@@ -29,6 +31,8 @@ class _OperationalProcedureAnalyticsMobileScreenState
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
+    final request = ++_request;
     setState(() {
       _loading = true;
       _error = null;
@@ -39,11 +43,11 @@ class _OperationalProcedureAnalyticsMobileScreenState
           await OperationalProcedureService(
             localeTag: locale,
           ).fetchAnalytics(days: _days);
-      if (mounted) setState(() => _analytics = result);
+      if (mounted && request == _request) setState(() => _analytics = result);
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted && request == _request) setState(() => _error = error);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && request == _request) setState(() => _loading = false);
     }
   }
 
@@ -79,7 +83,11 @@ class _OperationalProcedureAnalyticsMobileScreenState
             ),
             const SizedBox(height: 14),
             if (_loading)
-              const _AnalyticsLoading()
+              SixBackendLoading(
+                title: context.t('homeToday.loading'),
+                subtitle: context.t('homeToday.loadingHint'),
+                animation: SixBackendLoadingAnimation.skeletonPulse,
+              )
             else if (_error != null)
               _AnalyticsError(onRetry: _load)
             else if (_analytics != null)
@@ -208,9 +216,7 @@ class _PeriodSelector extends StatelessWidget {
       children: <int>[7, 30, 90]
           .map((int value) {
             return ChoiceChip(
-              label: Text(
-                '$value ${context.t('common.days', fallback: 'dias')}',
-              ),
+              label: Text('$value ${context.t('common.days')}'),
               selected: days == value,
               onSelected: (_) => onChanged(value),
             );
@@ -313,7 +319,7 @@ class _ExecutionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const Color successColor = Color(0xFF16A34A);
-    final DateTime date = locale.dateTimeForDisplay( execution.startedAt);
+    final DateTime date = locale.dateTimeForDisplay(execution.startedAt);
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
@@ -371,20 +377,6 @@ class _Section extends StatelessWidget {
           const SizedBox(height: 14),
           child,
         ],
-      ),
-    );
-  }
-}
-
-class _AnalyticsLoading extends StatelessWidget {
-  const _AnalyticsLoading();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Padding(
-        padding: EdgeInsets.all(48),
-        child: CircularProgressIndicator(),
       ),
     );
   }

@@ -43,6 +43,11 @@ class WorkspaceHomeProvider extends ChangeNotifier {
     return _procedureSummary ??= _fetchProcedureSummary(scope, locale);
   }
 
+  void reloadProcedureSummary() {
+    _procedureSummary = null;
+    _notify();
+  }
+
   Future<OperationalProcedureAnalytics> _fetchProcedureSummary(
     String scope,
     String locale,

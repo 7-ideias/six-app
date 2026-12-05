@@ -77,6 +77,7 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'common.days': 'dias',
     'appearanceSettings.theme': 'Meu tema',
     'appearanceSettings.personalThemeHint': 'Minha preferência em todos os comércios.',
     'appearanceSettings.light': 'Claro',
@@ -3618,6 +3619,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'common.days': 'days',
     'appearanceSettings.theme': 'My theme',
     'appearanceSettings.personalThemeHint': 'My preference across all businesses.',
     'appearanceSettings.light': 'Light',
@@ -6932,6 +6934,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'common.days': 'días',
     'appearanceSettings.theme': 'Mi tema',
     'appearanceSettings.personalThemeHint': 'Mi preferencia en todos los comercios.',
     'appearanceSettings.light': 'Claro',

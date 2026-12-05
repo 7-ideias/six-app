@@ -1,3 +1,4 @@
+import '../../screens/operational_procedures_web_content.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/operational_procedure_persistence_models.dart';
@@ -92,7 +93,10 @@ class WorkspaceTodayWeb extends StatelessWidget {
                     if (summary != null)
                       SizedBox(
                         width: width,
-                        child: _ProcedureSummaryCard(summary: summary),
+                        child: _ProcedureSummaryCard(
+                          summary: summary,
+                          onReload: provider.reloadProcedureSummary,
+                        ),
                       ),
                   ],
                 );
@@ -294,7 +298,8 @@ class _TodayCardState extends State<_TodayCard> {
 }
 
 class _ProcedureSummaryCard extends StatelessWidget {
-  const _ProcedureSummaryCard({required this.summary});
+  const _ProcedureSummaryCard({required this.summary, required this.onReload});
+  final VoidCallback onReload;
   final Future<OperationalProcedureAnalytics> summary;
 
   @override
@@ -324,60 +329,44 @@ class _ProcedureSummaryCard extends StatelessWidget {
           const SizedBox(height: 16),
           ProcedureSummaryBody(
             summary: summary,
+            onReload: onReload,
+            onOpen:
+                () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder:
+                        (_) => const OperationalProcedureAnalyticsWebScreen(),
+                  ),
+                ),
             builder: (data) {
               final ring = ProcedureCompletionRing(
                 rate: data.completionRate,
                 color: colors.info,
                 track: colors.cardBorder,
               );
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              return Row(
                 children: [
-                  Row(
-                    children: [
-                      ring,
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Text(
+                  ring,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
                           context.t('procedimentos.analyticsCompletion'),
                           style: theme.titleSmall,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 20,
-                    runSpacing: 10,
-                    children: [
-                      for (final metric in [
-                        (
-                          context.t('procedimentos.analyticsExecutions'),
-                          locale.formatInteger(data.totalExecutions),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${context.t('procedimentos.analyticsExecutions')} · ${locale.formatInteger(data.totalExecutions)}',
                         ),
-                        (
-                          context.t('procedimentos.analyticsNegative'),
-                          locale.formatInteger(data.negativeResponses),
+                        Text(
+                          '${context.t('procedimentos.analyticsNegative')} · ${locale.formatInteger(data.negativeResponses)}',
                         ),
-                        (
-                          context.t('procedimentos.analyticsAverageTime'),
-                          '${locale.formatInteger(data.averageDurationSeconds)} s',
+                        Text(
+                          '${context.t('procedimentos.analyticsAverageTime')} · ${locale.formatInteger(data.averageDurationSeconds)} s',
                         ),
-                      ])
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              metric.$2,
-                              style: theme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(metric.$1, style: theme.bodySmall),
-                          ],
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               );

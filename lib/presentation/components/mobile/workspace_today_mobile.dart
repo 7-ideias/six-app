@@ -1,3 +1,4 @@
+import '../../screens/operational_procedure_analytics_mobile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/operational_procedure_persistence_models.dart';
@@ -103,7 +104,11 @@ class WorkspaceTodayMobile extends StatelessWidget {
                           : () => onOpen(section),
                 ),
               ),
-          if (summary != null) _ProcedureSummaryCard(summary: summary),
+          if (summary != null)
+            _ProcedureSummaryCard(
+              summary: summary,
+              onReload: provider.reloadProcedureSummary,
+            ),
         ],
       );
     },
@@ -329,7 +334,8 @@ class _MobileBlock extends StatelessWidget {
 }
 
 class _ProcedureSummaryCard extends StatelessWidget {
-  const _ProcedureSummaryCard({required this.summary});
+  const _ProcedureSummaryCard({required this.summary, required this.onReload});
+  final VoidCallback onReload;
   final Future<OperationalProcedureAnalytics> summary;
 
   @override
@@ -359,6 +365,15 @@ class _ProcedureSummaryCard extends StatelessWidget {
           const SizedBox(height: 16),
           ProcedureSummaryBody(
             summary: summary,
+            onReload: onReload,
+            onOpen:
+                () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder:
+                        (_) =>
+                            const OperationalProcedureAnalyticsMobileScreen(),
+                  ),
+                ),
             builder: (data) {
               final ring = ProcedureCompletionRing(
                 rate: data.completionRate,
