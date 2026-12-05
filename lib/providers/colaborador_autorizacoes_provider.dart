@@ -52,6 +52,7 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    ++_cargaDePermissoes;
     _avisos.cancel();
     _inboxPendente = null;
     super.dispose();
@@ -79,6 +80,7 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
   CompraAcesso _compraAcesso = CompraAcesso.negado;
   String? _empresaIdCarregada;
   int _consultaPdv = 0;
+  int _cargaDePermissoes = 0;
 
   // Falha fechada: dados antigos ou nao carregados nao concedem acesso.
   ColaboradorAutorizacoesModel get autorizacoes =>
@@ -111,7 +113,7 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
   bool get ehAdministrador => _ehAdministrador;
   bool get ehSuperUsuario => _ehSuperUsuario;
   // Use the authenticated profile, independent of legacy UI permission defaults.
-  bool get podeConsultarPlanoEConsumo => tipoPerfilUsuario == 'ADMIN' || ehSuperUsuario;
+  bool get podeConsultarPlanoEConsumo => ehAdministrador || ehSuperUsuario;
   bool get ehColaborador => _tipoUsuario == TipoUsuarioEnum.COLABORADOR;
   bool get autorizacoesCarregadasComSucesso =>
       _autorizacoesCarregadasComSucesso;
@@ -162,6 +164,7 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
       autorizacoes.objLancamentosFinanceirosPode.podeVerQuantoVendeu;
 
   Future<void> carregarAutorizacoesDoUsuarioLogado({bool force = false}) async {
+    final carga = ++_cargaDePermissoes;
     final String? idUnicoDoUsuario = await _authService.getUserId();
     String? empresaAtual;
     try {
@@ -174,23 +177,18 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
     final bool perfilSuperUsuario = await _authService.hasRealmRole(
       'SUPER_USER',
     );
-    final bool perfilAdmin = tipoPerfilUsuario == 'ADMIN';
-    _atualizarPerfilDeAcesso(
-      tipoPerfilUsuario: tipoPerfilUsuario,
-      ehAdministrador: perfilAdmin,
-      ehSuperUsuario: perfilSuperUsuario,
-    );
-
+    if (carga != _cargaDePermissoes) return;
     if (idUnicoDoUsuario == null || idUnicoDoUsuario.trim().isEmpty) {
-      _autorizacoes = perfilAdmin
-          ? ColaboradorAutorizacoesModel.permitirTudo()
-          : ColaboradorAutorizacoesModel.negarTudo();
+      _atualizarPerfilDeAcesso(tipoPerfilUsuario: tipoPerfilUsuario,
+          ehAdministrador: false, ehSuperUsuario: perfilSuperUsuario);
+      _autorizacoes = ColaboradorAutorizacoesModel.negarTudo();
+      _loading = false;
       _idUnicoDoUsuarioCarregado = null;
       _erro = null;
       _ultimaFalha = null;
-      _podeAcessarEtiquetas = kIsWeb && perfilAdmin;
-      _podeFazerDevolucao = perfilAdmin;
-      _autorizacoesCarregadasComSucesso = perfilAdmin;
+      _podeAcessarEtiquetas = false;
+      _podeFazerDevolucao = false;
+      _autorizacoesCarregadasComSucesso = false;
       _fornecedorAcesso = FornecedorAcesso.negado;
       _compraAcesso = CompraAcesso.negado;
       _empresaIdCarregada = empresaAtual;
@@ -198,13 +196,19 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
       return;
     }
 
-    if (!force &&
+    if (!_loading && !force &&
         _idUnicoDoUsuarioCarregado == idUnicoDoUsuario &&
         _empresaIdCarregada == empresaAtual &&
         _autorizacoes != null) {
       return;
     }
 
+    _atualizarPerfilDeAcesso(tipoPerfilUsuario: tipoPerfilUsuario,
+        ehAdministrador: false, ehSuperUsuario: perfilSuperUsuario);
+    _fornecedorAcesso = FornecedorAcesso.negado;
+    _compraAcesso = CompraAcesso.negado;
+    _podeFazerDevolucao = false;
+    _podeAcessarEtiquetas = false;
     ++_consultaPdv;
     _loading = true;
     _erro = null;
@@ -215,14 +219,15 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
 
     try {
       final autorizacoesJson = await _apiClient.buscarAutorizacoes(idUnicoDoUsuario);
+      if (carga != _cargaDePermissoes) return;
       final ColaboradorAutorizacoesModel carregadas =
           ColaboradorAutorizacoesModel.fromJson(autorizacoesJson);
 
       final papelNoComercio = autorizacoesJson['administradorDaEmpresa'];
-      final bool ehAdministrador =
-          papelNoComercio is bool ? papelNoComercio : perfilAdmin;
+      final bool ehAdministrador = papelNoComercio == true;
       _atualizarPerfilDeAcesso(
-        tipoPerfilUsuario: tipoPerfilUsuario,
+        tipoPerfilUsuario: ehAdministrador ? 'ADMIN'
+            : tipoPerfilUsuario == 'CLIENTE' ? 'CLIENTE' : 'COLABORADOR',
         ehAdministrador: ehAdministrador,
         ehSuperUsuario: perfilSuperUsuario,
       );
@@ -240,15 +245,21 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
           confirmar: true, cancelar: true, receber: true);
       } else {
         try {
-          _fornecedorAcesso = await _fornecedorApiClient.consultarAcesso()
+          final fornecedor = await _fornecedorApiClient.consultarAcesso()
               .timeout(const Duration(seconds: 4));
+          if (carga != _cargaDePermissoes) return;
+          _fornecedorAcesso = fornecedor;
         } catch (_) {
+          if (carga != _cargaDePermissoes) return;
           _fornecedorAcesso = FornecedorAcesso.negado;
         }
         try {
-          _compraAcesso = await _compraApiClient.consultarAcesso()
+          final compras = await _compraApiClient.consultarAcesso()
               .timeout(const Duration(seconds: 4));
+          if (carga != _cargaDePermissoes) return;
+          _compraAcesso = compras;
         } catch (_) {
+          if (carga != _cargaDePermissoes) return;
           _compraAcesso = CompraAcesso.negado;
         }
       }
@@ -260,13 +271,17 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
         _podeAcessarEtiquetas = true;
       } else {
         try {
-          _podeAcessarEtiquetas = await _etiquetaService.buscarAcesso();
+          final etiquetas = await _etiquetaService.buscarAcesso();
+          if (carga != _cargaDePermissoes) return;
+          _podeAcessarEtiquetas = etiquetas;
         } catch (_) {
+          if (carga != _cargaDePermissoes) return;
           _podeAcessarEtiquetas = false;
         }
       }
       _autorizacoesCarregadasComSucesso = true;
     } catch (e) {
+      if (carga != _cargaDePermissoes) return;
       _erro = e.toString();
       _ultimaFalha = e;
       _autorizacoesCarregadasComSucesso = false;
@@ -276,9 +291,11 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
       _fornecedorAcesso = FornecedorAcesso.negado;
       _compraAcesso = CompraAcesso.negado;
     } finally {
-      _loading = false;
-      notifyListeners();
-      if (_inboxPendente != null) unawaited(_recarregarPorAviso());
+      if (carga == _cargaDePermissoes) {
+        _loading = false;
+        notifyListeners();
+        if (_inboxPendente != null) unawaited(_recarregarPorAviso());
+      }
     }
   }
 
@@ -320,6 +337,7 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
   }
 
   void limpar() {
+    ++_cargaDePermissoes;
     ++_consultaPdv;
     _autorizacoes = null;
     _loading = false;

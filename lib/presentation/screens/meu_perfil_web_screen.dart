@@ -1,3 +1,5 @@
+import 'meus_comercios_web.dart';
+import '../../l10n/comercios_conta_texts.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'esqueceu_senha_web.dart';
 import '../../l10n/password_recovery_texts.dart';
@@ -794,6 +796,12 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
       child: Column(
         children: <Widget>[
+          ListTile(
+            leading: const Icon(Icons.storefront_outlined),
+            title: Text(comercioContaText(context, 'title')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showDialog<void>(context: context, builder: (_) => const MeusComerciosWeb()),
+          ),
           ListTile(
             leading: const Icon(Icons.lock_outline),
             title: Text(passwordRecoveryText(context, 'change')),
