@@ -49,12 +49,18 @@ class PermissoesColaboradorWeb extends StatelessWidget {
     bool corresponde(String chave) =>
         PermissaoColaborador.normalizarBusca(context.t(chave)).contains(busca);
 
+    String titulo(PermissaoColaborador permissao) =>
+        permissao == PermissaoColaborador.vendas
+            ? 'web.navigation.operations.pos'
+            : permissao.titulo;
+
     final grupos = <_Area, List<PermissaoColaborador>>{};
     for (final permissao in PermissaoColaborador.values) {
       final area = _Area.daPermissao(permissao);
       if (busca.isEmpty ||
           corresponde(area.chave) ||
-          corresponde(permissao.titulo) ||
+          corresponde(titulo(permissao)) ||
+          (permissao == PermissaoColaborador.vendas && corresponde(permissao.titulo)) ||
           (permissao.grupo == GrupoPermissao.compras &&
               corresponde(permissao.grupo.chave)) ||
           (permissao.grupo == GrupoPermissao.fornecedores &&
@@ -106,7 +112,7 @@ class PermissoesColaboradorWeb extends StatelessWidget {
                         width: largura,
                         child: PermissaoColaboradorWebTile(
                           icone: permissao.icone,
-                          titulo: context.t(permissao.titulo),
+                          titulo: context.t(titulo(permissao)),
                           descricao: context.t(
                             indisponiveis[permissao] ?? permissao.descricao,
                           ),
