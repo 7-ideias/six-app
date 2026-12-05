@@ -6,3 +6,5 @@ bool replaceBrowserLocation(String url) => replaceBrowserLocationImpl(url);
 
 String? publicCheckoutSelection({bool consume = false}) =>
     publicCheckoutSelectionImpl(consume: consume);
+
+bool takeLoginCompanyNotice() => takeLoginCompanyNoticeImpl();

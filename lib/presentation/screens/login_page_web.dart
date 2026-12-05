@@ -16,6 +16,7 @@ import '../components/web_google_sign_in_button.dart';
 import '../components/web_root/web_i18n_gate.dart';
 import '../services/web_authenticated_bootstrap_service.dart';
 import '../components/six_web_splash_scene.dart';
+import '../components/login_company_web_dialog.dart';
 import 'web_auth_gate.dart';
 
 class LoginPageWeb extends StatelessWidget {
@@ -227,6 +228,8 @@ class _LoginPageWebState extends State<_LoginFormWeb> {
   }
 
   Future<void> _completeAuthenticatedLogin() async {
+    await showLoginCompanyWebDialog(context);
+    if (!mounted) return;
     if (widget.voltarAoConvite) {
       Navigator.of(context).pop(true);
       return;
