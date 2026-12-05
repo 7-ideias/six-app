@@ -44,41 +44,65 @@ class NavBarMobile extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
-          children: <Widget>[
-            _NavItem(
-              assetPath: _NavBarAssets.inicio,
-              label: context.t('mobile.nav.home'),
-              selected: selectedIndex == MobileNavigationController.dashIndex,
-              onTap: () => _select(
-                context,
-                controller,
-                MobileNavigationController.dashIndex,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: constraints.maxWidth),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: <Widget>[
+                  _NavItem(
+                    assetPath: _NavBarAssets.inicio,
+                    label: context.t('mobile.nav.home'),
+                    selected:
+                        selectedIndex == MobileNavigationController.dashIndex,
+                    onTap: () => _select(
+                      context,
+                      controller,
+                      MobileNavigationController.dashIndex,
+                    ),
+                  ),
+                  _NavItem(
+                    assetPath: _NavBarAssets.atendimento,
+                    label: context.t('mobile.nav.service'),
+                    selected:
+                        selectedIndex ==
+                        MobileNavigationController.serviceIndex,
+                    onTap: () => _select(
+                      context,
+                      controller,
+                      MobileNavigationController.serviceIndex,
+                    ),
+                  ),
+                  _NavItem(
+                    icon: Icons.inventory_2_outlined,
+                    label: context.t('gestao.catalog.title'),
+                  ),
+                  _NavItem(
+                    icon: Icons.people_outline_rounded,
+                    label: context.t('gestao.people.title'),
+                  ),
+                  _NavItem(
+                    icon: Icons.account_balance_wallet_outlined,
+                    label: context.t('gestao.finance.title'),
+                  ),
+                  _NavItem(
+                    icon: Icons.settings_outlined,
+                    label: context.t('gestao.settings.title'),
+                    selected:
+                        selectedIndex ==
+                        MobileNavigationController.managementIndex,
+                    onTap: () => _select(
+                      context,
+                      controller,
+                      MobileNavigationController.managementIndex,
+                    ),
+                  ),
+                ],
               ),
             ),
-            _NavItem(
-              assetPath: _NavBarAssets.atendimento,
-              label: context.t('mobile.nav.service'),
-              selected:
-                  selectedIndex == MobileNavigationController.serviceIndex,
-              onTap: () => _select(
-                context,
-                controller,
-                MobileNavigationController.serviceIndex,
-              ),
-            ),
-            _NavItem(
-              assetPath: _NavBarAssets.gestao,
-              label: context.t('mobile.nav.management'),
-              selected:
-                  selectedIndex == MobileNavigationController.managementIndex,
-              onTap: () => _select(
-                context,
-                controller,
-                MobileNavigationController.managementIndex,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -119,16 +143,18 @@ class NavBarMobile extends StatelessWidget {
 
 class _NavItem extends StatelessWidget {
   const _NavItem({
-    required this.assetPath,
+    this.assetPath,
+    this.icon,
     required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+    this.selected = false,
+    this.onTap,
+  }) : assert((assetPath == null) != (icon == null));
 
-  final String assetPath;
+  final String? assetPath;
+  final IconData? icon;
   final String label;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -141,8 +167,10 @@ class _NavItem extends StatelessWidget {
         : const Duration(milliseconds: 180);
     final Color foregroundColor = selected ? colors.accent : colors.mutedText;
 
-    return Expanded(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 48),
       child: Semantics(
+        enabled: onTap != null,
         button: true,
         selected: selected,
         label: label,
@@ -183,16 +211,18 @@ class _NavItem extends StatelessWidget {
                             : Colors.transparent,
                         shape: BoxShape.circle,
                       ),
-                      child: SvgPicture.asset(
-                        assetPath,
-                        width: 23,
-                        height: 23,
-                        colorFilter: ColorFilter.mode(
-                          foregroundColor,
-                          BlendMode.srcIn,
-                        ),
-                        excludeFromSemantics: true,
-                      ),
+                      child: icon != null
+                          ? Icon(icon, size: 23, color: foregroundColor)
+                          : SvgPicture.asset(
+                              assetPath!,
+                              width: 23,
+                              height: 23,
+                              colorFilter: ColorFilter.mode(
+                                foregroundColor,
+                                BlendMode.srcIn,
+                              ),
+                              excludeFromSemantics: true,
+                            ),
                     ),
                   ),
                   const SizedBox(height: 1),
@@ -221,5 +251,4 @@ abstract final class _NavBarAssets {
 
   static const String inicio = 'assets/images/navbar/nav-inicio.svg';
   static const String atendimento = 'assets/images/navbar/nav-atendimento.svg';
-  static const String gestao = 'assets/images/navbar/nav-gestao.svg';
 }

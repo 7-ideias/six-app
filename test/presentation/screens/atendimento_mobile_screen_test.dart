@@ -34,15 +34,19 @@ void main() {
     UsuarioProvider().clear();
   });
 
-  testWidgets('navbar mobile mantém apenas os três destinos principais', (
+  testWidgets('navbar mobile exibe seis opções com três prévias sem ação', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(bottomNavigationBar: NavBarMobile())),
     );
 
-    expect(find.text('dash'), findsOneWidget);
-    expect(find.text('Gestão'), findsOneWidget);
+    expect(find.text('Início'), findsOneWidget);
+    expect(find.text('Configurações'), findsOneWidget);
+    for (final label in ['Catálogo', 'Pessoas', 'Financeiro']) {
+      final item = find.ancestor(of: find.text(label), matching: find.byType(InkWell));
+      expect(tester.widget<InkWell>(item).onTap, isNull);
+    }
     expect(find.text('Atendimento'), findsOneWidget);
     expect(find.text('Devoluções'), findsNothing);
   });
@@ -52,7 +56,8 @@ void main() {
   ) async {
     await _pumpAtendimento(tester);
 
-    expect(find.text('Como podemos ajudar hoje?'), findsOneWidget);
+    expect(find.text('Como podemos ajudar hoje?'), findsNothing);
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('Atendimento')), findsOneWidget);
     expect(find.text('Frente de caixa'), findsOneWidget);
     expect(
       find.descendant(

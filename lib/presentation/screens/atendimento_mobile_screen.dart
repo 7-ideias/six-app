@@ -310,7 +310,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
   @override
   Widget build(BuildContext context) {
     return SixMobilePageShell(
-      title: '',
+      title: _txt('atendimento.mobile.title', 'Atendimento'),
       enableAnimatedBackground: false,
       backgroundColor: _bg,
       primaryColor: _primary,
@@ -349,18 +349,6 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 24),
         children: <Widget>[
-          Text(
-            _txt('atendimento.mobile.title', 'Atendimento'),
-            style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-              color: _colors.titleText, fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _txt('atendimento.mobile.editorialSubtitle', 'Como podemos ajudar hoje?'),
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: _colors.mutedText),
-          ),
-          const SizedBox(height: 22),
           LayoutBuilder(
             builder: (context, constraints) {
               final width = (constraints.maxWidth - 12) / 2;

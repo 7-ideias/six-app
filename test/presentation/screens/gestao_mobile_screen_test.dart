@@ -77,7 +77,7 @@ void main() {
       'Financeiro',
       'Configurações',
     ]) {
-      await tester.tap(find.text(title));
+      await tester.tap(find.descendant(of: find.byType(ListView), matching: find.text(title)));
       await tester.pump(const Duration(milliseconds: 80));
     }
 
@@ -95,7 +95,7 @@ void main() {
     await _pumpGestao(tester, area: null);
 
     final Rect introRect = tester.getRect(
-      find.byKey(const ValueKey<String>('gestao-hub-intro')),
+      find.byType(AppBar),
     );
     final Rect firstCardRect = tester.getRect(
       find.byKey(const ValueKey<String>('gestao-hub-card-catalog')),
@@ -105,7 +105,8 @@ void main() {
     );
     final Rect navigationRect = tester.getRect(find.byType(NavBarMobile));
 
-    expect(firstCardRect.top - introRect.bottom, closeTo(22, 2.5));
+    expect(firstCardRect.top, greaterThanOrEqualTo(introRect.bottom));
+    expect(find.text('O que você quer gerenciar?'), findsNothing);
     expect(lastCardRect.bottom, lessThanOrEqualTo(navigationRect.top));
   });
 

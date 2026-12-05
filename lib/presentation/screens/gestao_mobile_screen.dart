@@ -254,7 +254,7 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
     final Widget shell = SixMobilePageShell(
       title:
           isHub
-              ? ''
+              ? context.t('gestao.title', fallback: 'Gestão')
               : _areaTitle(context, area),
       backgroundColor: colors.background,
       primaryColor: colors.primary,
@@ -389,25 +389,6 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
           _sectionContentBottomPadding,
         ),
         children: <Widget>[
-          Text(
-            context.t('gestao.title', fallback: 'Gestão'),
-            style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-              color: colors.titleText,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            context.t(
-              'gestao.hub.title',
-              fallback: 'O que você quer gerenciar?',
-            ),
-            key: const ValueKey<String>('gestao-hub-intro'),
-            style: Theme.of(context,).textTheme.bodyLarge?.copyWith(
-              color: colors.mutedText
-            ),
-          ),
-          const SizedBox(height: 22),
           if (context
               .watch<ColaboradorAutorizacoesProvider>()
               .ehSuperUsuario) ...[
