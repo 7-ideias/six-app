@@ -495,9 +495,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   venda.nomeCliente.trim().isNotEmpty
               ? venda.nomeCliente.trim()
               : null,
-      valorOriginal: _total,
-      valorJaRecebido: 0,
-      valorAberto: _total,
+      valorOriginal: venda != null && !_podeVender ? venda.valorOriginal : _total,
+      valorJaRecebido: venda != null && !_podeVender ? venda.valorOriginal - venda.valorAberto : 0,
+      valorAberto: venda != null && !_podeVender ? venda.valorAberto : _total,
       codigoTipoInicial: venda?.codigoTipoRecebimento,
       idUnicoDaOperacao:
           venda == null
@@ -674,9 +674,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           codigoTipoRecebimento: resultado.codigoTipoRecebimento,
           valorRecebido: resultado.valor,
           recebimentos: resultado.recebimentos,
-          itens: _itens
-              .map((item) => item.toVendaNaoLiquidadaItem())
-              .toList(growable: false),
+          itens: _podeVender
+              ? _itens.map((item) => item.toVendaNaoLiquidadaItem()).toList(growable: false)
+              : [],
           observacao: resultado.observacao ?? 'Recebido pelo PDV mobile',
           idSessaoCaixa: _idSessaoCaixaAtual,
         ),
@@ -839,8 +839,17 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    registrarAcessoVisivel(context, PermissaoColaborador.vendas);
-    context.watch<ColaboradorAutorizacoesProvider>();
+    final permissoes = context.watch<ColaboradorAutorizacoesProvider>();
+    if (!permissoes.podeAcessarFrenteCaixa) {
+      return Scaffold(
+        appBar: AppBar(title: Text(context.t('web.navigation.operations.pos'))),
+        body: Center(child: permissoes.loading
+            ? const CircularProgressIndicator()
+            : Text(context.t('cards.error.permission'))),
+      );
+    }
+    registrarAcessoVisivel(context, permissoes.podeRegistrarVendaPdv
+        ? PermissaoColaborador.vendas : PermissaoColaborador.receber);
     final temItens = _itens.isNotEmpty;
     final bottomPadding = temItens ? 16.0 : 28.0;
 

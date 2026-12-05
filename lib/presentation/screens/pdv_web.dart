@@ -243,11 +243,11 @@ extension _PdvWeb on _PaginaPrincipalWebState {
           context.t(
             _vendaNaoLiquidadaPermiteEdicaoItens
                 ? 'pdv.openSale.loadedMessage'
-                : 'pdv.openSale.loadedReadOnlyMessage',
+                : 'pdv.openSale.readOnlySubtitle',
             fallback:
                 _vendaNaoLiquidadaPermiteEdicaoItens
                     ? 'Venda carregada para revisão. Você pode incluir, remover e alterar quantidades antes de receber.'
-                    : 'Venda carregada para consulta. Como já existem recebimentos, os itens permanecem bloqueados.',
+                    : 'Produtos, quantidades e preços estão bloqueados nesta etapa. Revise os dados e receba o saldo.',
           ),
         ),
         behavior: SnackBarBehavior.floating,
@@ -636,7 +636,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
                     Text(
-                      l10n?.pdvWebTitle ?? 'Frente de caixa',
+                      context.t('web.navigation.operations.pos'),
                       style: TextStyle(
                         fontSize: 21,
                         fontWeight: FontWeight.w900,

@@ -1,3 +1,4 @@
+import '../permissoes_frente_caixa_field.dart';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
@@ -20,18 +21,29 @@ class PermissoesColaboradorMobile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final visiveis = PermissaoColaborador.filtrar(filtro, (key) => context.t(key));
-    if (visiveis.isEmpty) return Text(acessoColaboradorText(context, 'empty'));
+    visiveis.removeWhere((p) => p.operacaoFrenteCaixa);
+    final mostraCaixa = PermissoesFrenteCaixaField.corresponde(context, filtro);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final grupo in GrupoPermissao.values.where((g) => visiveis.any((p) => p.grupo == g))) ...[
-          Padding(
+        for (final grupo in GrupoPermissao.values) ...[
+          if (visiveis.any((p) => p.grupo == grupo) || (grupo == GrupoPermissao.atendimento && mostraCaixa)) Padding(
             padding: const EdgeInsets.only(top: 14, bottom: 6),
             child: Text(
               context.t(grupo.chave),
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
+          if (grupo == GrupoPermissao.atendimento)
+            PermissoesFrenteCaixaField(
+              key: const ValueKey('permissoes-frente-caixa'),
+              marcadas: marcadas,
+              indisponiveis: indisponiveis,
+              onChanged: onChanged,
+              visivel: mostraCaixa,
+              ladoALado: false,
+              tile: PermissaoColaboradorMobileTile.new,
+            ),
           for (final p in visiveis.where(
             (p) => p.grupo == grupo,
           ))
@@ -48,6 +60,7 @@ class PermissoesColaboradorMobile extends StatelessWidget {
               ),
             ),
         ],
+        if (visiveis.isEmpty && !mostraCaixa) Text(acessoColaboradorText(context, 'empty')),
       ],
     );
   }
