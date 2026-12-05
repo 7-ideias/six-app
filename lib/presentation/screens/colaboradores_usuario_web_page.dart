@@ -27,6 +27,8 @@ import '../layouts/six_web_page_shell.dart';
 import '../theme/web_theme_tokens.dart';
 import 'colaborador_convite_web_body.dart';
 
+const double _larguraConteudoColaborador = 1320;
+
 Future<void> showNovoColaboradorWebDialog(BuildContext context, String title) async {
   final sentTo = await showSixWebAnimatedDialog<String>(
       context: context,
@@ -53,7 +55,7 @@ Future<void> showNovoColaboradorWebDialog(BuildContext context, String title) as
                 side: BorderSide(color: tokens.cardBorder),
               ),
               child: SizedBox(
-                width: size.width * 0.78,
+                width: _larguraConteudoColaborador + 48,
                 height: size.height * 0.84,
                 child: const ColaboradorConviteWebBody(),
               ),
@@ -1271,7 +1273,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
         child: Text(_t('colaboradores.editCollaborator', 'Editar colaborador')),
       ),
       content: SizedBox(
-        width: 1320,
+        width: _larguraConteudoColaborador,
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(

@@ -48,7 +48,10 @@ void main() {
           );
           final context = tester.element(find.byType(Scaffold));
           for (final p in PermissaoColaborador.values) {
-            expect(find.widgetWithText(SwitchListTile, context.t(p.titulo)), findsOneWidget);
+            final chave = !mobile && p == PermissaoColaborador.vendas
+                ? 'web.navigation.operations.pos'
+                : p.titulo;
+            expect(find.widgetWithText(SwitchListTile, context.t(chave)), findsOneWidget);
           }
           expect(find.byType(SwitchListTile), findsNWidgets(PermissaoColaborador.values.length));
           final etiquetas = find.widgetWithText(SwitchListTile, 'Labels');
