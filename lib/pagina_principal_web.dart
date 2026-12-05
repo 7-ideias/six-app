@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
@@ -554,6 +555,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       if (mensagem == null || mensagem.isEmpty) return;
 
       final conversaId = idConversaDoAviso(json);
+      if (VisibilidadeChatSuporte.exibindo(conversaId)) return;
       final nome = json['nomeRemetente']?.toString();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

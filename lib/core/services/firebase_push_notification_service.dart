@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'novos_acessos_service.dart';
@@ -332,6 +333,7 @@ class FirebasePushNotificationService {
       return;
     }
 
+    if (VisibilidadeChatSuporte.exibindo(idConversaDoAviso(payload))) return;
     final String title = _titleFrom(message);
     final String body = _bodyFrom(message);
 

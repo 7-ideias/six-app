@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -42,6 +43,20 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
 
   late final ChatSuporteProvider _provider;
   int _lastMessageCount = 0;
+  ModalRoute<dynamic>? _rota;
+  bool _telaAtiva = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _rota = ModalRoute.of(context);
+    _telaAtiva = TickerMode.of(context);
+  }
+
+  String? _conversaVisivel() =>
+      mounted && _telaAtiva && _rota?.isCurrent == true
+          ? _provider.conversaSelecionada?.id
+          : null;
 
   @override
   void initState() {
@@ -54,6 +69,7 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
       idConversaInicial: widget.idConversaInicial,
       idEmpresaInicial: widget.idEmpresaInicial,
     )..addListener(_onProviderChanged);
+    VisibilidadeChatSuporte.registrar(_conversaVisivel);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_provider.initialize());
     });
@@ -61,6 +77,7 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
 
   @override
   void dispose() {
+    VisibilidadeChatSuporte.remover(_conversaVisivel);
     _provider.removeListener(_onProviderChanged);
     _provider.dispose();
     _messageController.dispose();
