@@ -58,6 +58,8 @@ class ChatSuporteConversaModel {
     required this.naoLidasPeloSuporte,
     required this.naoLidasPeloSolicitante,
     required this.retencaoDias,
+    this.avaliacaoId,
+    this.notaAtendimento,
     this.emailSolicitante,
     this.idSuperResponsavel,
     this.nomeSuperResponsavel,
@@ -81,6 +83,8 @@ class ChatSuporteConversaModel {
   final int naoLidasPeloSuporte;
   final int naoLidasPeloSolicitante;
   final int retencaoDias;
+  final String? avaliacaoId;
+  final int? notaAtendimento;
 
   factory ChatSuporteConversaModel.fromJson(Map<String, dynamic> json) {
     return ChatSuporteConversaModel(
@@ -101,6 +105,8 @@ class ChatSuporteConversaModel {
           : ChatSuporteRemetenteTipo.fromApi(json['ultimoRemetenteTipo']),
       naoLidasPeloSuporte: _integer(json['naoLidasPeloSuporte']),
       naoLidasPeloSolicitante: _integer(json['naoLidasPeloSolicitante']),
+      avaliacaoId: _nullableText(json['avaliacaoId']),
+      notaAtendimento: (json['notaAtendimento'] as num?)?.toInt(),
       retencaoDias: _integer(json['retencaoDias'], fallback: 30),
     );
   }
@@ -134,6 +140,7 @@ class ChatSuporteMensagemModel {
     required this.id,
     required this.idConversa,
     required this.idRemetente,
+    this.perfilRemetente,
     required this.nomeRemetente,
     required this.remetenteTipo,
     required this.tipo,
@@ -149,6 +156,7 @@ class ChatSuporteMensagemModel {
   final String idConversa;
   final String idRemetente;
   final String nomeRemetente;
+  final String? perfilRemetente;
   final ChatSuporteRemetenteTipo remetenteTipo;
   final ChatSuporteMensagemTipo tipo;
   final String? texto;
@@ -164,6 +172,7 @@ class ChatSuporteMensagemModel {
       id: _text(json['id']),
       idConversa: _text(json['idConversa']),
       idRemetente: _text(json['idRemetente']),
+      perfilRemetente: _nullableText(json['perfilRemetente']),
       nomeRemetente: _text(json['nomeRemetente'], fallback: 'SixoApp'),
       remetenteTipo: ChatSuporteRemetenteTipo.fromApi(json['remetenteTipo']),
       tipo: ChatSuporteMensagemTipo.fromApi(json['tipo']),

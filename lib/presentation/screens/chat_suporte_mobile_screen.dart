@@ -1,3 +1,4 @@
+import '../components/chat_suporte_avaliacao.dart';
 import '../components/mobile_motion.dart';
 import '../../data/services/chat_suporte/preparar_imagem_chat.dart';
 import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
@@ -128,6 +129,10 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
       },
       child: SixMobilePageShell(
         title: title,
+        toolbarHeight: showingConversation ? 84 : 52,
+        titleWidget: showingConversation
+            ? _buildConversationHeader(context, colors, _provider.conversaSelecionada!)
+            : null,
         backgroundColor: SixMobilePalette.background,
         primaryColor: SixMobilePalette.primary,
         secondaryColor: SixMobilePalette.secondary,
@@ -432,10 +437,7 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
     return Column(
       children: <Widget>[
         SizedBox(height: topInset + 6),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: _buildConversationHeader(context, colors, conversa),
-        ),
+
         if (_provider.erro != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
@@ -461,6 +463,19 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
                 )
               : _buildMessages(context, colors, controller),
         ),
+        if (_provider.ehSuper && conversa.notaAtendimento != null &&
+            conversa.status == ChatSuporteStatus.encerrada)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(context.t('chatSupport.rating.result', fallback: 'Avaliação do solicitante: {score}/5')
+                .replaceAll('{score}', conversa.notaAtendimento.toString())),
+          ),
+        if (!_provider.ehSuper && conversa.avaliacaoId != null &&
+            (conversa.notaAtendimento == null || conversa.status == ChatSuporteStatus.encerrada))
+          ChatSuporteAvaliacao(
+            nota: conversa.notaAtendimento,
+            onAvaliar: _provider.executandoAcao ? null : (nota) => _provider.avaliar(conversa, nota),
+          ),
         if (_provider.ehSuper && !canSend)
           _buildSuperAction(context, colors, conversa)
         else
@@ -485,7 +500,7 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
         .replaceAll('{days}', conversa.retencaoDias.toString());
     final String subtitle = '${conversa.nomeEmpresa} · $retention';
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(18),
@@ -493,21 +508,6 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
       ),
       child: Row(
         children: <Widget>[
-          _provider.ehSuper
-              ? _avatar(colors, conversa.nomeSolicitante)
-              : Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: colors.softAccentSurface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.support_agent_rounded,
-                    color: colors.accent
-                  ),
-                ),
-          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -696,11 +696,13 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            if (_provider.ehSuper || !isMine)
+            if (_provider.ehSuper || !isMine || mensagem.perfilRemetente != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 5),
                 child: Text(
-                  mensagem.nomeRemetente,
+                  mensagem.perfilRemetente == null
+                      ? mensagem.nomeRemetente
+                      : '${mensagem.nomeRemetente} · ${context.t("chatSupport.role.${mensagem.perfilRemetente}", fallback: mensagem.perfilRemetente!)}',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: colors.accent,
                     fontWeight: FontWeight.w800,

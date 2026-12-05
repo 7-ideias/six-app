@@ -131,6 +131,16 @@ class ChatSuporteApiClient {
     return ChatSuporteEnvioMensagemModel.fromJson(_jsonObject(response));
   }
 
+  Future<ChatSuporteConversaModel> avaliar(ChatSuporteConversaModel conversa, int nota) async {
+    final response = await _httpClient.post(
+      _uri('$_base/conversas/${Uri.encodeComponent(conversa.id)}/avaliacoes/${Uri.encodeComponent(conversa.avaliacaoId!)}'),
+      headers: await _headers(idUnicoDaEmpresa: conversa.idUnicoDaEmpresa),
+      body: jsonEncode(nota),
+    );
+    _validar(response, const {200});
+    return ChatSuporteConversaModel.fromJson(_jsonObject(response));
+  }
+
   Future<void> apagarTexto(ChatSuporteMensagemModel mensagem, String empresa) async {
     final response = await _httpClient.delete(
       _uri('$_base/conversas/${Uri.encodeComponent(mensagem.idConversa)}/mensagens/${Uri.encodeComponent(mensagem.id)}/texto'),

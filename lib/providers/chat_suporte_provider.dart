@@ -189,6 +189,21 @@ class ChatSuporteProvider extends ChangeNotifier {
   bool podeApagarTexto(ChatSuporteMensagemModel mensagem) =>
       mensagem.idRemetente == _idUsuarioAtual && !textoApagado(mensagem);
 
+  Future<void> avaliar(ChatSuporteConversaModel conversa, int nota) async {
+    if (_executandoAcao || ehSuper || conversa.avaliacaoId == null || conversa.notaAtendimento != null) return;
+    _executandoAcao = true;
+    notifyListeners();
+    try {
+      final atualizada = await _apiClient.avaliar(conversa, nota);
+      if (_conversaSelecionada?.id == conversa.id) _substituirConversa(atualizada);
+    } catch (_) {
+      _erro = 'CHAT_SUPORTE_ERRO_INESPERADO';
+    } finally {
+      _executandoAcao = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> apagarTexto(ChatSuporteMensagemModel mensagem) async {
     final conversa = _conversaSelecionada;
     if (conversa?.id != mensagem.idConversa || !podeApagarTexto(mensagem)) return;
