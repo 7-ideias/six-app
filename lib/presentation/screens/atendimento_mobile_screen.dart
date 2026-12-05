@@ -474,7 +474,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
             contextualImageFullCard: _businessImageFullCard(
               AtendimentoMobileAssetSlot.vendas,
             ),
-            onTap: _startNewSale,
+            onTap: () => _go(PdvMobileScreen(procedureCoordinator: _procedureCoordinator)),
             enabled: true,
           ),
           AtendimentoMobileCardPreferencia.novoServico: _PrimaryActionData(
@@ -559,25 +559,6 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
     })
         .map((preferencia) => actions[preferencia]!)
         .toList(growable: false);
-  }
-
-  bool _openingNewSale = false;
-
-  Future<void> _startNewSale() async {
-    if (_openingNewSale) return;
-    setState(() => _openingNewSale = true);
-    try {
-      final ProcedureFlowResult result = await _procedureCoordinator.execute(
-        context: context,
-        operationPoint: ProcedureOperationPoint.saleStartBefore,
-      );
-      if (!mounted) return;
-      if (result.shouldContinue) {
-        _go(PdvMobileScreen(procedureCoordinator: _procedureCoordinator));
-      }
-    } finally {
-      if (mounted) setState(() => _openingNewSale = false);
-    }
   }
 
   void _openServicesMenu() {

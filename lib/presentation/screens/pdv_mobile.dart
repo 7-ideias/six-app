@@ -140,13 +140,13 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     _caixaService = widget.caixaService ?? CaixaModule.caixaService;
     _vendaNaoLiquidadaApiClient =
         widget.vendaNaoLiquidadaApiClient ?? VendaNaoLiquidadaApiClient();
+    OperationalProcedurePendingExecutionStore.instance.beginSaleFlow();
     _procedureCoordinator =
         widget.procedureCoordinator ?? OperationalProcedureFlowCoordinator();
     _operationalProcedureService =
         widget.operationalProcedureService ?? OperationalProcedureService();
     final venda = widget.vendaNaoLiquidada;
     if (venda != null) {
-      OperationalProcedurePendingExecutionStore.instance.beginSaleFlow();
       _itens.addAll(
         venda.itens.map(_VendaItemMobile.fromVendaNaoLiquidadaItem),
       );
@@ -249,7 +249,28 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     if (mounted) await _carregarSessaoCaixa();
   }
 
+  bool _aberturaCatalogoEmCurso = false;
+  bool _procedimentoInicialConcluido = false;
+
   Future<void> _abrirSelecaoProduto() async {
+    if (!_podeVender || _enviando || _aberturaCatalogoEmCurso) return;
+    _aberturaCatalogoEmCurso = true;
+    try {
+      if (!_editandoVendaNaoLiquidada && !_procedimentoInicialConcluido) {
+        final result = await _procedureCoordinator.execute(
+          context: context,
+          operationPoint: ProcedureOperationPoint.saleStartBefore,
+        );
+        if (!mounted || !result.shouldContinue) return;
+        _procedimentoInicialConcluido = true;
+      }
+      if (mounted && _podeVender) await _selecionarItensDoCatalogo();
+    } finally {
+      _aberturaCatalogoEmCurso = false;
+    }
+  }
+
+  Future<void> _selecionarItensDoCatalogo() async {
     final PdvMobileProductSelectionLauncher? productSelectionLauncher =
         widget.productSelectionLauncher;
     final NavigatorState navigator = Navigator.of(context);
@@ -735,6 +756,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   void _limparVenda() {
     setState(() {
+      _procedimentoInicialConcluido = false;
       _itens.clear();
     });
   }
@@ -838,7 +860,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       scrolledSurfaceOpacity: 0.66,
       actions: _aguardandoCaixaParaVenda ? const <Widget>[] : <Widget>[
         IconButton(
-          tooltip: 'Adicionar produto',
+          tooltip: context.t('pdv.addProductOrService'),
           onPressed:
               _enviando || !_podeVender ? null : _abrirSelecaoProduto,
           icon: Icon(Icons.add_rounded),
@@ -1110,7 +1132,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                       children: <Widget>[
                         Expanded(
                           child: _buildQuickActionButton(
-                            label: 'Adicionar produto',
+                            label: context.t('pdv.addProductOrService'),
                             helper: 'Produtos e serviços',
                             icon: Icons.add_shopping_cart_rounded,
                             onTap:
@@ -1150,7 +1172,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                       duration: _entryDuration,
                       beginOffset: Offset(0, 0.035),
                       child: _buildQuickActionButton(
-                        label: 'Adicionar produto',
+                        label: context.t('pdv.addProductOrService'),
                         helper: 'Escolher no catálogo',
                         icon: Icons.add_shopping_cart_rounded,
                         onTap:

@@ -805,7 +805,6 @@ class _HomePageMobileState extends State<HomePageMobile> {
                         WorkspaceHomeSection.stock,
                         WorkspaceHomeSection.cash,
                       },
-                      procedure: ProcedureOperationPoint.saleStartBefore,
                     ),
                 onService:
                     () => _openTodayPage(

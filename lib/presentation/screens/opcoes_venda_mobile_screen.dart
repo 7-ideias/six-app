@@ -4,8 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/models/usuario_model.dart';
-import '../../data/models/operational_procedure_flow_models.dart';
-import '../../data/models/operational_procedure_models.dart';
 import '../../design_system/themes/six_mobile_color_scheme.dart';
 import '../../design_system/themes/six_mobile_palette.dart';
 import '../../domain/services/usuario/usuario_service.dart';
@@ -68,7 +66,6 @@ class _OpcoesVendaMobileScreenState extends State<OpcoesVendaMobileScreen> {
   late final MobileCardOrderPreferenceController<VendasMobileCardPreferencia>
   _ordemCardsController;
   late final VendasMobileAssetsContextController _businessVisuals;
-  bool _openingNewSale = false;
 
   @override
   void initState() {
@@ -137,8 +134,7 @@ class _OpcoesVendaMobileScreenState extends State<OpcoesVendaMobileScreen> {
             assetAcento: _saleAssetAcento,
             backgroundImageUrl: _businessImageUrl(VendasMobileAssetSlot.vendas),
             accentColor: _accentColor,
-            loading: _openingNewSale,
-            onTap: _startNewSale,
+            onTap: () => _go(PdvMobileScreen(procedureCoordinator: _procedureCoordinator)),
           ),
           VendasMobileCardPreferencia.vendasAReceber: _SaleActionData(
             preferencia: VendasMobileCardPreferencia.vendasAReceber,
@@ -305,22 +301,6 @@ class _OpcoesVendaMobileScreenState extends State<OpcoesVendaMobileScreen> {
     );
   }
 
-  Future<void> _startNewSale() async {
-    if (_openingNewSale) return;
-    setState(() => _openingNewSale = true);
-    try {
-      final ProcedureFlowResult result = await _procedureCoordinator.execute(
-        context: context,
-        operationPoint: ProcedureOperationPoint.saleStartBefore,
-      );
-      if (!mounted) return;
-      if (result.shouldContinue) {
-        _go(PdvMobileScreen(procedureCoordinator: _procedureCoordinator));
-      }
-    } finally {
-      if (mounted) setState(() => _openingNewSale = false);
-    }
-  }
 
   void _go(Widget page) {
     final NovaVendaMobileNavigate? navigate = widget.onNavigate;
