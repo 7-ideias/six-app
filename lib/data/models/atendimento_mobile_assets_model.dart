@@ -7,7 +7,8 @@ enum AtendimentoMobileAssetSlot {
   consultarVendas('CONSULTAR_VENDAS'),
   receber('RECEBER'),
   operacoesCaixa('OPERACOES_CAIXA'),
-  devolucao('DEVOLUCAO');
+  devolucao('DEVOLUCAO'),
+  compras('COMPRAS');
 
   const AtendimentoMobileAssetSlot(this.backendCode);
   final String backendCode;

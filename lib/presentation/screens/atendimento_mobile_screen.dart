@@ -376,7 +376,8 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
                   final action = actions[index];
                   // Only an unpaired card may span the row.
                   final horizontal = actions.length.isOdd && index == actions.length - 1 &&
-                      action.preferencia != AtendimentoMobileCardPreferencia.consultarVendas;
+                      action.preferencia != AtendimentoMobileCardPreferencia.consultarVendas &&
+                      action.preferencia != AtendimentoMobileCardPreferencia.compras;
                   final cardWidth = horizontal ? constraints.maxWidth : width;
                   final cardHeight = horizontal ? horizontalHeight : gridHeight;
 
@@ -534,6 +535,14 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
             ),
             onTap: _openCashOperations,
             enabled: true,
+          ),
+          AtendimentoMobileCardPreferencia.compras: _PrimaryActionData(
+            preferencia: AtendimentoMobileCardPreferencia.compras,
+            id: 'purchases',
+            title: context.t('web.navigation.operations.purchases'),
+            contextualImageUrl: _businessImageUrl(AtendimentoMobileAssetSlot.compras),
+            contextualImageFullCard: _businessImageFullCard(AtendimentoMobileAssetSlot.compras),
+            onTap: null,
           ),
           AtendimentoMobileCardPreferencia.devolucao: _PrimaryActionData(
             preferencia: AtendimentoMobileCardPreferencia.devolucao,

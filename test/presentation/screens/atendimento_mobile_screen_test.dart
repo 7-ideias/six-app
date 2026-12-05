@@ -70,6 +70,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Compras aparece sem navegar ao toque', (tester) async {
+    final destinos = await _pumpAtendimento(tester);
+    final card = find.byKey(const ValueKey<String>('atendimento-action-purchases'));
+    await tester.ensureVisible(card);
+    expect(find.descendant(of: card, matching: find.text('Compras')), findsOneWidget);
+    await tester.tap(card);
+    await tester.pump();
+    expect(destinos, isEmpty);
+  });
+
   testWidgets('mantém layout sem overflow entre 320 e 430 px', (
     WidgetTester tester,
   ) async {
@@ -557,7 +567,7 @@ void _expectActionCardHierarchy(WidgetTester tester) {
   );
   final reference = size('new-sale');
   expect(reference.height, greaterThan(reference.width));
-  for (final id in ['new-service', 'consult-sales', 'receive', 'cash', 'return']) {
+  for (final id in ['new-service', 'consult-sales', 'receive', 'cash', 'return', 'purchases']) {
     expect(size(id), reference, reason: id);
   }
 }

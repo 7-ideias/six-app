@@ -653,6 +653,7 @@ void main() {
         'NOVO_SERVICO',
         'OPERACOES_CAIXA',
         'CONSULTAR_VENDAS',
+        'COMPRAS',
       ]);
       expect(preferencias.toJson()['ordemCardsVendasMobile'], <String>[
         'CONSULTAR_VENDAS',
