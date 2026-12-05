@@ -1,3 +1,4 @@
+import '../components/mobile_motion.dart';
 import '../../data/services/chat_suporte/preparar_imagem_chat.dart';
 import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
 import 'dart:async';
@@ -1432,9 +1433,10 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
     SixMobileColorScheme colors,
     ChatSuporteStatus status,
   ) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final Color foreground = switch (status) {
-      ChatSuporteStatus.aguardandoSuporte => colors.error,
-      ChatSuporteStatus.emAtendimento => colors.accent,
+      ChatSuporteStatus.aguardandoSuporte => dark ? Colors.amber.shade300 : Colors.amber.shade900,
+      ChatSuporteStatus.emAtendimento => dark ? Colors.green.shade300 : Colors.green.shade800,
       ChatSuporteStatus.encerrada => colors.mutedText,
     };
     return Container(
@@ -1444,13 +1446,30 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
         borderRadius: BorderRadius.circular(99),
         border: Border.all(color: foreground.withValues(alpha: 0.32)),
       ),
-      child: Text(
-        _statusLabel(context, status),
-        style: TextStyle(
-          color: foreground,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (status != ChatSuporteStatus.encerrada) ...[
+            ExcludeSemantics(
+              child: SixPulsingBadge(
+                enabled: !MediaQuery.disableAnimationsOf(context) &&
+                    !MediaQuery.accessibleNavigationOf(context),
+                child: Icon(
+                  status == ChatSuporteStatus.aguardandoSuporte
+                      ? Icons.hourglass_empty_rounded
+                      : Icons.circle,
+                  size: status == ChatSuporteStatus.aguardandoSuporte ? 14 : 9,
+                  color: foreground,
+                ),
+              ),
+            ),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            _statusLabel(context, status),
+            style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w800),
+          ),
+        ],
       ),
     );
   }

@@ -1,3 +1,4 @@
+import '../components/mobile_motion.dart';
 import '../../data/services/chat_suporte/preparar_imagem_chat.dart';
 import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -1428,7 +1429,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   ) {
     final Color foreground = switch (status) {
       ChatSuporteStatus.aguardandoSuporte => tokens.warning,
-      ChatSuporteStatus.emAtendimento => tokens.info,
+      ChatSuporteStatus.emAtendimento => tokens.success,
       ChatSuporteStatus.encerrada => tokens.statusNeutral,
     };
     return Container(
@@ -1438,13 +1439,30 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
         borderRadius: BorderRadius.circular(99),
         border: Border.all(color: foreground.withValues(alpha: 0.30)),
       ),
-      child: Text(
-        _statusLabel(context, status),
-        style: TextStyle(
-          color: foreground,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (status != ChatSuporteStatus.encerrada) ...[
+            ExcludeSemantics(
+              child: SixPulsingBadge(
+                enabled: !MediaQuery.disableAnimationsOf(context) &&
+                    !MediaQuery.accessibleNavigationOf(context),
+                child: Icon(
+                  status == ChatSuporteStatus.aguardandoSuporte
+                      ? Icons.hourglass_empty_rounded
+                      : Icons.circle,
+                  size: status == ChatSuporteStatus.aguardandoSuporte ? 14 : 9,
+                  color: foreground,
+                ),
+              ),
+            ),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            _statusLabel(context, status),
+            style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w800),
+          ),
+        ],
       ),
     );
   }
