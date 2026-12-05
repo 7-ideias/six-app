@@ -1271,7 +1271,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
         child: Text(_t('colaboradores.editCollaborator', 'Editar colaborador')),
       ),
       content: SizedBox(
-        width: 680,
+        width: 1320,
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
@@ -1282,13 +1282,15 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
               children: <Widget>[
                 LayoutBuilder(builder: (context, bounds) {
                   final width = bounds.maxWidth;
+                  final wide = width >= 1024;
                   final half = width < 560 ? width : (width - 12) / 2;
+                  final unit = (width - 36) / 16;
                   return Wrap(
                     spacing: 12,
                     runSpacing: 12,
                     children: <Widget>[
                       SizedBox(
-                        width: half,
+                        width: wide ? unit * 4 : half,
                         child: TextFormField(
                           controller: _nome,
                           decoration: _input(
@@ -1306,7 +1308,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                         ),
                       ),
                       SizedBox(
-                        width: half,
+                        width: wide ? unit * 3 : half,
                         child: TextFormField(
                           controller: _nomeDeGuerra,
                           decoration: _input(
@@ -1316,7 +1318,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                         ),
                       ),
                       SizedBox(
-                        width: width < 560 ? width : (width - 12) * .60,
+                        width: wide ? unit * 6 : half,
                         child: TextFormField(
                           controller: _email,
                           readOnly: true,
@@ -1328,7 +1330,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                         ),
                       ),
                       SizedBox(
-                        width: width < 560 ? width : (width - 12) * .40,
+                        width: wide ? unit * 3 : half,
                         child: TextFormField(
                           controller: _celular,
                           decoration: _input(
@@ -1348,26 +1350,51 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                if (widget.resumo.possuiVinculo)
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(acessoColaboradorText(context, 'access')),
-                    subtitle: Text(acessoColaboradorText(context, 'hint')),
-                    value: _ativo,
-                    onChanged: (value) => setState(() => _ativo = value),
-                  ),
-                TextField(
-                  controller: _buscaPermissao,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: acessoColaboradorText(context, 'search'),
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _buscaPermissao.text.isEmpty ? null : IconButton(
-                      tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-                      icon: const Icon(Icons.close),
-                      onPressed: () => setState(_buscaPermissao.clear),
-                    ),
-                  ),
+                LayoutBuilder(
+                  builder: (context, bounds) {
+                    final ladoALado = widget.resumo.possuiVinculo &&
+                        bounds.maxWidth >= 840;
+                    final largura = ladoALado
+                        ? (bounds.maxWidth - 24) / 2
+                        : bounds.maxWidth;
+                    return Wrap(
+                      spacing: 24,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (widget.resumo.possuiVinculo)
+                          SizedBox(
+                            width: largura,
+                            child: SwitchListTile.adaptive(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(acessoColaboradorText(context, 'access')),
+                              subtitle: Text(acessoColaboradorText(context, 'hint')),
+                              value: _ativo,
+                              onChanged: (value) => setState(() => _ativo = value),
+                            ),
+                          ),
+                        SizedBox(
+                          width: largura,
+                          child: TextField(
+                            controller: _buscaPermissao,
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              labelText: acessoColaboradorText(context, 'search'),
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: _buscaPermissao.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: MaterialLocalizations.of(context)
+                                          .deleteButtonTooltip,
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () => setState(_buscaPermissao.clear),
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 if (context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true &&
                     (_buscaPermissao.text.trim().isEmpty || PermissaoColaborador.normalizarBusca(context.t('chatSupport.delegate.title')).contains(PermissaoColaborador.normalizarBusca(_buscaPermissao.text))))
