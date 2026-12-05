@@ -24,7 +24,22 @@ class _MeusComerciosWebState extends State<MeusComerciosWeb> {
   Widget build(BuildContext context) {
     String text(String key) => comercioContaText(context, key);
     return ListenableBuilder(listenable: state, builder: (context, _) {
-      return AlertDialog(scrollable: true, title: Text(text('title')),
+      final criado = state.comercioCriado;
+      if (criado != null) {
+        return AlertDialog(
+          scrollable: true,
+          icon: Icon(Icons.check_circle_rounded, size: 48, color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.greenAccent.shade100 : Colors.green.shade800),
+          title: Text(text('created')),
+          content: SizedBox(width: 400, child: Text(text('loginAgain').replaceAll('{nome}', criado))),
+          actions: [FilledButton(
+              autofocus: true,
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(text('gotIt')),
+            )],
+        );
+      }
+      return PopScope(canPop: !state.enviando, child: AlertDialog(scrollable: true, title: Text(text('title')),
         content: SizedBox(width: 440, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           FutureBuilder<List<EmpresaVinculoWebModel>>(
             future: state.comercios,
@@ -48,12 +63,9 @@ class _MeusComerciosWebState extends State<MeusComerciosWeb> {
           if (state.mensagem != null) Padding(padding: const EdgeInsets.only(top: 8),
               child: Semantics(liveRegion: true, child: Text(text(state.mensagem!)))),
           const SizedBox(height: 12),
-          FilledButton(onPressed: state.enviando || state.nome.isEmpty ? null : () async {
-            await state.criar();
-            if (mounted && state.mensagem == 'created') nome.clear();
-          }, child: Text(text('create'))),
+          FilledButton(onPressed: state.enviando || state.nome.isEmpty ? null : state.criar, child: Text(text('create'))),
         ])),
-        actions: [TextButton(onPressed: state.enviando ? null : () => Navigator.pop(context), child: Text(text('close')))]);
+        actions: [TextButton(onPressed: state.enviando ? null : () => Navigator.pop(context), child: Text(text('close')))]));
     });
   }
 }

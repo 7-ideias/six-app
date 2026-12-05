@@ -8,6 +8,7 @@ class ComerciosContaController extends ChangeNotifier {
   String nome = '';
   bool enviando = false;
   String? mensagem;
+  String? comercioCriado;
   bool _disposed = false;
 
   void atualizarNome(String value) {
@@ -22,16 +23,16 @@ class ComerciosContaController extends ChangeNotifier {
   }
 
   Future<void> criar() async {
-    if (enviando || nome.isEmpty) return;
+    if (enviando || nome.isEmpty || comercioCriado != null) return;
+    final nomeEnviado = nome;
     enviando = true;
     mensagem = null;
     notifyListeners();
     try {
-      await ComerciosDaConta().criar(nome);
+      await ComerciosDaConta().criar(nomeEnviado);
       if (_disposed) return;
       nome = '';
-      mensagem = 'created';
-      comercios = UsuarioService().listarEmpresasVinculadas();
+      comercioCriado = nomeEnviado;
     } catch (_) {
       mensagem = 'failed';
     } finally {
