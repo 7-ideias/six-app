@@ -29,7 +29,8 @@ import 'package:sixpos/presentation/controllers/mobile_card_order_preference_con
 import 'package:sixpos/presentation/coordinators/operational_procedure_flow_coordinator.dart';
 import 'package:sixpos/presentation/screens/devolucoes_produtos_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/notificacoes_mobile_screen.dart';
-import 'package:sixpos/presentation/screens/opcoes_venda_mobile_screen.dart';
+import 'consulta_vendas_mobile_screen.dart';
+import 'pdv_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/operacoes_caixa_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/receber_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/opcoes_servicos_atendimento_mobile_screen.dart';
@@ -110,13 +111,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
         widget.procedureCoordinator ?? OperationalProcedureFlowCoordinator();
     _ordemCardsController =
         MobileCardOrderPreferenceController<AtendimentoMobileCardPreferencia>(
-            ordemPadrao: const <AtendimentoMobileCardPreferencia>[
-              AtendimentoMobileCardPreferencia.novaVenda,
-              AtendimentoMobileCardPreferencia.novoServico,
-              AtendimentoMobileCardPreferencia.receber,
-              AtendimentoMobileCardPreferencia.devolucao,
-              AtendimentoMobileCardPreferencia.operacoesCaixa,
-            ],
+            ordemPadrao: AtendimentoMobileCardPreferencia.values,
             selecionarOrdem:
                 (preferencias) => preferencias.ordemCardsAtendimentoMobile,
             persistirOrdem:
@@ -379,8 +374,9 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
                 runSpacing: 12,
                 children: List<Widget>.generate(actions.length, (index) {
                   final action = actions[index];
-                  // The last position owns the wide layout, regardless of action.
-                  final horizontal = index == actions.length - 1;
+                  // Only an unpaired card may span the row.
+                  final horizontal = actions.length.isOdd && index == actions.length - 1 &&
+                      action.preferencia != AtendimentoMobileCardPreferencia.consultarVendas;
                   final cardWidth = horizontal ? constraints.maxWidth : width;
                   final cardHeight = horizontal ? horizontalHeight : gridHeight;
 
@@ -469,7 +465,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
           AtendimentoMobileCardPreferencia.novaVenda: _PrimaryActionData(
             preferencia: AtendimentoMobileCardPreferencia.novaVenda,
             id: 'new-sale',
-            title: _txt('atendimento.mobile.newSaleTitle', 'Vendas'),
+            title: context.t('web.navigation.operations.pos'),
             assetContorno: _saleAssetContorno,
             assetAcento: _saleAssetAcento,
             contextualImageUrl: _businessImageUrl(
@@ -478,13 +474,13 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
             contextualImageFullCard: _businessImageFullCard(
               AtendimentoMobileAssetSlot.vendas,
             ),
-            onTap: _openSalesMenu,
+            onTap: _startNewSale,
             enabled: true,
           ),
           AtendimentoMobileCardPreferencia.novoServico: _PrimaryActionData(
             preferencia: AtendimentoMobileCardPreferencia.novoServico,
             id: 'new-service',
-            title: _txt('atendimento.mobile.newServiceTitle', 'Serviços'),
+            title: context.t('web.navigation.operations.technicalService'),
             assetContorno: _serviceAssetContorno,
             assetAcento: _serviceAssetAcento,
             contextualImageUrl: _businessImageUrl(
@@ -495,6 +491,14 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
             ),
             onTap: _openServicesMenu,
             enabled: true,
+          ),
+          AtendimentoMobileCardPreferencia.consultarVendas: _PrimaryActionData(
+            preferencia: AtendimentoMobileCardPreferencia.consultarVendas,
+            id: 'consult-sales',
+            title: context.t('web.navigation.operations.sales'),
+            contextualImageUrl: _businessImageUrl(AtendimentoMobileAssetSlot.consultarVendas),
+            contextualImageFullCard: _businessImageFullCard(AtendimentoMobileAssetSlot.consultarVendas),
+            onTap: () => _go(ConsultaVendasMobileScreen()),
           ),
           AtendimentoMobileCardPreferencia.receber: _PrimaryActionData(
             preferencia: AtendimentoMobileCardPreferencia.receber,
@@ -514,7 +518,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
           AtendimentoMobileCardPreferencia.operacoesCaixa: _PrimaryActionData(
             preferencia: AtendimentoMobileCardPreferencia.operacoesCaixa,
             id: 'cash',
-            title: _txt('atendimento.mobile.cashOperationsTitle', 'Caixa'),
+            title: context.t('web.navigation.operations.cash'),
             assetContorno: _cashAssetContorno,
             assetAcento: _cashAssetAcento,
             contextualImageUrl: _businessImageUrl(
@@ -529,7 +533,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
           AtendimentoMobileCardPreferencia.devolucao: _PrimaryActionData(
             preferencia: AtendimentoMobileCardPreferencia.devolucao,
             id: 'return',
-            title: _txt('atendimento.mobile.returnsShort', 'Devoluções'),
+            title: context.t('web.navigation.operations.returns'),
             assetContorno: _returnAssetContorno,
             assetAcento: _returnAssetAcento,
             contextualImageUrl: _businessImageUrl(
@@ -548,16 +552,32 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
       if (item == AtendimentoMobileCardPreferencia.receber ||
           item == AtendimentoMobileCardPreferencia.operacoesCaixa) return permissoes.podeReceberVendaPdv;
       if (item == AtendimentoMobileCardPreferencia.novaVenda) {
-        return permissoes.podeRegistrarVendaPdv || permissoes.podeConsultarVendas || permissoes.podeReceberVendaPdv;
+        return permissoes.podeRegistrarVendaPdv;
       }
+      if (item == AtendimentoMobileCardPreferencia.consultarVendas) return permissoes.podeConsultarVendas;
       return true;
     })
         .map((preferencia) => actions[preferencia]!)
         .toList(growable: false);
   }
 
-  void _openSalesMenu() {
-    _go(OpcoesVendaMobileScreen(procedureCoordinator: _procedureCoordinator));
+  bool _openingNewSale = false;
+
+  Future<void> _startNewSale() async {
+    if (_openingNewSale) return;
+    setState(() => _openingNewSale = true);
+    try {
+      final ProcedureFlowResult result = await _procedureCoordinator.execute(
+        context: context,
+        operationPoint: ProcedureOperationPoint.saleStartBefore,
+      );
+      if (!mounted) return;
+      if (result.shouldContinue) {
+        _go(PdvMobileScreen(procedureCoordinator: _procedureCoordinator));
+      }
+    } finally {
+      if (mounted) setState(() => _openingNewSale = false);
+    }
   }
 
   void _openServicesMenu() {
@@ -603,10 +623,10 @@ class _AtendimentoEditorialCard extends StatelessWidget {
     final url = data.contextualImageUrl;
     final fallback = ColoredBox(
       color: const Color(0xFF25282C),
-      child: Center(
+      child: data.assetContorno == null ? null : Center(
         child: SixImagemCanetinha(
-          assetContorno: data.assetContorno,
-          assetAcento: data.assetAcento,
+          assetContorno: data.assetContorno!,
+          assetAcento: data.assetAcento!,
           largura: 72,
           altura: 72,
           fit: BoxFit.contain,
@@ -705,8 +725,8 @@ class _PrimaryActionData {
     required this.preferencia,
     required this.id,
     required this.title,
-    required this.assetContorno,
-    required this.assetAcento,
+    this.assetContorno,
+    this.assetAcento,
     this.contextualImageUrl,
     this.contextualImageFullCard = false,
     required this.onTap,
@@ -716,8 +736,8 @@ class _PrimaryActionData {
   final AtendimentoMobileCardPreferencia preferencia;
   final String id;
   final String title;
-  final String assetContorno;
-  final String assetAcento;
+  final String? assetContorno;
+  final String? assetAcento;
   final String? contextualImageUrl;
   final bool contextualImageFullCard;
   final VoidCallback? onTap;

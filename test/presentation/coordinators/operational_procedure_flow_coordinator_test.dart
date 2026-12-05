@@ -184,9 +184,10 @@ void main() {
     expect(
       menuSource,
       contains(
-        'OpcoesVendaMobileScreen(procedureCoordinator: _procedureCoordinator)',
+        'PdvMobileScreen(procedureCoordinator: _procedureCoordinator)',
       ),
     );
+    expect(menuSource, contains('ProcedureOperationPoint.saleStartBefore'));
     expect(saleSource, contains('ProcedureOperationPoint.saleStartBefore'));
     expect(saleSource, contains('_procedureCoordinator'));
     expect(saleSource, contains('Future<void> _startNewSale() async'));

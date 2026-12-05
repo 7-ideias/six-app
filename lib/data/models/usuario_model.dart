@@ -817,6 +817,7 @@ extension GestaoMobileCardPreferenciaApi on GestaoMobileCardPreferencia {
 enum AtendimentoMobileCardPreferencia {
   novaVenda,
   novoServico,
+  consultarVendas,
   receber,
   operacoesCaixa,
   devolucao,
@@ -830,6 +831,8 @@ extension AtendimentoMobileCardPreferenciaApi
         return 'NOVA_VENDA';
       case AtendimentoMobileCardPreferencia.novoServico:
         return 'NOVO_SERVICO';
+      case AtendimentoMobileCardPreferencia.consultarVendas:
+        return 'CONSULTAR_VENDAS';
       case AtendimentoMobileCardPreferencia.receber:
         return 'RECEBER';
       case AtendimentoMobileCardPreferencia.operacoesCaixa:
@@ -847,6 +850,8 @@ extension AtendimentoMobileCardPreferenciaApi
       case 'NOVO_SERVICO':
       case 'SERVICOS':
         return AtendimentoMobileCardPreferencia.novoServico;
+      case 'CONSULTAR_VENDAS':
+        return AtendimentoMobileCardPreferencia.consultarVendas;
       case 'RECEBER':
         return AtendimentoMobileCardPreferencia.receber;
       case 'OPERACOES_CAIXA':
@@ -861,11 +866,18 @@ extension AtendimentoMobileCardPreferenciaApi
 
   static List<AtendimentoMobileCardPreferencia> normalizarOrdem(
     dynamic value,
-  ) => _normalizarOrdemDeCards<AtendimentoMobileCardPreferencia>(
-    value,
-    AtendimentoMobileCardPreferencia.values,
-    tryFromCodigo,
-  );
+  ) {
+    final ordemPadrao = AtendimentoMobileCardPreferencia.values;
+    // As preferências anteriores continham os cinco cards originais.
+    final ordem = value is List && value.length == ordemPadrao.length - 1
+        ? [...value, AtendimentoMobileCardPreferencia.consultarVendas]
+        : value;
+    return _normalizarOrdemDeCards<AtendimentoMobileCardPreferencia>(
+      ordem,
+      ordemPadrao,
+      tryFromCodigo,
+    );
+  }
 }
 
 enum VendasMobileCardPreferencia { novaVenda, vendasAReceber, consultarVendas }

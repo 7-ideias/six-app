@@ -3,6 +3,9 @@ import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/data/models/venda_descricao_padrao.dart';
 import 'dart:convert';
 
+import 'atendimentos_tecnicos_pendentes_pagamento_mobile_screen.dart';
+import 'vendas_nao_liquidadas_mobile_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -237,6 +240,13 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
     if (!mounted) return;
     await _carregarSessaoCaixa();
+  }
+
+  Future<void> _abrirRecebiveis(Widget pagina) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => pagina),
+    );
+    if (mounted) await _carregarSessaoCaixa();
   }
 
   Future<void> _abrirSelecaoProduto() async {
@@ -816,9 +826,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       title:
           _editandoVendaNaoLiquidada
               ? 'Receber venda'
-              : (temItens
-                  ? 'Balcão de venda'
-                  : _txt('atendimento.mobile.newSaleTitle', 'Vendas')),
+              : context.t('web.navigation.operations.pos'),
       backgroundColor: SixMobilePalette.background,
       primaryColor: SixMobilePalette.primary,
       secondaryColor: SixMobilePalette.secondary,
@@ -907,10 +915,27 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                       ],
                     ),
                   ),
-                ] else ...<Widget>[
-                  SizedBox(height: _initialBottomBreathingSpace(context)),
                 ],
               ],
+              if (_podeReceber && !temItens && !_editandoVendaNaoLiquidada) ...[
+                const SizedBox(height: 12),
+                _buildQuickActionButton(
+                  label: context.t('atendimento.mobile.salesToReceiveTitle'),
+                  helper: context.t('atendimento.mobile.salesToReceiveSubtitle'),
+                  icon: Icons.payments_outlined,
+                  onTap: () => _abrirRecebiveis(VendasNaoLiquidadasMobileScreen()),
+                ),
+                const SizedBox(height: 8),
+                _buildQuickActionButton(
+                  label: context.t('atendimento.mobile.servicesToReceiveTitle'),
+                  helper: context.t('atendimento.mobile.servicesToReceiveSubtitle'),
+                  icon: Icons.build_circle_outlined,
+                  onTap: () => _abrirRecebiveis(
+                    AtendimentosTecnicosPendentesPagamentoMobileScreen(),
+                  ),
+                ),
+              ],
+              if (!temItens) SizedBox(height: _initialBottomBreathingSpace(context)),
             ],
           ),
         );
@@ -1353,7 +1378,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           Text(
             _editandoVendaNaoLiquidada
                 ? 'Venda em aberto'
-                : _txt('atendimento.mobile.newSaleTitle', 'Vendas'),
+                : context.t('web.navigation.operations.pos'),
             textAlign: TextAlign.center,
             style: TextStyle(
               color: SixMobilePalette.titleText,

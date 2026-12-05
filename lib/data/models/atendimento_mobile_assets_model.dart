@@ -4,6 +4,7 @@ import 'perfil_negocio_model.dart';
 enum AtendimentoMobileAssetSlot {
   vendas('VENDAS'),
   servicos('SERVICOS'),
+  consultarVendas('CONSULTAR_VENDAS'),
   receber('RECEBER'),
   operacoesCaixa('OPERACOES_CAIXA'),
   devolucao('DEVOLUCAO');

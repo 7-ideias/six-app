@@ -523,7 +523,7 @@ class _DevolucoesProdutosMobileScreenState
   @override
   Widget build(BuildContext context) {
     return SixMobilePageShell(
-      title: _t('devolucao.mobile.title'),
+      title: _t('web.navigation.operations.returns'),
       backgroundColor: SixMobilePalette.background,
       primaryColor: SixMobilePalette.primary,
       secondaryColor: SixMobilePalette.secondary,
