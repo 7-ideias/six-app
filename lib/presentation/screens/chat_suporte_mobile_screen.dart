@@ -711,18 +711,28 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
                 padding: const EdgeInsets.only(bottom: 7),
                 child: _buildRemoteImage(context, colors, arquivo),
               ),
-            if (mensagem.texto != null)
+            if (!_provider.textoApagado(mensagem))
               Text(
                 mensagem.texto!,
                 style: Theme.of(
                   context,
                 ).textTheme.bodyMedium?.copyWith(color: colors.titleText),
               ),
+            if (_provider.textoApagado(mensagem) && mensagem.arquivos.isEmpty)
+              Text(context.t('chatSupport.deleted', fallback: 'Mensagem apagada'),
+                  style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 4),
             Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.end,
               children: <Widget>[
+                if (_provider.podeApagarTexto(mensagem))
+                  IconButton(
+                    tooltip: _rotuloApagar(mensagem),
+                    iconSize: 17,
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _confirmarApagar(mensagem),
+                  ),
                 Text(
                   context.read<LocaleSettingsProvider>().formatTime(
                     mensagem.criadaEm,
@@ -1576,6 +1586,37 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
         fallback: 'Não foi possível atualizar o chat. Tente novamente.',
       ),
     };
+  }
+
+  String _rotuloApagar(ChatSuporteMensagemModel mensagem) => mensagem.arquivos.isEmpty
+      ? context.t('chatSupport.deleteMessage', fallback: 'Apagar mensagem')
+      : context.t('chatSupport.deleteCaption', fallback: 'Apagar legenda');
+
+  Future<void> _confirmarApagar(ChatSuporteMensagemModel mensagem) async {
+    final titulo = _rotuloApagar(mensagem);
+    final detalhe = mensagem.arquivos.isEmpty
+        ? context.t('chatSupport.deleteMessageHint', fallback: 'O texto será apagado para todos na conversa.')
+        : context.t('chatSupport.deleteCaptionHint', fallback: 'A foto continuará na conversa. A legenda será apagada para todos.');
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(titulo),
+        content: Text(detalhe),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(MaterialLocalizations.of(dialogContext).cancelButtonLabel)),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(titulo)),
+        ],
+      ),
+    );
+    if (!mounted || confirmado != true) return;
+    try {
+      await _provider.apagarTexto(mensagem);
+    } catch (_) {
+      if (mounted) _showFeedback(context.t('chatSupport.error.generic',
+          fallback: 'Não foi possível atualizar o chat. Tente novamente.'));
+    }
   }
 
   void _showFeedback(String message) {
