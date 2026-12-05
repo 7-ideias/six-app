@@ -20,6 +20,10 @@ echo "[LOG SIX] Web API base URL: $API_URL"
 # Resolve only when manifests/SDK change or cached packages are unavailable.
 CACHE_DIR=".dart_tool/six_web_build"
 mkdir -p "$CACHE_DIR"
+# Serialize builds that write to the same output directory.
+exec 9>"$CACHE_DIR/build.lock"
+flock 9
+
 DEPENDENCIES_KEY="$(python3 scripts/lib/web_build_fingerprint.py dependencies)"
 if [[ "${SIXAPP_REFRESH_DEPS:-0}" == 1 ]] ||
    [[ "$(cat "$CACHE_DIR/dependencies" 2>/dev/null || true)" != "$DEPENDENCIES_KEY" ]] ||
@@ -33,16 +37,21 @@ if [[ "${SIXAPP_REFRESH_DEPS:-0}" == 1 ]] ||
   python3 scripts/lib/web_build_fingerprint.py dependencies > "$CACHE_DIR/dependencies"
 fi
 
-BUILD_KEY="$(python3 scripts/lib/web_build_fingerprint.py sources):$API_URL"
+SOURCE_KEY="$(python3 scripts/lib/web_build_fingerprint.py sources)"
+BUILD_KEY="$SOURCE_KEY:$API_URL"
+BUILD_COMMIT="$(git rev-parse HEAD)"
+BUILD_DIRTY="$(git status --porcelain --untracked-files=no | wc -l)"
+REUSED_BUILD=0
 if [[ "${SIXAPP_REUSE_WEB_BUILD:-0}" == 1 && "${SIXAPP_FORCE_WEB_BUILD:-0}" != 1 &&
       -f build/web/flutter.html && -f build/web/main.dart.js &&
       "$(cat "$CACHE_DIR/sources" 2>/dev/null || true)" == "$BUILD_KEY" &&
       "$(cat "$CACHE_DIR/outputs" 2>/dev/null || true)" == "$(python3 scripts/lib/web_build_fingerprint.py outputs)" ]]; then
   echo "[LOG SIX] Reutilizando Flutter Web: codigo e configuracao sem alteracoes"
+  REUSED_BUILD=1
   cp build/web/flutter.html build/web/index.html
 else
   # Invalidate before compiling so failed/interrupted builds cannot be reused.
-  rm -f "$CACHE_DIR/sources" "$CACHE_DIR/outputs"
+  rm -f "$CACHE_DIR/sources" "$CACHE_DIR/outputs" build/web/build-info.json
   flutter build web --release --no-pub --no-wasm-dry-run --dart-define="API_BASE_URL=$API_URL"
 fi
 
@@ -124,8 +133,35 @@ echo "[LOG SIX] Public privacy policy: build/web/privacy.html"
 echo "[LOG SIX] Public terms of service: build/web/terms.html"
 echo "[LOG SIX] Flutter entry: build/web/flutter.html"
 
-# Publish cache metadata only after build composition and validation succeed.
+# Never associate an older artifact with sources edited during compilation.
+if [[ "$(python3 scripts/lib/web_build_fingerprint.py sources)" != "$SOURCE_KEY" ]]; then
+  rm -f "$CACHE_DIR/sources" "$CACHE_DIR/outputs" build/web/build-info.json
+  echo "[ERRO SIX] Fontes mudaram durante o build. Execute novamente antes de servir." >&2
+  exit 1
+fi
+
+if [[ "$REUSED_BUILD" == 0 ]]; then
+  python3 - "$BUILD_COMMIT" "$SOURCE_KEY" "$API_URL" "$BUILD_DIRTY" <<'PYINFO'
+import datetime
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+commit, sources, api_url, dirty_count = sys.argv[1:]
+Path('build/web/build-info.json').write_text(json.dumps({
+    'commit': commit,
+    'trackedChanges': int(dirty_count),
+    'sourceFingerprint': sources,
+    'apiBaseUrl': api_url,
+    'builtAt': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    'mainDartJsSha256': hashlib.sha256(Path('build/web/main.dart.js').read_bytes()).hexdigest(),
+}, indent=2) + '\n')
+PYINFO
+fi
+
+# Publish the original input key only after composition and validation succeed.
 if [[ "${SIXAPP_REUSE_WEB_BUILD:-0}" == 1 ]]; then
-  printf '%s:%s\n' "$(python3 scripts/lib/web_build_fingerprint.py sources)" "$API_URL" > "$CACHE_DIR/sources"
+  printf '%s:%s\n' "$SOURCE_KEY" "$API_URL" > "$CACHE_DIR/sources"
   python3 scripts/lib/web_build_fingerprint.py outputs > "$CACHE_DIR/outputs"
 fi
