@@ -27,10 +27,11 @@ class SessionRefreshingHttpClient extends http.BaseClient {
       return _inner.send(request);
     }
 
+    // MultipartRequest adds its boundary to Content-Type during finalize().
+    final List<int> bodyBytes = await request.finalize().toBytes();
     final Map<String, String> headers = Map<String, String>.from(
       request.headers,
     );
-    final List<int> bodyBytes = await request.finalize().toBytes();
 
     final http.StreamedResponse response = await _inner.send(
       _copyRequest(request, headers: headers, bodyBytes: bodyBytes),
