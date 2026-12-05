@@ -1,3 +1,4 @@
+import '../../data/services/chat_suporte/preparar_imagem_chat.dart';
 import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:async';
@@ -35,7 +36,7 @@ class ChatSuporteWebPage extends StatefulWidget {
 
 class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   static const int _maxImages = 5;
-  static const int _maxImageBytes = 5 * 1024 * 1024;
+  bool _preparandoImagens = false;
 
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _messageScrollController = ScrollController();
@@ -1006,7 +1007,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                   'chatSupport.attach',
                   fallback: 'Adicionar imagem',
                 ),
-                onPressed: _provider.enviando || _provider.executandoAcao
+                onPressed: _preparandoImagens || _provider.enviando || _provider.executandoAcao
                     ? null
                     : _pickImages,
                 icon: const Icon(Icons.add_photo_alternate_outlined),
@@ -1045,10 +1046,10 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
               ),
               const SizedBox(width: 10),
               FilledButton.icon(
-                onPressed: _provider.enviando || _provider.executandoAcao
+                onPressed: _preparandoImagens || _provider.enviando || _provider.executandoAcao
                     ? null
                     : _sendMessage,
-                icon: _provider.enviando
+                icon: _preparandoImagens || _provider.enviando
                     ? const SizedBox(
                         width: 18,
                         height: 18,
@@ -1117,10 +1118,6 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   }
 
   Future<void> _pickImages() async {
-    final String tooLargeMessage = context.t(
-      'chatSupport.attach.tooLarge',
-      fallback: 'Cada imagem pode ter no máximo 5 MB.',
-    );
     final String readErrorMessage = context.t(
       'chatSupport.attach.readError',
       fallback: 'Não foi possível carregar as imagens selecionadas.',
@@ -1136,24 +1133,22 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
       return;
     }
     try {
-      final List<XFile> files = await _imagePicker.pickMultiImage(
-        maxWidth: 2000,
-        maxHeight: 2000,
-        imageQuality: 85,
-      );
-      final List<ChatSuporteImagemUpload> valid = <ChatSuporteImagemUpload>[];
-      for (final XFile file in files.take(available)) {
-        final Uint8List bytes = await file.readAsBytes();
-        if (bytes.length > _maxImageBytes) {
-          _showFeedback(tooLargeMessage);
-          continue;
+      final List<XFile> files = await _imagePicker.pickMultiImage();
+      if (!mounted || _preparandoImagens || files.isEmpty) return;
+      setState(() => _preparandoImagens = true);
+      try {
+        for (final file in files.take(_maxImages - _selectedImages.length)) {
+          try {
+            final imagem = await prepararImagemChat(file.name, await file.readAsBytes());
+            if (!mounted) return;
+            setState(() => _selectedImages.add(imagem));
+          } catch (_) {
+            _showFeedback(readErrorMessage);
+          }
         }
-        valid.add(
-          ChatSuporteImagemUpload(nomeArquivo: file.name, dados: bytes),
-        );
+      } finally {
+        if (mounted) setState(() => _preparandoImagens = false);
       }
-      if (!mounted || valid.isEmpty) return;
-      setState(() => _selectedImages.addAll(valid));
     } catch (_) {
       _showFeedback(readErrorMessage);
     }
@@ -1161,7 +1156,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
 
   Future<void> _sendMessage() async {
     final String text = _messageController.text.trim();
-    if (text.isEmpty && _selectedImages.isEmpty) return;
+    if (_preparandoImagens || (text.isEmpty && _selectedImages.isEmpty)) return;
     final bool sent = await _provider.enviarMensagem(
       texto: text,
       imagens: List<ChatSuporteImagemUpload>.from(_selectedImages),

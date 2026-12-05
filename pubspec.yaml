@@ -13,6 +13,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   firebase_core: 4.11.0
   firebase_messaging: 16.4.1
+  image: ^4.9.2
   image_picker: ^1.1.2
   image_picker_for_web: ^3.0.6
   cached_network_image: 3.4.1
