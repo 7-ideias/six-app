@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sixpos/data/models/operational_procedure_persistence_models.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
 import 'package:sixpos/data/models/workspace_home_insights.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
@@ -7,6 +8,7 @@ import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/workspace_home_provider.dart';
 import '../six_backend_loading.dart';
+import '../procedure_completion_ring.dart';
 
 class WorkspaceTodayMobile extends StatelessWidget {
   const WorkspaceTodayMobile({
@@ -30,6 +32,9 @@ class WorkspaceTodayMobile extends StatelessWidget {
     animation: provider,
     builder: (context, _) {
       final colors = context.sixMobileColors;
+      final summary = provider.procedureSummary(
+        Localizations.localeOf(context).toLanguageTag(),
+      );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -98,6 +103,7 @@ class WorkspaceTodayMobile extends StatelessWidget {
                           : () => onOpen(section),
                 ),
               ),
+          if (summary != null) _ProcedureSummaryCard(summary: summary),
         ],
       );
     },
@@ -320,4 +326,76 @@ class _MobileBlock extends StatelessWidget {
           ),
         ),
   );
+}
+
+class _ProcedureSummaryCard extends StatelessWidget {
+  const _ProcedureSummaryCard({required this.summary});
+  final Future<OperationalProcedureAnalytics> summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sixMobileColors;
+    final locale = context.watch<LocaleSettingsProvider>();
+    final theme = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border.all(color: colors.border),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.t('procedimentos.title'),
+            style: theme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          Text(
+            context.t('caixa.operacoes.historyPeriodLast30Days'),
+            style: theme.bodySmall?.copyWith(color: colors.mutedText),
+          ),
+          const SizedBox(height: 16),
+          ProcedureSummaryBody(
+            summary: summary,
+            builder: (data) {
+              final ring = ProcedureCompletionRing(
+                rate: data.completionRate,
+                color: colors.primary,
+                track: colors.border,
+              );
+              return Row(
+                children: [
+                  ring,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.t('procedimentos.analyticsCompletion'),
+                          style: theme.titleSmall,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${context.t('procedimentos.analyticsExecutions')} · ${locale.formatInteger(data.totalExecutions)}',
+                        ),
+                        Text(
+                          '${context.t('procedimentos.analyticsNegative')} · ${locale.formatInteger(data.negativeResponses)}',
+                        ),
+                        Text(
+                          '${context.t('procedimentos.analyticsAverageTime')} · ${locale.formatInteger(data.averageDurationSeconds)} s',
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }

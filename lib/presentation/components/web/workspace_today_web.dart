@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sixpos/data/models/operational_procedure_persistence_models.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
 import 'package:sixpos/data/models/workspace_home_insights.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -7,6 +8,7 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/workspace_home_provider.dart';
 import '../../theme/web_theme_tokens.dart';
 import '../six_backend_loading.dart';
+import '../procedure_completion_ring.dart';
 
 class WorkspaceTodayWeb extends StatelessWidget {
   const WorkspaceTodayWeb({
@@ -64,6 +66,9 @@ class WorkspaceTodayWeb extends StatelessWidget {
                         : 1;
                 final width =
                     (constraints.maxWidth - (columns - 1) * 16) / columns;
+                final summary = provider.procedureSummary(
+                  Localizations.localeOf(context).toLanguageTag(),
+                );
                 return Wrap(
                   spacing: 16,
                   runSpacing: 16,
@@ -84,6 +89,11 @@ class WorkspaceTodayWeb extends StatelessWidget {
                             onOpen: () => onOpen(section),
                           ),
                         ),
+                    if (summary != null)
+                      SizedBox(
+                        width: width,
+                        child: _ProcedureSummaryCard(summary: summary),
+                      ),
                   ],
                 );
               },
@@ -278,6 +288,102 @@ class _TodayCardState extends State<_TodayCard> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ProcedureSummaryCard extends StatelessWidget {
+  const _ProcedureSummaryCard({required this.summary});
+  final Future<OperationalProcedureAnalytics> summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = WebThemeTokens.of(context);
+    final locale = context.watch<LocaleSettingsProvider>();
+    final theme = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: colors.cardBackground,
+        border: Border.all(color: colors.cardBorder),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.t('procedimentos.title'),
+            style: theme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          Text(
+            context.t('caixa.operacoes.historyPeriodLast30Days'),
+            style: theme.bodySmall?.copyWith(color: colors.mutedText),
+          ),
+          const SizedBox(height: 16),
+          ProcedureSummaryBody(
+            summary: summary,
+            builder: (data) {
+              final ring = ProcedureCompletionRing(
+                rate: data.completionRate,
+                color: colors.info,
+                track: colors.cardBorder,
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      ring,
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Text(
+                          context.t('procedimentos.analyticsCompletion'),
+                          style: theme.titleSmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 20,
+                    runSpacing: 10,
+                    children: [
+                      for (final metric in [
+                        (
+                          context.t('procedimentos.analyticsExecutions'),
+                          locale.formatInteger(data.totalExecutions),
+                        ),
+                        (
+                          context.t('procedimentos.analyticsNegative'),
+                          locale.formatInteger(data.negativeResponses),
+                        ),
+                        (
+                          context.t('procedimentos.analyticsAverageTime'),
+                          '${locale.formatInteger(data.averageDurationSeconds)} s',
+                        ),
+                      ])
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              metric.$2,
+                              style: theme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(metric.$1, style: theme.bodySmall),
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
