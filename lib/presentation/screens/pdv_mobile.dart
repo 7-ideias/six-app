@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/data/models/venda_descricao_padrao.dart';
@@ -331,12 +332,16 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
               ),
             );
 
-    if (codigo == null || codigo.trim().isEmpty) return;
+    if (!mounted || codigo == null || codigo.trim().isEmpty) return;
     await _buscarEAdicionarProdutoPorCodigo(codigo.trim());
   }
 
   Future<void> _buscarEAdicionarProdutoPorCodigo(String codigo) async {
     if (_buscandoCodigo) return;
+    if (CodigoProduto.excedeLimite(codigo)) {
+      _mostrarSnack(context.t('productCode.tooLong'));
+      return;
+    }
 
     setState(() => _buscandoCodigo = true);
     try {

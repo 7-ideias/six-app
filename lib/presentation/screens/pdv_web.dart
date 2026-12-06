@@ -1298,12 +1298,14 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       focusNode: _codigoBarrasFocusNode,
       autofocus: true,
       enabled: _pdvPodeEditarVenda,
+      readOnly: _consultandoCodigoProduto,
+      onSubmitted: _lerCodigoProduto,
       decoration: InputDecoration(
         isDense: true,
         hintText: _somenteRecebimento ? null :
             l10n?.pdvWebReadOrSearchToStartMessage ??
             'Leia um código de barras ou busque um produto para iniciar a venda.',
-        labelText: l10n?.pdvWebBarcodeFieldLabel ?? 'Código de barras',
+        labelText: context.t('productCode.label'),
         prefixIcon: const Icon(Icons.qr_code_scanner_rounded),
         suffixIcon: IconButton(
           tooltip: l10n?.pdvWebFocusBarcodeFieldAction ?? 'Focar leitura',
