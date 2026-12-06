@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/presentation/components/nova_categoria_produto_dialog.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -486,6 +487,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
     String? hintText,
     TextInputType keyboardType = TextInputType.text,
     bool requiredField = false,
+    bool codigoProduto = false,
     int maxLines = 1,
   }) {
     return TextFormField(
@@ -493,15 +495,18 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
       keyboardType: keyboardType,
       maxLines: maxLines,
       decoration: _inputDecoration(context, label, hintText: hintText),
-      validator:
-          requiredField
-              ? (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return _t('common.required', 'Campo obrigatório');
-                }
-                return null;
-              }
-              : null,
+      autovalidateMode: codigoProduto ? AutovalidateMode.onUserInteraction : null,
+      validator: (value) {
+        if (codigoProduto && CodigoProduto.excedeLimite(
+          value, original: widget.produtoParaEdicao?.codigoDeBarras,
+        )) {
+          return context.t('productCode.tooLong');
+        }
+        if (requiredField && (value == null || value.trim().isEmpty)) {
+          return _t('common.required', 'Campo obrigatório');
+        }
+        return null;
+      },
     );
   }
 
@@ -3106,8 +3111,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                 child: _buildTextField(
                   context: context,
                   controller: _codigoBarrasController,
-                  label: _t('produto.web.skuLabel', 'Código de barras'),
-                  hintText: _t('produto.web.skuHint', 'Ex.: 789000000001'),
+                  codigoProduto: true,
+                  label: context.t('productCode.label'),
+                  hintText: '000123 / TELA-A15-001',
                 ),
               ),
               SizedBox(

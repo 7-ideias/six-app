@@ -77,6 +77,10 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'productCode.label': 'Código de barras ou código interno',
+    'productCode.tooLong': 'Use até 64 caracteres no código do produto.',
+    'productCode.notFound': 'Nenhum produto ativo encontrado com esse código.',
+    'productCode.lookupError': 'Não foi possível consultar o código. Tente novamente.',
     'common.days': 'dias',
     'appearanceSettings.theme': 'Meu tema',
     'appearanceSettings.personalThemeHint': 'Minha preferência em todos os comércios.',
@@ -3635,6 +3639,10 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'productCode.label': 'Barcode or internal code',
+    'productCode.tooLong': 'Use up to 64 characters for the product code.',
+    'productCode.notFound': 'No active product found with this code.',
+    'productCode.lookupError': 'Could not look up the code. Try again.',
     'common.days': 'days',
     'appearanceSettings.theme': 'My theme',
     'appearanceSettings.personalThemeHint': 'My preference across all businesses.',
@@ -6966,6 +6974,10 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'productCode.label': 'Código de barras o código interno',
+    'productCode.tooLong': 'Usa hasta 64 caracteres para el código del producto.',
+    'productCode.notFound': 'No se encontró ningún producto activo con este código.',
+    'productCode.lookupError': 'No se pudo consultar el código. Inténtalo de nuevo.',
     'common.days': 'días',
     'appearanceSettings.theme': 'Mi tema',
     'appearanceSettings.personalThemeHint': 'Mi preferencia en todos los comercios.',
