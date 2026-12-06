@@ -80,6 +80,8 @@ else
 fi
 
 FLUTTER_RUN_ARGS=(
+  --debug
+  --hot
   -d "$DEVICE"
   --web-port="$PORT"
   --web-launch-url="$LAUNCH_URL"

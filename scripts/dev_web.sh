@@ -20,6 +20,18 @@ for tool in flutter python3; do
 done
 export SIXAPP_PUBLIC_API_BASE_URL="${SIXAPP_PUBLIC_API_BASE_URL:-${API_BASE_URL:-http://localhost:8082}}"
 
+MODE="${SIXAPP_WEB_MODE:-debug}"
+case "$MODE" in
+  debug)
+    exec bash scripts/dev_web_hot_reload.sh "$@"
+    ;;
+  preview) ;;
+  *)
+    echo "[DEV WEB] SIXAPP_WEB_MODE invalido: $MODE. Use debug ou preview." >&2
+    exit 1
+    ;;
+esac
+
 # Local preview favors compilation speed; production builds keep their default O4.
 export SIXAPP_WEB_OPTIMIZATION="${SIXAPP_WEB_OPTIMIZATION:-1}"
 
