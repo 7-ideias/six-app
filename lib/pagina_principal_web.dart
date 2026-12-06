@@ -43,7 +43,6 @@ import 'package:sixpos/presentation/screens/estoque_dashboard_web_page.dart';
 import 'package:sixpos/presentation/screens/etiquetas_web_page.dart';
 import 'package:sixpos/presentation/screens/meu_perfil_web_screen.dart';
 import 'package:sixpos/presentation/screens/operacoes_caixa_web_page.dart';
-import 'package:sixpos/presentation/screens/ordem_servico_web.dart';
 import 'package:sixpos/presentation/screens/pdv_cliente_identificacao_dialog.dart';
 import 'package:sixpos/presentation/screens/pdv_page_web_orcamento.dart';
 import 'package:sixpos/presentation/screens/produto_dashboard_web_page.dart';
@@ -995,7 +994,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         return 'colaboradores';
       case ModuloCentralPDV.operacoesCaixa:
         return 'caixa';
-      case ModuloCentralPDV.ordemServico:
       case ModuloCentralPDV.atendimentoTecnico:
         return 'assistencia_tecnica';
       case ModuloCentralPDV.compras:
@@ -1035,8 +1033,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         return 'orcamento_web';
       case ModuloCentralPDV.operacoesCaixa:
         return 'operacoes_caixa_web';
-      case ModuloCentralPDV.ordemServico:
-        return 'ordem_servico_web';
       case ModuloCentralPDV.agendaFinanceira:
         return 'agenda_financeira_web';
       case ModuloCentralPDV.atendimentoTecnico:
@@ -3236,18 +3232,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       case ModuloCentralPDV.orcamento:
         return Expanded(
           child: OrcamentoWeb(
-            embedded: true,
-            onBack: () {
-              setState(() {
-                _moduloAtual = ModuloCentralPDV.seletor;
-              });
-            },
-          ),
-        );
-
-      case ModuloCentralPDV.ordemServico:
-        return Expanded(
-          child: OrdemServicoWeb(
             embedded: true,
             onBack: () {
               setState(() {
