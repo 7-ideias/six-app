@@ -20,6 +20,9 @@ for tool in flutter python3; do
 done
 export SIXAPP_PUBLIC_API_BASE_URL="${SIXAPP_PUBLIC_API_BASE_URL:-${API_BASE_URL:-http://localhost:8082}}"
 
+# Local preview favors compilation speed; production builds keep their default O4.
+export SIXAPP_WEB_OPTIMIZATION="${SIXAPP_WEB_OPTIMIZATION:-1}"
+
 # Local preview reuses a verified release build when its inputs are unchanged.
 # SIXAPP_FORCE_WEB_BUILD=1 rebuilds; SIXAPP_REFRESH_DEPS=1 resolves online.
 export SIXAPP_REUSE_WEB_BUILD="${SIXAPP_REUSE_WEB_BUILD:-1}"

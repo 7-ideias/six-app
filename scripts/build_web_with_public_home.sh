@@ -38,7 +38,13 @@ if [[ "${SIXAPP_REFRESH_DEPS:-0}" == 1 ]] ||
 fi
 
 SOURCE_KEY="$(python3 scripts/lib/web_build_fingerprint.py sources)"
-BUILD_KEY="$SOURCE_KEY:$API_URL"
+OPTIMIZATION="${SIXAPP_WEB_OPTIMIZATION:-4}"
+case "$OPTIMIZATION" in
+  0|1|2|3|4) ;;
+  *) echo "[ERRO SIX] SIXAPP_WEB_OPTIMIZATION deve estar entre 0 e 4." >&2; exit 1 ;;
+esac
+BUILD_KEY="$SOURCE_KEY:$API_URL:O$OPTIMIZATION"
+echo "[LOG SIX] Otimizacao Web: O$OPTIMIZATION"
 BUILD_COMMIT="$(git rev-parse HEAD)"
 BUILD_DIRTY="$(git status --porcelain --untracked-files=no | wc -l)"
 REUSED_BUILD=0
@@ -52,7 +58,7 @@ if [[ "${SIXAPP_REUSE_WEB_BUILD:-0}" == 1 && "${SIXAPP_FORCE_WEB_BUILD:-0}" != 1
 else
   # Invalidate before compiling so failed/interrupted builds cannot be reused.
   rm -f "$CACHE_DIR/sources" "$CACHE_DIR/outputs" build/web/build-info.json
-  flutter build web --release --no-pub --no-wasm-dry-run --dart-define="API_BASE_URL=$API_URL"
+  flutter build web --release --optimization-level="$OPTIMIZATION" --no-pub --no-wasm-dry-run --dart-define="API_BASE_URL=$API_URL"
 fi
 
 grep -Fq 'name="sixapp-entrypoint" content="flutter-app"' build/web/index.html || {
@@ -141,16 +147,17 @@ if [[ "$(python3 scripts/lib/web_build_fingerprint.py sources)" != "$SOURCE_KEY"
 fi
 
 if [[ "$REUSED_BUILD" == 0 ]]; then
-  python3 - "$BUILD_COMMIT" "$SOURCE_KEY" "$API_URL" "$BUILD_DIRTY" <<'PYINFO'
+  python3 - "$BUILD_COMMIT" "$SOURCE_KEY" "$API_URL" "$BUILD_DIRTY" "$OPTIMIZATION" <<'PYINFO'
 import datetime
 import hashlib
 import json
 from pathlib import Path
 import sys
 
-commit, sources, api_url, dirty_count = sys.argv[1:]
+commit, sources, api_url, dirty_count, optimization = sys.argv[1:]
 Path('build/web/build-info.json').write_text(json.dumps({
     'commit': commit,
+    'optimizationLevel': int(optimization),
     'trackedChanges': int(dirty_count),
     'sourceFingerprint': sources,
     'apiBaseUrl': api_url,
@@ -162,6 +169,6 @@ fi
 
 # Publish the original input key only after composition and validation succeed.
 if [[ "${SIXAPP_REUSE_WEB_BUILD:-0}" == 1 ]]; then
-  printf '%s:%s\n' "$SOURCE_KEY" "$API_URL" > "$CACHE_DIR/sources"
+  printf '%s\n' "$BUILD_KEY" > "$CACHE_DIR/sources"
   python3 scripts/lib/web_build_fingerprint.py outputs > "$CACHE_DIR/outputs"
 fi
