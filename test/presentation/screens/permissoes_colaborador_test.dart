@@ -51,10 +51,8 @@ void main() {
             ),
           );
           final context = tester.element(find.byType(Scaffold));
-          for (final p in PermissaoColaborador.values) {
-            expect(find.widgetWithText(SwitchListTile, context.t(p.titulo)), findsOneWidget);
-          }
-          expect(find.byType(SwitchListTile), findsNWidgets(PermissaoColaborador.values.length + 1));
+          expect(selecao, isEmpty);
+          expect(find.widgetWithText(SwitchListTile, context.t('staff.os.criarOs')), findsNothing);
           final etiquetas = find.widgetWithText(SwitchListTile, 'Labels');
           expect(etiquetas, findsOneWidget);
           await tester.ensureVisible(etiquetas);
@@ -80,7 +78,11 @@ void main() {
           }
 
           const frente = 'web.navigation.operations.pos';
-          await alternar(frente);
+          await alternar('staff.os.assistencia');
+          await alternar('staff.os.criarOs');
+          expect(selecao.contains(PermissaoColaborador.criarOs), isTrue);
+          await alternar('staff.os.assistencia');
+          expect(selecao.any((p) => p.operacaoAssistencia), isFalse);
           expect(controle('staff.pos.sell'), findsNothing);
           expect(controle('staff.pos.receive'), findsNothing);
           expect(form.currentState!.validate(), isTrue);

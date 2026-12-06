@@ -1,3 +1,4 @@
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -596,7 +597,10 @@ class _AtendimentoTecnicoMobileScreenState
 
   @override
   Widget build(BuildContext context) {
-    registrarAcessoVisivel(context, PermissaoColaborador.assistencia);
+    if (!context.watch<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica) {
+      return Center(child: Text(context.t('staff.os.nenhuma')));
+    }
+    registrarAcessoVisivel(context, PermissaoColaborador.criarOs);
     context.select<LocaleSettingsProvider, String>(
       (LocaleSettingsProvider provider) =>
           '${provider.currencyCode}|${provider.thousandSeparator}|'
@@ -793,6 +797,7 @@ class _AtendimentoTecnicoMobileScreenState
               children: <Widget>[
                 _clienteSelectorField(),
                 SizedBox(height: 12),
+          if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR'))
                 _responsavelSelectorField(),
                 SizedBox(height: 12),
                 TextField(

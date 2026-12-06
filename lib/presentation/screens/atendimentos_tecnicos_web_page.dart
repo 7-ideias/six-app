@@ -1,3 +1,4 @@
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -490,7 +491,10 @@ class _AtendimentosTecnicosWebPageState
 
   @override
   Widget build(BuildContext context) {
-    registrarAcessoVisivel(context, PermissaoColaborador.assistencia);
+    if (!context.watch<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica) {
+      return Center(child: Text(context.t('staff.os.nenhuma')));
+    }
+    registrarAcessoVisivel(context, PermissaoColaborador.criarOs);
     final theme = Theme.of(context);
     final tokens = WebThemeTokens.of(context);
     final content = FutureBuilder<_AtendimentoTecnicoViewState>(
@@ -785,6 +789,7 @@ class _AtendimentosTecnicosWebPageState
           _buildClienteSelecionadoCard(theme, cliente),
         if (_etapaAtual == 0) const SizedBox(height: 14),
         if (_etapaAtual == 0)
+          if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR'))
           _buildResponsavelSelecionadoCard(
             theme,
             state.responsaveis,

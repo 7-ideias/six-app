@@ -28,16 +28,13 @@ void main() {
       };
 
       for (final p in PermissaoColaborador.values.where((p) => p.usaAutorizacoesDoCadastro)) {
-        PermissaoColaborador.aplicar(dados, {p});
-        expect(PermissaoColaborador.ler(dados), {p});
+        final selecao = {p, if (p.operacaoAssistencia) PermissaoColaborador.assistencia};
+        PermissaoColaborador.aplicar(dados, selecao);
+        expect(PermissaoColaborador.ler(dados), selecao);
         expect(dados['objVendasPode']['comissaoDeVendas'], 4);
         expect(dados['podeFazerDevolucao'], true);
       }
-      expect(PermissaoColaborador.iniciais(), {
-        PermissaoColaborador.vendas,
-        PermissaoColaborador.assistencia,
-        PermissaoColaborador.clientes,
-      });
+      expect(PermissaoColaborador.iniciais(), isEmpty);
     },
   );
 

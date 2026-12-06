@@ -1,3 +1,5 @@
+import '../../providers/colaborador_autorizacoes_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 
@@ -199,7 +201,10 @@ class _OpcoesServicosAtendimentoMobileScreenState
       ),
     };
 
+    final acesso = context.watch<ColaboradorAutorizacoesProvider>();
     return _ordemCardsController.ordem
+        .where((p) => acesso.podeAcompanharAssistenciaTecnica &&
+            (p != ServicosMobileCardPreferencia.novoServico || acesso.podeLancarAssistenciaTecnica))
         .map((preferencia) => actions[preferencia]!)
         .toList(growable: false);
   }
