@@ -44,7 +44,7 @@ class _AtendimentosTecnicosWebPageState
   final ColaboradorUsuarioApiClient _colaboradorApiClient =
       HttpColaboradorUsuarioApiClient();
 
-  final TextEditingController _clienteController = TextEditingController();
+  final _mensagens = GlobalKey<ScaffoldMessengerState>();
   final TextEditingController _descricaoController = TextEditingController();
   final TextEditingController _tipoEquipamentoController =
       TextEditingController(text: 'SMARTPHONE');
@@ -65,7 +65,7 @@ class _AtendimentosTecnicosWebPageState
   late DateTime _validadeOrcamentoEm = _defaultValidadeOrcamento();
   late DateTime _vencimentoFinanceiroEm = _defaultVencimentoFinanceiro();
   late DateTime _dataEntregaPrevista = _defaultValidadeOrcamento();
-  String? _clienteSelecionadoId;
+  ClienteUsuario? _clienteSelecionado;
   _ResponsavelTecnicoWeb? _responsavelSelecionado;
   bool _salvando = false;
   int _etapaAtual = 0;
@@ -91,7 +91,6 @@ class _AtendimentosTecnicosWebPageState
 
   @override
   void dispose() {
-    _clienteController.dispose();
     _descricaoController.dispose();
     _tipoEquipamentoController.dispose();
     _marcaController.dispose();
@@ -127,8 +126,7 @@ class _AtendimentosTecnicosWebPageState
   }
 
   void _limparFormulario() {
-    _clienteSelecionadoId = null;
-    _clienteController.clear();
+    _clienteSelecionado = null;
     _responsavelSelecionado = null;
     _descricaoController.clear();
     _tipoEquipamentoController.text = 'SMARTPHONE';
@@ -145,15 +143,6 @@ class _AtendimentosTecnicosWebPageState
     _itens.clear();
     _fotos.clear();
     _etapaAtual = 0;
-  }
-
-  ClienteUsuario? _clienteSelecionado(List<ClienteUsuario> clientes) {
-    final id = _clienteSelecionadoId;
-    if (id == null || id.isEmpty) return null;
-    for (final cliente in clientes) {
-      if (cliente.id == id) return cliente;
-    }
-    return null;
   }
 
   List<_ResponsavelTecnicoWeb> _montarResponsaveis(
@@ -206,17 +195,16 @@ class _AtendimentosTecnicosWebPageState
   _ResponsavelTecnicoWeb? _resolverResponsavelSelecionado(
     List<_ResponsavelTecnicoWeb> responsaveis,
   ) {
-    if (responsaveis.isEmpty) return null;
-    final _ResponsavelTecnicoWeb? atual = _responsavelSelecionado;
-    if (atual == null) return responsaveis.first;
-    return responsaveis.firstWhere(
-      (_ResponsavelTecnicoWeb item) => item.id == atual.id,
-      orElse: () => responsaveis.first,
-    );
+    final atual = _responsavelSelecionado;
+    if (atual == null) return null;
+    for (final responsavel in responsaveis) {
+      if (responsavel.id == atual.id) return responsavel;
+    }
+    return null;
   }
 
-  Future<void> _abrirIdentificacaoCliente(List<ClienteUsuario> clientes) async {
-    final atual = _clienteSelecionado(clientes);
+  Future<void> _abrirIdentificacaoCliente() async {
+    final atual = _clienteSelecionado;
     final result = await showSixWebCustomerIdentificationDialog(
       context: context,
       clienteAtual: atual,
@@ -227,8 +215,7 @@ class _AtendimentosTecnicosWebPageState
 
     if (result.limpar) {
       setState(() {
-        _clienteSelecionadoId = null;
-        _clienteController.clear();
+        _clienteSelecionado = null;
       });
       return;
     }
@@ -236,8 +223,7 @@ class _AtendimentosTecnicosWebPageState
     final cliente = result.cliente;
     if (cliente == null) return;
     setState(() {
-      _clienteSelecionadoId = cliente.id;
-      _clienteController.text = cliente.nome;
+      _clienteSelecionado = cliente;
     });
   }
 
@@ -404,9 +390,9 @@ class _AtendimentosTecnicosWebPageState
 
   double get _totalAtendimento => _totalProdutos + _totalServicos;
 
-  Future<void> _salvarAtendimento(List<ClienteUsuario> clientes) async {
+  Future<void> _salvarAtendimento() async {
     if (_salvando) return;
-    final cliente = _clienteSelecionado(clientes);
+    final cliente = _clienteSelecionado;
     if (cliente == null) {
       _mostrarMensagem('Selecione um cliente cadastrado antes de salvar.');
       return;
@@ -494,8 +480,10 @@ class _AtendimentosTecnicosWebPageState
       clientes.where((cliente) => cliente.ativo).length;
 
   void _mostrarMensagem(String mensagem) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = _mensagens.currentState;
+    if (messenger == null) return;
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
       SnackBar(content: Text(mensagem), behavior: SnackBarBehavior.floating),
     );
   }
@@ -559,19 +547,22 @@ class _AtendimentosTecnicosWebPageState
       },
     );
 
-    if (widget.embedded) return content;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Atendimentos técnicos'),
-        leading:
-            widget.onBack == null
-                ? null
-                : IconButton(
-                  onPressed: widget.onBack,
-                  icon: const Icon(Icons.arrow_back_rounded),
-                ),
+    return ScaffoldMessenger(
+      key: _mensagens,
+      child: Scaffold(
+        appBar: widget.embedded
+            ? null
+            : AppBar(
+                title: const Text('Atendimentos técnicos'),
+                leading: widget.onBack == null
+                    ? null
+                    : IconButton(
+                        onPressed: widget.onBack,
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+              ),
+        body: content,
       ),
-      body: content,
     );
   }
 
@@ -776,7 +767,7 @@ class _AtendimentosTecnicosWebPageState
     required bool isCompact,
   }) {
     final tokens = WebThemeTokens.of(context);
-    final cliente = _clienteSelecionado(state.clientes);
+    final cliente = _clienteSelecionado;
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -791,7 +782,7 @@ class _AtendimentosTecnicosWebPageState
         _journeyProgressWeb(theme, isCompact: isCompact),
         const SizedBox(height: 18),
         if (_etapaAtual == 0)
-          _buildClienteSelecionadoCard(theme, state.clientes, cliente),
+          _buildClienteSelecionadoCard(theme, cliente),
         if (_etapaAtual == 0) const SizedBox(height: 14),
         if (_etapaAtual == 0)
           _buildResponsavelSelecionadoCard(
@@ -957,12 +948,12 @@ class _AtendimentosTecnicosWebPageState
         if (_etapaAtual == 2) _buildPhotosSectionWeb(theme),
         if (_etapaAtual == 3) const SizedBox(height: 22),
         if (_etapaAtual == 3) _buildItensSection(theme, isCompact: isCompact),
-        if (_etapaAtual == 4) _buildReviewWeb(theme, state.clientes),
+        if (_etapaAtual == 4) _buildReviewWeb(theme),
         const SizedBox(height: 22),
         if (_etapaAtual == 4)
-          _buildResumoSalvar(theme, state.clientes, isCompact: isCompact),
+          _buildResumoSalvar(theme, isCompact: isCompact),
         if (_etapaAtual < 4)
-          _journeyNavigationWeb(theme, state.clientes, isCompact: isCompact),
+          _journeyNavigationWeb(theme, isCompact: isCompact),
       ],
     );
 
@@ -1119,8 +1110,7 @@ class _AtendimentosTecnicosWebPageState
   }
 
   Widget _journeyNavigationWeb(
-    ThemeData theme,
-    List<ClienteUsuario> clientes, {
+    ThemeData theme, {
     required bool isCompact,
   }) {
     return Align(
@@ -1136,7 +1126,7 @@ class _AtendimentosTecnicosWebPageState
               label: Text(_t('common.back', 'Voltar')),
             ),
           FilledButton.icon(
-            onPressed: () => _avancarEtapaWeb(clientes),
+            onPressed: _avancarEtapaWeb,
             icon: const Icon(Icons.arrow_forward_rounded),
             label: Text(_t('common.continue', 'Continuar')),
           ),
@@ -1145,8 +1135,8 @@ class _AtendimentosTecnicosWebPageState
     );
   }
 
-  void _avancarEtapaWeb(List<ClienteUsuario> clientes) {
-    if (_etapaAtual == 0 && _clienteSelecionado(clientes) == null) {
+  void _avancarEtapaWeb() {
+    if (_etapaAtual == 0 && _clienteSelecionado == null) {
       _mostrarMensagem(
         _t(
           'atendimentoTecnico.validation.customerRequired',
@@ -1430,9 +1420,9 @@ class _AtendimentosTecnicosWebPageState
     };
   }
 
-  Widget _buildReviewWeb(ThemeData theme, List<ClienteUsuario> clientes) {
+  Widget _buildReviewWeb(ThemeData theme) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final ClienteUsuario? cliente = _clienteSelecionado(clientes);
+    final ClienteUsuario? cliente = _clienteSelecionado;
     final List<_ReviewItemWeb> items = <_ReviewItemWeb>[
       _ReviewItemWeb(
         icon: Icons.person_outline_rounded,
@@ -1558,7 +1548,6 @@ class _AtendimentosTecnicosWebPageState
 
   Widget _buildClienteSelecionadoCard(
     ThemeData theme,
-    List<ClienteUsuario> clientes,
     ClienteUsuario? cliente,
   ) {
     final selected = cliente != null;
@@ -1568,7 +1557,7 @@ class _AtendimentosTecnicosWebPageState
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => _abrirIdentificacaoCliente(clientes),
+        onTap: _abrirIdentificacaoCliente,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -1624,7 +1613,7 @@ class _AtendimentosTecnicosWebPageState
               ),
               const SizedBox(width: 12),
               OutlinedButton.icon(
-                onPressed: () => _abrirIdentificacaoCliente(clientes),
+                onPressed: _abrirIdentificacaoCliente,
                 icon: Icon(
                   selected ? Icons.swap_horiz_rounded : Icons.search_rounded,
                 ),
@@ -1914,8 +1903,7 @@ class _AtendimentosTecnicosWebPageState
   }
 
   Widget _buildResumoSalvar(
-    ThemeData theme,
-    List<ClienteUsuario> clientes, {
+    ThemeData theme, {
     required bool isCompact,
   }) {
     final tokens = WebThemeTokens.of(context);
@@ -1962,7 +1950,7 @@ class _AtendimentosTecnicosWebPageState
       ],
     );
     final action = FilledButton.icon(
-      onPressed: _salvando ? null : () => _salvarAtendimento(clientes),
+      onPressed: _salvando ? null : _salvarAtendimento,
       icon:
           _salvando
               ? const SizedBox(
