@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/nova_categoria_produto_dialog.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -194,6 +195,7 @@ class _ProdutoImagemSlot {
 }
 
 class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with UnidadeSelecaoState<CadastroProdutoWebBody> {
+  static const String _novaCategoriaMenuId = '__nova_categoria__';
   static const String _categoriaSemCategoriaMenuId = '__sem_categoria__';
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -871,6 +873,25 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
     );
   }
 
+  Future<void> _criarCategoriaNaEdicao() async {
+    if (_isLoading || _carregandoCategorias) return;
+    final categoria = await showSixWebDialog<CategoriaCatalogoModel>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => NovaCategoriaProdutoDialog(api: _categoriaApiClient, tipo: _tipoSelecionado),
+    );
+    if (!mounted || categoria == null) return;
+    setState(() {
+      _categoriasCatalogo = [
+        ..._categoriasCatalogo.where((item) => item.id != categoria.id),
+        categoria,
+      ];
+      _categoriaSelecionadaId = categoria.id;
+      _categoriaSelecionadaNome = categoria.nome;
+    });
+    _onCamposSugestoesAlterados();
+  }
+
   Widget _buildCategoriaDropdown(BuildContext context, double width) {
     final List<CategoriaCatalogoModel> categorias = _categoriasCompativeis;
     final bool categoriaSelecionadaExiste = categorias.any(
@@ -901,6 +922,12 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
             label: _t('produto.web.categoryNone', 'Sem categoria'),
             icon: Icons.remove_circle_outline_rounded,
           ),
+          if (_isModoEdicao)
+            _SixWebDropdownOption(
+              value: _novaCategoriaMenuId,
+              label: context.t('catalogCategories.newCategory'),
+              icon: Icons.add_rounded,
+            ),
           ...categorias.map(
             (CategoriaCatalogoModel categoria) => _SixWebDropdownOption(
               value: categoria.id,
@@ -913,6 +940,10 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
           ),
         ],
         onSelected: (String selectedValue) {
+          if (selectedValue == _novaCategoriaMenuId) {
+            _criarCategoriaNaEdicao();
+            return;
+          }
           final String? value =
               selectedValue == _categoriaSemCategoriaMenuId
                   ? null

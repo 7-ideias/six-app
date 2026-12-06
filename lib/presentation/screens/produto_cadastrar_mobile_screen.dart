@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/nova_categoria_produto_dialog.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/screens/preferencias_sub_pedidos_catalogos_sub_07_unidades_medida_mobile_screen.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_selection_sheet.dart';
@@ -429,6 +430,24 @@ class _CadastroProdutoMobileScreenState
         )
         .where(_categoriaCompativelComTipoAtual)
         .toList(growable: false);
+  }
+
+  Future<void> _criarCategoriaNaEdicao() async {
+    if (_isLoading || _carregandoCategorias) return;
+    final categoria = await showDialog<CategoriaCatalogoModel>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => NovaCategoriaProdutoDialog(api: _categoriaApiClient, tipo: _tipoSelecionado),
+    );
+    if (!mounted || categoria == null) return;
+    setState(() {
+      _categoriasCatalogo = [
+        ..._categoriasCatalogo.where((item) => item.id != categoria.id),
+        categoria,
+      ];
+      _categoriaSelecionadaId = categoria.id;
+      _categoriaSelecionadaNome = categoria.nome;
+    });
   }
 
   Future<void> _abrirGestaoCategorias() async {
@@ -1093,6 +1112,7 @@ class _CadastroProdutoMobileScreenState
             return _MobileBottomSheetFrame(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 16),
               child: _CategoriaSelectorSheet(
+                permitirCriacao: _isModoEdicao,
                 title: _t(
                   'produto.mobile.categorySheetTitle',
                   'Selecionar categoria',
@@ -1146,6 +1166,10 @@ class _CadastroProdutoMobileScreenState
     );
 
     if (!mounted || result == null) return;
+    if (result.criar) {
+      await _criarCategoriaNaEdicao();
+      return;
+    }
 
     setState(() {
       _categoriaSelecionadaId = result.id;
@@ -2905,7 +2929,10 @@ class _ProdutoReviewRowMobile extends StatelessWidget {
 }
 
 class _CategoriaSelectionResult {
-  const _CategoriaSelectionResult(this.id);
+  const _CategoriaSelectionResult(this.id) : criar = false;
+  const _CategoriaSelectionResult.nova() : criar = true, id = null;
+
+  final bool criar;
 
   final String? id;
 }
@@ -3132,7 +3159,10 @@ class _TipoProdutoSelectorSheet extends StatelessWidget {
 }
 
 class _CategoriaSelectorSheet extends StatefulWidget {
+  final bool permitirCriacao;
+
   const _CategoriaSelectorSheet({
+    required this.permitirCriacao,
     required this.title,
     required this.subtitle,
     required this.searchHint,
@@ -3255,6 +3285,12 @@ class _CategoriaSelectorSheetState extends State<_CategoriaSelectorSheet> {
             child: ListView(
               controller: widget.scrollController,
               children: <Widget>[
+                if (widget.permitirCriacao)
+                  ListTile(
+                    leading: const Icon(Icons.add_rounded),
+                    title: Text(context.t('catalogCategories.newCategory')),
+                    onTap: () => Navigator.of(context).pop(const _CategoriaSelectionResult.nova()),
+                  ),
                 _SelectionOptionTile(
                   icon: Icons.not_interested_rounded,
                   title: widget.noCategoryLabel,
