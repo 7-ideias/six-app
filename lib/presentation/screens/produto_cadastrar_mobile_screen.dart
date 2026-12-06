@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/produto_markup.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/presentation/components/nova_categoria_produto_dialog.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -294,7 +295,7 @@ class _CadastroProdutoMobileScreenState
     _grupoController.text = produto.objAgrupamento?.grupoDoProduto ?? '';
     _estoqueMaxController.text = produto.estoqueMaximo.toString();
     _estoqueMinController.text = produto.estoqueMinimo.toString();
-    _precoVendaController.text = produto.precoVenda.toString();
+    _precoVendaController.text = produto.precoVenda.toString().replaceAll('.', _numberFormat().decimalSeparator);
     _valorComissaoController.text = produto
         .objComissao
         .valorFixoDeComissaoParaEsseProduto
@@ -311,8 +312,8 @@ class _CadastroProdutoMobileScreenState
         produto.objEntradaSaidaProduto!.isNotEmpty) {
       final entrada = produto.objEntradaSaidaProduto!.first;
       _quantidadeEntradaController.text = entrada.quantidade.toString();
-      _valorCustoController.text = entrada.valorCusto.toString();
-      _valorVendaEntradaController.text = entrada.valorDaVenda.toString();
+      _valorCustoController.text = entrada.valorCusto.toString().replaceAll('.', _numberFormat().decimalSeparator);
+      _valorVendaEntradaController.text = entrada.valorDaVenda.toString().replaceAll('.', _numberFormat().decimalSeparator);
     }
 
     final ProdutoDetalhesModel? detalhes = produto.detalhes;
@@ -832,10 +833,7 @@ class _CadastroProdutoMobileScreenState
                   _ImageActionTile(
                     icon: Icons.delete_outline,
                     title: _t('produto.mobile.removeImage', 'Remover imagem'),
-                    subtitle: _t(
-                      'produto.mobile.removeImageSubtitle',
-                      'Limpar o slot selecionado.',
-                    ),
+                    subtitle: context.t('produto.catalogo.removeHint'),
                     isDanger: true,
                     onTap: () {
                       Navigator.of(context).pop();
@@ -1315,7 +1313,7 @@ class _CadastroProdutoMobileScreenState
               _SmallInfoPill(
                 icon: Icons.ads_click_outlined,
                 label:
-                    '${_t('produto.mobile.imageSlot', 'Slot')} '
+                    '${context.t('produto.catalogo.photo')} '
                     '${_slotSelecionadoIndex + 1}',
               ),
             ],
@@ -1463,7 +1461,7 @@ class _CadastroProdutoMobileScreenState
         Icon(Icons.add_photo_alternate_outlined, size: 42, color: _accentColor),
         SizedBox(height: 10),
         Text(
-          _t('produto.mobile.emptyImageSlotTitle', 'Nenhuma imagem neste slot'),
+          context.t('produto.catalogo.empty'),
           textAlign: TextAlign.center,
           style: TextStyle(color: _titleTextColor, fontWeight: FontWeight.w900),
         ),
@@ -1489,7 +1487,7 @@ class _CadastroProdutoMobileScreenState
       button: true,
       selected: selected,
       label:
-          '${_t('produto.mobile.imageSlot', 'Slot')} ${index + 1}'
+          '${context.t('produto.catalogo.photo')} ${index + 1}'
           '${hasImage ? ', ${_t('produto.mobile.withImage', 'com imagem')}' : ''}',
       child: InkWell(
         onTap: () => setState(() => _slotSelecionadoIndex = index),
@@ -1712,6 +1710,13 @@ class _CadastroProdutoMobileScreenState
               'Usa o preço de venda se ficar vazio',
             ),
             keyboardType: TextInputType.numberWithOptions(decimal: true),
+          ),
+          const SizedBox(height: 12),
+          ProdutoMarkup(
+            custo: _valorCustoController,
+            venda: _valorVendaEntradaController,
+            vendaPadrao: _precoVendaController,
+            formato: _numberFormat(),
           ),
         ],
       ),

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/produto_markup.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/presentation/components/nova_categoria_produto_dialog.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -677,7 +678,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
             : produto.modeloProduto;
     _estoqueMaximoController.text = produto.estoqueMaximo.toString();
     _estoqueMinimoController.text = produto.estoqueMinimo.toString();
-    _precoVendaController.text = produto.precoVenda.toString();
+    _precoVendaController.text = produto.precoVenda.toString().replaceAll('.', _numberFormat().decimalSeparator);
     _valorComissaoController.text =
         produto.objComissao.valorFixoDeComissaoParaEsseProduto.toString();
     _produtoTemComissaoEspecial =
@@ -700,8 +701,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
       final ObjEntradaSaidaProduto entrada =
           produto.objEntradaSaidaProduto!.first;
       _quantidadeEntradaController.text = entrada.quantidade.toString();
-      _valorCustoController.text = entrada.valorCusto.toString();
-      _valorVendaEntradaController.text = entrada.valorDaVenda.toString();
+      _valorCustoController.text = entrada.valorCusto.toString().replaceAll('.', _numberFormat().decimalSeparator);
+      _valorVendaEntradaController.text = entrada.valorDaVenda.toString().replaceAll('.', _numberFormat().decimalSeparator);
     }
 
     final ProdutoDetalhesModel? detalhes = produto.detalhes;
@@ -1561,10 +1562,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
     return _buildSectionCard(
       context: context,
       title: _t('produto.web.productPhotosTitle', 'Fotos do produto'),
-      subtitle: _t(
-        'produto.web.productPhotosSubtitle',
-        'Selecione um slot e adicione a imagem principal do catálogo.',
-      ),
+      subtitle: context.t('produto.catalogo.photoGuide'),
       icon: Icons.photo_camera_back_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1585,7 +1583,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                 context: context,
                 icon: Icons.adjust_rounded,
                 label:
-                    '${_t('produto.web.activeSlotLabel', 'Slot ativo')}: '
+                    '${context.t('produto.catalogo.selectedPhoto')}: '
                     '${_slotSelecionadoIndex + 1}',
                 highlighted: true,
               ),
@@ -1606,10 +1604,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                 icon: const Icon(Icons.upload_file_outlined),
                 label: Text(
                   slotAtivo.image == null
-                      ? _t(
-                        'produto.web.addActiveSlotImage',
-                        'Adicionar no slot ativo',
-                      )
+                      ? context.t('produto.catalogo.addPhoto')
                       : _t('produto.web.changeImage', 'Trocar imagem'),
                 ),
               ),
@@ -1620,17 +1615,14 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                         : () => _removerImagemDoSlot(_slotSelecionadoIndex),
                 icon: const Icon(Icons.delete_outline),
                 label: Text(
-                  _t(
-                    'produto.web.removeActiveSlotImage',
-                    'Remover do slot ativo',
-                  ),
+                  context.t('produto.catalogo.removePhoto'),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 14),
           Text(
-            _t('produto.web.slotsLabel', 'Slots'),
+            context.t('produto.catalogo.photos'),
             style: TextStyle(
               fontWeight: FontWeight.w800,
               color: tokens.primaryText,
@@ -1654,10 +1646,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
           const SizedBox(height: 12),
           Text(
             _temSlotLivre
-                ? _t(
-                  'produto.web.applyAiSuggestionHint',
-                  'Você pode aplicar sugestões de IA no slot ativo ou no próximo slot livre.',
-                )
+                ? context.t('produto.catalogo.aiPhoto')
                 : _t(
                   'produto.web.imageLimitReachedHint',
                   'Limite de imagens atingido. Remova uma miniatura para continuar.',
@@ -1735,7 +1724,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Nenhuma imagem no slot ${_slotSelecionadoIndex + 1}',
+                  context.t('produto.catalogo.empty'),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: tokens.primaryText,
@@ -1859,7 +1848,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
             ),
             const SizedBox(height: 6),
             Text(
-              'Slot ${index + 1}',
+              '${context.t('produto.catalogo.photo')} ${index + 1}',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -3367,6 +3356,11 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                   ),
                   hintText: _decimalInputHint(),
                 ),
+              ),
+              ProdutoMarkup(
+                custo: _valorCustoController,
+                venda: _valorVendaEntradaController,
+                formato: _numberFormat(),
               ),
             ],
           ),
