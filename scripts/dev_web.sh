@@ -20,7 +20,9 @@ for tool in flutter python3; do
 done
 export SIXAPP_PUBLIC_API_BASE_URL="${SIXAPP_PUBLIC_API_BASE_URL:-${API_BASE_URL:-http://localhost:8082}}"
 
-MODE="${SIXAPP_WEB_MODE:-debug}"
+# Preserve the normal browser profile/tab for the standard IDE launch.
+# Opt into Flutter's separate debug browser with SIXAPP_WEB_MODE=debug.
+MODE="${SIXAPP_WEB_MODE:-preview}"
 case "$MODE" in
   debug)
     exec bash scripts/dev_web_hot_reload.sh "$@"
