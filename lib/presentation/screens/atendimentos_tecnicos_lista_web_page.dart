@@ -1170,6 +1170,7 @@ class _AtendimentosTecnicosListaWebPageState
     if (link.isEmpty) {
       throw Exception(linkMissingMessage);
     }
+    if (mounted) _recarregar();
     return link;
   }
 
@@ -1472,7 +1473,7 @@ class _AtendimentosTecnicosListaWebPageState
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(context.t('common.cancel', fallback: 'Cancelar')),
             ),
-            OutlinedButton.icon(
+            if (status.codigo != 'QUOTE_APPROVED') OutlinedButton.icon(
               onPressed:
                   () => Navigator.of(
                     dialogContext,
