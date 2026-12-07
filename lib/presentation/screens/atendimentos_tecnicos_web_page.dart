@@ -1,3 +1,5 @@
+import '../../domain/services/atendimento_tecnico/rascunhos_atendimento.dart';
+import '../components/rascunhos_atendimento_lista.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
@@ -68,6 +70,88 @@ class _AtendimentosTecnicosWebPageState
   late DateTime _dataEntregaPrevista = _defaultValidadeOrcamento();
   ClienteUsuario? _clienteSelecionado;
   _ResponsavelTecnicoWeb? _responsavelSelecionado;
+  final _rascunhos = RascunhosAtendimento();
+  List<RascunhoAtendimento> _pendentes = [];
+  bool _consultouRascunhos = false;
+  String? _chaveRascunho;
+
+  Map<String, TextEditingController> get _camposRascunho => {
+    'descricao': _descricaoController,
+    'tipoEquipamento': _tipoEquipamentoController,
+    'marca': _marcaController,
+    'modelo': _modeloController,
+    'numeroSerie': _numeroSerieController,
+    'imei': _imeiController,
+    'acessorios': _acessoriosController,
+    'defeito': _defeitoController,
+    'diagnostico': _diagnosticoController,
+  };
+
+  Future<void> _listarRascunhos() async {
+    if (_consultouRascunhos) return;
+    _pendentes = await _rascunhos.listar();
+    _consultouRascunhos = true;
+  }
+
+  Future<void> _guardarRascunho() async {
+    if (_salvando) return;
+    setState(() => _salvando = true);
+    try {
+      _chaveRascunho = await _rascunhos.salvar(_chaveRascunho, {
+        'etapa': _etapaAtual,
+        'cliente': _clienteSelecionado?.id,
+        'nomeCliente': _clienteSelecionado?.nome,
+        'tecnico': _responsavelSelecionado?.id,
+        'campos': {for (final e in _camposRascunho.entries) e.key: e.value.text},
+        'validade': _validadeOrcamentoEm.toIso8601String(),
+        'vencimento': _vencimentoFinanceiroEm.toIso8601String(),
+        'entrega': _dataEntregaPrevista.toIso8601String(),
+        'fotos': [for (final foto in _fotos) {...foto.toJson(), 'tamanhoBytes': foto.tamanhoBytes}],
+        'itens': [for (final item in _itens) item.paraRascunho()],
+      });
+      if (!mounted) return;
+      if (widget.onBack != null) {
+        widget.onBack!();
+      } else {
+        await Navigator.of(context).maybePop();
+      }
+    } catch (_) {
+      if (mounted) _mostrarMensagem(context.t('os.draft.failed'));
+    } finally {
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  void _retomarRascunho(RascunhoAtendimento item, List<ClienteUsuario> clientes,
+      List<_ResponsavelTecnicoWeb> responsaveis) {
+    final dados = item.dados;
+    final campos = dados['campos'] as Map<String, dynamic>;
+    setState(() {
+      _chaveRascunho = item.chave;
+      _pendentes = [];
+      _clienteSelecionado = clientes.where((c) => c.ativo && c.id == dados['cliente']).firstOrNull;
+      _responsavelSelecionado = context.read<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR')
+          ? responsaveis.where((r) => r.id == dados['tecnico']).firstOrNull : null;
+      for (final e in _camposRascunho.entries) {
+        e.value.text = campos[e.key] as String? ?? '';
+      }
+      _validadeOrcamentoEm = DateTime.parse(dados['validade'] as String);
+      _vencimentoFinanceiroEm = DateTime.parse(dados['vencimento'] as String);
+      _dataEntregaPrevista = DateTime.parse(dados['entrega'] as String);
+      _itens.clear();
+      for (final i in dados['itens'] as List) {
+        _itens.add(_AtendimentoItemDraft.deRascunho(i as Map<String, dynamic>));
+      }
+      _fotos.clear();
+      for (final foto in dados['fotos'] as List) {
+        _fotos.add(AtendimentoTecnicoFotoInput(nomeArquivo: foto['nomeArquivo'],
+          mimeType: foto['mimeType'], conteudoBase64: foto['conteudoBase64'],
+          tamanhoBytes: foto['tamanhoBytes'], legenda: foto['legenda']));
+      }
+      _etapaAtual = _clienteSelecionado == null ? 0 : dados['etapa'] as int;
+    });
+  }
+
   bool _salvando = false;
   int _etapaAtual = 0;
 
@@ -105,6 +189,7 @@ class _AtendimentosTecnicosWebPageState
   }
 
   Future<_AtendimentoTecnicoViewState> _carregar() async {
+    await _listarRascunhos();
     final results = await Future.wait<dynamic>(<Future<dynamic>>[
       _service.buscarDominiosBase(),
       _clienteApiClient.listarClientesUsuario(),
@@ -447,12 +532,22 @@ class _AtendimentosTecnicosWebPageState
         ),
         dataVencimentoEm: _vencimentoFinanceiroEm,
       );
+      final chave = _chaveRascunho;
+      _chaveRascunho = null;
+      bool falhouLimpeza = false;
+      if (chave != null) {
+        try {
+          await _rascunhos.remover(chave);
+        } catch (_) {
+          falhouLimpeza = true;
+        }
+      }
 
       if (!mounted) return;
       setState(_limparFormulario);
       _recarregar();
       _mostrarMensagem(
-        'Atendimento técnico criado com vencimento financeiro definido.',
+        falhouLimpeza ? context.t('os.draft.cleanup') : 'Atendimento técnico criado com vencimento financeiro definido.',
       );
     } catch (error) {
       if (!mounted) return;
@@ -510,6 +605,12 @@ class _AtendimentosTecnicosWebPageState
           );
         }
         final state = snapshot.data!;
+        if (_pendentes.isNotEmpty) {
+          return SingleChildScrollView(padding: const EdgeInsets.all(24),
+            child: RascunhosAtendimentoLista(itens: _pendentes,
+              retomar: (item) => _retomarRascunho(item, state.clientes, state.responsaveis),
+              novo: () => setState(() => _pendentes = [])));
+        }
         return LayoutBuilder(
           builder: (context, constraints) {
             final isCompact = constraints.maxWidth < 980;
@@ -660,6 +761,8 @@ class _AtendimentosTecnicosWebPageState
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
+        TextButton.icon(onPressed: _salvando ? null : _guardarRascunho,
+          icon: const Icon(Icons.save_outlined), label: Text(context.t('os.draft.save'))),
         _headerButton(theme, Icons.refresh_rounded, 'Atualizar', _recarregar),
         _headerBadge(
           theme,
@@ -2604,6 +2707,24 @@ class _AtendimentoItemDraft {
   final double valorUnitario;
 
   double get total => quantidade * valorUnitario;
+
+  Map<String, dynamic> paraRascunho() => {
+    'chave': chave,
+    'idSku': idSku,
+    'descricao': descricao,
+    'tipoCodigo': tipoCodigo,
+    'quantidade': quantidade,
+    'valorUnitario': valorUnitario,
+  };
+
+  factory _AtendimentoItemDraft.deRascunho(Map<String, dynamic> dados) => _AtendimentoItemDraft(
+    chave: dados['chave'] as String,
+    idSku: dados['idSku'] as String? ?? '',
+    descricao: dados['descricao'] as String,
+    tipoCodigo: dados['tipoCodigo'] as String,
+    quantidade: dados['quantidade'] as int,
+    valorUnitario: (dados['valorUnitario'] as num).toDouble(),
+  );
 
   _AtendimentoItemDraft copyWith({int? quantidade}) {
     return _AtendimentoItemDraft(
