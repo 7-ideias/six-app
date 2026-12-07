@@ -69,41 +69,50 @@ class _PermissoesAssistenciaFieldState
             : 'nenhuma';
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 8),
+      color: widget.web ? Colors.transparent : null,
+      margin: EdgeInsets.only(bottom: widget.web ? 4 : 8),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: widget.tile(
-                  icone: _P.assistencia.icone,
-                  titulo: context.t(_P.assistencia.titulo),
-                  descricao: context.t('staff.os.hint'),
-                  marcado: ativo,
-                  onChanged:
-                      widget.onChanged == null
-                          ? null
-                          : (v) => alterar(_P.assistencia, v),
+          ColoredBox(
+            color: widget.web && aberto
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
+                : Colors.transparent,
+            child: Row(
+              textDirection: widget.web ? TextDirection.rtl : null,
+              children: [
+                Expanded(
+                  child: widget.tile(
+                    icone: _P.assistencia.icone,
+                    titulo: context.t(_P.assistencia.titulo),
+                    descricao: context.t('staff.os.hint'),
+                    marcado: ativo,
+                    onChanged:
+                        widget.onChanged == null
+                            ? null
+                            : (v) => alterar(_P.assistencia, v),
+                  ),
                 ),
-              ),
-              if (ativo)
-                IconButton(
-                  tooltip:
-                      aberto
-                          ? MaterialLocalizations.of(
-                            context,
-                          ).expandedIconTapHint
-                          : MaterialLocalizations.of(
-                            context,
-                          ).collapsedIconTapHint,
-                  onPressed:
-                      buscando
-                          ? null
-                          : () => setState(() => expandido = !expandido),
-                  icon: Icon(aberto ? Icons.expand_less : Icons.expand_more),
-                ),
-            ],
+                if (ativo)
+                  IconButton(
+                    tooltip:
+                        aberto
+                            ? MaterialLocalizations.of(
+                              context,
+                            ).expandedIconTapHint
+                            : MaterialLocalizations.of(
+                              context,
+                            ).collapsedIconTapHint,
+                    onPressed:
+                        buscando
+                            ? null
+                            : () => setState(() => expandido = !expandido),
+                    icon: Icon(widget.web
+                        ? (aberto ? Icons.expand_more : Icons.chevron_right)
+                        : (aberto ? Icons.expand_less : Icons.expand_more)),
+                  ),
+              ],
+            ),
           ),
           AnimatedSize(
             duration: const Duration(milliseconds: 180),
@@ -114,11 +123,7 @@ class _PermissoesAssistenciaFieldState
                       padding: const EdgeInsets.all(10),
                       child: LayoutBuilder(
                         builder: (context, bounds) {
-                          final width =
-                              widget.web && bounds.maxWidth >= 620
-                                  ? (bounds.maxWidth - 10) / 2
-                                  : bounds.maxWidth;
-                          final controles = [
+                          final acoes = [
                             for (final p in [
                               _P.criarOs,
                               _P.tecnicoOs,
@@ -127,6 +132,13 @@ class _PermissoesAssistenciaFieldState
                               _P.receberOs,
                             ])
                               SwitchListTile.adaptive(
+                                dense: widget.web ? true : null,
+                                controlAffinity: widget.web
+                                    ? ListTileControlAffinity.leading
+                                    : ListTileControlAffinity.platform,
+                                contentPadding: widget.web
+                                    ? const EdgeInsets.symmetric(horizontal: 4)
+                                    : null,
                                 title: Text(context.t(p.titulo)),
                                 subtitle:
                                     p == _P.receberOs
@@ -144,6 +156,8 @@ class _PermissoesAssistenciaFieldState
                                         ? null
                                         : (v) => alterar(p, v),
                               ),
+                          ];
+                          final escopos = [
                             _escopo(
                               'consulta',
                               todos ? 'todas' : 'proprias',
@@ -169,12 +183,47 @@ class _PermissoesAssistenciaFieldState
                               },
                             ),
                           ];
+                          if (widget.web) {
+                            Widget grupo(String titulo, List<Widget> itens) =>
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(context.t(titulo),
+                                        style: Theme.of(context).textTheme.titleSmall),
+                                    for (final item in itens)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: item,
+                                      ),
+                                  ],
+                                );
+                            final esquerda = grupo('staff.os.actions', acoes);
+                            final direita = grupo('staff.os.scope', escopos);
+                            return Container(
+                              padding: const EdgeInsetsDirectional.only(start: 12),
+                              decoration: BoxDecoration(
+                                border: BorderDirectional(start: BorderSide(
+                                  width: 3, color: Theme.of(context).colorScheme.primary,
+                                )),
+                              ),
+                              child: bounds.maxWidth >= 700
+                                  ? Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(flex: 3, child: esquerda),
+                                        const SizedBox(width: 20),
+                                        Expanded(flex: 2, child: direita),
+                                      ],
+                                    )
+                                  : Column(children: [esquerda, const SizedBox(height: 12), direita]),
+                            );
+                          }
                           return Wrap(
                             spacing: 10,
                             runSpacing: 8,
                             children: [
-                              for (final controle in controles)
-                                SizedBox(width: width, child: controle),
+                              for (final controle in [...acoes, ...escopos])
+                                SizedBox(width: bounds.maxWidth, child: controle),
                             ],
                           );
                         },

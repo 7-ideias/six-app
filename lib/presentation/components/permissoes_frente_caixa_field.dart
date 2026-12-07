@@ -102,29 +102,38 @@ class _PermissoesFrenteCaixaFieldState
         );
         return Card(
           elevation: 0,
-          margin: const EdgeInsets.only(bottom: 8),
+          color: widget.ladoALado ? Colors.transparent : null,
+          margin: EdgeInsets.only(bottom: widget.ladoALado ? 4 : 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(child: principal),
-                  if (aberto)
-                    IconButton(
-                      tooltip:
-                          expandido
-                              ? MaterialLocalizations.of(
-                                context,
-                              ).expandedIconTapHint
-                              : MaterialLocalizations.of(
-                                context,
-                              ).collapsedIconTapHint,
-                      onPressed: () => setState(() => expandido = !expandido),
-                      icon: Icon(
-                        expandido ? Icons.expand_less : Icons.expand_more,
+              ColoredBox(
+                color: widget.ladoALado && aberto && (expandido || field.hasError || widget.buscando)
+                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
+                    : Colors.transparent,
+                child: Row(
+                  textDirection: widget.ladoALado ? TextDirection.rtl : null,
+                  children: [
+                    Expanded(child: principal),
+                    if (aberto)
+                      IconButton(
+                        tooltip:
+                            expandido
+                                ? MaterialLocalizations.of(
+                                  context,
+                                ).expandedIconTapHint
+                                : MaterialLocalizations.of(
+                                  context,
+                                ).collapsedIconTapHint,
+                        onPressed: () => setState(() => expandido = !expandido),
+                        icon: Icon(
+                          widget.ladoALado
+                              ? (expandido || field.hasError || widget.buscando ? Icons.expand_more : Icons.chevron_right)
+                              : (expandido ? Icons.expand_less : Icons.expand_more),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
               if (aberto && (expandido || field.hasError || widget.buscando))
                 Padding(
@@ -181,7 +190,7 @@ class _PermissoesFrenteCaixaFieldState
                   field.errorText!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-              const SizedBox(height: 8),
+              if (!widget.ladoALado) const SizedBox(height: 8),
             ],
           ),
         );
