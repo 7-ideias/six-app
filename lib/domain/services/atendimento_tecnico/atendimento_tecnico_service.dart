@@ -58,6 +58,9 @@ class AtendimentoTecnicoService {
     return _apiClient.receber(id: id, input: input);
   }
 
+  Future<void> atribuirResponsavel(String ordem, String tecnico, String nome) =>
+      _apiClient.atribuirResponsavel(ordem, tecnico, nome);
+
   Future<AtendimentoTecnicoModel> alterarStatus({
     required String id,
     required DominioOpcaoModel status,

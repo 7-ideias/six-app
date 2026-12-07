@@ -1,3 +1,4 @@
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -444,7 +445,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
           ],
           _clienteSelectorField(),
           SizedBox(height: 12),
-          _responsavelSelectorField(),
+          if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR')) _responsavelSelectorField(),
           SizedBox(height: 12),
           TextField(
             controller: _descricaoController,

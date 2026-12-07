@@ -1,3 +1,4 @@
+import '../permissoes_assistencia_field.dart';
 import '../permissoes_frente_caixa_field.dart';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
 import 'package:flutter/material.dart';
@@ -21,13 +22,14 @@ class PermissoesColaboradorMobile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final visiveis = PermissaoColaborador.filtrar(filtro, (key) => context.t(key));
-    visiveis.removeWhere((p) => p.operacaoFrenteCaixa);
+    visiveis.removeWhere((p) => p.operacaoFrenteCaixa || p.operacaoAssistencia);
+    final mostraAssistencia = PermissoesAssistenciaField.corresponde(context, filtro);
     final mostraCaixa = PermissoesFrenteCaixaField.corresponde(context, filtro);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final grupo in GrupoPermissao.values) ...[
-          if (visiveis.any((p) => p.grupo == grupo) || (grupo == GrupoPermissao.atendimento && mostraCaixa)) Padding(
+          if (visiveis.any((p) => p.grupo == grupo) || (grupo == GrupoPermissao.atendimento && (mostraCaixa || mostraAssistencia))) Padding(
             padding: const EdgeInsets.only(top: 14, bottom: 6),
             child: Text(
               context.t(grupo.chave),
@@ -41,8 +43,14 @@ class PermissoesColaboradorMobile extends StatelessWidget {
               indisponiveis: indisponiveis,
               onChanged: onChanged,
               visivel: mostraCaixa,
+              buscando: filtro.trim().isNotEmpty,
               ladoALado: false,
               tile: PermissaoColaboradorMobileTile.new,
+            ),
+          if (grupo == GrupoPermissao.atendimento && mostraAssistencia)
+            PermissoesAssistenciaField(
+              marcadas: marcadas, onChanged: onChanged, filtro: filtro,
+              tile: PermissaoColaboradorMobileTile.new, web: false,
             ),
           for (final p in visiveis.where(
             (p) => p.grupo == grupo,
@@ -60,7 +68,7 @@ class PermissoesColaboradorMobile extends StatelessWidget {
               ),
             ),
         ],
-        if (visiveis.isEmpty && !mostraCaixa) Text(acessoColaboradorText(context, 'empty')),
+        if (visiveis.isEmpty && !mostraCaixa && !mostraAssistencia) Text(acessoColaboradorText(context, 'empty')),
       ],
     );
   }

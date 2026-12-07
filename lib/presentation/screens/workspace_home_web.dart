@@ -396,7 +396,7 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                                         canAccessReservations,
                                   ),
                               onOpenServices:
-                                  autorizacoes.podeLancarAssistenciaTecnica
+                                  autorizacoes.podeAcompanharAssistenciaTecnica
                                       ? () => _resolve(
                                         context,
                                         WebNavigationDestination

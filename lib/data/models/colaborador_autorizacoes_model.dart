@@ -3,6 +3,8 @@ class ColaboradorAutorizacoesModel {
     required this.podeFazerDevolucao,
     required this.podeCadastrarProduto,
     this.podeCadastrarServico = false,
+    this.idTecnicoDoVinculo,
+    this.permissoesAdicionais = const {},
     required this.objProdutosPode,
     required this.objVendasPode,
     required this.objAssistenciaTecnicaPode,
@@ -14,6 +16,8 @@ class ColaboradorAutorizacoesModel {
   final bool podeFazerDevolucao;
   final bool podeCadastrarProduto;
   final bool podeCadastrarServico;
+  final String? idTecnicoDoVinculo;
+  final Set<String> permissoesAdicionais;
   final ObjProdutosPodeAutorizacao objProdutosPode;
   final ObjVendasPodeAutorizacao objVendasPode;
   final ObjAssistenciaTecnicaPodeAutorizacao objAssistenciaTecnicaPode;
@@ -24,6 +28,8 @@ class ColaboradorAutorizacoesModel {
   factory ColaboradorAutorizacoesModel.fromJson(Map<String, dynamic> json) {
     final adicionais = json['permissoesAdicionais'];
     return ColaboradorAutorizacoesModel(
+      idTecnicoDoVinculo: json['idTecnicoDoVinculo'] as String?,
+      permissoesAdicionais: adicionais is List ? adicionais.whereType<String>().toSet() : {},
       podeFazerDevolucao: _asBool(json['podeFazerDevolucao']),
       podeCadastrarProduto: _asBool(json['podeCadastrarProduto']) ||
           (adicionais is List && adicionais.contains('PRODUTOS_CADASTRAR')),
@@ -83,7 +89,7 @@ class ColaboradorAutorizacoesModel {
     return <String, dynamic>{
       'podeFazerDevolucao': podeFazerDevolucao,
       'podeCadastrarProduto': podeCadastrarProduto,
-      if (podeCadastrarServico) 'permissoesAdicionais': ['SERVICOS_CADASTRAR'],
+      'permissoesAdicionais': {...permissoesAdicionais, if (podeCadastrarServico) 'SERVICOS_CADASTRAR'}.toList(),
       'objProdutosPode': objProdutosPode.toJson(),
       'objVendasPode': objVendasPode.toJson(),
       'objAssistenciaTecnicaPode': objAssistenciaTecnicaPode.toJson(),

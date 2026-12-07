@@ -1,3 +1,4 @@
+import '../permissoes_assistencia_field.dart';
 import '../permissoes_frente_caixa_field.dart';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
 import 'package:flutter/material.dart';
@@ -50,11 +51,12 @@ class PermissoesColaboradorWeb extends StatelessWidget {
     bool corresponde(String chave) =>
         PermissaoColaborador.normalizarBusca(context.t(chave)).contains(busca);
 
+    final mostraAssistencia = PermissoesAssistenciaField.corresponde(context, filtro);
     final mostraCaixa = PermissoesFrenteCaixaField.corresponde(context, filtro);
 
     final grupos = <_Area, List<PermissaoColaborador>>{};
     for (final permissao in PermissaoColaborador.values) {
-      if (permissao.operacaoFrenteCaixa) continue;
+      if (permissao.operacaoFrenteCaixa || permissao.operacaoAssistencia) continue;
       final area = _Area.daPermissao(permissao);
       if (busca.isEmpty ||
           corresponde(area.chave) ||
@@ -78,7 +80,7 @@ class PermissoesColaboradorWeb extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final area in _Area.values) ...[
-                if (grupos.containsKey(area) || (area == _Area.atendimento && mostraCaixa))
+                if (grupos.containsKey(area) || (area == _Area.atendimento && (mostraCaixa || mostraAssistencia)))
                 Padding(
                   padding: const EdgeInsets.only(top: 20, bottom: 8),
                   child: Row(
@@ -107,9 +109,15 @@ class PermissoesColaboradorWeb extends StatelessWidget {
                     indisponiveis: indisponiveis,
                     onChanged: onChanged,
                     visivel: mostraCaixa,
+              buscando: filtro.trim().isNotEmpty,
                     ladoALado: true,
                     tile: PermissaoColaboradorWebTile.new,
                   ),
+          if (area == _Area.atendimento && mostraAssistencia)
+            PermissoesAssistenciaField(
+              marcadas: marcadas, onChanged: onChanged, filtro: filtro,
+              tile: PermissaoColaboradorWebTile.new, web: true,
+            ),
                 if (grupos.containsKey(area)) Wrap(
                   spacing: espaco,
                   runSpacing: 8,
@@ -133,7 +141,7 @@ class PermissoesColaboradorWeb extends StatelessWidget {
                   ],
                 ),
               ],
-            if (grupos.isEmpty && !mostraCaixa) Text(acessoColaboradorText(context, 'empty')),
+            if (grupos.isEmpty && !mostraCaixa && !mostraAssistencia) Text(acessoColaboradorText(context, 'empty')),
           ],
         );
       },

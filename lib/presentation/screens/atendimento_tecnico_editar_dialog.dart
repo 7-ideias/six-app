@@ -1,3 +1,4 @@
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:convert';
 
@@ -280,11 +281,11 @@ class _AtendimentoTecnicoEditarDialogState
   ) {
     if (responsaveis.isEmpty) return null;
     final _ResponsavelTecnicoWeb? atual = _responsavelSelecionado;
-    if (atual == null) return responsaveis.first;
+    if (atual == null) return null;
     for (final _ResponsavelTecnicoWeb responsavel in responsaveis) {
       if (responsavel.id == atual.id) return responsavel;
     }
-    return responsaveis.first;
+    return atual;
   }
 
   List<_ResponsavelTecnicoWeb> _montarResponsaveis(
@@ -1720,7 +1721,7 @@ class _AtendimentoTecnicoEditarDialogState
       items: _responsaveis,
       loading: _carregandoResponsaveis,
       enabled:
-          !_salvando && !_carregandoResponsaveis && _responsaveis.isNotEmpty,
+          context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR') && !_salvando && !_carregandoResponsaveis && _responsaveis.isNotEmpty,
       onSelected:
           (_ResponsavelTecnicoWeb value) =>
               setState(() => _responsavelSelecionado = value),

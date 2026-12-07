@@ -190,6 +190,17 @@ class AtendimentoTecnicoApiClient {
     );
   }
 
+  Future<void> atribuirResponsavel(String ordem, String tecnico, String nome) async {
+    final response = await _httpClient.patch(
+      Uri.parse('${AppConfig.baseUrl}/atendimentos-tecnicos/$ordem/responsavel'),
+      headers: await _headers(),
+      body: jsonEncode({'idTecnicoResponsavel': tecnico, 'nomeTecnicoResponsavel': nome}),
+    );
+    if (response.statusCode != 204) {
+      throw AtendimentoTecnicoApiException(statusCode: response.statusCode, body: _decodeBody(response));
+    }
+  }
+
   Future<AtendimentoTecnicoModel> alterarStatus({
     required String id,
     required int statusId,

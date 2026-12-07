@@ -1,3 +1,5 @@
+import '../components/mobile/six_mobile_selection_sheet.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -529,6 +531,10 @@ class _AtendimentosTecnicosMobileScreenState
 
   @override
   Widget build(BuildContext context) {
+    if (!context.watch<ColaboradorAutorizacoesProvider>().podeAcompanharAssistenciaTecnica) {
+      return Center(child: Text(context.t('staff.os.nenhuma')));
+    }
+
     context.select<LocaleSettingsProvider, String>(
       (LocaleSettingsProvider provider) =>
           '${provider.currencyCode}|${provider.thousandSeparator}|'
@@ -554,7 +560,7 @@ class _AtendimentosTecnicosMobileScreenState
       ),
       actions: <Widget>[
         _advancedFilterButton(),
-        IconButton(
+        if (_acessoOs.podeLancarAssistenciaTecnica) IconButton(
           tooltip: _t('atendimentoTecnico.mobile.newFab', 'Novo atendimento'),
           icon: Icon(Icons.add_rounded),
           onPressed: _abrindoNovoAtendimento ? null : _novoAtendimento,
@@ -1563,12 +1569,12 @@ class _AtendimentosTecnicosMobileScreenState
         MediaQuery.accessibleNavigationOf(sheetContext);
     final double valorJaRecebido = _valorRecebidoAtendimento(atendimento);
     final bool acaoEmProcessamento = _processandoAcao || gerandoPdf;
-    final bool podeReceber =
+    final bool podeReceber = _acessoOs.podeReceberOs &&
         !atendimento.operacaoLiquidada &&
         atendimento.valorEmAberto > 0 &&
         !acaoEmProcessamento;
     final bool podeAlterarStatus =
-        statusDisponiveis.isNotEmpty && !acaoEmProcessamento;
+        statusDisponiveis.any((s) => _acessoOs.podeAlterarStatusOs(atendimento.idTecnicoResponsavel, s.codigo)) && !acaoEmProcessamento;
 
     final Widget content = Column(
       children: <Widget>[
@@ -1766,6 +1772,10 @@ class _AtendimentosTecnicosMobileScreenState
               ),
             ),
           ),
+          if (_acessoOs.temAcaoOs('ATRIBUIR')) TextButton.icon(
+            icon: const Icon(Icons.person_add_alt), label: Text(context.t('staff.os.atribuirOs')),
+            onPressed: () => _runAfterClosingSheet(sheetContext, () => _atribuirResponsavel(atendimento)),
+          ),
           SizedBox(height: 12),
           _card(
             child: Row(
@@ -1830,7 +1840,7 @@ class _AtendimentosTecnicosMobileScreenState
                       label: _t('common.edit', 'Editar'),
                       icon: Icons.edit_note_rounded,
                       onPressed:
-                          acaoEmProcessamento
+                          !_acessoOs.podeAtualizarOs(atendimento.idTecnicoResponsavel) || acaoEmProcessamento
                               ? null
                               : () => _runAfterClosingSheet(
                                 sheetContext,
@@ -2739,6 +2749,31 @@ class _AtendimentosTecnicosMobileScreenState
     }
   }
 
+  ColaboradorAutorizacoesProvider get _acessoOs => context.read<ColaboradorAutorizacoesProvider>();
+
+  Future<void> _atribuirResponsavel(AtendimentoTecnicoModel os) async {
+    final titulo = context.t('staff.os.atribuirOs');
+    try {
+      final colaboradores = await _colaboradorApiClient.listarTecnicosAssistenciaTecnica();
+      if (!mounted) return;
+      final tecnicos = {for (final c in colaboradores) c.idUnicoPessoal:
+          c.nomeDeGuerra.isNotEmpty ? c.nomeDeGuerra : c.nome.isNotEmpty ? c.nome : c.email};
+      if (tecnicos.isEmpty) {
+        _mostrarMensagem(context.t('staff.os.semTecnicos'));
+        return;
+      }
+      final selecionado = await showSixMobileSelectionSheet<String>(
+        context: context, title: titulo, emptyTitle: titulo, selectedValue: os.idTecnicoResponsavel,
+        options: [for (final e in tecnicos.entries) SixMobileSelectionOption(value: e.key, title: e.value)],
+      );
+      if (selecionado == null || !mounted) return;
+      await _service.atribuirResponsavel(os.id, selecionado, tecnicos[selecionado]!);
+      if (mounted) _recarregar();
+    } catch (erro) {
+      if (mounted) _mostrarMensagem(context.t('staff.os.falhaAtribuir'));
+    }
+  }
+
   Future<void> _abrirRecebimento(AtendimentoTecnicoModel atendimento) async {
     if (_processandoAcao) return;
     if (atendimento.operacaoLiquidada || atendimento.valorEmAberto <= 0) {
@@ -3234,7 +3269,7 @@ class _AtendimentosTecnicosMobileScreenState
           builder: (BuildContext context) {
             return _StatusAtendimentoMobileSheet(
               atendimento: atendimento,
-              status: statusDisponiveis,
+              status: statusDisponiveis.where((s) => _acessoOs.podeAlterarStatusOs(atendimento.idTecnicoResponsavel, s.codigo)).toList(),
               statusAtual: _statusAtual(atendimento, statusDisponiveis),
               statusAtualLabel: _statusLabel(atendimento, statusDisponiveis),
             );
