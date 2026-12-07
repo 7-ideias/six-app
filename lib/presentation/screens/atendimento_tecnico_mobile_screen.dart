@@ -1,3 +1,5 @@
+import '../../domain/services/atendimento_tecnico/rascunhos_atendimento.dart';
+import '../components/rascunhos_atendimento_lista.dart';
 import '../components/mobile/estado_acesso_assistencia_mobile.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -91,6 +93,84 @@ class _AtendimentoTecnicoMobileScreenState
   ClienteUsuario? _clienteSelecionado;
   _ResponsavelTecnicoMobile? _responsavelSelecionado;
   bool _carregando = true;
+  final _rascunhos = RascunhosAtendimento();
+  List<RascunhoAtendimento> _pendentes = [];
+  bool _consultouRascunhos = false;
+  String? _chaveRascunho;
+
+  Map<String, TextEditingController> get _camposRascunho => {
+    'descricao': _descricaoController,
+    'tipoEquipamento': _tipoEquipamentoController,
+    'marca': _marcaController,
+    'modelo': _modeloController,
+    'numeroSerie': _numeroSerieController,
+    'imei': _imeiController,
+    'acessorios': _acessoriosController,
+    'defeito': _defeitoController,
+    'diagnostico': _diagnosticoController,
+  };
+
+  Future<void> _listarRascunhos() async {
+    if (_consultouRascunhos) return;
+    _pendentes = await _rascunhos.listar();
+    _consultouRascunhos = true;
+  }
+
+  Future<void> _guardarRascunho() async {
+    if (_salvando) return;
+    setState(() => _salvando = true);
+    try {
+      _chaveRascunho = await _rascunhos.salvar(_chaveRascunho, {
+        'etapa': _etapaAtual,
+        'cliente': _clienteSelecionado?.id,
+        'nomeCliente': _clienteSelecionado?.nome,
+        'tecnico': _responsavelSelecionado?.id,
+        'campos': {for (final e in _camposRascunho.entries) e.key: e.value.text},
+        'validade': _validadeOrcamentoEm.toIso8601String(),
+        'vencimento': _vencimentoFinanceiroEm.toIso8601String(),
+        'entrega': _dataEntregaPrevista.toIso8601String(),
+        'fotos': [for (final foto in _fotos) {...foto.toJson(), 'tamanhoBytes': foto.tamanhoBytes}],
+        'itens': [for (final item in _itens) item.paraRascunho()],
+      });
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) _mostrarMensagem(context.t('os.draft.failed'));
+    } finally {
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  void _retomarRascunho(RascunhoAtendimento item, List<ClienteUsuario> clientes,
+      List<_ResponsavelTecnicoMobile> responsaveis) {
+    final dados = item.dados;
+    final campos = dados['campos'] as Map<String, dynamic>;
+    setState(() {
+      _chaveRascunho = item.chave;
+      _pendentes = [];
+      _clienteSelecionado = clientes.where((c) => c.ativo && c.id == dados['cliente']).firstOrNull;
+      _responsavelSelecionado = context.read<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR')
+          ? responsaveis.where((r) => r.id == dados['tecnico']).firstOrNull : null;
+      for (final e in _camposRascunho.entries) {
+        e.value.text = campos[e.key] as String? ?? '';
+      }
+      _validadeOrcamentoEm = DateTime.parse(dados['validade'] as String);
+      _vencimentoFinanceiroEm = DateTime.parse(dados['vencimento'] as String);
+      _dataEntregaPrevista = DateTime.parse(dados['entrega'] as String);
+      _itens.clear();
+      for (final i in dados['itens'] as List) {
+        _itens.add(_AtendimentoItemMobile.deRascunho(i as Map<String, dynamic>));
+      }
+      _fotos.clear();
+      for (final foto in dados['fotos'] as List) {
+        _fotos.add(AtendimentoTecnicoFotoInput(nomeArquivo: foto['nomeArquivo'],
+          mimeType: foto['mimeType'], conteudoBase64: foto['conteudoBase64'],
+          tamanhoBytes: foto['tamanhoBytes'], legenda: foto['legenda']));
+      }
+      _etapaAtual = _clienteSelecionado == null ? 0 : dados['etapa'] as int;
+    });
+  }
+
   bool _salvando = false;
   String? _erro;
   int _etapaAtual = 0;
@@ -153,6 +233,7 @@ class _AtendimentoTecnicoMobileScreenState
     }
 
     try {
+      await _listarRascunhos();
       final response = await _clienteApiClient.listarClientesUsuario();
       final List<ColaboradorUsuarioResumo> colaboradores =
           await _colaboradorApiClient.listarTecnicosAssistenciaTecnica();
@@ -502,12 +583,22 @@ class _AtendimentoTecnicoMobileScreenState
         ),
         dataVencimentoEm: _vencimentoFinanceiroEm,
       );
+      final chave = _chaveRascunho;
+      _chaveRascunho = null;
+      bool falhouLimpeza = false;
+      if (chave != null) {
+        try {
+          await _rascunhos.remover(chave);
+        } catch (_) {
+          falhouLimpeza = true;
+        }
+      }
 
       if (!mounted) return;
       FocusScope.of(context).unfocus();
       Navigator.of(context).pop(
         AtendimentoTecnicoCreateFlowResult(
-          feedbackMessage: _sucessoAoCriarMensagem(atendimento),
+          feedbackMessage: falhouLimpeza ? context.t('os.draft.cleanup') : _sucessoAoCriarMensagem(atendimento),
         ),
       );
     } catch (error) {
@@ -664,8 +755,18 @@ class _AtendimentoTecnicoMobileScreenState
               _buildLoadingCard()
             else if (_erro != null)
               _buildErrorCard()
-            else
+            else if (_pendentes.isNotEmpty)
+              RascunhosAtendimentoLista(itens: _pendentes,
+                retomar: (item) => _retomarRascunho(item, _clientes, _responsaveis),
+                novo: () => setState(() => _pendentes = []))
+            else ...[
+              Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                onPressed: _salvando ? null : _guardarRascunho,
+                icon: const Icon(Icons.save_outlined),
+                label: Text(context.t('os.draft.save')),
+              )),
               _buildFormCard(),
+            ],
           ],
         ),
       ),
@@ -2272,6 +2373,30 @@ class _AtendimentoItemMobile {
   }
 
   double get total => (quantidade * valorUnitario) - desconto;
+
+  Map<String, dynamic> paraRascunho() => {
+    'chave': chave,
+    'idSku': idSku,
+    'descricao': descricao,
+    'tipoCodigo': tipoCodigo,
+    'quantidade': quantidade,
+    'valorUnitario': valorUnitario,
+    'tipoItemId': tipoItemId,
+    'desconto': desconto,
+    'movimentaEstoque': movimentaEstoque,
+  };
+
+  factory _AtendimentoItemMobile.deRascunho(Map<String, dynamic> dados) => _AtendimentoItemMobile(
+    chave: dados['chave'] as String,
+    idSku: dados['idSku'] as String?,
+    descricao: dados['descricao'] as String,
+    tipoCodigo: dados['tipoCodigo'] as String,
+    quantidade: dados['quantidade'] as int,
+    valorUnitario: (dados['valorUnitario'] as num).toDouble(),
+    tipoItemId: dados['tipoItemId'] as int? ?? (dados['tipoCodigo'] == 'PRODUCT' ? 10 : 20),
+    desconto: (dados['desconto'] as num?)?.toDouble() ?? 0,
+    movimentaEstoque: dados['movimentaEstoque'] as bool? ?? (dados['tipoCodigo'] == 'PRODUCT'),
+  );
 
   _AtendimentoItemMobile copyWith({int? quantidade}) {
     return _AtendimentoItemMobile(
