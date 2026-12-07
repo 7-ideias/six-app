@@ -1695,7 +1695,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         );
     if (!mounted || !procedureResult.shouldContinue) return;
 
-    await showSixWebDialog<void>(
+    final criado = await showSixWebDialog<AtendimentoCriadoWeb>(
       context: context,
       barrierDismissible: true,
       builder: (BuildContext dialogContext) {
@@ -1716,11 +1716,15 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
             child: AtendimentosTecnicosWebPage(
               embedded: true,
               onBack: () => Navigator.of(dialogContext).pop(),
+              onCriado: (resultado) => Navigator.of(dialogContext).pop(resultado),
             ),
           ),
         );
       },
     );
+    if (mounted && criado != null) {
+      Navigator.of(context).pushNamed('/app/atendimentos-tecnicos/criados', arguments: criado);
+    }
   }
 
   void _abrirModuloCentralPelaNavegacaoWeb(ModuloCentralPDV modulo) {

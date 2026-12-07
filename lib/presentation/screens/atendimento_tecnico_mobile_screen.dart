@@ -25,7 +25,9 @@ import 'cliente_usuario_cadastro_mobile_screen.dart';
 import 'produto_list_mobile_screen.dart';
 
 class AtendimentoTecnicoCreateFlowResult {
-  const AtendimentoTecnicoCreateFlowResult({required this.feedbackMessage});
+  const AtendimentoTecnicoCreateFlowResult({required this.feedbackMessage, this.numero = ''});
+
+  final String numero;
 
   final String feedbackMessage;
 }
@@ -600,6 +602,7 @@ class _AtendimentoTecnicoMobileScreenState
       FocusScope.of(context).unfocus();
       Navigator.of(context).pop(
         AtendimentoTecnicoCreateFlowResult(
+          numero: atendimento.numero,
           feedbackMessage: falhouLimpeza ? context.t('os.draft.cleanup') : _sucessoAoCriarMensagem(atendimento),
         ),
       );

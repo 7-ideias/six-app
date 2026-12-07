@@ -366,7 +366,10 @@ class _MyAppState extends State<MyApp> {
     if (routeUri.path == '/app/atendimentos-tecnicos/criados') {
       return _authenticatedWebRoute(
         settings: settings,
-        page: const AtendimentosTecnicosListaWebPage(),
+        page: AtendimentosTecnicosListaWebPage(
+          criado: settings.arguments is AtendimentoCriadoWeb
+              ? settings.arguments as AtendimentoCriadoWeb : null,
+        ),
       );
     }
     if (routeUri.path == '/app/configuracoes/status-atendimento-tecnico') {

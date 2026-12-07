@@ -514,6 +514,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
       if (!mounted || result == null) return;
       final Widget page = AtendimentosTecnicosMobileScreen(
         initialFeedbackMessage: result.feedbackMessage,
+        numeroRecemCriado: result.numero,
         procedureCoordinator: _procedureCoordinator,
       );
       final ServicosAtendimentoMobileNavigate? navigate = widget.onNavigate;
