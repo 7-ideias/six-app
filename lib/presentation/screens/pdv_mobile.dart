@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/data/models/venda_descricao_padrao.dart';
@@ -331,12 +332,16 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
               ),
             );
 
-    if (codigo == null || codigo.trim().isEmpty) return;
+    if (!mounted || codigo == null || codigo.trim().isEmpty) return;
     await _buscarEAdicionarProdutoPorCodigo(codigo.trim());
   }
 
   Future<void> _buscarEAdicionarProdutoPorCodigo(String codigo) async {
     if (_buscandoCodigo) return;
+    if (CodigoProduto.excedeLimite(codigo)) {
+      _mostrarSnack(context.t('productCode.tooLong'));
+      return;
+    }
 
     setState(() => _buscandoCodigo = true);
     try {
@@ -495,9 +500,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   venda.nomeCliente.trim().isNotEmpty
               ? venda.nomeCliente.trim()
               : null,
-      valorOriginal: _total,
-      valorJaRecebido: 0,
-      valorAberto: _total,
+      valorOriginal: venda != null && !_podeVender ? venda.valorOriginal : _total,
+      valorJaRecebido: venda != null && !_podeVender ? venda.valorOriginal - venda.valorAberto : 0,
+      valorAberto: venda != null && !_podeVender ? venda.valorAberto : _total,
       codigoTipoInicial: venda?.codigoTipoRecebimento,
       idUnicoDaOperacao:
           venda == null
@@ -674,9 +679,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           codigoTipoRecebimento: resultado.codigoTipoRecebimento,
           valorRecebido: resultado.valor,
           recebimentos: resultado.recebimentos,
-          itens: _itens
-              .map((item) => item.toVendaNaoLiquidadaItem())
-              .toList(growable: false),
+          itens: _podeVender
+              ? _itens.map((item) => item.toVendaNaoLiquidadaItem()).toList(growable: false)
+              : [],
           observacao: resultado.observacao ?? 'Recebido pelo PDV mobile',
           idSessaoCaixa: _idSessaoCaixaAtual,
         ),
@@ -839,8 +844,17 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    registrarAcessoVisivel(context, PermissaoColaborador.vendas);
-    context.watch<ColaboradorAutorizacoesProvider>();
+    final permissoes = context.watch<ColaboradorAutorizacoesProvider>();
+    if (!permissoes.podeAcessarFrenteCaixa) {
+      return Scaffold(
+        appBar: AppBar(title: Text(context.t('web.navigation.operations.pos'))),
+        body: Center(child: permissoes.loading
+            ? const CircularProgressIndicator()
+            : Text(context.t('cards.error.permission'))),
+      );
+    }
+    registrarAcessoVisivel(context, permissoes.podeRegistrarVendaPdv
+        ? PermissaoColaborador.vendas : PermissaoColaborador.receber);
     final temItens = _itens.isNotEmpty;
     final bottomPadding = temItens ? 16.0 : 28.0;
 
@@ -1375,6 +1389,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   }
 
   Widget _buildInitialSaleHero() {
+    final somenteRecebimento = !_editandoVendaNaoLiquidada && _podeReceber &&
+        !context.read<ColaboradorAutorizacoesProvider>().podeRegistrarVendaPdv;
     return Container(
       key: ValueKey<String>('pdv-initial-hero'),
       width: double.infinity,
@@ -1413,6 +1429,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           Text(
             _editandoVendaNaoLiquidada
                 ? 'Revise os itens antes de receber.'
+                : somenteRecebimento ? context.t('pdv.receiveOnly.title')
                 : (_caixaAbertoParaVenda
                     ? 'Seu caixa está pronto.'
                     : context.t('pdv.sellWithoutPayment')),
@@ -1428,7 +1445,10 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           Text(
             _editandoVendaNaoLiquidada
                 ? 'Escolha uma opção abaixo para continuar.'
-                : 'Escolha uma opção abaixo para começar.',
+                : somenteRecebimento
+                    ? context.t('pdv.receiveOnly.message').replaceAll(
+                        '{action}', context.t('atendimento.mobile.salesToReceiveTitle'))
+                    : 'Escolha uma opção abaixo para começar.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: SixMobilePalette.mutedText,

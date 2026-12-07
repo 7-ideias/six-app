@@ -8,7 +8,6 @@ enum ModuloCentralPDV {
   colaboradoresList,
   orcamento,
   operacoesCaixa,
-  ordemServico,
   agendaFinanceira,
   atendimentoTecnico,
   compras,

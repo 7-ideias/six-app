@@ -1,3 +1,6 @@
+import '../../domain/services/atendimento_tecnico/rascunhos_atendimento.dart';
+import '../components/rascunhos_atendimento_lista.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -21,15 +24,19 @@ import '../utils/atendimento_tecnico_foto_payload.dart';
 import 'pdv_cliente_identificacao_dialog.dart';
 import 'produto_lista_sub_painel_web.dart';
 
+typedef AtendimentoCriadoWeb = ({String numero, String mensagem});
+
 class AtendimentosTecnicosWebPage extends StatefulWidget {
   const AtendimentosTecnicosWebPage({
     super.key,
     this.embedded = false,
     this.onBack,
+    this.onCriado,
   });
 
   final bool embedded;
   final VoidCallback? onBack;
+  final ValueChanged<AtendimentoCriadoWeb>? onCriado;
 
   @override
   State<AtendimentosTecnicosWebPage> createState() =>
@@ -44,7 +51,7 @@ class _AtendimentosTecnicosWebPageState
   final ColaboradorUsuarioApiClient _colaboradorApiClient =
       HttpColaboradorUsuarioApiClient();
 
-  final TextEditingController _clienteController = TextEditingController();
+  final _mensagens = GlobalKey<ScaffoldMessengerState>();
   final TextEditingController _descricaoController = TextEditingController();
   final TextEditingController _tipoEquipamentoController =
       TextEditingController(text: 'SMARTPHONE');
@@ -65,8 +72,90 @@ class _AtendimentosTecnicosWebPageState
   late DateTime _validadeOrcamentoEm = _defaultValidadeOrcamento();
   late DateTime _vencimentoFinanceiroEm = _defaultVencimentoFinanceiro();
   late DateTime _dataEntregaPrevista = _defaultValidadeOrcamento();
-  String? _clienteSelecionadoId;
+  ClienteUsuario? _clienteSelecionado;
   _ResponsavelTecnicoWeb? _responsavelSelecionado;
+  final _rascunhos = RascunhosAtendimento();
+  List<RascunhoAtendimento> _pendentes = [];
+  bool _consultouRascunhos = false;
+  String? _chaveRascunho;
+
+  Map<String, TextEditingController> get _camposRascunho => {
+    'descricao': _descricaoController,
+    'tipoEquipamento': _tipoEquipamentoController,
+    'marca': _marcaController,
+    'modelo': _modeloController,
+    'numeroSerie': _numeroSerieController,
+    'imei': _imeiController,
+    'acessorios': _acessoriosController,
+    'defeito': _defeitoController,
+    'diagnostico': _diagnosticoController,
+  };
+
+  Future<void> _listarRascunhos() async {
+    if (_consultouRascunhos) return;
+    _pendentes = await _rascunhos.listar();
+    _consultouRascunhos = true;
+  }
+
+  Future<void> _guardarRascunho() async {
+    if (_salvando) return;
+    setState(() => _salvando = true);
+    try {
+      _chaveRascunho = await _rascunhos.salvar(_chaveRascunho, {
+        'etapa': _etapaAtual,
+        'cliente': _clienteSelecionado?.id,
+        'nomeCliente': _clienteSelecionado?.nome,
+        'tecnico': _responsavelSelecionado?.id,
+        'campos': {for (final e in _camposRascunho.entries) e.key: e.value.text},
+        'validade': _validadeOrcamentoEm.toIso8601String(),
+        'vencimento': _vencimentoFinanceiroEm.toIso8601String(),
+        'entrega': _dataEntregaPrevista.toIso8601String(),
+        'fotos': [for (final foto in _fotos) {...foto.toJson(), 'tamanhoBytes': foto.tamanhoBytes}],
+        'itens': [for (final item in _itens) item.paraRascunho()],
+      });
+      if (!mounted) return;
+      if (widget.onBack != null) {
+        widget.onBack!();
+      } else {
+        await Navigator.of(context).maybePop();
+      }
+    } catch (_) {
+      if (mounted) _mostrarMensagem(context.t('os.draft.failed'));
+    } finally {
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  void _retomarRascunho(RascunhoAtendimento item, List<ClienteUsuario> clientes,
+      List<_ResponsavelTecnicoWeb> responsaveis) {
+    final dados = item.dados;
+    final campos = dados['campos'] as Map<String, dynamic>;
+    setState(() {
+      _chaveRascunho = item.chave;
+      _pendentes = [];
+      _clienteSelecionado = clientes.where((c) => c.ativo && c.id == dados['cliente']).firstOrNull;
+      _responsavelSelecionado = context.read<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR')
+          ? responsaveis.where((r) => r.id == dados['tecnico']).firstOrNull : null;
+      for (final e in _camposRascunho.entries) {
+        e.value.text = campos[e.key] as String? ?? '';
+      }
+      _validadeOrcamentoEm = DateTime.parse(dados['validade'] as String);
+      _vencimentoFinanceiroEm = DateTime.parse(dados['vencimento'] as String);
+      _dataEntregaPrevista = DateTime.parse(dados['entrega'] as String);
+      _itens.clear();
+      for (final i in dados['itens'] as List) {
+        _itens.add(_AtendimentoItemDraft.deRascunho(i as Map<String, dynamic>));
+      }
+      _fotos.clear();
+      for (final foto in dados['fotos'] as List) {
+        _fotos.add(AtendimentoTecnicoFotoInput(nomeArquivo: foto['nomeArquivo'],
+          mimeType: foto['mimeType'], conteudoBase64: foto['conteudoBase64'],
+          tamanhoBytes: foto['tamanhoBytes'], legenda: foto['legenda']));
+      }
+      _etapaAtual = _clienteSelecionado == null ? 0 : dados['etapa'] as int;
+    });
+  }
+
   bool _salvando = false;
   int _etapaAtual = 0;
 
@@ -91,7 +180,6 @@ class _AtendimentosTecnicosWebPageState
 
   @override
   void dispose() {
-    _clienteController.dispose();
     _descricaoController.dispose();
     _tipoEquipamentoController.dispose();
     _marcaController.dispose();
@@ -105,6 +193,7 @@ class _AtendimentosTecnicosWebPageState
   }
 
   Future<_AtendimentoTecnicoViewState> _carregar() async {
+    await _listarRascunhos();
     final results = await Future.wait<dynamic>(<Future<dynamic>>[
       _service.buscarDominiosBase(),
       _clienteApiClient.listarClientesUsuario(),
@@ -124,36 +213,6 @@ class _AtendimentosTecnicosWebPageState
 
   void _recarregar() {
     setState(() => _future = _carregar());
-  }
-
-  void _limparFormulario() {
-    _clienteSelecionadoId = null;
-    _clienteController.clear();
-    _responsavelSelecionado = null;
-    _descricaoController.clear();
-    _tipoEquipamentoController.text = 'SMARTPHONE';
-    _marcaController.clear();
-    _modeloController.clear();
-    _numeroSerieController.clear();
-    _imeiController.clear();
-    _acessoriosController.clear();
-    _defeitoController.clear();
-    _diagnosticoController.clear();
-    _validadeOrcamentoEm = _defaultValidadeOrcamento();
-    _vencimentoFinanceiroEm = _defaultVencimentoFinanceiro();
-    _dataEntregaPrevista = _defaultValidadeOrcamento();
-    _itens.clear();
-    _fotos.clear();
-    _etapaAtual = 0;
-  }
-
-  ClienteUsuario? _clienteSelecionado(List<ClienteUsuario> clientes) {
-    final id = _clienteSelecionadoId;
-    if (id == null || id.isEmpty) return null;
-    for (final cliente in clientes) {
-      if (cliente.id == id) return cliente;
-    }
-    return null;
   }
 
   List<_ResponsavelTecnicoWeb> _montarResponsaveis(
@@ -206,17 +265,16 @@ class _AtendimentosTecnicosWebPageState
   _ResponsavelTecnicoWeb? _resolverResponsavelSelecionado(
     List<_ResponsavelTecnicoWeb> responsaveis,
   ) {
-    if (responsaveis.isEmpty) return null;
-    final _ResponsavelTecnicoWeb? atual = _responsavelSelecionado;
-    if (atual == null) return responsaveis.first;
-    return responsaveis.firstWhere(
-      (_ResponsavelTecnicoWeb item) => item.id == atual.id,
-      orElse: () => responsaveis.first,
-    );
+    final atual = _responsavelSelecionado;
+    if (atual == null) return null;
+    for (final responsavel in responsaveis) {
+      if (responsavel.id == atual.id) return responsavel;
+    }
+    return null;
   }
 
-  Future<void> _abrirIdentificacaoCliente(List<ClienteUsuario> clientes) async {
-    final atual = _clienteSelecionado(clientes);
+  Future<void> _abrirIdentificacaoCliente() async {
+    final atual = _clienteSelecionado;
     final result = await showSixWebCustomerIdentificationDialog(
       context: context,
       clienteAtual: atual,
@@ -227,8 +285,7 @@ class _AtendimentosTecnicosWebPageState
 
     if (result.limpar) {
       setState(() {
-        _clienteSelecionadoId = null;
-        _clienteController.clear();
+        _clienteSelecionado = null;
       });
       return;
     }
@@ -236,8 +293,7 @@ class _AtendimentosTecnicosWebPageState
     final cliente = result.cliente;
     if (cliente == null) return;
     setState(() {
-      _clienteSelecionadoId = cliente.id;
-      _clienteController.text = cliente.nome;
+      _clienteSelecionado = cliente;
     });
   }
 
@@ -404,9 +460,9 @@ class _AtendimentosTecnicosWebPageState
 
   double get _totalAtendimento => _totalProdutos + _totalServicos;
 
-  Future<void> _salvarAtendimento(List<ClienteUsuario> clientes) async {
+  Future<void> _salvarAtendimento() async {
     if (_salvando) return;
-    final cliente = _clienteSelecionado(clientes);
+    final cliente = _clienteSelecionado;
     if (cliente == null) {
       _mostrarMensagem('Selecione um cliente cadastrado antes de salvar.');
       return;
@@ -433,7 +489,7 @@ class _AtendimentosTecnicosWebPageState
 
     setState(() => _salvando = true);
     try {
-      await _service.criar(
+      final atendimento = await _service.criar(
         AtendimentoTecnicoCreateInput(
           validadeOrcamentoEm: _validadeOrcamentoEm,
           dataEntregaPrevista: _dataEntregaPrevista,
@@ -460,13 +516,31 @@ class _AtendimentosTecnicosWebPageState
         ),
         dataVencimentoEm: _vencimentoFinanceiroEm,
       );
+      final chave = _chaveRascunho;
+      _chaveRascunho = null;
+      bool falhouLimpeza = false;
+      if (chave != null) {
+        try {
+          await _rascunhos.remover(chave);
+        } catch (_) {
+          falhouLimpeza = true;
+        }
+      }
 
       if (!mounted) return;
-      setState(_limparFormulario);
-      _recarregar();
-      _mostrarMensagem(
-        'Atendimento técnico criado com vencimento financeiro definido.',
+      final resultado = (
+        numero: atendimento.referencia,
+        mensagem: falhouLimpeza ? context.t('os.draft.cleanup')
+            : context.t('atendimentoTecnico.mobile.startedSuccessWithNumber')
+                .replaceAll('{number}', atendimento.referencia),
       );
+      if (widget.onCriado != null) {
+        widget.onCriado!(resultado);
+      } else {
+        Navigator.of(context).pushReplacementNamed(
+          '/app/atendimentos-tecnicos/criados', arguments: resultado,
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       _mostrarMensagem('Não foi possível criar o atendimento: $error');
@@ -494,15 +568,20 @@ class _AtendimentosTecnicosWebPageState
       clientes.where((cliente) => cliente.ativo).length;
 
   void _mostrarMensagem(String mensagem) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = _mensagens.currentState;
+    if (messenger == null) return;
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
       SnackBar(content: Text(mensagem), behavior: SnackBarBehavior.floating),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    registrarAcessoVisivel(context, PermissaoColaborador.assistencia);
+    if (!context.watch<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica) {
+      return Center(child: Text(context.t('staff.os.nenhuma')));
+    }
+    registrarAcessoVisivel(context, PermissaoColaborador.criarOs);
     final theme = Theme.of(context);
     final tokens = WebThemeTokens.of(context);
     final content = FutureBuilder<_AtendimentoTecnicoViewState>(
@@ -518,6 +597,12 @@ class _AtendimentosTecnicosWebPageState
           );
         }
         final state = snapshot.data!;
+        if (_pendentes.isNotEmpty) {
+          return SingleChildScrollView(padding: const EdgeInsets.all(24),
+            child: RascunhosAtendimentoLista(itens: _pendentes,
+              retomar: (item) => _retomarRascunho(item, state.clientes, state.responsaveis),
+              novo: () => setState(() => _pendentes = [])));
+        }
         return LayoutBuilder(
           builder: (context, constraints) {
             final isCompact = constraints.maxWidth < 980;
@@ -559,19 +644,22 @@ class _AtendimentosTecnicosWebPageState
       },
     );
 
-    if (widget.embedded) return content;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Atendimentos técnicos'),
-        leading:
-            widget.onBack == null
-                ? null
-                : IconButton(
-                  onPressed: widget.onBack,
-                  icon: const Icon(Icons.arrow_back_rounded),
-                ),
+    return ScaffoldMessenger(
+      key: _mensagens,
+      child: Scaffold(
+        appBar: widget.embedded
+            ? null
+            : AppBar(
+                title: Text(context.t('assist.new')),
+                leading: widget.onBack == null
+                    ? null
+                    : IconButton(
+                        onPressed: widget.onBack,
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+              ),
+        body: content,
       ),
-      body: content,
     );
   }
 
@@ -637,7 +725,7 @@ class _AtendimentosTecnicosWebPageState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'Atendimentos técnicos',
+                context.t('assist.new'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -665,6 +753,8 @@ class _AtendimentosTecnicosWebPageState
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
+        TextButton.icon(onPressed: _salvando ? null : _guardarRascunho,
+          icon: const Icon(Icons.save_outlined), label: Text(context.t('os.draft.save'))),
         _headerButton(theme, Icons.refresh_rounded, 'Atualizar', _recarregar),
         _headerBadge(
           theme,
@@ -776,7 +866,7 @@ class _AtendimentosTecnicosWebPageState
     required bool isCompact,
   }) {
     final tokens = WebThemeTokens.of(context);
-    final cliente = _clienteSelecionado(state.clientes);
+    final cliente = _clienteSelecionado;
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -791,14 +881,17 @@ class _AtendimentosTecnicosWebPageState
         _journeyProgressWeb(theme, isCompact: isCompact),
         const SizedBox(height: 18),
         if (_etapaAtual == 0)
-          _buildClienteSelecionadoCard(theme, state.clientes, cliente),
+          _buildClienteSelecionadoCard(theme, cliente),
         if (_etapaAtual == 0) const SizedBox(height: 14),
         if (_etapaAtual == 0)
+          if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR'))
           _buildResponsavelSelecionadoCard(
             theme,
             state.responsaveis,
             _responsavelSelecionado,
-          ),
+          )
+          else if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('TECNICO'))
+            Text(context.t('assist.selfAssigned')),
         if (_etapaAtual == 0) const SizedBox(height: 18),
         _buildFormGrid(
           children: <Widget>[
@@ -957,12 +1050,12 @@ class _AtendimentosTecnicosWebPageState
         if (_etapaAtual == 2) _buildPhotosSectionWeb(theme),
         if (_etapaAtual == 3) const SizedBox(height: 22),
         if (_etapaAtual == 3) _buildItensSection(theme, isCompact: isCompact),
-        if (_etapaAtual == 4) _buildReviewWeb(theme, state.clientes),
+        if (_etapaAtual == 4) _buildReviewWeb(theme),
         const SizedBox(height: 22),
         if (_etapaAtual == 4)
-          _buildResumoSalvar(theme, state.clientes, isCompact: isCompact),
+          _buildResumoSalvar(theme, isCompact: isCompact),
         if (_etapaAtual < 4)
-          _journeyNavigationWeb(theme, state.clientes, isCompact: isCompact),
+          _journeyNavigationWeb(theme, isCompact: isCompact),
       ],
     );
 
@@ -1119,8 +1212,7 @@ class _AtendimentosTecnicosWebPageState
   }
 
   Widget _journeyNavigationWeb(
-    ThemeData theme,
-    List<ClienteUsuario> clientes, {
+    ThemeData theme, {
     required bool isCompact,
   }) {
     return Align(
@@ -1136,7 +1228,7 @@ class _AtendimentosTecnicosWebPageState
               label: Text(_t('common.back', 'Voltar')),
             ),
           FilledButton.icon(
-            onPressed: () => _avancarEtapaWeb(clientes),
+            onPressed: _avancarEtapaWeb,
             icon: const Icon(Icons.arrow_forward_rounded),
             label: Text(_t('common.continue', 'Continuar')),
           ),
@@ -1145,8 +1237,8 @@ class _AtendimentosTecnicosWebPageState
     );
   }
 
-  void _avancarEtapaWeb(List<ClienteUsuario> clientes) {
-    if (_etapaAtual == 0 && _clienteSelecionado(clientes) == null) {
+  void _avancarEtapaWeb() {
+    if (_etapaAtual == 0 && _clienteSelecionado == null) {
       _mostrarMensagem(
         _t(
           'atendimentoTecnico.validation.customerRequired',
@@ -1430,9 +1522,9 @@ class _AtendimentosTecnicosWebPageState
     };
   }
 
-  Widget _buildReviewWeb(ThemeData theme, List<ClienteUsuario> clientes) {
+  Widget _buildReviewWeb(ThemeData theme) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final ClienteUsuario? cliente = _clienteSelecionado(clientes);
+    final ClienteUsuario? cliente = _clienteSelecionado;
     final List<_ReviewItemWeb> items = <_ReviewItemWeb>[
       _ReviewItemWeb(
         icon: Icons.person_outline_rounded,
@@ -1558,7 +1650,6 @@ class _AtendimentosTecnicosWebPageState
 
   Widget _buildClienteSelecionadoCard(
     ThemeData theme,
-    List<ClienteUsuario> clientes,
     ClienteUsuario? cliente,
   ) {
     final selected = cliente != null;
@@ -1568,7 +1659,7 @@ class _AtendimentosTecnicosWebPageState
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => _abrirIdentificacaoCliente(clientes),
+        onTap: _abrirIdentificacaoCliente,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -1624,7 +1715,7 @@ class _AtendimentosTecnicosWebPageState
               ),
               const SizedBox(width: 12),
               OutlinedButton.icon(
-                onPressed: () => _abrirIdentificacaoCliente(clientes),
+                onPressed: _abrirIdentificacaoCliente,
                 icon: Icon(
                   selected ? Icons.swap_horiz_rounded : Icons.search_rounded,
                 ),
@@ -1914,8 +2005,7 @@ class _AtendimentosTecnicosWebPageState
   }
 
   Widget _buildResumoSalvar(
-    ThemeData theme,
-    List<ClienteUsuario> clientes, {
+    ThemeData theme, {
     required bool isCompact,
   }) {
     final tokens = WebThemeTokens.of(context);
@@ -1962,7 +2052,7 @@ class _AtendimentosTecnicosWebPageState
       ],
     );
     final action = FilledButton.icon(
-      onPressed: _salvando ? null : () => _salvarAtendimento(clientes),
+      onPressed: _salvando ? null : _salvarAtendimento,
       icon:
           _salvando
               ? const SizedBox(
@@ -1971,7 +2061,7 @@ class _AtendimentosTecnicosWebPageState
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
               : const Icon(Icons.check_rounded),
-      label: Text(_salvando ? 'Salvando...' : 'Criar atendimento'),
+      label: Text(_salvando ? 'Salvando...' : context.t('assist.save')),
     );
 
     return Container(
@@ -2611,6 +2701,24 @@ class _AtendimentoItemDraft {
   final double valorUnitario;
 
   double get total => quantidade * valorUnitario;
+
+  Map<String, dynamic> paraRascunho() => {
+    'chave': chave,
+    'idSku': idSku,
+    'descricao': descricao,
+    'tipoCodigo': tipoCodigo,
+    'quantidade': quantidade,
+    'valorUnitario': valorUnitario,
+  };
+
+  factory _AtendimentoItemDraft.deRascunho(Map<String, dynamic> dados) => _AtendimentoItemDraft(
+    chave: dados['chave'] as String,
+    idSku: dados['idSku'] as String? ?? '',
+    descricao: dados['descricao'] as String,
+    tipoCodigo: dados['tipoCodigo'] as String,
+    quantidade: dados['quantidade'] as int,
+    valorUnitario: (dados['valorUnitario'] as num).toDouble(),
+  );
 
   _AtendimentoItemDraft copyWith({int? quantidade}) {
     return _AtendimentoItemDraft(

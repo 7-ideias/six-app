@@ -13,7 +13,6 @@ WebNavigationDestination? webNavigationDestinationForModuloCentralPdv(
     case ModuloCentralPDV.orcamento:
       return WebNavigationDestination.operationsPointOfSale;
     case ModuloCentralPDV.atendimentoTecnico:
-    case ModuloCentralPDV.ordemServico:
       return WebNavigationDestination.operationsTechnicalServices;
     case ModuloCentralPDV.compras:
       return WebNavigationDestination.operationsPurchases;

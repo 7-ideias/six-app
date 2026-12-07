@@ -130,16 +130,40 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
   bool get podeReceberCompras => _ehAdministrador || _compraAcesso.receber;
 
   bool get podeConsultarVendas => ehAdministrador || podeVerQuantoVendeu;
+  bool get podeAcessarFrenteCaixa => podeRegistrarVendaPdv || podeReceberVendaPdv;
   bool get podeRegistrarVendaPdv => ehAdministrador || podeFazerVenda;
   bool get podeReceberVendaPdv => ehAdministrador || podeReceberNoCaixa;
 
   bool get podeFazerVenda => autorizacoes.objVendasPode.fazVenda;
   bool get podeFazerDevolucao => _ehAdministrador || _podeFazerDevolucao;
   bool get podeLancarAssistenciaTecnica =>
-      autorizacoes.objAssistenciaTecnicaPode.lancaServico;
+      ehAdministrador || (podeAcompanharAssistenciaTecnica && autorizacoes.objAssistenciaTecnicaPode.lancaServico);
   bool get podeAcompanharAssistenciaTecnica =>
-      podeLancarAssistenciaTecnica ||
-      autorizacoes.objAssistenciaTecnicaPode.ehUmTecnicoEFazAssistenciaTecnica;
+      ehAdministrador || autorizacoes.permissoesAdicionais.contains('ASSISTENCIA_TECNICA_ACESSAR');
+  bool temAcaoOs(String acao) => ehAdministrador ||
+      (podeAcompanharAssistenciaTecnica &&
+          autorizacoes.permissoesAdicionais.contains('ASSISTENCIA_TECNICA_$acao'));
+
+  bool podeAtualizarOs(String? tecnico) => temAcaoOs('ATUALIZAR_TODAS') ||
+      (temAcaoOs('ATUALIZAR') && tecnico != null && tecnico.isNotEmpty &&
+          (tecnico == idUnicoDoUsuarioCarregado || tecnico == autorizacoes.idTecnicoDoVinculo));
+
+  bool get podeReceberOs => podeReceberVendaPdv && temAcaoOs('RECEBER');
+
+  bool podeAlterarStatusOs(String? tecnico, String codigo) {
+    switch (codigo.trim().toUpperCase()) {
+      case 'ENTREGUE':
+      case 'DELIVERED':
+        return temAcaoOs('ENTREGAR');
+      case 'CANCELED':
+      case 'CANCELADA':
+      case 'CANCELADO':
+        return false; // Cancelamento tem confirmação e permissão próprias.
+      default:
+        return podeAtualizarOs(tecnico);
+    }
+  }
+
   bool get podeEditarCliente => autorizacoes.objClientesPode.podeEditarCliente;
   bool get podeCadastrarServico => autorizacoes.podeCadastrarServico;
   bool podeCadastrarTipo(String tipo) =>

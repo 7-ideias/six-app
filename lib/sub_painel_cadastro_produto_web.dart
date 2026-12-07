@@ -1,3 +1,6 @@
+import 'package:sixpos/presentation/components/produto_markup.dart';
+import 'package:sixpos/core/utils/codigo_produto.dart';
+import 'package:sixpos/presentation/components/nova_categoria_produto_dialog.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -194,6 +197,7 @@ class _ProdutoImagemSlot {
 }
 
 class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with UnidadeSelecaoState<CadastroProdutoWebBody> {
+  static const String _novaCategoriaMenuId = '__nova_categoria__';
   static const String _categoriaSemCategoriaMenuId = '__sem_categoria__';
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -484,6 +488,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
     String? hintText,
     TextInputType keyboardType = TextInputType.text,
     bool requiredField = false,
+    bool codigoProduto = false,
     int maxLines = 1,
   }) {
     return TextFormField(
@@ -491,15 +496,18 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
       keyboardType: keyboardType,
       maxLines: maxLines,
       decoration: _inputDecoration(context, label, hintText: hintText),
-      validator:
-          requiredField
-              ? (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return _t('common.required', 'Campo obrigatório');
-                }
-                return null;
-              }
-              : null,
+      autovalidateMode: codigoProduto ? AutovalidateMode.onUserInteraction : null,
+      validator: (value) {
+        if (codigoProduto && CodigoProduto.excedeLimite(
+          value, original: widget.produtoParaEdicao?.codigoDeBarras,
+        )) {
+          return context.t('productCode.tooLong');
+        }
+        if (requiredField && (value == null || value.trim().isEmpty)) {
+          return _t('common.required', 'Campo obrigatório');
+        }
+        return null;
+      },
     );
   }
 
@@ -670,7 +678,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
             : produto.modeloProduto;
     _estoqueMaximoController.text = produto.estoqueMaximo.toString();
     _estoqueMinimoController.text = produto.estoqueMinimo.toString();
-    _precoVendaController.text = produto.precoVenda.toString();
+    _precoVendaController.text = produto.precoVenda.toString().replaceAll('.', _numberFormat().decimalSeparator);
     _valorComissaoController.text =
         produto.objComissao.valorFixoDeComissaoParaEsseProduto.toString();
     _produtoTemComissaoEspecial =
@@ -693,8 +701,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
       final ObjEntradaSaidaProduto entrada =
           produto.objEntradaSaidaProduto!.first;
       _quantidadeEntradaController.text = entrada.quantidade.toString();
-      _valorCustoController.text = entrada.valorCusto.toString();
-      _valorVendaEntradaController.text = entrada.valorDaVenda.toString();
+      _valorCustoController.text = entrada.valorCusto.toString().replaceAll('.', _numberFormat().decimalSeparator);
+      _valorVendaEntradaController.text = entrada.valorDaVenda.toString().replaceAll('.', _numberFormat().decimalSeparator);
     }
 
     final ProdutoDetalhesModel? detalhes = produto.detalhes;
@@ -871,6 +879,25 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
     );
   }
 
+  Future<void> _criarCategoriaNaEdicao() async {
+    if (_isLoading || _carregandoCategorias) return;
+    final categoria = await showSixWebDialog<CategoriaCatalogoModel>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => NovaCategoriaProdutoDialog(api: _categoriaApiClient, tipo: _tipoSelecionado),
+    );
+    if (!mounted || categoria == null) return;
+    setState(() {
+      _categoriasCatalogo = [
+        ..._categoriasCatalogo.where((item) => item.id != categoria.id),
+        categoria,
+      ];
+      _categoriaSelecionadaId = categoria.id;
+      _categoriaSelecionadaNome = categoria.nome;
+    });
+    _onCamposSugestoesAlterados();
+  }
+
   Widget _buildCategoriaDropdown(BuildContext context, double width) {
     final List<CategoriaCatalogoModel> categorias = _categoriasCompativeis;
     final bool categoriaSelecionadaExiste = categorias.any(
@@ -901,6 +928,12 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
             label: _t('produto.web.categoryNone', 'Sem categoria'),
             icon: Icons.remove_circle_outline_rounded,
           ),
+          if (_isModoEdicao)
+            _SixWebDropdownOption(
+              value: _novaCategoriaMenuId,
+              label: context.t('catalogCategories.newCategory'),
+              icon: Icons.add_rounded,
+            ),
           ...categorias.map(
             (CategoriaCatalogoModel categoria) => _SixWebDropdownOption(
               value: categoria.id,
@@ -913,6 +946,10 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
           ),
         ],
         onSelected: (String selectedValue) {
+          if (selectedValue == _novaCategoriaMenuId) {
+            _criarCategoriaNaEdicao();
+            return;
+          }
           final String? value =
               selectedValue == _categoriaSemCategoriaMenuId
                   ? null
@@ -1525,10 +1562,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
     return _buildSectionCard(
       context: context,
       title: _t('produto.web.productPhotosTitle', 'Fotos do produto'),
-      subtitle: _t(
-        'produto.web.productPhotosSubtitle',
-        'Selecione um slot e adicione a imagem principal do catálogo.',
-      ),
+      subtitle: context.t('produto.catalogo.photoGuide'),
       icon: Icons.photo_camera_back_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1549,7 +1583,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                 context: context,
                 icon: Icons.adjust_rounded,
                 label:
-                    '${_t('produto.web.activeSlotLabel', 'Slot ativo')}: '
+                    '${context.t('produto.catalogo.selectedPhoto')}: '
                     '${_slotSelecionadoIndex + 1}',
                 highlighted: true,
               ),
@@ -1570,10 +1604,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                 icon: const Icon(Icons.upload_file_outlined),
                 label: Text(
                   slotAtivo.image == null
-                      ? _t(
-                        'produto.web.addActiveSlotImage',
-                        'Adicionar no slot ativo',
-                      )
+                      ? context.t('produto.catalogo.addPhoto')
                       : _t('produto.web.changeImage', 'Trocar imagem'),
                 ),
               ),
@@ -1584,17 +1615,14 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                         : () => _removerImagemDoSlot(_slotSelecionadoIndex),
                 icon: const Icon(Icons.delete_outline),
                 label: Text(
-                  _t(
-                    'produto.web.removeActiveSlotImage',
-                    'Remover do slot ativo',
-                  ),
+                  context.t('produto.catalogo.removePhoto'),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 14),
           Text(
-            _t('produto.web.slotsLabel', 'Slots'),
+            context.t('produto.catalogo.photos'),
             style: TextStyle(
               fontWeight: FontWeight.w800,
               color: tokens.primaryText,
@@ -1618,10 +1646,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
           const SizedBox(height: 12),
           Text(
             _temSlotLivre
-                ? _t(
-                  'produto.web.applyAiSuggestionHint',
-                  'Você pode aplicar sugestões de IA no slot ativo ou no próximo slot livre.',
-                )
+                ? context.t('produto.catalogo.aiPhoto')
                 : _t(
                   'produto.web.imageLimitReachedHint',
                   'Limite de imagens atingido. Remova uma miniatura para continuar.',
@@ -1699,7 +1724,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Nenhuma imagem no slot ${_slotSelecionadoIndex + 1}',
+                  context.t('produto.catalogo.empty'),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: tokens.primaryText,
@@ -1823,7 +1848,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
             ),
             const SizedBox(height: 6),
             Text(
-              'Slot ${index + 1}',
+              '${context.t('produto.catalogo.photo')} ${index + 1}',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -3075,8 +3100,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                 child: _buildTextField(
                   context: context,
                   controller: _codigoBarrasController,
-                  label: _t('produto.web.skuLabel', 'Código de barras'),
-                  hintText: _t('produto.web.skuHint', 'Ex.: 789000000001'),
+                  codigoProduto: true,
+                  label: context.t('productCode.label'),
+                  hintText: '000123 / TELA-A15-001',
                 ),
               ),
               SizedBox(
@@ -3330,6 +3356,11 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                   ),
                   hintText: _decimalInputHint(),
                 ),
+              ),
+              ProdutoMarkup(
+                custo: _valorCustoController,
+                venda: _valorVendaEntradaController,
+                formato: _numberFormat(),
               ),
             ],
           ),

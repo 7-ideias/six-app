@@ -17,20 +17,33 @@ enum PermissaoColaborador {
     GrupoPermissao.atendimento,
     'VENDAS_CRIAR',
     Icons.point_of_sale_outlined,
-    'staff.permission.vendas',
+    'staff.pos.sell',
     'staff.permission.vendas.description',
     'objVendasPode',
     'fazVenda',
   ),
-  assistencia(
-    GrupoPermissao.atendimento,
-    'ASSISTENCIA_TECNICA_CRIAR',
-    Icons.handyman_outlined,
-    'staff.permission.assistencia',
-    'staff.permission.assistencia.description',
-    'objAssistenciaTecnicaPode',
-    'lancaServico',
-  ),
+  assistencia(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_ACESSAR', Icons.handyman_outlined,
+    'staff.os.assistencia', 'staff.os.assistencia'),
+  criarOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_CRIAR', Icons.add_circle_outline,
+    'staff.os.criarOs', 'staff.os.criarOs', 'objAssistenciaTecnicaPode', 'lancaServico'),
+  tecnicoOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_TECNICO', Icons.engineering_outlined,
+    'staff.os.tecnicoOs', 'staff.os.tecnicoOs', 'objAssistenciaTecnicaPode', 'ehUmTecnicoEFazAssistenciaTecnica'),
+  atribuirOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_ATRIBUIR', Icons.person_add_alt,
+    'staff.os.atribuirOs', 'staff.os.atribuirOs'),
+  entregarOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_ENTREGAR', Icons.inventory_2_outlined,
+    'staff.os.entregarOs', 'staff.os.entregarOs'),
+  cancelarOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_CANCELAR', Icons.cancel_outlined,
+    'staff.os.cancelarOs', 'staff.os.cancelarOs'),
+  restaurarOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_RESTAURAR', Icons.restore,
+    'staff.os.restaurarOs', 'staff.os.restaurarOs'),
+  receberOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_RECEBER', Icons.payments_outlined,
+    'staff.os.receberOs', 'staff.os.receberOs'),
+  consultarTodasOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_CONSULTAR_TODAS', Icons.search,
+    'staff.os.consultarTodasOs', 'staff.os.consultarTodasOs'),
+  atualizarOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_ATUALIZAR', Icons.edit_outlined,
+    'staff.os.atualizarOs', 'staff.os.atualizarOs'),
+  atualizarTodasOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_ATUALIZAR_TODAS', Icons.edit_note,
+    'staff.os.atualizarTodasOs', 'staff.os.atualizarTodasOs'),
   clientes(
     GrupoPermissao.atendimento,
     'CLIENTES_EDITAR',
@@ -135,7 +148,7 @@ enum PermissaoColaborador {
     GrupoPermissao.financeiro,
     'FINANCEIRO_ACESSAR',
     Icons.account_balance_wallet_outlined,
-    'staff.permission.receber',
+    'staff.pos.receive',
     'staff.permission.receber.description',
     'objLancamentosFinanceirosPode',
     'podeReceberNoCaixa',
@@ -165,6 +178,10 @@ enum PermissaoColaborador {
     'staff.permission.permissoes',
     'staff.permission.permissoes.description',
   );
+
+  bool get operacaoAssistencia => codigo.startsWith('ASSISTENCIA_TECNICA_');
+
+  bool get operacaoFrenteCaixa => this == vendas || this == receber;
 
   static String normalizarBusca(String texto) {
     return texto.trim().toLowerCase()
@@ -201,11 +218,7 @@ enum PermissaoColaborador {
   final String? objeto;
   final String? campo;
 
-  static Set<PermissaoColaborador> iniciais() => {
-    vendas,
-    assistencia,
-    clientes,
-  };
+  static Set<PermissaoColaborador> iniciais() => <PermissaoColaborador>{};
 
   static List<String> codigosConvite(Set<PermissaoColaborador> marcadas) =>
       [for (final p in values) if (marcadas.contains(p)) p.codigo];
@@ -215,13 +228,14 @@ enum PermissaoColaborador {
 
   static Set<PermissaoColaborador> ler(Map<String, dynamic> autorizacoes) {
     final adicionais = autorizacoes['permissoesAdicionais'];
-    return {
+    final resultado = {
       for (final p in values.where((p) => p.usaAutorizacoesDoCadastro))
         if ((p.objeto != null && autorizacoes[p.objeto]?[p.campo] == true) ||
             (p == produtos && autorizacoes['podeCadastrarProduto'] == true) ||
             (adicionais is List && adicionais.contains(p.codigo)))
           p,
     };
+    return resultado;
   }
 
   static void aplicar(

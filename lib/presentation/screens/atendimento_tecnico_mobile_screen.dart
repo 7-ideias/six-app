@@ -1,3 +1,7 @@
+import '../../domain/services/atendimento_tecnico/rascunhos_atendimento.dart';
+import '../components/rascunhos_atendimento_lista.dart';
+import '../components/mobile/estado_acesso_assistencia_mobile.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -21,7 +25,9 @@ import 'cliente_usuario_cadastro_mobile_screen.dart';
 import 'produto_list_mobile_screen.dart';
 
 class AtendimentoTecnicoCreateFlowResult {
-  const AtendimentoTecnicoCreateFlowResult({required this.feedbackMessage});
+  const AtendimentoTecnicoCreateFlowResult({required this.feedbackMessage, this.numero = ''});
+
+  final String numero;
 
   final String feedbackMessage;
 }
@@ -89,7 +95,87 @@ class _AtendimentoTecnicoMobileScreenState
   ClienteUsuario? _clienteSelecionado;
   _ResponsavelTecnicoMobile? _responsavelSelecionado;
   bool _carregando = true;
-  bool _salvando = false;
+  final _rascunhos = RascunhosAtendimento();
+  List<RascunhoAtendimento> _pendentes = [];
+  bool _consultouRascunhos = false;
+  String? _chaveRascunho;
+
+  Map<String, TextEditingController> get _camposRascunho => {
+    'descricao': _descricaoController,
+    'tipoEquipamento': _tipoEquipamentoController,
+    'marca': _marcaController,
+    'modelo': _modeloController,
+    'numeroSerie': _numeroSerieController,
+    'imei': _imeiController,
+    'acessorios': _acessoriosController,
+    'defeito': _defeitoController,
+    'diagnostico': _diagnosticoController,
+  };
+
+  Future<void> _listarRascunhos() async {
+    if (_consultouRascunhos) return;
+    _pendentes = await _rascunhos.listar();
+    _consultouRascunhos = true;
+  }
+
+  Future<void> _guardarRascunho() async {
+    if (_salvando) return;
+    setState(() => _salvandoRascunho = true);
+    try {
+      _chaveRascunho = await _rascunhos.salvar(_chaveRascunho, {
+        'etapa': _etapaAtual,
+        'cliente': _clienteSelecionado?.id,
+        'nomeCliente': _clienteSelecionado?.nome,
+        'tecnico': _responsavelSelecionado?.id,
+        'campos': {for (final e in _camposRascunho.entries) e.key: e.value.text},
+        'validade': _validadeOrcamentoEm.toIso8601String(),
+        'vencimento': _vencimentoFinanceiroEm.toIso8601String(),
+        'entrega': _dataEntregaPrevista.toIso8601String(),
+        'fotos': [for (final foto in _fotos) {...foto.toJson(), 'tamanhoBytes': foto.tamanhoBytes}],
+        'itens': [for (final item in _itens) item.paraRascunho()],
+      });
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) _mostrarMensagem(context.t('os.draft.failed'));
+    } finally {
+      if (mounted) setState(() => _salvandoRascunho = false);
+    }
+  }
+
+  void _retomarRascunho(RascunhoAtendimento item, List<ClienteUsuario> clientes,
+      List<_ResponsavelTecnicoMobile> responsaveis) {
+    final dados = item.dados;
+    final campos = dados['campos'] as Map<String, dynamic>;
+    setState(() {
+      _chaveRascunho = item.chave;
+      _pendentes = [];
+      _clienteSelecionado = clientes.where((c) => c.ativo && c.id == dados['cliente']).firstOrNull;
+      _responsavelSelecionado = context.read<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR')
+          ? responsaveis.where((r) => r.id == dados['tecnico']).firstOrNull : null;
+      for (final e in _camposRascunho.entries) {
+        e.value.text = campos[e.key] as String? ?? '';
+      }
+      _validadeOrcamentoEm = DateTime.parse(dados['validade'] as String);
+      _vencimentoFinanceiroEm = DateTime.parse(dados['vencimento'] as String);
+      _dataEntregaPrevista = DateTime.parse(dados['entrega'] as String);
+      _itens.clear();
+      for (final i in dados['itens'] as List) {
+        _itens.add(_AtendimentoItemMobile.deRascunho(i as Map<String, dynamic>));
+      }
+      _fotos.clear();
+      for (final foto in dados['fotos'] as List) {
+        _fotos.add(AtendimentoTecnicoFotoInput(nomeArquivo: foto['nomeArquivo'],
+          mimeType: foto['mimeType'], conteudoBase64: foto['conteudoBase64'],
+          tamanhoBytes: foto['tamanhoBytes'], legenda: foto['legenda']));
+      }
+      _etapaAtual = _clienteSelecionado == null ? 0 : dados['etapa'] as int;
+    });
+  }
+
+  bool _salvandoRascunho = false;
+  bool _criandoAtendimento = false;
+  bool get _salvando => _salvandoRascunho || _criandoAtendimento;
   String? _erro;
   int _etapaAtual = 0;
   late DateTime _validadeOrcamentoEm = _defaultDate();
@@ -151,6 +237,7 @@ class _AtendimentoTecnicoMobileScreenState
     }
 
     try {
+      await _listarRascunhos();
       final response = await _clienteApiClient.listarClientesUsuario();
       final List<ColaboradorUsuarioResumo> colaboradores =
           await _colaboradorApiClient.listarTecnicosAssistenciaTecnica();
@@ -448,7 +535,7 @@ class _AtendimentoTecnicoMobileScreenState
 
     final cliente = _clienteSelecionado;
     if (cliente == null) {
-      _mostrarMensagem('Selecione um cliente antes de iniciar o atendimento.');
+      _mostrarMensagem('Selecione um cliente antes de salvar o atendimento.');
       return;
     }
 
@@ -471,7 +558,7 @@ class _AtendimentoTecnicoMobileScreenState
     }
     final _ResponsavelTecnicoMobile? responsavel = _responsavelSelecionado;
 
-    setState(() => _salvando = true);
+    setState(() => _criandoAtendimento = true);
     try {
       final atendimento = await _service.criar(
         AtendimentoTecnicoCreateInput(
@@ -500,33 +587,44 @@ class _AtendimentoTecnicoMobileScreenState
         ),
         dataVencimentoEm: _vencimentoFinanceiroEm,
       );
+      final chave = _chaveRascunho;
+      _chaveRascunho = null;
+      bool falhouLimpeza = false;
+      if (chave != null) {
+        try {
+          await _rascunhos.remover(chave);
+        } catch (_) {
+          falhouLimpeza = true;
+        }
+      }
 
       if (!mounted) return;
       FocusScope.of(context).unfocus();
       Navigator.of(context).pop(
         AtendimentoTecnicoCreateFlowResult(
-          feedbackMessage: _sucessoAoCriarMensagem(atendimento),
+          numero: atendimento.referencia,
+          feedbackMessage: falhouLimpeza ? context.t('os.draft.cleanup') : _sucessoAoCriarMensagem(atendimento),
         ),
       );
     } catch (error) {
       if (!mounted) return;
-      _mostrarMensagem('Não foi possível iniciar o atendimento: $error');
+      _mostrarMensagem('Não foi possível salvar o atendimento: $error');
     } finally {
-      if (mounted) setState(() => _salvando = false);
+      if (mounted) setState(() => _criandoAtendimento = false);
     }
   }
 
   String _sucessoAoCriarMensagem(AtendimentoTecnicoModel atendimento) {
-    final String numero = atendimento.numero.trim();
+    final String numero = atendimento.referencia.trim();
     if (numero.isEmpty) {
       return _t(
         'atendimentoTecnico.mobile.startedSuccess',
-        'Atendimento técnico iniciado.',
+        'Atendimento técnico salvo.',
       );
     }
     return _t(
       'atendimentoTecnico.mobile.startedSuccessWithNumber',
-      'Atendimento {number} iniciado.',
+      'Atendimento {number} salvo.',
     ).replaceAll('{number}', numero);
   }
 
@@ -596,7 +694,17 @@ class _AtendimentoTecnicoMobileScreenState
 
   @override
   Widget build(BuildContext context) {
-    registrarAcessoVisivel(context, PermissaoColaborador.assistencia);
+    final acesso = context.watch<ColaboradorAutorizacoesProvider>();
+    if (acesso.loading || acesso.erro != null || !acesso.podeLancarAssistenciaTecnica) {
+      return EstadoAcessoAssistenciaMobile(
+        titulo: context.t('assist.new'),
+        carregando: acesso.loading,
+        tentarNovamente: acesso.erro == null
+            ? null
+            : () => acesso.carregarAutorizacoesDoUsuarioLogado(force: true),
+      );
+    }
+    registrarAcessoVisivel(context, PermissaoColaborador.criarOs);
     context.select<LocaleSettingsProvider, String>(
       (LocaleSettingsProvider provider) =>
           '${provider.currencyCode}|${provider.thousandSeparator}|'
@@ -605,10 +713,7 @@ class _AtendimentoTecnicoMobileScreenState
     );
 
     return SixMobilePageShell(
-      title: _t(
-        'atendimentoTecnico.mobile.createTitle',
-        'Novo atendimento técnico',
-      ),
+      title: context.t('assist.new'),
       backgroundColor: _backgroundColor,
       primaryColor: _primaryColor,
       secondaryColor: _secondaryColor,
@@ -652,6 +757,10 @@ class _AtendimentoTecnicoMobileScreenState
               _buildLoadingCard()
             else if (_erro != null)
               _buildErrorCard()
+            else if (_pendentes.isNotEmpty)
+              RascunhosAtendimentoLista(itens: _pendentes,
+                retomar: (item) => _retomarRascunho(item, _clientes, _responsaveis),
+                novo: () => setState(() => _pendentes = []))
             else
               _buildFormCard(),
           ],
@@ -793,7 +902,10 @@ class _AtendimentoTecnicoMobileScreenState
               children: <Widget>[
                 _clienteSelectorField(),
                 SizedBox(height: 12),
-                _responsavelSelectorField(),
+          if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR'))
+                _responsavelSelectorField()
+              else if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('TECNICO'))
+                Text(context.t('assist.selfAssigned')),
                 SizedBox(height: 12),
                 TextField(
                   controller: _descricaoController,
@@ -978,6 +1090,15 @@ class _AtendimentoTecnicoMobileScreenState
           ),
         if (_etapaAtual == 4) _reviewCardMobile(),
         SizedBox(height: 18),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _salvando ? null : _guardarRascunho,
+            icon: const Icon(Icons.save_outlined),
+            label: Text(context.t(_salvandoRascunho ? 'common.saving' : 'os.draft.save')),
+          ),
+        ),
+        const SizedBox(height: 8),
         if (_etapaAtual == 4)
           SixStaggeredEntry(
             delay: Duration(milliseconds: 330),
@@ -1005,10 +1126,10 @@ class _AtendimentoTecnicoMobileScreenState
       'Registre os dados do equipamento recebido.',
       'Descreva o problema e adicione até 10 fotos.',
       'Monte os itens, valores e datas do serviço.',
-      'Confira tudo antes de iniciar o atendimento.',
+      'Confira os dados e confirme para salvar o atendimento.',
     ];
     return _t(
-      'atendimentoTecnico.journey.step.$index.description',
+      index == 4 ? 'atendimentoTecnico.mobile.reviewBeforeSave' : 'atendimentoTecnico.journey.step.$index.description',
       fallbacks[index],
     );
   }
@@ -1094,7 +1215,7 @@ class _AtendimentoTecnicoMobileScreenState
         if (_etapaAtual > 0)
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () => setState(() => _etapaAtual--),
+              onPressed: _salvando ? null : () => setState(() => _etapaAtual--),
               icon: const Icon(Icons.arrow_back_rounded),
               label: Text(_t('common.back', 'Voltar')),
             ),
@@ -1104,7 +1225,7 @@ class _AtendimentoTecnicoMobileScreenState
           flex: 2,
           child: FilledButton.icon(
             key: _continuarCtaKey,
-            onPressed: _avancarEtapa,
+            onPressed: _salvando ? null : _avancarEtapa,
             icon: const Icon(Icons.arrow_forward_rounded),
             label: Text(_t('common.continue', 'Continuar')),
           ),
@@ -1840,23 +1961,20 @@ class _AtendimentoTecnicoMobileScreenState
       child: FilledButton.icon(
         onPressed: _salvando ? null : _salvar,
         icon:
-            _salvando
+            _criandoAtendimento
                 ? SizedBox(
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2.3),
                 )
-                : Icon(Icons.playlist_add_check_rounded),
+                : Icon(Icons.check_rounded),
         label: Text(
-          _salvando
+          _criandoAtendimento
               ? _t(
                 'atendimentoTecnico.mobile.savingService',
-                'Iniciando atendimento...',
+                'Salvando atendimento...',
               )
-              : _t(
-                'atendimentoTecnico.mobile.startServiceAction',
-                'Iniciar atendimento técnico',
-              ),
+              : context.t('assist.save'),
         ),
       ),
     );
@@ -2259,6 +2377,30 @@ class _AtendimentoItemMobile {
   }
 
   double get total => (quantidade * valorUnitario) - desconto;
+
+  Map<String, dynamic> paraRascunho() => {
+    'chave': chave,
+    'idSku': idSku,
+    'descricao': descricao,
+    'tipoCodigo': tipoCodigo,
+    'quantidade': quantidade,
+    'valorUnitario': valorUnitario,
+    'tipoItemId': tipoItemId,
+    'desconto': desconto,
+    'movimentaEstoque': movimentaEstoque,
+  };
+
+  factory _AtendimentoItemMobile.deRascunho(Map<String, dynamic> dados) => _AtendimentoItemMobile(
+    chave: dados['chave'] as String,
+    idSku: dados['idSku'] as String?,
+    descricao: dados['descricao'] as String,
+    tipoCodigo: dados['tipoCodigo'] as String,
+    quantidade: dados['quantidade'] as int,
+    valorUnitario: (dados['valorUnitario'] as num).toDouble(),
+    tipoItemId: dados['tipoItemId'] as int? ?? (dados['tipoCodigo'] == 'PRODUCT' ? 10 : 20),
+    desconto: (dados['desconto'] as num?)?.toDouble() ?? 0,
+    movimentaEstoque: dados['movimentaEstoque'] as bool? ?? (dados['tipoCodigo'] == 'PRODUCT'),
+  );
 
   _AtendimentoItemMobile copyWith({int? quantidade}) {
     return _AtendimentoItemMobile(

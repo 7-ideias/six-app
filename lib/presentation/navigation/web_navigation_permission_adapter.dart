@@ -29,7 +29,7 @@ abstract final class WebNavigationPermissionAdapter {
         WebNavigationPermission.podeConsultarVendas,
       if (provider.podeFazerDevolucao)
         WebNavigationPermission.podeFazerDevolucao,
-      if (provider.podeLancarAssistenciaTecnica)
+      if (provider.podeAcompanharAssistenciaTecnica)
         WebNavigationPermission.podeLancarAssistenciaTecnica,
       if (provider.podeEditarCliente) WebNavigationPermission.podeEditarCliente,
       if (provider.podeConsultarFornecedores)

@@ -6,7 +6,11 @@ import '../../../l10n/six_i18n.dart';
 /// Fallbacks locais para os novos headers, enquanto o pacote remoto não os contém.
 abstract final class SixWebOperationalTexts {
   static String title(BuildContext context, WebHeaderAssetPage page) =>
-      _resolve(context, page, 'title', _titles);
+      switch (page) {
+        WebHeaderAssetPage.devolucoes => context.t('web.navigation.operations.returns'),
+        WebHeaderAssetPage.assistencias => context.t('web.navigation.operations.technicalService'),
+        _ => _resolve(context, page, 'title', _titles),
+      };
 
   static String subtitle(BuildContext context, WebHeaderAssetPage page) =>
       _resolve(context, page, 'subtitle', _subtitles);
@@ -58,20 +62,10 @@ abstract final class SixWebOperationalTexts {
       'Employee performance',
       'Desempeño del colaborador',
     ],
-    WebHeaderAssetPage.devolucoes: [
-      'Devoluções e trocas',
-      'Returns and exchanges',
-      'Devoluciones y cambios',
-    ],
     WebHeaderAssetPage.caixa: [
       'Operações de caixa',
       'Cash register operations',
       'Operaciones de caja',
-    ],
-    WebHeaderAssetPage.assistencias: [
-      'Atendimentos criados',
-      'Technical assistance',
-      'Asistencias técnicas',
     ],
     WebHeaderAssetPage.estoque: ['Estoque', 'Inventory', 'Inventario'],
   };

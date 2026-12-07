@@ -552,13 +552,16 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
         };
 
     return _ordemCardsController.ordem.where((item) {
+      if (item == AtendimentoMobileCardPreferencia.novoServico) {
+        return permissoes.podeAcompanharAssistenciaTecnica;
+      }
       if (item == AtendimentoMobileCardPreferencia.compras) {
         return permissoes.podeConsultarCompras;
       }
       if (item == AtendimentoMobileCardPreferencia.receber ||
           item == AtendimentoMobileCardPreferencia.operacoesCaixa) return permissoes.podeReceberVendaPdv;
       if (item == AtendimentoMobileCardPreferencia.novaVenda) {
-        return permissoes.podeRegistrarVendaPdv;
+        return permissoes.podeAcessarFrenteCaixa;
       }
       return true;
     })

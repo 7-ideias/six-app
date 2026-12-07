@@ -1,3 +1,7 @@
+import '../components/cancelamento_assistencia.dart';
+import '../../domain/services/atendimento_tecnico/atendimento_tecnico_service.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 
@@ -111,7 +115,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
       ServicosMobileCardPreferencia.novoServico: _ServiceActionData(
         preferencia: ServicosMobileCardPreferencia.novoServico,
         id: 'new-service',
-        title: _t(context, 'atendimento.mobile.createServiceTitle', 'Serviços'),
+        title: context.t('assist.new'),
         subtitle: _t(
           context,
           'atendimento.mobile.createServiceSubtitle',
@@ -125,11 +129,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
       ServicosMobileCardPreferencia.servicosEmAndamento: _ServiceActionData(
         preferencia: ServicosMobileCardPreferencia.servicosEmAndamento,
         id: 'in-progress',
-        title: _t(
-          context,
-          'atendimento.mobile.consultServicesInProgressTitle',
-          'Consultar serviços em andamento',
-        ),
+        title: context.t('assist.inProgress'),
         subtitle: _t(
           context,
           'atendimento.mobile.consultServicesInProgressSubtitle',
@@ -176,11 +176,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
       ServicosMobileCardPreferencia.servicosJaEncerrados: _ServiceActionData(
         preferencia: ServicosMobileCardPreferencia.servicosJaEncerrados,
         id: 'closed-services',
-        title: _t(
-          context,
-          'atendimento.mobile.closedServicesTitle',
-          'Serviços já encerrados',
-        ),
+        title: context.t('assist.closed'),
         subtitle: _t(
           context,
           'atendimento.mobile.closedServicesSubtitle',
@@ -199,7 +195,10 @@ class _OpcoesServicosAtendimentoMobileScreenState
       ),
     };
 
+    final acesso = context.watch<ColaboradorAutorizacoesProvider>();
     return _ordemCardsController.ordem
+        .where((p) => acesso.podeAcompanharAssistenciaTecnica &&
+            (p != ServicosMobileCardPreferencia.novoServico || acesso.podeLancarAssistenciaTecnica))
         .map((preferencia) => actions[preferencia]!)
         .toList(growable: false);
   }
@@ -274,6 +273,13 @@ class _OpcoesServicosAtendimentoMobileScreenState
                       ),
                     ),
                   ],
+                  if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('RESTAURAR'))
+                    ListTile(
+                      leading: const Icon(Icons.history),
+                      title: Text(context.t('staff.os.canceladas')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => abrirAssistenciasCanceladas(context, AtendimentoTecnicoService()),
+                    ),
                 ],
               );
             },
@@ -363,7 +369,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Flexible(
-                                    child: NovoAcesso(data.preferencia == ServicosMobileCardPreferencia.novoServico ? PermissaoColaborador.assistencia : null, child: Text(
+                                    child: NovoAcesso(data.preferencia == ServicosMobileCardPreferencia.novoServico ? PermissaoColaborador.criarOs : null, child: Text(
                                       data.title,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
@@ -500,6 +506,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
       if (!mounted || result == null) return;
       final Widget page = AtendimentosTecnicosMobileScreen(
         initialFeedbackMessage: result.feedbackMessage,
+        numeroRecemCriado: result.numero,
         procedureCoordinator: _procedureCoordinator,
       );
       final ServicosAtendimentoMobileNavigate? navigate = widget.onNavigate;

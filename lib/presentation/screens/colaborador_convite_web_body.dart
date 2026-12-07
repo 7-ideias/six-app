@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/services/colaborador_convite_web_service.dart';
 import '../../core/utils/colaborador_cadastro_quality.dart';
 import '../../data/models/colaborador_convite_model.dart';
+import '../../l10n/acesso_colaborador_text.dart';
 import '../../l10n/six_i18n.dart';
 import '../../l10n/convite_texts.dart';
 import '../../providers/locale_settings_provider.dart';
@@ -68,6 +69,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
   String _metodoPagamento = 'TRANSFERENCIA';
   int _etapaAtual = 0;
 
+  final _buscaPermissao = TextEditingController();
   final _marcadas = PermissaoColaborador.iniciais();
   bool _isLoading = false;
   _ConviteWebAction? _loadingAction;
@@ -92,6 +94,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
   @override
   void dispose() {
     for (final TextEditingController controller in <TextEditingController>[
+      _buscaPermissao,
       _nome,
       _email,
       _celular,
@@ -294,6 +297,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
   }
 
   Future<void> _enviarUltimoConvitePorEmail() async {
+    if (!_formKey.currentState!.validate()) return;
     final ColaboradorConviteResponse? convite = _ultimoConvite;
     if (convite == null) {
       await _criarConvite(action: _ConviteWebAction.email);
@@ -1173,18 +1177,41 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
     title: context.t('staff.permissions'),
     subtitle: context.t('staff.permissionsHint'),
     icon: Icons.security_outlined,
-    child: PermissoesColaboradorWeb(
-      marcadas: _marcadas,
-      onChanged:
-          _isLoading
-              ? null
-              : (p, valor) => setState(() {
-                if (valor) {
-                  _marcadas.add(p);
-                } else {
-                  _marcadas.remove(p);
-                }
-              }),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _buscaPermissao,
+          onChanged: (_) => setState(() {}),
+          decoration: _decoration(
+            acessoColaboradorText(context, 'search'),
+            Icons.search,
+          ).copyWith(
+            suffixIcon: _buscaPermissao.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(_buscaPermissao.clear),
+                  ),
+          ),
+        ),
+        PermissoesColaboradorWeb(
+          filtro: _buscaPermissao.text,
+          marcadas: _marcadas,
+          onChanged:
+              _isLoading
+                  ? null
+                  : (p, valor) => setState(() {
+                    _ultimoConvite = null;
+                    if (valor) {
+                      _marcadas.add(p);
+                    } else {
+                      _marcadas.remove(p);
+                    }
+                  }),
+        ),
+      ],
     ),
   );
 

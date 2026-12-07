@@ -1,3 +1,6 @@
+import 'package:sixpos/presentation/components/produto_markup.dart';
+import 'package:sixpos/core/utils/codigo_produto.dart';
+import 'package:sixpos/presentation/components/nova_categoria_produto_dialog.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/screens/preferencias_sub_pedidos_catalogos_sub_07_unidades_medida_mobile_screen.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_selection_sheet.dart';
@@ -292,7 +295,7 @@ class _CadastroProdutoMobileScreenState
     _grupoController.text = produto.objAgrupamento?.grupoDoProduto ?? '';
     _estoqueMaxController.text = produto.estoqueMaximo.toString();
     _estoqueMinController.text = produto.estoqueMinimo.toString();
-    _precoVendaController.text = produto.precoVenda.toString();
+    _precoVendaController.text = produto.precoVenda.toString().replaceAll('.', _numberFormat().decimalSeparator);
     _valorComissaoController.text = produto
         .objComissao
         .valorFixoDeComissaoParaEsseProduto
@@ -309,8 +312,8 @@ class _CadastroProdutoMobileScreenState
         produto.objEntradaSaidaProduto!.isNotEmpty) {
       final entrada = produto.objEntradaSaidaProduto!.first;
       _quantidadeEntradaController.text = entrada.quantidade.toString();
-      _valorCustoController.text = entrada.valorCusto.toString();
-      _valorVendaEntradaController.text = entrada.valorDaVenda.toString();
+      _valorCustoController.text = entrada.valorCusto.toString().replaceAll('.', _numberFormat().decimalSeparator);
+      _valorVendaEntradaController.text = entrada.valorDaVenda.toString().replaceAll('.', _numberFormat().decimalSeparator);
     }
 
     final ProdutoDetalhesModel? detalhes = produto.detalhes;
@@ -429,6 +432,24 @@ class _CadastroProdutoMobileScreenState
         )
         .where(_categoriaCompativelComTipoAtual)
         .toList(growable: false);
+  }
+
+  Future<void> _criarCategoriaNaEdicao() async {
+    if (_isLoading || _carregandoCategorias) return;
+    final categoria = await showDialog<CategoriaCatalogoModel>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => NovaCategoriaProdutoDialog(api: _categoriaApiClient, tipo: _tipoSelecionado),
+    );
+    if (!mounted || categoria == null) return;
+    setState(() {
+      _categoriasCatalogo = [
+        ..._categoriasCatalogo.where((item) => item.id != categoria.id),
+        categoria,
+      ];
+      _categoriaSelecionadaId = categoria.id;
+      _categoriaSelecionadaNome = categoria.nome;
+    });
   }
 
   Future<void> _abrirGestaoCategorias() async {
@@ -812,10 +833,7 @@ class _CadastroProdutoMobileScreenState
                   _ImageActionTile(
                     icon: Icons.delete_outline,
                     title: _t('produto.mobile.removeImage', 'Remover imagem'),
-                    subtitle: _t(
-                      'produto.mobile.removeImageSubtitle',
-                      'Limpar o slot selecionado.',
-                    ),
+                    subtitle: context.t('produto.catalogo.removeHint'),
                     isDanger: true,
                     onTap: () {
                       Navigator.of(context).pop();
@@ -874,6 +892,7 @@ class _CadastroProdutoMobileScreenState
     String? hintText,
     TextInputType keyboardType = TextInputType.text,
     bool requiredField = false,
+    bool codigoProduto = false,
     int maxLines = 1,
   }) {
     return TextFormField(
@@ -887,14 +906,18 @@ class _CadastroProdutoMobileScreenState
         fontWeight: FontWeight.w600,
       ),
       decoration: _inputDecoration(label, hintText: hintText),
-      validator: requiredField
-          ? (value) {
-              if (value == null || value.trim().isEmpty) {
-                return _t('common.required', 'Campo obrigatório');
-              }
-              return null;
-            }
-          : null,
+      autovalidateMode: codigoProduto ? AutovalidateMode.onUserInteraction : null,
+      validator: (value) {
+        if (codigoProduto && CodigoProduto.excedeLimite(
+          value, original: widget.produtoParaEdicao?.codigoDeBarras,
+        )) {
+          return context.t('productCode.tooLong');
+        }
+        if (requiredField && (value == null || value.trim().isEmpty)) {
+          return _t('common.required', 'Campo obrigatório');
+        }
+        return null;
+      },
     );
   }
 
@@ -1093,6 +1116,7 @@ class _CadastroProdutoMobileScreenState
             return _MobileBottomSheetFrame(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 16),
               child: _CategoriaSelectorSheet(
+                permitirCriacao: _isModoEdicao,
                 title: _t(
                   'produto.mobile.categorySheetTitle',
                   'Selecionar categoria',
@@ -1146,6 +1170,10 @@ class _CadastroProdutoMobileScreenState
     );
 
     if (!mounted || result == null) return;
+    if (result.criar) {
+      await _criarCategoriaNaEdicao();
+      return;
+    }
 
     setState(() {
       _categoriaSelecionadaId = result.id;
@@ -1285,7 +1313,7 @@ class _CadastroProdutoMobileScreenState
               _SmallInfoPill(
                 icon: Icons.ads_click_outlined,
                 label:
-                    '${_t('produto.mobile.imageSlot', 'Slot')} '
+                    '${context.t('produto.catalogo.photo')} '
                     '${_slotSelecionadoIndex + 1}',
               ),
             ],
@@ -1433,7 +1461,7 @@ class _CadastroProdutoMobileScreenState
         Icon(Icons.add_photo_alternate_outlined, size: 42, color: _accentColor),
         SizedBox(height: 10),
         Text(
-          _t('produto.mobile.emptyImageSlotTitle', 'Nenhuma imagem neste slot'),
+          context.t('produto.catalogo.empty'),
           textAlign: TextAlign.center,
           style: TextStyle(color: _titleTextColor, fontWeight: FontWeight.w900),
         ),
@@ -1459,7 +1487,7 @@ class _CadastroProdutoMobileScreenState
       button: true,
       selected: selected,
       label:
-          '${_t('produto.mobile.imageSlot', 'Slot')} ${index + 1}'
+          '${context.t('produto.catalogo.photo')} ${index + 1}'
           '${hasImage ? ', ${_t('produto.mobile.withImage', 'com imagem')}' : ''}',
       child: InkWell(
         onTap: () => setState(() => _slotSelecionadoIndex = index),
@@ -1598,8 +1626,9 @@ class _CadastroProdutoMobileScreenState
           SizedBox(height: 12),
           _buildTextField(
             controller: _codigoController,
-            label: _t('produto.mobile.skuLabel', 'Código de barras / SKU'),
-            hintText: _t('produto.mobile.skuHint', 'Ex.: 789000000001'),
+            codigoProduto: true,
+            label: context.t('productCode.label'),
+            hintText: '000123 / TELA-A15-001',
           ),
           SizedBox(height: 12),
           _buildTipoField(),
@@ -1681,6 +1710,13 @@ class _CadastroProdutoMobileScreenState
               'Usa o preço de venda se ficar vazio',
             ),
             keyboardType: TextInputType.numberWithOptions(decimal: true),
+          ),
+          const SizedBox(height: 12),
+          ProdutoMarkup(
+            custo: _valorCustoController,
+            venda: _valorVendaEntradaController,
+            vendaPadrao: _precoVendaController,
+            formato: _numberFormat(),
           ),
         ],
       ),
@@ -2905,7 +2941,10 @@ class _ProdutoReviewRowMobile extends StatelessWidget {
 }
 
 class _CategoriaSelectionResult {
-  const _CategoriaSelectionResult(this.id);
+  const _CategoriaSelectionResult(this.id) : criar = false;
+  const _CategoriaSelectionResult.nova() : criar = true, id = null;
+
+  final bool criar;
 
   final String? id;
 }
@@ -3132,7 +3171,10 @@ class _TipoProdutoSelectorSheet extends StatelessWidget {
 }
 
 class _CategoriaSelectorSheet extends StatefulWidget {
+  final bool permitirCriacao;
+
   const _CategoriaSelectorSheet({
+    required this.permitirCriacao,
     required this.title,
     required this.subtitle,
     required this.searchHint,
@@ -3255,6 +3297,12 @@ class _CategoriaSelectorSheetState extends State<_CategoriaSelectorSheet> {
             child: ListView(
               controller: widget.scrollController,
               children: <Widget>[
+                if (widget.permitirCriacao)
+                  ListTile(
+                    leading: const Icon(Icons.add_rounded),
+                    title: Text(context.t('catalogCategories.newCategory')),
+                    onTap: () => Navigator.of(context).pop(const _CategoriaSelectionResult.nova()),
+                  ),
                 _SelectionOptionTile(
                   icon: Icons.not_interested_rounded,
                   title: widget.noCategoryLabel,

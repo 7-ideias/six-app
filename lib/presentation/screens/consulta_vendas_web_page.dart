@@ -2777,12 +2777,7 @@ class _VendaDetalheDialogState extends State<_VendaDetalheDialog> {
                       text: _t(context, 'Recebimentos', 'Receipts', 'Cobros'),
                     ),
                     Tab(
-                      text: _t(
-                        context,
-                        'Devoluções e trocas',
-                        'Returns and exchanges',
-                        'Devoluciones y cambios',
-                      ),
+                      text: context.t('web.navigation.operations.returns'),
                     ),
                     Tab(text: _t(context, 'Histórico', 'History', 'Historial')),
                   ],

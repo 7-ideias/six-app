@@ -11,6 +11,7 @@ void main() {
       testWidgets(
         'permissões de catálogo independentes (mobile=$mobile, $brilho)',
         (tester) async {
+          final form = GlobalKey<FormState>();
           final selecao = PermissaoColaborador.iniciais();
           await tester.binding.setSurfaceSize(Size(mobile ? 375 : 1024, 800));
           addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -18,39 +19,40 @@ void main() {
             MaterialApp(
               theme: ThemeData(brightness: brilho),
               home: Scaffold(
-                body: SingleChildScrollView(
-                  child: StatefulBuilder(
-                    builder: (context, setState) {
-                      void alterar(PermissaoColaborador permissao, bool valor) {
-                        setState(() {
-                          if (valor) {
-                            selecao.add(permissao);
-                          } else {
-                            selecao.remove(permissao);
-                          }
-                        });
-                      }
+                body: Form(
+                  key: form,
+                  child: SingleChildScrollView(
+                    child: StatefulBuilder(
+                      builder: (context, setState) {
+                        void alterar(PermissaoColaborador permissao, bool valor) {
+                          setState(() {
+                            if (valor) {
+                              selecao.add(permissao);
+                            } else {
+                              selecao.remove(permissao);
+                            }
+                          });
+                        }
 
-                      return mobile
-                          ? PermissoesColaboradorMobile(
-                            marcadas: selecao,
-                            onChanged: alterar,
-                          )
-                          : PermissoesColaboradorWeb(
-                            marcadas: selecao,
-                            onChanged: alterar,
-                          );
-                    },
+                        return mobile
+                            ? PermissoesColaboradorMobile(
+                              marcadas: selecao,
+                              onChanged: alterar,
+                            )
+                            : PermissoesColaboradorWeb(
+                              marcadas: selecao,
+                              onChanged: alterar,
+                            );
+                      },
+                    ),
                   ),
                 ),
               ),
             ),
           );
           final context = tester.element(find.byType(Scaffold));
-          for (final p in PermissaoColaborador.values) {
-            expect(find.widgetWithText(SwitchListTile, context.t(p.titulo)), findsOneWidget);
-          }
-          expect(find.byType(SwitchListTile), findsNWidgets(PermissaoColaborador.values.length));
+          expect(selecao, isEmpty);
+          expect(find.widgetWithText(SwitchListTile, context.t('staff.os.criarOs')), findsNothing);
           final etiquetas = find.widgetWithText(SwitchListTile, 'Labels');
           expect(etiquetas, findsOneWidget);
           await tester.ensureVisible(etiquetas);
@@ -67,6 +69,39 @@ void main() {
           expect(selecao.contains(PermissaoColaborador.servicos), isTrue);
           expect(selecao.contains(PermissaoColaborador.produtos), isFalse);
           expect(selecao.contains(PermissaoColaborador.receber), isFalse);
+          Finder controle(String chave) => find.widgetWithText(SwitchListTile, context.t(chave));
+          Future<void> alternar(String chave) async {
+            final alvo = controle(chave);
+            await tester.ensureVisible(alvo);
+            await tester.tap(alvo);
+            await tester.pumpAndSettle();
+          }
+
+          const frente = 'web.navigation.operations.pos';
+          await alternar('staff.os.assistencia');
+          expect(selecao.contains(PermissaoColaborador.assistencia), isFalse);
+          await tester.tap(find.text(context.t('staff.os.proprias')).last);
+          await tester.pumpAndSettle();
+          expect(selecao.contains(PermissaoColaborador.consultarTodasOs), isFalse);
+          await alternar('staff.os.criarOs');
+          expect(selecao.contains(PermissaoColaborador.criarOs), isTrue);
+          await alternar('staff.os.assistencia');
+          expect(selecao.any((p) => p.operacaoAssistencia), isFalse);
+          expect(controle('staff.pos.sell'), findsNothing);
+          expect(controle('staff.pos.receive'), findsNothing);
+          expect(form.currentState!.validate(), isTrue);
+          await alternar(frente);
+          expect(form.currentState!.validate(), isFalse);
+          await tester.pump();
+          expect(find.text(context.t('staff.pos.chooseOperation')), findsOneWidget);
+          await alternar('staff.pos.receive');
+          expect(form.currentState!.validate(), isTrue);
+          expect(selecao.contains(PermissaoColaborador.vendas), isFalse);
+          expect(PermissaoColaborador.codigosConvite(selecao), contains('FINANCEIRO_ACESSAR'));
+          await alternar('staff.pos.sell');
+          expect(selecao.containsAll([PermissaoColaborador.vendas, PermissaoColaborador.receber]), isTrue);
+          await alternar(frente);
+          expect(selecao.any((p) => p.operacaoFrenteCaixa), isFalse);
           expect(tester.takeException(), isNull);
         },
       );

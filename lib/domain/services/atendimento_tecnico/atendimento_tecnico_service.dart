@@ -58,6 +58,9 @@ class AtendimentoTecnicoService {
     return _apiClient.receber(id: id, input: input);
   }
 
+  Future<void> atribuirResponsavel(String ordem, String tecnico, String nome) =>
+      _apiClient.atribuirResponsavel(ordem, tecnico, nome);
+
   Future<AtendimentoTecnicoModel> alterarStatus({
     required String id,
     required DominioOpcaoModel status,
@@ -180,4 +183,11 @@ class AtendimentoTecnicoService {
     final String codigo = statusCodigo.trim().toUpperCase();
     return <String>{'CANCELED', 'CANCELADO', 'CANCELADA'}.contains(codigo);
   }
+}
+
+extension RestauracaoAtendimento on AtendimentoTecnicoService {
+  Future<bool> permiteCancelar(String id) => _apiClient.permiteCancelar(id);
+
+  Future<void> restaurar(String id, {String? tecnico, String? nome}) =>
+      _apiClient.restaurar(id, tecnico: tecnico, nome: nome);
 }

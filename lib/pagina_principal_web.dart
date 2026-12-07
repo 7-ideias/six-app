@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
@@ -42,7 +43,6 @@ import 'package:sixpos/presentation/screens/estoque_dashboard_web_page.dart';
 import 'package:sixpos/presentation/screens/etiquetas_web_page.dart';
 import 'package:sixpos/presentation/screens/meu_perfil_web_screen.dart';
 import 'package:sixpos/presentation/screens/operacoes_caixa_web_page.dart';
-import 'package:sixpos/presentation/screens/ordem_servico_web.dart';
 import 'package:sixpos/presentation/screens/pdv_cliente_identificacao_dialog.dart';
 import 'package:sixpos/presentation/screens/pdv_page_web_orcamento.dart';
 import 'package:sixpos/presentation/screens/produto_dashboard_web_page.dart';
@@ -238,6 +238,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   VendaNaoLiquidadaModel? _vendaNaoLiquidadaEmConsulta;
   int _totalVendasAReceberPendentes = 0;
 
+  bool _consultandoCodigoProduto = false;
   final TextEditingController _codigoBarrasController = TextEditingController();
   final TextEditingController _itensTotalController = TextEditingController(
     text: '0',
@@ -993,7 +994,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         return 'colaboradores';
       case ModuloCentralPDV.operacoesCaixa:
         return 'caixa';
-      case ModuloCentralPDV.ordemServico:
       case ModuloCentralPDV.atendimentoTecnico:
         return 'assistencia_tecnica';
       case ModuloCentralPDV.compras:
@@ -1033,8 +1033,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         return 'orcamento_web';
       case ModuloCentralPDV.operacoesCaixa:
         return 'operacoes_caixa_web';
-      case ModuloCentralPDV.ordemServico:
-        return 'ordem_servico_web';
       case ModuloCentralPDV.agendaFinanceira:
         return 'agenda_financeira_web';
       case ModuloCentralPDV.atendimentoTecnico:
@@ -1536,6 +1534,39 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     );
   }
 
+  Future<void> _lerCodigoProduto(String entrada) async {
+    final codigo = entrada.trim();
+    if (codigo.isEmpty || !_pdvPodeEditarVenda || _consultandoCodigoProduto) return;
+    void avisar(String chave) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t(chave))));
+    }
+    if (CodigoProduto.excedeLimite(codigo)) {
+      avisar('productCode.tooLong');
+      return;
+    }
+    setState(() => _consultandoCodigoProduto = true);
+    try {
+      final catalogo = context.read<ProdutosListProvider<ProdutoModel>>();
+      final produtos = await catalogo.consultar(await ProdutoHelper.headersListagem('PRODUTO', true));
+      if (!mounted || _moduloAtual != ModuloCentralPDV.vendas || !_pdvPodeEditarVenda) return;
+      for (final produto in produtos) {
+        if (produto.codigoDeBarras.trim().toLowerCase() == codigo.toLowerCase()) {
+          await _adicionarProdutoSelecionado(produto);
+          if (mounted) _codigoBarrasController.clear();
+          return;
+        }
+      }
+      avisar('productCode.notFound');
+    } catch (_) {
+      if (mounted) avisar('productCode.lookupError');
+    } finally {
+      if (mounted) {
+        setState(() => _consultandoCodigoProduto = false);
+        _restaurarFocoLeituraRapidaSeCabivel();
+      }
+    }
+  }
+
   Future<void> _abrirSelecaoProdutoWeb({String tipoInicial = 'PRODUTO'}) async {
     if (_vendaNaoLiquidadaEmConsulta != null &&
         !_vendaNaoLiquidadaPermiteEdicaoItens) {
@@ -1639,6 +1670,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _iniciarVenda() async {
+    if (!context.read<ColaboradorAutorizacoesProvider>().podeAcessarFrenteCaixa) return;
     setState(() {
       _moduloAtual = ModuloCentralPDV.vendas;
     });
@@ -1663,7 +1695,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         );
     if (!mounted || !procedureResult.shouldContinue) return;
 
-    await showSixWebDialog<void>(
+    final criado = await showSixWebDialog<AtendimentoCriadoWeb>(
       context: context,
       barrierDismissible: true,
       builder: (BuildContext dialogContext) {
@@ -1684,11 +1716,15 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
             child: AtendimentosTecnicosWebPage(
               embedded: true,
               onBack: () => Navigator.of(dialogContext).pop(),
+              onCriado: (resultado) => Navigator.of(dialogContext).pop(resultado),
             ),
           ),
         );
       },
     );
+    if (mounted && criado != null) {
+      Navigator.of(context).pushNamed('/app/atendimentos-tecnicos/criados', arguments: criado);
+    }
   }
 
   void _abrirModuloCentralPelaNavegacaoWeb(ModuloCentralPDV modulo) {
@@ -2715,7 +2751,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     }
 
     if (_vendaNaoLiquidadaEmConsulta != null) {
-      if (event.logicalKey == LogicalKeyboardKey.f8) {
+      if (_podeReceberPdv && event.logicalKey == LogicalKeyboardKey.f8) {
         _acionarRecebimentoPrincipal();
         return KeyEventResult.handled;
       }
@@ -2747,7 +2783,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       return KeyEventResult.handled;
     }
 
-    if (event.logicalKey == LogicalKeyboardKey.f8 &&
+    if (_podeReceberPdv && event.logicalKey == LogicalKeyboardKey.f8 &&
         _produtosSelecionados.isNotEmpty) {
       _acionarRecebimentoPrincipal();
       return KeyEventResult.handled;
@@ -3200,18 +3236,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       case ModuloCentralPDV.orcamento:
         return Expanded(
           child: OrcamentoWeb(
-            embedded: true,
-            onBack: () {
-              setState(() {
-                _moduloAtual = ModuloCentralPDV.seletor;
-              });
-            },
-          ),
-        );
-
-      case ModuloCentralPDV.ordemServico:
-        return Expanded(
-          child: OrdemServicoWeb(
             embedded: true,
             onBack: () {
               setState(() {

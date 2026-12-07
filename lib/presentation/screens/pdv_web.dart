@@ -10,6 +10,9 @@ bool acionarPdvFrenteCaixaPeloElemento(Element element) {
 }
 
 extension _PdvWeb on _PaginaPrincipalWebState {
+  bool get _somenteRecebimento => _podeReceberPdv &&
+      !context.read<ColaboradorAutorizacoesProvider>().podeRegistrarVendaPdv;
+
   bool get _vendaPossuiItens => _produtosSelecionados.isNotEmpty;
 
   bool get _consultandoVendaNaoLiquidada =>
@@ -243,11 +246,11 @@ extension _PdvWeb on _PaginaPrincipalWebState {
           context.t(
             _vendaNaoLiquidadaPermiteEdicaoItens
                 ? 'pdv.openSale.loadedMessage'
-                : 'pdv.openSale.loadedReadOnlyMessage',
+                : 'pdv.openSale.readOnlySubtitle',
             fallback:
                 _vendaNaoLiquidadaPermiteEdicaoItens
                     ? 'Venda carregada para revisão. Você pode incluir, remover e alterar quantidades antes de receber.'
-                    : 'Venda carregada para consulta. Como já existem recebimentos, os itens permanecem bloqueados.',
+                    : 'Produtos, quantidades e preços estão bloqueados nesta etapa. Revise os dados e receba o saldo.',
           ),
         ),
         behavior: SnackBarBehavior.floating,
@@ -636,7 +639,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
                     Text(
-                      l10n?.pdvWebTitle ?? 'Frente de caixa',
+                      context.t('web.navigation.operations.pos'),
                       style: TextStyle(
                         fontSize: 21,
                         fontWeight: FontWeight.w900,
@@ -1295,12 +1298,14 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       focusNode: _codigoBarrasFocusNode,
       autofocus: true,
       enabled: _pdvPodeEditarVenda,
+      readOnly: _consultandoCodigoProduto,
+      onSubmitted: _lerCodigoProduto,
       decoration: InputDecoration(
         isDense: true,
-        hintText:
+        hintText: _somenteRecebimento ? null :
             l10n?.pdvWebReadOrSearchToStartMessage ??
             'Leia um código de barras ou busque um produto para iniciar a venda.',
-        labelText: l10n?.pdvWebBarcodeFieldLabel ?? 'Código de barras',
+        labelText: context.t('productCode.label'),
         prefixIcon: const Icon(Icons.qr_code_scanner_rounded),
         suffixIcon: IconButton(
           tooltip: l10n?.pdvWebFocusBarcodeFieldAction ?? 'Focar leitura',
@@ -1651,13 +1656,14 @@ extension _PdvWeb on _PaginaPrincipalWebState {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
-              Icons.shopping_cart_outlined,
+              _somenteRecebimento ? Icons.payments_outlined : Icons.shopping_cart_outlined,
               color: _pdvTheme.iconColor,
               size: 28,
             ),
             const SizedBox(height: 8),
             Text(
-              l10n?.pdvWebNoItemsAddedTitle ?? 'Nenhum item adicionado',
+              _somenteRecebimento ? context.t('pdv.receiveOnly.title') :
+                  l10n?.pdvWebNoItemsAddedTitle ?? 'Nenhum item adicionado',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontWeight: FontWeight.w800,
@@ -1666,7 +1672,10 @@ extension _PdvWeb on _PaginaPrincipalWebState {
             ),
             const SizedBox(height: 6),
             Text(
-              l10n?.pdvWebReadOrSearchToStartMessage ??
+              _somenteRecebimento
+                  ? context.t('pdv.receiveOnly.message').replaceAll(
+                      '{action}', context.t('atendimento.mobile.salesToReceiveTitle'))
+                  : l10n?.pdvWebReadOrSearchToStartMessage ??
                   'Leia um código de barras ou busque um produto para iniciar a venda.',
               textAlign: TextAlign.center,
               style: TextStyle(color: _pdvTheme.secondaryText),
@@ -2316,7 +2325,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                     ),
                 ],
               )
-              : Text(
+              : _somenteRecebimento ? const SizedBox.shrink() : Text(
                 l10n?.pdvWebReadyToStartSaleHint ??
                     'Leia um item para iniciar uma nova venda.',
                 style: TextStyle(
@@ -2345,7 +2354,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                 onPressed: _abrirVendasAReceberWeb,
                 icon: const Icon(Icons.receipt_long_outlined),
                 label: _buildPdvSalesToReceiveLabel(
-                  l10n?.pdvWebSalesToReceiveAction ?? 'Vendas a receber',
+                  context.t('atendimento.mobile.salesToReceiveTitle'),
                 ),
                 style: _pdvOutlinedCtaStyle(),
               ),
