@@ -115,7 +115,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
       ServicosMobileCardPreferencia.novoServico: _ServiceActionData(
         preferencia: ServicosMobileCardPreferencia.novoServico,
         id: 'new-service',
-        title: _t(context, 'appearanceSettings.newService', 'Novo atendimento'),
+        title: context.t('assist.new'),
         subtitle: _t(
           context,
           'atendimento.mobile.createServiceSubtitle',
@@ -129,11 +129,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
       ServicosMobileCardPreferencia.servicosEmAndamento: _ServiceActionData(
         preferencia: ServicosMobileCardPreferencia.servicosEmAndamento,
         id: 'in-progress',
-        title: _t(
-          context,
-          'atendimento.mobile.consultServicesInProgressTitle',
-          'Consultar serviços em andamento',
-        ),
+        title: context.t('assist.inProgress'),
         subtitle: _t(
           context,
           'atendimento.mobile.consultServicesInProgressSubtitle',
@@ -180,11 +176,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
       ServicosMobileCardPreferencia.servicosJaEncerrados: _ServiceActionData(
         preferencia: ServicosMobileCardPreferencia.servicosJaEncerrados,
         id: 'closed-services',
-        title: _t(
-          context,
-          'atendimento.mobile.closedServicesTitle',
-          'Serviços já encerrados',
-        ),
+        title: context.t('assist.closed'),
         subtitle: _t(
           context,
           'atendimento.mobile.closedServicesSubtitle',

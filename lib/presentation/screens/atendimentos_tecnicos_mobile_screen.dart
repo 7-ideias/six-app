@@ -1,3 +1,4 @@
+import '../components/assistencia_lista_item.dart';
 import '../components/cancelamento_assistencia.dart';
 import '../components/mobile/estado_acesso_assistencia_mobile.dart';
 import '../components/mobile/six_mobile_selection_sheet.dart';
@@ -70,7 +71,7 @@ class AtendimentosTecnicosMobileListContext {
 
   const AtendimentosTecnicosMobileListContext.standard()
     : this(
-        titleKey: 'atendimentoTecnico.mobile.listTitle',
+        titleKey: 'assist.title',
         titleFallback: 'Atendimentos técnicos',
         heroTitleKey: 'atendimentoTecnico.mobile.dashboardTitle',
         heroTitleFallback: 'Dashboard técnico',
@@ -93,8 +94,8 @@ class AtendimentosTecnicosMobileListContext {
 
   const AtendimentosTecnicosMobileListContext.inProgress()
     : this(
-        titleKey: 'atendimentoTecnico.mobile.inProgressTitle',
-        titleFallback: 'Serviços em andamento',
+        titleKey: 'assist.inProgress',
+        titleFallback: 'Assistências técnicas em andamento',
         heroTitleKey: 'atendimentoTecnico.mobile.inProgressTitle',
         heroTitleFallback: 'Serviços em andamento',
         descriptionKey: 'atendimentoTecnico.mobile.inProgressDescription',
@@ -151,7 +152,7 @@ class AtendimentosTecnicosMobileListContext {
 
   const AtendimentosTecnicosMobileListContext.closed()
     : this(
-        titleKey: 'atendimentoTecnico.mobile.closedTitle',
+        titleKey: 'assist.closed',
         titleFallback: 'Serviços já encerrados',
         heroTitleKey: 'atendimentoTecnico.mobile.closedTitle',
         heroTitleFallback: 'Serviços já encerrados',
@@ -564,7 +565,7 @@ class _AtendimentosTecnicosMobileScreenState
     final acesso = context.watch<ColaboradorAutorizacoesProvider>();
     if (acesso.loading || acesso.erro != null || !acesso.podeAcompanharAssistenciaTecnica) {
       return EstadoAcessoAssistenciaMobile(
-        titulo: _t(widget.listContext.titleKey, widget.listContext.titleFallback),
+        titulo: context.t(widget.listContext.titleKey),
         carregando: acesso.loading,
         tentarNovamente: acesso.erro == null
             ? null
@@ -580,7 +581,7 @@ class _AtendimentosTecnicosMobileScreenState
     );
 
     return SixMobilePageShell(
-      title: _t(widget.listContext.titleKey, widget.listContext.titleFallback),
+      title: context.t(widget.listContext.titleKey),
       backgroundColor: _backgroundColor,
       primaryColor: _primaryColor,
       secondaryColor: _secondaryColor,
@@ -598,7 +599,7 @@ class _AtendimentosTecnicosMobileScreenState
       actions: <Widget>[
         _advancedFilterButton(),
         if (_acessoOs.podeLancarAssistenciaTecnica) IconButton(
-          tooltip: _t('atendimentoTecnico.mobile.newFab', 'Novo atendimento'),
+          tooltip: context.t('assist.new'),
           icon: Icon(Icons.add_rounded),
           onPressed: _abrindoNovoAtendimento ? null : _novoAtendimento,
         ),
@@ -665,25 +666,23 @@ class _AtendimentosTecnicosMobileScreenState
                 SizedBox(height: 12),
                 SixStaggeredEntry(
                   delay: Duration(milliseconds: 150),
-                  child: _summaryCompactCard(filtrados),
+                  child: AssistenciasResumo(quantidade: filtrados.length,
+                      saldo: _formatarMoeda(_valorAberto(filtrados))),
                 ),
               ],
-              SizedBox(height: 12),
-              _resultSummary(filtrados.length),
-              SizedBox(height: 10),
+              const SizedBox(height: 10),
               if (filtrados.isEmpty)
                 _emptyState()
               else
                 ...filtrados
-                    .take(20)
-                    .toList()
+                    
                     .asMap()
                     .entries
                     .map(
                       (entry) => Padding(
                         padding: EdgeInsets.only(bottom: 12),
                         child: SixStaggeredEntry(
-                          delay: Duration(milliseconds: 160 + entry.key * 45),
+                          delay: Duration(milliseconds: 160 + (entry.key < 5 ? entry.key : 4) * 45),
                           child: _atendimentoCard(
                             entry.value,
                             statusDisponiveis,
@@ -839,242 +838,6 @@ class _AtendimentosTecnicosMobileScreenState
         ],
       ),
     );
-  }
-
-  Widget _summaryCompactCard(List<AtendimentoTecnicoModel> atendimentos) {
-    final int total = atendimentos.length;
-    final int totalEmAberto = _totalEmAberto(atendimentos);
-    final int totalAssinados = _totalAssinados(atendimentos);
-    final String valorEmAberto = _formatarMoeda(_valorAberto(atendimentos));
-    final String title = _t(
-      'atendimentoTecnico.mobile.periodSummaryTitle',
-      'Resumo do período',
-    );
-
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final bool stacked =
-            constraints.maxWidth < 350 ||
-            MediaQuery.textScalerOf(context).scale(1) > 1.15;
-        final Widget moneyMetric = _summaryMoneyMetric(valorEmAberto);
-        final Widget countMetrics = _summaryCountMetrics(
-          total: total,
-          totalEmAberto: totalEmAberto,
-          totalAssinados: totalAssinados,
-        );
-
-        return Semantics(
-          container: true,
-          label: <String>[
-            title,
-            _summaryServicesLabel(total),
-            _summaryOpenCountLabel(totalEmAberto),
-            _summarySignedCountLabel(totalAssinados),
-            _summaryOpenValueLabel(valorEmAberto),
-          ].join('. '),
-          child: Container(
-            key: const ValueKey<String>(
-              'atendimentos-tecnicos-resumo-compacto',
-            ),
-            width: double.infinity,
-            padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: _surfaceColor,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: _borderColor),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: _cardShadowColor,
-                  blurRadius: 10,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    _iconBox(Icons.query_stats_rounded, size: 34),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: _titleTextColor,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 10),
-                if (stacked)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      moneyMetric,
-                      SizedBox(height: 10),
-                      countMetrics,
-                    ],
-                  )
-                else
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: <Widget>[
-                      Expanded(flex: 5, child: moneyMetric),
-                      SizedBox(width: 14),
-                      Container(width: 1, height: 38, color: _borderColor),
-                      SizedBox(width: 14),
-                      Expanded(flex: 7, child: countMetrics),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _summaryMoneyMetric(String value) {
-    return ExcludeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            value,
-            maxLines: 2,
-            overflow: TextOverflow.visible,
-            style: TextStyle(
-              color: _titleTextColor,
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              height: 1.05,
-            ),
-          ),
-          SizedBox(height: 2),
-          Text(
-            _t(
-              'atendimentoTecnico.mobile.summaryOpenValueCaption',
-              'em aberto',
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: _mutedTextColor,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _summaryCountMetrics({
-    required int total,
-    required int totalEmAberto,
-    required int totalAssinados,
-  }) {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 7,
-      children: <Widget>[
-        _summaryCountMetric(
-          count: total,
-          label: _summaryServiceUnitLabel(total),
-          icon: Icons.assignment_turned_in_outlined,
-        ),
-        _summaryCountMetric(
-          count: totalEmAberto,
-          label: _summaryOpenUnitLabel(totalEmAberto),
-          icon: Icons.account_balance_wallet_outlined,
-        ),
-        _summaryCountMetric(
-          count: totalAssinados,
-          label: _summarySignedUnitLabel(totalAssinados),
-          icon: Icons.verified_rounded,
-        ),
-      ],
-    );
-  }
-
-  Widget _summaryCountMetric({
-    required int count,
-    required String label,
-    required IconData icon,
-  }) {
-    final TextStyle countStyle = TextStyle(
-      color: _titleTextColor,
-      fontSize: 13,
-      fontWeight: FontWeight.w900,
-    );
-    return ExcludeSemantics(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, color: _accentColor, size: 15),
-          SizedBox(width: 5),
-          SixAnimatedNumberText(value: count.toString(), style: countStyle),
-          SizedBox(width: 3),
-          Flexible(
-            fit: FlexFit.loose,
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: _mutedTextColor,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _summaryServicesLabel(int count) {
-    return '$count ${_summaryServiceUnitLabel(count)}';
-  }
-
-  String _summaryOpenCountLabel(int count) {
-    return '$count ${_summaryOpenUnitLabel(count)}';
-  }
-
-  String _summarySignedCountLabel(int count) {
-    return '$count ${_summarySignedUnitLabel(count)}';
-  }
-
-  String _summaryOpenValueLabel(String value) {
-    return _t(
-      'atendimentoTecnico.mobile.summaryOpenValue',
-      '{value} em aberto',
-    ).replaceAll('{value}', value);
-  }
-
-  String _summaryServiceUnitLabel(int count) {
-    return count == 1
-        ? _t('atendimentoTecnico.mobile.summaryServiceOne', 'atendimento')
-        : _t('atendimentoTecnico.mobile.summaryServiceMany', 'atendimentos');
-  }
-
-  String _summaryOpenUnitLabel(int count) {
-    return count == 1
-        ? _t('atendimentoTecnico.mobile.summaryOpenOne', 'em aberto')
-        : _t('atendimentoTecnico.mobile.summaryOpenMany', 'em aberto');
-  }
-
-  String _summarySignedUnitLabel(int count) {
-    return count == 1
-        ? _t('atendimentoTecnico.mobile.summarySignedOne', 'assinado')
-        : _t('atendimentoTecnico.mobile.summarySignedMany', 'assinados');
   }
 
   Widget _querySearchBar() {
@@ -1293,48 +1056,6 @@ class _AtendimentosTecnicosMobileScreenState
     );
   }
 
-  Widget _resultSummary(int count) {
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Text(
-            _resultadoConsultaLabel(count),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: _titleTextColor,
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-          decoration: BoxDecoration(
-            color: _softSurfaceColor,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: _borderColor),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(Icons.sort_rounded, size: 14, color: _accentColor),
-              SizedBox(width: 5),
-              Text(
-                _t('atendimentoTecnico.mobile.sortRecent', 'Mais recentes'),
-                style: TextStyle(
-                  color: _titleTextColor,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   Future<void> _abrirFiltrosAvancados({
     required List<AtendimentoTecnicoModel> atendimentos,
     required List<DominioOpcaoModel> statusDisponiveis,
@@ -1380,140 +1101,13 @@ class _AtendimentosTecnicosMobileScreenState
     ).length;
   }
 
-  Widget _atendimentoCard(
-    AtendimentoTecnicoModel atendimento,
-    List<DominioOpcaoModel> statusDisponiveis,
-  ) {
-    final String cliente = _clienteLabel(atendimento);
-    final String status = _statusLabel(atendimento, statusDisponiveis);
-    final String equipamento = _equipamentoTitulo(atendimento);
-    final String subtitulo = _cardSubtitle(atendimento, equipamento);
-    final bool pagamentoAberto = _pagamentoEmAberto(atendimento);
-    final bool entregaAtrasada = _entregaAtrasada(atendimento);
-    final bool clienteNaoAssinou = _clienteNaoAssinouAtendimentoAberto(
-      atendimento,
-    );
-
-    return Material(
-      color: _surfaceColor,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: () => _abrirDetalhesAtendimento(atendimento, statusDisponiveis),
-        child: Container(
-          padding: EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: _borderColor),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: _cardShadowColor,
-                blurRadius: 14,
-                offset: Offset(0, 6),
-              ),
-            ],
-          ),
-          child: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              final Widget content = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    cliente,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: _titleTextColor,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    subtitulo,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: _mutedTextColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  SizedBox(height: 10),
-                  _cardMetaRow(
-                    status: status,
-                    pagamentoAberto: pagamentoAberto,
-                    clienteNaoAssinou: clienteNaoAssinou,
-                    entregaAtrasada: entregaAtrasada,
-                    assinaturaAprovada: atendimento.assinaturaAprovada,
-                  ),
-                ],
-              );
-              final Widget detailsButton = _cardDetailsButton(
-                atendimento,
-                statusDisponiveis,
-              );
-
-              if (constraints.maxWidth < 290) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        _atendimentoLeadVisual(atendimento, size: 44),
-                        Spacer(),
-                        detailsButton,
-                      ],
-                    ),
-                    SizedBox(height: 12),
-                    content,
-                  ],
-                );
-              }
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  _atendimentoLeadVisual(atendimento, size: 44),
-                  SizedBox(width: 12),
-                  Expanded(child: content),
-                  SizedBox(width: 10),
-                  detailsButton,
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _cardDetailsButton(
-    AtendimentoTecnicoModel atendimento,
-    List<DominioOpcaoModel> statusDisponiveis,
-  ) {
-    return Semantics(
-      button: true,
-      label: _t(
-        'atendimentoTecnico.mobile.showDetails',
-        'Ver detalhes do atendimento',
-      ),
-      child: IconButton.filled(
-        style: IconButton.styleFrom(
-          backgroundColor: SixMobilePalette.softAccentSurface,
-          foregroundColor: _accentColor,
-          fixedSize: Size(40, 40),
-          minimumSize: Size(40, 40),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        tooltip: _t(
-          'atendimentoTecnico.mobile.showDetails',
-          'Ver detalhes do atendimento',
-        ),
-        onPressed:
-            () => _abrirDetalhesAtendimento(atendimento, statusDisponiveis),
-        icon: Icon(Icons.chevron_right_rounded, size: 22),
-      ),
+  Widget _atendimentoCard(AtendimentoTecnicoModel atendimento, List<DominioOpcaoModel> status) {
+    return AssistenciaListaItem(
+      ordem: atendimento, compacto: true,
+      cliente: _clienteLabel(atendimento), tecnico: _tecnicoLabelAtendimento(atendimento),
+      status: _statusLabel(atendimento, status), entrega: _formatarData(atendimento.dataEntregaPrevista),
+      saldo: _formatarMoeda(atendimento.valorEmAberto), total: _formatarMoeda(atendimento.valorTotalAtendimento),
+      abrir: () => _abrirDetalhesAtendimento(atendimento, status),
     );
   }
 
@@ -1971,7 +1565,7 @@ class _AtendimentosTecnicosMobileScreenState
                     ),
                     SizedBox(height: 5),
                     Text(
-                      '${atendimento.numero} • $cliente',
+                      "${atendimento.referencia} • $cliente",
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -3519,80 +3113,6 @@ class _AtendimentosTecnicosMobileScreenState
     }
   }
 
-  Widget _cardMetaRow({
-    required String status,
-    required bool pagamentoAberto,
-    required bool clienteNaoAssinou,
-    required bool entregaAtrasada,
-    required bool assinaturaAprovada,
-  }) {
-    final List<Widget> chips = <Widget>[
-      Expanded(
-        child: _chip(status, Icons.flag_outlined, compact: true, expand: true),
-      ),
-      SizedBox(width: 6),
-      Expanded(
-        child: _chip(
-          pagamentoAberto ? 'Financeiro aberto' : 'Financeiro liquidado',
-          pagamentoAberto
-              ? Icons.account_balance_wallet_outlined
-              : Icons.price_check_rounded,
-          compact: true,
-          expand: true,
-        ),
-      ),
-    ];
-
-    Widget? secondaryStateChip;
-    if (clienteNaoAssinou) {
-      secondaryStateChip = _alertChip(
-        _t(
-          'atendimentoTecnico.mobile.customerNotSigned',
-          'Cliente não assinou',
-        ),
-        Icons.assignment_late_outlined,
-        compact: true,
-        expand: true,
-      );
-    } else if (entregaAtrasada) {
-      secondaryStateChip = _alertChip(
-        'Entrega atrasada',
-        Icons.warning_amber_rounded,
-        compact: true,
-        expand: true,
-      );
-    } else if (assinaturaAprovada) {
-      secondaryStateChip = _chip(
-        'Assinado',
-        Icons.verified_rounded,
-        compact: true,
-        expand: true,
-      );
-    }
-
-    if (secondaryStateChip != null) {
-      chips.addAll(<Widget>[
-        SizedBox(width: 6),
-        Expanded(child: secondaryStateChip),
-      ]);
-    }
-
-    return Row(children: chips);
-  }
-
-  String _cardSubtitle(
-    AtendimentoTecnicoModel atendimento,
-    String equipamento,
-  ) {
-    final String numero = atendimento.numero.trim();
-    final String equipamentoNormalizado = equipamento.trim();
-    if (numero.isEmpty) return equipamentoNormalizado;
-    if (equipamentoNormalizado.isEmpty || equipamentoNormalizado == numero) {
-      return numero;
-    }
-    return '$numero • $equipamentoNormalizado';
-  }
-
   Widget _detailQuickActionTile({
     Key? key,
     required String label,
@@ -3789,12 +3309,14 @@ class _AtendimentosTecnicosMobileScreenState
           }
 
           if (termo.isEmpty) return true;
+          if (termo.startsWith('#')) return atendimento.referencia == termo;
 
           final AtendimentoTecnicoEquipamentoModel? equipamento =
               atendimento.equipamento;
           final String source =
               <String>[
                 atendimento.numero,
+                atendimento.numeroCurto,
                 _clienteLabel(atendimento),
                 _tecnicoLabelAtendimento(atendimento),
                 _statusLabel(atendimento, statusDisponiveis),
@@ -4168,7 +3690,9 @@ class _AtendimentosTecnicosMobileScreenState
     AtendimentoTecnicoModel atendimento,
     List<DominioOpcaoModel> status,
   ) {
-    final String statusBackend = atendimento.statusNomePtBr?.trim() ?? '';
+    final language = Localizations.localeOf(context).languageCode;
+    final translated = language == 'en' ? atendimento.statusNomeEnUs : language == 'es' ? atendimento.statusNomeEsEs : atendimento.statusNomePtBr;
+    final String statusBackend = (translated ?? atendimento.statusNomePtBr ?? '').trim();
     if (statusBackend.isNotEmpty) return statusBackend;
     final String label = _statusLabelPorCodigo(
       atendimento.statusCodigo,

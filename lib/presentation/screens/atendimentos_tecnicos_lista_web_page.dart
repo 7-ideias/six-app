@@ -1,3 +1,4 @@
+import '../components/assistencia_lista_item.dart';
 import '../components/cancelamento_assistencia.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -19,7 +20,6 @@ import '../../data/models/dominio_models.dart';
 import '../../data/models/operational_procedure_flow_models.dart';
 import '../../data/models/operational_procedure_models.dart';
 import '../../data/models/usuario_model.dart';
-import '../../data/models/web_header_assets_model.dart';
 import '../../data/services/colaborador_usuario/colaborador_usuario_api_client.dart';
 import '../../domain/services/atendimento_tecnico/atendimento_status_signature_policy.dart';
 import '../../domain/services/atendimento_tecnico/atendimento_tecnico_service.dart';
@@ -27,7 +27,6 @@ import '../../domain/services/usuario/usuario_service.dart';
 import '../../l10n/six_i18n.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../providers/usuario_provider.dart';
-import '../components/web/six_managed_web_hero.dart';
 import '../components/web/six_web_atendimento_date_filter_dialog.dart';
 import '../components/web/six_web_atendimento_details_dialog.dart';
 import '../components/web/six_web_operational_texts.dart';
@@ -71,6 +70,7 @@ class _AtendimentosTecnicosListaWebPageState
 
   late Future<_ListaAtendimentosState> _future;
   Timer? _salvarBuscaDebounce;
+  bool _mostrarMaisFiltros = false;
   bool _alterandoStatus = false;
   bool _gerandoLink = false;
   bool _gerandoLinkStatus = false;
@@ -381,11 +381,13 @@ class _AtendimentosTecnicosListaWebPageState
           }
 
           if (termo.isEmpty) return true;
+          if (termo.startsWith('#')) return atendimento.referencia == termo;
 
           final equipamento = atendimento.equipamento;
           final texto =
               <String>[
                 atendimento.numero,
+                atendimento.numeroCurto,
                 atendimento.nomeClienteSnapshot ?? '',
                 atendimento.nomeTecnicoResponsavelSnapshot ?? '',
                 atendimento.statusCodigo,
@@ -1561,19 +1563,15 @@ class _AtendimentosTecnicosListaWebPageState
                 child: SixWebPageScrollArea(child: CustomScrollView(
                   slivers: <Widget>[
                     SliverToBoxAdapter(
-                      child: _buildHeader(
-                        theme,
-                        total: state.atendimentos.length,
-                        filtrados: atendimentos.length,
-                        isCompact: isCompact,
-                      ),
+                      child: _buildHeader(theme),
                     ),
                     SliverPadding(
                       padding: SixWebPageShell.sectionPadding,
                       sliver: SliverToBoxAdapter(
                         child: Column(
                           children: <Widget>[
-                            _buildResumo(theme, atendimentos, isCompact),
+                            AssistenciasResumo(quantidade: atendimentos.length,
+                                saldo: _formatarMoeda(_valorAberto(atendimentos))),
                             SixWebPageShell.sectionGap,
                             _buildBusca(
                               theme,
@@ -1602,11 +1600,12 @@ class _AtendimentosTecnicosListaWebPageState
                             context,
                             index,
                           ) {
-                            final atendimento = atendimentos[index];
+                            if (!isCompact && index == 0) return const AssistenciasCabecalhoTabela();
+                            final atendimento = atendimentos[isCompact ? index : index - 1];
                             return Padding(
                               padding: EdgeInsets.only(
                                 bottom:
-                                    index == atendimentos.length - 1 ? 0 : 10,
+                                    isCompact ? 8 : 0,
                               ),
                               child: _buildAtendimentoCard(
                                 theme,
@@ -1615,7 +1614,7 @@ class _AtendimentosTecnicosListaWebPageState
                                 isCompact,
                               ),
                             );
-                          }, childCount: atendimentos.length),
+                          }, childCount: atendimentos.length + (isCompact ? 0 : 1)),
                         ),
                       ),
                   ],
@@ -1644,7 +1643,7 @@ class _AtendimentosTecnicosListaWebPageState
     }
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Atendimentos criados'),
+        title: Text(context.t('assist.title')),
         leading:
             widget.onBack == null
                 ? null
@@ -1668,11 +1667,8 @@ class _AtendimentosTecnicosListaWebPageState
   }
 
   Widget _buildHeader(
-    ThemeData theme, {
-    required int total,
-    required int filtrados,
-    required bool isCompact,
-  }) {
+    ThemeData theme,
+  ) {
     final actions = Wrap(
       spacing: 10,
       runSpacing: 10,
@@ -1688,217 +1684,20 @@ class _AtendimentosTecnicosListaWebPageState
         if (_acessoOs.podeLancarAssistenciaTecnica) FilledButton.icon(
           onPressed: _abrindoNovoAtendimento ? null : _novoAtendimento,
           icon: const Icon(Icons.add_rounded, size: 18),
-          label: Text(context.t('appearanceSettings.newService')),
+          label: Text(context.t('assist.new')),
           style: SixWebActionStyles.primary(context),
         ),
-        _metricBadge(theme, '$total total', Icons.assignment_outlined),
-        _metricBadge(theme, '$filtrados visíveis', Icons.filter_alt_outlined),
         if (widget.onBack != null) _closeButton(context),
       ],
     );
 
-    return SixManagedWebHero(
-      page: WebHeaderAssetPage.assistencias,
-      icon: Icons.fact_check_outlined,
-      title: SixWebOperationalTexts.title(
-        context,
-        WebHeaderAssetPage.assistencias,
-      ),
-      subtitle: SixWebOperationalTexts.subtitle(
-        context,
-        WebHeaderAssetPage.assistencias,
-      ),
-      actions: <Widget>[actions],
-    );
-  }
-
-  Widget _buildResumo(
-    ThemeData theme,
-    List<AtendimentoTecnicoModel> atendimentos,
-    bool isCompact,
-  ) {
-    final total = atendimentos.length;
-    final emAberto = _totalEmAberto(atendimentos);
-    final assinados = _totalAssinados(atendimentos);
-    final valorAberto = _valorAberto(atendimentos);
-    final bool possuiFiltrosAtivos = _possuiFiltrosAtivos;
-    final String resumoFiltradoHelper = context.t(
-      'atendimentoTecnico.lista.summary.filteredScope',
-      fallback: 'No filtro ativo',
-    );
-    final String saldoFiltradoHelper = context.t(
-      'atendimentoTecnico.lista.summary.filteredOpenBalance',
-      fallback: 'Saldo no filtro',
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cardWidth =
-            isCompact
-                ? constraints.maxWidth
-                : ((constraints.maxWidth - 3 * SixWebPageShell.sectionSpacing) /
-                        4)
-                    .clamp(190.0, constraints.maxWidth);
-        return Wrap(
-          spacing: SixWebPageShell.sectionSpacing,
-          runSpacing: SixWebPageShell.sectionSpacing,
-          children: <Widget>[
-            _summaryCard(
-              theme,
-              width: cardWidth,
-              label: 'Atendimentos',
-              value: total.toDouble(),
-              formatter: _formatarInteiro,
-              helper:
-                  possuiFiltrosAtivos ? resumoFiltradoHelper : 'Total criado',
-              icon: Icons.assignment_turned_in_outlined,
-            ),
-            _summaryCard(
-              theme,
-              width: cardWidth,
-              label: 'Em aberto',
-              value: emAberto.toDouble(),
-              formatter: _formatarInteiro,
-              helper:
-                  possuiFiltrosAtivos
-                      ? resumoFiltradoHelper
-                      : 'Aguardam recebimento',
-              icon: Icons.account_balance_wallet_outlined,
-            ),
-            _summaryCard(
-              theme,
-              width: cardWidth,
-              label: 'Assinados',
-              value: assinados.toDouble(),
-              formatter: _formatarInteiro,
-              helper:
-                  possuiFiltrosAtivos
-                      ? resumoFiltradoHelper
-                      : 'Com aceite do cliente',
-              icon: Icons.verified_rounded,
-            ),
-            _summaryCard(
-              theme,
-              width: cardWidth,
-              label: 'Valor aberto',
-              value: valorAberto,
-              formatter: _formatarMoeda,
-              helper:
-                  possuiFiltrosAtivos ? saldoFiltradoHelper : 'Saldo pendente',
-              icon: Icons.payments_outlined,
-              highlight: true,
-              highlightColor: WebThemeTokens.of(context).financialNegative,
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _summaryCard(
-    ThemeData theme, {
-    required double width,
-    required String label,
-    required double value,
-    required String Function(double value) formatter,
-    required String helper,
-    required IconData icon,
-    bool highlight = false,
-    Color? highlightColor,
-  }) {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final Color destaque = highlightColor ?? tokens.info;
-    final bool dark = theme.colorScheme.brightness == Brightness.dark;
-    return SizedBox(
-      width: width,
-      child: AnimatedContainer(
-        duration: WebThemeTokens.transitionDuration,
-        curve: WebThemeTokens.transitionCurve,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: tokens.cardBackground,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color:
-                highlight
-                    ? destaque.withValues(alpha: dark ? 0.45 : 0.34)
-                    : tokens.cardBorder,
-          ),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Colors.black.withValues(alpha: dark ? 0.12 : 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color:
-                    highlight
-                        ? destaque.withValues(alpha: dark ? 0.14 : 0.10)
-                        : tokens.info.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                icon,
-                color: highlight ? destaque : tokens.info,
-                size: 21,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: tokens.secondaryText,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  TweenAnimationBuilder<double>(
-                    key: ValueKey<String>(
-                      'summary-$label-${value.toStringAsFixed(4)}',
-                    ),
-                    tween: Tween<double>(begin: 0, end: value),
-                    duration: const Duration(milliseconds: 720),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, animatedValue, _) {
-                      return Text(
-                        formatter(animatedValue),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: highlight ? destaque : tokens.primaryText,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    helper,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: tokens.mutedText, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    return Padding(
+      padding: SixWebPageShell.sectionPadding,
+      child: Wrap(alignment: WrapAlignment.spaceBetween, runSpacing: 10, spacing: 16,
+        crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text(context.t('assist.title'), style: theme.textTheme.headlineSmall),
+          actions,
+        ]),
     );
   }
 
@@ -1963,18 +1762,13 @@ class _AtendimentosTecnicosListaWebPageState
                     style: SixWebActionStyles.secondary(context),
                   )
                   : null;
-          final auditoria = _metricBadge(
-            theme,
-            'Auditoria ativa',
-            Icons.manage_history_rounded,
-          );
           final searchField = SizedBox(
             width: searchWidth,
             child: TextField(
               controller: _buscaController,
               decoration: InputDecoration(
                 hintText:
-                    'Buscar por cliente, técnico, status, equipamento ou número...',
+                    context.t('assist.search'),
                 prefixIcon: Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.primary,),
                 suffixIcon:
                     _buscaController.text.trim().isEmpty
@@ -2004,45 +1798,20 @@ class _AtendimentosTecnicosListaWebPageState
             ),
           );
 
-          final bool useWrappedFilters =
-              isCompact ||
-              constraints.maxWidth < (_possuiFiltrosAtivos ? 1710 : 1550);
-
-          if (useWrappedFilters) {
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                searchField,
-                filtroData,
-                filtroTecnico,
-                filtroStatus,
-                filtroStatusPagamento,
-                if (limparFiltros != null) limparFiltros,
-                if (!isCompact) auditoria,
-              ],
-            );
-          }
-
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              Expanded(child: searchField),
-              const SizedBox(width: 12),
-              filtroData,
-              const SizedBox(width: 12),
-              filtroTecnico,
-              const SizedBox(width: 12),
-              filtroStatus,
-              const SizedBox(width: 12),
-              filtroStatusPagamento,
-              const SizedBox(width: 12),
-              if (limparFiltros != null) ...<Widget>[
-                limparFiltros,
-                const SizedBox(width: 12),
-              ],
-              auditoria,
+          return Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              searchField, filtroTecnico, filtroStatus,
+              TextButton.icon(
+                onPressed: () => setState(() => _mostrarMaisFiltros = !_mostrarMaisFiltros),
+                icon: Icon(_mostrarMaisFiltros ? Icons.expand_less : Icons.expand_more),
+                label: Text(context.t('assist.filters')),
+              ),
+              if (_mostrarMaisFiltros || _dataInicioFiltro != null || _dataFimFiltro != null) filtroData,
+              if (_mostrarMaisFiltros || _statusPagamentoFiltro != AtendimentosCriadosStatusPagamentoFiltro.todos) filtroStatusPagamento,
+              if (limparFiltros != null) limparFiltros,
             ],
           );
         },
@@ -2267,435 +2036,12 @@ class _AtendimentosTecnicosListaWebPageState
     List<DominioOpcaoModel> status,
     bool isCompact,
   ) {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return AnimatedContainer(
-      duration: WebThemeTokens.transitionDuration,
-      curve: WebThemeTokens.transitionCurve,
-      decoration: BoxDecoration(
-        color: tokens.cardBackground,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: tokens.cardBorder),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha:
-                  theme.colorScheme.brightness == Brightness.dark
-                      ? 0.12
-                      : 0.035,
-            ),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: _buildAtendimentoResumo(theme, atendimento, status, isCompact),
-      ),
-    );
-  }
-
-  Widget _buildAtendimentoResumo(
-    ThemeData theme,
-    AtendimentoTecnicoModel atendimento,
-    List<DominioOpcaoModel> status,
-    bool isCompact,
-  ) {
-    final Color statusColor = _statusProgressColor(theme, atendimento, status);
-    final Widget identity = _buildAtendimentoIdentity(
-      theme,
-      atendimento,
-      statusColor: statusColor,
-    );
-    final Widget metrics = _buildResumoRapidoAtendimento(
-      theme,
-      atendimento,
-      status,
-      statusColor: statusColor,
-    );
-    final Widget primaryActions = _buildAcoesPrincipaisAtendimento(
-      theme,
-      atendimento,
-      isCompact: isCompact,
-    );
-    final Widget detailsControl = _detailsControl(
-      onPressed: () => _abrirDetalhesAtendimento(atendimento, status),
-    );
-    final Widget tapTarget = _summaryTapTarget(
-      onTap: () => _abrirDetalhesAtendimento(atendimento, status),
-      child:
-          isCompact
-              ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Expanded(child: identity),
-                      const SizedBox(width: 8),
-                      detailsControl,
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  metrics,
-                ],
-              )
-              : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(flex: 5, child: identity),
-                  const SizedBox(width: 14),
-                  Expanded(flex: 7, child: metrics),
-                ],
-              ),
-    );
-
-    return Padding(
-      padding: EdgeInsets.all(isCompact ? 12 : 14),
-      child:
-          isCompact
-              ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  tapTarget,
-                  const SizedBox(height: 12),
-                  primaryActions,
-                ],
-              )
-              : Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  Expanded(child: tapTarget),
-                  const SizedBox(width: 12),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 250),
-                    child: primaryActions,
-                  ),
-                  const SizedBox(width: 8),
-                  detailsControl,
-                ],
-              ),
-    );
-  }
-
-  Widget _summaryTapTarget({
-    required VoidCallback onTap,
-    required Widget child,
-  }) {
-    final String label = context.t(
-      'atendimentoTecnico.lista.openDetails',
-      fallback: 'Ver detalhes',
-    );
-    return Semantics(
-      button: true,
-      label: label,
-      child: Tooltip(
-        message: label,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: AnimatedContainer(
-              duration: WebThemeTokens.transitionDuration,
-              curve: WebThemeTokens.transitionCurve,
-              padding: const EdgeInsets.all(8),
-              child: child,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAtendimentoIdentity(
-    ThemeData theme,
-    AtendimentoTecnicoModel atendimento, {
-    required Color statusColor,
-  }) {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final String cliente = _clienteLabelAtendimento(atendimento);
-    final String tecnico = _tecnicoLabelAtendimento(atendimento);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: statusColor.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Icon(
-            _equipamentoIcon(atendimento),
-            color: statusColor,
-            size: 24,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                _equipamentoTitulo(atendimento),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: tokens.primaryText,
-                ),
-              ),
-              const SizedBox(height: 7),
-              Wrap(
-                spacing: 7,
-                runSpacing: 7,
-                children: <Widget>[
-                  _summaryMetaPill(
-                    theme,
-                    atendimento.numero,
-                    Icons.confirmation_number_outlined,
-                    maxWidth: 150,
-                  ),
-                  _summaryMetaPill(
-                    theme,
-                    cliente,
-                    Icons.person_outline_rounded,
-                  ),
-                  _summaryMetaPill(theme, tecnico, Icons.engineering_outlined),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildResumoRapidoAtendimento(
-    ThemeData theme,
-    AtendimentoTecnicoModel atendimento,
-    List<DominioOpcaoModel> status, {
-    required Color statusColor,
-  }) {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final double maxWidth = constraints.maxWidth;
-        final bool stackPills = maxWidth < 420;
-        final double pillMaxWidth =
-            stackPills ? maxWidth : (maxWidth * 0.34).clamp(150.0, 220.0);
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: <Widget>[
-            _summaryMetricPill(
-              theme,
-              maxWidth: pillMaxWidth,
-              label: context.t(
-                'atendimentoTecnico.lista.summary.status',
-                fallback: 'Status',
-              ),
-              value: _statusLabel(atendimento, status),
-              icon: Icons.flag_outlined,
-              emphasisColor: statusColor,
-            ),
-            _summaryMetricPill(
-              theme,
-              maxWidth: pillMaxWidth,
-              label: context.t(
-                'atendimentoTecnico.lista.summary.total',
-                fallback: 'Total',
-              ),
-              value: _formatarMoeda(atendimento.valorTotalAtendimento),
-              icon: Icons.payments_outlined,
-            ),
-            _summaryMetricPill(
-              theme,
-              maxWidth: pillMaxWidth,
-              label: context.t(
-                'atendimentoTecnico.lista.summary.openAmount',
-                fallback: 'Aberto',
-              ),
-              value: _formatarMoeda(atendimento.valorEmAberto),
-              icon: Icons.account_balance_wallet_outlined,
-              emphasisColor:
-                  atendimento.valorEmAberto > 0
-                      ? tokens.financialNegative
-                      : null,
-            ),
-            _summaryMetricPill(
-              theme,
-              maxWidth: pillMaxWidth,
-              label: context.t(
-                'atendimentoTecnico.lista.summary.delivery',
-                fallback: 'Entrega',
-              ),
-              value: _formatarDataCurta(atendimento.dataEntregaPrevista),
-              icon: Icons.assignment_turned_in_outlined,
-              emphasisColor:
-                  _entregaAtrasada(atendimento) ? tokens.danger : null,
-            ),
-            _summaryMetricPill(
-              theme,
-              maxWidth: pillMaxWidth,
-              label: context.t(
-                'atendimentoTecnico.lista.summary.validity',
-                fallback: 'Validade',
-              ),
-              value: _formatarDataCurta(atendimento.validadeOrcamentoEm),
-              icon: Icons.event_available_outlined,
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _summaryMetricPill(
-    ThemeData theme, {
-    required double maxWidth,
-    required String label,
-    required String value,
-    required IconData icon,
-    Color? emphasisColor,
-  }) {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final Color accent = emphasisColor ?? tokens.secondaryText;
-    final Color valueColor = emphasisColor ?? tokens.primaryText;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(
-            accent.withValues(alpha: 0.10),
-            tokens.cardBackground,
-          ),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: accent.withValues(alpha: 0.28)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(icon, size: 14, color: accent),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text.rich(
-                TextSpan(
-                  children: <InlineSpan>[
-                    TextSpan(
-                      text: '$label: ',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: accent,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    TextSpan(
-                      text: value,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: valueColor,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _summaryMetaPill(
-    ThemeData theme,
-    String label,
-    IconData icon, {
-    double maxWidth = 260,
-  }) {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-        decoration: BoxDecoration(
-          color: tokens.surfaceMuted,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: tokens.cardBorder),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(icon, size: 14, color: tokens.secondaryText),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: tokens.primaryText,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAcoesPrincipaisAtendimento(
-    ThemeData theme,
-    AtendimentoTecnicoModel atendimento, {
-    required bool isCompact,
-  }) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: isCompact ? WrapAlignment.start : WrapAlignment.end,
-      children: <Widget>[
-        if (_acessoOs.temAcaoOs('CANCELAR') && osEmAndamento(atendimento))
-            AcaoCancelarAssistencia(
-              service: _service,
-              ordem: atendimento,
-              onPressed: () => _cancelarAssistencia(atendimento),
-            ),
-        if (_acessoOs.podeReceberOs) _actionButton(
-          theme,
-          label: 'Receber',
-          icon: Icons.payments_outlined,
-          onPressed:
-              atendimento.operacaoLiquidada
-                  ? null
-                  : () => _abrirRecebimento(atendimento),
-          filled: true,
-        ),
-        if (_acessoOs.podeAtualizarOs(atendimento.idTecnicoResponsavel)) _actionButton(
-          theme,
-          label: 'Editar',
-          icon: Icons.edit_note_rounded,
-          onPressed: () => _abrirEditarAtendimento(atendimento),
-        ),
-      ],
-    );
-  }
-
-  Widget _detailsControl({required VoidCallback onPressed}) {
-    final String tooltip = context.t(
-      'atendimentoTecnico.lista.openDetails',
-      fallback: 'Ver detalhes',
-    );
-    return Tooltip(
-      message: tooltip,
-      child: IconButton.filledTonal(
-        onPressed: onPressed,
-        style: SixWebActionStyles.icon(context),
-        icon: const Icon(Icons.visibility_outlined),
-      ),
+    return AssistenciaListaItem(
+      ordem: atendimento, compacto: isCompact,
+      cliente: _clienteLabelAtendimento(atendimento), tecnico: _tecnicoLabelAtendimento(atendimento),
+      status: _statusLabel(atendimento, status), entrega: _formatarDataCurta(atendimento.dataEntregaPrevista),
+      saldo: _formatarMoeda(atendimento.valorEmAberto), total: _formatarMoeda(atendimento.valorTotalAtendimento),
+      abrir: () => _abrirDetalhesAtendimento(atendimento, status),
     );
   }
 
@@ -2711,7 +2057,7 @@ class _AtendimentosTecnicosListaWebPageState
     return showSixWebAtendimentoDetailsDialog(
       context: context,
       equipmentTitle: _equipamentoTitulo(atendimento),
-      attendanceNumber: atendimento.numero,
+      attendanceNumber: [if (atendimento.numeroCurto.isNotEmpty) atendimento.referencia, atendimento.numero].join(' · '),
       customerLabel: cliente,
       technicianLabel: tecnico,
       accentColor: statusColor,
@@ -2771,6 +2117,15 @@ class _AtendimentosTecnicosListaWebPageState
       runSpacing: 8,
       alignment: isCompact ? WrapAlignment.start : WrapAlignment.end,
       children: <Widget>[
+        if (_acessoOs.temAcaoOs('CANCELAR') && osEmAndamento(atendimento))
+          AcaoCancelarAssistencia(
+            service: _service, ordem: atendimento,
+            onPressed: () async {
+              Navigator.of(context).maybePop();
+              await Future<void>.delayed(Duration.zero);
+              if (mounted) await _cancelarAssistencia(atendimento);
+            },
+          ),
         if (_acessoOs.podeReceberOs) _actionButton(
           theme,
           label: 'Receber',

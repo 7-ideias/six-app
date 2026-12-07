@@ -327,6 +327,7 @@ class AtendimentoTecnicoModel {
   const AtendimentoTecnicoModel({
     required this.id,
     required this.numero,
+    this.numeroCurto = '',
     required this.statusId,
     required this.statusCodigo,
     required this.statusI18nKey,
@@ -370,6 +371,9 @@ class AtendimentoTecnicoModel {
   final String id;
   final String? idOperacaoFinanceira;
   final String numero;
+  final String numeroCurto;
+  String get referencia => numeroCurto.isEmpty ? numero : '#$numeroCurto';
+
   final String? descricao;
   final String? idCliente;
   final String? nomeClienteSnapshot;
@@ -413,6 +417,7 @@ class AtendimentoTecnicoModel {
       id: json['id']?.toString() ?? '',
       idOperacaoFinanceira: json['idOperacaoFinanceira']?.toString(),
       numero: json['numero']?.toString() ?? '',
+      numeroCurto: json['numeroCurto']?.toString() ?? '',
       descricao: json['descricao']?.toString(),
       idCliente: json['idCliente']?.toString(),
       nomeClienteSnapshot: json['nomeClienteSnapshot']?.toString(),

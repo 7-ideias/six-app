@@ -529,10 +529,10 @@ class _AtendimentosTecnicosWebPageState
 
       if (!mounted) return;
       final resultado = (
-        numero: atendimento.numero,
+        numero: atendimento.referencia,
         mensagem: falhouLimpeza ? context.t('os.draft.cleanup')
             : context.t('atendimentoTecnico.mobile.startedSuccessWithNumber')
-                .replaceAll('{number}', atendimento.numero),
+                .replaceAll('{number}', atendimento.referencia),
       );
       if (widget.onCriado != null) {
         widget.onCriado!(resultado);
@@ -650,7 +650,7 @@ class _AtendimentosTecnicosWebPageState
         appBar: widget.embedded
             ? null
             : AppBar(
-                title: const Text('Atendimentos técnicos'),
+                title: Text(context.t('assist.new')),
                 leading: widget.onBack == null
                     ? null
                     : IconButton(
@@ -725,7 +725,7 @@ class _AtendimentosTecnicosWebPageState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'Atendimentos técnicos',
+                context.t('assist.new'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -2059,7 +2059,7 @@ class _AtendimentosTecnicosWebPageState
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
               : const Icon(Icons.check_rounded),
-      label: Text(_salvando ? 'Salvando...' : 'Criar atendimento'),
+      label: Text(_salvando ? 'Salvando...' : context.t('assist.save')),
     );
 
     return Container(
