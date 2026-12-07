@@ -45,8 +45,10 @@ class AtendimentosTecnicosListaWebPage extends StatefulWidget {
     this.embedded = false,
     this.onBack,
     this.procedureCoordinator,
+    this.criado,
   });
 
+  final AtendimentoCriadoWeb? criado;
   final bool embedded;
   final VoidCallback? onBack;
   final OperationalProcedureFlowCoordinator? procedureCoordinator;
@@ -88,6 +90,14 @@ class _AtendimentosTecnicosListaWebPageState
     super.initState();
     _procedureCoordinator =
         widget.procedureCoordinator ?? OperationalProcedureFlowCoordinator();
+    final criado = widget.criado;
+    if (criado != null) {
+      _usuarioAlterouFiltros = true;
+      _buscaController.text = criado.numero;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _mostrarMensagem(criado.mensagem);
+      });
+    }
     _buscaController.addListener(_onBuscaChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _restaurarPreferenciasAtendimentosCriados();
@@ -286,7 +296,7 @@ class _AtendimentosTecnicosListaWebPageState
           );
       if (!mounted || !procedureResult.shouldContinue) return;
 
-      await showSixWebDialog<void>(
+      final criado = await showSixWebDialog<AtendimentoCriadoWeb>(
         context: context,
         barrierDismissible: true,
         builder: (BuildContext dialogContext) {
@@ -305,6 +315,7 @@ class _AtendimentosTecnicosListaWebPageState
               height: size.height * 0.92,
               child: AtendimentosTecnicosWebPage(
                 embedded: true,
+                onCriado: (resultado) => Navigator.of(dialogContext).pop(resultado),
                 onBack: () => Navigator.of(dialogContext).pop(),
               ),
             ),
@@ -312,8 +323,19 @@ class _AtendimentosTecnicosListaWebPageState
         },
       );
 
-      if (mounted) {
+      if (mounted && criado != null) {
+        _salvarBuscaDebounce?.cancel();
+        _usuarioAlterouFiltros = true;
+        _aplicandoPreferencias = true;
+        _buscaController.text = criado.numero;
+        _aplicandoPreferencias = false;
+        _dataInicioFiltro = null;
+        _dataFimFiltro = null;
+        _tecnicoFiltroKeys = <String>{};
+        _statusFiltroKeys = <String>{};
+        _statusPagamentoFiltro = AtendimentosCriadosStatusPagamentoFiltro.todos;
         _recarregar();
+        _mostrarMensagem(criado.mensagem);
       }
     } finally {
       if (mounted) {

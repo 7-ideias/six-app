@@ -24,15 +24,19 @@ import '../utils/atendimento_tecnico_foto_payload.dart';
 import 'pdv_cliente_identificacao_dialog.dart';
 import 'produto_lista_sub_painel_web.dart';
 
+typedef AtendimentoCriadoWeb = ({String numero, String mensagem});
+
 class AtendimentosTecnicosWebPage extends StatefulWidget {
   const AtendimentosTecnicosWebPage({
     super.key,
     this.embedded = false,
     this.onBack,
+    this.onCriado,
   });
 
   final bool embedded;
   final VoidCallback? onBack;
+  final ValueChanged<AtendimentoCriadoWeb>? onCriado;
 
   @override
   State<AtendimentosTecnicosWebPage> createState() =>
@@ -209,26 +213,6 @@ class _AtendimentosTecnicosWebPageState
 
   void _recarregar() {
     setState(() => _future = _carregar());
-  }
-
-  void _limparFormulario() {
-    _clienteSelecionado = null;
-    _responsavelSelecionado = null;
-    _descricaoController.clear();
-    _tipoEquipamentoController.text = 'SMARTPHONE';
-    _marcaController.clear();
-    _modeloController.clear();
-    _numeroSerieController.clear();
-    _imeiController.clear();
-    _acessoriosController.clear();
-    _defeitoController.clear();
-    _diagnosticoController.clear();
-    _validadeOrcamentoEm = _defaultValidadeOrcamento();
-    _vencimentoFinanceiroEm = _defaultVencimentoFinanceiro();
-    _dataEntregaPrevista = _defaultValidadeOrcamento();
-    _itens.clear();
-    _fotos.clear();
-    _etapaAtual = 0;
   }
 
   List<_ResponsavelTecnicoWeb> _montarResponsaveis(
@@ -505,7 +489,7 @@ class _AtendimentosTecnicosWebPageState
 
     setState(() => _salvando = true);
     try {
-      await _service.criar(
+      final atendimento = await _service.criar(
         AtendimentoTecnicoCreateInput(
           validadeOrcamentoEm: _validadeOrcamentoEm,
           dataEntregaPrevista: _dataEntregaPrevista,
@@ -544,11 +528,19 @@ class _AtendimentosTecnicosWebPageState
       }
 
       if (!mounted) return;
-      setState(_limparFormulario);
-      _recarregar();
-      _mostrarMensagem(
-        falhouLimpeza ? context.t('os.draft.cleanup') : 'Atendimento técnico criado com vencimento financeiro definido.',
+      final resultado = (
+        numero: atendimento.numero,
+        mensagem: falhouLimpeza ? context.t('os.draft.cleanup')
+            : context.t('atendimentoTecnico.mobile.startedSuccessWithNumber')
+                .replaceAll('{number}', atendimento.numero),
       );
+      if (widget.onCriado != null) {
+        widget.onCriado!(resultado);
+      } else {
+        Navigator.of(context).pushReplacementNamed(
+          '/app/atendimentos-tecnicos/criados', arguments: resultado,
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       _mostrarMensagem('Não foi possível criar o atendimento: $error');

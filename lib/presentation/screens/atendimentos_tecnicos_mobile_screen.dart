@@ -210,6 +210,7 @@ class AtendimentosTecnicosMobileScreen extends StatefulWidget {
     this.procedureCoordinator,
     this.listContext = const AtendimentosTecnicosMobileListContext.standard(),
     this.initialFeedbackMessage,
+    this.numeroRecemCriado,
   });
 
   final AtendimentoTecnicoService? service;
@@ -219,6 +220,7 @@ class AtendimentosTecnicosMobileScreen extends StatefulWidget {
   final OperationalProcedureFlowCoordinator? procedureCoordinator;
   final AtendimentosTecnicosMobileListContext listContext;
   final String? initialFeedbackMessage;
+  final String? numeroRecemCriado;
 
   @override
   State<AtendimentosTecnicosMobileScreen> createState() =>
@@ -276,6 +278,12 @@ class _AtendimentosTecnicosMobileScreenState
         widget.colaboradorApiClient ?? HttpColaboradorUsuarioApiClient();
     _procedureCoordinator =
         widget.procedureCoordinator ?? OperationalProcedureFlowCoordinator();
+    final numero = widget.numeroRecemCriado;
+    if (numero != null) {
+      _consulta = _AtendimentosTecnicosConsulta(busca: numero);
+      _searchController.text = numero;
+      _usuarioAlterouFiltros = true;
+    }
     _searchController.addListener(_onSearchChanged);
     final String? initialFeedbackMessage =
         widget.initialFeedbackMessage?.trim();
@@ -2776,11 +2784,30 @@ class _AtendimentosTecnicosMobileScreenState
         ),
       );
 
-      if (result != null && mounted) {
-        await _recarregar();
-        if (!mounted) return;
-        _mostrarMensagem(result.feedbackMessage);
+      if (result == null || !mounted) return;
+      if (widget.listContext.statusFilter != null) {
+        await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+          builder: (_) => AtendimentosTecnicosMobileScreen(
+            initialFeedbackMessage: result.feedbackMessage,
+            numeroRecemCriado: result.numero,
+            service: _service,
+            colaboradorApiClient: _colaboradorApiClient,
+            procedureCoordinator: _procedureCoordinator,
+          ),
+        ));
+        if (mounted) _recarregar();
+        return;
       }
+      _aplicarBuscaDebounce?.cancel();
+      _salvarBuscaDebounce?.cancel();
+      _usuarioAlterouFiltros = true;
+      _aplicandoPreferencias = true;
+      _searchController.text = result.numero;
+      _aplicandoPreferencias = false;
+      _aplicarConsulta(_AtendimentosTecnicosConsulta(busca: result.numero),
+          salvarPreferencias: false);
+      _mostrarMensagem(result.feedbackMessage);
+      setState(() => _future = _carregarECachear());
     } finally {
       if (mounted) setState(() => _abrindoNovoAtendimento = false);
     }
