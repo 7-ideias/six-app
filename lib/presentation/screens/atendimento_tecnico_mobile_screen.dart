@@ -602,7 +602,7 @@ class _AtendimentoTecnicoMobileScreenState
       FocusScope.of(context).unfocus();
       Navigator.of(context).pop(
         AtendimentoTecnicoCreateFlowResult(
-          numero: atendimento.numero,
+          numero: atendimento.referencia,
           feedbackMessage: falhouLimpeza ? context.t('os.draft.cleanup') : _sucessoAoCriarMensagem(atendimento),
         ),
       );
@@ -615,7 +615,7 @@ class _AtendimentoTecnicoMobileScreenState
   }
 
   String _sucessoAoCriarMensagem(AtendimentoTecnicoModel atendimento) {
-    final String numero = atendimento.numero.trim();
+    final String numero = atendimento.referencia.trim();
     if (numero.isEmpty) {
       return _t(
         'atendimentoTecnico.mobile.startedSuccess',
@@ -697,7 +697,7 @@ class _AtendimentoTecnicoMobileScreenState
     final acesso = context.watch<ColaboradorAutorizacoesProvider>();
     if (acesso.loading || acesso.erro != null || !acesso.podeLancarAssistenciaTecnica) {
       return EstadoAcessoAssistenciaMobile(
-        titulo: _t('atendimentoTecnico.mobile.createTitle', 'Novo atendimento técnico'),
+        titulo: context.t('assist.new'),
         carregando: acesso.loading,
         tentarNovamente: acesso.erro == null
             ? null
@@ -713,10 +713,7 @@ class _AtendimentoTecnicoMobileScreenState
     );
 
     return SixMobilePageShell(
-      title: _t(
-        'atendimentoTecnico.mobile.createTitle',
-        'Novo atendimento técnico',
-      ),
+      title: context.t('assist.new'),
       backgroundColor: _backgroundColor,
       primaryColor: _primaryColor,
       secondaryColor: _secondaryColor,
@@ -1975,10 +1972,7 @@ class _AtendimentoTecnicoMobileScreenState
                 'atendimentoTecnico.mobile.savingService',
                 'Salvando atendimento...',
               )
-              : _t(
-                'atendimentoTecnico.mobile.startServiceAction',
-                'Confirmar e salvar atendimento',
-              ),
+              : context.t('assist.save'),
         ),
       ),
     );
