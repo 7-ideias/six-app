@@ -903,7 +903,9 @@ class _AtendimentoTecnicoMobileScreenState
                 _clienteSelectorField(),
                 SizedBox(height: 12),
           if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR'))
-                _responsavelSelectorField(),
+                _responsavelSelectorField()
+              else if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('TECNICO'))
+                Text(context.t('assist.selfAssigned')),
                 SizedBox(height: 12),
                 TextField(
                   controller: _descricaoController,

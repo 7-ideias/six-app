@@ -77,6 +77,7 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'assist.selfAssigned': 'Você será o técnico responsável.',
     'assist.createdBy': 'Criada por',
     'assist.title': 'Assistências técnicas',
     'assist.singular': 'assistência técnica',
@@ -3709,6 +3710,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'assist.selfAssigned': 'You will be the assigned technician.',
     'assist.createdBy': 'Created by',
     'assist.title': 'Technical assistance',
     'assist.singular': 'technical assistance case',
@@ -7114,6 +7116,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'assist.selfAssigned': 'Serás el técnico responsable.',
     'assist.createdBy': 'Creada por',
     'assist.title': 'Asistencias técnicas',
     'assist.singular': 'asistencia técnica',

@@ -889,7 +889,9 @@ class _AtendimentosTecnicosWebPageState
             theme,
             state.responsaveis,
             _responsavelSelecionado,
-          ),
+          )
+          else if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('TECNICO'))
+            Text(context.t('assist.selfAssigned')),
         if (_etapaAtual == 0) const SizedBox(height: 18),
         _buildFormGrid(
           children: <Widget>[
