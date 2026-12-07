@@ -428,40 +428,6 @@ class _AnimatedDetailIcon extends StatelessWidget {
   }
 }
 
-) {
-  final ThemeData theme = Theme.of(context);
-  final WebThemeTokens tokens = WebThemeTokens.of(context);
-  return ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 300),
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: tokens.surfaceMuted,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 14, color: tokens.secondaryText),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: tokens.primaryText,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
 class _AtendimentoDetailsRouteSurface extends StatelessWidget {
   const _AtendimentoDetailsRouteSurface({
     required this.animation,
