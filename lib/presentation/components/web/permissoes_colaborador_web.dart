@@ -82,7 +82,7 @@ class PermissoesColaboradorWeb extends StatelessWidget {
             for (final area in _Area.values) ...[
                 if (grupos.containsKey(area) || (area == _Area.atendimento && (mostraCaixa || mostraAssistencia)))
                 Padding(
-                  padding: const EdgeInsets.only(top: 20, bottom: 8),
+                  padding: const EdgeInsets.only(top: 12, bottom: 4),
                   child: Row(
                     children: [
                       Icon(area.icone, size: 18, color: cores.secondaryText),
@@ -103,7 +103,7 @@ class PermissoesColaboradorWeb extends StatelessWidget {
                   ),
                 ),
                 if (area == _Area.atendimento)
-                  PermissoesFrenteCaixaField(
+                  _RamoPermissao(child: PermissoesFrenteCaixaField(
                     key: const ValueKey('permissoes-frente-caixa'),
                     marcadas: marcadas,
                     indisponiveis: indisponiveis,
@@ -112,12 +112,12 @@ class PermissoesColaboradorWeb extends StatelessWidget {
               buscando: filtro.trim().isNotEmpty,
                     ladoALado: true,
                     tile: PermissaoColaboradorWebTile.new,
-                  ),
+                  )),
           if (area == _Area.atendimento && mostraAssistencia)
-            PermissoesAssistenciaField(
+            _RamoPermissao(child: PermissoesAssistenciaField(
               marcadas: marcadas, onChanged: onChanged, filtro: filtro,
               tile: PermissaoColaboradorWebTile.new, web: true,
-            ),
+            )),
                 if (grupos.containsKey(area)) Wrap(
                   spacing: espaco,
                   runSpacing: 8,
@@ -149,6 +149,21 @@ class PermissoesColaboradorWeb extends StatelessWidget {
   }
 }
 
+class _RamoPermissao extends StatelessWidget {
+  const _RamoPermissao({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsetsDirectional.only(start: 8),
+    padding: const EdgeInsetsDirectional.only(start: 12),
+    decoration: BoxDecoration(border: BorderDirectional(
+      start: BorderSide(color: WebThemeTokens.of(context).divider),
+    )),
+    child: child,
+  );
+}
+
 class PermissaoColaboradorWebTile extends StatelessWidget {
   const PermissaoColaboradorWebTile({
     super.key,
@@ -168,14 +183,10 @@ class PermissaoColaboradorWebTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cores = WebThemeTokens.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: marcado ? cores.selectedBackground : cores.surfaceMuted,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: cores.cardBorder),
-      ),
-      child: SwitchListTile.adaptive(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+    return SwitchListTile.adaptive(
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
         secondary: Icon(icone, size: 20, color: cores.info),
         title: Text(
           titulo,
@@ -184,7 +195,6 @@ class PermissaoColaboradorWebTile extends StatelessWidget {
         subtitle: Text(descricao),
         value: marcado,
         onChanged: onChanged,
-      ),
     );
   }
 }

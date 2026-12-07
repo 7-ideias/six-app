@@ -235,6 +235,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'staff.os.proprias': 'Atribuídas a este colaborador',
     'staff.os.todas': 'Todas do comércio',
     'staff.os.nenhuma': 'Sem acesso',
+    'staff.os.actions': 'Ações permitidas',
+    'staff.os.scope': 'Quais assistências?',
     'staff.os.hint': 'Exibir o módulo no atendimento',
     'staff.os.receberHint': 'Exige a permissão Receber no caixa',
     'staff.permission.assistencia.description':
@@ -3826,6 +3828,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'staff.os.proprias': 'Assigned to this employee',
     'staff.os.todas': 'All store orders',
     'staff.os.nenhuma': 'No access',
+    'staff.os.actions': 'Allowed actions',
+    'staff.os.scope': 'Which service orders?',
     'staff.os.hint': 'Show the module in service operations',
     'staff.os.receberHint': 'Requires permission to receive payments at checkout',
     'staff.permission.assistencia.description': 'Can register service orders.',
@@ -7190,6 +7194,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'staff.os.proprias': 'Asignadas a este colaborador',
     'staff.os.todas': 'Todas las del comercio',
     'staff.os.nenhuma': 'Sin acceso',
+    'staff.os.actions': 'Acciones permitidas',
+    'staff.os.scope': '¿Qué órdenes de servicio?',
     'staff.os.hint': 'Mostrar el módulo de atención',
     'staff.os.receberHint': 'Requiere permiso para cobrar en caja',
     'staff.permission.assistencia.description':

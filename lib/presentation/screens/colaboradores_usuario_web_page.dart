@@ -1344,60 +1344,53 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                     ],
                   );
                 }),
-                const SizedBox(height: 18),
-                Text(
-                  context.t('staff.permissions'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 LayoutBuilder(
                   builder: (context, bounds) {
-                    final ladoALado = widget.resumo.possuiVinculo &&
-                        bounds.maxWidth >= 840;
-                    final largura = ladoALado
-                        ? (bounds.maxWidth - 24) / 2
-                        : bounds.maxWidth;
-                    return Wrap(
-                      spacing: 24,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (widget.resumo.possuiVinculo)
-                          SizedBox(
-                            width: largura,
-                            child: SwitchListTile.adaptive(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(acessoColaboradorText(context, 'access')),
-                              subtitle: Text(acessoColaboradorText(context, 'hint')),
-                              value: _ativo,
-                              onChanged: (value) => setState(() => _ativo = value),
-                            ),
-                          ),
-                        SizedBox(
-                          width: largura,
-                          child: TextField(
-                            controller: _buscaPermissao,
-                            onChanged: (_) => setState(() {}),
-                            decoration: InputDecoration(
-                              labelText: acessoColaboradorText(context, 'search'),
-                              prefixIcon: const Icon(Icons.search),
-                              suffixIcon: _buscaPermissao.text.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: MaterialLocalizations.of(context)
-                                          .deleteButtonTooltip,
-                                      icon: const Icon(Icons.close),
-                                      onPressed: () => setState(_buscaPermissao.clear),
-                                    ),
-                            ),
-                          ),
-                        ),
-                      ],
+                    final titulo = Text(
+                      context.t('staff.permissions'),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
                     );
+                    final busca = TextField(
+                      controller: _buscaPermissao,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: acessoColaboradorText(context, 'search'),
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _buscaPermissao.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: MaterialLocalizations.of(context)
+                                    .deleteButtonTooltip,
+                                icon: const Icon(Icons.close),
+                                onPressed: () => setState(_buscaPermissao.clear),
+                              ),
+                      ),
+                    );
+                    if (bounds.maxWidth < 620) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [titulo, const SizedBox(height: 8), busca],
+                      );
+                    }
+                    return Row(children: [
+                      Expanded(child: titulo),
+                      SizedBox(width: 320, child: busca),
+                    ]);
                   },
                 ),
+                if (widget.resumo.possuiVinculo)
+                  SwitchListTile.adaptive(
+                    dense: true,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(acessoColaboradorText(context, 'access')),
+                    subtitle: Text(acessoColaboradorText(context, 'hint')),
+                    value: _ativo,
+                    onChanged: (value) => setState(() => _ativo = value),
+                  ),
                 if (context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true &&
                     (_buscaPermissao.text.trim().isEmpty || PermissaoColaborador.normalizarBusca(context.t('chatSupport.delegate.title')).contains(PermissaoColaborador.normalizarBusca(_buscaPermissao.text))))
                   DelegacaoSuporteSwitch(pessoa: widget.resumo.idUnicoPessoal),
