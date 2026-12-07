@@ -137,11 +137,9 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
   bool get podeFazerVenda => autorizacoes.objVendasPode.fazVenda;
   bool get podeFazerDevolucao => _ehAdministrador || _podeFazerDevolucao;
   bool get podeLancarAssistenciaTecnica =>
-      ehAdministrador || autorizacoes.objAssistenciaTecnicaPode.lancaServico;
+      ehAdministrador || (podeAcompanharAssistenciaTecnica && autorizacoes.objAssistenciaTecnicaPode.lancaServico);
   bool get podeAcompanharAssistenciaTecnica =>
-      autorizacoes.permissoesAdicionais.contains('ASSISTENCIA_TECNICA_ACESSAR') ||
-      podeLancarAssistenciaTecnica ||
-      autorizacoes.objAssistenciaTecnicaPode.ehUmTecnicoEFazAssistenciaTecnica;
+      ehAdministrador || autorizacoes.permissoesAdicionais.contains('ASSISTENCIA_TECNICA_ACESSAR');
   bool temAcaoOs(String acao) => ehAdministrador ||
       (podeAcompanharAssistenciaTecnica &&
           autorizacoes.permissoesAdicionais.contains('ASSISTENCIA_TECNICA_$acao'));

@@ -218,8 +218,6 @@ class _ColaboradoresUsuarioMobileScreenState
     return '${rounded < 0 ? '-' : ''}$buffer';
   }
 
-  String _formatDate(DateTime value) =>
-      context.read<LocaleSettingsProvider>().formatDate(value);
 
   Future<void> _openNovoColaborador() async {
     await Navigator.of(context).push<bool>(
@@ -1111,7 +1109,7 @@ class _ColaboradoresUsuarioMobileScreenState
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(22),
-          onTap: () => _showDetails(colaborador),
+          onTap: () => _openEditar(colaborador),
           child: Ink(
             padding: EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -1362,114 +1360,6 @@ class _ColaboradoresUsuarioMobileScreenState
     );
   }
 
-  Future<void> _showDetails(ColaboradorUsuarioResumo colaborador) async {
-    final _ColaboradorCardAction? action =
-        await showModalBottomSheet<_ColaboradorCardAction>(
-          context: context,
-          useSafeArea: true,
-          showDragHandle: true,
-          builder: (BuildContext bottomSheetContext) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(20, 4, 20, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      _collaboratorAvatar(colaborador, radius: 28),
-                      SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          colaborador.nome.isEmpty
-                              ? _t('colaboradores.collaborator', 'Colaborador')
-                              : colaborador.nome,
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w900),
-                        ),
-                      ),
-                      SizedBox(width: 8),
-                      _statusBadge(colaborador),
-                      SizedBox(width: 4),
-                      IconButton(
-                        tooltip: _t('common.edit', 'Editar'),
-                        onPressed:
-                            () => Navigator.of(
-                              bottomSheetContext,
-                            ).pop(_ColaboradorCardAction.edit),
-                        icon: Icon(Icons.edit_outlined),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 14),
-                  _detailRow(
-                    _t('colaboradores.nickname', 'Nome de guerra'),
-                    colaborador.nomeDeGuerra.isEmpty
-                        ? '-'
-                        : colaborador.nomeDeGuerra,
-                  ),
-                  _detailRow(
-                    _t('colaboradores.phone', 'Celular'),
-                    colaborador.celularDeAcesso.isEmpty
-                        ? '-'
-                        : colaborador.celularDeAcesso,
-                  ),
-                  _detailRow(
-                    _t('colaboradores.email', 'E-mail'),
-                    colaborador.email.isEmpty ? '-' : colaborador.email,
-                  ),
-                  _detailRow(
-                    _t('colaboradores.createdAt', 'Cadastro'),
-                    colaborador.dataCadastro == null
-                        ? '-'
-                        : _formatDate(colaborador.dataCadastro!),
-                  ),
-                  _detailRow(
-                    _t('colaboradores.identifier', 'Identificador'),
-                    colaborador.idUnicoPessoal,
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-
-    if (!mounted || action != _ColaboradorCardAction.edit) {
-      return;
-    }
-
-    await _openEditar(colaborador);
-  }
-
-  Widget _detailRow(String label, String value) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          SizedBox(
-            width: 100,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: _mutedTextColor,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   String _initials(String name) {
     final List<String> parts =
         name.trim().split(' ').where((String item) => item.isNotEmpty).toList();
@@ -1500,7 +1390,7 @@ class _ColaboradoresUsuarioMobileScreenState
   }
 }
 
-enum _ColaboradorCardAction { edit }
+
 
 typedef _EdicaoColaborador = ({
   Map<String, dynamic> payload,
@@ -1541,6 +1431,7 @@ class _EditarColaboradorMobileSheetState
   late final TextEditingController _celular;
 
   final _buscaPermissao = TextEditingController();
+  bool _editando = false;
   late bool _ativo;
   late final EdicaoPermissoesColaborador _permissoes;
 
@@ -1625,15 +1516,18 @@ class _EditarColaboradorMobileSheetState
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.92,
-      ),
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.92,
+      maxChildSize: 0.92,
+      minChildSize: 0.25,
+      builder: (context, scrollController) => Container(
       decoration: BoxDecoration(
         color: _surfaceColor,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
+        controller: scrollController,
         padding: EdgeInsets.fromLTRB(18, 12, 18, 24),
         child: Form(
           key: _formKey,
@@ -1669,7 +1563,7 @@ class _EditarColaboradorMobileSheetState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          _t(
+                          !_editando ? _t('colaboradores.collaborator', 'Colaborador') : _t(
                             'colaboradores.editCollaborator',
                             'Editar colaborador',
                           ),
@@ -1679,6 +1573,7 @@ class _EditarColaboradorMobileSheetState
                             fontWeight: FontWeight.w900,
                           ),
                         ),
+                        if (_editando) ...[
                         SizedBox(height: 3),
                         Text(
                           _t(
@@ -1690,9 +1585,16 @@ class _EditarColaboradorMobileSheetState
                             height: 1.25,
                           ),
                         ),
+                        ],
                       ],
                     ),
                   ),
+                  if (!_editando)
+                    TextButton.icon(
+                      onPressed: () => setState(() => _editando = true),
+                      icon: const Icon(Icons.edit_outlined),
+                      label: Text(_t('common.edit', 'Editar')),
+                    ),
                   IconButton(
                     tooltip: _t('common.close', 'Fechar'),
                     onPressed: () => Navigator.of(context).pop(),
@@ -1701,8 +1603,15 @@ class _EditarColaboradorMobileSheetState
                 ],
               ),
               SizedBox(height: 18),
+              if (!_editando) ...[
+                Text('${_t('colaboradores.identifier', 'Identificador')}: ${widget.resumo.idUnicoPessoal}'),
+                if (widget.resumo.dataCadastro != null)
+                  Text('${_t('colaboradores.createdAt', 'Cadastro')}: ${context.read<LocaleSettingsProvider>().formatDate(widget.resumo.dataCadastro!)}'),
+                const SizedBox(height: 12),
+              ],
               TextFormField(
                 controller: _nome,
+                readOnly: !_editando,
                 decoration: _input(
                   _t('colaboradores.name', 'Nome'),
                   Icons.person_outline,
@@ -1719,6 +1628,7 @@ class _EditarColaboradorMobileSheetState
               SizedBox(height: 12),
               TextFormField(
                 controller: _nomeDeGuerra,
+                readOnly: !_editando,
                 decoration: _input(
                   _t('colaboradores.nickname', 'Nome de guerra'),
                   Icons.badge_outlined,
@@ -1737,6 +1647,7 @@ class _EditarColaboradorMobileSheetState
               SizedBox(height: 12),
               TextFormField(
                 controller: _celular,
+                readOnly: !_editando,
                 decoration: _input(
                   _t('colaboradores.phone', 'Celular'),
                   Icons.phone_outlined,
@@ -1757,7 +1668,7 @@ class _EditarColaboradorMobileSheetState
                     title: Text(acessoColaboradorText(context, 'access')),
                     subtitle: Text(acessoColaboradorText(context, 'hint')),
                     value: _ativo,
-                    onChanged: (value) => setState(() => _ativo = value),
+                    onChanged: !_editando ? null : (value) => setState(() => _ativo = value),
                   ),
                 TextField(
                   controller: _buscaPermissao,
@@ -1774,12 +1685,12 @@ class _EditarColaboradorMobileSheetState
                 ),
                 if (context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true &&
                     (_buscaPermissao.text.trim().isEmpty || PermissaoColaborador.normalizarBusca(context.t('chatSupport.delegate.title')).contains(PermissaoColaborador.normalizarBusca(_buscaPermissao.text))))
-                DelegacaoSuporteSwitch(pessoa: widget.resumo.idUnicoPessoal),
+                AbsorbPointer(absorbing: !_editando, child: ExcludeFocus(excluding: !_editando, child: DelegacaoSuporteSwitch(pessoa: widget.resumo.idUnicoPessoal))),
               PermissoesColaboradorMobile(
                 filtro: _buscaPermissao.text,
                 marcadas: _permissoes.marcadas,
                 indisponiveis: _permissoes.indisponiveis,
-                onChanged:
+                onChanged: !_editando ? null :
                     (p, valor) => setState(() {
                       if (valor) {
                         _permissoes.marcadas.add(p);
@@ -1789,7 +1700,7 @@ class _EditarColaboradorMobileSheetState
                     }),
               ),
               SizedBox(height: 18),
-              Row(
+              if (_editando) Row(
                 children: <Widget>[
                   Expanded(
                     child: OutlinedButton(
@@ -1818,6 +1729,7 @@ class _EditarColaboradorMobileSheetState
             ],
           ),
         ),
+      ),
       ),
     );
   }

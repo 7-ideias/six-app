@@ -79,6 +79,10 @@ void main() {
 
           const frente = 'web.navigation.operations.pos';
           await alternar('staff.os.assistencia');
+          expect(selecao.contains(PermissaoColaborador.assistencia), isFalse);
+          await tester.tap(find.text(context.t('staff.os.proprias')).last);
+          await tester.pumpAndSettle();
+          expect(selecao.contains(PermissaoColaborador.consultarTodasOs), isFalse);
           await alternar('staff.os.criarOs');
           expect(selecao.contains(PermissaoColaborador.criarOs), isTrue);
           await alternar('staff.os.assistencia');

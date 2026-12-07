@@ -42,6 +42,38 @@ class _PermissoesAssistenciaFieldState
     extends State<PermissoesAssistenciaField> {
   bool expandido = true;
 
+  Future<void> _alterarAcesso(bool habilitar) async {
+    if (!habilitar) {
+      alterar(_P.assistencia, false);
+      return;
+    }
+    List<Widget> opcoes(BuildContext modal) => [
+      for (final alcance in ['proprias', 'todas'])
+        ListTile(
+          title: Text(context.t('staff.os.$alcance')),
+          onTap: () => Navigator.of(modal).pop(alcance),
+        ),
+    ];
+    final titulo = Text(context.t('staff.os.consulta'));
+    final escolha = widget.web
+        ? await showDialog<String>(
+            context: context,
+            builder: (modal) => SimpleDialog(title: titulo, children: opcoes(modal)),
+          )
+        : await showModalBottomSheet<String>(
+            context: context,
+            useSafeArea: true,
+            showDragHandle: true,
+            builder: (modal) => Column(mainAxisSize: MainAxisSize.min, children: [
+              ListTile(title: titulo),
+              ...opcoes(modal),
+            ]),
+          );
+    if (!mounted || escolha == null || widget.onChanged == null) return;
+    alterar(_P.assistencia, true);
+    alterar(_P.consultarTodasOs, escolha == 'todas');
+  }
+
   void alterar(_P permissao, bool valor) {
     widget.onChanged?.call(permissao, valor);
     if (permissao == _P.assistencia && !valor) {
@@ -90,7 +122,7 @@ class _PermissoesAssistenciaFieldState
                     onChanged:
                         widget.onChanged == null
                             ? null
-                            : (v) => alterar(_P.assistencia, v),
+                            : _alterarAcesso,
                   ),
                 ),
                 if (ativo)

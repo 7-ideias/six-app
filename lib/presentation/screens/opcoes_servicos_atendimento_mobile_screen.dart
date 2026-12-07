@@ -113,7 +113,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
       ServicosMobileCardPreferencia.novoServico: _ServiceActionData(
         preferencia: ServicosMobileCardPreferencia.novoServico,
         id: 'new-service',
-        title: _t(context, 'atendimento.mobile.createServiceTitle', 'Serviços'),
+        title: _t(context, 'appearanceSettings.newService', 'Novo atendimento'),
         subtitle: _t(
           context,
           'atendimento.mobile.createServiceSubtitle',
@@ -368,7 +368,7 @@ class _OpcoesServicosAtendimentoMobileScreenState
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Flexible(
-                                    child: NovoAcesso(data.preferencia == ServicosMobileCardPreferencia.novoServico ? PermissaoColaborador.assistencia : null, child: Text(
+                                    child: NovoAcesso(data.preferencia == ServicosMobileCardPreferencia.novoServico ? PermissaoColaborador.criarOs : null, child: Text(
                                       data.title,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,

@@ -231,9 +231,6 @@ enum PermissaoColaborador {
             (adicionais is List && adicionais.contains(p.codigo)))
           p,
     };
-    if (!resultado.contains(assistencia) && (resultado.contains(criarOs) || resultado.contains(tecnicoOs))) {
-      resultado.addAll({assistencia, consultarTodasOs});
-    }
     return resultado;
   }
 

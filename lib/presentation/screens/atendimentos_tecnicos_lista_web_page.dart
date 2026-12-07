@@ -87,12 +87,30 @@ class _AtendimentosTecnicosListaWebPageState
     super.initState();
     _procedureCoordinator =
         widget.procedureCoordinator ?? OperationalProcedureFlowCoordinator();
-    _future = _carregar();
     _buscaController.addListener(_onBuscaChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _restaurarPreferenciasAtendimentosCriados();
       await _restaurarPreferenciasAtendimentosCriadosBackend();
     });
+  }
+
+  (String?, String?, bool, bool)? _escopoCarregado;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final acesso = Provider.of<ColaboradorAutorizacoesProvider>(context);
+    final escopo = (
+      acesso.empresaIdCarregada,
+      acesso.idUnicoDoUsuarioCarregado,
+      acesso.podeAcompanharAssistenciaTecnica,
+      acesso.temAcaoOs('CONSULTAR_TODAS'),
+    );
+    if (escopo == _escopoCarregado) return;
+    _escopoCarregado = escopo;
+    if (acesso.podeAcompanharAssistenciaTecnica) {
+      _future = _carregar();
+    }
   }
 
   @override
@@ -1668,7 +1686,7 @@ class _AtendimentosTecnicosListaWebPageState
         if (_acessoOs.podeLancarAssistenciaTecnica) FilledButton.icon(
           onPressed: _abrindoNovoAtendimento ? null : _novoAtendimento,
           icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('Novo atendimento'),
+          label: Text(context.t('appearanceSettings.newService')),
           style: SixWebActionStyles.primary(context),
         ),
         _metricBadge(theme, '$total total', Icons.assignment_outlined),
