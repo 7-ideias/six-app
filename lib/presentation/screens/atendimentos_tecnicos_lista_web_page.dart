@@ -1,3 +1,4 @@
+import '../components/cancelamento_assistencia.dart';
 import '../components/web/six_web_select_field.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -1024,6 +1025,10 @@ class _AtendimentosTecnicosListaWebPageState
 
   ColaboradorAutorizacoesProvider get _acessoOs => context.read<ColaboradorAutorizacoesProvider>();
 
+  Future<void> _cancelarAssistencia(AtendimentoTecnicoModel ordem) async {
+    if (await confirmarAcaoAssistencia(context, ordem, _service) && mounted) _recarregar();
+  }
+
   Future<void> _atribuirResponsavel(AtendimentoTecnicoModel os) async {
     final titulo = context.t('staff.os.atribuirOs');
     try {
@@ -1682,6 +1687,11 @@ class _AtendimentosTecnicosListaWebPageState
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
+        if (_acessoOs.temAcaoOs('RESTAURAR'))
+          _headerButton(theme, Icons.history, context.t('staff.os.canceladas'), () async {
+            await abrirAssistenciasCanceladas(context, _service);
+            if (mounted) _recarregar();
+          }),
         _headerButton(theme, Icons.refresh_rounded, 'Atualizar', _recarregar),
         if (_acessoOs.podeLancarAssistenciaTecnica) FilledButton.icon(
           onPressed: _abrindoNovoAtendimento ? null : _novoAtendimento,
@@ -2656,7 +2666,13 @@ class _AtendimentosTecnicosListaWebPageState
       runSpacing: 8,
       alignment: isCompact ? WrapAlignment.start : WrapAlignment.end,
       children: <Widget>[
-        if (_acessoOs.temAcaoOs('ATRIBUIR')) _actionButton(theme,
+        if (_acessoOs.temAcaoOs('CANCELAR') && osEmAndamento(atendimento))
+            AcaoCancelarAssistencia(
+              service: _service,
+              ordem: atendimento,
+              onPressed: () => _cancelarAssistencia(atendimento),
+            ),
+          if (_acessoOs.temAcaoOs('ATRIBUIR')) _actionButton(theme,
           label: context.t('staff.os.atribuirOs'), icon: Icons.person_add_alt,
           onPressed: () => _atribuirResponsavel(atendimento)),
         if (_acessoOs.podeReceberOs) _actionButton(

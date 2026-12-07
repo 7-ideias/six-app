@@ -184,3 +184,10 @@ class AtendimentoTecnicoService {
     return <String>{'CANCELED', 'CANCELADO', 'CANCELADA'}.contains(codigo);
   }
 }
+
+extension RestauracaoAtendimento on AtendimentoTecnicoService {
+  Future<bool> permiteCancelar(String id) => _apiClient.permiteCancelar(id);
+
+  Future<void> restaurar(String id, {String? tecnico, String? nome}) =>
+      _apiClient.restaurar(id, tecnico: tecnico, nome: nome);
+}

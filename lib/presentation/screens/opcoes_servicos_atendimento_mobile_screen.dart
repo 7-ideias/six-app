@@ -1,3 +1,5 @@
+import '../components/cancelamento_assistencia.dart';
+import '../../domain/services/atendimento_tecnico/atendimento_tecnico_service.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -279,6 +281,13 @@ class _OpcoesServicosAtendimentoMobileScreenState
                       ),
                     ),
                   ],
+                  if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('RESTAURAR'))
+                    ListTile(
+                      leading: const Icon(Icons.history),
+                      title: Text(context.t('staff.os.canceladas')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => abrirAssistenciasCanceladas(context, AtendimentoTecnicoService()),
+                    ),
                 ],
               );
             },

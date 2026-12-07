@@ -158,7 +158,7 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
       case 'CANCELED':
       case 'CANCELADA':
       case 'CANCELADO':
-        return ehAdministrador;
+        return false; // Cancelamento tem confirmação e permissão próprias.
       default:
         return podeAtualizarOs(tecnico);
     }
