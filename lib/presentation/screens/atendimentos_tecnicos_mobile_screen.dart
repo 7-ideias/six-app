@@ -2754,7 +2754,7 @@ class _AtendimentosTecnicosMobileScreenState
                     ),
                   ),
                   SizedBox(height: 10),
-                  if (status.codigo != 'QUOTE_APPROVED') TextButton.icon(
+                  TextButton.icon(
                     onPressed:
                         () => Navigator.of(
                           sheetContext,
