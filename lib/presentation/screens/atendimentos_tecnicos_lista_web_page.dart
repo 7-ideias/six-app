@@ -1,5 +1,4 @@
 import '../components/cancelamento_assistencia.dart';
-import '../components/web/six_web_select_field.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -1049,35 +1048,6 @@ class _AtendimentosTecnicosListaWebPageState
 
   Future<void> _cancelarAssistencia(AtendimentoTecnicoModel ordem) async {
     if (await confirmarAcaoAssistencia(context, ordem, _service) && mounted) _recarregar();
-  }
-
-  Future<void> _atribuirResponsavel(AtendimentoTecnicoModel os) async {
-    final titulo = context.t('staff.os.atribuirOs');
-    try {
-      final colaboradores = await _colaboradorApiClient.listarTecnicosAssistenciaTecnica();
-      if (!mounted) return;
-      final tecnicos = {for (final c in colaboradores) c.idUnicoPessoal:
-          c.nomeDeGuerra.isNotEmpty ? c.nomeDeGuerra : c.nome.isNotEmpty ? c.nome : c.email};
-      if (tecnicos.isEmpty) {
-        _mostrarMensagem(context.t('staff.os.semTecnicos'));
-        return;
-      }
-      final selecionado = await showSixWebDialog<String>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-          title: Text(titulo),
-          content: SixWebSelectField(label: titulo, value: os.idTecnicoResponsavel ?? '',
-            items: tecnicos.keys.toList(), itemLabel: (id) => tecnicos[id] ?? id,
-            displayValue: tecnicos[os.idTecnicoResponsavel] ?? titulo,
-            onSelected: (id) => Navigator.pop(dialog, id)),
-        ),
-      );
-      if (selecionado == null || !mounted) return;
-      await _service.atribuirResponsavel(os.id, selecionado, tecnicos[selecionado]!);
-      if (mounted) _recarregar();
-    } catch (erro) {
-      if (mounted) _mostrarMensagem(context.t('staff.os.falhaAtribuir'));
-    }
   }
 
   Future<void> _abrirRecebimento(AtendimentoTecnicoModel atendimento) async {
@@ -2694,9 +2664,6 @@ class _AtendimentosTecnicosListaWebPageState
               ordem: atendimento,
               onPressed: () => _cancelarAssistencia(atendimento),
             ),
-          if (_acessoOs.temAcaoOs('ATRIBUIR')) _actionButton(theme,
-          label: context.t('staff.os.atribuirOs'), icon: Icons.person_add_alt,
-          onPressed: () => _atribuirResponsavel(atendimento)),
         if (_acessoOs.podeReceberOs) _actionButton(
           theme,
           label: 'Receber',
