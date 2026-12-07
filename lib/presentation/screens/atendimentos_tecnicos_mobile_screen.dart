@@ -1,3 +1,4 @@
+import '../components/mobile/estado_acesso_assistencia_mobile.dart';
 import '../components/mobile/six_mobile_selection_sheet.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'dart:async';
@@ -551,8 +552,15 @@ class _AtendimentosTecnicosMobileScreenState
 
   @override
   Widget build(BuildContext context) {
-    if (!context.watch<ColaboradorAutorizacoesProvider>().podeAcompanharAssistenciaTecnica) {
-      return Center(child: Text(context.t('staff.os.nenhuma')));
+    final acesso = context.watch<ColaboradorAutorizacoesProvider>();
+    if (acesso.loading || acesso.erro != null || !acesso.podeAcompanharAssistenciaTecnica) {
+      return EstadoAcessoAssistenciaMobile(
+        titulo: _t(widget.listContext.titleKey, widget.listContext.titleFallback),
+        carregando: acesso.loading,
+        tentarNovamente: acesso.erro == null
+            ? null
+            : () => acesso.carregarAutorizacoesDoUsuarioLogado(force: true),
+      );
     }
 
     context.select<LocaleSettingsProvider, String>(

@@ -1,3 +1,4 @@
+import '../components/mobile/estado_acesso_assistencia_mobile.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
@@ -597,8 +598,15 @@ class _AtendimentoTecnicoMobileScreenState
 
   @override
   Widget build(BuildContext context) {
-    if (!context.watch<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica) {
-      return Center(child: Text(context.t('staff.os.nenhuma')));
+    final acesso = context.watch<ColaboradorAutorizacoesProvider>();
+    if (acesso.loading || acesso.erro != null || !acesso.podeLancarAssistenciaTecnica) {
+      return EstadoAcessoAssistenciaMobile(
+        titulo: _t('atendimentoTecnico.mobile.createTitle', 'Novo atendimento técnico'),
+        carregando: acesso.loading,
+        tentarNovamente: acesso.erro == null
+            ? null
+            : () => acesso.carregarAutorizacoesDoUsuarioLogado(force: true),
+      );
     }
     registrarAcessoVisivel(context, PermissaoColaborador.criarOs);
     context.select<LocaleSettingsProvider, String>(
