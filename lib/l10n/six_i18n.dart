@@ -2502,12 +2502,13 @@ const Map<String, Map<String, String>> _fallbacks = {
     'atendimentoTecnico.mobile.valorConfirmado': 'Confirmado',
     'atendimentoTecnico.mobile.paymentStampNoValue': 'SEM VALOR',
     'atendimentoTecnico.mobile.paymentStampOpen': 'EM ABERTO',
-    'atendimentoTecnico.mobile.savingService': 'Iniciando atendimento...',
+    'atendimentoTecnico.mobile.reviewBeforeSave': 'Confira os dados e confirme para salvar o atendimento.',
+    'atendimentoTecnico.mobile.savingService': 'Salvando atendimento...',
     'atendimentoTecnico.mobile.startServiceAction':
-        'Iniciar atendimento técnico',
-    'atendimentoTecnico.mobile.startedSuccess': 'Atendimento técnico iniciado.',
+        'Confirmar e salvar atendimento',
+    'atendimentoTecnico.mobile.startedSuccess': 'Atendimento técnico salvo.',
     'atendimentoTecnico.mobile.startedSuccessWithNumber':
-        'Atendimento {number} iniciado.',
+        'Atendimento {number} salvo.',
     'auth.loginRequiredFields': 'Por favor, preencha o e-mail e a senha',
     'auth.loginTitleMobile': 'Entrar',
     'auth.loginSubtitleMobile':
@@ -6037,11 +6038,12 @@ const Map<String, Map<String, String>> _fallbacks = {
     'atendimentoTecnico.mobile.valorConfirmado': 'Confirmed',
     'atendimentoTecnico.mobile.paymentStampNoValue': 'NO VALUE',
     'atendimentoTecnico.mobile.paymentStampOpen': 'OPEN',
-    'atendimentoTecnico.mobile.savingService': 'Starting service...',
-    'atendimentoTecnico.mobile.startServiceAction': 'Start technical service',
-    'atendimentoTecnico.mobile.startedSuccess': 'Technical service started.',
+    'atendimentoTecnico.mobile.reviewBeforeSave': 'Review the details and confirm to save the service order.',
+    'atendimentoTecnico.mobile.savingService': 'Saving service order...',
+    'atendimentoTecnico.mobile.startServiceAction': 'Confirm and save service order',
+    'atendimentoTecnico.mobile.startedSuccess': 'Service order saved.',
     'atendimentoTecnico.mobile.startedSuccessWithNumber':
-        'Service {number} started.',
+        'Service order {number} saved.',
     'procedimentos.title': 'Procedures',
     'procedimentos.subtitle': 'Guides for sales, service and deliveries',
     'procedimentos.introTitle':
@@ -9492,11 +9494,12 @@ const Map<String, Map<String, String>> _fallbacks = {
     'atendimentoTecnico.mobile.valorConfirmado': 'Confirmado',
     'atendimentoTecnico.mobile.paymentStampNoValue': 'SIN VALOR',
     'atendimentoTecnico.mobile.paymentStampOpen': 'ABIERTO',
-    'atendimentoTecnico.mobile.savingService': 'Iniciando atención...',
-    'atendimentoTecnico.mobile.startServiceAction': 'Iniciar atención técnica',
-    'atendimentoTecnico.mobile.startedSuccess': 'Atención técnica iniciada.',
+    'atendimentoTecnico.mobile.reviewBeforeSave': 'Revisa los datos y confirma para guardar la atención.',
+    'atendimentoTecnico.mobile.savingService': 'Guardando atención...',
+    'atendimentoTecnico.mobile.startServiceAction': 'Confirmar y guardar atención',
+    'atendimentoTecnico.mobile.startedSuccess': 'Atención técnica guardada.',
     'atendimentoTecnico.mobile.startedSuccessWithNumber':
-        'Atención {number} iniciada.',
+        'Atención {number} guardada.',
     'auth.loginRequiredFields':
         'Completa el correo electrónico y la contraseña',
     'auth.loginTitleMobile': 'Entrar',

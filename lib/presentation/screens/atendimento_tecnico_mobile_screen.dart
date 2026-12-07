@@ -533,7 +533,7 @@ class _AtendimentoTecnicoMobileScreenState
 
     final cliente = _clienteSelecionado;
     if (cliente == null) {
-      _mostrarMensagem('Selecione um cliente antes de iniciar o atendimento.');
+      _mostrarMensagem('Selecione um cliente antes de salvar o atendimento.');
       return;
     }
 
@@ -605,7 +605,7 @@ class _AtendimentoTecnicoMobileScreenState
       );
     } catch (error) {
       if (!mounted) return;
-      _mostrarMensagem('Não foi possível iniciar o atendimento: $error');
+      _mostrarMensagem('Não foi possível salvar o atendimento: $error');
     } finally {
       if (mounted) setState(() => _criandoAtendimento = false);
     }
@@ -616,12 +616,12 @@ class _AtendimentoTecnicoMobileScreenState
     if (numero.isEmpty) {
       return _t(
         'atendimentoTecnico.mobile.startedSuccess',
-        'Atendimento técnico iniciado.',
+        'Atendimento técnico salvo.',
       );
     }
     return _t(
       'atendimentoTecnico.mobile.startedSuccessWithNumber',
-      'Atendimento {number} iniciado.',
+      'Atendimento {number} salvo.',
     ).replaceAll('{number}', numero);
   }
 
@@ -1124,10 +1124,10 @@ class _AtendimentoTecnicoMobileScreenState
       'Registre os dados do equipamento recebido.',
       'Descreva o problema e adicione até 10 fotos.',
       'Monte os itens, valores e datas do serviço.',
-      'Confira tudo antes de iniciar o atendimento.',
+      'Confira os dados e confirme para salvar o atendimento.',
     ];
     return _t(
-      'atendimentoTecnico.journey.step.$index.description',
+      index == 4 ? 'atendimentoTecnico.mobile.reviewBeforeSave' : 'atendimentoTecnico.journey.step.$index.description',
       fallbacks[index],
     );
   }
@@ -1965,16 +1965,16 @@ class _AtendimentoTecnicoMobileScreenState
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2.3),
                 )
-                : Icon(Icons.playlist_add_check_rounded),
+                : Icon(Icons.check_rounded),
         label: Text(
           _criandoAtendimento
               ? _t(
                 'atendimentoTecnico.mobile.savingService',
-                'Iniciando atendimento...',
+                'Salvando atendimento...',
               )
               : _t(
                 'atendimentoTecnico.mobile.startServiceAction',
-                'Iniciar atendimento técnico',
+                'Confirmar e salvar atendimento',
               ),
         ),
       ),
