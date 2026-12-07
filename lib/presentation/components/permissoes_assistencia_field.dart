@@ -162,6 +162,8 @@ class _PermissoesAssistenciaFieldState
                               _P.atribuirOs,
                               _P.entregarOs,
                               _P.receberOs,
+                              _P.cancelarOs,
+                              _P.restaurarOs,
                             ])
                               SwitchListTile.adaptive(
                                 dense: widget.web ? true : null,

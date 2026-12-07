@@ -1,3 +1,4 @@
+import '../components/cancelamento_assistencia.dart';
 import '../components/mobile/estado_acesso_assistencia_mobile.dart';
 import '../components/mobile/six_mobile_selection_sheet.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
@@ -1800,6 +1801,14 @@ class _AtendimentosTecnicosMobileScreenState
               ),
             ),
           ),
+          if (_acessoOs.temAcaoOs('CANCELAR') && osEmAndamento(atendimento))
+            AcaoCancelarAssistencia(
+              service: _service,
+              ordem: atendimento,
+              onPressed: () => _runAfterClosingSheet(sheetContext, () async {
+                if (await confirmarAcaoAssistencia(context, atendimento, _service) && mounted) await _recarregar();
+              }),
+            ),
           if (_acessoOs.temAcaoOs('ATRIBUIR')) TextButton.icon(
             icon: const Icon(Icons.person_add_alt), label: Text(context.t('staff.os.atribuirOs')),
             onPressed: () => _runAfterClosingSheet(sheetContext, () => _atribuirResponsavel(atendimento)),

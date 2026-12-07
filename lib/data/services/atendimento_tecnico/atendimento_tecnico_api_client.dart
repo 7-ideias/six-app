@@ -511,3 +511,29 @@ class AtendimentoTecnicoApiException implements Exception {
   String toString() =>
       'AtendimentoTecnicoApiException(statusCode: $statusCode, body: $body)';
 }
+
+extension RestauracaoAtendimentoApi on AtendimentoTecnicoApiClient {
+  Future<bool> permiteCancelar(String id) async {
+    final response = await _httpClient.get(
+      Uri.parse('${AppConfig.baseUrl}/atendimentos-tecnicos/$id/pode-cancelar'),
+      headers: await _headers(),
+    );
+    if (response.statusCode != 200) {
+      throw AtendimentoTecnicoApiException(statusCode: response.statusCode, body: _decodeBody(response));
+    }
+    return jsonDecode(_decodeBody(response)) == true;
+  }
+
+  Future<void> restaurar(String id, {String? tecnico, String? nome}) async {
+    final response = await _httpClient.post(
+      Uri.parse('${AppConfig.baseUrl}/atendimentos-tecnicos/$id/restaurar'),
+      headers: await _headers(),
+      body: tecnico == null ? null : jsonEncode({
+        'idTecnicoResponsavel': tecnico, 'nomeTecnicoResponsavel': nome,
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw AtendimentoTecnicoApiException(statusCode: response.statusCode, body: _decodeBody(response));
+    }
+  }
+}
