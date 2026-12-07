@@ -77,6 +77,11 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'assist.confirmStatus': 'Confirmar mudança de status',
+    'assist.confirm': 'Confirmar',
+    'assist.progress': 'Progresso da assistência',
+    'assist.detailTitle': 'Assistência técnica',
+    'assist.customer': 'Cliente',
     'assist.selfAssigned': 'Você será o técnico responsável.',
     'assist.createdBy': 'Criada por',
     'assist.title': 'Assistências técnicas',
@@ -3710,6 +3715,11 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'assist.confirmStatus': 'Confirm status change',
+    'assist.confirm': 'Confirm',
+    'assist.progress': 'Service progress',
+    'assist.detailTitle': 'Technical assistance',
+    'assist.customer': 'Customer',
     'assist.selfAssigned': 'You will be the assigned technician.',
     'assist.createdBy': 'Created by',
     'assist.title': 'Technical assistance',
@@ -7116,6 +7126,11 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'assist.confirmStatus': 'Confirmar cambio de estado',
+    'assist.confirm': 'Confirmar',
+    'assist.progress': 'Progreso de la asistencia',
+    'assist.detailTitle': 'Asistencia técnica',
+    'assist.customer': 'Cliente',
     'assist.selfAssigned': 'Serás el técnico responsable.',
     'assist.createdBy': 'Creada por',
     'assist.title': 'Asistencias técnicas',

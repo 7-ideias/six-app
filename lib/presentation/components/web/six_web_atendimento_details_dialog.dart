@@ -227,31 +227,11 @@ class _SixWebAtendimentoDetailsDialogState
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: <Widget>[
-                                      Text(
-                                        context.t(
-                                          'atendimentoTecnico.lista.detailsDialog.title',
-                                          fallback: 'Detalhes do atendimento',
-                                        ),
-                                        style: theme.textTheme.headlineSmall
-                                            ?.copyWith(
-                                              color: tokens.primaryText,
-                                              fontWeight: FontWeight.w900,
-                                              height: 1.1,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        context.t(
-                                          'atendimentoTecnico.lista.detailsDialog.subtitle',
-                                          fallback:
-                                              'Revise financeiro, andamento e histórico completos antes de seguir para outra ação.',
-                                        ),
-                                        style: theme.textTheme.bodyMedium
-                                            ?.copyWith(
-                                              color: tokens.secondaryText,
-                                              height: 1.45,
-                                            ),
-                                      ),
+                                      Text([context.t('assist.detailTitle'), widget.attendanceNumber]
+                                          .where((part) => part.isNotEmpty).join(' '), style: theme.textTheme.labelLarge),
+                                      const SizedBox(height: 4),
+                                      Text(widget.equipmentTitle, style: theme.textTheme.headlineSmall?.copyWith(
+                                          fontWeight: FontWeight.bold)),
                                     ],
                                   ),
                                 ),
@@ -295,8 +275,6 @@ class _SixWebAtendimentoDetailsDialogState
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: <Widget>[
-                                    _buildSubjectCard(theme, tokens),
-                                    const SizedBox(height: 18),
                                     _buildMetrics(theme, tokens),
                                     if (widget
                                         .statusChips
@@ -309,9 +287,9 @@ class _SixWebAtendimentoDetailsDialogState
                                       ),
                                     ],
                                     const SizedBox(height: 18),
-                                    widget.actionContent,
-                                    const SizedBox(height: 18),
                                     widget.progressContent,
+                                    const Divider(height: 24),
+                                    widget.actionContent,
                                     const SizedBox(height: 18),
                                     widget.detailsContent,
                                   ],
@@ -332,138 +310,23 @@ class _SixWebAtendimentoDetailsDialogState
     );
   }
 
-  Widget _buildSubjectCard(ThemeData theme, WebThemeTokens tokens) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: tokens.cardBackground,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            widget.equipmentTitle,
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: tokens.primaryText,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: <Widget>[
-              _subjectPill(
-                context,
-                icon: Icons.confirmation_number_outlined,
-                label: widget.attendanceNumber,
-              ),
-              _subjectPill(
-                context,
-                icon: Icons.person_outline_rounded,
-                label: widget.customerLabel,
-              ),
-              _subjectPill(
-                context,
-                icon: Icons.engineering_outlined,
-                label: widget.technicianLabel,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildMetrics(ThemeData theme, WebThemeTokens tokens) {
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final bool compact = constraints.maxWidth < 920;
-        final double width =
-            compact
-                ? constraints.maxWidth
-                : ((constraints.maxWidth - 24) / 3).clamp(
-                  220.0,
-                  constraints.maxWidth,
-                );
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: widget.summaryMetrics
-              .map((SixWebAtendimentoDetailsMetric metric) {
-                return SizedBox(
-                  width: width,
-                  child: _MetricCard(metric: metric, tokens: tokens),
-                );
-              })
-              .toList(growable: false),
-        );
-      },
-    );
-  }
-}
-
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({required this.metric, required this.tokens});
-
-  final SixWebAtendimentoDetailsMetric metric;
-  final WebThemeTokens tokens;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final Color accent = metric.emphasisColor ?? tokens.info;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: tokens.cardBackground,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accent.withValues(alpha: 0.22)),
-      ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(metric.icon, color: accent, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  metric.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: tokens.secondaryText,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  metric.value,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: metric.emphasisColor ?? tokens.primaryText,
-                    fontWeight: FontWeight.w900,
-                    height: 1.2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    final dados = [
+      SixWebAtendimentoDetailsMetric(label: context.t('assist.customer'), value: widget.customerLabel, icon: Icons.person_outline),
+      SixWebAtendimentoDetailsMetric(label: context.t('assist.technician'), value: widget.technicianLabel, icon: Icons.engineering_outlined),
+      ...widget.summaryMetrics,
+    ];
+    return LayoutBuilder(builder: (context, constraints) {
+      final colunas = constraints.maxWidth >= 760 ? 4 : constraints.maxWidth >= 360 ? 2 : 1;
+      return Wrap(spacing: 12, runSpacing: 12, children: [
+        for (final dado in dados)
+          SizedBox(width: (constraints.maxWidth - 12 * (colunas - 1)) / colunas,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(dado.label, style: theme.textTheme.labelMedium?.copyWith(color: tokens.secondaryText)),
+              Text(dado.value, style: theme.textTheme.titleSmall?.copyWith(color: dado.emphasisColor)),
+            ])),
+      ]);
+    });
   }
 }
 
@@ -565,11 +428,7 @@ class _AnimatedDetailIcon extends StatelessWidget {
   }
 }
 
-Widget _subjectPill(
-  BuildContext context, {
-  required IconData icon,
-  required String label,
-}) {
+) {
   final ThemeData theme = Theme.of(context);
   final WebThemeTokens tokens = WebThemeTokens.of(context);
   return ConstrainedBox(

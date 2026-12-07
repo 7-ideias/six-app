@@ -17,9 +17,9 @@ void main() {
     await tester.tap(find.text('Abrir detalhes'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Detalhes do atendimento'), findsOneWidget);
+    expect(find.text('Assistência técnica #1796672302912'), findsOneWidget);
     expect(find.text('2237 esse'), findsOneWidget);
-    expect(find.text('AT-c555400dc6da4...'), findsOneWidget);
+    expect(find.text('Tatiana Cordeiro'), findsOneWidget);
     expect(find.text('Resumo financeiro'), findsOneWidget);
     expect(find.text('Progresso do serviço'), findsOneWidget);
     expect(find.text('Receber'), findsOneWidget);
@@ -34,12 +34,12 @@ void main() {
 
     await tester.tap(find.text('Abrir detalhes'));
     await tester.pumpAndSettle();
-    expect(find.text('Detalhes do atendimento'), findsOneWidget);
+    expect(find.text('Assistência técnica #1796672302912'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
-    expect(find.text('Detalhes do atendimento'), findsNothing);
+    expect(find.text('Assistência técnica #1796672302912'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
@@ -68,7 +68,7 @@ Future<void> _pumpHarness(WidgetTester tester) async {
                     showSixWebAtendimentoDetailsDialog(
                       context: context,
                       equipmentTitle: '2237 esse',
-                      attendanceNumber: 'AT-c555400dc6da4...',
+                      attendanceNumber: '#1796672302912',
                       customerLabel: 'Tatiana Cordeiro',
                       technicianLabel: 'Esse nao pode vender',
                       accentColor: const Color(0xFF0F766E),

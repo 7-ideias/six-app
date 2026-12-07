@@ -820,19 +820,6 @@ class _AtendimentosTecnicosListaWebPageState
     return visible.take(entregueIndex + 1).toList(growable: false);
   }
 
-  double _statusProgressValue(
-    AtendimentoTecnicoModel atendimento,
-    List<DominioOpcaoModel> status,
-  ) {
-    final steps = _statusFlowSteps(status);
-    if (steps.isEmpty) return 0;
-    final current = _statusEtapaAtual(atendimento, steps);
-    if (current == null) return 0;
-    final currentIndex = steps.indexWhere((step) => step.id == current.id);
-    if (currentIndex < 0) return 0;
-    return ((currentIndex + 1) / steps.length).clamp(0, 1).toDouble();
-  }
-
   Color _statusProgressColor(
     ThemeData theme,
     AtendimentoTecnicoModel atendimento,
@@ -1359,21 +1346,25 @@ class _AtendimentosTecnicosListaWebPageState
     }
   }
 
-  Future<void> _abrirAlterarStatusDialog(
+  Future<bool> _abrirAlterarStatusDialog(
     AtendimentoTecnicoModel atendimento,
-    List<DominioOpcaoModel> status,
-  ) async {
-    if (status.isEmpty || _alterandoStatus) return;
+    List<DominioOpcaoModel> status, {
+    DominioOpcaoModel? destino,
+  }) async {
+    if (status.isEmpty || _alterandoStatus) return false;
     final alterou = await showSixWebDialog<bool>(
       context: context,
-      barrierDismissible: !_alterandoStatus,
+      barrierDismissible: false,
       builder: (dialogContext) {
         return _AlterarStatusAtendimentoWebDialog(
           atendimento: atendimento,
           status: status.where((s) => _acessoOs.podeAlterarStatusOs(atendimento.idTecnicoResponsavel, s.codigo)).toList(),
           statusAtual: _statusAtual(atendimento, status),
           statusAtualLabel: _statusLabel(atendimento, status),
+          destino: destino,
+          destinoLabel: destino == null ? null : _statusOptionLabel(destino),
           onSalvar: (DominioOpcaoModel novoStatus, String? observacao) async {
+            if (!_acessoOs.podeAlterarStatusOs(atendimento.idTecnicoResponsavel, novoStatus.codigo)) return false;
             bool bypassAssinatura = false;
             if (AtendimentoStatusSignaturePolicy.atendimentoPrecisaAssinaturaPara(
               atendimento: atendimento,
@@ -1419,6 +1410,7 @@ class _AtendimentosTecnicosListaWebPageState
       _recarregar();
       _mostrarMensagem('Status atualizado no histórico.');
     }
+    return alterou == true;
   }
 
   Future<_StatusSignatureGateAction?> _abrirAssinaturaStatusDialog(
@@ -2053,34 +2045,45 @@ class _AtendimentosTecnicosListaWebPageState
   Future<void> _abrirDetalhesAtendimento(
     AtendimentoTecnicoModel atendimento,
     List<DominioOpcaoModel> status,
-  ) {
-    final ThemeData theme = Theme.of(context);
-    final Color statusColor = _statusProgressColor(theme, atendimento, status);
-    final String cliente = _clienteLabelAtendimento(atendimento);
-    final String tecnico = _tecnicoLabelAtendimento(atendimento);
-
-    return showSixWebAtendimentoDetailsDialog(
-      context: context,
-      equipmentTitle: _equipamentoTitulo(atendimento),
-      attendanceNumber: [if (atendimento.numeroCurto.isNotEmpty) atendimento.referencia, atendimento.numero].join(' · '),
-      customerLabel: cliente,
-      technicianLabel: tecnico,
-      accentColor: statusColor,
-      accentIcon: _equipamentoIcon(atendimento),
-      summaryMetrics: _buildAtendimentoMetricCards(
-        atendimento,
-        status,
-        statusColor: statusColor,
-      ),
-      statusChips: _buildAtendimentoStatusChips(theme, atendimento, status),
-      actionContent: _buildDetalhesDialogActions(theme, atendimento, status),
-      progressContent: _statusProgressBar(theme, atendimento, status),
-      detailsContent: _buildDetalhesInlineAtendimento(
-        theme,
-        atendimento,
-        status,
-      ),
-    );
+  ) async {
+    bool atualizarDetalhes;
+    do {
+      atualizarDetalhes = false;
+      final theme = Theme.of(context);
+      final atual = atendimento;
+      await showSixWebAtendimentoDetailsDialog(
+        context: context,
+        equipmentTitle: _equipamentoTitulo(atual),
+        attendanceNumber: atual.numeroCurto.isEmpty ? '' : atual.referencia,
+        customerLabel: _clienteLabelAtendimento(atual),
+        technicianLabel: _tecnicoLabelAtendimento(atual),
+        accentColor: _statusProgressColor(theme, atual, status),
+        accentIcon: _equipamentoIcon(atual),
+        summaryMetrics: _buildAtendimentoMetricCards(atual),
+        statusChips: const [],
+        actionContent: _buildDetalhesDialogActions(theme, atual, status),
+        progressContent: Builder(builder: (detailContext) => _statusProgressBar(theme, atual, status, (etapa) async {
+          final mudou = await _abrirAlterarStatusDialog(atual, status, destino: etapa);
+          if (mudou && detailContext.mounted && ModalRoute.of(detailContext)?.isCurrent == true) {
+            atualizarDetalhes = true;
+            Navigator.of(detailContext).pop();
+          }
+        })),
+        detailsContent: _buildDetalhesInlineAtendimento(theme, atual, status),
+      );
+      if (!mounted || !atualizarDetalhes) return;
+      try {
+        final dados = await _future;
+        if (!mounted) return;
+        final encontrados = dados.atendimentos.where((item) => item.id == atual.id);
+        if (encontrados.isEmpty) return;
+        atendimento = encontrados.first;
+        status = dados.dominios.statusAtendimentoTecnico;
+      } catch (erro) {
+        if (mounted) _mostrarMensagem(erro.toString());
+        return;
+      }
+    } while (mounted && atualizarDetalhes);
   }
 
   Widget _buildDetalhesDialogActions(
@@ -2088,40 +2091,19 @@ class _AtendimentosTecnicosListaWebPageState
     AtendimentoTecnicoModel atendimento,
     List<DominioOpcaoModel> status,
   ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final bool compact = constraints.maxWidth < 760;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            _buildAcoesPrimariasDetalhesAtendimento(
-              theme,
-              atendimento,
-              isCompact: compact,
-            ),
-            const SizedBox(height: 10),
-            _buildAcoesSecundariasDetalhesAtendimento(
-              theme,
-              atendimento,
-              status,
-              isCompact: compact,
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildAcoesPrimariasDetalhesAtendimento(
-    ThemeData theme,
-    AtendimentoTecnicoModel atendimento, {
-    required bool isCompact,
-  }) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: isCompact ? WrapAlignment.start : WrapAlignment.end,
-      children: <Widget>[
+    return Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if ((_acessoOs.podeAtualizarOs(atendimento.idTecnicoResponsavel) || _acessoOs.temAcaoOs('ENTREGAR'))) _actionButton(
+          theme,
+          label: 'Mudar status',
+          filled: true,
+          icon: Icons.swap_horiz_rounded,
+          onPressed: () async {
+            Navigator.of(context).maybePop();
+            await Future<void>.delayed(Duration.zero);
+            if (!mounted) return;
+            await _abrirAlterarStatusDialog(atendimento, status);
+          },
+        ),
         if (_acessoOs.temAcaoOs('CANCELAR') && osEmAndamento(atendimento))
           AcaoCancelarAssistencia(
             service: _service, ordem: atendimento,
@@ -2144,7 +2126,7 @@ class _AtendimentosTecnicosListaWebPageState
                     if (!mounted) return;
                     await _abrirRecebimento(atendimento);
                   },
-          filled: true,
+          filled: false,
         ),
         if (_acessoOs.podeAtualizarOs(atendimento.idTecnicoResponsavel)) _actionButton(
           theme,
@@ -2157,111 +2139,6 @@ class _AtendimentosTecnicosListaWebPageState
             await _abrirEditarAtendimento(atendimento);
           },
         ),
-      ],
-    );
-  }
-
-  List<SixWebAtendimentoDetailsMetric> _buildAtendimentoMetricCards(
-    AtendimentoTecnicoModel atendimento,
-    List<DominioOpcaoModel> status, {
-    required Color statusColor,
-  }) {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return <SixWebAtendimentoDetailsMetric>[
-      SixWebAtendimentoDetailsMetric(
-        label: context.t(
-          'atendimentoTecnico.lista.summary.status',
-          fallback: 'Status',
-        ),
-        value: _statusLabel(atendimento, status),
-        icon: Icons.flag_outlined,
-        emphasisColor: statusColor,
-      ),
-      SixWebAtendimentoDetailsMetric(
-        label: context.t(
-          'atendimentoTecnico.lista.summary.total',
-          fallback: 'Total',
-        ),
-        value: _formatarMoeda(atendimento.valorTotalAtendimento),
-        icon: Icons.payments_outlined,
-      ),
-      SixWebAtendimentoDetailsMetric(
-        label: context.t(
-          'atendimentoTecnico.lista.summary.openAmount',
-          fallback: 'Aberto',
-        ),
-        value: _formatarMoeda(atendimento.valorEmAberto),
-        icon: Icons.account_balance_wallet_outlined,
-        emphasisColor:
-            atendimento.valorEmAberto > 0 ? tokens.financialNegative : null,
-      ),
-      SixWebAtendimentoDetailsMetric(
-        label: context.t(
-          'atendimentoTecnico.lista.summary.delivery',
-          fallback: 'Entrega',
-        ),
-        value: _formatarDataCurta(atendimento.dataEntregaPrevista),
-        icon: Icons.assignment_turned_in_outlined,
-        emphasisColor: _entregaAtrasada(atendimento) ? tokens.danger : null,
-      ),
-      SixWebAtendimentoDetailsMetric(
-        label: context.t(
-          'atendimentoTecnico.lista.summary.validity',
-          fallback: 'Validade',
-        ),
-        value: _formatarDataCurta(atendimento.validadeOrcamentoEm),
-        icon: Icons.event_available_outlined,
-      ),
-    ];
-  }
-
-  List<Widget> _buildAtendimentoStatusChips(
-    ThemeData theme,
-    AtendimentoTecnicoModel atendimento,
-    List<DominioOpcaoModel> status,
-  ) {
-    final bool pagamentoAberto = _pagamentoEmAberto(atendimento);
-    final bool entregaAtrasada = _entregaAtrasada(atendimento);
-    final bool clienteNaoAssinou = _clienteNaoAssinouAtendimentoAberto(
-      atendimento,
-    );
-    return <Widget>[
-      pagamentoAberto ? _naoLiquidadaChip(theme) : _liquidadaChip(theme),
-      if (clienteNaoAssinou) _customerNotSignedChip(theme),
-      if (atendimento.assinaturaAprovada) _signedChip(theme),
-      if (atendimento.requerNovaAssinatura) _pendingSignatureChip(theme),
-      if (entregaAtrasada) _lateDeliveryChip(theme),
-      _chip(theme, _statusLabel(atendimento, status), Icons.flag_outlined),
-      _chip(theme, 'v${atendimento.versaoOrcamento}', Icons.tag_outlined),
-      _chip(
-        theme,
-        '${atendimento.itens.length} item(ns)',
-        Icons.inventory_2_outlined,
-      ),
-      _chip(
-        theme,
-        '${atendimento.historicoAuditoria.length} aud.',
-        Icons.manage_history_rounded,
-      ),
-      _chip(
-        theme,
-        'Atualização ${_formatarDataCurta(atendimento.dataAtualizacao)}',
-        Icons.update_rounded,
-      ),
-    ];
-  }
-
-  Widget _buildAcoesSecundariasDetalhesAtendimento(
-    ThemeData theme,
-    AtendimentoTecnicoModel atendimento,
-    List<DominioOpcaoModel> status, {
-    required bool isCompact,
-  }) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: isCompact ? WrapAlignment.start : WrapAlignment.end,
-      children: <Widget>[
         _actionButton(
           theme,
           label:
@@ -2296,19 +2173,30 @@ class _AtendimentosTecnicosListaWebPageState
                     await _gerarLinkAssinatura(atendimento);
                   },
         ),
-        if ((_acessoOs.podeAtualizarOs(atendimento.idTecnicoResponsavel) || _acessoOs.temAcaoOs('ENTREGAR'))) _actionButton(
-          theme,
-          label: 'Mudar status',
-          icon: Icons.swap_horiz_rounded,
-          onPressed: () async {
-            Navigator.of(context).maybePop();
-            await Future<void>.delayed(Duration.zero);
-            if (!mounted) return;
-            await _abrirAlterarStatusDialog(atendimento, status);
-          },
+    ]);
+  }
+
+  List<SixWebAtendimentoDetailsMetric> _buildAtendimentoMetricCards(AtendimentoTecnicoModel atendimento) {
+    final tokens = WebThemeTokens.of(context);
+    return [
+      SixWebAtendimentoDetailsMetric(
+        label: context.t(
+          'atendimentoTecnico.lista.summary.delivery',
+          fallback: 'Entrega',
         ),
-      ],
-    );
+        value: _formatarDataCurta(atendimento.dataEntregaPrevista),
+        icon: Icons.assignment_turned_in_outlined,
+        emphasisColor: _entregaAtrasada(atendimento) ? tokens.danger : null,
+      ),
+      SixWebAtendimentoDetailsMetric(
+        label: context.t(
+          'atendimentoTecnico.lista.summary.validity',
+          fallback: 'Validade',
+        ),
+        value: _formatarDataCurta(atendimento.validadeOrcamentoEm),
+        icon: Icons.event_available_outlined,
+      ),
+    ];
   }
 
   Widget _buildDetalhesInlineAtendimento(
@@ -2345,26 +2233,16 @@ class _AtendimentosTecnicosListaWebPageState
                 'Em aberto',
                 _formatarMoeda(atendimento.valorEmAberto),
               ),
-              if (atendimento.assinaturaAprovada)
-                _detailLine('Assinatura', _assinaturaResumo(atendimento)),
-              if (atendimento.requerNovaAssinatura)
-                _detailLine(
-                  'Assinatura',
-                  'Pendente para a versão atual do orçamento',
-                ),
             ], width: columnWidth),
-            _inlineDetailSection('Atendimento', <Widget>[
-              _detailLine('Cliente', _clienteLabelAtendimento(atendimento)),
-              _detailLine('Técnico', _tecnicoLabelAtendimento(atendimento)),
-              _detailLine('Status', _statusLabel(atendimento, status)),
-              _detailLine(
-                'Validade',
-                _formatarDataCurta(atendimento.validadeOrcamentoEm),
-              ),
-              _detailLine(
-                'Entrega prevista',
-                _formatarDataCurta(atendimento.dataEntregaPrevista),
-              ),
+            _inlineDetailSection('Orçamento', <Widget>[
+              _detailLine('Assinatura', atendimento.requerNovaAssinatura ? 'Pendente para a versão atual' :
+                  atendimento.assinaturaAprovada ? _assinaturaResumo(atendimento) : 'Pendente'),
+              _detailLine('Versão', 'v${atendimento.versaoOrcamento}'),
+              _detailLine('Itens', '${atendimento.itens.length}'),
+            ], width: columnWidth),
+            if ([atendimento.descricao, atendimento.defeitoRelatado, atendimento.diagnosticoTecnico]
+                .any((valor) => (valor ?? '').trim().isNotEmpty))
+              _inlineDetailSection('Assistência técnica', <Widget>[
               if ((atendimento.descricao ?? '').trim().isNotEmpty)
                 _detailLine('Descrição', atendimento.descricao!.trim()),
               if ((atendimento.defeitoRelatado ?? '').trim().isNotEmpty)
@@ -2375,7 +2253,7 @@ class _AtendimentosTecnicosListaWebPageState
                   atendimento.diagnosticoTecnico!.trim(),
                 ),
             ], width: columnWidth),
-            _inlineDetailSection('Recebimentos', <Widget>[
+            if (atendimento.recebimentos.isNotEmpty) _inlineDetailSection('Recebimentos', <Widget>[
               if (atendimento.recebimentos.isEmpty)
                 _detailMutedText('Nenhum recebimento lançado.')
               else
@@ -2386,7 +2264,7 @@ class _AtendimentosTecnicosListaWebPageState
                   ),
                 ),
             ], width: columnWidth),
-            _inlineDetailSection('Itens', <Widget>[
+            if (atendimento.itens.isNotEmpty) _inlineDetailSection('Itens', <Widget>[
               if (atendimento.itens.isEmpty)
                 _detailMutedText('Nenhum item vinculado.')
               else
@@ -2398,8 +2276,9 @@ class _AtendimentosTecnicosListaWebPageState
                 ),
             ], width: columnWidth),
             _inlineDetailSection(
-              'Histórico de auditoria',
+              'Histórico de auditoria (${atendimento.historicoAuditoria.length})',
               <Widget>[
+                _detailLine('Última atualização', _formatarData(atendimento.dataAtualizacao)),
                 if (atendimento.historicoAuditoria.isEmpty)
                   _detailMutedText('Nenhuma auditoria registrada.')
                 else
@@ -2566,323 +2445,43 @@ class _AtendimentosTecnicosListaWebPageState
     );
   }
 
-  Widget _statusProgressBar(
-    ThemeData theme,
-    AtendimentoTecnicoModel atendimento,
-    List<DominioOpcaoModel> status,
-  ) {
-    if (status.isEmpty) return const SizedBox.shrink();
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final progress = _statusProgressValue(atendimento, status);
-    final color = _statusProgressColor(theme, atendimento, status);
-    final steps = _statusFlowSteps(status);
-    if (steps.isEmpty) return const SizedBox.shrink();
-    final current = _statusEtapaAtual(atendimento, steps);
-    final String currentLabel =
-        current == null
-            ? _statusLabel(atendimento, status)
-            : _statusOptionLabel(current);
-    final String progressLabel = '${_formatarInteiro(progress * 100)}%';
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
-      decoration: BoxDecoration(
-        color: tokens.surfaceMuted,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: color.withValues(alpha: 0.28)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(Icons.route_outlined, size: 17, color: color),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      context.t(
-                        'atendimentoTecnico.publicStatus.progressShort',
-                        fallback: 'Progresso do serviço',
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: tokens.secondaryText,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      currentLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: tokens.primaryText,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: color.withValues(alpha: 0.28)),
-                ),
-                child: Text(
-                  progressLabel,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 11),
-          _statusBulletProgressBar(
-            theme: theme,
-            tokens: tokens,
-            progress: progress,
-            steps: steps,
-            color: color,
-            valueKey:
-                'web-status-progress-${atendimento.id}-'
-                '${atendimento.statusCodigo}-${steps.length}',
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _statusBulletProgressBar({
-    required ThemeData theme,
-    required WebThemeTokens tokens,
-    required double progress,
-    required List<DominioOpcaoModel> steps,
-    required Color color,
-    required String valueKey,
-  }) {
-    const double trackHeight = 10;
-    const double bulletSize = 22;
-    final int safeSteps = steps.isEmpty ? 1 : steps.length;
-    final double safeProgress = progress.clamp(0, 1).toDouble();
-    final double completedSteps = safeProgress * safeSteps;
-    final int currentStep = completedSteps.ceil().clamp(0, safeSteps).toInt();
-    final double lineProgress =
-        safeSteps <= 1
-            ? safeProgress
-            : ((completedSteps - 1) / (safeSteps - 1)).clamp(0, 1).toDouble();
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final double width = constraints.maxWidth;
-        if (!width.isFinite || width <= 0) return const SizedBox.shrink();
-        final bool showLabels = width >= 640 && steps.length <= 9;
-        const double progressHeight = 32;
-        return Column(
-          children: <Widget>[
-            SizedBox(
-              height: progressHeight,
-              child: Stack(
-                alignment: Alignment.centerLeft,
-                children: <Widget>[
-                  Positioned(
-                    left: bulletSize / 2,
-                    right: bulletSize / 2,
-                    top: (progressHeight - trackHeight) / 2,
-                    child: Container(
-                      height: trackHeight,
-                      decoration: BoxDecoration(
-                        color: tokens.cardBackground,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: tokens.cardBorder),
-                        boxShadow: <BoxShadow>[
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: bulletSize / 2,
-                    top: (progressHeight - trackHeight) / 2,
-                    child: TweenAnimationBuilder<double>(
-                      key: ValueKey<String>(valueKey),
-                      tween: Tween<double>(begin: 0, end: lineProgress),
-                      duration: const Duration(milliseconds: 1100),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, value, _) {
-                        return Container(
-                          width: (width - bulletSize) * value,
-                          height: trackHeight,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: <Color>[
-                                color.withValues(alpha: 0.78),
-                                color,
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(999),
-                            boxShadow: <BoxShadow>[
-                              BoxShadow(
-                                color: color.withValues(alpha: 0.22),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  for (int index = 0; index < safeSteps; index++)
-                    _statusProgressBullet(
-                      width: width,
-                      height: progressHeight,
-                      bulletSize: bulletSize,
-                      index: index,
-                      steps: safeSteps,
-                      currentStep: currentStep,
-                      color: color,
-                      tokens: tokens,
-                    ),
-                ],
-              ),
-            ),
-            if (showLabels) ...<Widget>[
-              const SizedBox(height: 6),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  for (int index = 0; index < steps.length; index++)
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          left: index == 0 ? 0 : 4,
-                          right: index == steps.length - 1 ? 0 : 4,
-                        ),
-                        child: Text(
-                          _statusOptionLabel(steps[index]),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign:
-                              index == 0
-                                  ? TextAlign.left
-                                  : index == steps.length - 1
-                                  ? TextAlign.right
-                                  : TextAlign.center,
-                          style: TextStyle(
-                            color:
-                                index < currentStep
-                                    ? tokens.primaryText
-                                    : tokens.mutedText,
-                            fontSize: 10.5,
-                            fontWeight:
-                                index < currentStep
-                                    ? FontWeight.w900
-                                    : FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
+  Widget _statusProgressBar(ThemeData theme, AtendimentoTecnicoModel atendimento,
+      List<DominioOpcaoModel> status, ValueChanged<DominioOpcaoModel> escolher) {
+    final etapas = _statusFlowSteps(status);
+    final atual = _statusEtapaAtual(atendimento, etapas);
+    final indice = etapas.indexWhere((e) => e.id == atual?.id);
+    final cor = _statusProgressColor(theme, atendimento, status);
+    final linha = theme.colorScheme.outlineVariant;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(context.t('assist.progress'), style: theme.textTheme.titleMedium),
+      if (atual == null) Text(_statusLabel(atendimento, status)),
+      if (etapas.isNotEmpty) LayoutBuilder(builder: (context, constraints) {
+        final largura = (constraints.maxWidth / etapas.length).clamp(96.0, double.infinity).toDouble();
+        return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [for (var i = 0; i < etapas.length; i++)
+            SizedBox(width: largura, child: TextButton(
+              onPressed: i != indice && _acessoOs.podeAlterarStatusOs(atendimento.idTecnicoResponsavel, etapas[i].codigo)
+                  ? () => escolher(etapas[i]) : null,
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 10)),
+              child: Column(children: [
+                Row(children: [
+                  Expanded(child: Divider(thickness: 2, color: i == 0 ? Colors.transparent : i <= indice ? cor : linha)),
+                  Icon(i == indice ? Icons.radio_button_checked : Icons.circle, size: i == indice ? 20 : 12,
+                      color: i <= indice ? cor : linha),
+                  Expanded(child: Divider(thickness: 2, color: i == etapas.length - 1 ? Colors.transparent : i < indice ? cor : linha)),
+                ]),
+                const SizedBox(height: 6),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Text(
+                  _statusOptionLabel(etapas[i]), textAlign: TextAlign.center,
+                  style: theme.textTheme.labelMedium?.copyWith(color: i == indice ? cor : theme.colorScheme.onSurface,
+                      fontWeight: i == indice ? FontWeight.bold : FontWeight.normal))),
+              ]),
+            )),
           ],
-        );
-      },
-    );
-  }
-
-  Widget _statusProgressBullet({
-    required double width,
-    required double height,
-    required double bulletSize,
-    required int index,
-    required int steps,
-    required int currentStep,
-    required Color color,
-    required WebThemeTokens tokens,
-  }) {
-    final double position = steps == 1 ? 0 : index / (steps - 1);
-    final bool reached = index < currentStep;
-    final bool active = reached && index == currentStep - 1;
-    return Positioned(
-      left: (width - bulletSize) * position,
-      top: (height - bulletSize) / 2,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 240),
-        width: bulletSize,
-        height: bulletSize,
-        decoration: BoxDecoration(
-          color: reached ? color : tokens.cardBackground,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: reached ? color : tokens.cardBorder,
-            width: reached ? (active ? 2.8 : 2) : 1.3,
-          ),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: (reached ? color : Colors.black).withValues(
-                alpha: reached ? 0.20 : 0.08,
-              ),
-              blurRadius: reached ? (active ? 14 : 10) : 7,
-              offset: const Offset(0, 3),
-            ),
-            if (active)
-              BoxShadow(
-                color: color.withValues(alpha: 0.18),
-                blurRadius: 0,
-                spreadRadius: 5,
-              ),
-          ],
-        ),
-        child:
-            reached
-                ? Icon(
-                  Icons.check_rounded,
-                  size: bulletSize * 0.62,
-                  color: _foregroundForStatusColor(color),
-                )
-                : Container(
-                  margin: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: tokens.divider,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-      ),
-    );
-  }
-
-  Color _foregroundForStatusColor(Color background) {
-    return ThemeData.estimateBrightnessForColor(background) == Brightness.dark
-        ? Colors.white
-        : Colors.black;
+        ));
+      }),
+    ]);
   }
 
   Widget _headerButton(
@@ -3916,12 +3515,16 @@ class _AlterarStatusAtendimentoWebDialog extends StatefulWidget {
     required this.statusAtual,
     required this.statusAtualLabel,
     required this.onSalvar,
+    this.destino,
+    this.destinoLabel,
   });
 
   final AtendimentoTecnicoModel atendimento;
   final List<DominioOpcaoModel> status;
   final DominioOpcaoModel? statusAtual;
   final String statusAtualLabel;
+  final DominioOpcaoModel? destino;
+  final String? destinoLabel;
   final _SalvarStatusAtendimento onSalvar;
 
   @override
@@ -3931,9 +3534,10 @@ class _AlterarStatusAtendimentoWebDialog extends StatefulWidget {
 
 class _AlterarStatusAtendimentoWebDialogState
     extends State<_AlterarStatusAtendimentoWebDialog> {
-  late DominioOpcaoModel? _statusSelecionado = widget.statusAtual;
+  late DominioOpcaoModel? _statusSelecionado = widget.destino ?? widget.statusAtual;
   final TextEditingController _observacaoController = TextEditingController();
   bool _salvando = false;
+  String? _erro;
 
   @override
   void dispose() {
@@ -3946,14 +3550,13 @@ class _AlterarStatusAtendimentoWebDialogState
     if (statusSelecionado == null || _salvando) return;
     setState(() => _salvando = true);
     final observacao = _observacaoController.text.trim();
-    final salvou = await widget.onSalvar(
-      statusSelecionado,
-      observacao.isEmpty ? null : observacao,
-    );
-    if (!mounted) return;
-    setState(() => _salvando = false);
-    if (salvou) {
-      Navigator.of(context).pop(true);
+    try {
+      final salvou = await widget.onSalvar(statusSelecionado, observacao.isEmpty ? null : observacao);
+      if (mounted && salvou) Navigator.of(context).pop(true);
+    } catch (erro) {
+      if (mounted) setState(() => _erro = erro.toString());
+    } finally {
+      if (mounted) setState(() => _salvando = false);
     }
   }
 
@@ -3976,6 +3579,23 @@ class _AlterarStatusAtendimentoWebDialogState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = WebThemeTokens.of(context);
+    if (widget.destino != null) {
+      return PopScope(
+        canPop: !_salvando,
+        child: AlertDialog(
+          title: Text(context.t('assist.confirmStatus')),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${widget.statusAtualLabel} → ${widget.destinoLabel}'),
+            if (_erro != null) Text(_erro!, style: TextStyle(color: theme.colorScheme.error)),
+          ]),
+          actions: [
+            TextButton(onPressed: _salvando ? null : () => Navigator.of(context).pop(false),
+                child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
+            FilledButton(onPressed: _salvando ? null : _salvar, child: Text(context.t('assist.confirm'))),
+          ],
+        ),
+      );
+    }
     return Dialog(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
@@ -4086,6 +3706,7 @@ class _AlterarStatusAtendimentoWebDialogState
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
+                            if (_erro != null) Text(_erro!, style: TextStyle(color: theme.colorScheme.error)),
                             _StatusContextCard(
                               numero: widget.atendimento.numero,
                               equipamento: _equipamento,
