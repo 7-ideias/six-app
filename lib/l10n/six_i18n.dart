@@ -77,6 +77,7 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'assist.createdBy': 'Criada por',
     'assist.title': 'Assistências técnicas',
     'assist.singular': 'assistência técnica',
     'assist.plural': 'assistências técnicas',
@@ -3708,6 +3709,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'assist.createdBy': 'Created by',
     'assist.title': 'Technical assistance',
     'assist.singular': 'technical assistance case',
     'assist.plural': 'technical assistance cases',
@@ -7112,6 +7114,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'assist.createdBy': 'Creada por',
     'assist.title': 'Asistencias técnicas',
     'assist.singular': 'asistencia técnica',
     'assist.plural': 'asistencias técnicas',
