@@ -2754,7 +2754,7 @@ class _AtendimentosTecnicosMobileScreenState
                     ),
                   ),
                   SizedBox(height: 10),
-                  TextButton.icon(
+                  if (status.codigo != 'QUOTE_APPROVED') TextButton.icon(
                     onPressed:
                         () => Navigator.of(
                           sheetContext,
@@ -2801,6 +2801,7 @@ class _AtendimentosTecnicosMobileScreenState
         ),
       );
     }
+    if (mounted) _recarregar();
     return link;
   }
 

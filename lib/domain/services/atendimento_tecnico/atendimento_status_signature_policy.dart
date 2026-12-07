@@ -9,12 +9,7 @@ class AtendimentoStatusSignaturePolicy {
     'ORCAMENTO_ENVIADO',
     'ORÇAMENTO_ENVIADO',
     'SENT',
-    'WAITING_CUSTOMER_APROVAL',
-    'WAITING_CUSTOMER_APPROVAL',
-    'AGUARDANDO_APROVACAO',
-    'AGUARDANDO_APROVAÇÃO',
-    'AGUARDANDO_APROVACAO_CLIENTE',
-    'AGUARDANDO_APROVAÇÃO_CLIENTE',
+    'QUOTE_APPROVED',
     'IN_PROGRESS',
     'EM_EXECUCAO',
     'EM_EXECUÇÃO',
@@ -39,9 +34,7 @@ class AtendimentoStatusSignaturePolicy {
     );
     return source.contains('ORCAMENTOENVIADO') ||
         source.contains('QUOTESENT') ||
-        source.contains('AGUARDANDOAPROVACAODOCLIENTE') ||
-        source.contains('WAITINGCUSTOMERAPROVAL') ||
-        source.contains('WAITINGCUSTOMERAPPROVAL') ||
+        source.contains('QUOTEAPPROVED') ||
         source.contains('EMEXECUCAO') ||
         source.contains('INPROGRESS');
   }
