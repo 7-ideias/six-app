@@ -1478,7 +1478,7 @@ class _AtendimentosTecnicosListaWebPageState
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(context.t('common.cancel', fallback: 'Cancelar')),
             ),
-            if (status.codigo != 'QUOTE_APPROVED') OutlinedButton.icon(
+            OutlinedButton.icon(
               onPressed:
                   () => Navigator.of(
                     dialogContext,
