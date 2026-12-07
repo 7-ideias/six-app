@@ -118,7 +118,7 @@ class _AtendimentoTecnicoMobileScreenState
 
   Future<void> _guardarRascunho() async {
     if (_salvando) return;
-    setState(() => _salvando = true);
+    setState(() => _salvandoRascunho = true);
     try {
       _chaveRascunho = await _rascunhos.salvar(_chaveRascunho, {
         'etapa': _etapaAtual,
@@ -137,7 +137,7 @@ class _AtendimentoTecnicoMobileScreenState
     } catch (_) {
       if (mounted) _mostrarMensagem(context.t('os.draft.failed'));
     } finally {
-      if (mounted) setState(() => _salvando = false);
+      if (mounted) setState(() => _salvandoRascunho = false);
     }
   }
 
@@ -171,7 +171,9 @@ class _AtendimentoTecnicoMobileScreenState
     });
   }
 
-  bool _salvando = false;
+  bool _salvandoRascunho = false;
+  bool _criandoAtendimento = false;
+  bool get _salvando => _salvandoRascunho || _criandoAtendimento;
   String? _erro;
   int _etapaAtual = 0;
   late DateTime _validadeOrcamentoEm = _defaultDate();
@@ -554,7 +556,7 @@ class _AtendimentoTecnicoMobileScreenState
     }
     final _ResponsavelTecnicoMobile? responsavel = _responsavelSelecionado;
 
-    setState(() => _salvando = true);
+    setState(() => _criandoAtendimento = true);
     try {
       final atendimento = await _service.criar(
         AtendimentoTecnicoCreateInput(
@@ -605,7 +607,7 @@ class _AtendimentoTecnicoMobileScreenState
       if (!mounted) return;
       _mostrarMensagem('Não foi possível iniciar o atendimento: $error');
     } finally {
-      if (mounted) setState(() => _salvando = false);
+      if (mounted) setState(() => _criandoAtendimento = false);
     }
   }
 
@@ -759,14 +761,8 @@ class _AtendimentoTecnicoMobileScreenState
               RascunhosAtendimentoLista(itens: _pendentes,
                 retomar: (item) => _retomarRascunho(item, _clientes, _responsaveis),
                 novo: () => setState(() => _pendentes = []))
-            else ...[
-              Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                onPressed: _salvando ? null : _guardarRascunho,
-                icon: const Icon(Icons.save_outlined),
-                label: Text(context.t('os.draft.save')),
-              )),
+            else
               _buildFormCard(),
-            ],
           ],
         ),
       ),
@@ -1092,6 +1088,15 @@ class _AtendimentoTecnicoMobileScreenState
           ),
         if (_etapaAtual == 4) _reviewCardMobile(),
         SizedBox(height: 18),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _salvando ? null : _guardarRascunho,
+            icon: const Icon(Icons.save_outlined),
+            label: Text(context.t(_salvandoRascunho ? 'common.saving' : 'os.draft.save')),
+          ),
+        ),
+        const SizedBox(height: 8),
         if (_etapaAtual == 4)
           SixStaggeredEntry(
             delay: Duration(milliseconds: 330),
@@ -1208,7 +1213,7 @@ class _AtendimentoTecnicoMobileScreenState
         if (_etapaAtual > 0)
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () => setState(() => _etapaAtual--),
+              onPressed: _salvando ? null : () => setState(() => _etapaAtual--),
               icon: const Icon(Icons.arrow_back_rounded),
               label: Text(_t('common.back', 'Voltar')),
             ),
@@ -1218,7 +1223,7 @@ class _AtendimentoTecnicoMobileScreenState
           flex: 2,
           child: FilledButton.icon(
             key: _continuarCtaKey,
-            onPressed: _avancarEtapa,
+            onPressed: _salvando ? null : _avancarEtapa,
             icon: const Icon(Icons.arrow_forward_rounded),
             label: Text(_t('common.continue', 'Continuar')),
           ),
@@ -1954,7 +1959,7 @@ class _AtendimentoTecnicoMobileScreenState
       child: FilledButton.icon(
         onPressed: _salvando ? null : _salvar,
         icon:
-            _salvando
+            _criandoAtendimento
                 ? SizedBox(
                   width: 18,
                   height: 18,
@@ -1962,7 +1967,7 @@ class _AtendimentoTecnicoMobileScreenState
                 )
                 : Icon(Icons.playlist_add_check_rounded),
         label: Text(
-          _salvando
+          _criandoAtendimento
               ? _t(
                 'atendimentoTecnico.mobile.savingService',
                 'Iniciando atendimento...',
