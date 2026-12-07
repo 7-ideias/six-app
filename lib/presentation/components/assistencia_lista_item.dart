@@ -75,6 +75,9 @@ class AssistenciaListaItem extends StatelessWidget {
       Text(cliente, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
       if (modelo.isNotEmpty) Text(modelo, style: TextStyle(color: cores.onSurfaceVariant)),
     ]);
+    final criador = ordem.nomeCriador?.trim() ?? '';
+    final autoria = Text("${context.t('assist.createdBy')}: $criador",
+        style: TextStyle(color: cores.onSurfaceVariant));
     final codigo = ordem.numeroCurto;
     final numero = codigo.isEmpty ? const SizedBox.shrink() : Tooltip(
       message: context.t('assist.copy'),
@@ -116,6 +119,7 @@ class AssistenciaListaItem extends StatelessWidget {
           if (codigo.isNotEmpty) numero,
           Wrap(spacing: 14, runSpacing: 4, children: [
             Text("${context.t('assist.technician')}: $tecnico"),
+            if (criador.isNotEmpty) autoria,
             Text("${context.t('assist.delivery')}: $entrega"),
           ]),
           const Divider(height: 20),
@@ -125,7 +129,9 @@ class AssistenciaListaItem extends StatelessWidget {
                 style: TextStyle(color: cores.primary, fontWeight: FontWeight.bold)),
           ]),
         ]) : Stack(alignment: Alignment.centerRight, children: [
-          _colunas([identidade, numero, situacao, Text(tecnico), Text(entrega), financeiro]),
+          _colunas([identidade, numero, situacao, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tecnico), if (criador.isNotEmpty) autoria,
+          ]), Text(entrega), financeiro]),
           const Icon(Icons.chevron_right, size: 20),
         ]),
       )),
