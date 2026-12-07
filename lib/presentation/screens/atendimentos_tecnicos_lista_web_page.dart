@@ -820,6 +820,19 @@ class _AtendimentosTecnicosListaWebPageState
     return visible.take(entregueIndex + 1).toList(growable: false);
   }
 
+  double _statusProgressValue(
+    AtendimentoTecnicoModel atendimento,
+    List<DominioOpcaoModel> status,
+  ) {
+    final steps = _statusFlowSteps(status);
+    if (steps.isEmpty) return 0;
+    final current = _statusEtapaAtual(atendimento, steps);
+    if (current == null) return 0;
+    final currentIndex = steps.indexWhere((step) => step.id == current.id);
+    if (currentIndex < 0) return 0;
+    return ((currentIndex + 1) / steps.length).clamp(0, 1).toDouble();
+  }
+
   Color _statusProgressColor(
     ThemeData theme,
     AtendimentoTecnicoModel atendimento,
@@ -2445,43 +2458,347 @@ class _AtendimentosTecnicosListaWebPageState
     );
   }
 
-  Widget _statusProgressBar(ThemeData theme, AtendimentoTecnicoModel atendimento,
-      List<DominioOpcaoModel> status, ValueChanged<DominioOpcaoModel> escolher) {
-    final etapas = _statusFlowSteps(status);
-    final atual = _statusEtapaAtual(atendimento, etapas);
-    final indice = etapas.indexWhere((e) => e.id == atual?.id);
-    final cor = _statusProgressColor(theme, atendimento, status);
-    final linha = theme.colorScheme.outlineVariant;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(context.t('assist.progress'), style: theme.textTheme.titleMedium),
-      if (atual == null) Text(_statusLabel(atendimento, status)),
-      if (etapas.isNotEmpty) LayoutBuilder(builder: (context, constraints) {
-        final largura = (constraints.maxWidth / etapas.length).clamp(96.0, double.infinity).toDouble();
-        return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [for (var i = 0; i < etapas.length; i++)
-            SizedBox(width: largura, child: TextButton(
-              onPressed: i != indice && _acessoOs.podeAlterarStatusOs(atendimento.idTecnicoResponsavel, etapas[i].codigo)
-                  ? () => escolher(etapas[i]) : null,
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 10)),
-              child: Column(children: [
-                Row(children: [
-                  Expanded(child: Divider(thickness: 2, color: i == 0 ? Colors.transparent : i <= indice ? cor : linha)),
-                  Icon(i == indice ? Icons.radio_button_checked : Icons.circle, size: i == indice ? 20 : 12,
-                      color: i <= indice ? cor : linha),
-                  Expanded(child: Divider(thickness: 2, color: i == etapas.length - 1 ? Colors.transparent : i < indice ? cor : linha)),
-                ]),
-                const SizedBox(height: 6),
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Text(
-                  _statusOptionLabel(etapas[i]), textAlign: TextAlign.center,
-                  style: theme.textTheme.labelMedium?.copyWith(color: i == indice ? cor : theme.colorScheme.onSurface,
-                      fontWeight: i == indice ? FontWeight.bold : FontWeight.normal))),
-              ]),
-            )),
+  Widget _statusProgressBar(
+    ThemeData theme,
+    AtendimentoTecnicoModel atendimento,
+    List<DominioOpcaoModel> status,
+    ValueChanged<DominioOpcaoModel> escolher,
+  ) {
+    if (status.isEmpty) return const SizedBox.shrink();
+    final WebThemeTokens tokens = WebThemeTokens.of(context);
+    final progress = _statusProgressValue(atendimento, status);
+    final color = _statusProgressColor(theme, atendimento, status);
+    final steps = _statusFlowSteps(status);
+    if (steps.isEmpty) return const SizedBox.shrink();
+    final current = _statusEtapaAtual(atendimento, steps);
+    final String currentLabel =
+        current == null
+            ? _statusLabel(atendimento, status)
+            : _statusOptionLabel(current);
+    final String progressLabel = '${_formatarInteiro(progress * 100)}%';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+      decoration: BoxDecoration(
+        color: tokens.surfaceMuted,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(Icons.route_outlined, size: 17, color: color),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      context.t(
+                        'atendimentoTecnico.publicStatus.progressShort',
+                        fallback: 'Progresso do serviço',
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: tokens.secondaryText,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      currentLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: tokens.primaryText,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: color.withValues(alpha: 0.28)),
+                ),
+                child: Text(
+                  progressLabel,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 11),
+          Stack(children: [
+            _statusBulletProgressBar(
+              theme: theme,
+              tokens: tokens,
+              progress: progress,
+              steps: steps,
+              color: color,
+              valueKey:
+                  'web-status-progress-${atendimento.id}-'
+                  '${atendimento.statusCodigo}-${steps.length}',
+            ),
+            Positioned.fill(child: Row(children: [
+              for (final etapa in steps)
+                Expanded(child: Tooltip(
+                  message: _statusOptionLabel(etapa),
+                  child: Semantics(
+                    label: _statusOptionLabel(etapa),
+                    selected: etapa.id == current?.id,
+                    button: true,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: etapa.id != current?.id &&
+                                _acessoOs.podeAlterarStatusOs(atendimento.idTecnicoResponsavel, etapa.codigo)
+                            ? () => escolher(etapa) : null,
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                )),
+            ])),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusBulletProgressBar({
+    required ThemeData theme,
+    required WebThemeTokens tokens,
+    required double progress,
+    required List<DominioOpcaoModel> steps,
+    required Color color,
+    required String valueKey,
+  }) {
+    const double trackHeight = 10;
+    const double bulletSize = 22;
+    final int safeSteps = steps.isEmpty ? 1 : steps.length;
+    final double safeProgress = progress.clamp(0, 1).toDouble();
+    final double completedSteps = safeProgress * safeSteps;
+    final int currentStep = completedSteps.round().clamp(0, safeSteps).toInt();
+    final double lineProgress =
+        safeSteps <= 1
+            ? safeProgress
+            : ((completedSteps - 1) / (safeSteps - 1)).clamp(0, 1).toDouble();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double width = constraints.maxWidth;
+        if (!width.isFinite || width <= 0) return const SizedBox.shrink();
+        final bool showLabels = width >= 640 && steps.length <= 9;
+        const double progressHeight = 32;
+        return Column(
+          children: <Widget>[
+            SizedBox(
+              height: progressHeight,
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: <Widget>[
+                  Positioned(
+                    left: bulletSize / 2,
+                    right: bulletSize / 2,
+                    top: (progressHeight - trackHeight) / 2,
+                    child: Container(
+                      height: trackHeight,
+                      decoration: BoxDecoration(
+                        color: tokens.cardBackground,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: tokens.cardBorder),
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: bulletSize / 2,
+                    top: (progressHeight - trackHeight) / 2,
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey<String>(valueKey),
+                      tween: Tween<double>(begin: 0, end: lineProgress),
+                      duration: const Duration(milliseconds: 1100),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, value, _) {
+                        return Container(
+                          width: (width - bulletSize) * value,
+                          height: trackHeight,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: <Color>[
+                                color.withValues(alpha: 0.78),
+                                color,
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: <BoxShadow>[
+                              BoxShadow(
+                                color: color.withValues(alpha: 0.22),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  for (int index = 0; index < safeSteps; index++)
+                    _statusProgressBullet(
+                      width: width,
+                      height: progressHeight,
+                      bulletSize: bulletSize,
+                      index: index,
+                      steps: safeSteps,
+                      currentStep: currentStep,
+                      color: color,
+                      tokens: tokens,
+                    ),
+                ],
+              ),
+            ),
+            if (showLabels) ...<Widget>[
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  for (int index = 0; index < steps.length; index++)
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          left: index == 0 ? 0 : 4,
+                          right: index == steps.length - 1 ? 0 : 4,
+                        ),
+                        child: Text(
+                          _statusOptionLabel(steps[index]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign:
+                              index == 0
+                                  ? TextAlign.left
+                                  : index == steps.length - 1
+                                  ? TextAlign.right
+                                  : TextAlign.center,
+                          style: TextStyle(
+                            color:
+                                index < currentStep
+                                    ? tokens.primaryText
+                                    : tokens.mutedText,
+                            fontSize: 10.5,
+                            fontWeight:
+                                index < currentStep
+                                    ? FontWeight.w900
+                                    : FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ],
-        ));
-      }),
-    ]);
+        );
+      },
+    );
+  }
+
+  Widget _statusProgressBullet({
+    required double width,
+    required double height,
+    required double bulletSize,
+    required int index,
+    required int steps,
+    required int currentStep,
+    required Color color,
+    required WebThemeTokens tokens,
+  }) {
+    final double position = steps == 1 ? 0 : index / (steps - 1);
+    final bool reached = index < currentStep;
+    final bool active = reached && index == currentStep - 1;
+    return Positioned(
+      left: (width - bulletSize) * position,
+      top: (height - bulletSize) / 2,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 240),
+        width: bulletSize,
+        height: bulletSize,
+        decoration: BoxDecoration(
+          color: reached ? color : tokens.cardBackground,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: reached ? color : tokens.cardBorder,
+            width: reached ? (active ? 2.8 : 2) : 1.3,
+          ),
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: (reached ? color : Colors.black).withValues(
+                alpha: reached ? 0.20 : 0.08,
+              ),
+              blurRadius: reached ? (active ? 14 : 10) : 7,
+              offset: const Offset(0, 3),
+            ),
+            if (active)
+              BoxShadow(
+                color: color.withValues(alpha: 0.18),
+                blurRadius: 0,
+                spreadRadius: 5,
+              ),
+          ],
+        ),
+        child:
+            reached
+                ? Icon(
+                  Icons.check_rounded,
+                  size: bulletSize * 0.62,
+                  color: _foregroundForStatusColor(color),
+                )
+                : Container(
+                  margin: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: tokens.divider,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+      ),
+    );
+  }
+
+  Color _foregroundForStatusColor(Color background) {
+    return ThemeData.estimateBrightnessForColor(background) == Brightness.dark
+        ? Colors.white
+        : Colors.black;
   }
 
   Widget _headerButton(
