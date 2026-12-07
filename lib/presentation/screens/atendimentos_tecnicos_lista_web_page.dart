@@ -1,3 +1,5 @@
+import '../components/web/six_managed_web_hero.dart';
+import '../../data/models/web_header_assets_model.dart';
 import '../components/assistencia_lista_item.dart';
 import '../components/cancelamento_assistencia.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
@@ -1691,13 +1693,15 @@ class _AtendimentosTecnicosListaWebPageState
       ],
     );
 
-    return Padding(
-      padding: SixWebPageShell.sectionPadding,
-      child: Wrap(alignment: WrapAlignment.spaceBetween, runSpacing: 10, spacing: 16,
-        crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text(context.t('assist.title'), style: theme.textTheme.headlineSmall),
-          actions,
-        ]),
+    return SixManagedWebHero(
+      page: WebHeaderAssetPage.assistencias,
+      icon: Icons.fact_check_outlined,
+      title: context.t('assist.title'),
+      subtitle: SixWebOperationalTexts.subtitle(
+        context,
+        WebHeaderAssetPage.assistencias,
+      ),
+      actions: <Widget>[actions],
     );
   }
 
