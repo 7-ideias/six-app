@@ -274,7 +274,6 @@ class _AtendimentosTecnicosMobileScreenState
         widget.colaboradorApiClient ?? HttpColaboradorUsuarioApiClient();
     _procedureCoordinator =
         widget.procedureCoordinator ?? OperationalProcedureFlowCoordinator();
-    _future = _carregarECachear();
     _searchController.addListener(_onSearchChanged);
     final String? initialFeedbackMessage =
         widget.initialFeedbackMessage?.trim();
@@ -289,6 +288,26 @@ class _AtendimentosTecnicosMobileScreenState
         await _restaurarPreferenciasAtendimentosCriadosMobile();
         await _restaurarPreferenciasAtendimentosCriadosMobileBackend();
       });
+    }
+  }
+
+  (String?, String?, bool, bool)? _escopoCarregado;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final acesso = Provider.of<ColaboradorAutorizacoesProvider>(context);
+    final escopo = (
+      acesso.empresaIdCarregada,
+      acesso.idUnicoDoUsuarioCarregado,
+      acesso.podeAcompanharAssistenciaTecnica,
+      acesso.temAcaoOs('CONSULTAR_TODAS'),
+    );
+    if (escopo == _escopoCarregado) return;
+    _escopoCarregado = escopo;
+    _lastLoadedState = null;
+    if (acesso.podeAcompanharAssistenciaTecnica) {
+      _future = _carregarECachear();
     }
   }
 
@@ -315,8 +334,9 @@ class _AtendimentosTecnicosMobileScreenState
   }
 
   Future<_AtendimentosTecnicosMobileState> _carregarECachear() async {
-    final _AtendimentosTecnicosMobileState state = await _carregar();
-    _lastLoadedState = state;
+    final escopo = _escopoCarregado;
+    final state = await _carregar();
+    if (mounted && escopo == _escopoCarregado) _lastLoadedState = state;
     return state;
   }
 

@@ -1836,9 +1836,7 @@ class _QuickActions extends StatelessWidget {
           onPressed: onNewSale,
           primary: true,
         ),
-      if (permissions.contains(
-        WebNavigationPermission.podeLancarAssistenciaTecnica,
-      ))
+      if (context.watch<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica)
         _QuickActionEntry(
           keySuffix: 'new-technical-service',
           icon: Icons.add_task_outlined,
@@ -1919,7 +1917,7 @@ class _QuickActionButton extends StatelessWidget {
 
     final permissao = switch (action.keySuffix) {
       'new-sale' => PermissaoColaborador.vendas,
-      'new-technical-service' => PermissaoColaborador.assistencia,
+      'new-technical-service' => PermissaoColaborador.criarOs,
       'cash' => PermissaoColaborador.receber,
       _ => null,
     };
