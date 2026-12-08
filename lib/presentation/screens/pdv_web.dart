@@ -2546,7 +2546,10 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                         const SizedBox(height: 20),
                         FilledButton.icon(
                           onPressed: failed ? _carregarSessaoCaixaPdv
-                              : () => _abrirOperacoesCaixa(retorno: ModuloCentralPDV.vendas),
+                              : () => _abrirOperacoesCaixa(
+                                  retorno: ModuloCentralPDV.vendas,
+                                  abrirParaVenda: true,
+                                ),
                           icon: Icon(failed ? Icons.refresh : Icons.point_of_sale_rounded),
                           label: Text(context.t(failed ? 'common.tryAgain' : 'homeToday.openCash')),
                         ),

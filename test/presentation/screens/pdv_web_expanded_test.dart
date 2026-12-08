@@ -1,3 +1,6 @@
+import 'package:sixpos/presentation/coordinators/operational_procedure_flow_coordinator.dart';
+import 'package:sixpos/data/models/operational_procedure_flow_models.dart';
+import 'package:sixpos/data/models/operational_procedure_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sixpos/data/models/caixa_models.dart';
@@ -93,6 +96,21 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.f4);
     await tester.pump();
     expect(find.byKey(const ValueKey('pdv-identificar-cliente-painel')), findsNothing);
+    await tester.tap(find.text('Abrir caixa'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Abertura de caixa'), findsOneWidget);
+    expect(find.text('Caixa 1'), findsOneWidget);
+    expect(find.text('Preparar fechamento'), findsNothing);
+    await tester.tap(find.text('Abrir caixa'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Abrir caixa').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text('Itens da venda'), findsOneWidget);
   });
 
   for (final brightness in Brightness.values) {
@@ -118,9 +136,32 @@ void main() {
   }
 }
 
+class _Procedimentos extends Fake implements OperationalProcedureFlowCoordinator {
+  @override
+  Future<ProcedureFlowResult> execute({
+    required BuildContext context,
+    required ProcedureOperationPoint operationPoint,
+  }) async => const ProcedureFlowResult.continueOperation();
+}
+
 class _FakeCaixaService extends Fake implements CaixaService {
   _FakeCaixaService(this.open);
-  final bool open;
+  bool open;
+
+  @override
+  Future<void> abrirCaixa(AbrirCaixaRequest request) async {
+    expect(request.idCaixaOuGuiche, 'Caixa 1');
+    open = true;
+  }
+
+  @override
+  Future<InformacoesBasicasCaixaResponse> buscarInformacoesBasicasDoCaixa() async =>
+      InformacoesBasicasCaixaResponse.fromJson({'caixas': ['Caixa 3', 'Caixa 1']});
+
+  @override
+  Future<List<CaixaSessao>> listarSessoesAbertas() async => [
+    CaixaSessao.fromJson({'status': 'aberta', 'idCaixaOuGuiche': 'Caixa 3'}),
+  ];
 
   @override
   Future<CaixaSessao?> buscarSessaoAtual() async =>
@@ -170,7 +211,7 @@ class _PdvExpandedTestApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        home: PaginaPrincipalWeb(caixaService: _FakeCaixaService(open)),
+        home: PaginaPrincipalWeb(caixaService: _FakeCaixaService(open), procedureCoordinator: _Procedimentos()),
       ),
     );
   }
