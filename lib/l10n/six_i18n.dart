@@ -77,6 +77,20 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'sale.numberLabel': 'Venda nº {n}',
+    'sale.numberSearch': 'Buscar pelo número da venda',
+    'sale.numberInvalid': 'Informe os 13 dígitos do número da venda.',
+    'sale.numberMissing': 'Nenhuma venda encontrada com este número neste comércio.',
+    'sale.lookupFailed': 'Não foi possível consultar esta venda agora.',
+    'sale.history': 'Ver histórico da venda',
+    'sale.movement': 'Ver movimentação',
+    'sale.closed': 'O caixa deste recebimento já foi fechado. O recebimento não pode ser excluído por aqui.',
+    'sale.open': 'Existe uma movimentação vinculada em um caixa aberto.',
+    'sale.linked': 'O histórico financeiro impede o cancelamento desta venda por aqui.',
+    'sale.settled': 'Venda recebida integralmente.',
+    'sale.balance': 'Recebido: {paid} · Em aberto: {due}',
+    'sale.desk': 'Caixa: {name}',
+    'sale.movementUnavailable': 'A movimentação já não está disponível neste caixa.',
     'vendasAReceber.receiptFailed':
         'Não foi possível receber a venda',
     'vendasAReceber.cancelFailed':
@@ -3724,6 +3738,20 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'sale.numberLabel': 'Sale #{n}',
+    'sale.numberSearch': 'Find by sale number',
+    'sale.numberInvalid': 'Enter the 13-digit sale number.',
+    'sale.numberMissing': 'No sale with this number was found in this business.',
+    'sale.lookupFailed': 'Unable to look up this sale right now.',
+    'sale.history': 'View sale history',
+    'sale.movement': 'View transaction',
+    'sale.closed': 'The register for this payment has closed. This payment cannot be removed here.',
+    'sale.open': 'There is a linked transaction in an open register.',
+    'sale.linked': 'The financial history prevents cancellation of this sale here.',
+    'sale.settled': 'Sale paid in full.',
+    'sale.balance': 'Received: {paid} · Outstanding: {due}',
+    'sale.desk': 'Register: {name}',
+    'sale.movementUnavailable': 'This transaction is no longer available in this register.',
     'vendasAReceber.receiptFailed':
         'Could not collect payment',
     'vendasAReceber.cancelFailed':
@@ -7144,6 +7172,20 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'sale.numberLabel': 'Venta n.º {n}',
+    'sale.numberSearch': 'Buscar por número de venta',
+    'sale.numberInvalid': 'Ingresa los 13 dígitos del número de venta.',
+    'sale.numberMissing': 'No se encontró una venta con este número en este comercio.',
+    'sale.lookupFailed': 'No se pudo consultar esta venta ahora.',
+    'sale.history': 'Ver historial de la venta',
+    'sale.movement': 'Ver movimiento',
+    'sale.closed': 'La caja de este cobro ya se cerró. Este cobro no se puede eliminar aquí.',
+    'sale.open': 'Hay un movimiento vinculado en una caja abierta.',
+    'sale.linked': 'El historial financiero impide cancelar esta venta desde aquí.',
+    'sale.settled': 'Venta cobrada en su totalidad.',
+    'sale.balance': 'Cobrado: {paid} · Pendiente: {due}',
+    'sale.desk': 'Caja: {name}',
+    'sale.movementUnavailable': 'El movimiento ya no está disponible en esta caja.',
     'vendasAReceber.receiptFailed':
         'No se pudo cobrar la venta',
     'vendasAReceber.cancelFailed':

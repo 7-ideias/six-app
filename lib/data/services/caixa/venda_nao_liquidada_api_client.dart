@@ -102,13 +102,15 @@ class VendaNaoLiquidadaApiException implements Exception {
   final int statusCode;
   final String body;
 
-  bool get vinculadaAoCaixa {
-    if (statusCode != 409) return false;
+  CancelamentoVendaBloqueado? get bloqueio {
+    if (statusCode != 409) return null;
     try {
       final payload = jsonDecode(body);
-      return payload is Map<String, dynamic> && payload['code'] == 'AGF_010';
+      if (payload is! Map || payload['code'] != 'AGF_010') return null;
+      final contexto = payload['cancelamento'];
+      return CancelamentoVendaBloqueado(contexto is Map ? contexto : const {});
     } on FormatException {
-      return false;
+      return null;
     }
   }
 
@@ -116,4 +118,20 @@ class VendaNaoLiquidadaApiException implements Exception {
   String toString() {
     return 'VendaNaoLiquidadaApiException(statusCode: $statusCode, body: $body)';
   }
+}
+
+class CancelamentoVendaBloqueado {
+  CancelamentoVendaBloqueado(Map contexto)
+    : situacao = contexto['situacao']?.toString() ?? 'HISTORICO',
+      nomeCaixa = contexto['nomeCaixa']?.toString() ?? '',
+      idCaixa = contexto['idCaixa']?.toString(),
+      idMovimento = contexto['idMovimento']?.toString(),
+      idOperador = contexto['idOperador']?.toString(),
+      recebido = double.tryParse('${contexto['valorRecebido']}'),
+      saldo = double.tryParse('${contexto['saldo']}');
+
+  final String situacao;
+  final String nomeCaixa;
+  final String? idCaixa, idMovimento, idOperador;
+  final double? recebido, saldo;
 }

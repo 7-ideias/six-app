@@ -1,3 +1,8 @@
+import '../components/cancelamento_venda_feedback.dart';
+import 'operacoes_caixa_web_page.dart';
+import 'consulta_vendas_web_page.dart';
+import '../components/consulta_numero_venda.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -303,7 +308,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                 ),
                 ),
                 content: Text(
-                  '${venda.descricao}\n${_formatarValor(venda.valorAberto)}\n\n'
+                  '${venda.codigoOperacao.isEmpty ? venda.descricao : context.t('sale.numberLabel').replaceAll('{n}', venda.codigoOperacao)}\n${_formatarValor(venda.valorAberto)}\n\n'
                   '${context.t('vendasAReceber.cancelDescription', fallback: 'Esta ação apaga a operação e devolve os produtos ao estoque quando aplicável.')}',
                 ),
                 actions: <Widget>[
@@ -324,6 +329,75 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
     if (mounted && confirmou) await _cancelarVendaNaoLiquidada(venda);
   }
 
+  Future<void> _avisarCancelamento(
+    VendaNaoLiquidadaModel venda,
+    CancelamentoVendaBloqueado? bloqueio,
+  ) async {
+    final permissoes = context.read<ColaboradorAutorizacoesProvider>();
+    final numero = venda.codigoOperacao;
+    final identificador = numero.isEmpty ? venda.idOperacaoApp : numero;
+    final verHistorico =
+        identificador.isNotEmpty && permissoes.podeConsultarVendas;
+    final verMovimento = podeAbrirMovimentoDaVenda(bloqueio, permissoes);
+    final mensagem = mensagemCancelamentoVenda(
+      context,
+      bloqueio,
+      _formatarValor,
+    );
+    final acao = await showSixWebDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        icon: Image.asset(
+          'assets/images/atendimento mobile/acao-operacoes-caixa.webp',
+          height: 80,
+          excludeFromSemantics: true,
+        ),
+        title: Text(context.t('vendasAReceber.cancelFailed')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (numero.isNotEmpty) NumeroVendaCopiavel(numero),
+            Text(mensagem),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(context.t('common.close')),
+          ),
+          if (verHistorico)
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, 'historico'),
+              child: Text(context.t('sale.history')),
+            ),
+          if (verMovimento)
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, 'movimento'),
+              child: Text(context.t('sale.movement')),
+            ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (acao == 'historico') {
+      await showVendaDetalheWebDialog(
+        context: context,
+        identificador: identificador,
+      );
+    } else if (acao == 'movimento') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => OperacoesCaixaWebPage(
+            idCaixaInicial: bloqueio!.idCaixa,
+            idMovimentoInicial: bloqueio.idMovimento,
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _cancelarVendaNaoLiquidada(VendaNaoLiquidadaModel venda) async {
     if (_processando) return;
     setState(() => _processando = true);
@@ -339,14 +413,9 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       if (mounted) await _carregar();
     } catch (e) {
       if (!mounted) return;
-      await _mostrarAviso(
-        context.t('vendasAReceber.cancelFailed'),
-        mensagem: context.t(
-          e is VendaNaoLiquidadaApiException && e.vinculadaAoCaixa
-              ? 'vendasAReceber.cancelInCashOperations'
-              : 'vendasAReceber.checkSale',
-        ),
-      );
+      final bloqueio = e is VendaNaoLiquidadaApiException ? e.bloqueio : null;
+      await _avisarCancelamento(venda, bloqueio);
+      if (mounted && bloqueio != null) await _carregar();
     } finally {
       if (mounted) setState(() => _processando = false);
     }
@@ -896,6 +965,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
+                  if (venda.codigoOperacao.isNotEmpty) NumeroVendaCopiavel(venda.codigoOperacao),
                   Text(
                     venda.descricao,
                     maxLines: 2,

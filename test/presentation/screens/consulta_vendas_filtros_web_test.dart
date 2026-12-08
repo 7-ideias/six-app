@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sixpos/presentation/components/consulta_numero_venda.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -24,15 +25,64 @@ class _Vendas implements ConsultaVendasApiClient {
     return ConsultaVendasResponse.fromJson(payload);
   }
 
+  final detalhes = <String>[];
+
   @override
-  Future<VendaDetalheResponse> detalhar(String identificador) =>
-      throw UnimplementedError();
+  Future<VendaDetalheResponse> detalhar(String identificador) async {
+    detalhes.add(identificador);
+    if (identificador == '1796672302913') {
+      return VendaDetalheResponse.fromJson({
+        'resumo': {'idOperacao': 'id-antigo', 'codigoOperacao': identificador, 'nomeCliente': 'Michelli'},
+        'descricao': 'Venda fora do período',
+      });
+    }
+    throw const ConsultaVendasApiException(codigo: '404', mensagem: 'Ausente', statusCode: 404);
+  }
 }
 
 Finder _campo(String nome) => find.byKey(ValueKey('sales-filter-$nome'));
 
 void main() {
   for (final mobile in [false, true]) {
+    testWidgets('Busca exata funciona fora da lista e preserva filtros (mobile=$mobile)', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final api = _Vendas();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(mobile ? 420 : 1400, 2200);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(ChangeNotifierProvider(
+        create: (_) => LocaleSettingsProvider(regionalizacaoService: RegionalizacaoService(apiClient: HttpRegionalizacaoApiClient())),
+        child: MaterialApp(home: Scaffold(body: mobile
+            ? ConsultaVendasMobileScreen(apiClient: api, vendedoresLoader: () async => [])
+            : ConsultaVendasWebPage(apiClient: api, vendedoresLoader: () async => []))),
+      ));
+      final campo = find.descendant(of: find.byType(ConsultaNumeroVenda), matching: find.byType(TextField));
+      for (var frame = 0; frame < 30 && campo.evaluate().isEmpty; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.ensureVisible(campo);
+      final filtrosAntes = api.consultas.length;
+      await tester.enterText(campo, '1796672302912');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump();
+      expect(api.detalhes, ['1796672302912']);
+      expect(api.consultas.length, filtrosAntes);
+      final limpar = find.descendant(of: campo, matching: find.byIcon(Icons.clear));
+      await tester.tap(limpar);
+      await tester.pump();
+      expect(tester.widget<TextField>(campo).controller!.text, isEmpty);
+      expect(limpar, findsNothing);
+      await tester.enterText(campo, '1796672302913');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(api.detalhes, ['1796672302912', '1796672302913']);
+      expect(find.text('Venda fora do período'), findsWidgets);
+      expect(api.consultas.length, filtrosAntes);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
     testWidgets('Fatura em moeda própria abre detalhe de licença (mobile=$mobile)', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final api = _Vendas({
