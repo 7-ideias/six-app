@@ -1920,12 +1920,8 @@ class _VendasNaoLiquidadasMobileScreenState
                     'vendasNaoLiquidadas.valorJaRecebido',
                     'Valor já recebido',
                   ),
-                  -valorJaRecebido,
+                  valorJaRecebido,
                   reduceMotion: reduceMotion,
-                  valueColor:
-                      valorJaRecebido > 0
-                          ? SixMobilePalette.error
-                          : _mutedTextColor,
                 ),
                 _detailMoneyLine(
                   _txt('vendasNaoLiquidadas.valorAberto', 'Valor em aberto'),
