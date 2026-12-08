@@ -20,8 +20,9 @@ bool podeAbrirMovimentoDaVenda(
 String mensagemCancelamentoVenda(
   BuildContext context,
   CancelamentoVendaBloqueado? bloqueio,
-  String Function(double) formatarValor,
-) {
+  String Function(double) formatarValor, {
+  bool incluirResumo = true,
+}) {
   final linhas = [
     if (bloqueio?.saldo == 0 && (bloqueio?.recebido ?? 0) > 0)
       context.t('sale.settled'),
@@ -29,14 +30,14 @@ String mensagemCancelamentoVenda(
       'ESTORNAVEL' when bloqueio!.estornos.length > 1 =>
         'receipt.activeMultiple',
       'ESTORNAVEL' => 'receipt.active',
-      'FECHADO' => 'sale.closed',
+      'FECHADO' => incluirResumo ? 'sale.closed' : 'sale.closedCancellation',
       'ABERTO' => 'sale.open',
       null => 'vendasAReceber.checkSale',
       _ => 'sale.linked',
     }),
-    if (bloqueio != null && bloqueio.nomeCaixa.isNotEmpty)
+    if (incluirResumo && bloqueio != null && bloqueio.nomeCaixa.isNotEmpty)
       context.t('sale.desk').replaceAll('{name}', bloqueio.nomeCaixa),
-    if (bloqueio?.recebido != null && bloqueio?.saldo != null)
+    if (incluirResumo && bloqueio?.recebido != null && bloqueio?.saldo != null)
       context
           .t('sale.balance')
           .replaceAll('{paid}', formatarValor(bloqueio!.recebido!))
