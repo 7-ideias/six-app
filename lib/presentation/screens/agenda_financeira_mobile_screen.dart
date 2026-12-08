@@ -1,3 +1,4 @@
+import '../../core/utils/numero_publico.dart';
 import '../../data/models/agenda_financeira_origem.dart';
 import 'consulta_vendas_mobile_screen.dart' show showVendaDetalheMobileSheet;
 import '../components/estorno_recebimento.dart' show sessaoDaBaixaFechada;
@@ -1043,7 +1044,7 @@ class _AgendaFinanceiraMobileScreenState
       'uuidOperacaoApp': item['uuidOperacaoApp']?.toString(),
       'codigoOperacao': item['codigoOperacao']?.toString(),
       'tipo': tipo,
-      'descricao': item['descricao']?.toString() ?? 'Sem descrição',
+      'descricao': descricaoSemHashAssistencia(item['descricao']?.toString() ?? 'Sem descrição', item['numeroCurto']),
       'contato': item['nomeContato']?.toString() ?? 'Não informado',
       'valorOriginal': valorOriginal,
       'valorConfirmado': valorConfirmado,
@@ -1086,7 +1087,7 @@ class _AgendaFinanceiraMobileScreenState
       'contaFinanceiraId': item['contaFinanceiraId']?.toString(),
       'uuidOperacaoApp': item['uuidOperacaoApp']?.toString(),
       'tipo': tipo,
-      'descricao': item['descricao']?.toString() ?? 'Sem descrição',
+      'descricao': descricaoSemHashAssistencia(item['descricao']?.toString() ?? 'Sem descrição', item['numeroCurto']),
       'contato': item['nomeContato']?.toString() ?? 'Não informado',
       'valorOriginal': _toDouble(item['valorOriginal']),
       'valorConfirmado': _toDouble(item['valorConfirmado']),
@@ -2890,7 +2891,7 @@ class _AgendaFinanceiraMobileScreenState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              item['descricao']?.toString() ?? 'Sem descrição',
+                              descricaoSemHashAssistencia(item['descricao']?.toString() ?? 'Sem descrição', item['numeroCurto']),
                               style: TextStyle(
                                 color: _titleTextColor,
                                 fontSize: 18,
@@ -3692,7 +3693,7 @@ class _AgendaFinanceiraMobileScreenState
                   ),
                   SizedBox(height: 18),
                   Text(
-                    item['descricao']?.toString() ?? 'Detalhes',
+                    descricaoSemHashAssistencia(item['descricao']?.toString() ?? 'Detalhes', item['codigoOperacao']),
                     style: TextStyle(
                       color: _titleTextColor,
                       fontSize: 18,

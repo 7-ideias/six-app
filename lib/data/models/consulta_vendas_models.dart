@@ -1,3 +1,4 @@
+import '../../core/utils/numero_publico.dart';
 import '../../core/utils/company_time.dart';
 
 class ConsultaVendasFiltro {
@@ -255,7 +256,7 @@ class VendaConsultaResumo {
   final LicencaVendida? licenca;
 
   String get identificadorPreferencial =>
-      codigoOperacao.trim().isNotEmpty ? codigoOperacao : idOperacao;
+      numeroPublico(codigoOperacao, idOperacao);
 
   factory VendaConsultaResumo.fromJson(Map<String, dynamic> json, {dynamic licenca}) {
     return VendaConsultaResumo(

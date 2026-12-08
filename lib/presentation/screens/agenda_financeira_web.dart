@@ -1,3 +1,4 @@
+import '../../core/utils/numero_publico.dart';
 import '../../data/models/agenda_financeira_origem.dart';
 import 'consulta_vendas_web_page.dart' show showVendaDetalheWebDialog;
 import '../components/estorno_recebimento.dart' show sessaoDaBaixaFechada;
@@ -1146,7 +1147,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       'contaFinanceiraId': item['contaFinanceiraId']?.toString(),
       'codigoOperacao': item['codigoOperacao']?.toString(),
       'tipo': tipo,
-      'descricao': item['faturaCartaoId'] != null ? '${context.t('invoices.invoice')} ${item['descricao'] ?? ''}' : item['descricao']?.toString() ?? 'Sem descrição',
+      'descricao': item['faturaCartaoId'] != null ? '${context.t('invoices.invoice')} ${item['descricao'] ?? ''}' : descricaoSemHashAssistencia(item['descricao']?.toString() ?? 'Sem descrição', item['numeroCurto']),
       'contato': item['nomeContato']?.toString() ?? 'Não informado',
       'valorOriginal': valorOriginal,
       'valorConfirmado': valorConfirmado,
@@ -1184,7 +1185,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       'id': item['idLancamento']?.toString() ?? '',
       'contaFinanceiraId': item['contaFinanceiraId']?.toString(),
       'tipo': tipo,
-      'descricao': item['faturaCartaoId'] != null ? '${context.t('invoices.invoice')} ${item['descricao'] ?? ''}' : item['descricao']?.toString() ?? 'Sem descrição',
+      'descricao': item['faturaCartaoId'] != null ? '${context.t('invoices.invoice')} ${item['descricao'] ?? ''}' : descricaoSemHashAssistencia(item['descricao']?.toString() ?? 'Sem descrição', item['numeroCurto']),
       'contato': item['nomeContato']?.toString() ?? 'Não informado',
       'valorOriginal': _toDouble(item['valorOriginal']),
       'valorConfirmado': _toDouble(item['valorConfirmado']),
@@ -3122,7 +3123,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
       item['valorConfirmado'],
     );
     final valorAberto = _numero(detalhe['valorAberto'], item['valorRestante']);
-    final descricao = _texto(detalhe['descricao'], item['descricao']);
+    final descricao = descricaoSemHashAssistencia(_texto(detalhe['descricao'], item['descricao']), detalhe['numeroCurto']);
     final stamp = _stampData(
       context,
       tokens,
