@@ -1,3 +1,4 @@
+import '../components/web/agenda_baixas_estornadas_web.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -3149,18 +3150,21 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const Text(
-                            'Detalhes do lançamento',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          Text(
+                            context.t('cashDesk.movement.details'),
+                            style: TextStyle(color: tokens.secondaryText, fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 6),
-                          Text(
-                            descricao,
-                            style: TextStyle(
-                              color: tokens.primaryText,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                            ),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(descricao, style: theme.textTheme.headlineSmall?.copyWith(
+                                color: tokens.primaryText, fontWeight: FontWeight.w700,
+                              )),
+                              if (stamp != null) _statusStamp(stamp),
+                            ],
                           ),
                         ],
                       ),
@@ -3225,10 +3229,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: Stack(
-                  children: <Widget>[
-                    Positioned.fill(
-                      child: SingleChildScrollView(
+                child: SingleChildScrollView(
                         padding: const EdgeInsets.all(22),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -3247,10 +3248,8 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                                         : 'Receber',
                                   ),
                                 ),
-                                _chip(
-                                  tokens,
-                                  _texto(detalhe['status'], item['status']),
-                                ),
+                                if (stamp == null)
+                                  _chip(tokens, _texto(detalhe['status'], item['status'])),
                                 _chip(
                                   tokens,
                                   agendaFormaPagamentoExibicao(
@@ -3460,13 +3459,19 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                             if (estornadas.isNotEmpty)
                               _section(
                                 tokens,
-                                context.t('agenda.adjustments.reversed'),
+                                '${context.t('agenda.adjustments.reversed')} (${context.read<LocaleSettingsProvider>().formatInteger(estornadas.length)})',
                                 Icons.undo,
-                                estornadas
-                                    .map(
-                                      (r) => _liquidacaoTile(context, theme, r),
-                                    )
-                                    .toList(),
+                                [
+                                  SizedBox(width: double.infinity, child: AgendaBaixasEstornadasWeb(
+                                    resumos: [
+                                      for (final baixa in estornadas)
+                                        (valor: formatarMoeda(_numero(baixa['valorLiquidado'], null)),
+                                         data: formatarData(baixa['dataLiquidacao']),
+                                         forma: agendaFormaPagamentoExibicao(baixa)),
+                                    ],
+                                    detalhes: (ctx, index) => _liquidacaoTile(ctx, theme, estornadas[index], estornada: true),
+                                  )),
+                                ],
                               ),
                             if (historico.isNotEmpty)
                               _section(
@@ -3528,15 +3533,6 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ),
-                    if (stamp != null)
-                      Positioned(
-                        top: 18,
-                        right: 28,
-                        child: _statusStamp(stamp),
-                      ),
-                  ],
-                ),
               ),
             ],
           ),
@@ -3562,50 +3558,27 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
           context,
           tipo: tipo,
           status: status,
-        ).toUpperCase(),
+        ),
         tokens.success,
       );
     }
     if (normalized == 'PARCIAL') {
-      return _DetalheStatusStampData('PARCIAL', tokens.warning);
+      return _DetalheStatusStampData(context.t('agenda.form.partial'), tokens.info);
     }
     if (normalized == 'CANCELADO' || normalized == 'CANCELADA') {
-      return _DetalheStatusStampData('CANCELADO', tokens.statusNeutral);
+      return _DetalheStatusStampData(context.t('agenda.form.cancelled'), tokens.statusNeutral);
     }
     return null;
   }
 
-  Widget _statusStamp(_DetalheStatusStampData stamp) => IgnorePointer(
-    child: Transform.rotate(
-      angle: -0.12,
-      child: Opacity(
-        opacity: 0.94,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-          decoration: BoxDecoration(
-            color: stamp.color.withValues(alpha: 0.055),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: stamp.color, width: 3),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: stamp.color.withValues(alpha: 0.10),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Text(
-            stamp.label,
-            style: TextStyle(
-              color: stamp.color,
-              fontSize: 27,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 2.6,
-            ),
-          ),
-        ),
-      ),
+  Widget _statusStamp(_DetalheStatusStampData stamp) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: stamp.color.withValues(alpha: 0.09),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: stamp.color.withValues(alpha: 0.45)),
     ),
+    child: Text(stamp.label, style: TextStyle(color: stamp.color, fontWeight: FontWeight.w700)),
   );
 
   Widget _avisoFallback(WebThemeTokens tokens) => Container(
@@ -3685,10 +3658,10 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
           children: <Widget>[
             Icon(icon, color: tokens.info, size: 20),
             const SizedBox(width: 8),
-            Text(
+            Expanded(child: Text(
               title,
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-            ),
+              style: TextStyle(color: tokens.primaryText, fontWeight: FontWeight.w700, fontSize: 16),
+            )),
           ],
         ),
         const SizedBox(height: 14),
@@ -3718,8 +3691,9 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
   Widget _liquidacaoTile(
     BuildContext context,
     ThemeData theme,
-    Map<String, dynamic> liquidacao,
-  ) {
+    Map<String, dynamic> liquidacao, {
+    bool estornada = false,
+  }) {
     final idLiquidacao = liquidacao['id']?.toString() ?? '';
     final tokens = WebThemeTokens.of(context);
     return Container(
@@ -3743,7 +3717,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                 'Tipo',
                 _texto(liquidacao['tipoLiquidacao'], liquidacao['tipo']),
               ),
-              _info('Data', formatarData(liquidacao['dataLiquidacao'])),
+              if (!estornada) _info('Data', formatarData(liquidacao['dataLiquidacao'])),
               _info(
                 context.t(_texto(detalhe['tipo'], item['tipo']).toUpperCase() == 'PAGAR'
                     ? 'cashDesk.movement.paidBy' : 'cashDesk.movement.receivedBy'),
@@ -3764,7 +3738,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                   context.t('agenda.adjustments.surcharge'),
                   formatarMoeda(_numero(liquidacao['acrescimo'], null)),
                 ),
-              _info(
+              if (!estornada) _info(
                 'Valor',
                 formatarMoeda(_numero(liquidacao['valorLiquidado'], null)),
               ),
@@ -3776,7 +3750,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                 'Restante depois',
                 formatarMoeda(_numero(liquidacao['valorRestanteDepois'], null)),
               ),
-              _info(
+              if (!estornada) _info(
                 context.t(
                   _texto(detalhe['tipo'], item['tipo']).trim().toUpperCase() ==
                           'RECEBER'
@@ -3791,7 +3765,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                   context.t('space.actualAccount'),
                   liquidacao['contaFinanceiraNome'].toString(),
                 ),
-              if ((!AgendaItensVendaResumo.ehVenda(detalhe) && !AgendaItensVendaResumo.ehVenda(item) ||
+              if (!estornada && (!AgendaItensVendaResumo.ehVenda(detalhe) && !AgendaItensVendaResumo.ehVenda(item) ||
                       context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true) &&
                   idLiquidacao.isNotEmpty &&
                   !liquidacao.containsKey('estornadoPor'))
