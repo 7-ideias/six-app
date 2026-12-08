@@ -1,3 +1,4 @@
+import 'mobile/six_mobile_selection_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/agenda_financeira_acoes_financeiras.dart';
@@ -110,4 +111,38 @@ Future<bool> revisarEstornoMobile(
     }
     return false;
   }
+}
+
+class SeletorEstornoMobile extends StatelessWidget {
+  const SeletorEstornoMobile({
+    super.key,
+    required this.opcoes,
+    required this.escolher,
+    required this.onSelected,
+  });
+  final Map<String, String> opcoes;
+  final String escolher;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: () async {
+      final id = await showSixMobileSelectionSheet<String>(
+        context: context,
+        title: escolher,
+        selectedValue: null,
+        emptyTitle: escolher,
+        options: [
+          for (final opcao in opcoes.entries)
+            SixMobileSelectionOption(
+              value: opcao.key,
+              title: opcao.value,
+              icon: Icons.receipt_long_outlined,
+            ),
+        ],
+      );
+      if (id != null && context.mounted) onSelected(id);
+    },
+    child: Text(escolher),
+  );
 }

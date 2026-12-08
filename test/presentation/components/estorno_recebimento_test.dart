@@ -44,6 +44,48 @@ class _Api implements AgendaFinanceiraAcoesFinanceiras {
 
 void main() {
   for (final mobile in [false, true]) {
+    testWidgets(
+      'seletor compacto permite escolher o último de 30: mobile=$mobile',
+      (tester) async {
+        await tester.binding.setSurfaceSize(Size(mobile ? 390 : 960, 700));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final opcoes = {for (int i = 1; i <= 30; i++) 'id-$i': 'Pagamento $i'};
+        String? escolhido;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AlertDialog(
+              actions: [
+                if (mobile)
+                  SeletorEstornoMobile(
+                    opcoes: opcoes,
+                    escolher: 'Revisar (30)',
+                    onSelected: (id) => escolhido = id,
+                  )
+                else
+                  SeletorEstornoWeb(
+                    opcoes: opcoes,
+                    escolher: 'Revisar (30)',
+                    onSelected: (id) => escolhido = id,
+                  ),
+              ],
+            ),
+          ),
+        );
+        expect(find.text('Pagamento 1'), findsNothing);
+        await tester.tap(find.text('Revisar (30)'));
+        await tester.pumpAndSettle();
+        final scroll = find.byType(Scrollable).last;
+        await tester.scrollUntilVisible(
+          find.text('Pagamento 30'),
+          350,
+          scrollable: scroll,
+        );
+        await tester.tap(find.text('Pagamento 30'));
+        await tester.pumpAndSettle();
+        expect(escolhido, 'id-30');
+        expect(tester.takeException(), isNull);
+      },
+    );
     for (final brilho in Brightness.values) {
       testWidgets(
         'revisa o saldo e confirma uma vez: mobile=$mobile, $brilho',

@@ -469,6 +469,12 @@ class _VendasNaoLiquidadasMobileScreenState
       bloqueio,
       _formatarValor,
     );
+    final opcoes = bloqueio != null && permissoes.podeEstornarRecebimentos
+        ? rotulosParaEstorno(bloqueio, venda, _formatarValor, _formatarData)
+        : const <String, String>{};
+    final escolher = context
+        .t('receipt.select')
+        .replaceAll('{count}', opcoes.length.toString());
     final acao = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -492,13 +498,19 @@ class _VendasNaoLiquidadasMobileScreenState
             onPressed: () => Navigator.pop(dialog),
             child: Text(context.t('common.close')),
           ),
-          if (bloqueio != null && permissoes.podeEstornarRecebimentos)
-            for (final opcao in bloqueio.estornos)
-              FilledButton(
-                onPressed: () => Navigator.pop(dialog, opcao.movimento),
-                child: Text(context.t('receipt.review').replaceAll('{amount}', _formatarValor(opcao.valor)) +
-                    (bloqueio.estornos.length > 1 ? ' · ${venda.recebimentos.where((r) => r.codigoTipoRecebimento == opcao.forma).firstOrNull?.descricaoTipoRecebimento ?? opcao.forma}' : '')),
-              ),
+          if (opcoes.length == 1)
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, opcoes.keys.single),
+              child: Text(context.t('receipt.review').replaceAll(
+                '{amount}', _formatarValor(bloqueio!.estornos.single.valor),
+              )),
+            ),
+          if (opcoes.length > 1)
+            SeletorEstornoMobile(
+              opcoes: opcoes,
+              escolher: escolher,
+              onSelected: (id) => Navigator.pop(dialog, id),
+            ),
           if (verHistorico)
             TextButton(
               onPressed: () => Navigator.pop(dialog, 'historico'),
