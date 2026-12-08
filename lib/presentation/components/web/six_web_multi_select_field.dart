@@ -8,11 +8,13 @@ class SixWebMultiSelectOption {
     required this.value,
     required this.label,
     this.subtitle,
+    this.badge,
   });
 
   final String value;
   final String label;
   final String? subtitle;
+  final String? badge;
 }
 
 class SixWebMultiSelectField extends StatefulWidget {
@@ -309,7 +311,8 @@ class _SixWebMultiSelectMenuEntryState
         .where(
           (SixWebMultiSelectOption option) =>
               option.label.toLowerCase().contains(query) ||
-              (option.subtitle ?? '').toLowerCase().contains(query),
+              (option.subtitle ?? '').toLowerCase().contains(query) ||
+              (option.badge ?? '').toLowerCase().contains(query),
         )
         .toList(growable: false);
   }
@@ -445,6 +448,7 @@ class _SixWebMultiSelectMenuEntryState
                           return _SixWebMultiSelectTile(
                             label: option.label,
                             subtitle: option.subtitle,
+                            badge: option.badge,
                             icon: Icons.person_outline_rounded,
                             selected: _selection.contains(option.value),
                             onTap: () => _toggle(option.value),
@@ -503,10 +507,12 @@ class _SixWebMultiSelectTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.subtitle,
+    this.badge,
   });
 
   final String label;
   final String? subtitle;
+  final String? badge;
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
@@ -564,6 +570,27 @@ class _SixWebMultiSelectTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (badge != null) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: tokens.surfaceMuted,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: tokens.cardBorder),
+                    ),
+                    child: Text(
+                      badge!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: tokens.primaryText,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

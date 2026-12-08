@@ -34,8 +34,10 @@ import '../theme/web_theme_tokens.dart';
 
 
 class OperacoesCaixaWebPage extends StatefulWidget {
-  const OperacoesCaixaWebPage({super.key, this.embedded = false, this.onBack, this.idCaixaInicial, this.idMovimentoInicial});
+  const OperacoesCaixaWebPage({super.key, this.embedded = false, this.onBack, this.idCaixaInicial, this.idMovimentoInicial, this.onCaixaDisponivelParaVenda, this.caixaService});
 
+  final CaixaService? caixaService;
+  final VoidCallback? onCaixaDisponivelParaVenda;
   final String? idCaixaInicial;
   final String? idMovimentoInicial;
   final bool embedded;
@@ -63,7 +65,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     _periodoIntervaloPersonalizado,
   ];
 
-  final CaixaService _caixaService = CaixaModule.caixaService;
+  late final CaixaService _caixaService = widget.caixaService ?? CaixaModule.caixaService;
   final ScrollController _scrollController = ScrollController();
 
   final TextEditingController _trocoInicialController = TextEditingController();
@@ -290,7 +292,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             );
       }
 
-      await UsuarioService().buscarDadosDoUsuario_atualizaProviders();
+      if (widget.onCaixaDisponivelParaVenda == null) {
+        await UsuarioService().buscarDadosDoUsuario_atualizaProviders();
+      }
       final List<Object?> dados = await Future.wait<Object?>(<Future<Object?>>[
         _caixaService.buscarSessaoAtual(),
         _caixaService.listarSessoesAbertas(),
@@ -305,6 +309,24 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
               : informacoesBasicas.caixas
                   .map((nome) => CaixaOuGuiche(id: nome, nome: nome))
                   .toList(growable: false);
+
+      if (!mounted) return;
+      final continuarVenda = widget.onCaixaDisponivelParaVenda;
+      if (continuarVenda != null) {
+        if (sessao != null && _sessaoCaixaAberta(sessao)) {
+          continuarVenda();
+          return;
+        }
+        setState(() {
+          _usuarioEhAdministrador = usuarioEhAdministrador;
+          _caixasDisponiveis = caixas;
+          _ocupados = {
+            ...informacoesBasicas.idsGuichesOcupados,
+            for (final aberta in sessoesAbertas) aberta.idCaixaOuGuiche,
+          };
+        });
+        return;
+      }
 
       final bool podeExibirTodosOsCaixas =
           (usuarioEhAdministrador || _somenteEstorno) && caixas.length > 1;
@@ -561,6 +583,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                 padding: SixWebPageShell.scrollPadding,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
+                    if (widget.onCaixaDisponivelParaVenda != null) {
+                      return _buildPainelAbertura(theme);
+                    }
                     final isWide = constraints.maxWidth >= 1120;
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2002,6 +2027,15 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     return novo;
   }
 
+  String? _responsavelDoCaixa(CaixaOuGuiche caixa) {
+    final sessao = _sessaoAbertaPorCaixa(caixa);
+    final nome = sessao?.nomeColaboradorAbertura.trim() ?? '';
+    if (nome.isNotEmpty) return nome;
+    return sessao != null || _ocupados.contains(caixa.id)
+        ? context.t('cashDesk.occupied')
+        : null;
+  }
+
   Widget _buildFiltroCaixaAction() => SixWebMultiSelectField(
     width: 260,
     label: context.t('cashDesk.filter.title'),
@@ -2020,7 +2054,11 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     emptyLabel: _txt('caixa.operacoes.mobile.noCashDesk', 'Nenhum caixa disponível.'),
     selectedValues: _selecaoAtual,
     options: [for (final caixa in _caixasDisponiveis)
-      SixWebMultiSelectOption(value: caixa.id, label: caixa.nome)],
+      SixWebMultiSelectOption(
+        value: caixa.id,
+        label: caixa.nome,
+        badge: _responsavelDoCaixa(caixa),
+      )],
     onChanged: (ids) {
       setState(() {
         _idsFiltro = ids;
@@ -2553,6 +2591,11 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       );
       if (!mounted) return;
       _trocoInicialController.clear();
+      final continuarVenda = widget.onCaixaDisponivelParaVenda;
+      if (continuarVenda != null) {
+        continuarVenda();
+        return;
+      }
       await _carregarDadosIniciais();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
