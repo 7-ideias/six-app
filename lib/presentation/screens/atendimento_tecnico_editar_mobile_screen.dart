@@ -1,3 +1,5 @@
+import '../components/assistencia_numero_copiavel.dart';
+import '../../core/utils/assistencia_limites.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -322,7 +324,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
     );
 
     return SixMobilePageShell(
-      title: _t('atendimentoTecnico.mobile.editTitle', 'Editar atendimento'),
+      title: context.t('assist.edit'),
       backgroundColor: _backgroundColor,
       primaryColor: _primaryColor,
       secondaryColor: _secondaryColor,
@@ -402,16 +404,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  widget.atendimento.numero,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: _onPrimaryColor,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
+                AssistenciaNumeroCopiavel(widget.atendimento.numeroCurto, cor: _onPrimaryColor),
                 SizedBox(height: 6),
                 Text(
                   responsavel == null || responsavel.trim().isEmpty
@@ -448,6 +441,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
           if (context.watch<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR')) _responsavelSelectorField(),
           SizedBox(height: 12),
           TextField(
+            maxLength: AssistenciaLimites.descricao,
             controller: _descricaoController,
             decoration: _inputDecoration(
               label: 'Descrição interna',
@@ -458,6 +452,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
           _sectionTitle('Equipamento'),
           SizedBox(height: 12),
           TextField(
+            maxLength: AssistenciaLimites.tipoEquipamento,
             controller: _tipoController,
             decoration: _inputDecoration(
               label: 'Tipo de equipamento',
@@ -469,6 +464,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
             children: <Widget>[
               Expanded(
                 child: TextField(
+                  maxLength: AssistenciaLimites.marca,
                   controller: _marcaController,
                   decoration: _inputDecoration(
                     label: 'Marca',
@@ -479,6 +475,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
               SizedBox(width: 10),
               Expanded(
                 child: TextField(
+                  maxLength: AssistenciaLimites.modelo,
                   controller: _modeloController,
                   decoration: _inputDecoration(
                     label: 'Modelo',
@@ -493,6 +490,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
             children: <Widget>[
               Expanded(
                 child: TextField(
+                  maxLength: AssistenciaLimites.numeroSerie,
                   controller: _numeroSerieController,
                   decoration: _inputDecoration(
                     label: 'Nº série',
@@ -503,6 +501,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
               SizedBox(width: 10),
               Expanded(
                 child: TextField(
+                  maxLength: AssistenciaLimites.imei,
                   controller: _imeiController,
                   decoration: _inputDecoration(
                     label: 'IMEI',
@@ -514,6 +513,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
           ),
           SizedBox(height: 12),
           TextField(
+            maxLength: AssistenciaLimites.acessorios,
             controller: _acessoriosController,
             minLines: 2,
             maxLines: 3,
@@ -527,6 +527,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
           _sectionTitle('Relato técnico'),
           SizedBox(height: 12),
           TextField(
+            maxLength: AssistenciaLimites.defeito,
             controller: _defeitoController,
             minLines: 3,
             maxLines: 5,
@@ -538,6 +539,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
           ),
           SizedBox(height: 12),
           TextField(
+            maxLength: AssistenciaLimites.diagnostico,
             controller: _diagnosticoController,
             minLines: 2,
             maxLines: 4,
@@ -583,6 +585,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
           _sectionTitle('Auditoria'),
           SizedBox(height: 12),
           TextField(
+            maxLength: AssistenciaLimites.observacaoAuditoria,
             controller: _observacaoAuditoriaController,
             minLines: 2,
             maxLines: 4,
@@ -1020,7 +1023,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
             child: OutlinedButton.icon(
               onPressed: _salvando ? null : _abrirSelecaoItens,
               icon: Icon(Icons.add_shopping_cart_rounded),
-              label: Text('Adicionar produto ou serviço'),
+              label: Text(context.t('pdv.addProductOrService')),
             ),
           ),
         ],
@@ -1173,6 +1176,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
         builder:
             (_) => ProdutolistMobileScreen(
               isSelecao: true,
+              permitirCadastroNaSelecao: true,
               permitirSelecaoMultipla: true,
             ),
       ),

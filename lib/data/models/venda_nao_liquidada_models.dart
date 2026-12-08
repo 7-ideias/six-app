@@ -187,7 +187,9 @@ class VendaNaoLiquidadaModel {
 }
 
 class VendaNaoLiquidadaRecebimentoModel {
+  final String? idMovimentoEstornavel;
   const VendaNaoLiquidadaRecebimentoModel({
+    this.idMovimentoEstornavel,
     required this.id,
     required this.tipoLiquidacao,
     required this.valorLiquidado,
@@ -219,6 +221,7 @@ class VendaNaoLiquidadaRecebimentoModel {
     Map<String, dynamic> json,
   ) {
     return VendaNaoLiquidadaRecebimentoModel(
+      idMovimentoEstornavel: json['idMovimentoEstornavel']?.toString(),
       id: (json['id'] ?? '').toString(),
       tipoLiquidacao: (json['tipoLiquidacao'] ?? json['tipo'] ?? '').toString(),
       valorLiquidado: VendaNaoLiquidadaModel._toDouble(

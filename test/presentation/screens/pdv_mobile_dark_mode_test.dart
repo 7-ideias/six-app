@@ -136,6 +136,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final themeCase in _themeCases) {
+    testWidgets('skeleton do caixa até confirmar a sessão em ${themeCase.description}', (
+      WidgetTester tester,
+    ) async {
+      final session = Completer<CaixaSessao?>();
+      await _pumpPdv(
+        tester,
+        themeCase: themeCase,
+        caixaApiClient: _FakeCaixaApiClient(sessionCompleter: session),
+        settle: false,
+      );
+      final skeleton = find.byKey(const ValueKey('pdv-session-skeleton'));
+      expect(skeleton, findsOneWidget);
+      for (final icon in [
+        Icons.shopping_bag_outlined,
+        Icons.add_shopping_cart_rounded,
+        Icons.payments_outlined,
+        Icons.build_circle_outlined,
+      ]) {
+        expect(find.byIcon(icon), findsOneWidget);
+      }
+      expect(find.text('Verificando sessão do caixa'), findsNothing);
+      expect(find.text('Abrir caixa'), findsNothing);
+      session.complete(_openSession());
+      await tester.pumpAndSettle();
+      expect(skeleton, findsNothing);
+      expect(find.text('Adicionar produto ou serviço'), findsWidgets);
+      expect(find.text('Vendas a receber'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('operador só pode selecionar produtos depois de abrir o caixa', (
     WidgetTester tester,
   ) async {

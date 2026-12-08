@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
 import '../../data/services/caixa/caixa_api_client.dart' show CaixaApiException;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -28,12 +29,16 @@ typedef OperacoesCaixaNowProvider = DateTime Function();
 class OperacoesCaixaMobileScreen extends StatefulWidget {
   const OperacoesCaixaMobileScreen({
     super.key,
+    this.idCaixaInicial,
+    this.idMovimentoInicial,
     this.caixaService,
     this.usuarioAtualLoader,
     this.collaboratorNameProvider,
     this.nowProvider,
   });
 
+  final String? idCaixaInicial;
+  final String? idMovimentoInicial;
   final CaixaService? caixaService;
   final OperacoesCaixaUsuarioLoader? usuarioAtualLoader;
   final OperacoesCaixaCollaboratorNameProvider? collaboratorNameProvider;
@@ -135,7 +140,7 @@ class _OperacoesCaixaMobileScreenState
           await UsuarioService().buscarDadosDoUsuario_atualizaProviders();
         };
     _nowProvider = widget.nowProvider ?? DateTime.now;
-    _carregarDadosIniciais();
+    _abrirCaixaInicial();
   }
 
   @override
@@ -182,8 +187,13 @@ class _OperacoesCaixaMobileScreenState
     return sessao != null && _sessaoCaixaAberta(sessao);
   }
 
+  bool get _somenteEstorno {
+    final acesso = context.read<ColaboradorAutorizacoesProvider?>();
+    return acesso?.podeEstornarRecebimentos == true && acesso?.podeReceberVendaPdv != true;
+  }
+
   bool get _podeFiltrarTodosOsCaixas =>
-      _usuarioEhAdministrador && _caixasDisponiveis.length > 1;
+      (_usuarioEhAdministrador || _somenteEstorno) && _caixasDisponiveis.length > 1;
 
   bool get _visaoConsolidada =>
       _podeFiltrarTodosOsCaixas &&
@@ -256,6 +266,20 @@ class _OperacoesCaixaMobileScreenState
     }
   }
 
+  Future<void> _abrirCaixaInicial() async {
+    await _carregarDadosIniciais(idCaixaPreferencial: widget.idCaixaInicial);
+    final id = widget.idMovimentoInicial;
+    if (!mounted || id == null) return;
+    final movimento = _movimentos
+        .where((item) => item.idMovimento == id)
+        .firstOrNull;
+    if (movimento == null) {
+      _snack(context.t('sale.movementUnavailable'));
+      return;
+    }
+    await _abrirDetalhesMovimentoSheet(movimento);
+  }
+
   Future<void> _carregarDadosIniciais({String? idCaixaPreferencial}) async {
     if (mounted) {
       setState(() {
@@ -309,7 +333,7 @@ class _OperacoesCaixaMobileScreenState
       );
 
       final bool podeExibirTodosOsCaixas =
-          usuarioEhAdministrador && caixas.length > 1;
+          (usuarioEhAdministrador || _somenteEstorno) && caixas.length > 1;
       final idsFiltro = podeExibirTodosOsCaixas
           ? _idsFiltro?.intersection(caixas.map((c) => c.id).toSet())
           : null;
@@ -549,6 +573,7 @@ class _OperacoesCaixaMobileScreenState
 
   @override
   Widget build(BuildContext context) {
+    context.select<ColaboradorAutorizacoesProvider?, bool>((p) => p?.podeEstornarRecebimentos == true && p?.podeReceberVendaPdv != true);
     context.select<LocaleSettingsProvider, String>(
       (LocaleSettingsProvider provider) =>
           '${provider.currencyCode}|${provider.thousandSeparator}|'
@@ -578,7 +603,7 @@ class _OperacoesCaixaMobileScreenState
           icon: Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        actions: <Widget>[
+        actions: _somenteEstorno ? const [] : <Widget>[
           IconButton(
             tooltip: _txt(
               'caixa.operacoes.mobile.newMovement',
@@ -646,6 +671,10 @@ class _OperacoesCaixaMobileScreenState
       );
     }
 
+    if (_somenteEstorno) return Column(children: [
+      if (_podeFiltrarTodosOsCaixas) _buildFiltroCaixasCard(),
+      if (_loading) _buildInitialLoadingPanel() else _buildHistorico(),
+    ]);
     return _successState(
       key: ValueKey<String>(
         _visaoConsolidada
@@ -2360,7 +2389,7 @@ class _OperacoesCaixaMobileScreenState
                       value: observacao,
                       multiline: true,
                     ),
-                    if (!cancelada) ...<Widget>[
+                    if (!cancelada && (movimento.estornoDisponivel ? context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true : !movimento.recebimentoVinculadoAoFinanceiro && !_somenteEstorno && (!movimento.ehRecebimento || context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true))) ...<Widget>[
                       SizedBox(height: 16),
                       OutlinedButton.icon(
                         onPressed:
@@ -2371,7 +2400,7 @@ class _OperacoesCaixaMobileScreenState
                                   await _cancelarMovimento(movimento);
                                 },
                         icon: Icon(Icons.cancel_outlined),
-                        label: Text(_txt('common.cancel', 'Cancelar')),
+                        label: Text(movimento.estornoDisponivel ? context.t('receipt.reverse') : _txt('common.cancel', 'Cancelar')),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: SixMobilePalette.error,
                           minimumSize: Size.fromHeight(48),
@@ -3833,20 +3862,8 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Future<void> _cancelarMovimento(MovimentoCaixa movimento) async {
-    if (movimento.recebimentoVinculadoAoFinanceiro) {
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(context.t('caixa.operacoes.cancelDialogTitle')),
-          content: Text(context.t('cashDesk.movement.cancelInAgenda')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(context.t('common.close')),
-            ),
-          ],
-        ),
-      );
+    if (movimento.estornoDisponivel) {
+      if (await revisarEstornoMobile(context, movimento.idMovimento, movimento.codigoOperacao) && mounted) await _carregarDadosIniciais();
       return;
     }
     final String forma = _descricaoTipoRecebimentoMovimento(movimento);

@@ -1,3 +1,4 @@
+import '../../core/utils/numero_publico.dart';
 import '../../core/utils/company_time.dart';
 
 class ConsultaVendasFiltro {
@@ -255,7 +256,7 @@ class VendaConsultaResumo {
   final LicencaVendida? licenca;
 
   String get identificadorPreferencial =>
-      codigoOperacao.trim().isNotEmpty ? codigoOperacao : idOperacao;
+      numeroPublico(codigoOperacao, idOperacao);
 
   factory VendaConsultaResumo.fromJson(Map<String, dynamic> json, {dynamic licenca}) {
     return VendaConsultaResumo(
@@ -379,6 +380,7 @@ class ItemVendaDetalhe {
 
 class RecebimentoVendaDetalhe {
   const RecebimentoVendaDetalhe({
+    this.estornoDisponivel = false,
     required this.idRecebimento,
     required this.origem,
     required this.dataHora,
@@ -393,6 +395,7 @@ class RecebimentoVendaDetalhe {
     required this.idSessaoCaixa,
   });
 
+  final bool estornoDisponivel;
   final String idRecebimento;
   final String origem;
   final DateTime? dataHora;
@@ -408,6 +411,7 @@ class RecebimentoVendaDetalhe {
 
   factory RecebimentoVendaDetalhe.fromJson(Map<String, dynamic> json) {
     return RecebimentoVendaDetalhe(
+      estornoDisponivel: json['estornoDisponivel'] == true,
       idRecebimento: json['idRecebimento']?.toString() ?? '',
       origem: json['origem']?.toString() ?? '',
       dataHora: _asDateTime(json['dataHoraUtc'] ?? json['dataHora']),

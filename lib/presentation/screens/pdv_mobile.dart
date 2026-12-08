@@ -37,6 +37,7 @@ import '../../providers/usuario_provider.dart';
 import '../components/mobile/six_mobile_page_shell.dart';
 import '../components/mobile/six_mobile_recebimento_bottom_sheet.dart';
 import '../components/mobile_motion.dart';
+import '../components/six_visual_asset_shimmer.dart';
 import '../coordinators/operational_procedure_flow_coordinator.dart';
 import 'operacoes_caixa_mobile_screen.dart';
 import 'produto_list_mobile_screen.dart';
@@ -845,16 +846,18 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   @override
   Widget build(BuildContext context) {
     final permissoes = context.watch<ColaboradorAutorizacoesProvider>();
-    if (!permissoes.podeAcessarFrenteCaixa) {
+    final aguardandoPermissoes = permissoes.loading && !permissoes.podeAcessarFrenteCaixa;
+    if (!permissoes.podeAcessarFrenteCaixa && !aguardandoPermissoes) {
       return Scaffold(
         appBar: AppBar(title: Text(context.t('web.navigation.operations.pos'))),
-        body: Center(child: permissoes.loading
-            ? const CircularProgressIndicator()
-            : Text(context.t('cards.error.permission'))),
+        body: Center(child: Text(context.t('cards.error.permission'))),
       );
     }
-    registrarAcessoVisivel(context, permissoes.podeRegistrarVendaPdv
-        ? PermissaoColaborador.vendas : PermissaoColaborador.receber);
+    if (!aguardandoPermissoes) {
+      registrarAcessoVisivel(context, permissoes.podeRegistrarVendaPdv
+          ? PermissaoColaborador.vendas : PermissaoColaborador.receber);
+    }
+    final skeleton = aguardandoPermissoes || (_podeReceber && _carregandoSessaoCaixa);
     final temItens = _itens.isNotEmpty;
     final bottomPadding = temItens ? 16.0 : 28.0;
 
@@ -872,7 +875,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       initialContentSpacing: 4,
       scrollEffectOffset: 24,
       scrolledSurfaceOpacity: 0.66,
-      actions: _aguardandoCaixaParaVenda ? const <Widget>[] : <Widget>[
+      actions: !skeleton && _aguardandoCaixaParaVenda ? const <Widget>[] : <Widget>[
         IconButton(
           tooltip: context.t('pdv.addProductOrService'),
           onPressed:
@@ -900,7 +903,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
             physics: AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomPadding),
             children: <Widget>[
-              if (_aguardandoCaixaParaVenda)
+              if (!skeleton && _aguardandoCaixaParaVenda)
                 _buildCaixaObrigatorioNotice()
               else ...<Widget>[
                 SixStaggeredEntry(
@@ -923,17 +926,25 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                         ),
                       );
                     },
-                    child: _buildHeader(),
+                    child: skeleton
+                        ? Semantics(
+                            key: const ValueKey('pdv-session-skeleton'),
+                            liveRegion: true,
+                            excludeSemantics: true,
+                            label: _txt('pdv.cashSessionCheckingTitle', 'Verificando sessão do caixa'),
+                            child: _buildInitialSaleHero(skeleton: true),
+                          )
+                        : _buildHeader(),
                   ),
                 ),
-                SizedBox(height: temItens ? 12 : 10),
+                SizedBox(height: temItens && !skeleton ? 12 : 10),
                 SixStaggeredEntry(
                   delay: Duration(milliseconds: 70),
                   duration: _entryDuration,
                   beginOffset: Offset(0, 0.035),
-                  child: _buildQuickActionsCard(vendaIniciada: temItens),
+                  child: _buildQuickActionsCard(vendaIniciada: temItens && !skeleton, skeleton: skeleton),
                 ),
-                if (temItens) ...<Widget>[
+                if (temItens && !skeleton) ...<Widget>[
                   SizedBox(height: 12),
                   AnimatedSwitcher(
                     duration: Duration(milliseconds: 240),
@@ -953,12 +964,13 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   ),
                 ],
               ],
-              if (_podeReceber && !temItens && !_editandoVendaNaoLiquidada) ...[
+              if ((_podeReceber || aguardandoPermissoes) && !temItens && !_editandoVendaNaoLiquidada) ...[
                 const SizedBox(height: 12),
                 _buildQuickActionButton(
                   label: context.t('atendimento.mobile.salesToReceiveTitle'),
                   helper: context.t('atendimento.mobile.salesToReceiveSubtitle'),
                   icon: Icons.payments_outlined,
+                  skeleton: skeleton,
                   onTap: () => _abrirRecebiveis(VendasNaoLiquidadasMobileScreen()),
                 ),
                 const SizedBox(height: 8),
@@ -966,6 +978,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   label: context.t('atendimento.mobile.servicesToReceiveTitle'),
                   helper: context.t('atendimento.mobile.servicesToReceiveSubtitle'),
                   icon: Icons.build_circle_outlined,
+                  skeleton: skeleton,
                   onTap: () => _abrirRecebiveis(
                     AtendimentosTecnicosPendentesPagamentoMobileScreen(),
                   ),
@@ -976,7 +989,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           ),
         );
       },
-      bottomNavigationBar: _aguardandoCaixaParaVenda || _itens.isEmpty ? null : _buildBottomActions(),
+      bottomNavigationBar: skeleton || _aguardandoCaixaParaVenda || _itens.isEmpty ? null : _buildBottomActions(),
     );
   }
 
@@ -990,25 +1003,13 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   Widget _buildCaixaObrigatorioNotice() {
     final Color color =
         _erroSessaoCaixa ? SixMobilePalette.error : _warningColor;
-    final String title =
-        _carregandoSessaoCaixa
-            ? _txt(
-              'pdv.cashSessionCheckingTitle',
-              'Verificando sessão do caixa',
-            )
-            : _erroSessaoCaixa
+    final String title = _erroSessaoCaixa
             ? _txt(
               'pdv.cashSessionUnavailableTitle',
               'Não foi possível validar o caixa',
             )
             : context.t('homeToday.cashClosed');
-    final String message =
-        _carregandoSessaoCaixa
-            ? _txt(
-              'pdv.cashSessionCheckingMessage',
-              'Aguarde a sincronização antes de lançar uma nova venda.',
-            )
-            : _erroSessaoCaixa
+    final String message = _erroSessaoCaixa
             ? _txt(
               'pdv.cashSessionUnavailableMessage',
               'Atualize a sessão ou acesse operações de caixa para conferir a situação.',
@@ -1030,9 +1031,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Icon(
-                _carregandoSessaoCaixa
-                    ? Icons.sync_rounded
-                    : Icons.lock_open_rounded,
+                Icons.lock_open_rounded,
                 color: color,
               ),
               SizedBox(width: 10),
@@ -1070,8 +1069,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
             children: <Widget>[
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed:
-                      _carregandoSessaoCaixa ? null : _carregarSessaoCaixa,
+                  onPressed: _carregarSessaoCaixa,
                   icon: Icon(Icons.refresh_rounded),
                   label: Text(_txt('common.refresh', 'Atualizar')),
                   style: OutlinedButton.styleFrom(
@@ -1108,7 +1106,10 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     );
   }
 
-  Widget _buildQuickActionsCard({required bool vendaIniciada}) {
+  Widget _buildQuickActionsCard({
+    required bool vendaIniciada,
+    bool skeleton = false,
+  }) {
     return Material(
       color: SixMobilePalette.surface,
       borderRadius: BorderRadius.circular(
@@ -1186,6 +1187,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                       duration: _entryDuration,
                       beginOffset: Offset(0, 0.035),
                       child: _buildQuickActionButton(
+                        skeleton: skeleton,
                         label: context.t('pdv.addProductOrService'),
                         helper: 'Escolher no catálogo',
                         icon: Icons.add_shopping_cart_rounded,
@@ -1201,6 +1203,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                       duration: _entryDuration,
                       beginOffset: Offset(0, 0.035),
                       child: _buildQuickActionButton(
+                        skeleton: skeleton,
                         label:
                             _buscandoCodigo
                                 ? 'Buscando...'
@@ -1226,6 +1229,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     required String helper,
     required IconData icon,
     required VoidCallback? onTap,
+    bool skeleton = false,
     bool loading = false,
     bool primary = false,
     bool compact = false,
@@ -1234,7 +1238,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       label: label,
       helper: helper,
       icon: icon,
-      onTap: onTap,
+      skeleton: skeleton,
+      onTap: skeleton ? null : onTap,
       loading: loading,
       primary: primary,
       compact: compact,
@@ -1388,7 +1393,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     );
   }
 
-  Widget _buildInitialSaleHero() {
+  Widget _buildInitialSaleHero({bool skeleton = false}) {
     final somenteRecebimento = !_editandoVendaNaoLiquidada && _podeReceber &&
         !context.read<ColaboradorAutorizacoesProvider>().podeRegistrarVendaPdv;
     return Container(
@@ -1426,37 +1431,49 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
             ),
           ),
           SizedBox(height: 8),
-          Text(
-            _editandoVendaNaoLiquidada
-                ? 'Revise os itens antes de receber.'
-                : somenteRecebimento ? context.t('pdv.receiveOnly.title')
-                : (_caixaAbertoParaVenda
-                    ? 'Seu caixa está pronto.'
-                    : context.t('pdv.sellWithoutPayment')),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: SixMobilePalette.titleText,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              height: 1.25,
+          if (skeleton) ...[
+            const _PdvSkeletonLine(width: 210, height: 20),
+            const SizedBox(height: 10),
+            const _PdvSkeletonLine(width: 260),
+            const SizedBox(height: 5),
+            const _PdvSkeletonLine(width: 220),
+            if (somenteRecebimento) ...[
+              const SizedBox(height: 5),
+              const _PdvSkeletonLine(width: 165),
+            ],
+          ] else ...[
+            Text(
+              _editandoVendaNaoLiquidada
+                  ? 'Revise os itens antes de receber.'
+                  : somenteRecebimento ? context.t('pdv.receiveOnly.title')
+                  : (_caixaAbertoParaVenda
+                      ? 'Seu caixa está pronto.'
+                      : context.t('pdv.sellWithoutPayment')),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: SixMobilePalette.titleText,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                height: 1.25,
+              ),
             ),
-          ),
-          SizedBox(height: 10),
-          Text(
-            _editandoVendaNaoLiquidada
-                ? 'Escolha uma opção abaixo para continuar.'
-                : somenteRecebimento
-                    ? context.t('pdv.receiveOnly.message').replaceAll(
-                        '{action}', context.t('atendimento.mobile.salesToReceiveTitle'))
-                    : 'Escolha uma opção abaixo para começar.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: SixMobilePalette.mutedText,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              height: 1.35,
+            SizedBox(height: 10),
+            Text(
+              _editandoVendaNaoLiquidada
+                  ? 'Escolha uma opção abaixo para continuar.'
+                  : somenteRecebimento
+                      ? context.t('pdv.receiveOnly.message').replaceAll(
+                          '{action}', context.t('atendimento.mobile.salesToReceiveTitle'))
+                      : 'Escolha uma opção abaixo para começar.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: SixMobilePalette.mutedText,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
             ),
-          ),
+          ],
           SizedBox(height: 4),
         ],
       ),
@@ -1495,6 +1512,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   }
 
   Widget _buildSessaoAtivaOverlayBadge() {
+    if (_carregandoSessaoCaixa && _podeReceber) {
+      return const _PdvSkeletonLine(width: 84, height: 26);
+    }
     if (!_caixaAbertoParaVenda) {
       return SizedBox.shrink();
     }
@@ -2514,6 +2534,29 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   }
 }
 
+class _PdvSkeletonLine extends StatelessWidget {
+  const _PdvSkeletonLine({required this.width, this.height = 14});
+
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.accessibleNavigationOf(context)) {
+      return Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: SixMobilePalette.border,
+          borderRadius: BorderRadius.circular(6),
+        ),
+      );
+    }
+    return SixVisualAssetShimmer(width: width, height: height, borderRadius: 6);
+  }
+}
+
 class _PdvActionButton extends StatefulWidget {
   const _PdvActionButton({
     required this.label,
@@ -2521,6 +2564,7 @@ class _PdvActionButton extends StatefulWidget {
     required this.icon,
     required this.onTap,
     required this.pressDuration,
+    this.skeleton = false,
     this.loading = false,
     this.primary = false,
     this.compact = false,
@@ -2532,6 +2576,7 @@ class _PdvActionButton extends StatefulWidget {
   final IconData icon;
   final VoidCallback? onTap;
   final Duration pressDuration;
+  final bool skeleton;
   final bool loading;
   final bool primary;
   final bool compact;
@@ -2639,30 +2684,36 @@ class _PdvActionButtonState extends State<_PdvActionButton> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color:
-                                _disabled
-                                    ? SixMobilePalette.mutedText
-                                    : foreground,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                        if (widget.skeleton) ...[
+                          const _PdvSkeletonLine(width: 155),
+                          const SizedBox(height: 5),
+                          const _PdvSkeletonLine(width: 110, height: 10),
+                        ] else ...[
+                          Text(
+                            widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color:
+                                  _disabled
+                                      ? SixMobilePalette.mutedText
+                                      : foreground,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          widget.helper,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: supporting,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                          SizedBox(height: 2),
+                          Text(
+                            widget.helper,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: supporting,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),

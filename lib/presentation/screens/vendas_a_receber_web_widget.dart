@@ -1,3 +1,10 @@
+import '../components/web/six_web_sale_cancellation_blocked_dialog.dart';
+import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
+import '../components/cancelamento_venda_feedback.dart';
+import 'operacoes_caixa_web_page.dart';
+import 'consulta_vendas_web_page.dart';
+import '../components/consulta_numero_venda.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -176,7 +183,10 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       final sessaoInicial = await _buscarIdSessaoCaixaAberta();
       if (!mounted) return;
       if (sessaoInicial == null) {
-        _snack(context.t('pdv.openForPayment'));
+        await _mostrarAviso(
+          context.t('vendasAReceber.receiptFailed'),
+          mensagem: context.t('pdv.openForPayment'),
+        );
         return;
       }
       final SixWebRecebimentoResultado? resultado =
@@ -221,7 +231,10 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       final idSessaoCaixa = await _buscarIdSessaoCaixaAberta();
       if (!mounted) return;
       if (idSessaoCaixa != sessaoInicial) {
-        _snack(context.t('pdv.openForPayment'));
+        await _mostrarAviso(
+          context.t('vendasAReceber.receiptFailed'),
+          mensagem: context.t('pdv.openForPayment'),
+        );
         return;
       }
       if (resultado.total) {
@@ -241,7 +254,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
           ),
         );
         if (mounted) {
-          _snack(vendaRecebidaMensagem);
+          await _mostrarAviso(vendaRecebidaMensagem);
         }
       } else {
         await _acoesFinanceiras.executarAbatimento(
@@ -257,13 +270,16 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
           ),
         );
         if (mounted) {
-          _snack(parcialRecebidaMensagem);
+          await _mostrarAviso(parcialRecebidaMensagem);
         }
       }
-      await _carregar();
-    } catch (e) {
+      if (mounted) await _carregar();
+    } catch (_) {
       if (!mounted) return;
-      _snack(e.toString().replaceAll('Exception: ', ''));
+      await _mostrarAviso(
+        context.t('vendasAReceber.receiptFailed'),
+        mensagem: context.t('vendasAReceber.checkSale'),
+      );
     } finally {
       if (mounted) setState(() => _processando = false);
     }
@@ -294,7 +310,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                 ),
                 ),
                 content: Text(
-                  '${venda.descricao}\n${_formatarValor(venda.valorAberto)}\n\n'
+                  '${venda.codigoOperacao.isEmpty ? venda.descricao : context.t('sale.numberLabel').replaceAll('{n}', venda.codigoOperacao)}\n${_formatarValor(venda.valorAberto)}\n\n'
                   '${context.t('vendasAReceber.cancelDescription', fallback: 'Esta ação apaga a operação e devolve os produtos ao estoque quando aplicável.')}',
                 ),
                 actions: <Widget>[
@@ -312,7 +328,92 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
               ),
         ) ??
         false;
-    if (confirmou) await _cancelarVendaNaoLiquidada(venda);
+    if (mounted && confirmou) await _cancelarVendaNaoLiquidada(venda);
+  }
+
+  Future<void> _avisarCancelamento(
+    VendaNaoLiquidadaModel venda,
+    CancelamentoVendaBloqueado? bloqueio,
+  ) async {
+    final permissoes = context.read<ColaboradorAutorizacoesProvider>();
+    final numero = venda.codigoOperacao;
+    final identificador = numero.isEmpty ? venda.idOperacaoApp : numero;
+    final verHistorico =
+        identificador.isNotEmpty && permissoes.podeConsultarVendas;
+    final verMovimento = podeAbrirMovimentoDaVenda(bloqueio, permissoes);
+    final mensagem = mensagemCancelamentoVenda(
+      context,
+      bloqueio,
+      _formatarValor,
+      incluirResumo: false,
+    );
+    final opcoes = bloqueio != null && permissoes.podeEstornarRecebimentos
+        ? rotulosParaEstorno(bloqueio, venda, _formatarValor, _formatarData)
+        : const <String, String>{};
+    final escolher = context
+        .t('receipt.select')
+        .replaceAll('{count}', opcoes.length.toString());
+    final acao = await showSixWebDialog<String>(
+      context: context,
+      builder: (dialog) => SixWebSaleCancellationBlockedDialog(
+        closed: bloqueio?.situacao == 'FECHADO',
+        sale: numero,
+        desk: bloqueio?.nomeCaixa,
+        received: bloqueio?.recebido == null ? null : _formatarValor(bloqueio!.recebido!),
+        outstanding: bloqueio?.saldo == null ? null : _formatarValor(bloqueio!.saldo!),
+        message: mensagem,
+        actions: [
+          if (verHistorico && (opcoes.isNotEmpty || verMovimento))
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, 'historico'),
+              child: Text(context.t('sale.history')),
+            ),
+          if (opcoes.length == 1)
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, opcoes.keys.single),
+              child: Text(context.t('receipt.review').replaceAll(
+                '{amount}', _formatarValor(bloqueio!.estornos.single.valor),
+              )),
+            ),
+          if (opcoes.length > 1)
+            SeletorEstornoWeb(
+              opcoes: opcoes,
+              escolher: escolher,
+              onSelected: (id) => Navigator.pop(dialog, id),
+            ),
+          if (verHistorico && opcoes.isEmpty && !verMovimento)
+            FilledButton.icon(
+              icon: const Icon(Icons.history_rounded),
+              onPressed: () => Navigator.pop(dialog, 'historico'),
+              label: Text(context.t('sale.history')),
+            ),
+          if (verMovimento)
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, 'movimento'),
+              child: Text(context.t('sale.movement')),
+            ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (acao != null && bloqueio?.estornos.any((opcao) => opcao.movimento == acao) == true) {
+      if (await revisarEstornoWeb(context, acao, numero) && mounted) await _carregar();
+    } else if (acao == 'historico') {
+      await showVendaDetalheWebDialog(
+        context: context,
+        identificador: identificador,
+      );
+      if (mounted) await _carregar();
+    } else if (acao == 'movimento') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => OperacoesCaixaWebPage(
+            idCaixaInicial: bloqueio!.idCaixa,
+            idMovimentoInicial: bloqueio.idMovimento,
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _cancelarVendaNaoLiquidada(VendaNaoLiquidadaModel venda) async {
@@ -321,24 +422,42 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
     try {
       await _api.cancelar(idRecebimento: venda.idRecebimento);
       if (!mounted) return;
-      _snack(
+      await _mostrarAviso(
         context.t(
           'vendasAReceber.saleCancelled',
           fallback: 'Venda em aberto cancelada.',
         ),
       );
-      await _carregar();
+      if (mounted) await _carregar();
     } catch (e) {
       if (!mounted) return;
-      _snack(e.toString().replaceAll('Exception: ', ''));
+      final bloqueio = e is VendaNaoLiquidadaApiException ? e.bloqueio : null;
+      await _avisarCancelamento(venda, bloqueio);
+      if (mounted && bloqueio != null) await _carregar();
     } finally {
       if (mounted) setState(() => _processando = false);
     }
   }
 
-  void _snack(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+  Future<void> _mostrarAviso(String titulo, {String? mensagem}) async {
+    await showSixWebDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        icon: Image.asset(
+          'assets/images/atendimento mobile/acao-operacoes-caixa.webp',
+          height: 88,
+          excludeFromSemantics: true,
+        ),
+        title: Text(titulo),
+        content: mensagem == null ? null : Text(mensagem),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogContext.t('common.close')),
+          ),
+        ],
+      ),
     );
   }
 
@@ -864,6 +983,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
+                  if (venda.codigoOperacao.isNotEmpty) NumeroVendaCopiavel(venda.codigoOperacao),
                   Text(
                     venda.descricao,
                     maxLines: 2,

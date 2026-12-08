@@ -97,6 +97,7 @@ class _ProdutoFiltroMenuOpcao<T> {
 Future<T?> showProdutoListaSelecaoWebDialog<T>({
   required BuildContext context,
   bool permitirSelecaoMultipla = false,
+  bool permitirCadastroNaSelecao = false,
   String tipoInicial = 'PRODUTO',
   bool apenasAtivosNoBackend = false,
   double widthFactor = 0.88,
@@ -162,6 +163,7 @@ Future<T?> showProdutoListaSelecaoWebDialog<T>({
               ),
               child: SubPainelWebProdutoLista(
                 isSelecao: true,
+                permitirCadastroNaSelecao: permitirCadastroNaSelecao,
                 permitirSelecaoMultipla: permitirSelecaoMultipla,
                 tipoInicial: tipoInicial,
                 apenasAtivosNoBackend: apenasAtivosNoBackend,
@@ -178,6 +180,7 @@ class SubPainelWebProdutoLista extends StatelessWidget {
   const SubPainelWebProdutoLista({
     super.key,
     this.isSelecao = false,
+    this.permitirCadastroNaSelecao = false,
     this.modoEdicao = false,
     this.permitirSelecaoMultipla = false,
     this.tipoInicial = 'PRODUTO',
@@ -186,6 +189,7 @@ class SubPainelWebProdutoLista extends StatelessWidget {
   });
 
   final bool isSelecao;
+  final bool permitirCadastroNaSelecao;
   final bool modoEdicao;
   final bool permitirSelecaoMultipla;
   final String tipoInicial;
@@ -196,6 +200,7 @@ class SubPainelWebProdutoLista extends StatelessWidget {
   Widget build(BuildContext context) {
     final body = ProdutoListaBody(
       isSelecao: isSelecao,
+      permitirCadastroNaSelecao: permitirCadastroNaSelecao,
       modoEdicao: modoEdicao,
       permitirSelecaoMultipla: permitirSelecaoMultipla,
       tipoInicial: tipoInicial,
@@ -214,6 +219,7 @@ class ProdutoListaBody extends StatefulWidget {
   const ProdutoListaBody({
     super.key,
     this.isSelecao = false,
+    this.permitirCadastroNaSelecao = false,
     this.modoEdicao = false,
     this.permitirSelecaoMultipla = false,
     this.tipoInicial = 'PRODUTO',
@@ -222,6 +228,7 @@ class ProdutoListaBody extends StatefulWidget {
   });
 
   final bool isSelecao;
+  final bool permitirCadastroNaSelecao;
   final bool modoEdicao;
   final bool permitirSelecaoMultipla;
   final String tipoInicial;
@@ -1414,6 +1421,14 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
           context.t('common.refresh', fallback: 'Atualizar'),
           _recarregar,
         ),
+        if (widget.permitirCadastroNaSelecao &&
+            context.watch<ColaboradorAutorizacoesProvider?>()?.podeCadastrarTipo(tipoSelecionado) == true)
+          _headerButton(
+            context,
+            Icons.add_rounded,
+            context.t(_isProdutoSelecionado ? 'catalogHub.actions.newProduct' : 'catalogHub.actions.newService'),
+            () => _acaoVazio(_isProdutoSelecionado ? AcaoCatalogo.criarProduto : AcaoCatalogo.criarServico),
+          ),
         if (widget.isSelecao &&
             widget.permitirSelecaoMultipla &&
             _produtosSelecionados.isNotEmpty)

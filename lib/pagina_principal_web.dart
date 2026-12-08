@@ -104,7 +104,8 @@ part 'pdv_page_web_cockpit_section.dart';
 part 'presentation/screens/pdv_web.dart';
 
 class PaginaPrincipalWeb extends StatefulWidget {
-  const PaginaPrincipalWeb({super.key, this.initialDestination, this.caixaService});
+  const PaginaPrincipalWeb({super.key, this.initialDestination, this.caixaService, this.procedureCoordinator});
+  final OperationalProcedureFlowCoordinator? procedureCoordinator;
   final CaixaService? caixaService;
   final WebNavigationDestination? initialDestination;
 
@@ -152,8 +153,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       widget.caixaService ?? CaixaModule.caixaService;
   final VendaNaoLiquidadaApiClient _vendaNaoLiquidadaApiClient =
       VendaNaoLiquidadaApiClient();
-  final OperationalProcedureFlowCoordinator _procedureCoordinator =
-      OperationalProcedureFlowCoordinator();
+  late final OperationalProcedureFlowCoordinator _procedureCoordinator =
+      widget.procedureCoordinator ?? OperationalProcedureFlowCoordinator();
 
   late final WebNavigationDestinationResolver _webNavigationResolver;
   WebAppRouter? _browserRouter;
@@ -213,6 +214,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   ModuloCentralPDV _moduloAtual = ModuloCentralPDV.seletor;
   ModuloCentralPDV? _moduloRetornoOperacoesCaixa;
+  bool _abrindoCaixaParaVenda = false;
 
   final List<Map<String, dynamic>> _produtosSelecionados =
       <Map<String, dynamic>>[];
@@ -1740,6 +1742,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   Future<void> _abrirOperacoesCaixa({
     ModuloCentralPDV retorno = ModuloCentralPDV.seletor,
+    bool abrirParaVenda = false,
   }) async {
     final ProcedureFlowResult result = await _procedureCoordinator.execute(
       context: context,
@@ -1747,6 +1750,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     );
     if (!mounted || !result.shouldContinue) return;
     setState(() {
+      _abrindoCaixaParaVenda = abrirParaVenda;
       _moduloRetornoOperacoesCaixa = retorno;
       _moduloAtual = ModuloCentralPDV.operacoesCaixa;
     });
@@ -3226,8 +3230,13 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         );
 
       case ModuloCentralPDV.operacoesCaixa:
+        final aberturaPdv = _abrindoCaixaParaVenda &&
+            _moduloRetornoOperacoesCaixa == ModuloCentralPDV.vendas;
         return Expanded(
           child: OperacoesCaixaWebPage(
+            key: ValueKey(aberturaPdv),
+            caixaService: _caixaService,
+            onCaixaDisponivelParaVenda: aberturaPdv ? _voltarDeOperacoesCaixa : null,
             embedded: true,
             onBack: _voltarDeOperacoesCaixaSeNecessario(),
           ),

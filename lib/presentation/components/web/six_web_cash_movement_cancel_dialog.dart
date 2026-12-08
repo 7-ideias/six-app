@@ -9,6 +9,7 @@ import '../../theme/web_theme_tokens.dart';
 
 Future<bool> showSixWebCashMovementCancelDialog({
   required BuildContext context,
+  String? efeitoEstorno,
   required String operationLabel,
   required String paymentMethodLabel,
   required String amountLabel,
@@ -32,6 +33,7 @@ Future<bool> showSixWebCashMovementCancelDialog({
         animation: animation,
         reduceMotion: reduceMotion,
         child: SixWebCashMovementCancelDialog(
+          efeitoEstorno: efeitoEstorno,
           operationLabel: operationLabel,
           paymentMethodLabel: paymentMethodLabel,
           amountLabel: amountLabel,
@@ -55,6 +57,7 @@ Future<bool> showSixWebCashMovementCancelDialog({
 class SixWebCashMovementCancelDialog extends StatefulWidget {
   const SixWebCashMovementCancelDialog({
     super.key,
+    this.efeitoEstorno,
     required this.operationLabel,
     required this.paymentMethodLabel,
     required this.amountLabel,
@@ -62,6 +65,7 @@ class SixWebCashMovementCancelDialog extends StatefulWidget {
     required this.errorMessageBuilder,
   });
 
+  final String? efeitoEstorno;
   final String operationLabel;
   final String paymentMethodLabel;
   final String amountLabel;
@@ -146,8 +150,19 @@ class _SixWebCashMovementCancelDialogState
     _cancel();
   }
 
-  String _txt(String key, String fallback) =>
-      context.t(key, fallback: fallback);
+  String _txt(String key, String fallback) {
+    if (widget.efeitoEstorno != null) {
+      switch (key) {
+        case 'caixa.operacoes.cancelDialogTitle':
+        case 'caixa.operacoes.cancelDialogConfirm': return context.t('receipt.reverse');
+        case 'caixa.operacoes.cancelDialogSubtitle': return widget.efeitoEstorno!;
+        case 'caixa.operacoes.cancelDialogChecklist': return context.t('receipt.reverseHint');
+        case 'caixa.operacoes.cancelDialogSuccessTitle': return context.t('receipt.reversed');
+        case 'caixa.operacoes.cancelDialogSuccessMessage': return context.t('agenda.adjustments.reversedSuccess');
+      }
+    }
+    return context.t(key, fallback: fallback);
+  }
 
   @override
   Widget build(BuildContext context) {

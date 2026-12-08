@@ -1,3 +1,5 @@
+import '../components/assistencia_numero_copiavel.dart';
+import '../../core/utils/assistencia_limites.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:convert';
@@ -389,11 +391,11 @@ class _AtendimentoTecnicoEditarDialogState
     });
   }
 
-  Future<void> _abrirSelecaoItens(String tipoInicial) async {
+  Future<void> _abrirSelecaoItens() async {
     final result = await showProdutoListaSelecaoWebDialog<dynamic>(
       context: context,
       permitirSelecaoMultipla: true,
-      tipoInicial: tipoInicial,
+      permitirCadastroNaSelecao: true,
       widthFactor: 0.88,
       heightFactor: 0.86,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
@@ -973,10 +975,7 @@ class _AtendimentoTecnicoEditarDialogState
             canPop: !_salvando,
             child: Semantics(
               namesRoute: true,
-              label: _t(
-                'atendimentoTecnico.edit.dialogTitle',
-                'Editar atendimento técnico',
-              ),
+              label: context.t('assist.edit'),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxWidth: 980,
@@ -1032,10 +1031,7 @@ class _AtendimentoTecnicoEditarDialogState
                                             CrossAxisAlignment.start,
                                         children: <Widget>[
                                           Text(
-                                            _t(
-                                              'atendimentoTecnico.edit.dialogHeadline',
-                                              'Editar ${widget.atendimento.numero}',
-                                            ),
+                                            context.t('assist.edit'),
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: theme.textTheme.headlineSmall
@@ -1045,6 +1041,7 @@ class _AtendimentoTecnicoEditarDialogState
                                                   height: 1.15,
                                                 ),
                                           ),
+                                          AssistenciaNumeroCopiavel(widget.atendimento.numeroCurto),
                                           const SizedBox(height: 8),
                                           Text(
                                             _t(
@@ -1119,6 +1116,7 @@ class _AtendimentoTecnicoEditarDialogState
                                       ),
                                     _grid(<Widget>[
                                       TextField(
+                                        maxLength: AssistenciaLimites.descricao,
                                         controller: _descricaoController,
                                         decoration: InputDecoration(
                                           labelText: _t(
@@ -1221,6 +1219,7 @@ class _AtendimentoTecnicoEditarDialogState
                                         ),
                                       ),
                                       TextField(
+                                        maxLength: AssistenciaLimites.tipoEquipamento,
                                         controller: _tipoEquipamentoController,
                                         decoration: InputDecoration(
                                           labelText: _t(
@@ -1230,6 +1229,7 @@ class _AtendimentoTecnicoEditarDialogState
                                         ),
                                       ),
                                       TextField(
+                                        maxLength: AssistenciaLimites.marca,
                                         controller: _marcaController,
                                         decoration: InputDecoration(
                                           labelText: _t(
@@ -1239,6 +1239,7 @@ class _AtendimentoTecnicoEditarDialogState
                                         ),
                                       ),
                                       TextField(
+                                        maxLength: AssistenciaLimites.modelo,
                                         controller: _modeloController,
                                         decoration: InputDecoration(
                                           labelText: _t(
@@ -1248,6 +1249,7 @@ class _AtendimentoTecnicoEditarDialogState
                                         ),
                                       ),
                                       TextField(
+                                        maxLength: AssistenciaLimites.numeroSerie,
                                         controller: _numeroSerieController,
                                         decoration: InputDecoration(
                                           labelText: _t(
@@ -1257,6 +1259,7 @@ class _AtendimentoTecnicoEditarDialogState
                                         ),
                                       ),
                                       TextField(
+                                        maxLength: AssistenciaLimites.imei,
                                         controller: _imeiController,
                                         decoration: const InputDecoration(
                                           labelText: 'IMEI',
@@ -1265,6 +1268,7 @@ class _AtendimentoTecnicoEditarDialogState
                                     ]),
                                     const SizedBox(height: 12),
                                     TextField(
+                                      maxLength: AssistenciaLimites.acessorios,
                                       controller: _acessoriosController,
                                       minLines: 2,
                                       maxLines: 3,
@@ -1277,6 +1281,7 @@ class _AtendimentoTecnicoEditarDialogState
                                     ),
                                     const SizedBox(height: 12),
                                     TextField(
+                                      maxLength: AssistenciaLimites.defeito,
                                       controller: _defeitoController,
                                       minLines: 2,
                                       maxLines: 4,
@@ -1289,6 +1294,7 @@ class _AtendimentoTecnicoEditarDialogState
                                     ),
                                     const SizedBox(height: 12),
                                     TextField(
+                                      maxLength: AssistenciaLimites.diagnostico,
                                       controller: _diagnosticoController,
                                       minLines: 2,
                                       maxLines: 4,
@@ -1303,6 +1309,7 @@ class _AtendimentoTecnicoEditarDialogState
                                     _buildPhotosSection(theme, tokens),
                                     const SizedBox(height: 12),
                                     TextField(
+                                      maxLength: AssistenciaLimites.observacaoAuditoria,
                                       controller:
                                           _observacaoAuditoriaController,
                                       minLines: 2,
@@ -1335,40 +1342,10 @@ class _AtendimentoTecnicoEditarDialogState
                                           ),
                                         ),
                                         const SizedBox(width: 8),
-                                        OutlinedButton.icon(
-                                          onPressed:
-                                              _salvando
-                                                  ? null
-                                                  : () => _abrirSelecaoItens(
-                                                    'PRODUTO',
-                                                  ),
-                                          icon: const Icon(
-                                            Icons.inventory_2_outlined,
-                                          ),
-                                          label: Text(
-                                            _t(
-                                              'atendimentoTecnico.edit.addPart',
-                                              'Adicionar peça',
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
                                         FilledButton.icon(
-                                          onPressed:
-                                              _salvando
-                                                  ? null
-                                                  : () => _abrirSelecaoItens(
-                                                    'SERVICO',
-                                                  ),
-                                          icon: const Icon(
-                                            Icons.handyman_outlined,
-                                          ),
-                                          label: Text(
-                                            _t(
-                                              'atendimentoTecnico.edit.addService',
-                                              'Adicionar serviço',
-                                            ),
-                                          ),
+                                          onPressed: _salvando ? null : _abrirSelecaoItens,
+                                          icon: const Icon(Icons.add_rounded),
+                                          label: Text(context.t('pdv.addProductOrService')),
                                         ),
                                       ],
                                     ),

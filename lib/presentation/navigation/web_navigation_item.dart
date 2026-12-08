@@ -125,6 +125,7 @@ enum WebNavigationPermission {
   podeAcessarPainelSuper,
   podeAcessarFinanceiro,
   podeReceberNoCaixa,
+  podeEstornarRecebimentos,
 }
 
 enum WebNavigationVisibilityKind { authenticated, anyOf, unresolved }

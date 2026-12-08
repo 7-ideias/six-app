@@ -27,6 +27,7 @@ class ProdutolistMobileScreen extends StatefulWidget {
   const ProdutolistMobileScreen({
     super.key,
     this.isSelecao = false,
+    this.permitirCadastroNaSelecao = false,
     this.permitirSelecaoMultipla = false,
     this.tipoInicial = 'PRODUTO',
     this.apenasAtivosNoBackend = false,
@@ -35,6 +36,7 @@ class ProdutolistMobileScreen extends StatefulWidget {
   });
 
   final bool isSelecao;
+  final bool permitirCadastroNaSelecao;
   final bool permitirSelecaoMultipla;
   final String tipoInicial;
   final bool apenasAtivosNoBackend;
@@ -807,6 +809,12 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
           actions:
               isSelecao
                   ? <Widget>[
+                    if (widget.permitirCadastroNaSelecao &&
+                        context.watch<ColaboradorAutorizacoesProvider?>()?.podeCadastrarTipo(tipoSelecionado) == true)
+                      TextButton(
+                        onPressed: () => _acaoVazio(_isProdutoSelecionado ? AcaoCatalogo.criarProduto : AcaoCatalogo.criarServico),
+                        child: Text(context.t(_isProdutoSelecionado ? 'catalogHub.actions.newProduct' : 'catalogHub.actions.newService')),
+                      ),
                     if (!_selecaoPdv ||
                         todosProdutos.isNotEmpty && _catalogoPdv != null)
                       Padding(

@@ -869,6 +869,26 @@ extension AtendimentoMobileCardPreferenciaApi
     }
   }
 
+  // Compras ocupa a posição de RECEBER nas preferências já salvas.
+  static List<AtendimentoMobileCardPreferencia> ordemVisivel(
+    List<AtendimentoMobileCardPreferencia> ordem,
+  ) => [
+    for (final item in ordem)
+      if (item != AtendimentoMobileCardPreferencia.compras)
+        item == AtendimentoMobileCardPreferencia.receber
+            ? AtendimentoMobileCardPreferencia.compras
+            : item,
+  ];
+
+  // A API de preferências ainda valida os sete códigos históricos.
+  static List<String> codigosParaApi(List<AtendimentoMobileCardPreferencia> ordem) => [
+    for (final item in ordem)
+      item == AtendimentoMobileCardPreferencia.compras
+          ? AtendimentoMobileCardPreferencia.receber.codigo
+          : item.codigo,
+    AtendimentoMobileCardPreferencia.compras.codigo,
+  ];
+
   static List<AtendimentoMobileCardPreferencia> normalizarOrdem(
     dynamic value,
   ) {

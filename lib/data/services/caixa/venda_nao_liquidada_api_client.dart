@@ -102,8 +102,44 @@ class VendaNaoLiquidadaApiException implements Exception {
   final int statusCode;
   final String body;
 
+  CancelamentoVendaBloqueado? get bloqueio {
+    if (statusCode != 409) return null;
+    try {
+      final payload = jsonDecode(body);
+      if (payload is! Map || payload['code'] != 'AGF_010') return null;
+      final contexto = payload['cancelamento'];
+      return CancelamentoVendaBloqueado(contexto is Map ? contexto : const {});
+    } on FormatException {
+      return null;
+    }
+  }
+
   @override
   String toString() {
     return 'VendaNaoLiquidadaApiException(statusCode: $statusCode, body: $body)';
   }
+}
+
+class CancelamentoVendaBloqueado {
+  CancelamentoVendaBloqueado(Map contexto)
+    : estornos = [
+        if (contexto['estornos'] is List)
+          for (final item in (contexto['estornos'] as List).whereType<Map>())
+            if (item['movimento'] is String && item['valor'] is num)
+              (movimento: item['movimento'] as String, valor: (item['valor'] as num).toDouble(),
+               forma: item['forma']?.toString() ?? ''),
+      ],
+      situacao = contexto['situacao']?.toString() ?? 'HISTORICO',
+      nomeCaixa = contexto['nomeCaixa']?.toString() ?? '',
+      idCaixa = contexto['idCaixa']?.toString(),
+      idMovimento = contexto['idMovimento']?.toString(),
+      idOperador = contexto['idOperador']?.toString(),
+      recebido = double.tryParse('${contexto['valorRecebido']}'),
+      saldo = double.tryParse('${contexto['saldo']}');
+
+  final List<({String movimento, double valor, String forma})> estornos;
+  final String situacao;
+  final String nomeCaixa;
+  final String? idCaixa, idMovimento, idOperador;
+  final double? recebido, saldo;
 }
