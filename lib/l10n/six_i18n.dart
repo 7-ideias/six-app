@@ -77,6 +77,14 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'vendasAReceber.receiptFailed':
+        'Não foi possível receber a venda',
+    'vendasAReceber.cancelFailed':
+        'Não foi possível cancelar a venda',
+    'vendasAReceber.cancelInCashOperations':
+        'Esta venda já tem movimentação de caixa. Para cancelá-la, acesse Operações de caixa.',
+    'vendasAReceber.checkSale':
+        'Atualize a lista e confira a situação da venda antes de tentar novamente.',
     'assist.confirmStatus': 'Confirmar mudança de status',
     'assist.confirm': 'Confirmar',
     'assist.progress': 'Progresso da assistência',
@@ -3716,6 +3724,14 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'vendasAReceber.receiptFailed':
+        'Could not collect payment',
+    'vendasAReceber.cancelFailed':
+        'Could not cancel the sale',
+    'vendasAReceber.cancelInCashOperations':
+        'This sale already has a register transaction. To cancel it, open Register operations.',
+    'vendasAReceber.checkSale':
+        'Refresh the list and check the sale status before trying again.',
     'assist.confirmStatus': 'Confirm status change',
     'assist.confirm': 'Confirm',
     'assist.progress': 'Service progress',
@@ -7128,6 +7144,14 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'vendasAReceber.receiptFailed':
+        'No se pudo cobrar la venta',
+    'vendasAReceber.cancelFailed':
+        'No se pudo cancelar la venta',
+    'vendasAReceber.cancelInCashOperations':
+        'Esta venta ya tiene movimientos de caja. Para cancelarla, abre Operaciones de caja.',
+    'vendasAReceber.checkSale':
+        'Actualiza la lista y revisa el estado de la venta antes de volver a intentarlo.',
     'assist.confirmStatus': 'Confirmar cambio de estado',
     'assist.confirm': 'Confirmar',
     'assist.progress': 'Progreso de la asistencia',

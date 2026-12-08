@@ -176,7 +176,10 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       final sessaoInicial = await _buscarIdSessaoCaixaAberta();
       if (!mounted) return;
       if (sessaoInicial == null) {
-        _snack(context.t('pdv.openForPayment'));
+        await _mostrarAviso(
+          context.t('vendasAReceber.receiptFailed'),
+          mensagem: context.t('pdv.openForPayment'),
+        );
         return;
       }
       final SixWebRecebimentoResultado? resultado =
@@ -221,7 +224,10 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       final idSessaoCaixa = await _buscarIdSessaoCaixaAberta();
       if (!mounted) return;
       if (idSessaoCaixa != sessaoInicial) {
-        _snack(context.t('pdv.openForPayment'));
+        await _mostrarAviso(
+          context.t('vendasAReceber.receiptFailed'),
+          mensagem: context.t('pdv.openForPayment'),
+        );
         return;
       }
       if (resultado.total) {
@@ -241,7 +247,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
           ),
         );
         if (mounted) {
-          _snack(vendaRecebidaMensagem);
+          await _mostrarAviso(vendaRecebidaMensagem);
         }
       } else {
         await _acoesFinanceiras.executarAbatimento(
@@ -257,13 +263,16 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
           ),
         );
         if (mounted) {
-          _snack(parcialRecebidaMensagem);
+          await _mostrarAviso(parcialRecebidaMensagem);
         }
       }
-      await _carregar();
-    } catch (e) {
+      if (mounted) await _carregar();
+    } catch (_) {
       if (!mounted) return;
-      _snack(e.toString().replaceAll('Exception: ', ''));
+      await _mostrarAviso(
+        context.t('vendasAReceber.receiptFailed'),
+        mensagem: context.t('vendasAReceber.checkSale'),
+      );
     } finally {
       if (mounted) setState(() => _processando = false);
     }
@@ -312,7 +321,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
               ),
         ) ??
         false;
-    if (confirmou) await _cancelarVendaNaoLiquidada(venda);
+    if (mounted && confirmou) await _cancelarVendaNaoLiquidada(venda);
   }
 
   Future<void> _cancelarVendaNaoLiquidada(VendaNaoLiquidadaModel venda) async {
@@ -321,24 +330,47 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
     try {
       await _api.cancelar(idRecebimento: venda.idRecebimento);
       if (!mounted) return;
-      _snack(
+      await _mostrarAviso(
         context.t(
           'vendasAReceber.saleCancelled',
           fallback: 'Venda em aberto cancelada.',
         ),
       );
-      await _carregar();
+      if (mounted) await _carregar();
     } catch (e) {
       if (!mounted) return;
-      _snack(e.toString().replaceAll('Exception: ', ''));
+      await _mostrarAviso(
+        context.t('vendasAReceber.cancelFailed'),
+        mensagem: context.t(
+          e is VendaNaoLiquidadaApiException && e.vinculadaAoCaixa
+              ? 'vendasAReceber.cancelInCashOperations'
+              : 'vendasAReceber.checkSale',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _processando = false);
     }
   }
 
-  void _snack(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+  Future<void> _mostrarAviso(String titulo, {String? mensagem}) async {
+    await showSixWebDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        icon: Image.asset(
+          'assets/images/atendimento mobile/acao-operacoes-caixa.webp',
+          height: 88,
+          excludeFromSemantics: true,
+        ),
+        title: Text(titulo),
+        content: mensagem == null ? null : Text(mensagem),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogContext.t('common.close')),
+          ),
+        ],
+      ),
     );
   }
 
