@@ -58,34 +58,38 @@ class GestaoMobileAssetsContextController extends ChangeNotifier {
 
   Future<void> _initializeFromLocalManifest() async {
     if (_disposed || kIsWeb) return;
-    final String empresaId = await _perfilNegocioService.empresaAtual();
-    await _visualAssetSyncService.restoreLocalState();
+    final generation = ++_generation;
+    try {
+      final String empresaId = await _perfilNegocioService.empresaAtual();
+      await _visualAssetSyncService.restoreLocalState();
 
-    bool restored = false;
-    final String? environment = _visualAssetSyncService.environment;
-    if (environment != null) {
-      final Map<String, dynamic>? cached =
-          await _manifestCacheService.load(
-        kind: 'gestao_mobile',
-        companyId: empresaId,
-        environment: environment,
-      );
-      if (cached != null && !_disposed) {
-        try {
-          _empresaId = empresaId;
-          _assets = GestaoMobileAssetsModel.fromJson(cached);
-          restored = true;
-          notifyListeners();
-        } catch (error) {
-          debugPrint('[GestaoMobile] manifesto local inválido: $error');
+      if (_disposed || generation != _generation) return;
+      final String? environment = _visualAssetSyncService.environment;
+      if (environment != null) {
+        final Map<String, dynamic>? cached =
+            await _manifestCacheService.load(
+          kind: 'gestao_mobile_cards',
+          companyId: empresaId,
+          environment: environment,
+        );
+        if (_disposed || generation != _generation) return;
+        if (cached != null) {
+          try {
+            _empresaId = empresaId;
+            _assets = GestaoMobileAssetsModel.fromJson(cached);
+            notifyListeners();
+          } catch (error) {
+            debugPrint('[GestaoMobile] manifesto local inválido: $error');
+          }
         }
       }
-    }
 
-    final bool versionChanged =
-        await _visualAssetSyncService.initialize();
-    if (!restored || versionChanged) {
-      await _reloadWithShimmer();
+      await _visualAssetSyncService.initialize();
+      if (!_disposed && generation == _generation) await refresh();
+    } catch (error) {
+      if (_disposed || generation != _generation) return;
+      debugPrint('[GestaoMobile] falha ao restaurar imagens: $error');
+      await refresh();
     }
   }
 
@@ -93,7 +97,7 @@ class GestaoMobileAssetsContextController extends ChangeNotifier {
     final String current = await _perfilNegocioService.empresaAtual();
     if (_disposed || current != companyId) return;
     await _manifestCacheService.remove(
-      kind: 'gestao_mobile',
+      kind: 'gestao_mobile_cards',
       companyId: companyId,
     );
     await _reloadWithShimmer();
@@ -134,7 +138,7 @@ class GestaoMobileAssetsContextController extends ChangeNotifier {
       final String version =
           _visualAssetSyncService.version ?? '000000000000';
       final bool cached = await _manifestCacheService.prefetchAndSave(
-        kind: 'gestao_mobile',
+        kind: 'gestao_mobile_cards',
         companyId: empresaId,
         environment: environment,
         assetsVersion: version,
@@ -166,13 +170,9 @@ class GestaoMobileAssetsContextController extends ChangeNotifier {
     ++_generation;
     _empresaId = null;
 
-    if (_empresaProvider.empresa == null) {
-      if (_assets != null) {
-        _assets = null;
-        notifyListeners();
-      }
-      return;
-    }
+    _assets = null;
+    notifyListeners();
+    if (_empresaProvider.empresa == null) return;
 
     scheduleMicrotask(_initializeFromLocalManifest);
   }

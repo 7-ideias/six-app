@@ -176,7 +176,7 @@ void main() {
       area: GestaoMobileArea.pessoas,
       colaboradorProvider: _CollaboratorProvider(),
     );
-    expect(find.text('Fornecedores'), findsOneWidget);
+    expect(find.text('Fornecedores'), findsNothing);
     expect(find.text('Desempenho do colaborador'), findsNothing);
   });
 
@@ -316,44 +316,39 @@ void main() {
     // O selo Experimental foi removido do fluxo atual de configurações.
   });
 
-  testWidgets('exibe indicadores carregados e atenção de estoque baixo', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('reordena Reservas e restaura o catálogo ao voltar de Pessoas', (tester) async {
     await _pumpGestao(tester);
-
-    expect(find.text('24'), findsOneWidget);
-    expect(find.text('5'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
-    expect(find.text('Produtos'), findsOneWidget);
-    expect(
-      find.byKey(
-        const ValueKey<String>(
-          'management-summary-catalog-low-stock-attention-dot',
-        ),
-      ),
-      findsOneWidget,
-    );
-    // Atenção indicada pelo ponto visual identificado acima.
-    // Ação antiga 'Ver itens' foi substituída pelo resumo compacto.
-    // O ponto de atenção acima permanece como indicação funcional.
+    final reservas = find.byKey(const ValueKey<String>('RESERVAS'));
+    final produtos = find.byKey(const ValueKey<String>('PRODUTOS_SERVICOS'));
+    final destino = tester.getCenter(produtos);
+    final gesto = await tester.startGesture(tester.getCenter(reservas));
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesto.moveTo(destino);
+    await tester.pump(const Duration(milliseconds: 160));
+    await gesto.up();
+    await tester.pump(const Duration(milliseconds: 240));
+    expect(tester.getCenter(reservas), destino);
+    await _pumpGestao(tester, area: GestaoMobileArea.pessoas);
+    expect(find.text('Visão geral'), findsNothing);
+    await _pumpGestao(tester);
+    expect(tester.getCenter(reservas), destino);
   });
 
-  testWidgets('não exibe bolinha de atenção quando estoque baixo é zero', (
-    WidgetTester tester,
-  ) async {
-    await _pumpGestao(tester, snapshot: _zeroLowStockSnapshot);
-
-    expect(find.text('0'), findsOneWidget);
-    expect(
-      find.byKey(
-        const ValueKey<String>(
-          'management-summary-catalog-low-stock-attention-dot',
-        ),
-      ),
-      findsNothing,
-    );
-    expect(find.text('Estoque precisa de atenção'), findsNothing);
-  });
+  for (final brightness in Brightness.values) {
+    testWidgets('grade do catálogo em ${brightness.name} com Reservas inativo', (tester) async {
+      final navigations = <String>[];
+      await _pumpGestao(tester, brightness: brightness, navigations: navigations);
+      final cards = ['PRODUTOS_SERVICOS', 'ESTOQUE', 'CATALOGO_VIRTUAL', 'RESERVAS']
+          .map((id) => tester.getRect(find.byKey(ValueKey<String>(id)))).toList();
+      expect(cards.map((rect) => rect.size).toSet(), hasLength(1));
+      expect(cards[0].top, cards[1].top);
+      expect(cards[0].left, cards[2].left);
+      expect(find.text('Visão geral'), findsNothing);
+      expect(find.text('AÇÕES PRINCIPAIS'), findsNothing);
+      await tester.tap(find.text('Reservas'));
+      expect(navigations, isEmpty);
+    });
+  }
 
   testWidgets(
     'exibe estado sem dados sem preencher indicadores com zero falso',
@@ -365,8 +360,8 @@ void main() {
         navigations: navigations,
       );
 
-      expect(find.text('Catálogo sem dados para exibir'), findsOneWidget);
-      expect(find.text('--'), findsWidgets);
+      expect(find.text('Catálogo sem dados para exibir'), findsNothing);
+      expect(find.text('Produtos e Serviços'), findsOneWidget);
 
       await _pumpGestao(
         tester,
@@ -421,10 +416,8 @@ void main() {
     );
 
     expect(find.text('Produtos e Serviços'), findsNothing);
-    // O indicador de quantidade de categorias permanece visível, mesmo sem ação.
     expect(find.text('Estoque'), findsNothing);
     expect(find.text('Catálogo virtual'), findsNothing);
-    // Ausência das ações operacionais é o critério; indicadores continuam visíveis.
   });
 
   testWidgets('mantém leitura com escala de texto aumentada', (
@@ -448,6 +441,7 @@ void main() {
 
 Future<void> _pumpGestao(
   WidgetTester tester, {
+  Brightness brightness = Brightness.light,
   ManagementOverviewSnapshot snapshot = _loadedSnapshot,
   List<String>? navigations,
   MediaQueryData? mediaQueryData,
@@ -480,6 +474,7 @@ Future<void> _pumpGestao(
         ),
       ],
       child: MaterialApp(
+        theme: ThemeData(brightness: brightness),
         locale: const Locale('pt'),
         supportedLocales: const [Locale('pt'), Locale('en'), Locale('es')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -591,33 +586,3 @@ const ManagementOverviewSnapshot _emptySnapshot = ManagementOverviewSnapshot(
   people: ManagementSectionLoadState<ManagementPeopleOverview>.empty(),
   finance: ManagementSectionLoadState<ManagementFinanceOverview>.empty(),
 );
-
-const ManagementOverviewSnapshot _zeroLowStockSnapshot =
-    ManagementOverviewSnapshot(
-      catalog: ManagementSectionLoadState<ManagementCatalogOverview>.data(
-        ManagementCatalogOverview(
-          productCount: 18,
-          serviceCount: 6,
-          categoryCount: 5,
-          lowStockItems: 0,
-          attentionItems: 1,
-          isDemonstrationData: false,
-        ),
-      ),
-      people: ManagementSectionLoadState<ManagementPeopleOverview>.data(
-        ManagementPeopleOverview(
-          clientCount: 42,
-          collaboratorCount: 7,
-          activeCollaboratorCount: 6,
-          supplierCount: null,
-        ),
-      ),
-      finance: ManagementSectionLoadState<ManagementFinanceOverview>.data(
-        ManagementFinanceOverview(
-          totalEvents: 9,
-          receivableEvents: 6,
-          payableEvents: 3,
-          attentionEvents: 2,
-        ),
-      ),
-    );

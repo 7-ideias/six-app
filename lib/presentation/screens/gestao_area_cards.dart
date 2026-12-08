@@ -1,0 +1,184 @@
+part of 'gestao_mobile_screen.dart';
+
+class _AreaCards extends StatefulWidget {
+  const _AreaCards({
+    super.key,
+    required this.area,
+    required this.controller,
+    required this.topInset,
+    required this.navigate,
+    this.assets,
+  });
+  final GestaoMobileArea area;
+  final ScrollController controller;
+  final double topInset;
+  final ManagementMobileNavigate navigate;
+  final GestaoMobileAssetsContextController? assets;
+
+  @override
+  State<_AreaCards> createState() => _AreaCardsState();
+}
+
+class _AreaCardsState extends State<_AreaCards> {
+  late final GestaoMobileAssetsContextController assets;
+  late final MobileCardOrderPreferenceController<String> order;
+  bool get catalog => widget.area == GestaoMobileArea.catalogo;
+
+  @override
+  void initState() {
+    super.initState();
+    assets = widget.assets ?? GestaoMobileAssetsContextController();
+    assets.initialize();
+    order = MobileCardOrderPreferenceController<String>(
+      nomeDaTela: widget.area.name,
+      ordemPadrao:
+          catalog
+              ? PreferenciasIndividuaisDoUsuarioModel.padraoCatalogoMobile
+              : PreferenciasIndividuaisDoUsuarioModel.padraoPessoasMobile,
+      selecionarOrdem:
+          (prefs) =>
+              catalog
+                  ? prefs.ordemCardsCatalogoMobile
+                  : prefs.ordemCardsPessoasMobile,
+      persistirOrdem:
+          (value) => UsuarioService().atualizarPreferenciasIndividuais(
+            ordemCardsCatalogoMobile: catalog ? value : null,
+            ordemCardsPessoasMobile: catalog ? null : value,
+          ),
+    )..inicializar();
+  }
+
+  @override
+  void dispose() {
+    order.dispose();
+    if (widget.assets == null) assets.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<ColaboradorAutorizacoesProvider>();
+    void open(Widget page) => widget.navigate(context, page);
+    final cards = <GestaoMobileAssetSlot, (String, VoidCallback?)>{
+      if (catalog) ...{
+        if (auth.podeAcessarCatalogo)
+          GestaoMobileAssetSlot.produtosServicos: (
+            context.t(
+              'gestao.catalog.productsServices',
+              fallback: 'Produtos e Serviços',
+            ),
+            () => open(CatalogHealthMobileScreen()),
+          ),
+        if (auth.podeVerEstoqueDeProduto)
+          GestaoMobileAssetSlot.estoque: (
+            context.t('gestao.catalog.inventory', fallback: 'Estoque'),
+            () => open(EstoqueMobileScreen()),
+          ),
+        if (auth.podeAcessarCatalogo) ...{
+          GestaoMobileAssetSlot.catalogoVirtual: (
+            context.t('catalog.publicPage.title', fallback: 'Catálogo virtual'),
+            () => open(const CatalogoVirtualMobileScreen()),
+          ),
+          GestaoMobileAssetSlot.reservas: (
+            context.t(
+              'web.navigation.catalog.reservations',
+              fallback: 'Reservas',
+            ),
+            null,
+          ),
+        },
+      } else ...{
+        GestaoMobileAssetSlot.clientes: (
+          context.t('gestao.people.clients', fallback: 'Clientes'),
+          () => open(ClientesUsuarioMobileScreen()),
+        ),
+        if (auth.podeConsultarFornecedores)
+          GestaoMobileAssetSlot.fornecedores: (
+            context.t('gestao.people.suppliers', fallback: 'Fornecedores'),
+            () => open(const FornecedoresMobileScreen()),
+          ),
+        GestaoMobileAssetSlot.colaboradores: (
+          context.t('gestao.people.collaborators', fallback: 'Colaboradores'),
+          () => open(ColaboradoresUsuarioMobileScreen()),
+        ),
+        if (!auth.ehColaborador)
+          GestaoMobileAssetSlot.desempenho: (
+            context.t(
+              'gestao.people.performance',
+              fallback: 'Desempenho do colaborador',
+            ),
+            () => open(const DesempenhoColaboradorMobileScreen()),
+          ),
+      },
+    };
+    return SafeArea(
+      top: false,
+      child: ListView(
+        controller: widget.controller,
+        padding: EdgeInsets.fromLTRB(16, widget.topInset + 8, 16, 24),
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = (constraints.maxWidth - 12) / 2;
+              final scale = MediaQuery.textScalerOf(context).scale(1);
+              final height = width * 1.12 + (scale - 1).clamp(0.0, 2.0) * 48;
+              return ListenableBuilder(
+                listenable: Listenable.merge([order, assets]),
+                builder: (context, _) {
+                  return Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (final slot
+                          in order.ordem
+                              .map(GestaoMobileAssetSlot.fromBackend)
+                              .whereType<GestaoMobileAssetSlot>())
+                        if (cards.containsKey(slot))
+                          SizedBox(
+                            key: ValueKey(slot),
+                            width: width,
+                            height: height,
+                            child: SixMobileReorderableCard<String>(
+                              value: slot.backendCode,
+                              onReorder: order.reordenar,
+                              feedbackWidth: width,
+                              feedbackHeight: height,
+                              showHandle: false,
+                              handleColor: context.sixMobileColors.mutedText,
+                              cardBuilder:
+                                  () => SixMobileActionCard(
+                                    id: slot.backendCode,
+                                    title: cards[slot]!.$1,
+                                    onTap: cards[slot]!.$2,
+                                    url: assets.assets?.asset(slot)?.imagemUrl,
+                                    permissao:
+                                        slot ==
+                                                GestaoMobileAssetSlot
+                                                    .fornecedores
+                                            ? PermissaoColaborador
+                                                .fornecedoresRead
+                                            : null,
+                                  ),
+                            ),
+                          ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
+          if (!catalog && auth.ehSuperUsuario)
+            TextButton(
+              onPressed: () => open(const UsuariosSixoMobileScreen()),
+              child: Text(
+                context.t(
+                  'gestao.people.sixoUsers',
+                  fallback: 'Usuários do Sixo',
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

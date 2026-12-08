@@ -1,3 +1,4 @@
+import '../components/mobile/six_mobile_action_card.dart';
 import '../navigation/mobile_navigation_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -20,10 +21,8 @@ import 'package:sixpos/domain/services/usuario/usuario_service.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/mobile_motion.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_app_bar_profile_action.dart';
-import 'package:sixpos/presentation/components/mobile/six_imagem_canetinha.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_page_shell.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_reorderable_card.dart';
-import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import 'package:sixpos/presentation/components/six_visual_asset_shimmer.dart';
 import 'package:sixpos/presentation/controllers/mobile_card_order_preference_controller.dart';
 import 'package:sixpos/presentation/coordinators/operational_procedure_flow_coordinator.dart';
@@ -383,8 +382,14 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
                               feedbackHeight: cardHeight,
                               handleColor: _colors.mutedText,
                               showHandle: false,
-                              cardBuilder: () => _AtendimentoEditorialCard(
-                                data: action,
+                              cardBuilder: () => SixMobileActionCard(
+                                id: 'atendimento-action-${action.id}',
+                                title: action.title,
+                                url: action.contextualImageUrl,
+                                onTap: action.enabled ? action.onTap : null,
+                                assetContorno: action.assetContorno,
+                                assetAcento: action.assetAcento,
+                                fullCard: action.contextualImageFullCard,
                                 horizontal: horizontal,
                                 subtitle: !action.enabled && action.preferencia ==
                                         AtendimentoMobileCardPreferencia.consultarVendas
@@ -570,118 +575,6 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
     }
 
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
-  }
-}
-
-/// Mobile-only composition: neutral illustrated actions with the whole card tappable.
-class _AtendimentoEditorialCard extends StatelessWidget {
-  const _AtendimentoEditorialCard({required this.data, this.horizontal = false, this.subtitle});
-
-  final _PrimaryActionData data;
-  final bool horizontal;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.sixMobileColors;
-    final enabled = data.enabled && data.onTap != null;
-    final url = data.contextualImageUrl;
-    final fallback = ColoredBox(
-      color: const Color(0xFF25282C),
-      child: data.assetContorno == null ? null : Center(
-        child: SixImagemCanetinha(
-          assetContorno: data.assetContorno!,
-          assetAcento: data.assetAcento!,
-          largura: 72,
-          altura: 72,
-          fit: BoxFit.contain,
-          corContorno: Colors.white70,
-          corAcento: Colors.white70,
-        ),
-      ),
-    );
-    final illustration = url == null || kIsWeb
-        ? fallback
-        : SixCachedNetworkImage(
-            key: ValueKey<String>('atendimento-${data.id}-$url'),
-            imageUrl: url,
-            fit: data.contextualImageFullCard ? BoxFit.cover : BoxFit.contain,
-            alignment: horizontal ? const Alignment(0, -0.35) : Alignment.topCenter,
-            placeholder: const SixVisualAssetShimmer(borderRadius: 0),
-            errorBuilder: (_, __, ___) => fallback,
-          );
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: subtitle == null ? data.title : '${data.title}. $subtitle',
-      child: Opacity(
-        opacity: enabled ? 1 : 0.55,
-        child: Material(
-          key: ValueKey<String>('atendimento-action-${data.id}'),
-          color: const Color(0xFF202327),
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              ExcludeSemantics(
-                child: horizontal
-                    ? Row(children: <Widget>[
-                        const Spacer(flex: 4),
-                        Expanded(flex: 6, child: SizedBox.expand(child: illustration)),
-                      ])
-                    : illustration,
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: horizontal ? Alignment.centerLeft : Alignment.topCenter,
-                    end: horizontal ? Alignment.centerRight : Alignment.bottomCenter,
-                    colors: horizontal
-                        ? const <Color>[Color(0xFF202327), Color(0xF2202327), Color(0x00202327)]
-                        : const <Color>[Colors.transparent, Color(0x08000000), Color(0xE6000000)],
-                    stops: horizontal ? const <double>[0, .40, .85] : const <double>[0, .45, 1],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Align(
-                  alignment: horizontal ? Alignment.centerLeft : Alignment.bottomLeft,
-                  child: FractionallySizedBox(
-                    widthFactor: horizontal ? .66 : 1,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(data.title, style: const TextStyle(
-                          color: Colors.white, fontSize: 18, height: 1.12, fontWeight: FontWeight.w700,
-                        )),
-                        if (subtitle != null) ...<Widget>[
-                          const SizedBox(height: 6),
-                          Text(subtitle!, style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.3)),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              // Ink above image keeps press feedback visible on the entire card.
-              Positioned.fill(
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: enabled ? data.onTap : null,
-                    splashColor: colors.titleText.withValues(alpha: .10),
-                    highlightColor: Colors.white.withValues(alpha: .08),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 

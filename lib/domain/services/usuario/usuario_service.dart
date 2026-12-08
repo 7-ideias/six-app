@@ -91,6 +91,8 @@ class UsuarioService {
     Map<String, dynamic>? servicosEmAndamentoFiltrosMobile,
     Map<String, dynamic>? desempenhoInicioFiltrosWeb,
     Map<String, dynamic>? desempenhoInicioFiltrosMobile,
+    List<String>? ordemCardsCatalogoMobile,
+    List<String>? ordemCardsPessoasMobile,
     List<String>? ordemCardsGestaoMobile,
     List<String>? ordemCardsAtendimentoMobile,
     List<String>? ordemCardsVendasMobile,
@@ -183,6 +185,8 @@ class UsuarioService {
     if (desempenhoInicioFiltrosMobile != null) {
       body['desempenhoInicioFiltrosMobile'] = desempenhoInicioFiltrosMobile;
     }
+    if (ordemCardsCatalogoMobile != null) body['ordemCardsCatalogoMobile'] = ordemCardsCatalogoMobile;
+    if (ordemCardsPessoasMobile != null) body['ordemCardsPessoasMobile'] = ordemCardsPessoasMobile;
     if (ordemCardsGestaoMobile != null) {
       body['ordemCardsGestaoMobile'] = ordemCardsGestaoMobile;
     }
