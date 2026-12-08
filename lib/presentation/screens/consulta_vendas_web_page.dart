@@ -1,3 +1,4 @@
+import '../components/consulta_numero_venda.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -1073,6 +1074,17 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                 ],
               ),
               const SizedBox(height: 14),
+              ConsultaNumeroVenda(
+                api: _api,
+                abrir: (numero, detalhe) => showVendaDetalheWebDialog(
+                  context: context,
+                  identificador: numero,
+                  apiClient: _api,
+                  initialDetail: detalhe,
+                  onAbrirDevolucoes: widget.onAbrirDevolucoes,
+                ),
+              ),
+              const SizedBox(height: 12),
               GridView(
                 shrinkWrap: true,
                 primary: false,
@@ -1089,6 +1101,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                     key: const ValueKey('sales-filter-search'),
                     controller: _buscaController,
                     decoration: decoration.copyWith(
+                      suffixIcon: LimparCampoVenda(_buscaController),
                       labelText: _text(
                         context,
                         'sales.query.search',
@@ -1331,6 +1344,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                       decimal: true,
                     ),
                     decoration: decoration.copyWith(
+                      suffixIcon: LimparCampoVenda(_valorMinimoController),
                       prefixIcon: currencyPrefix,
                       labelText: _text(
                         context,
@@ -1348,6 +1362,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                       decimal: true,
                     ),
                     decoration: decoration.copyWith(
+                      suffixIcon: LimparCampoVenda(_valorMaximoController),
                       prefixIcon: currencyPrefix,
                       labelText: _text(
                         context,

@@ -33,8 +33,10 @@ import '../theme/web_theme_tokens.dart';
 
 
 class OperacoesCaixaWebPage extends StatefulWidget {
-  const OperacoesCaixaWebPage({super.key, this.embedded = false, this.onBack});
+  const OperacoesCaixaWebPage({super.key, this.embedded = false, this.onBack, this.idCaixaInicial, this.idMovimentoInicial});
 
+  final String? idCaixaInicial;
+  final String? idMovimentoInicial;
   final bool embedded;
   final VoidCallback? onBack;
 
@@ -128,7 +130,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     _dataHistoricoFinal = hoje;
     _dataHistoricoInicioPersonalizada = hoje;
     _dataHistoricoFimPersonalizada = hoje;
-    _carregarDadosIniciais();
+    _abrirCaixaInicial();
   }
 
   @override
@@ -250,6 +252,20 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       if (mounted) _mostrarErro(error.toString());
       return false;
     }
+  }
+
+  Future<void> _abrirCaixaInicial() async {
+    await _carregarDadosIniciais(idCaixaPreferencial: widget.idCaixaInicial);
+    final id = widget.idMovimentoInicial;
+    if (!mounted || id == null) return;
+    final movimento = _movimentos
+        .where((item) => item.idMovimento == id)
+        .firstOrNull;
+    if (movimento == null) {
+      _mostrarErro(context.t('sale.movementUnavailable'));
+      return;
+    }
+    await _abrirDetalhesMovimento(movimento);
   }
 
   Future<void> _carregarDadosIniciais({String? idCaixaPreferencial}) async {

@@ -28,12 +28,16 @@ typedef OperacoesCaixaNowProvider = DateTime Function();
 class OperacoesCaixaMobileScreen extends StatefulWidget {
   const OperacoesCaixaMobileScreen({
     super.key,
+    this.idCaixaInicial,
+    this.idMovimentoInicial,
     this.caixaService,
     this.usuarioAtualLoader,
     this.collaboratorNameProvider,
     this.nowProvider,
   });
 
+  final String? idCaixaInicial;
+  final String? idMovimentoInicial;
   final CaixaService? caixaService;
   final OperacoesCaixaUsuarioLoader? usuarioAtualLoader;
   final OperacoesCaixaCollaboratorNameProvider? collaboratorNameProvider;
@@ -135,7 +139,7 @@ class _OperacoesCaixaMobileScreenState
           await UsuarioService().buscarDadosDoUsuario_atualizaProviders();
         };
     _nowProvider = widget.nowProvider ?? DateTime.now;
-    _carregarDadosIniciais();
+    _abrirCaixaInicial();
   }
 
   @override
@@ -254,6 +258,20 @@ class _OperacoesCaixaMobileScreenState
       if (mounted) _snack(_mensagemErro(error));
       return false;
     }
+  }
+
+  Future<void> _abrirCaixaInicial() async {
+    await _carregarDadosIniciais(idCaixaPreferencial: widget.idCaixaInicial);
+    final id = widget.idMovimentoInicial;
+    if (!mounted || id == null) return;
+    final movimento = _movimentos
+        .where((item) => item.idMovimento == id)
+        .firstOrNull;
+    if (movimento == null) {
+      _snack(context.t('sale.movementUnavailable'));
+      return;
+    }
+    await _abrirDetalhesMovimentoSheet(movimento);
   }
 
   Future<void> _carregarDadosIniciais({String? idCaixaPreferencial}) async {

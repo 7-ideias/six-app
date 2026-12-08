@@ -1,3 +1,4 @@
+import '../components/consulta_numero_venda.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:async';
 
@@ -842,6 +843,18 @@ class _ConsultaVendasMobileScreenState
                       ticketMedio: resumo.ticketMedio,
                     ),
                   ),
+                  ConsultaNumeroVenda(
+                    api: _api,
+                    abrir: (numero, detalhe) => showVendaDetalheMobileSheet(
+                      context: context,
+                      identificador: numero,
+                      title: numero,
+                      api: _api,
+                      initialDetail: detalhe,
+                      scaffoldMessengerKey: _scaffoldMessengerKey,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   if (_exibirBusca) ...<Widget>[
                     const SizedBox(height: 14),
                     SixStaggeredEntry(
@@ -979,15 +992,21 @@ class _ConsultaVendasMobileScreenState
                 'Venta, cliente, documento o producto',
               ),
               prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: IconButton(
-                tooltip: _txt(
-                  'sales.query.mobile.applySearch',
-                  'Aplicar busca',
-                  'Apply search',
-                  'Aplicar búsqueda',
-                ),
-                onPressed: _carregando ? null : _aplicarBusca,
-                icon: const Icon(Icons.arrow_forward_rounded),
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  LimparCampoVenda(_buscaController, aoLimpar: _aplicarBusca),
+                  IconButton(
+                    tooltip: _txt(
+                      'sales.query.mobile.applySearch',
+                      'Aplicar busca',
+                      'Apply search',
+                      'Aplicar búsqueda',
+                    ),
+                    onPressed: _carregando ? null : _aplicarBusca,
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                  ),
+                ],
               ),
               filled: true,
               fillColor: _colors.softSurface,
@@ -2890,6 +2909,7 @@ class _ConsultaVendasFilterSheetState
                                       decimal: true,
                                     ),
                                 decoration: InputDecoration(
+                                  suffixIcon: LimparCampoVenda(_valorMinimoController),
                                   labelText: _triple(
                                     context,
                                     'sales.query.minimumValue',
@@ -2914,6 +2934,7 @@ class _ConsultaVendasFilterSheetState
                                       decimal: true,
                                     ),
                                 decoration: InputDecoration(
+                                  suffixIcon: LimparCampoVenda(_valorMaximoController),
                                   labelText: _triple(
                                     context,
                                     'sales.query.maximumValue',
