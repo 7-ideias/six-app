@@ -248,7 +248,7 @@ void main() {
   testWidgets('duplicar abre revisão e salva como novo pendente', (tester) async {
     final calls = _Calls();
     final copy = AgendaFinanceiraLancamentoDetalhe.fromJson({
-      'idLancamento': 'old', 'tipo': 'RECEBER', 'descricao': 'Salário',
+      'origem': 'RECEITA_MANUAL', 'idLancamento': 'old', 'tipo': 'RECEBER', 'descricao': 'Salário',
       'status': 'RECEBIDO', 'valorOriginal': 100, 'valorPagoRecebido': 100,
       'uuidOperacaoApp': 'old-command', 'serieRecorrenciaId': 'old-series',
     }).paraDuplicacao({}, descricaoModelo: 'Cópia de {description}', hoje: DateTime(2026,11,13));

@@ -486,13 +486,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 220));
 
     expect(find.text('Ações'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Editar'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Liquidar'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Editar'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Liquidar'), findsOneWidget);
     expect(
-      find.widgetWithText(OutlinedButton, 'Registrar parcial'),
+      find.widgetWithText(ListTile, 'Registrar parcial'),
       findsOneWidget,
     );
-    expect(find.widgetWithText(OutlinedButton, 'Detalhes'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Detalhes'), findsOneWidget);
     expect(find.byIcon(Icons.pending_actions_outlined), findsOneWidget);
     expect(
       _hasDecoratedAncestorColor(

@@ -1,3 +1,5 @@
+import '../../data/models/agenda_financeira_origem.dart';
+import 'consulta_vendas_web_page.dart' show showVendaDetalheWebDialog;
 import '../components/estorno_recebimento.dart' show sessaoDaBaixaFechada;
 import '../components/web/agenda_baixas_estornadas_web.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
@@ -1153,7 +1155,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       'dataAgendaFormatada': _formatarDataIsoParaBr((item['dataAgenda'] ?? item['dataVencimento'])?.toString()),
       'vencimento': _formatarDataIsoParaBr(item['dataVencimento']?.toString()),
       'status': _statusLabel(item['status']?.toString()),
-      'origem': item['origem']?.toString() ?? '',
+      'origem': AgendaFinanceiraOrigem.codigo(item['origem']),
       'codigoTipoRecebimento': _codigoTipoRecebimentoItem(item),
       'formaPagamento': agendaFormaPagamentoExibicao(item),
       'empresa': _empresaNome(item['empresa']),
@@ -2466,7 +2468,14 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       bloqueado: _executandoAcao,
       onDetalhes: () => _mostrarDetalhesLancamento(item),
       onEditar: () => _editarLancamento(item),
-      onDuplicar: item['faturaCartaoId'] == null ? () => _duplicarLancamento(item) : null,
+      onVerVenda: AgendaItensVendaResumo.ehVenda(item) &&
+          (item['codigoOperacao']?.toString().trim() ?? '').isNotEmpty &&
+          context.watch<ColaboradorAutorizacoesProvider?>()?.podeConsultarVendas == true
+          ? () async {
+              await showVendaDetalheWebDialog(context: context, identificador: item['codigoOperacao'].toString());
+              if (mounted) await _consultar();
+            } : null,
+      onDuplicar: AgendaFinanceiraOrigem.permiteDuplicar(item) ? () => _duplicarLancamento(item) : null,
       onLiquidar: () => _confirmarTotal(item, 'Liquidar'),
       onRegistrarParcial: () => _registrarParcial(item),
       onCancelar: () => _cancelarRecorrencia(item),

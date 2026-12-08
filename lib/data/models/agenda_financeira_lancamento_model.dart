@@ -1,3 +1,4 @@
+import 'agenda_financeira_origem.dart';
 import 'agenda_financeira_baixa_model.dart';
 import 'competencia_financeira.dart';
 import 'agenda_financeira_recorrencia.dart';
@@ -393,8 +394,13 @@ class AgendaFinanceiraLancamentoDetalhe {
     required DateTime hoje,
   }) {
     final origem = paraEdicao(item);
-    if (dados['faturaCartaoId'] != null || item['faturaCartaoId'] != null) {
-      throw const FormatException('Duplicate individual purchases, not invoices');
+    final origemDetalhe = AgendaFinanceiraOrigem.codigo(dados['origem']);
+    final origemItem = AgendaFinanceiraOrigem.codigo(item['origem']);
+    if ((origemDetalhe.isEmpty && origemItem.isEmpty) ||
+        (origemDetalhe.isNotEmpty && !AgendaFinanceiraOrigem.permiteDuplicar(dados)) ||
+        (origemItem.isNotEmpty && !AgendaFinanceiraOrigem.permiteDuplicar(item)) ||
+        dados['faturaCartaoId'] != null || item['faturaCartaoId'] != null) {
+      throw const FormatException('Only manual entries can be duplicated');
     }
     final data = DateTime(hoje.year, hoje.month, hoje.day);
     final valor = origem['valorOriginal'];

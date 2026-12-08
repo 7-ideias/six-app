@@ -21,6 +21,7 @@ class AgendaFinanceiraLancamentoCardWeb extends StatelessWidget {
     required this.onDetalhes,
     required this.onEditar,
     this.onDuplicar,
+    this.onVerVenda,
     required this.onLiquidar,
     required this.onRegistrarParcial,
     required this.onCancelar,
@@ -35,6 +36,7 @@ class AgendaFinanceiraLancamentoCardWeb extends StatelessWidget {
   final VoidCallback onDetalhes;
   final VoidCallback onEditar;
   final VoidCallback? onDuplicar;
+  final VoidCallback? onVerVenda;
   final VoidCallback onLiquidar;
   final VoidCallback onRegistrarParcial;
   final VoidCallback onCancelar;
@@ -345,40 +347,38 @@ class AgendaFinanceiraLancamentoCardWeb extends StatelessWidget {
           ),
         PopupMenuButton<String>(
           key: const Key('agenda-card-menu'),
-          tooltip: 'Mais ações',
+          tooltip: context.t('agenda.menu.more'),
           enabled: !bloqueado,
-          icon: const Icon(Icons.more_vert_rounded),
+          position: PopupMenuPosition.under,
+          offset: const Offset(0, 4),
+          color: tokens.menuBackground,
+          elevation: 8,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: tokens.cardBorder)),
+          icon: Icon(Icons.more_vert_rounded, color: tokens.secondaryText),
           itemBuilder: (context) => [
-            const PopupMenuItem(value: 'detalhes', child: Text('Detalhes')),
-            if (onDuplicar != null)
-              PopupMenuItem(value: 'duplicar', child: Text(context.t('agenda.duplicate.action'))),
-            if (podeEditar)
-              PopupMenuItem(
-                key: const Key('agenda-card-editar'),
-                value: 'editar',
-                child: Text(context.t('agenda.edit.action')),
-              ),
-            if (podeParcial)
-              const PopupMenuItem(
-                value: 'parcial',
-                child: Text('Registrar parcial'),
-              ),
-            if (podeCancelar)
-              PopupMenuItem(
-                value: 'cancelar',
-                child: Text(context.t('agenda.list.cancelOccurrence')),
-              ),
-            if (podeExcluir)
-              PopupMenuItem(
-                value: 'excluir',
-                child: Text(
-                  context.t('agenda.list.deleteLaunch'),
-                  style: TextStyle(color: tokens.danger),
-                ),
+            for (final (id, label, icon) in [
+              ('detalhes', context.t('agenda.journey.details'), Icons.info_outline_rounded),
+              if (onVerVenda != null) ('venda', context.t('cashDesk.movement.openSale'), Icons.receipt_long_outlined),
+              if (onDuplicar != null) ('duplicar', context.t('agenda.duplicate.action'), Icons.copy_outlined),
+              if (podeEditar) ('editar', context.t('agenda.edit.action'), Icons.edit_outlined),
+              if (podeParcial) ('parcial', context.t('agenda.menu.partial'), Icons.pie_chart_outline_rounded),
+              if (podeCancelar) ('cancelar', context.t('agenda.list.cancelOccurrence'), Icons.event_busy_outlined),
+              if (podeExcluir) ('excluir', context.t('agenda.list.deleteLaunch'), Icons.delete_outline_rounded),
+            ])
+              PopupMenuItem<String>(
+                key: ValueKey('agenda-card-$id'),
+                value: id,
+                child: Row(children: [
+                  Icon(icon, size: 18, color: id == 'excluir' ? tokens.danger : tokens.secondaryText),
+                  const SizedBox(width: 10),
+                  Flexible(child: Text(label, style: TextStyle(color: id == 'excluir' ? tokens.danger : tokens.primaryText))),
+                ]),
               ),
           ],
           onSelected: (acao) {
-            if (acao == 'duplicar') {
+            if (acao == 'venda') {
+              onVerVenda?.call();
+            } else if (acao == 'duplicar') {
               onDuplicar?.call();
             } else if (acao == 'excluir') {
               onExcluir?.call();
