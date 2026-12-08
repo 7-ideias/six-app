@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import '../components/mobile/finance_context_mobile.dart';
 import 'faturas_cartao_mobile_screen.dart';
 import 'package:provider/provider.dart';
@@ -3722,6 +3724,18 @@ class _AgendaFinanceiraMobileScreenState
                   for (final campo in ['liquidacoes', 'liquidacoesEstornadas'])
                     for (final baixa in _mapearLiquidacoes(item[campo])) ...[
                       const Divider(),
+                      if (campo == 'liquidacoes' && AgendaItensVendaResumo.ehVenda(item) &&
+                          (baixa['idMovimentoCaixa']?.toString() ?? '').isNotEmpty &&
+                          context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)
+                        TextButton.icon(icon: const Icon(Icons.undo_rounded), label: Text(context.t('receipt.reverse')),
+                          onPressed: () async {
+                            final concluiu = await revisarEstornoMobile(context, baixa['idMovimentoCaixa'].toString(),
+                                item['codigoOperacao']?.toString() ?? '');
+                            if (concluiu && context.mounted) {
+                              Navigator.pop(context);
+                              if (mounted) await _consultar();
+                            }
+                          }),
                       if (campo == 'liquidacoesEstornadas')
                         Text(context.t('agenda.adjustments.reversed')),
                       _detalheLinha(context.t('caixa.operacoes.cancelDialogAmount'),

@@ -308,6 +308,7 @@ class CaixaSessao {
 }
 
 class MovimentoCaixa {
+  final bool estornoDisponivel;
   final String idMovimento;
   final String idSessaoCaixa;
   final String tipoMovimento;
@@ -325,6 +326,7 @@ class MovimentoCaixa {
   final String status;
 
   MovimentoCaixa({
+    this.estornoDisponivel = false,
     required this.idMovimento,
     required this.idSessaoCaixa,
     required this.tipoMovimento,
@@ -386,6 +388,7 @@ class MovimentoCaixa {
     bool? vinculadoVenda,
   }) {
     return MovimentoCaixa(
+      estornoDisponivel: estornoDisponivel,
       idMovimento: id ?? idMovimento,
       idSessaoCaixa: idSessaoCaixa,
       tipoMovimento: tipo ?? tipoMovimento,
@@ -406,6 +409,7 @@ class MovimentoCaixa {
 
   factory MovimentoCaixa.fromJson(Map<String, dynamic> json) {
     return MovimentoCaixa(
+      estornoDisponivel: json['estornoDisponivel'] == true,
       idMovimento: json['idMovimento']?.toString() ?? '',
       idSessaoCaixa: json['idSessaoCaixa']?.toString() ?? '',
       tipoMovimento: json['tipoMovimento'] ?? '',

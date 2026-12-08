@@ -34,6 +34,7 @@ class PermissoesFrenteCaixaField extends StatefulWidget {
   static const operacoes = [
     PermissaoColaborador.vendas,
     PermissaoColaborador.receber,
+    PermissaoColaborador.estornar,
   ];
   static bool corresponde(BuildContext context, String filtro) {
     final busca = PermissaoColaborador.normalizarBusca(filtro);

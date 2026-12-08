@@ -379,6 +379,7 @@ class ItemVendaDetalhe {
 
 class RecebimentoVendaDetalhe {
   const RecebimentoVendaDetalhe({
+    this.estornoDisponivel = false,
     required this.idRecebimento,
     required this.origem,
     required this.dataHora,
@@ -393,6 +394,7 @@ class RecebimentoVendaDetalhe {
     required this.idSessaoCaixa,
   });
 
+  final bool estornoDisponivel;
   final String idRecebimento;
   final String origem;
   final DateTime? dataHora;
@@ -408,6 +410,7 @@ class RecebimentoVendaDetalhe {
 
   factory RecebimentoVendaDetalhe.fromJson(Map<String, dynamic> json) {
     return RecebimentoVendaDetalhe(
+      estornoDisponivel: json['estornoDisponivel'] == true,
       idRecebimento: json['idRecebimento']?.toString() ?? '',
       origem: json['origem']?.toString() ?? '',
       dataHora: _asDateTime(json['dataHoraUtc'] ?? json['dataHora']),

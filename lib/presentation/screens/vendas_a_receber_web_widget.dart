@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
 import '../components/cancelamento_venda_feedback.dart';
 import 'operacoes_caixa_web_page.dart';
 import 'consulta_vendas_web_page.dart';
@@ -367,6 +368,13 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
             onPressed: () => Navigator.pop(dialog),
             child: Text(context.t('common.close')),
           ),
+          if (bloqueio != null && permissoes.podeEstornarRecebimentos)
+            for (final opcao in bloqueio.estornos)
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, opcao.movimento),
+                child: Text(context.t('receipt.review').replaceAll('{amount}', _formatarValor(opcao.valor)) +
+                    (bloqueio.estornos.length > 1 ? ' · ${venda.recebimentos.where((r) => r.codigoTipoRecebimento == opcao.forma).firstOrNull?.descricaoTipoRecebimento ?? opcao.forma}' : '')),
+              ),
           if (verHistorico)
             TextButton(
               onPressed: () => Navigator.pop(dialog, 'historico'),
@@ -381,11 +389,14 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       ),
     );
     if (!mounted) return;
-    if (acao == 'historico') {
+    if (acao != null && bloqueio?.estornos.any((opcao) => opcao.movimento == acao) == true) {
+      if (await revisarEstornoWeb(context, acao, numero) && mounted) await _carregar();
+    } else if (acao == 'historico') {
       await showVendaDetalheWebDialog(
         context: context,
         identificador: identificador,
       );
+      if (mounted) await _carregar();
     } else if (acao == 'movimento') {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(

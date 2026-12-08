@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/components/web/agenda_filtros_avancados_web.dart';
@@ -3789,11 +3791,17 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                   context.t('space.actualAccount'),
                   liquidacao['contaFinanceiraNome'].toString(),
                 ),
-              if (idLiquidacao.isNotEmpty &&
+              if ((!AgendaItensVendaResumo.ehVenda(detalhe) && !AgendaItensVendaResumo.ehVenda(item) ||
+                      context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true) &&
+                  idLiquidacao.isNotEmpty &&
                   !liquidacao.containsKey('estornadoPor'))
                 TextButton.icon(
                   onPressed: () async {
-                    final excluiu = await onExcluirLiquidacao(liquidacao);
+                    final movimento = liquidacao['idMovimentoCaixa']?.toString() ?? '';
+                    final venda = AgendaItensVendaResumo.ehVenda(detalhe) || AgendaItensVendaResumo.ehVenda(item);
+                    final excluiu = venda && movimento.isNotEmpty
+                        ? await revisarEstornoWeb(context, movimento, (detalhe['codigoOperacao'] ?? item['codigoOperacao'] ?? '').toString())
+                        : await onExcluirLiquidacao(liquidacao);
                     if (excluiu && context.mounted) {
                       Navigator.of(context).pop(true);
                     }

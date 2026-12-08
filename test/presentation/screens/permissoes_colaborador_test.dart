@@ -110,6 +110,16 @@ void main() {
           expect(form.currentState!.validate(), isFalse);
           await tester.pump();
           expect(find.text(context.t('staff.pos.chooseOperation')), findsOneWidget);
+          await alternar('staff.pos.reverse');
+          expect(form.currentState!.validate(), isTrue);
+          final cadastro = <String, dynamic>{};
+          PermissaoColaborador.aplicar(cadastro, selecao);
+          expect(PermissaoColaborador.ler(cadastro), contains(PermissaoColaborador.estornar));
+          expect(PermissaoColaborador.ler(cadastro), isNot(contains(PermissaoColaborador.receber)));
+          expect(PermissaoColaborador.codigosConvite(selecao), contains('CAIXA_ESTORNAR_RECEBIMENTOS'));
+          await alternar('staff.pos.reverse');
+          PermissaoColaborador.aplicar(cadastro, selecao);
+          expect(PermissaoColaborador.ler(cadastro), isNot(contains(PermissaoColaborador.estornar)));
           await alternar('staff.pos.receive');
           expect(form.currentState!.validate(), isTrue);
           expect(selecao.contains(PermissaoColaborador.vendas), isFalse);

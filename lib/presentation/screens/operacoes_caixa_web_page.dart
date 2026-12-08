@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
 import '../components/web/six_web_multi_select_field.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -144,8 +145,13 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     super.dispose();
   }
 
+  bool get _somenteEstorno {
+    final acesso = context.read<ColaboradorAutorizacoesProvider?>();
+    return acesso?.podeEstornarRecebimentos == true && acesso?.podeReceberVendaPdv != true;
+  }
+
   bool get _podeFiltrarTodosOsCaixas =>
-      _usuarioEhAdministrador && _caixasDisponiveis.length > 1;
+      (_usuarioEhAdministrador || _somenteEstorno) && _caixasDisponiveis.length > 1;
 
   bool get _visaoConsolidada =>
       _podeFiltrarTodosOsCaixas &&
@@ -301,7 +307,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                   .toList(growable: false);
 
       final bool podeExibirTodosOsCaixas =
-          usuarioEhAdministrador && caixas.length > 1;
+          (usuarioEhAdministrador || _somenteEstorno) && caixas.length > 1;
       final idsFiltro = podeExibirTodosOsCaixas
           ? _idsFiltro?.intersection(caixas.map((c) => c.id).toSet())
           : null;
@@ -496,6 +502,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
 
   @override
   Widget build(BuildContext context) {
+    context.select<ColaboradorAutorizacoesProvider?, bool>((p) => p?.podeEstornarRecebimentos == true && p?.podeReceberVendaPdv != true);
     final bool podeFecharTela = widget.onBack != null || !widget.embedded;
     final Widget content = Focus(
       autofocus: podeFecharTela,
@@ -534,6 +541,13 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     final tokens = WebThemeTokens.of(context);
     final initialLoading =
         _isLoading && _sessaoAtual == null && _resumo == null;
+    if (_somenteEstorno) {
+      return SixWebPageScrollArea(child: ListView(padding: SixWebPageShell.scrollPadding, children: [
+        Text(context.t('web.navigation.operations.cash'), style: theme.textTheme.headlineSmall),
+        if (_podeFiltrarTodosOsCaixas) _buildFiltroCaixaAction(),
+        if (_isLoading) _buildLoading() else _buildHistorico(theme),
+      ]));
+    }
     final Widget body =
         initialLoading
             ? SizedBox.expand(
@@ -1515,10 +1529,10 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     onPressed: () => _abrirDetalhesMovimento(movimento),
                     child: const Text('Detalhes'),
                   ),
-                  if (movimento.status.toLowerCase() != 'cancelada')
+                  if (movimento.status.toLowerCase() != 'cancelada' && (movimento.estornoDisponivel ? context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true : !movimento.recebimentoVinculadoAoFinanceiro && !_somenteEstorno && (!movimento.ehRecebimento || context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)))
                     OutlinedButton(
                       onPressed: () => _cancelarMovimento(movimento),
-                      child: const Text('Cancelar'),
+                      child: Text(movimento.estornoDisponivel ? context.t('receipt.reverse') : context.t('common.cancel')),
                     ),
                 ],
               ),
@@ -2729,20 +2743,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   Future<void> _cancelarMovimento(MovimentoCaixa movimento) async {
-    if (movimento.recebimentoVinculadoAoFinanceiro) {
-      await showSixWebDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(context.t('caixa.operacoes.cancelDialogTitle')),
-          content: Text(context.t('cashDesk.movement.cancelInAgenda')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(context.t('common.close')),
-            ),
-          ],
-        ),
-      );
+    if (movimento.estornoDisponivel) {
+      if (await revisarEstornoWeb(context, movimento.idMovimento, movimento.codigoOperacao) && mounted) await _carregarDadosIniciais();
       return;
     }
     final forma = _descricaoTipoRecebimentoMovimento(movimento);
@@ -3095,7 +3097,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       ),
     );
     if (abrirVenda == true && mounted && venda != null) {
-      await showVendaDetalheWebDialog(context: context, identificador: venda);
+      await showVendaDetalheWebDialog(context: context, identificador: venda,
+          onEstorno: () { if (mounted) _carregarDadosIniciais(); });
     }
   }
 

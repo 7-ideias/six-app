@@ -1,3 +1,5 @@
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
+import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
 import '../components/consulta_numero_venda.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -49,6 +51,7 @@ Future<void> showVendaDetalheWebDialog({
   required BuildContext context,
   required String identificador,
   ConsultaVendasApiClient? apiClient,
+  VoidCallback? onEstorno,
   VendaDetalheResponse? initialDetail,
   ValueChanged<String>? onAbrirDevolucoes,
 }) async {
@@ -104,6 +107,7 @@ Future<void> showVendaDetalheWebDialog({
           child: _VendaDetalheDialog(
             api: api,
             initialDetail: initialDetail,
+            onEstorno: onEstorno,
             identificador: identificador,
             onAbrirDevolucoes: abrirDevolucoes,
           ),
@@ -719,6 +723,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
     await showVendaDetalheWebDialog(
       context: context,
       identificador: venda.idOperacao,
+      onEstorno: () { if (mounted) _carregar(); },
       apiClient: _api,
       onAbrirDevolucoes: widget.onAbrirDevolucoes,
     );
@@ -1081,6 +1086,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                   identificador: numero,
                   apiClient: _api,
                   initialDetail: detalhe,
+      onEstorno: () { if (mounted) _carregar(); },
                   onAbrirDevolucoes: widget.onAbrirDevolucoes,
                 ),
               ),
@@ -2485,12 +2491,14 @@ class _InlineError extends StatelessWidget {
 class _VendaDetalheDialog extends StatefulWidget {
   const _VendaDetalheDialog({
     this.initialDetail,
+    this.onEstorno,
     required this.api,
     required this.identificador,
     required this.onAbrirDevolucoes,
   });
 
   final VendaDetalheResponse? initialDetail;
+  final VoidCallback? onEstorno;
   final ConsultaVendasApiClient api;
   final String identificador;
   final ValueChanged<String> onAbrirDevolucoes;
@@ -2804,7 +2812,10 @@ class _VendaDetalheDialogState extends State<_VendaDetalheDialog> {
             child: TabBarView(
               children: <Widget>[
                 _ItensDetalheTab(detalhe: detalhe, tokens: tokens),
-                _RecebimentosDetalheTab(detalhe: detalhe, tokens: tokens),
+                _RecebimentosDetalheTab(detalhe: detalhe, tokens: tokens, recarregar: () async {
+                    widget.onEstorno?.call();
+                    await _carregar();
+                  }),
                 _DevolucoesDetalheTab(detalhe: detalhe, tokens: tokens),
                 _HistoricoDetalheTab(detalhe: detalhe, tokens: tokens),
               ],
@@ -3299,7 +3310,8 @@ class _ItensDetalheTab extends StatelessWidget {
 }
 
 class _RecebimentosDetalheTab extends StatelessWidget {
-  const _RecebimentosDetalheTab({required this.detalhe, required this.tokens});
+  const _RecebimentosDetalheTab({required this.detalhe, required this.tokens, required this.recarregar});
+  final Future<void> Function() recarregar;
 
   final VendaDetalheResponse detalhe;
   final WebThemeTokens tokens;
@@ -3334,6 +3346,12 @@ class _RecebimentosDetalheTab extends StatelessWidget {
           subtitle: _formatDateTime(regionalizacao, recebimento.dataHora),
           trailing: regionalizacao.formatCurrency(recebimento.valorRecebido),
           children: <Widget>[
+            if (recebimento.estornoDisponivel && context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)
+              TextButton.icon(icon: const Icon(Icons.undo_rounded), label: Text(context.t('receipt.reverse')),
+                onPressed: () async {
+                  if (await revisarEstornoWeb(context, recebimento.idRecebimento, detalhe.resumo.codigoOperacao) && context.mounted) await recarregar();
+                }),
+
             _DetailMiniMetric(
               label: _t(context, 'Origem', 'Source', 'Origen'),
               value: recebimento.origem,
@@ -3344,7 +3362,7 @@ class _RecebimentosDetalheTab extends StatelessWidget {
               value: recebimento.status,
               color: _recebimentoStatusColor(tokens, recebimento.status),
             ),
-            _DetailMiniMetric(
+            if (recebimento.origem != 'CAIXA') _DetailMiniMetric(
               label: _t(
                 context,
                 'Valor original',
@@ -3354,7 +3372,7 @@ class _RecebimentosDetalheTab extends StatelessWidget {
               value: regionalizacao.formatCurrency(recebimento.valorOriginal),
               color: tokens.warning,
             ),
-            _DetailMiniMetric(
+            if (recebimento.origem != 'CAIXA') _DetailMiniMetric(
               label: _t(context, 'Saldo', 'Balance', 'Saldo'),
               value: regionalizacao.formatCurrency(recebimento.valorEmAberto),
               color: _recebimentoSaldoColor(tokens, recebimento.valorEmAberto),
@@ -3588,7 +3606,7 @@ class _HistoricoDetalheTab extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        evento.tipo,
+                        evento.tipo == 'RECEBIMENTO_ESTORNADO' ? context.t('receipt.reversed') : evento.tipo,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: tokens.primaryText,
                           fontWeight: FontWeight.w900,

@@ -122,7 +122,14 @@ class VendaNaoLiquidadaApiException implements Exception {
 
 class CancelamentoVendaBloqueado {
   CancelamentoVendaBloqueado(Map contexto)
-    : situacao = contexto['situacao']?.toString() ?? 'HISTORICO',
+    : estornos = [
+        if (contexto['estornos'] is List)
+          for (final item in (contexto['estornos'] as List).whereType<Map>())
+            if (item['movimento'] is String && item['valor'] is num)
+              (movimento: item['movimento'] as String, valor: (item['valor'] as num).toDouble(),
+               forma: item['forma']?.toString() ?? ''),
+      ],
+      situacao = contexto['situacao']?.toString() ?? 'HISTORICO',
       nomeCaixa = contexto['nomeCaixa']?.toString() ?? '',
       idCaixa = contexto['idCaixa']?.toString(),
       idMovimento = contexto['idMovimento']?.toString(),
@@ -130,6 +137,7 @@ class CancelamentoVendaBloqueado {
       recebido = double.tryParse('${contexto['valorRecebido']}'),
       saldo = double.tryParse('${contexto['saldo']}');
 
+  final List<({String movimento, double valor, String forma})> estornos;
   final String situacao;
   final String nomeCaixa;
   final String? idCaixa, idMovimento, idOperador;
