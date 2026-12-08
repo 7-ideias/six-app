@@ -1,3 +1,5 @@
+import '../../data/models/agenda_financeira_origem.dart';
+import 'consulta_vendas_mobile_screen.dart' show showVendaDetalheMobileSheet;
 import '../components/estorno_recebimento.dart' show sessaoDaBaixaFechada;
 import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -1050,7 +1052,7 @@ class _AgendaFinanceiraMobileScreenState
       'dataAgendaFormatada': _formatarDataIsoParaBr((item['dataAgenda'] ?? item['dataVencimento'])?.toString()),
       'vencimento': _formatarDataIsoParaBr(item['dataVencimento']?.toString()),
       'status': _statusLabel(item['status']?.toString()),
-      'origem': item['origem']?.toString() ?? '',
+      'origem': AgendaFinanceiraOrigem.codigo(item['origem']),
       'codigoTipoRecebimento': _codigoTipoRecebimentoItem(item),
       'formaPagamento': agendaFormaPagamentoExibicao(item),
       'empresa': _empresaNome(item['empresa']),
@@ -1221,6 +1223,12 @@ class _AgendaFinanceiraMobileScreenState
     final comando = acao.trim().toLowerCase();
     if (comando == 'detalhes') {
       await _mostrarDetalhes(item);
+      return;
+    }
+    if (comando == 'ver venda') {
+      final codigo = item['codigoOperacao'].toString();
+      await showVendaDetalheMobileSheet(context: context, identificador: codigo, title: codigo);
+      if (mounted) await _consultar();
       return;
     }
     if (comando == 'duplicar') {
@@ -2788,8 +2796,18 @@ class _AgendaFinanceiraMobileScreenState
         _toDouble(item['valorConfirmado']) == 0)
       acoesInformadas.add('Excluir');
     acoesInformadas.add('Detalhes');
-    acoesInformadas.add('Duplicar');
+    if (AgendaFinanceiraOrigem.permiteDuplicar(item)) {
+      acoesInformadas.add('Duplicar');
+    } else {
+      acoesInformadas.remove('Duplicar');
+    }
+    if (AgendaItensVendaResumo.ehVenda(item) &&
+        (item['codigoOperacao']?.toString().trim() ?? '').isNotEmpty &&
+        context.read<ColaboradorAutorizacoesProvider?>()?.podeConsultarVendas == true) {
+      acoesInformadas.add('Ver venda');
+    }
     const List<String> ordemAcoes = <String>[
+      'Ver venda',
       'Editar',
       'Duplicar',
       'Liquidar',
@@ -2990,26 +3008,23 @@ class _AgendaFinanceiraMobileScreenState
                     ),
                   ),
                   SizedBox(height: 10),
-                  ...acoes.map(
-                    (String acao) => Padding(
-                      padding: EdgeInsets.only(bottom: 8),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: _executandoAcao
-                              ? null
-                              : () => _executarAcaoDoBottomSheet(
-                                  sheetContext,
-                                  acao,
-                                  item,
-                                ),
-                          icon: Icon(_iconeAcaoAgenda(acao), size: 19),
-                          label: Text(acao == 'Duplicar' ? context.t('agenda.duplicate.action') : acao),
-                          style: _outlinedCtaStyle(),
-                        ),
-                      ),
+                  for (final acao in acoes)
+                    ListTile(
+                      enabled: !_executandoAcao,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      leading: Icon(_iconeAcaoAgenda(acao)),
+                      title: Text(switch (acao) {
+                        'Ver venda' => context.t('cashDesk.movement.openSale'),
+                        'Detalhes' => context.t('agenda.journey.details'),
+                        'Duplicar' => context.t('agenda.duplicate.action'),
+                        'Registrar parcial' => context.t('agenda.menu.partial'),
+                        'Editar' => context.t('common.edit'),
+                        'Cancelar' => context.t('agenda.list.cancelOccurrence'),
+                        'Excluir' => context.t('agenda.list.deleteLaunch'),
+                        _ => acao,
+                      }),
+                      onTap: () => _executarAcaoDoBottomSheet(sheetContext, acao, item),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -3033,6 +3048,8 @@ class _AgendaFinanceiraMobileScreenState
 
   IconData _iconeAcaoAgenda(String acao) {
     switch (acao) {
+      case 'Ver venda':
+        return Icons.receipt_long_outlined;
       case 'Duplicar':
         return Icons.copy_outlined;
       case 'Editar':
