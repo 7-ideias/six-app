@@ -72,8 +72,19 @@ class AssistenciaListaItem extends StatelessWidget {
         .whereType<String>().map((v) => v.trim()).where((v) => v.isNotEmpty).join(' ');
     final modelo = marcaModelo.isEmpty ? equipamento?.tipo?.trim() ?? '' : marcaModelo;
     final identidade = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(cliente, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-      if (modelo.isNotEmpty) Text(modelo, style: TextStyle(color: cores.onSurfaceVariant)),
+      Text(
+        cliente,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+      ),
+      if (modelo.isNotEmpty)
+        Text(
+          modelo,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: cores.onSurfaceVariant),
+        ),
     ]);
     final criador = ordem.nomeCriador?.trim() ?? '';
     final autoria = Text("${context.t('assist.createdBy')}: $criador",

@@ -63,7 +63,7 @@ void main() {
 
     test('colaborador de assistencia enxerga apenas Assistencias tecnicas', () {
       final List<WebNavigationItem> visible = _visibleItemsFor(
-        _FakeAutorizacoesProvider(podeLancarAssistenciaTecnica: true),
+        _FakeAutorizacoesProvider(podeAcompanharAssistenciaTecnica: true),
       );
 
       expect(_topLevelIds(visible), <String>[
@@ -390,7 +390,7 @@ class _FakeAutorizacoesProvider extends ColaboradorAutorizacoesProvider {
     this.superUser = false,
     this.loaded = true,
     this.podeFazerVenda = false,
-    this.podeLancarAssistenciaTecnica = false,
+    this.podeAcompanharAssistenciaTecnica = false,
     this.podeEditarCliente = false,
     this.podeConsultarFornecedores = false,
     this.podeConsultarCompras = false,
@@ -411,7 +411,7 @@ class _FakeAutorizacoesProvider extends ColaboradorAutorizacoesProvider {
   final bool podeFazerVenda;
 
   @override
-  final bool podeLancarAssistenciaTecnica;
+  final bool podeAcompanharAssistenciaTecnica;
 
   @override
   final bool podeEditarCliente;
