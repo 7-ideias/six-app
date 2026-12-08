@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
 import '../components/cancelamento_venda_feedback.dart';
 import 'operacoes_caixa_mobile_screen.dart';
 import 'consulta_vendas_mobile_screen.dart';
@@ -491,6 +492,13 @@ class _VendasNaoLiquidadasMobileScreenState
             onPressed: () => Navigator.pop(dialog),
             child: Text(context.t('common.close')),
           ),
+          if (bloqueio != null && permissoes.podeEstornarRecebimentos)
+            for (final opcao in bloqueio.estornos)
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, opcao.movimento),
+                child: Text(context.t('receipt.review').replaceAll('{amount}', _formatarValor(opcao.valor)) +
+                    (bloqueio.estornos.length > 1 ? ' · ${venda.recebimentos.where((r) => r.codigoTipoRecebimento == opcao.forma).firstOrNull?.descricaoTipoRecebimento ?? opcao.forma}' : '')),
+              ),
           if (verHistorico)
             TextButton(
               onPressed: () => Navigator.pop(dialog, 'historico'),
@@ -505,12 +513,15 @@ class _VendasNaoLiquidadasMobileScreenState
       ),
     );
     if (!mounted) return;
-    if (acao == 'historico') {
+    if (acao != null && bloqueio?.estornos.any((opcao) => opcao.movimento == acao) == true) {
+      if (await revisarEstornoMobile(context, acao, numero) && mounted) await _carregar();
+    } else if (acao == 'historico') {
       await showVendaDetalheMobileSheet(
         context: context,
         identificador: identificador,
         title: numero.isEmpty ? venda.descricao : numero,
       );
+      if (mounted) await _carregar();
     } else if (acao == 'movimento') {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -1936,7 +1947,7 @@ class _VendasNaoLiquidadasMobileScreenState
               ],
             ),
             SizedBox(height: 14),
-            _recebimentosVendaSection(venda),
+            _recebimentosVendaSection(sheetContext, venda),
             SizedBox(height: 14),
             _itensVendaSection(venda),
           ],
@@ -2156,7 +2167,7 @@ class _VendasNaoLiquidadasMobileScreenState
     );
   }
 
-  Widget _recebimentosVendaSection(VendaNaoLiquidadaModel venda) {
+  Widget _recebimentosVendaSection(BuildContext sheetContext, VendaNaoLiquidadaModel venda) {
     return _detailSection(
       title: _txt('vendasNaoLiquidadas.recebimentos', 'Recebimentos'),
       icon: Icons.receipt_long_outlined,
@@ -2178,7 +2189,8 @@ class _VendasNaoLiquidadasMobileScreenState
             final String? tipoLiquidacao = _tipoLiquidacaoLabel(
               item.tipoLiquidacao,
             );
-            return _detailListTile(
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _detailListTile(
               icon: Icons.payments_outlined,
               title: _descricaoRecebimento(item),
               subtitle: <String>[
@@ -2190,7 +2202,16 @@ class _VendasNaoLiquidadasMobileScreenState
                 if (observacoes.isNotEmpty) observacoes,
               ].join(' • '),
               trailing: _formatarValor(item.valorLiquidado),
-            );
+              ),
+              if (item.idMovimentoEstornavel != null && sheetContext.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)
+                TextButton.icon(icon: const Icon(Icons.undo_rounded), label: Text(sheetContext.t('receipt.reverse')),
+                  onPressed: () async {
+                    if (await revisarEstornoMobile(sheetContext, item.idMovimentoEstornavel!, venda.codigoOperacao) && sheetContext.mounted) {
+                      Navigator.pop(sheetContext);
+                      if (mounted) await _carregar();
+                    }
+                  }),
+            ]);
           }),
       ],
     );

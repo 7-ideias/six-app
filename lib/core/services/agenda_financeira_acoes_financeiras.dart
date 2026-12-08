@@ -8,6 +8,21 @@ import 'package:sixpos/data/models/agenda_financeira_lancamento_model.dart';
 
 import 'agenda_financeira_lancamento_service.dart';
 
+class RevisaoEstorno {
+  RevisaoEstorno.fromJson(Map<String, dynamic> json)
+      : caixa = json['caixa'] as String,
+        formas = List<String>.from(json['formas'] as List),
+        valor = json['valor'] as num,
+        recebidoAntes = json['recebidoAntes'] as num,
+        recebidoDepois = json['recebidoDepois'] as num,
+        saldoAntes = json['saldoAntes'] as num,
+        saldoDepois = json['saldoDepois'] as num,
+        versao = json['versao'] as String;
+  final String caixa, versao;
+  final List<String> formas;
+  final num valor, recebidoAntes, recebidoDepois, saldoAntes, saldoDepois;
+}
+
 class AgendaFinanceiraAcoesFinanceiras {
   String espacoFinanceiro = 'EMPRESA';
   AgendaFinanceiraAcoesFinanceiras({http.Client? httpClient})
@@ -59,6 +74,20 @@ class AgendaFinanceiraAcoesFinanceiras {
       body: jsonEncode(request.toJson()),
     );
     return _parseResponse(response, idLancamento, 'ABATIMENTO_REGISTRADO');
+  }
+
+  Future<RevisaoEstorno> revisarEstorno(String movimento) async {
+    final response = await _httpClient.get(Uri.parse('$_basePath/movimentos/$movimento/estorno'), headers: await _buildHeaders());
+    if (response.statusCode != 200) {
+      throw AgendaFinanceiraLancamentoApiException(statusCode: response.statusCode, body: response.body);
+    }
+    return RevisaoEstorno.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<void> estornarRecebimento(String movimento, RevisaoEstorno revisao) async {
+    final uri = Uri.parse('$_basePath/movimentos/$movimento/estorno').replace(queryParameters: {'versao': revisao.versao});
+    final response = await _httpClient.post(uri, headers: await _buildHeaders());
+    _parseResponse(response, movimento, 'LIQUIDACAO_EXCLUIDA');
   }
 
   Future<LancamentoAgendaFinanceiraResponse> excluirLiquidacao({

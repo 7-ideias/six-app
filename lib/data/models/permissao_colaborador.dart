@@ -153,6 +153,8 @@ enum PermissaoColaborador {
     'objLancamentosFinanceirosPode',
     'podeReceberNoCaixa',
   ),
+  estornar(GrupoPermissao.atendimento, 'CAIXA_ESTORNAR_RECEBIMENTOS', Icons.undo_rounded,
+    'staff.pos.reverse', 'receipt.reverseHint'),
   resumo(
     GrupoPermissao.atendimento,
     'VENDAS_CONSULTAR',
@@ -181,7 +183,7 @@ enum PermissaoColaborador {
 
   bool get operacaoAssistencia => codigo.startsWith('ASSISTENCIA_TECNICA_');
 
-  bool get operacaoFrenteCaixa => this == vendas || this == receber;
+  bool get operacaoFrenteCaixa => this == vendas || this == receber || this == estornar;
 
   static String normalizarBusca(String texto) {
     return texto.trim().toLowerCase()

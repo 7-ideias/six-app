@@ -58,6 +58,7 @@ abstract final class WebNavigationPermissionAdapter {
       ],
       if (provider.podeVerQuantoVendeu)
         WebNavigationPermission.podeAcessarFinanceiro,
+      if (provider.podeEstornarRecebimentos) WebNavigationPermission.podeEstornarRecebimentos,
       if (provider.podeReceberNoCaixa)
         WebNavigationPermission.podeReceberNoCaixa,
     };

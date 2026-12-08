@@ -96,6 +96,7 @@ abstract final class WebNavigationRegistry {
           visibility:
               WebNavigationVisibilityRule.anyOf(<WebNavigationPermission>[
                 WebNavigationPermission.podeReceberNoCaixa,
+                WebNavigationPermission.podeEstornarRecebimentos,
               ]),
           destination: WebNavigationDestination.cash,
         ),

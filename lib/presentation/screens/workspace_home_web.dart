@@ -1843,7 +1843,8 @@ class _QuickActions extends StatelessWidget {
           label: context.t('web.navigation.operations.technicalService'),
           onPressed: onNewTechnicalService,
         ),
-      if (permissions.contains(WebNavigationPermission.podeReceberNoCaixa) ||
+      if (permissions.contains(WebNavigationPermission.podeEstornarRecebimentos) ||
+          permissions.contains(WebNavigationPermission.podeReceberNoCaixa) ||
           permissions.contains(WebNavigationPermission.podeAcessarFinanceiro))
         _QuickActionEntry(
           keySuffix: 'cash',

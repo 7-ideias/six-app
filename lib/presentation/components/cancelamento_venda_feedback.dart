@@ -25,6 +25,7 @@ String mensagemCancelamentoVenda(
     if (bloqueio?.saldo == 0 && (bloqueio?.recebido ?? 0) > 0)
       context.t('sale.settled'),
     context.t(switch (bloqueio?.situacao) {
+      'ESTORNAVEL' => 'receipt.active',
       'FECHADO' => 'sale.closed',
       'ABERTO' => 'sale.open',
       null => 'vendasAReceber.checkSale',
