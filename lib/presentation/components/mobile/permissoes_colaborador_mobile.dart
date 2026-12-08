@@ -1,3 +1,4 @@
+import '../permissoes_consulta_compras_field.dart';
 import '../permissoes_assistencia_field.dart';
 import '../permissoes_frente_caixa_field.dart';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
@@ -22,14 +23,19 @@ class PermissoesColaboradorMobile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final visiveis = PermissaoColaborador.filtrar(filtro, (key) => context.t(key));
-    visiveis.removeWhere((p) => p.operacaoFrenteCaixa || p.operacaoAssistencia);
+    visiveis.removeWhere((p) => p.operacaoFrenteCaixa || p.operacaoAssistencia ||
+          GrupoConsultaCompras.values.any((grupo) => grupo.inclui(p)));
+    final gruposConsultaCompras = {
+      for (final grupo in GrupoConsultaCompras.values)
+        grupo: grupo.filtrar(context, filtro),
+    }..removeWhere((_, itens) => itens.isEmpty);
     final mostraAssistencia = PermissoesAssistenciaField.corresponde(context, filtro);
     final mostraCaixa = PermissoesFrenteCaixaField.corresponde(context, filtro);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final grupo in GrupoPermissao.values) ...[
-          if (visiveis.any((p) => p.grupo == grupo) || (grupo == GrupoPermissao.atendimento && (mostraCaixa || mostraAssistencia))) Padding(
+          if (visiveis.any((p) => p.grupo == grupo) || (grupo == GrupoPermissao.atendimento && (mostraCaixa || mostraAssistencia || gruposConsultaCompras.isNotEmpty))) Padding(
             padding: const EdgeInsets.only(top: 14, bottom: 6),
             child: Text(
               context.t(grupo.chave),
@@ -52,6 +58,18 @@ class PermissoesColaboradorMobile extends StatelessWidget {
               marcadas: marcadas, onChanged: onChanged, filtro: filtro,
               tile: PermissaoColaboradorMobileTile.new, web: false,
             ),
+          if (grupo == GrupoPermissao.atendimento)
+            for (final entrada in gruposConsultaCompras.entries)
+              PermissoesConsultaComprasField(
+                key: ValueKey(entrada.key),
+                grupo: entrada.key,
+                itens: entrada.value,
+                marcadas: marcadas,
+                indisponiveis: indisponiveis,
+                onChanged: onChanged,
+                buscando: filtro.trim().isNotEmpty,
+                tile: PermissaoColaboradorMobileTile.new,
+              ),
           for (final p in visiveis.where(
             (p) => p.grupo == grupo,
           ))
@@ -68,7 +86,7 @@ class PermissoesColaboradorMobile extends StatelessWidget {
               ),
             ),
         ],
-        if (visiveis.isEmpty && !mostraCaixa && !mostraAssistencia) Text(acessoColaboradorText(context, 'empty')),
+        if (visiveis.isEmpty && !mostraCaixa && !mostraAssistencia && gruposConsultaCompras.isEmpty) Text(acessoColaboradorText(context, 'empty')),
       ],
     );
   }

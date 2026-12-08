@@ -23,7 +23,7 @@ enum PermissaoColaborador {
     'fazVenda',
   ),
   assistencia(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_ACESSAR', Icons.handyman_outlined,
-    'staff.os.assistencia', 'staff.os.assistencia'),
+    'web.navigation.operations.technicalService', 'staff.os.assistencia'),
   criarOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_CRIAR', Icons.add_circle_outline,
     'staff.os.criarOs', 'staff.os.criarOs', 'objAssistenciaTecnicaPode', 'lancaServico'),
   tecnicoOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_TECNICO', Icons.engineering_outlined,
@@ -154,7 +154,7 @@ enum PermissaoColaborador {
     'podeReceberNoCaixa',
   ),
   resumo(
-    GrupoPermissao.financeiro,
+    GrupoPermissao.atendimento,
     'VENDAS_CONSULTAR',
     Icons.insights_outlined,
     'staff.permission.resumo',
