@@ -12,6 +12,7 @@ import 'package:sixpos/data/services/colaborador_usuario/colaborador_usuario_api
 import 'package:sixpos/data/services/regionalizacao/regionalizacao_api_client.dart';
 import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/screens/atendimento_tecnico_editar_dialog.dart';
 import 'package:sixpos/presentation/theme/web_theme_tokens.dart';
 
@@ -29,7 +30,9 @@ void main() {
       find.byKey(const ValueKey<String>('atendimento-tecnico-edit-dialog')),
       findsOneWidget,
     );
-    expect(find.text('Editar AT-42'), findsOneWidget);
+    expect(find.text('Editar assistência técnica'), findsOneWidget);
+    expect(find.text('#42'), findsOneWidget);
+    expect(find.textContaining('AT-42'), findsNothing);
     expect(find.text('Cliente teste'), findsWidgets);
     expect(find.text('R\$ 249,90'), findsOneWidget);
 
@@ -57,8 +60,11 @@ Future<void> _pumpHarness(WidgetTester tester) async {
   );
 
   await tester.pumpWidget(
-    ChangeNotifierProvider<LocaleSettingsProvider>.value(
-      value: localeSettingsProvider,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<LocaleSettingsProvider>.value(value: localeSettingsProvider),
+        ChangeNotifierProvider(create: (_) => ColaboradorAutorizacoesProvider()),
+      ],
       child: MaterialApp(
         locale: const Locale('pt', 'BR'),
         supportedLocales: const <Locale>[Locale('pt', 'BR')],
@@ -99,6 +105,7 @@ AtendimentoTecnicoModel _buildAtendimento() {
   return AtendimentoTecnicoModel(
     id: 'at-1',
     numero: 'AT-42',
+    numeroCurto: '42',
     statusId: 1,
     statusCodigo: 'OPEN',
     statusI18nKey: 'status.open',

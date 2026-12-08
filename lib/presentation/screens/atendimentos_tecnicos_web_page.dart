@@ -1,3 +1,4 @@
+import '../../core/utils/assistencia_limites.dart';
 import '../../domain/services/atendimento_tecnico/rascunhos_atendimento.dart';
 import '../components/rascunhos_atendimento_lista.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
@@ -367,11 +368,11 @@ class _AtendimentosTecnicosWebPageState
     return DateTime(data.year, data.month, data.day);
   }
 
-  Future<void> _abrirSelecaoItens(String tipoInicial) async {
+  Future<void> _abrirSelecaoItens() async {
     final result = await showProdutoListaSelecaoWebDialog<dynamic>(
       context: context,
       permitirSelecaoMultipla: true,
-      tipoInicial: tipoInicial,
+      permitirCadastroNaSelecao: true,
       widthFactor: 0.88,
       heightFactor: 0.86,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
@@ -897,6 +898,7 @@ class _AtendimentosTecnicosWebPageState
           children: <Widget>[
             if (_etapaAtual == 0)
               TextField(
+                maxLength: AssistenciaLimites.descricao,
                 controller: _descricaoController,
                 decoration: _inputDecoration(
                   theme,
@@ -959,6 +961,7 @@ class _AtendimentosTecnicosWebPageState
               ),
             if (_etapaAtual == 1)
               TextField(
+                maxLength: AssistenciaLimites.tipoEquipamento,
                 controller: _tipoEquipamentoController,
                 decoration: _inputDecoration(
                   theme,
@@ -968,6 +971,7 @@ class _AtendimentosTecnicosWebPageState
               ),
             if (_etapaAtual == 1)
               TextField(
+                maxLength: AssistenciaLimites.marca,
                 controller: _marcaController,
                 decoration: _inputDecoration(
                   theme,
@@ -977,6 +981,7 @@ class _AtendimentosTecnicosWebPageState
               ),
             if (_etapaAtual == 1)
               TextField(
+                maxLength: AssistenciaLimites.modelo,
                 controller: _modeloController,
                 decoration: _inputDecoration(
                   theme,
@@ -986,6 +991,7 @@ class _AtendimentosTecnicosWebPageState
               ),
             if (_etapaAtual == 1)
               TextField(
+                maxLength: AssistenciaLimites.numeroSerie,
                 controller: _numeroSerieController,
                 decoration: _inputDecoration(
                   theme,
@@ -995,6 +1001,7 @@ class _AtendimentosTecnicosWebPageState
               ),
             if (_etapaAtual == 1)
               TextField(
+                maxLength: AssistenciaLimites.imei,
                 controller: _imeiController,
                 decoration: _inputDecoration(
                   theme,
@@ -1007,6 +1014,7 @@ class _AtendimentosTecnicosWebPageState
         if (_etapaAtual == 1) const SizedBox(height: 14),
         if (_etapaAtual == 1)
           TextField(
+            maxLength: AssistenciaLimites.acessorios,
             controller: _acessoriosController,
             minLines: 2,
             maxLines: 3,
@@ -1021,6 +1029,7 @@ class _AtendimentosTecnicosWebPageState
         if (_etapaAtual == 2) const SizedBox(height: 14),
         if (_etapaAtual == 2)
           TextField(
+            maxLength: AssistenciaLimites.defeito,
             controller: _defeitoController,
             minLines: 3,
             maxLines: 5,
@@ -1035,6 +1044,7 @@ class _AtendimentosTecnicosWebPageState
         if (_etapaAtual == 2) const SizedBox(height: 14),
         if (_etapaAtual == 2)
           TextField(
+            maxLength: AssistenciaLimites.diagnostico,
             controller: _diagnosticoController,
             minLines: 2,
             maxLines: 4,
@@ -1835,21 +1845,10 @@ class _AtendimentosTecnicosWebPageState
                     'Adicione peças/produtos e mão de obra no mesmo atendimento.',
                 icon: Icons.inventory_2_outlined,
               );
-              final actions = Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  OutlinedButton.icon(
-                    onPressed: () => _abrirSelecaoItens('PRODUTO'),
-                    icon: const Icon(Icons.inventory_2_outlined),
-                    label: const Text('Adicionar peça'),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () => _abrirSelecaoItens('SERVICO'),
-                    icon: const Icon(Icons.handyman_outlined),
-                    label: const Text('Adicionar serviço'),
-                  ),
-                ],
+              final actions = FilledButton.icon(
+                onPressed: _abrirSelecaoItens,
+                icon: const Icon(Icons.add_rounded),
+                label: Text(context.t('pdv.addProductOrService')),
               );
               if (compact) {
                 return Column(
