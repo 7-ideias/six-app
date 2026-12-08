@@ -1,3 +1,4 @@
+import '../permissoes_consulta_compras_field.dart';
 import '../permissoes_assistencia_field.dart';
 import '../permissoes_frente_caixa_field.dart';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
@@ -51,12 +52,17 @@ class PermissoesColaboradorWeb extends StatelessWidget {
     bool corresponde(String chave) =>
         PermissaoColaborador.normalizarBusca(context.t(chave)).contains(busca);
 
+    final gruposConsultaCompras = {
+      for (final grupo in GrupoConsultaCompras.values)
+        grupo: grupo.filtrar(context, filtro),
+    }..removeWhere((_, itens) => itens.isEmpty);
     final mostraAssistencia = PermissoesAssistenciaField.corresponde(context, filtro);
     final mostraCaixa = PermissoesFrenteCaixaField.corresponde(context, filtro);
 
     final grupos = <_Area, List<PermissaoColaborador>>{};
     for (final permissao in PermissaoColaborador.values) {
-      if (permissao.operacaoFrenteCaixa || permissao.operacaoAssistencia) continue;
+      if (permissao.operacaoFrenteCaixa || permissao.operacaoAssistencia ||
+          GrupoConsultaCompras.values.any((grupo) => grupo.inclui(permissao))) continue;
       final area = _Area.daPermissao(permissao);
       if (busca.isEmpty ||
           corresponde(area.chave) ||
@@ -80,7 +86,7 @@ class PermissoesColaboradorWeb extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final area in _Area.values) ...[
-                if (grupos.containsKey(area) || (area == _Area.atendimento && (mostraCaixa || mostraAssistencia)))
+                if (grupos.containsKey(area) || (area == _Area.atendimento && (mostraCaixa || mostraAssistencia || gruposConsultaCompras.isNotEmpty)))
                 Padding(
                   padding: const EdgeInsets.only(top: 12, bottom: 4),
                   child: Row(
@@ -118,6 +124,18 @@ class PermissoesColaboradorWeb extends StatelessWidget {
               marcadas: marcadas, onChanged: onChanged, filtro: filtro,
               tile: PermissaoColaboradorWebTile.new, web: true,
             )),
+                if (area == _Area.atendimento)
+                  for (final entrada in gruposConsultaCompras.entries)
+                    _RamoPermissao(child: PermissoesConsultaComprasField(
+                      key: ValueKey(entrada.key),
+                      grupo: entrada.key,
+                      itens: entrada.value,
+                      marcadas: marcadas,
+                      indisponiveis: indisponiveis,
+                      onChanged: onChanged,
+                      buscando: filtro.trim().isNotEmpty,
+                      tile: PermissaoColaboradorWebTile.new,
+                    )),
                 if (grupos.containsKey(area)) Wrap(
                   spacing: espaco,
                   runSpacing: 8,
@@ -141,7 +159,7 @@ class PermissoesColaboradorWeb extends StatelessWidget {
                   ],
                 ),
               ],
-            if (grupos.isEmpty && !mostraCaixa && !mostraAssistencia) Text(acessoColaboradorText(context, 'empty')),
+            if (grupos.isEmpty && !mostraCaixa && !mostraAssistencia && gruposConsultaCompras.isEmpty) Text(acessoColaboradorText(context, 'empty')),
           ],
         );
       },

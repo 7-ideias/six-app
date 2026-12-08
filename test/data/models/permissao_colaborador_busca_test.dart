@@ -3,7 +3,7 @@ import 'package:sixpos/data/models/permissao_colaborador.dart';
 
 void main() {
   String traduzir(String key) => {
-    'staff.permission.assistencia': 'Assistência técnica',
+    'web.navigation.operations.technicalService': 'Assistência técnica',
     'staff.groups.atendimento': 'Atendimento',
   }[key] ?? key;
 

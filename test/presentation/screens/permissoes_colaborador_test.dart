@@ -77,15 +77,31 @@ void main() {
             await tester.pumpAndSettle();
           }
 
+          Future<void> abrirGrupo(String chave) async {
+            final alvo = find.widgetWithText(ExpansionTile, context.t(chave));
+            await tester.ensureVisible(alvo);
+            await tester.tap(find.text(context.t(chave)).first);
+            await tester.pumpAndSettle();
+          }
+
+          await abrirGrupo('web.navigation.operations.sales');
+          await alternar(PermissaoColaborador.resumo.titulo);
+          expect(selecao.contains(PermissaoColaborador.resumo), isTrue);
+          expect(selecao.contains(PermissaoColaborador.vendas), isFalse);
+          await abrirGrupo('web.navigation.operations.purchases');
+          await alternar(PermissaoColaborador.comprasRead.titulo);
+          expect(selecao.where((p) => p.grupo == GrupoPermissao.compras),
+              [PermissaoColaborador.comprasRead]);
+
           const frente = 'web.navigation.operations.pos';
-          await alternar('staff.os.assistencia');
+          await alternar('web.navigation.operations.technicalService');
           expect(selecao.contains(PermissaoColaborador.assistencia), isFalse);
           await tester.tap(find.text(context.t('staff.os.proprias')).last);
           await tester.pumpAndSettle();
           expect(selecao.contains(PermissaoColaborador.consultarTodasOs), isFalse);
           await alternar('staff.os.criarOs');
           expect(selecao.contains(PermissaoColaborador.criarOs), isTrue);
-          await alternar('staff.os.assistencia');
+          await alternar('web.navigation.operations.technicalService');
           expect(selecao.any((p) => p.operacaoAssistencia), isFalse);
           expect(controle('staff.pos.sell'), findsNothing);
           expect(controle('staff.pos.receive'), findsNothing);

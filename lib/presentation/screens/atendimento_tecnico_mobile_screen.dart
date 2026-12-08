@@ -1,3 +1,4 @@
+import '../../core/utils/assistencia_limites.dart';
 import '../../domain/services/atendimento_tecnico/rascunhos_atendimento.dart';
 import '../components/rascunhos_atendimento_lista.dart';
 import '../components/mobile/estado_acesso_assistencia_mobile.dart';
@@ -452,6 +453,7 @@ class _AtendimentoTecnicoMobileScreenState
         builder:
             (_) => ProdutolistMobileScreen(
               isSelecao: true,
+              permitirCadastroNaSelecao: true,
               permitirSelecaoMultipla: true,
             ),
       ),
@@ -908,6 +910,7 @@ class _AtendimentoTecnicoMobileScreenState
                 Text(context.t('assist.selfAssigned')),
                 SizedBox(height: 12),
                 TextField(
+                  maxLength: AssistenciaLimites.descricao,
                   controller: _descricaoController,
                   focusNode: _descricaoFocusNode,
                   onTap: _agendarScrollParaContinuar,
@@ -935,6 +938,7 @@ class _AtendimentoTecnicoMobileScreenState
               icon: Icons.devices_other_outlined,
               children: <Widget>[
                 TextField(
+                  maxLength: AssistenciaLimites.tipoEquipamento,
                   controller: _tipoEquipamentoController,
                   decoration: _inputDecoration(
                     label: _t(
@@ -949,6 +953,7 @@ class _AtendimentoTecnicoMobileScreenState
                   children: <Widget>[
                     Expanded(
                       child: TextField(
+                        maxLength: AssistenciaLimites.marca,
                         controller: _marcaController,
                         decoration: _inputDecoration(
                           label: _t('atendimentoTecnico.mobile.brand', 'Marca'),
@@ -959,6 +964,7 @@ class _AtendimentoTecnicoMobileScreenState
                     SizedBox(width: 10),
                     Expanded(
                       child: TextField(
+                        maxLength: AssistenciaLimites.modelo,
                         controller: _modeloController,
                         decoration: _inputDecoration(
                           label: _t(
@@ -976,6 +982,7 @@ class _AtendimentoTecnicoMobileScreenState
                   children: <Widget>[
                     Expanded(
                       child: TextField(
+                        maxLength: AssistenciaLimites.numeroSerie,
                         controller: _numeroSerieController,
                         decoration: _inputDecoration(
                           label: _t(
@@ -989,6 +996,7 @@ class _AtendimentoTecnicoMobileScreenState
                     SizedBox(width: 10),
                     Expanded(
                       child: TextField(
+                        maxLength: AssistenciaLimites.imei,
                         controller: _imeiController,
                         decoration: _inputDecoration(
                           label: _t('atendimentoTecnico.mobile.imei', 'IMEI'),
@@ -1000,6 +1008,7 @@ class _AtendimentoTecnicoMobileScreenState
                 ),
                 SizedBox(height: 12),
                 TextField(
+                  maxLength: AssistenciaLimites.acessorios,
                   controller: _acessoriosController,
                   minLines: 2,
                   maxLines: 3,
@@ -1031,6 +1040,7 @@ class _AtendimentoTecnicoMobileScreenState
               icon: Icons.report_problem_outlined,
               children: <Widget>[
                 TextField(
+                  maxLength: AssistenciaLimites.defeito,
                   controller: _defeitoController,
                   minLines: 3,
                   maxLines: 5,
@@ -1049,6 +1059,7 @@ class _AtendimentoTecnicoMobileScreenState
                 ),
                 SizedBox(height: 12),
                 TextField(
+                  maxLength: AssistenciaLimites.diagnostico,
                   controller: _diagnosticoController,
                   minLines: 2,
                   maxLines: 4,
@@ -2013,7 +2024,7 @@ class _AtendimentoTecnicoMobileScreenState
             child: OutlinedButton.icon(
               onPressed: _salvando ? null : _abrirSelecaoItens,
               icon: Icon(Icons.add_shopping_cart_rounded),
-              label: Text('Adicionar produto ou serviço'),
+              label: Text(context.t('pdv.addProductOrService')),
             ),
           ),
         ],
