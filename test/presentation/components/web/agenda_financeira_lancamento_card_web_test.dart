@@ -56,6 +56,7 @@ void main() {
               item: item,
               exibirValorConfirmado: exibirValorConfirmado,
               formatarMoeda: (n) => 'R\$ ${n.toStringAsFixed(2)}',
+              onDuplicar: () => onAcao?.call('duplicar'),
               onDetalhes: () => onAcao?.call('detalhes'),
               onEditar: () => onAcao?.call('editar'),
               onLiquidar: () => onAcao?.call('liquidar'),
@@ -68,6 +69,20 @@ void main() {
         ),
       ),
     );
+  }
+
+  for (final (origem, permitido, visivel) in [
+    ('ATENDIMENTO_TECNICO', false, false),
+    ('RECEITA_MANUAL', false, false),
+    ('VENDA', true, false),
+    ('DESPESA_MANUAL', true, true),
+  ]) {
+    testWidgets('menu de duplicação: $origem, elegível=$permitido', (tester) async {
+      await montar(tester, item: {...lancamento(origem: origem), 'duplicacaoPermitida': permitido});
+      await tester.tap(find.byKey(const Key('agenda-card-menu')));
+      await tester.pumpAndSettle();
+      expect(find.text('Duplicar lançamento'), visivel ? findsOneWidget : findsNothing);
+    });
   }
 
   testWidgets('Web vencido mostra valor e CTAs na mesma faixa horizontal', (

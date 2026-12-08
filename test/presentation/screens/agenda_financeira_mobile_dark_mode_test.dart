@@ -230,6 +230,28 @@ void main() {
     expect(find.byTooltip('Editar nome'), findsNothing);
   });
 
+  for (final (descricao, origem, permitida) in [
+    ('Atendimento técnico AT-001', 'ATENDIMENTO_TECNICO', false),
+    ('Receita com origem incerta', 'RECEITA_MANUAL', false),
+    ('Aluguel', 'DESPESA_MANUAL', true),
+  ]) {
+    testWidgets('duplicação mobile respeita a origem de $descricao', (tester) async {
+      await _pumpAgenda(tester, service: _FakeAgendaService(agendaPayload: {
+        'gruposAgenda': [
+          {'titulo': 'Agenda', 'itens': [
+            {..._agendaItem('id', 'RECEBER', descricao, 'PARCIAL', 100),
+             'origem': origem, 'duplicacaoPermitida': permitida},
+          ]},
+        ],
+      }));
+      await tester.ensureVisible(find.text(descricao));
+      await tester.tap(find.text(descricao));
+      await tester.pumpAndSettle();
+      expect(find.text('Ações'), findsOneWidget);
+      expect(find.text('Duplicar lançamento'), permitida ? findsOneWidget : findsNothing);
+    });
+  }
+
   testWidgets('mobile omite contato nao informado e destaca entrada e status', (
     WidgetTester tester,
   ) async {

@@ -13,6 +13,7 @@ abstract final class AgendaFinanceiraOrigem {
   }
 
   static bool permiteDuplicar(Map<String, dynamic> item) =>
+      item['duplicacaoPermitida'] == true &&
       item['faturaCartaoId'] == null &&
       const {'DESPESA_MANUAL', 'RECEITA_MANUAL'}.contains(codigo(item['origem']));
 

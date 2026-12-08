@@ -393,15 +393,11 @@ class AgendaFinanceiraLancamentoDetalhe {
     required String descricaoModelo,
     required DateTime hoje,
   }) {
-    final origem = paraEdicao(item);
-    final origemDetalhe = AgendaFinanceiraOrigem.codigo(dados['origem']);
-    final origemItem = AgendaFinanceiraOrigem.codigo(item['origem']);
-    if ((origemDetalhe.isEmpty && origemItem.isEmpty) ||
-        (origemDetalhe.isNotEmpty && !AgendaFinanceiraOrigem.permiteDuplicar(dados)) ||
-        (origemItem.isNotEmpty && !AgendaFinanceiraOrigem.permiteDuplicar(item)) ||
-        dados['faturaCartaoId'] != null || item['faturaCartaoId'] != null) {
-      throw const FormatException('Only manual entries can be duplicated');
+    if (!AgendaFinanceiraOrigem.permiteDuplicar(dados) ||
+        (item.isNotEmpty && !AgendaFinanceiraOrigem.permiteDuplicar(item))) {
+      throw const FormatException('Only eligible manual entries can be duplicated');
     }
+    final origem = paraEdicao(item);
     final data = DateTime(hoje.year, hoje.month, hoje.day);
     final valor = origem['valorOriginal'];
     if (valor == null || (num.tryParse('$valor') ?? 0) <= 0) {

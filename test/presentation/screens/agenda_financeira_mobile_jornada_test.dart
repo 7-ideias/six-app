@@ -60,7 +60,7 @@ class _Service extends AgendaFinanceiraLancamentoService {
       _Service()..espacoFinanceiro = espaco;
 
   Map<String, dynamic> detail = {
-    'origem': 'DESPESA_MANUAL', 'idLancamento': 'entry',
+    'duplicacaoPermitida': true, 'origem': 'DESPESA_MANUAL', 'idLancamento': 'entry',
     'tipo': 'PAGAR',
     'status': 'PENDENTE',
     'descricao': 'Conta de teste',

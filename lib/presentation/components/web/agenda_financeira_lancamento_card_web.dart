@@ -1,3 +1,4 @@
+import '../../../data/models/agenda_financeira_origem.dart';
 import 'package:sixpos/presentation/components/agenda_financeira_evento_label.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -359,7 +360,7 @@ class AgendaFinanceiraLancamentoCardWeb extends StatelessWidget {
             for (final (id, label, icon) in [
               ('detalhes', context.t('agenda.journey.details'), Icons.info_outline_rounded),
               if (onVerVenda != null) ('venda', context.t('cashDesk.movement.openSale'), Icons.receipt_long_outlined),
-              if (onDuplicar != null) ('duplicar', context.t('agenda.duplicate.action'), Icons.copy_outlined),
+              if (onDuplicar != null && AgendaFinanceiraOrigem.permiteDuplicar(item)) ('duplicar', context.t('agenda.duplicate.action'), Icons.copy_outlined),
               if (podeEditar) ('editar', context.t('agenda.edit.action'), Icons.edit_outlined),
               if (podeParcial) ('parcial', context.t('agenda.menu.partial'), Icons.pie_chart_outline_rounded),
               if (podeCancelar) ('cancelar', context.t('agenda.list.cancelOccurrence'), Icons.event_busy_outlined),
