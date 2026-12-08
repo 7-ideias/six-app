@@ -17,6 +17,7 @@ class ProdutolistMobileScreen extends StatelessWidget {
   const ProdutolistMobileScreen({
     super.key,
     this.isSelecao = false,
+    this.permitirCadastroNaSelecao = false,
     this.permitirSelecaoMultipla = false,
     this.tipoInicial = 'PRODUTO',
     this.apenasAtivosNoBackend = false,
@@ -25,6 +26,7 @@ class ProdutolistMobileScreen extends StatelessWidget {
   });
 
   final bool isSelecao;
+  final bool permitirCadastroNaSelecao;
   final bool permitirSelecaoMultipla;
   final String tipoInicial;
   final bool apenasAtivosNoBackend;
@@ -45,6 +47,7 @@ class ProdutolistMobileScreen extends StatelessWidget {
           visibleKey: const ValueKey<String>('catalog-loading-visible'),
           child: base.ProdutolistMobileScreen(
             isSelecao: isSelecao,
+            permitirCadastroNaSelecao: permitirCadastroNaSelecao,
             permitirSelecaoMultipla: permitirSelecaoMultipla,
             tipoInicial: tipoInicial,
             apenasAtivosNoBackend: apenasAtivosNoBackend,

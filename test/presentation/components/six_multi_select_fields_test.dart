@@ -72,7 +72,7 @@ void main() {
               width: 240,
               options: const <SixWebMultiSelectOption>[
                 SixWebMultiSelectOption(value: 'ana', label: 'Ana'),
-                SixWebMultiSelectOption(value: 'bruno', label: 'Bruno'),
+                SixWebMultiSelectOption(value: 'bruno', label: 'Bruno', badge: 'Operador C1'),
               ],
               selectedValues: const <String>{'ana'},
               allLabel: 'Todos os vendedores',
@@ -87,6 +87,10 @@ void main() {
 
     await tester.tap(find.byType(SixWebMultiSelectField));
     await tester.pumpAndSettle();
+    expect(find.text('Operador C1'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'C1');
+    await tester.pump();
+    expect(find.text('Bruno'), findsOneWidget);
     await tester.tap(find.text('Todos os vendedores'));
     await tester.tap(find.text('Aplicar'));
     await tester.pumpAndSettle();

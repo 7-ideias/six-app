@@ -23,7 +23,7 @@ enum PermissaoColaborador {
     'fazVenda',
   ),
   assistencia(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_ACESSAR', Icons.handyman_outlined,
-    'staff.os.assistencia', 'staff.os.assistencia'),
+    'web.navigation.operations.technicalService', 'staff.os.assistencia'),
   criarOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_CRIAR', Icons.add_circle_outline,
     'staff.os.criarOs', 'staff.os.criarOs', 'objAssistenciaTecnicaPode', 'lancaServico'),
   tecnicoOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_TECNICO', Icons.engineering_outlined,
@@ -153,8 +153,10 @@ enum PermissaoColaborador {
     'objLancamentosFinanceirosPode',
     'podeReceberNoCaixa',
   ),
+  estornar(GrupoPermissao.atendimento, 'CAIXA_ESTORNAR_RECEBIMENTOS', Icons.undo_rounded,
+    'staff.pos.reverse', 'receipt.reverseHint'),
   resumo(
-    GrupoPermissao.financeiro,
+    GrupoPermissao.atendimento,
     'VENDAS_CONSULTAR',
     Icons.insights_outlined,
     'staff.permission.resumo',
@@ -181,7 +183,7 @@ enum PermissaoColaborador {
 
   bool get operacaoAssistencia => codigo.startsWith('ASSISTENCIA_TECNICA_');
 
-  bool get operacaoFrenteCaixa => this == vendas || this == receber;
+  bool get operacaoFrenteCaixa => this == vendas || this == receber || this == estornar;
 
   static String normalizarBusca(String texto) {
     return texto.trim().toLowerCase()

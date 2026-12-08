@@ -5,7 +5,7 @@ void main() {
   test('copy uses original value and an allowlist, preserving its source', () {
     final source = <String, dynamic>{
       'idLancamento': 'old', 'uuidOperacaoApp': 'old-command',
-      'descricao': 'Condomínio', 'tipo': 'PAGAR', 'status': 'PAGO',
+      'duplicacaoPermitida': true, 'origem': {'tipo': 'DESPESA_MANUAL'}, 'descricao': 'Condomínio', 'tipo': 'PAGAR', 'status': 'PAGO',
       'valorOriginal': 1200, 'valorPagoRecebido': 1252.81, 'valorAberto': 0,
       'dataLiquidacao': '2026-11-13', 'dataVencimento': '2026-11-10',
       'recorrente': true, 'serieRecorrenciaId': 'series', 'quantidadeParcelas': 12,
@@ -15,7 +15,7 @@ void main() {
       'agendaFinanceiraLiquidacoes': [{'valorLiquidado': 1252.81}],
     };
     final copy = AgendaFinanceiraLancamentoDetalhe.fromJson(source).paraDuplicacao(
-      {'valorOriginal': 5, 'valorEvento': 100, 'idEvento': 'old:baixa-0'},
+      {'duplicacaoPermitida': true, 'origem': 'DESPESA_MANUAL', 'valorOriginal': 5, 'valorEvento': 100, 'idEvento': 'old:baixa-0'},
       descricaoModelo: 'Cópia de {description}', hoje: DateTime(2026, 11, 13),
     );
     expect(copy['descricao'], 'Cópia de Condomínio');
@@ -37,6 +37,14 @@ void main() {
     expect(source['status'], 'PAGO');
     expect(source['serieRecorrenciaId'], 'series');
   });
+  for (final origem in ['VENDA', 'VENDA_NAO_LIQUIDADA', 'RECEBIMENTO_VENDA', 'ATENDIMENTO_TECNICO', '']) {
+    test('impede duplicação da origem "$origem"', () {
+      final model = AgendaFinanceiraLancamentoDetalhe.fromJson({
+        'origem': {'tipo': origem}, 'valorOriginal': 100,
+      });
+      expect(() => model.paraDuplicacao({}, descricaoModelo: '{description}', hoje: DateTime(2026)), throwsFormatException);
+    });
+  }
   test('invoice cannot become a duplicated manual entry', () {
     final model = AgendaFinanceiraLancamentoDetalhe.fromJson({'faturaCartaoId': 'invoice', 'valorOriginal': 100});
     expect(() => model.paraDuplicacao({}, descricaoModelo: '{description}', hoje: DateTime(2026)), throwsFormatException);

@@ -1,3 +1,4 @@
+import '../../core/utils/numero_publico.dart';
 import 'package:sixpos/data/models/regionalizacao_models.dart';
 
 class InformacoesBasicasCaixaResponse {
@@ -308,6 +309,7 @@ class CaixaSessao {
 }
 
 class MovimentoCaixa {
+  final bool estornoDisponivel;
   final String idMovimento;
   final String idSessaoCaixa;
   final String tipoMovimento;
@@ -325,6 +327,7 @@ class MovimentoCaixa {
   final String status;
 
   MovimentoCaixa({
+    this.estornoDisponivel = false,
     required this.idMovimento,
     required this.idSessaoCaixa,
     required this.tipoMovimento,
@@ -386,6 +389,7 @@ class MovimentoCaixa {
     bool? vinculadoVenda,
   }) {
     return MovimentoCaixa(
+      estornoDisponivel: estornoDisponivel,
       idMovimento: id ?? idMovimento,
       idSessaoCaixa: idSessaoCaixa,
       tipoMovimento: tipo ?? tipoMovimento,
@@ -406,6 +410,7 @@ class MovimentoCaixa {
 
   factory MovimentoCaixa.fromJson(Map<String, dynamic> json) {
     return MovimentoCaixa(
+      estornoDisponivel: json['estornoDisponivel'] == true,
       idMovimento: json['idMovimento']?.toString() ?? '',
       idSessaoCaixa: json['idSessaoCaixa']?.toString() ?? '',
       tipoMovimento: json['tipoMovimento'] ?? '',
@@ -413,9 +418,9 @@ class MovimentoCaixa {
       codigoTipoRecebimento: json['codigoTipoRecebimento'] ?? '',
       descricaoTipoRecebimento: json['descricaoTipoRecebimento'] ?? '',
       valor: (json['valor'] as num? ?? 0).toDouble(),
-      descricao: json['descricao'] ?? '',
-      observacao: json['observacao'] ?? '',
-      referencia: json['referencia'] ?? '',
+      descricao: descricaoSemHashAssistencia(json['descricao'] ?? '', json['codigoOperacao']),
+      observacao: descricaoSemHashAssistencia(json['observacao'] ?? '', json['codigoOperacao']),
+      referencia: descricaoSemHashAssistencia(json['referencia'] ?? '', json['codigoOperacao']),
       codigoOperacao: json['codigoOperacao']?.toString() ?? '',
       idColaborador: json['idColaborador'] ?? '',
       nomeColaborador: json['nomeColaborador'] ?? '',

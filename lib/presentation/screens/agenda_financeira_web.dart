@@ -1,3 +1,10 @@
+import '../../core/utils/numero_publico.dart';
+import '../../data/models/agenda_financeira_origem.dart';
+import 'consulta_vendas_web_page.dart' show showVendaDetalheWebDialog;
+import '../components/estorno_recebimento.dart' show sessaoDaBaixaFechada;
+import '../components/web/agenda_baixas_estornadas_web.dart';
+import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/components/web/agenda_filtros_avancados_web.dart';
@@ -1140,7 +1147,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       'contaFinanceiraId': item['contaFinanceiraId']?.toString(),
       'codigoOperacao': item['codigoOperacao']?.toString(),
       'tipo': tipo,
-      'descricao': item['faturaCartaoId'] != null ? '${context.t('invoices.invoice')} ${item['descricao'] ?? ''}' : item['descricao']?.toString() ?? 'Sem descrição',
+      'descricao': item['faturaCartaoId'] != null ? '${context.t('invoices.invoice')} ${item['descricao'] ?? ''}' : descricaoSemHashAssistencia(item['descricao']?.toString() ?? 'Sem descrição', item['numeroCurto']),
       'contato': item['nomeContato']?.toString() ?? 'Não informado',
       'valorOriginal': valorOriginal,
       'valorConfirmado': valorConfirmado,
@@ -1149,7 +1156,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       'dataAgendaFormatada': _formatarDataIsoParaBr((item['dataAgenda'] ?? item['dataVencimento'])?.toString()),
       'vencimento': _formatarDataIsoParaBr(item['dataVencimento']?.toString()),
       'status': _statusLabel(item['status']?.toString()),
-      'origem': item['origem']?.toString() ?? '',
+      'origem': AgendaFinanceiraOrigem.codigo(item['origem']),
       'codigoTipoRecebimento': _codigoTipoRecebimentoItem(item),
       'formaPagamento': agendaFormaPagamentoExibicao(item),
       'empresa': _empresaNome(item['empresa']),
@@ -1178,7 +1185,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       'id': item['idLancamento']?.toString() ?? '',
       'contaFinanceiraId': item['contaFinanceiraId']?.toString(),
       'tipo': tipo,
-      'descricao': item['faturaCartaoId'] != null ? '${context.t('invoices.invoice')} ${item['descricao'] ?? ''}' : item['descricao']?.toString() ?? 'Sem descrição',
+      'descricao': item['faturaCartaoId'] != null ? '${context.t('invoices.invoice')} ${item['descricao'] ?? ''}' : descricaoSemHashAssistencia(item['descricao']?.toString() ?? 'Sem descrição', item['numeroCurto']),
       'contato': item['nomeContato']?.toString() ?? 'Não informado',
       'valorOriginal': _toDouble(item['valorOriginal']),
       'valorConfirmado': _toDouble(item['valorConfirmado']),
@@ -2462,7 +2469,14 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       bloqueado: _executandoAcao,
       onDetalhes: () => _mostrarDetalhesLancamento(item),
       onEditar: () => _editarLancamento(item),
-      onDuplicar: item['faturaCartaoId'] == null ? () => _duplicarLancamento(item) : null,
+      onVerVenda: AgendaItensVendaResumo.ehVenda(item) &&
+          (item['codigoOperacao']?.toString().trim() ?? '').isNotEmpty &&
+          context.watch<ColaboradorAutorizacoesProvider?>()?.podeConsultarVendas == true
+          ? () async {
+              await showVendaDetalheWebDialog(context: context, identificador: item['codigoOperacao'].toString());
+              if (mounted) await _consultar();
+            } : null,
+      onDuplicar: AgendaFinanceiraOrigem.permiteDuplicar(item) ? () => _duplicarLancamento(item) : null,
       onLiquidar: () => _confirmarTotal(item, 'Liquidar'),
       onRegistrarParcial: () => _registrarParcial(item),
       onCancelar: () => _cancelarRecorrencia(item),
@@ -3109,7 +3123,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
       item['valorConfirmado'],
     );
     final valorAberto = _numero(detalhe['valorAberto'], item['valorRestante']);
-    final descricao = _texto(detalhe['descricao'], item['descricao']);
+    final descricao = descricaoSemHashAssistencia(_texto(detalhe['descricao'], item['descricao']), detalhe['numeroCurto']);
     final stamp = _stampData(
       context,
       tokens,
@@ -3147,18 +3161,21 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const Text(
-                            'Detalhes do lançamento',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          Text(
+                            context.t('cashDesk.movement.details'),
+                            style: TextStyle(color: tokens.secondaryText, fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 6),
-                          Text(
-                            descricao,
-                            style: TextStyle(
-                              color: tokens.primaryText,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                            ),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(descricao, style: theme.textTheme.headlineSmall?.copyWith(
+                                color: tokens.primaryText, fontWeight: FontWeight.w700,
+                              )),
+                              if (stamp != null) _statusStamp(stamp),
+                            ],
                           ),
                         ],
                       ),
@@ -3223,10 +3240,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: Stack(
-                  children: <Widget>[
-                    Positioned.fill(
-                      child: SingleChildScrollView(
+                child: SingleChildScrollView(
                         padding: const EdgeInsets.all(22),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -3245,10 +3259,8 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                                         : 'Receber',
                                   ),
                                 ),
-                                _chip(
-                                  tokens,
-                                  _texto(detalhe['status'], item['status']),
-                                ),
+                                if (stamp == null)
+                                  _chip(tokens, _texto(detalhe['status'], item['status'])),
                                 _chip(
                                   tokens,
                                   agendaFormaPagamentoExibicao(
@@ -3458,13 +3470,19 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                             if (estornadas.isNotEmpty)
                               _section(
                                 tokens,
-                                context.t('agenda.adjustments.reversed'),
+                                '${context.t('agenda.adjustments.reversed')} (${context.read<LocaleSettingsProvider>().formatInteger(estornadas.length)})',
                                 Icons.undo,
-                                estornadas
-                                    .map(
-                                      (r) => _liquidacaoTile(context, theme, r),
-                                    )
-                                    .toList(),
+                                [
+                                  SizedBox(width: double.infinity, child: AgendaBaixasEstornadasWeb(
+                                    resumos: [
+                                      for (final baixa in estornadas)
+                                        (valor: formatarMoeda(_numero(baixa['valorLiquidado'], null)),
+                                         data: formatarData(baixa['dataLiquidacao']),
+                                         forma: agendaFormaPagamentoExibicao(baixa)),
+                                    ],
+                                    detalhes: (ctx, index) => _liquidacaoTile(ctx, theme, estornadas[index], estornada: true),
+                                  )),
+                                ],
                               ),
                             if (historico.isNotEmpty)
                               _section(
@@ -3526,15 +3544,6 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ),
-                    if (stamp != null)
-                      Positioned(
-                        top: 18,
-                        right: 28,
-                        child: _statusStamp(stamp),
-                      ),
-                  ],
-                ),
               ),
             ],
           ),
@@ -3560,50 +3569,27 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
           context,
           tipo: tipo,
           status: status,
-        ).toUpperCase(),
+        ),
         tokens.success,
       );
     }
     if (normalized == 'PARCIAL') {
-      return _DetalheStatusStampData('PARCIAL', tokens.warning);
+      return _DetalheStatusStampData(context.t('agenda.form.partial'), tokens.info);
     }
     if (normalized == 'CANCELADO' || normalized == 'CANCELADA') {
-      return _DetalheStatusStampData('CANCELADO', tokens.statusNeutral);
+      return _DetalheStatusStampData(context.t('agenda.form.cancelled'), tokens.statusNeutral);
     }
     return null;
   }
 
-  Widget _statusStamp(_DetalheStatusStampData stamp) => IgnorePointer(
-    child: Transform.rotate(
-      angle: -0.12,
-      child: Opacity(
-        opacity: 0.94,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-          decoration: BoxDecoration(
-            color: stamp.color.withValues(alpha: 0.055),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: stamp.color, width: 3),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: stamp.color.withValues(alpha: 0.10),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Text(
-            stamp.label,
-            style: TextStyle(
-              color: stamp.color,
-              fontSize: 27,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 2.6,
-            ),
-          ),
-        ),
-      ),
+  Widget _statusStamp(_DetalheStatusStampData stamp) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: stamp.color.withValues(alpha: 0.09),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: stamp.color.withValues(alpha: 0.45)),
     ),
+    child: Text(stamp.label, style: TextStyle(color: stamp.color, fontWeight: FontWeight.w700)),
   );
 
   Widget _avisoFallback(WebThemeTokens tokens) => Container(
@@ -3683,10 +3669,10 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
           children: <Widget>[
             Icon(icon, color: tokens.info, size: 20),
             const SizedBox(width: 8),
-            Text(
+            Expanded(child: Text(
               title,
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-            ),
+              style: TextStyle(color: tokens.primaryText, fontWeight: FontWeight.w700, fontSize: 16),
+            )),
           ],
         ),
         const SizedBox(height: 14),
@@ -3716,8 +3702,10 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
   Widget _liquidacaoTile(
     BuildContext context,
     ThemeData theme,
-    Map<String, dynamic> liquidacao,
-  ) {
+    Map<String, dynamic> liquidacao, {
+    bool estornada = false,
+  }) {
+    final venda = AgendaItensVendaResumo.ehVenda(detalhe) || AgendaItensVendaResumo.ehVenda(item);
     final idLiquidacao = liquidacao['id']?.toString() ?? '';
     final tokens = WebThemeTokens.of(context);
     return Container(
@@ -3741,7 +3729,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                 'Tipo',
                 _texto(liquidacao['tipoLiquidacao'], liquidacao['tipo']),
               ),
-              _info('Data', formatarData(liquidacao['dataLiquidacao'])),
+              if (!estornada) _info('Data', formatarData(liquidacao['dataLiquidacao'])),
               _info(
                 context.t(_texto(detalhe['tipo'], item['tipo']).toUpperCase() == 'PAGAR'
                     ? 'cashDesk.movement.paidBy' : 'cashDesk.movement.receivedBy'),
@@ -3762,7 +3750,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                   context.t('agenda.adjustments.surcharge'),
                   formatarMoeda(_numero(liquidacao['acrescimo'], null)),
                 ),
-              _info(
+              if (!estornada) _info(
                 'Valor',
                 formatarMoeda(_numero(liquidacao['valorLiquidado'], null)),
               ),
@@ -3774,7 +3762,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                 'Restante depois',
                 formatarMoeda(_numero(liquidacao['valorRestanteDepois'], null)),
               ),
-              _info(
+              if (!estornada) _info(
                 context.t(
                   _texto(detalhe['tipo'], item['tipo']).trim().toUpperCase() ==
                           'RECEBER'
@@ -3789,11 +3777,23 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                   context.t('space.actualAccount'),
                   liquidacao['contaFinanceiraNome'].toString(),
                 ),
-              if (idLiquidacao.isNotEmpty &&
+              if (!estornada && venda && sessaoDaBaixaFechada(liquidacao))
+                Chip(
+                  avatar: const Icon(Icons.lock_outline_rounded, size: 16),
+                  label: Text(context.t('receipt.reversalClosed')),
+                  backgroundColor: tokens.surfaceElevated,
+                  side: BorderSide(color: tokens.cardBorder),
+                )
+              else if (!estornada && (!venda ||
+                      context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true) &&
+                  idLiquidacao.isNotEmpty &&
                   !liquidacao.containsKey('estornadoPor'))
                 TextButton.icon(
                   onPressed: () async {
-                    final excluiu = await onExcluirLiquidacao(liquidacao);
+                    final movimento = liquidacao['idMovimentoCaixa']?.toString() ?? '';
+                    final excluiu = venda && movimento.isNotEmpty
+                        ? await revisarEstornoWeb(context, movimento, (detalhe['codigoOperacao'] ?? item['codigoOperacao'] ?? '').toString())
+                        : await onExcluirLiquidacao(liquidacao);
                     if (excluiu && context.mounted) {
                       Navigator.of(context).pop(true);
                     }

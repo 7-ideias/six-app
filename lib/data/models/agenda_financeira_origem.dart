@@ -7,6 +7,16 @@ abstract final class AgendaFinanceiraOrigem {
         : 'DESPESA_MANUAL';
   }
 
+  static String codigo(Object? origem) {
+    final valor = origem is Map ? origem['tipo'] : origem;
+    return valor?.toString().trim().toUpperCase() ?? '';
+  }
+
+  static bool permiteDuplicar(Map<String, dynamic> item) =>
+      item['duplicacaoPermitida'] == true &&
+      item['faturaCartaoId'] == null &&
+      const {'DESPESA_MANUAL', 'RECEITA_MANUAL'}.contains(codigo(item['origem']));
+
   static String preservada(Object? origem, String tipo) {
     final valor = origem is Map ? origem['tipo'] : origem;
     final codigo = valor?.toString().trim() ?? '';

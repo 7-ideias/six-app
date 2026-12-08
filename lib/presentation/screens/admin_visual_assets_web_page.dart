@@ -594,6 +594,7 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
 
 bool _inImageGroup(AdminVisualAssetSlotPanel slot, String group) {
   if (slot.platform == 'MOBILE' && const {
+    'ATENDIMENTO_RECEBER',
     'GESTAO_CATALOGO',
     'GESTAO_PESSOAS',
     'GESTAO_FINANCEIRO',
@@ -3049,6 +3050,18 @@ class _VisualAssetsTexts {
       _pick('Voltar ao topo', 'Back to top', 'Volver al inicio');
 
   String slotTitle(BuildContext context, AdminVisualAssetSlotPanel slot) {
+    const acoesAtendimento = {
+      'ATENDIMENTO_VENDAS': 'web.navigation.operations.pos',
+      'ATENDIMENTO_SERVICOS': 'web.navigation.operations.technicalService',
+      'ATENDIMENTO_CONSULTAR_VENDAS': 'web.navigation.operations.sales',
+      'ATENDIMENTO_COMPRAS': 'web.navigation.operations.purchases',
+      'ATENDIMENTO_OPERACOES_CAIXA': 'web.navigation.operations.cash',
+      'ATENDIMENTO_DEVOLUCAO': 'web.navigation.operations.returns',
+    };
+    final acao = acoesAtendimento[slot.slot];
+    if (acao != null) {
+      return '${context.t('staff.groups.atendimento')} · ${context.t(acao)}';
+    }
     final labels = <String, List<String>>{
       'PDV_SELECAO_WEB_PRODUTO': ['Web · Produtos', 'Web · Products', 'Web · Productos'],
       'PDV_SELECAO_WEB_SERVICO': ['Web · Serviços', 'Web · Services', 'Web · Servicios'],
@@ -3100,8 +3113,6 @@ class _VisualAssetsTexts {
         'Web · Sixo users',
         'Web · Usuarios de Sixo',
       ],
-      'ATENDIMENTO_COMPRAS': ['Atendimento · Compras', 'Operations · Purchases', 'Atención · Compras'],
-      'ATENDIMENTO_CONSULTAR_VENDAS': ['Atendimento · Consultar vendas', 'Operations · View sales', 'Atención · Consultar ventas'],
       'VENDAS_MOBILE_VENDAS': ['Vendas · Nova venda', 'Sales · New sale', 'Ventas · Nueva venta',],
       'VENDAS_MOBILE_RECEBER': ['Vendas · A receber', 'Sales · Receivables', 'Ventas · Por cobrar',],
       'VENDAS_MOBILE_CONSULTAR': ['Vendas · Consultar vendas', 'Sales · History', 'Ventas · Consultar ventas',],

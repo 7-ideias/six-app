@@ -1,3 +1,4 @@
+import '../../data/models/agenda_financeira_origem.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -187,6 +188,9 @@ class AgendaFinanceiraLancamentoService {
     required String descricaoModelo,
     required DateTime hoje,
   }) async {
+    if (!AgendaFinanceiraOrigem.permiteDuplicar(item)) {
+      throw const FormatException('Entry is not eligible for duplication');
+    }
     final detalhe = await buscarDetalheLancamento(item['id'].toString());
     if (detalhe.isEmpty) throw const FormatException('Empty detail');
     return AgendaFinanceiraLancamentoDetalhe.fromJson(detalhe).paraDuplicacao(

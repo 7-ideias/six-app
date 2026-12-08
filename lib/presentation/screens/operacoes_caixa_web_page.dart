@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
 import '../components/web/six_web_multi_select_field.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -33,8 +34,12 @@ import '../theme/web_theme_tokens.dart';
 
 
 class OperacoesCaixaWebPage extends StatefulWidget {
-  const OperacoesCaixaWebPage({super.key, this.embedded = false, this.onBack});
+  const OperacoesCaixaWebPage({super.key, this.embedded = false, this.onBack, this.idCaixaInicial, this.idMovimentoInicial, this.onCaixaDisponivelParaVenda, this.caixaService});
 
+  final CaixaService? caixaService;
+  final VoidCallback? onCaixaDisponivelParaVenda;
+  final String? idCaixaInicial;
+  final String? idMovimentoInicial;
   final bool embedded;
   final VoidCallback? onBack;
 
@@ -60,7 +65,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     _periodoIntervaloPersonalizado,
   ];
 
-  final CaixaService _caixaService = CaixaModule.caixaService;
+  late final CaixaService _caixaService = widget.caixaService ?? CaixaModule.caixaService;
   final ScrollController _scrollController = ScrollController();
 
   final TextEditingController _trocoInicialController = TextEditingController();
@@ -128,7 +133,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     _dataHistoricoFinal = hoje;
     _dataHistoricoInicioPersonalizada = hoje;
     _dataHistoricoFimPersonalizada = hoje;
-    _carregarDadosIniciais();
+    _abrirCaixaInicial();
   }
 
   @override
@@ -142,8 +147,13 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     super.dispose();
   }
 
+  bool get _somenteEstorno {
+    final acesso = context.read<ColaboradorAutorizacoesProvider?>();
+    return acesso?.podeEstornarRecebimentos == true && acesso?.podeReceberVendaPdv != true;
+  }
+
   bool get _podeFiltrarTodosOsCaixas =>
-      _usuarioEhAdministrador && _caixasDisponiveis.length > 1;
+      (_usuarioEhAdministrador || _somenteEstorno) && _caixasDisponiveis.length > 1;
 
   bool get _visaoConsolidada =>
       _podeFiltrarTodosOsCaixas &&
@@ -252,6 +262,20 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     }
   }
 
+  Future<void> _abrirCaixaInicial() async {
+    await _carregarDadosIniciais(idCaixaPreferencial: widget.idCaixaInicial);
+    final id = widget.idMovimentoInicial;
+    if (!mounted || id == null) return;
+    final movimento = _movimentos
+        .where((item) => item.idMovimento == id)
+        .firstOrNull;
+    if (movimento == null) {
+      _mostrarErro(context.t('sale.movementUnavailable'));
+      return;
+    }
+    await _abrirDetalhesMovimento(movimento);
+  }
+
   Future<void> _carregarDadosIniciais({String? idCaixaPreferencial}) async {
     setState(() => _isLoading = true);
     try {
@@ -268,7 +292,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             );
       }
 
-      await UsuarioService().buscarDadosDoUsuario_atualizaProviders();
+      if (widget.onCaixaDisponivelParaVenda == null) {
+        await UsuarioService().buscarDadosDoUsuario_atualizaProviders();
+      }
       final List<Object?> dados = await Future.wait<Object?>(<Future<Object?>>[
         _caixaService.buscarSessaoAtual(),
         _caixaService.listarSessoesAbertas(),
@@ -284,8 +310,26 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                   .map((nome) => CaixaOuGuiche(id: nome, nome: nome))
                   .toList(growable: false);
 
+      if (!mounted) return;
+      final continuarVenda = widget.onCaixaDisponivelParaVenda;
+      if (continuarVenda != null) {
+        if (sessao != null && _sessaoCaixaAberta(sessao)) {
+          continuarVenda();
+          return;
+        }
+        setState(() {
+          _usuarioEhAdministrador = usuarioEhAdministrador;
+          _caixasDisponiveis = caixas;
+          _ocupados = {
+            ...informacoesBasicas.idsGuichesOcupados,
+            for (final aberta in sessoesAbertas) aberta.idCaixaOuGuiche,
+          };
+        });
+        return;
+      }
+
       final bool podeExibirTodosOsCaixas =
-          usuarioEhAdministrador && caixas.length > 1;
+          (usuarioEhAdministrador || _somenteEstorno) && caixas.length > 1;
       final idsFiltro = podeExibirTodosOsCaixas
           ? _idsFiltro?.intersection(caixas.map((c) => c.id).toSet())
           : null;
@@ -480,6 +524,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
 
   @override
   Widget build(BuildContext context) {
+    context.select<ColaboradorAutorizacoesProvider?, bool>((p) => p?.podeEstornarRecebimentos == true && p?.podeReceberVendaPdv != true);
     final bool podeFecharTela = widget.onBack != null || !widget.embedded;
     final Widget content = Focus(
       autofocus: podeFecharTela,
@@ -518,6 +563,13 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     final tokens = WebThemeTokens.of(context);
     final initialLoading =
         _isLoading && _sessaoAtual == null && _resumo == null;
+    if (_somenteEstorno) {
+      return SixWebPageScrollArea(child: ListView(padding: SixWebPageShell.scrollPadding, children: [
+        Text(context.t('web.navigation.operations.cash'), style: theme.textTheme.headlineSmall),
+        if (_podeFiltrarTodosOsCaixas) _buildFiltroCaixaAction(),
+        if (_isLoading) _buildLoading() else _buildHistorico(theme),
+      ]));
+    }
     final Widget body =
         initialLoading
             ? SizedBox.expand(
@@ -531,6 +583,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                 padding: SixWebPageShell.scrollPadding,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
+                    if (widget.onCaixaDisponivelParaVenda != null) {
+                      return _buildPainelAbertura(theme);
+                    }
                     final isWide = constraints.maxWidth >= 1120;
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1499,10 +1554,10 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     onPressed: () => _abrirDetalhesMovimento(movimento),
                     child: const Text('Detalhes'),
                   ),
-                  if (movimento.status.toLowerCase() != 'cancelada')
+                  if (movimento.status.toLowerCase() != 'cancelada' && (movimento.estornoDisponivel ? context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true : !movimento.recebimentoVinculadoAoFinanceiro && !_somenteEstorno && (!movimento.ehRecebimento || context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)))
                     OutlinedButton(
                       onPressed: () => _cancelarMovimento(movimento),
-                      child: const Text('Cancelar'),
+                      child: Text(movimento.estornoDisponivel ? context.t('receipt.reverse') : context.t('common.cancel')),
                     ),
                 ],
               ),
@@ -1972,6 +2027,15 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     return novo;
   }
 
+  String? _responsavelDoCaixa(CaixaOuGuiche caixa) {
+    final sessao = _sessaoAbertaPorCaixa(caixa);
+    final nome = sessao?.nomeColaboradorAbertura.trim() ?? '';
+    if (nome.isNotEmpty) return nome;
+    return sessao != null || _ocupados.contains(caixa.id)
+        ? context.t('cashDesk.occupied')
+        : null;
+  }
+
   Widget _buildFiltroCaixaAction() => SixWebMultiSelectField(
     width: 260,
     label: context.t('cashDesk.filter.title'),
@@ -1990,7 +2054,11 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     emptyLabel: _txt('caixa.operacoes.mobile.noCashDesk', 'Nenhum caixa disponível.'),
     selectedValues: _selecaoAtual,
     options: [for (final caixa in _caixasDisponiveis)
-      SixWebMultiSelectOption(value: caixa.id, label: caixa.nome)],
+      SixWebMultiSelectOption(
+        value: caixa.id,
+        label: caixa.nome,
+        badge: _responsavelDoCaixa(caixa),
+      )],
     onChanged: (ids) {
       setState(() {
         _idsFiltro = ids;
@@ -2523,6 +2591,11 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       );
       if (!mounted) return;
       _trocoInicialController.clear();
+      final continuarVenda = widget.onCaixaDisponivelParaVenda;
+      if (continuarVenda != null) {
+        continuarVenda();
+        return;
+      }
       await _carregarDadosIniciais();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2713,20 +2786,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   Future<void> _cancelarMovimento(MovimentoCaixa movimento) async {
-    if (movimento.recebimentoVinculadoAoFinanceiro) {
-      await showSixWebDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(context.t('caixa.operacoes.cancelDialogTitle')),
-          content: Text(context.t('cashDesk.movement.cancelInAgenda')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(context.t('common.close')),
-            ),
-          ],
-        ),
-      );
+    if (movimento.estornoDisponivel) {
+      if (await revisarEstornoWeb(context, movimento.idMovimento, movimento.codigoOperacao) && mounted) await _carregarDadosIniciais();
       return;
     }
     final forma = _descricaoTipoRecebimentoMovimento(movimento);
@@ -3079,7 +3140,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       ),
     );
     if (abrirVenda == true && mounted && venda != null) {
-      await showVendaDetalheWebDialog(context: context, identificador: venda);
+      await showVendaDetalheWebDialog(context: context, identificador: venda,
+          onEstorno: () { if (mounted) _carregarDadosIniciais(); });
     }
   }
 

@@ -1,3 +1,9 @@
+import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
+import '../components/cancelamento_venda_feedback.dart';
+import 'operacoes_caixa_mobile_screen.dart';
+import 'consulta_vendas_mobile_screen.dart';
+import '../components/consulta_numero_venda.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:async';
 
@@ -402,6 +408,7 @@ class _VendasNaoLiquidadasMobileScreenState
                   ],
                 ),
                 SizedBox(height: 18),
+                if (venda.codigoOperacao.isNotEmpty) NumeroVendaCopiavel(venda.codigoOperacao),
                 _cancelamentoResumo(venda),
                 SizedBox(height: 18),
                 FilledButton.icon(
@@ -447,6 +454,98 @@ class _VendasNaoLiquidadasMobileScreenState
     if (confirmou == true) await _cancelarVendaNaoLiquidada(venda);
   }
 
+  Future<void> _avisarCancelamento(
+    VendaNaoLiquidadaModel venda,
+    CancelamentoVendaBloqueado? bloqueio,
+  ) async {
+    final permissoes = context.read<ColaboradorAutorizacoesProvider>();
+    final numero = venda.codigoOperacao;
+    final identificador = numero.isEmpty ? venda.idOperacaoApp : numero;
+    final verHistorico =
+        identificador.isNotEmpty && permissoes.podeConsultarVendas;
+    final verMovimento = podeAbrirMovimentoDaVenda(bloqueio, permissoes);
+    final mensagem = mensagemCancelamentoVenda(
+      context,
+      bloqueio,
+      _formatarValor,
+    );
+    final opcoes = bloqueio != null && permissoes.podeEstornarRecebimentos
+        ? rotulosParaEstorno(bloqueio, venda, _formatarValor, _formatarData)
+        : const <String, String>{};
+    final escolher = context
+        .t('receipt.select')
+        .replaceAll('{count}', opcoes.length.toString());
+    final acao = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        icon: Image.asset(
+          'assets/images/atendimento mobile/acao-operacoes-caixa.webp',
+          height: 80,
+          excludeFromSemantics: true,
+        ),
+        title: Text(context.t('vendasAReceber.cancelFailed')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (numero.isNotEmpty) NumeroVendaCopiavel(numero),
+            Text(mensagem),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(context.t('common.close')),
+          ),
+          if (opcoes.length == 1)
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, opcoes.keys.single),
+              child: Text(context.t('receipt.review').replaceAll(
+                '{amount}', _formatarValor(bloqueio!.estornos.single.valor),
+              )),
+            ),
+          if (opcoes.length > 1)
+            SeletorEstornoMobile(
+              opcoes: opcoes,
+              escolher: escolher,
+              onSelected: (id) => Navigator.pop(dialog, id),
+            ),
+          if (verHistorico)
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, 'historico'),
+              child: Text(context.t('sale.history')),
+            ),
+          if (verMovimento)
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, 'movimento'),
+              child: Text(context.t('sale.movement')),
+            ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (acao != null && bloqueio?.estornos.any((opcao) => opcao.movimento == acao) == true) {
+      if (await revisarEstornoMobile(context, acao, numero) && mounted) await _carregar();
+    } else if (acao == 'historico') {
+      await showVendaDetalheMobileSheet(
+        context: context,
+        identificador: identificador,
+        title: numero.isEmpty ? venda.descricao : numero,
+      );
+      if (mounted) await _carregar();
+    } else if (acao == 'movimento') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => OperacoesCaixaMobileScreen(
+            idCaixaInicial: bloqueio!.idCaixa,
+            idMovimentoInicial: bloqueio.idMovimento,
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _cancelarVendaNaoLiquidada(VendaNaoLiquidadaModel venda) async {
     if (_cancelando) return;
     setState(() => _cancelando = true);
@@ -462,7 +561,9 @@ class _VendasNaoLiquidadasMobileScreenState
       await _carregar();
     } catch (e) {
       if (!mounted) return;
-      _snack(e.toString().replaceAll('Exception: ', ''));
+      final bloqueio = e is VendaNaoLiquidadaApiException ? e.bloqueio : null;
+      await _avisarCancelamento(venda, bloqueio);
+      if (mounted && bloqueio != null) await _carregar();
     } finally {
       if (mounted) setState(() => _cancelando = false);
     }
@@ -1527,6 +1628,8 @@ class _VendasNaoLiquidadasMobileScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
+                        if (venda.codigoOperacao.isNotEmpty)
+                          NumeroVendaCopiavel(venda.codigoOperacao),
                         Text(
                           venda.descricao,
                           maxLines: 1,
@@ -1840,12 +1943,8 @@ class _VendasNaoLiquidadasMobileScreenState
                     'vendasNaoLiquidadas.valorJaRecebido',
                     'Valor já recebido',
                   ),
-                  -valorJaRecebido,
+                  valorJaRecebido,
                   reduceMotion: reduceMotion,
-                  valueColor:
-                      valorJaRecebido > 0
-                          ? SixMobilePalette.error
-                          : _mutedTextColor,
                 ),
                 _detailMoneyLine(
                   _txt('vendasNaoLiquidadas.valorAberto', 'Valor em aberto'),
@@ -1860,7 +1959,7 @@ class _VendasNaoLiquidadasMobileScreenState
               ],
             ),
             SizedBox(height: 14),
-            _recebimentosVendaSection(venda),
+            _recebimentosVendaSection(sheetContext, venda),
             SizedBox(height: 14),
             _itensVendaSection(venda),
           ],
@@ -2080,7 +2179,7 @@ class _VendasNaoLiquidadasMobileScreenState
     );
   }
 
-  Widget _recebimentosVendaSection(VendaNaoLiquidadaModel venda) {
+  Widget _recebimentosVendaSection(BuildContext sheetContext, VendaNaoLiquidadaModel venda) {
     return _detailSection(
       title: _txt('vendasNaoLiquidadas.recebimentos', 'Recebimentos'),
       icon: Icons.receipt_long_outlined,
@@ -2102,7 +2201,8 @@ class _VendasNaoLiquidadasMobileScreenState
             final String? tipoLiquidacao = _tipoLiquidacaoLabel(
               item.tipoLiquidacao,
             );
-            return _detailListTile(
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _detailListTile(
               icon: Icons.payments_outlined,
               title: _descricaoRecebimento(item),
               subtitle: <String>[
@@ -2114,7 +2214,16 @@ class _VendasNaoLiquidadasMobileScreenState
                 if (observacoes.isNotEmpty) observacoes,
               ].join(' • '),
               trailing: _formatarValor(item.valorLiquidado),
-            );
+              ),
+              if (item.idMovimentoEstornavel != null && sheetContext.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)
+                TextButton.icon(icon: const Icon(Icons.undo_rounded), label: Text(sheetContext.t('receipt.reverse')),
+                  onPressed: () async {
+                    if (await revisarEstornoMobile(sheetContext, item.idMovimentoEstornavel!, venda.codigoOperacao) && sheetContext.mounted) {
+                      Navigator.pop(sheetContext);
+                      if (mounted) await _carregar();
+                    }
+                  }),
+            ]);
           }),
       ],
     );

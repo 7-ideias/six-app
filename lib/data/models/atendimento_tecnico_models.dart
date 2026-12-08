@@ -1,3 +1,4 @@
+import '../../core/utils/numero_publico.dart';
 import 'empresa_model.dart';
 import 'recebimento_forma_input.dart';
 
@@ -374,7 +375,7 @@ class AtendimentoTecnicoModel {
   final String numero;
   final String numeroCurto;
   final String? nomeCriador;
-  String get referencia => numeroCurto.isEmpty ? numero : '#$numeroCurto';
+  String get referencia => numeroCurto.isEmpty ? numeroPublico(numero) : '#$numeroCurto';
 
   final String? descricao;
   final String? idCliente;
@@ -418,8 +419,8 @@ class AtendimentoTecnicoModel {
     return AtendimentoTecnicoModel(
       id: json['id']?.toString() ?? '',
       idOperacaoFinanceira: json['idOperacaoFinanceira']?.toString(),
-      numero: json['numero']?.toString() ?? '',
-      numeroCurto: json['numeroCurto']?.toString() ?? '',
+      numero: numeroPublico(json['numeroCurto'], json['numero']),
+      numeroCurto: numeroPublico(json['numeroCurto'], json['numero']),
       nomeCriador: json['nomeCriador']?.toString(),
       descricao: json['descricao']?.toString(),
       idCliente: json['idCliente']?.toString(),
@@ -652,7 +653,7 @@ class AtendimentoTecnicoStatusPublicoModel {
       idUnicoDaEmpresa: json['idUnicoDaEmpresa']?.toString() ?? '',
       comercio: _parseComercio(json['comercio']),
       expiraEm: DateTime.tryParse(json['expiraEm']?.toString() ?? ''),
-      numero: json['numero']?.toString() ?? '',
+      numero: numeroPublico(json['numeroCurto'], json['numero']),
       descricao: json['descricao']?.toString(),
       nomeClienteSnapshot: json['nomeClienteSnapshot']?.toString(),
       equipamentoResumo: json['equipamentoResumo']?.toString(),

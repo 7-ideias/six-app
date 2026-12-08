@@ -1,3 +1,6 @@
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
+import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
+import '../components/consulta_numero_venda.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:async';
 
@@ -738,6 +741,7 @@ class _ConsultaVendasMobileScreenState
       context: context,
       api: _api,
       identificador: venda.idOperacao,
+      onEstorno: () { if (mounted) _consultar(); },
       title: venda.identificadorPreferencial,
       scaffoldMessengerKey: _scaffoldMessengerKey,
     );
@@ -842,6 +846,19 @@ class _ConsultaVendasMobileScreenState
                       ticketMedio: resumo.ticketMedio,
                     ),
                   ),
+                  ConsultaNumeroVenda(
+                    api: _api,
+                    abrir: (numero, detalhe) => showVendaDetalheMobileSheet(
+                      context: context,
+                      identificador: numero,
+                      title: numero,
+                      api: _api,
+                      initialDetail: detalhe,
+      onEstorno: () { if (mounted) _consultar(); },
+                      scaffoldMessengerKey: _scaffoldMessengerKey,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   if (_exibirBusca) ...<Widget>[
                     const SizedBox(height: 14),
                     SixStaggeredEntry(
@@ -979,15 +996,21 @@ class _ConsultaVendasMobileScreenState
                 'Venta, cliente, documento o producto',
               ),
               prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: IconButton(
-                tooltip: _txt(
-                  'sales.query.mobile.applySearch',
-                  'Aplicar busca',
-                  'Apply search',
-                  'Aplicar búsqueda',
-                ),
-                onPressed: _carregando ? null : _aplicarBusca,
-                icon: const Icon(Icons.arrow_forward_rounded),
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  LimparCampoVenda(_buscaController, aoLimpar: _aplicarBusca),
+                  IconButton(
+                    tooltip: _txt(
+                      'sales.query.mobile.applySearch',
+                      'Aplicar busca',
+                      'Apply search',
+                      'Aplicar búsqueda',
+                    ),
+                    onPressed: _carregando ? null : _aplicarBusca,
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                  ),
+                ],
               ),
               filled: true,
               fillColor: _colors.softSurface,
@@ -2890,6 +2913,7 @@ class _ConsultaVendasFilterSheetState
                                       decimal: true,
                                     ),
                                 decoration: InputDecoration(
+                                  suffixIcon: LimparCampoVenda(_valorMinimoController),
                                   labelText: _triple(
                                     context,
                                     'sales.query.minimumValue',
@@ -2914,6 +2938,7 @@ class _ConsultaVendasFilterSheetState
                                       decimal: true,
                                     ),
                                 decoration: InputDecoration(
+                                  suffixIcon: LimparCampoVenda(_valorMaximoController),
                                   labelText: _triple(
                                     context,
                                     'sales.query.maximumValue',
@@ -3087,6 +3112,7 @@ Future<void> showVendaDetalheMobileSheet({
   required String identificador,
   required String title,
   ConsultaVendasApiClient? api,
+  VoidCallback? onEstorno,
   VendaDetalheResponse? initialDetail,
   GlobalKey<ScaffoldMessengerState>? scaffoldMessengerKey,
 }) async {
@@ -3100,6 +3126,7 @@ Future<void> showVendaDetalheMobileSheet({
       return _VendaDetalheMobileSheet(
         api: api ?? HttpConsultaVendasApiClient(),
         initialDetail: initialDetail,
+            onEstorno: onEstorno,
         identificador: identificador,
         scaffoldMessengerKey: scaffoldMessengerKey,
         title: title,
@@ -3113,6 +3140,7 @@ class _VendaDetalheMobileSheet extends StatefulWidget {
     required this.api,
     required this.identificador,
     this.initialDetail,
+    this.onEstorno,
     this.scaffoldMessengerKey,
     required this.title,
   });
@@ -3120,6 +3148,7 @@ class _VendaDetalheMobileSheet extends StatefulWidget {
   final ConsultaVendasApiClient api;
   final String identificador;
   final VendaDetalheResponse? initialDetail;
+  final VoidCallback? onEstorno;
   final GlobalKey<ScaffoldMessengerState>? scaffoldMessengerKey;
   final String title;
 
@@ -3571,6 +3600,15 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> {
                     recebimento.valorRecebido,
                   ),
                   content: <Widget>[
+            if (recebimento.estornoDisponivel && context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)
+              TextButton.icon(icon: const Icon(Icons.undo_rounded), label: Text(context.t('receipt.reverse')),
+                onPressed: () async {
+                  if (await revisarEstornoMobile(context, recebimento.idRecebimento, detalhe.resumo.codigoOperacao) && context.mounted) {
+                      widget.onEstorno?.call();
+                      await _carregar();
+                    }
+                }),
+
                     _DetailBadge(
                       label:
                           '${_triple(context, 'sales.query.mobile.origin', 'Origem', 'Source', 'Origen')}: ${_humanizeCode(recebimento.origem)}',
@@ -3579,11 +3617,11 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> {
                       label:
                           '${_triple(context, 'sales.query.mobile.status', 'Status', 'Status', 'Estado')}: ${_humanizeCode(recebimento.status)}',
                     ),
-                    _DetailBadge(
+                    if (recebimento.origem != 'CAIXA') _DetailBadge(
                       label:
                           '${_triple(context, 'sales.query.mobile.originalValue', 'Valor original', 'Original amount', 'Valor original')}: ${regionalizacao.formatCurrency(recebimento.valorOriginal)}',
                     ),
-                    _DetailBadge(
+                    if (recebimento.origem != 'CAIXA') _DetailBadge(
                       label:
                           '${_triple(context, 'sales.query.mobile.balance', 'Saldo', 'Balance', 'Saldo')}: ${regionalizacao.formatCurrency(recebimento.valorEmAberto)}',
                     ),
@@ -3661,7 +3699,7 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> {
           children: detalhe.historico
               .map(
                 (EventoVendaDetalhe evento) => _HistoryTile(
-                  title: _humanizeCode(evento.tipo),
+                  title: evento.tipo == 'RECEBIMENTO_ESTORNADO' ? context.t('receipt.reversed') : _humanizeCode(evento.tipo),
                   subtitle:
                       '${_formatDateTime(regionalizacao, evento.dataHora)}${evento.referencia.trim().isNotEmpty ? ' · ${evento.referencia}' : ''}',
                   amount:

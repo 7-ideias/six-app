@@ -10,7 +10,7 @@ import 'clientes_usuario_mobile_screen.dart';
 import 'consulta_vendas_mobile_screen.dart';
 import 'estoque_mobile_screen.dart';
 import 'operacoes_caixa_mobile_screen.dart';
-import 'receber_mobile_screen.dart';
+import 'vendas_nao_liquidadas_mobile_screen.dart';
 import 'pdv_mobile_screen.dart';
 import '../../providers/locale_settings_provider.dart';
 import 'dart:async';
@@ -815,7 +815,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
                           ProcedureOperationPoint.technicalServiceStartBefore,
                     ),
                 onReceive:
-                    () => _openTodayPage(ReceberMobileScreen(), {
+                    () => _openTodayPage(VendasNaoLiquidadasMobileScreen(), {
                       WorkspaceHomeSection.financial,
                       WorkspaceHomeSection.cash,
                     }),
