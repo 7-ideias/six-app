@@ -5,6 +5,9 @@ import '../../core/services/agenda_financeira_lancamento_service.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../l10n/six_i18n.dart';
 
+bool sessaoDaBaixaFechada(Map<String, dynamic> baixa) =>
+    baixa['statusSessaoCaixa']?.toString().trim().toUpperCase() == 'FECHADA';
+
 String mensagemErroEstorno(BuildContext context, Object erro) {
   if (erro is AgendaFinanceiraLancamentoApiException) {
     if (erro.statusCode == 403) return context.t('receipt.denied');

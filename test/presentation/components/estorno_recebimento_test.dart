@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/estorno_recebimento.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -43,6 +44,11 @@ class _Api implements AgendaFinanceiraAcoesFinanceiras {
 }
 
 void main() {
+  test('bloqueio usa a sessão original da baixa e aceita respostas antigas', () {
+    expect(sessaoDaBaixaFechada({'statusSessaoCaixa': 'FECHADA'}), isTrue);
+    expect(sessaoDaBaixaFechada({'statusSessaoCaixa': 'ABERTA'}), isFalse);
+    expect(sessaoDaBaixaFechada({}), isFalse);
+  });
   for (final mobile in [false, true]) {
     testWidgets(
       'seletor compacto permite escolher o último de 30: mobile=$mobile',
