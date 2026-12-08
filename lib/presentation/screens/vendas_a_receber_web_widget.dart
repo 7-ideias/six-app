@@ -1,3 +1,4 @@
+import '../components/web/six_web_sale_cancellation_blocked_dialog.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
 import '../components/cancelamento_venda_feedback.dart';
 import 'operacoes_caixa_web_page.dart';
@@ -344,6 +345,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       context,
       bloqueio,
       _formatarValor,
+      incluirResumo: false,
     );
     final opcoes = bloqueio != null && permissoes.podeEstornarRecebimentos
         ? rotulosParaEstorno(bloqueio, venda, _formatarValor, _formatarData)
@@ -353,27 +355,19 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
         .replaceAll('{count}', opcoes.length.toString());
     final acao = await showSixWebDialog<String>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        scrollable: true,
-        icon: Image.asset(
-          'assets/images/atendimento mobile/acao-operacoes-caixa.webp',
-          height: 80,
-          excludeFromSemantics: true,
-        ),
-        title: Text(context.t('vendasAReceber.cancelFailed')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (numero.isNotEmpty) NumeroVendaCopiavel(numero),
-            Text(mensagem),
-          ],
-        ),
+      builder: (dialog) => SixWebSaleCancellationBlockedDialog(
+        closed: bloqueio?.situacao == 'FECHADO',
+        sale: numero,
+        desk: bloqueio?.nomeCaixa,
+        received: bloqueio?.recebido == null ? null : _formatarValor(bloqueio!.recebido!),
+        outstanding: bloqueio?.saldo == null ? null : _formatarValor(bloqueio!.saldo!),
+        message: mensagem,
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: Text(context.t('common.close')),
-          ),
+          if (verHistorico && (opcoes.isNotEmpty || verMovimento))
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, 'historico'),
+              child: Text(context.t('sale.history')),
+            ),
           if (opcoes.length == 1)
             FilledButton(
               onPressed: () => Navigator.pop(dialog, opcoes.keys.single),
@@ -387,10 +381,11 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
               escolher: escolher,
               onSelected: (id) => Navigator.pop(dialog, id),
             ),
-          if (verHistorico)
-            TextButton(
+          if (verHistorico && opcoes.isEmpty && !verMovimento)
+            FilledButton.icon(
+              icon: const Icon(Icons.history_rounded),
               onPressed: () => Navigator.pop(dialog, 'historico'),
-              child: Text(context.t('sale.history')),
+              label: Text(context.t('sale.history')),
             ),
           if (verMovimento)
             FilledButton(
