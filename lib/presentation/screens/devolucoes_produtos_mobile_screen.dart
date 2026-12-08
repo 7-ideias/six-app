@@ -1,3 +1,4 @@
+import '../../core/utils/numero_publico.dart';
 import 'dart:math';
 
 import '../components/numero_venda_input.dart';
@@ -816,9 +817,7 @@ class _DevolucoesProdutosMobileScreenState
 
   Widget _buildResumoVenda() {
     final VendaElegivelDevolucao venda = _venda!;
-    final String codigo = venda.codigoOperacao.isEmpty
-        ? venda.idOperacao
-        : venda.codigoOperacao;
+    final String codigo = numeroPublico(venda.codigoOperacao, venda.idOperacao);
     return _MobileSectionCard(
       icon: Icons.receipt_long_rounded,
       title: _t('devolucao.mobile.saleFound'),

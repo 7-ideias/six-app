@@ -2742,7 +2742,7 @@ class _VendaDetalheDialogState extends State<_VendaDetalheDialog> {
             detalhe: detalhe,
             tokens: tokens,
             onAbrirDevolucoes:
-                detalhe.resumo.permiteDevolucao
+                detalhe.resumo.permiteDevolucao && detalhe.resumo.identificadorPreferencial.isNotEmpty
                     ? () {
                       Navigator.of(context).pop();
                       widget.onAbrirDevolucoes(detalhe.resumo.identificadorPreferencial);
@@ -2989,7 +2989,8 @@ class _DetalheResumoHeader extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 4),
-                            _CopiarNumeroVenda(numero: venda.identificadorPreferencial),
+                            if (venda.identificadorPreferencial.isNotEmpty)
+                              _CopiarNumeroVenda(numero: venda.identificadorPreferencial),
                           ],
                         ),
                       ],

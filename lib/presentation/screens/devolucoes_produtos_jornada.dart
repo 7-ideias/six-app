@@ -1,3 +1,4 @@
+import '../../core/utils/numero_publico.dart';
 import 'dart:math';
 
 import '../components/numero_venda_input.dart';
@@ -835,9 +836,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
           _InfoChip(
             icon: Icons.tag_rounded,
             label:
-                venda.codigoOperacao.isEmpty
-                    ? venda.idOperacao
-                    : venda.codigoOperacao,
+                numeroPublico(venda.codigoOperacao, venda.idOperacao),
           ),
           _InfoChip(
             icon: Icons.person_outline_rounded,

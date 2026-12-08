@@ -1,3 +1,4 @@
+import '../../core/utils/numero_publico.dart';
 import 'package:sixpos/data/models/regionalizacao_models.dart';
 
 class InformacoesBasicasCaixaResponse {
@@ -417,9 +418,9 @@ class MovimentoCaixa {
       codigoTipoRecebimento: json['codigoTipoRecebimento'] ?? '',
       descricaoTipoRecebimento: json['descricaoTipoRecebimento'] ?? '',
       valor: (json['valor'] as num? ?? 0).toDouble(),
-      descricao: json['descricao'] ?? '',
-      observacao: json['observacao'] ?? '',
-      referencia: json['referencia'] ?? '',
+      descricao: descricaoSemHashAssistencia(json['descricao'] ?? '', json['codigoOperacao']),
+      observacao: descricaoSemHashAssistencia(json['observacao'] ?? '', json['codigoOperacao']),
+      referencia: descricaoSemHashAssistencia(json['referencia'] ?? '', json['codigoOperacao']),
       codigoOperacao: json['codigoOperacao']?.toString() ?? '',
       idColaborador: json['idColaborador'] ?? '',
       nomeColaborador: json['nomeColaborador'] ?? '',
