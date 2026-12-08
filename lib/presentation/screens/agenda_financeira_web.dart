@@ -1,3 +1,4 @@
+import '../components/estorno_recebimento.dart' show sessaoDaBaixaFechada;
 import '../components/web/agenda_baixas_estornadas_web.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -3694,6 +3695,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
     Map<String, dynamic> liquidacao, {
     bool estornada = false,
   }) {
+    final venda = AgendaItensVendaResumo.ehVenda(detalhe) || AgendaItensVendaResumo.ehVenda(item);
     final idLiquidacao = liquidacao['id']?.toString() ?? '';
     final tokens = WebThemeTokens.of(context);
     return Container(
@@ -3765,14 +3767,20 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                   context.t('space.actualAccount'),
                   liquidacao['contaFinanceiraNome'].toString(),
                 ),
-              if (!estornada && (!AgendaItensVendaResumo.ehVenda(detalhe) && !AgendaItensVendaResumo.ehVenda(item) ||
+              if (!estornada && venda && sessaoDaBaixaFechada(liquidacao))
+                Chip(
+                  avatar: const Icon(Icons.lock_outline_rounded, size: 16),
+                  label: Text(context.t('receipt.reversalClosed')),
+                  backgroundColor: tokens.surfaceElevated,
+                  side: BorderSide(color: tokens.cardBorder),
+                )
+              else if (!estornada && (!venda ||
                       context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true) &&
                   idLiquidacao.isNotEmpty &&
                   !liquidacao.containsKey('estornadoPor'))
                 TextButton.icon(
                   onPressed: () async {
                     final movimento = liquidacao['idMovimentoCaixa']?.toString() ?? '';
-                    final venda = AgendaItensVendaResumo.ehVenda(detalhe) || AgendaItensVendaResumo.ehVenda(item);
                     final excluiu = venda && movimento.isNotEmpty
                         ? await revisarEstornoWeb(context, movimento, (detalhe['codigoOperacao'] ?? item['codigoOperacao'] ?? '').toString())
                         : await onExcluirLiquidacao(liquidacao);

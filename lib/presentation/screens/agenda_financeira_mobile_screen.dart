@@ -1,3 +1,4 @@
+import '../components/estorno_recebimento.dart' show sessaoDaBaixaFechada;
 import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import '../components/mobile/finance_context_mobile.dart';
@@ -3724,7 +3725,13 @@ class _AgendaFinanceiraMobileScreenState
                   for (final campo in ['liquidacoes', 'liquidacoesEstornadas'])
                     for (final baixa in _mapearLiquidacoes(item[campo])) ...[
                       const Divider(),
-                      if (campo == 'liquidacoes' && AgendaItensVendaResumo.ehVenda(item) &&
+                      if (campo == 'liquidacoes' && AgendaItensVendaResumo.ehVenda(item) && sessaoDaBaixaFechada(baixa))
+                        ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.lock_outline_rounded),
+                          title: Text(context.t('receipt.reversalClosed')),
+                        )
+                      else if (campo == 'liquidacoes' && AgendaItensVendaResumo.ehVenda(item) &&
                           (baixa['idMovimentoCaixa']?.toString() ?? '').isNotEmpty &&
                           context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)
                         TextButton.icon(icon: const Icon(Icons.undo_rounded), label: Text(context.t('receipt.reverse')),
