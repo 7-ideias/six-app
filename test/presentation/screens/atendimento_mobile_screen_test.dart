@@ -24,7 +24,6 @@ import 'package:sixpos/presentation/screens/atendimento_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/atendimentos_tecnicos_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/atendimentos_tecnicos_pendentes_pagamento_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/opcoes_venda_mobile_screen.dart';
-import 'package:sixpos/presentation/screens/receber_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/opcoes_servicos_atendimento_mobile_screen.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/usuario_provider.dart';
@@ -71,7 +70,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Receber'), findsOneWidget);
+    expect(find.text('Receber'), findsNothing);
+    expect(find.text('Compras'), findsOneWidget);
     expect(find.text('Acompanhe hoje'), findsNothing);
     expect(find.text('Mais opções'), findsNothing);
     expect(find.text('Operações de caixa'), findsOneWidget);
@@ -80,19 +80,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Compras abre a tela de compras pelo Atendimento', (tester) async {
+  testWidgets('Compras é exibido sem navegação', (tester) async {
     final destinos = await _pumpAtendimento(tester);
     final card = find.byKey(const ValueKey<String>('atendimento-action-purchases'));
     await tester.ensureVisible(card);
     expect(find.descendant(of: card, matching: find.text('Compras')), findsOneWidget);
     await tester.tap(card);
     await tester.pump();
-    expect(destinos, ['ComprasMobileScreen']);
+    expect(destinos, isEmpty);
   });
 
-  testWidgets('oculta Compras sem permissão de consulta', (tester) async {
+  testWidgets('exibe o cartão inativo de Compras também sem permissão de consulta', (tester) async {
     await _pumpAtendimento(tester, consultarCompras: false);
-    expect(find.byKey(const ValueKey<String>('atendimento-action-purchases')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('atendimento-action-purchases')), findsOneWidget);
   });
 
   testWidgets('mantém layout sem overflow entre 320 e 430 px', (
@@ -153,7 +153,7 @@ void main() {
     );
     await tester.pump();
     await tester.tap(
-      find.byKey(const ValueKey<String>('atendimento-action-receive')),
+      find.byKey(const ValueKey<String>('atendimento-action-purchases')),
     );
     await tester.pump();
     await tester.tap(
@@ -173,7 +173,6 @@ void main() {
     expect(navigations, <String>[
       'PdvMobileScreen',
       'OpcoesServicosAtendimentoMobileScreen',
-      'ReceberMobileScreen',
       'OperacoesCaixaMobileScreen',
       'DevolucoesProdutosMobileScreen',
       'ConsultaVendasMobileScreen',
@@ -181,31 +180,7 @@ void main() {
     expect(find.text('Em breve'), findsNothing);
   });
 
-  testWidgets('menu receber abre vendas e serviços a receber', (
-    WidgetTester tester,
-  ) async {
-    final List<String> navigations = await _pumpReceber(tester);
-
-    expect(find.text('Vendas a receber'), findsOneWidget);
-    expect(find.text('Serviços a receber'), findsOneWidget);
-
-    await tester.tap(
-      find.byKey(const ValueKey<String>('receber-action-sales')),
-    );
-    await tester.pump();
-    await tester.tap(
-      find.byKey(const ValueKey<String>('receber-action-services')),
-    );
-    await tester.pump();
-
-    expect(navigations, <String>[
-      'VendasNaoLiquidadasMobileScreen',
-      'AtendimentosTecnicosPendentesPagamentoMobileScreen',
-    ]);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('restaura a ordem independente dos quatro menus Mobile', (
+  testWidgets('restaura a ordem independente dos menus Mobile', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
@@ -237,9 +212,9 @@ void main() {
 
     await _pumpAtendimento(tester);
     _expectActionCardHierarchy(tester);
-    final receber = find.byKey(const ValueKey<String>('atendimento-action-receive'));
+    final compras = find.byKey(const ValueKey<String>('atendimento-action-purchases'));
     final vender = find.byKey(const ValueKey<String>('atendimento-action-new-sale'));
-    expect(tester.getTopLeft(receber).dx, lessThan(tester.getTopLeft(vender).dx));
+    expect(tester.getTopLeft(compras).dx, lessThan(tester.getTopLeft(vender).dx));
 
     await _pumpNovaVenda(tester);
     expect(
@@ -273,58 +248,6 @@ void main() {
       ),
     );
 
-    await _pumpReceber(tester);
-    expect(
-      tester
-          .getTopLeft(
-            find.byKey(const ValueKey<String>('receber-action-services')),
-          )
-          .dy,
-      lessThan(
-        tester
-            .getTopLeft(
-              find.byKey(const ValueKey<String>('receber-action-sales')),
-            )
-            .dy,
-      ),
-    );
-  });
-
-  testWidgets('reordena o menu Receber e salva a preferência no cache', (
-    WidgetTester tester,
-  ) async {
-    await _pumpReceber(tester);
-
-    final Finder sales = find.byKey(
-      const ValueKey<String>('receber-action-sales'),
-    );
-    final Finder services = find.byKey(
-      const ValueKey<String>('receber-action-services'),
-    );
-    final TestGesture gesture = await tester.startGesture(
-      tester.getCenter(sales),
-    );
-    await tester.pump(const Duration(milliseconds: 600));
-    await gesture.moveTo(tester.getCenter(services));
-    await tester.pump(const Duration(milliseconds: 160));
-    await gesture.up();
-    await tester.pump(const Duration(milliseconds: 240));
-
-    expect(
-      tester.getTopLeft(services).dy,
-      lessThan(tester.getTopLeft(sales).dy),
-    );
-
-    final SharedPreferences preferences = await SharedPreferences.getInstance();
-    final Map<String, dynamic> cached =
-        jsonDecode(
-              preferences.getString('sixapp.preferenciasIndividuaisDoUsuario')!,
-            )
-            as Map<String, dynamic>;
-    expect(cached['ordemCardsReceberMobile'], <String>[
-      'SERVICOS_A_RECEBER',
-      'VENDAS_A_RECEBER',
-    ]);
   });
 
   testWidgets('usa ilustrações canetinha temáticas nos novos menus', (
@@ -336,8 +259,6 @@ void main() {
     await _pumpServicos(tester);
     expect(find.byType(ShaderMask), findsWidgets);
 
-    await _pumpReceber(tester);
-    expect(find.byType(ShaderMask), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -532,11 +453,11 @@ void main() {
     expect(find.text('Não foi possível atualizar agora'), findsNothing);
 
     await tester.tap(
-      find.byKey(const ValueKey<String>('atendimento-action-receive')),
+      find.byKey(const ValueKey<String>('atendimento-action-purchases')),
     );
     await tester.pump();
 
-    expect(navigations, <String>['ReceberMobileScreen']);
+    expect(navigations, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
@@ -582,7 +503,7 @@ void _expectActionCardHierarchy(WidgetTester tester) {
   );
   final reference = size('new-sale');
   expect(reference.height, greaterThan(reference.width));
-  for (final id in ['new-service', 'consult-sales', 'receive', 'cash', 'return', 'purchases']) {
+  for (final id in ['new-service', 'consult-sales', 'cash', 'return', 'purchases']) {
     expect(size(id), reference, reason: id);
   }
 }
@@ -763,41 +684,6 @@ Future<List<String>> _pumpNovaVenda(
             onNavigate:
                 (_, Widget page) => navigations.add(page.runtimeType.toString()),
           ),
-        ),
-      ),
-    ),
-  );
-
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 700));
-  return navigations;
-}
-
-Future<List<String>> _pumpReceber(
-  WidgetTester tester, {
-  Size size = const Size(390, 900),
-}) async {
-  final List<String> navigations = <String>[];
-
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = size;
-  addTearDown(() {
-    tester.view.resetPhysicalSize();
-    tester.view.resetDevicePixelRatio();
-  });
-
-  await tester.pumpWidget(
-    MaterialApp(
-      home: MediaQuery(
-        data: MediaQueryData(
-          disableAnimations: true,
-          accessibleNavigation: true,
-          size: size,
-          devicePixelRatio: 1,
-        ),
-        child: ReceberMobileScreen(
-          onNavigate:
-              (_, Widget page) => navigations.add(page.runtimeType.toString()),
         ),
       ),
     ),

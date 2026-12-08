@@ -102,6 +102,16 @@ class VendaNaoLiquidadaApiException implements Exception {
   final int statusCode;
   final String body;
 
+  bool get vinculadaAoCaixa {
+    if (statusCode != 409) return false;
+    try {
+      final payload = jsonDecode(body);
+      return payload is Map<String, dynamic> && payload['code'] == 'AGF_010';
+    } on FormatException {
+      return false;
+    }
+  }
+
   @override
   String toString() {
     return 'VendaNaoLiquidadaApiException(statusCode: $statusCode, body: $body)';

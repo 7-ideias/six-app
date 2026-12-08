@@ -1,5 +1,4 @@
 import '../navigation/mobile_navigation_controller.dart';
-import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'dart:async';
@@ -28,13 +27,11 @@ import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import 'package:sixpos/presentation/components/six_visual_asset_shimmer.dart';
 import 'package:sixpos/presentation/controllers/mobile_card_order_preference_controller.dart';
 import 'package:sixpos/presentation/coordinators/operational_procedure_flow_coordinator.dart';
-import 'package:sixpos/presentation/screens/compras/compras_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/devolucoes_produtos_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/notificacoes_mobile_screen.dart';
 import 'consulta_vendas_mobile_screen.dart';
 import 'pdv_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/operacoes_caixa_mobile_screen.dart';
-import 'package:sixpos/presentation/screens/receber_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/opcoes_servicos_atendimento_mobile_screen.dart';
 import 'package:sixpos/providers/empresa_provider.dart';
 
@@ -69,10 +66,6 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
       'assets/images/atendimento mobile/acao-novo-servico.webp';
   static const String _serviceAssetAcento =
       'assets/images/atendimento mobile/acao-novo-servico-acento.webp';
-  static const String _receiveAssetContorno =
-      'assets/images/atendimento mobile/acao-receber.webp';
-  static const String _receiveAssetAcento =
-      'assets/images/atendimento mobile/acao-receber-acento.webp';
   static const String _cashAssetContorno =
       'assets/images/atendimento mobile/acao-operacoes-caixa.webp';
   static const String _cashAssetAcento =
@@ -113,14 +106,16 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
         widget.procedureCoordinator ?? OperationalProcedureFlowCoordinator();
     _ordemCardsController =
         MobileCardOrderPreferenceController<AtendimentoMobileCardPreferencia>(
-            ordemPadrao: AtendimentoMobileCardPreferencia.values,
+            ordemPadrao: AtendimentoMobileCardPreferenciaApi.ordemVisivel(
+              AtendimentoMobileCardPreferencia.values,
+            ),
             selecionarOrdem:
-                (preferencias) => preferencias.ordemCardsAtendimentoMobile,
+                (preferencias) => AtendimentoMobileCardPreferenciaApi.ordemVisivel(
+                  preferencias.ordemCardsAtendimentoMobile,
+                ),
             persistirOrdem:
                 (ordem) => UsuarioService().atualizarPreferenciasIndividuais(
-                  ordemCardsAtendimentoMobile: ordem
-                      .map((item) => item.codigo)
-                      .toList(growable: false),
+                  ordemCardsAtendimentoMobile: AtendimentoMobileCardPreferenciaApi.codigosParaApi(ordem),
                 ),
             nomeDaTela: 'Atendimento Mobile',
           )
@@ -496,21 +491,6 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
             enabled: permissoes.podeConsultarVendas,
             onTap: () => _go(ConsultaVendasMobileScreen()),
           ),
-          AtendimentoMobileCardPreferencia.receber: _PrimaryActionData(
-            preferencia: AtendimentoMobileCardPreferencia.receber,
-            id: 'receive',
-            title: _txt('atendimento.mobile.receiveTitle', 'Receber'),
-            assetContorno: _receiveAssetContorno,
-            assetAcento: _receiveAssetAcento,
-            contextualImageUrl: _businessImageUrl(
-              AtendimentoMobileAssetSlot.receber,
-            ),
-            contextualImageFullCard: _businessImageFullCard(
-              AtendimentoMobileAssetSlot.receber,
-            ),
-            onTap: () => _go(ReceberMobileScreen()),
-            enabled: true,
-          ),
           AtendimentoMobileCardPreferencia.operacoesCaixa: _PrimaryActionData(
             preferencia: AtendimentoMobileCardPreferencia.operacoesCaixa,
             id: 'cash',
@@ -532,7 +512,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
             title: context.t('web.navigation.operations.purchases'),
             contextualImageUrl: _businessImageUrl(AtendimentoMobileAssetSlot.compras),
             contextualImageFullCard: _businessImageFullCard(AtendimentoMobileAssetSlot.compras),
-            onTap: () => _go(const ComprasMobileScreen()),
+            onTap: null,
           ),
           AtendimentoMobileCardPreferencia.devolucao: _PrimaryActionData(
             preferencia: AtendimentoMobileCardPreferencia.devolucao,
@@ -555,11 +535,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
       if (item == AtendimentoMobileCardPreferencia.novoServico) {
         return permissoes.podeAcompanharAssistenciaTecnica;
       }
-      if (item == AtendimentoMobileCardPreferencia.compras) {
-        return permissoes.podeConsultarCompras;
-      }
-      if (item == AtendimentoMobileCardPreferencia.receber ||
-          item == AtendimentoMobileCardPreferencia.operacoesCaixa) return permissoes.podeReceberVendaPdv;
+      if (item == AtendimentoMobileCardPreferencia.operacoesCaixa) return permissoes.podeReceberVendaPdv;
       if (item == AtendimentoMobileCardPreferencia.novaVenda) {
         return permissoes.podeAcessarFrenteCaixa;
       }
@@ -678,13 +654,9 @@ class _AtendimentoEditorialCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        NovoAcesso(switch (data.preferencia) {
-                          AtendimentoMobileCardPreferencia.receber => PermissaoColaborador.receber,
-                          AtendimentoMobileCardPreferencia.compras => PermissaoColaborador.comprasRead,
-                          _ => null,
-                        }, child: Text(data.title, style: const TextStyle(
+                        Text(data.title, style: const TextStyle(
                           color: Colors.white, fontSize: 18, height: 1.12, fontWeight: FontWeight.w700,
-                        ))),
+                        )),
                         if (subtitle != null) ...<Widget>[
                           const SizedBox(height: 6),
                           Text(subtitle!, style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.3)),

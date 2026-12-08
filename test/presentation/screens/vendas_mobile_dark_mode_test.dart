@@ -25,10 +25,8 @@ import 'package:sixpos/domain/models/aparencia_models.dart';
 import 'package:sixpos/domain/models/regionalizacao_models.dart';
 import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dart';
 import 'package:sixpos/presentation/coordinators/operational_procedure_flow_coordinator.dart';
-import 'package:sixpos/presentation/screens/atendimentos_tecnicos_pendentes_pagamento_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/opcoes_venda_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/pdv_mobile_screen.dart';
-import 'package:sixpos/presentation/screens/receber_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/vendas_nao_liquidadas_mobile_screen.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 
@@ -91,34 +89,6 @@ void main() {
         expect(salesDestinations.first, isA<PdvMobileScreen>());
         expect(salesDestinations.last, isA<VendasNaoLiquidadasMobileScreen>());
 
-        final List<Widget> receiveDestinations = <Widget>[];
-        await _pumpMobile(
-          tester,
-          brightness: themeCase.brightness,
-          child: ReceberMobileScreen(
-            onNavigate: (_, Widget page) => receiveDestinations.add(page),
-          ),
-        );
-
-        expect(_scaffoldBackground(tester), themeCase.colors.background);
-        await tester.tap(
-          find.byKey(const ValueKey<String>('receber-action-sales')),
-        );
-        await tester.pump();
-        await tester.tap(
-          find.byKey(const ValueKey<String>('receber-action-services')),
-        );
-        await tester.pump();
-
-        expect(receiveDestinations, hasLength(2));
-        expect(
-          receiveDestinations.first,
-          isA<VendasNaoLiquidadasMobileScreen>(),
-        );
-        expect(
-          receiveDestinations.last,
-          isA<AtendimentosTecnicosPendentesPagamentoMobileScreen>(),
-        );
         expect(tester.takeException(), isNull);
       }
     },
