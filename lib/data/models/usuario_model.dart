@@ -1047,6 +1047,10 @@ class PreferenciasIndividuaisDoUsuarioModel {
   servicosEmAndamentoFiltrosMobile;
   final Map<String, dynamic> desempenhoInicioFiltrosWeb;
   final Map<String, dynamic> desempenhoInicioFiltrosMobile;
+  static const padraoCatalogoMobile = <String>['PRODUTOS_SERVICOS', 'ESTOQUE', 'CATALOGO_VIRTUAL', 'RESERVAS'];
+  final List<String> ordemCardsCatalogoMobile;
+  static const padraoPessoasMobile = <String>['CLIENTES', 'FORNECEDORES', 'COLABORADORES', 'DESEMPENHO'];
+  final List<String> ordemCardsPessoasMobile;
   final List<GestaoMobileCardPreferencia> ordemCardsGestaoMobile;
   final List<AtendimentoMobileCardPreferencia> ordemCardsAtendimentoMobile;
   final List<VendasMobileCardPreferencia> ordemCardsVendasMobile;
@@ -1082,6 +1086,8 @@ class PreferenciasIndividuaisDoUsuarioModel {
     servicosEmAndamentoFiltrosMobile,
     Map<String, dynamic>? desempenhoInicioFiltrosWeb,
     Map<String, dynamic>? desempenhoInicioFiltrosMobile,
+    List<String>? ordemCardsCatalogoMobile,
+    List<String>? ordemCardsPessoasMobile,
     List<GestaoMobileCardPreferencia>? ordemCardsGestaoMobile,
     List<AtendimentoMobileCardPreferencia>? ordemCardsAtendimentoMobile,
     List<VendasMobileCardPreferencia>? ordemCardsVendasMobile,
@@ -1169,6 +1175,8 @@ class PreferenciasIndividuaisDoUsuarioModel {
        desempenhoInicioFiltrosMobile = Map<String, dynamic>.unmodifiable(
          _normalizarMapa(desempenhoInicioFiltrosMobile),
        ),
+       ordemCardsCatalogoMobile = _ordemArea(ordemCardsCatalogoMobile, padraoCatalogoMobile),
+       ordemCardsPessoasMobile = _ordemArea(ordemCardsPessoasMobile, padraoPessoasMobile),
        ordemCardsGestaoMobile = GestaoMobileCardPreferenciaApi.normalizarOrdem(
          ordemCardsGestaoMobile,
        ),
@@ -1369,6 +1377,8 @@ class PreferenciasIndividuaisDoUsuarioModel {
       desempenhoInicioFiltrosMobile: _normalizarMapa(
         json['desempenhoInicioFiltrosMobile'],
       ),
+      ordemCardsCatalogoMobile: (json['ordemCardsCatalogoMobile'] as List?)?.whereType<String>().toList(),
+      ordemCardsPessoasMobile: (json['ordemCardsPessoasMobile'] as List?)?.whereType<String>().toList(),
       ordemCardsGestaoMobile: GestaoMobileCardPreferenciaApi.normalizarOrdem(
         json['ordemCardsGestaoMobile'],
       ),
@@ -1421,6 +1431,8 @@ class PreferenciasIndividuaisDoUsuarioModel {
           .toJson(),
       'desempenhoInicioFiltrosWeb': desempenhoInicioFiltrosWeb,
       'desempenhoInicioFiltrosMobile': desempenhoInicioFiltrosMobile,
+      'ordemCardsCatalogoMobile': ordemCardsCatalogoMobile,
+      'ordemCardsPessoasMobile': ordemCardsPessoasMobile,
       'ordemCardsGestaoMobile': ordemCardsGestaoMobile
           .map((GestaoMobileCardPreferencia item) => item.codigo)
           .toList(growable: false),
@@ -1468,6 +1480,8 @@ class PreferenciasIndividuaisDoUsuarioModel {
     servicosEmAndamentoFiltrosMobile,
     Map<String, dynamic>? desempenhoInicioFiltrosWeb,
     Map<String, dynamic>? desempenhoInicioFiltrosMobile,
+    List<String>? ordemCardsCatalogoMobile,
+    List<String>? ordemCardsPessoasMobile,
     List<GestaoMobileCardPreferencia>? ordemCardsGestaoMobile,
     List<AtendimentoMobileCardPreferencia>? ordemCardsAtendimentoMobile,
     List<VendasMobileCardPreferencia>? ordemCardsVendasMobile,
@@ -1549,6 +1563,8 @@ class PreferenciasIndividuaisDoUsuarioModel {
           desempenhoInicioFiltrosWeb ?? this.desempenhoInicioFiltrosWeb,
       desempenhoInicioFiltrosMobile:
           desempenhoInicioFiltrosMobile ?? this.desempenhoInicioFiltrosMobile,
+      ordemCardsCatalogoMobile: ordemCardsCatalogoMobile ?? this.ordemCardsCatalogoMobile,
+      ordemCardsPessoasMobile: ordemCardsPessoasMobile ?? this.ordemCardsPessoasMobile,
       ordemCardsGestaoMobile:
           ordemCardsGestaoMobile ?? this.ordemCardsGestaoMobile,
       ordemCardsAtendimentoMobile:
@@ -1580,6 +1596,9 @@ class PreferenciasIndividuaisDoUsuarioModel {
     }
     return <String>[];
   }
+
+  static List<String> _ordemArea(List<String>? saved, List<String> defaults) =>
+      List.unmodifiable({...?saved?.where(defaults.contains), ...defaults});
 
   static Map<String, dynamic> _normalizarMapa(dynamic value) {
     if (value is Map<String, dynamic>) {

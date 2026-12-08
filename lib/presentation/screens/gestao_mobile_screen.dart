@@ -1,7 +1,9 @@
+import '../components/mobile/six_mobile_action_card.dart';
+import '../controllers/mobile_card_order_preference_controller.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import '../../l10n/super_panel_texts.dart';
 import 'super_panel_mobile_screen.dart';
-import '../../providers/locale_settings_provider.dart';import 'financeiro_resumo_mobile_screen.dart';
+import 'financeiro_resumo_mobile_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart'
@@ -16,7 +18,6 @@ import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
 import 'package:sixpos/domain/services/usuario/usuario_service.dart';
 import 'package:sixpos/l10n/perfil_negocio_texts.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
-import 'package:sixpos/presentation/components/mobile/management/management_area_components.dart';
 import 'package:sixpos/presentation/components/mobile/management/management_admin_header.dart';
 import 'package:sixpos/presentation/components/mobile/management/management_settings_group.dart';
 import 'package:sixpos/presentation/components/mobile/management/management_settings_item_data.dart';
@@ -29,8 +30,6 @@ import 'package:sixpos/presentation/components/mobile/six_mobile_app_bar_profile
 import 'package:sixpos/presentation/components/mobile/six_mobile_page_shell.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_reorderable_card.dart';
 import 'package:sixpos/data/models/gestao_mobile_assets_model.dart';
-import 'package:sixpos/presentation/screens/agenda_financeira_mobile_screen.dart';
-import 'formas_recebimento_configuracao_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/catalog_health_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/catalogo_virtual_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/clientes_usuario_mobile_screen.dart';
@@ -50,6 +49,8 @@ import 'package:sixpos/providers/usuario_provider.dart';
 
 import '../components/nav_bar_mobile.dart';
 import 'empresa_configuracao_mobile.dart';
+
+part 'gestao_area_cards.dart';
 
 typedef ManagementMobileNavigate =
     void Function(BuildContext context, Widget page);
@@ -97,10 +98,6 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
       'assets/images/gestao mobile/acao-configuracoes.webp';
   static const String _settingsAssetAcento =
       'assets/images/gestao mobile/acao-configuracoes-acento.webp';
-  static const Color _peopleAccent = Color(0xFF059669);
-  static const Color _financeAccent = Color(0xFF0891B2);
-  static const Color _attentionAccent = Color(0xFFD97706);
-  static const Color _lockedAccent = Color(0xFF64748B);
 
   final NotificacaoService _notificacaoService = NotificacaoService();
   final UsuarioService _usuarioService = UsuarioService();
@@ -286,25 +283,7 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
       bottomNavigationBar: nav,
     );
 
-    if (isHub || area == GestaoMobileArea.configuracoes) {
-      return shell;
-    }
-
-    final ManagementOverviewProvider? injectedProvider =
-        widget.overviewProvider;
-    if (injectedProvider != null) {
-      return ChangeNotifierProvider<ManagementOverviewProvider>.value(
-        value: injectedProvider,
-        child: shell,
-      );
-    }
-
-    return ChangeNotifierProvider<ManagementOverviewProvider>(
-      create: (_) => ManagementOverviewProvider(
-            companyNow:
-                () => context.read<LocaleSettingsProvider>().calendarNow,)..load(),
-      child: shell,
-    );
+    return shell;
   }
 
   String _areaTitle(BuildContext context, GestaoMobileArea area) {
@@ -575,16 +554,11 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
     ScrollController scrollController,
     double topInset,
   ) {
-    final List<_ManagementSection> sections = _managementSections(context);
-    final GestaoMobileArea area = widget.area!;
-    final int selectedIndex = switch (area) {
-      GestaoMobileArea.catalogo => 0,
-      GestaoMobileArea.pessoas => 1,
-      GestaoMobileArea.financeiro => 2,
-      GestaoMobileArea.configuracoes => 3,
-    };
-    final _ManagementSection selectedSection = sections[selectedIndex];
-
+    if (widget.area != GestaoMobileArea.configuracoes) {
+      return _AreaCards(key: ValueKey(widget.area), area: widget.area!,
+          controller: scrollController, topInset: topInset, navigate: _navigateTo,
+          assets: widget.assetsContextController);
+    }
     return SafeArea(
       top: false,
       left: false,
@@ -601,10 +575,7 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
         children: <Widget>[
           SixStaggeredEntry(
             delay: Duration(milliseconds: 80),
-            child:
-                selectedSection.isSettingsCentral
-                    ? _buildSettingsCentral(context, selectedSection)
-                    : _buildStandardSectionDetails(context, selectedSection),
+            child: _buildSettingsCentral(context),
           ),
         ],
       ),
@@ -615,8 +586,9 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
 
   Widget _buildSettingsCentral(
     BuildContext context,
-    _ManagementSection section,
+
   ) {
+    final groups = _settingsGroups(context);
     final String? companyName = _resolveCompanyName(context);
 
     return KeyedSubtree(
@@ -642,12 +614,12 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
           SizedBox(height: 20),
 
           // Settings groups
-          ...section.settingsGroups!.asMap().entries.map((
+          ...groups.asMap().entries.map((
             MapEntry<int, ManagementSettingsGroupData> entry,
           ) {
             return Padding(
               padding: EdgeInsets.only(
-                bottom: entry.key < section.settingsGroups!.length - 1 ? 20 : 0,
+                bottom: entry.key < groups.length - 1 ? 20 : 0,
               ),
               child: SixStaggeredEntry(
                 delay: Duration(milliseconds: 120 + entry.key * 60),
@@ -674,688 +646,6 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
     } catch (_) {
       return null;
     }
-  }
-
-  // ─── Standard section details (Catálogo, Pessoas, Financeiro) ───
-
-  Widget _buildStandardSectionDetails(
-    BuildContext context,
-    _ManagementSection section,
-  ) {
-    final ManagementOverviewSnapshot snapshot =
-        context.watch<ManagementOverviewProvider>().snapshot;
-    final bool podeAcessarCatalogo =
-        context.watch<ColaboradorAutorizacoesProvider>().podeAcessarCatalogo;
-    final List<ManagementMetricData> metrics = _metricsForSection(
-      context,
-      section,
-      snapshot,
-      podeAcessarCatalogo: podeAcessarCatalogo,
-    );
-    final Widget? stateMessage = _stateMessageForSection(
-      context,
-      section,
-      snapshot,
-    );
-    final Widget? contextualBlock = _contextualBlockForSection(
-      context,
-      section,
-      snapshot,
-      podeAcessarCatalogo: podeAcessarCatalogo,
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Padding(
-          padding: EdgeInsets.only(left: 2, bottom: 12),
-          child: Text(
-            context.t('gestao.overview.generalTitle', fallback: 'Visão geral'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: context.sixMobileColors.titleText,
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ),
-        ManagementSummaryCard(
-          key: ValueKey<String>('management-area-${section.type.name}'),
-          title: _summaryTitleForSection(context, section),
-          metrics: metrics,
-          unavailableLabel: context.t(
-            'gestao.overview.valueUnavailable',
-            fallback: '--',
-          ),
-          variant: _summaryVariantForSection(section),
-        ),
-        if (stateMessage != null) ...<Widget>[
-          SizedBox(height: 12),
-          stateMessage,
-        ],
-        SizedBox(height: 18),
-        ManagementActionGroup(
-          title: section.actionGroupTitle,
-          items: _actionDataForSection(context, section),
-        ),
-        if (contextualBlock != null) ...<Widget>[
-          SizedBox(height: 14),
-          contextualBlock,
-        ],
-      ],
-    );
-  }
-
-  String _summaryTitleForSection(
-    BuildContext context,
-    _ManagementSection section,
-  ) {
-    return switch (section.type) {
-      _ManagementSectionType.catalog => context.t(
-        'gestao.catalog.summaryTitle',
-        fallback: 'Resumo do catálogo',
-      ),
-      _ManagementSectionType.people => context.t(
-        'gestao.people.summaryTitle',
-        fallback: 'Resumo de pessoas',
-      ),
-      _ManagementSectionType.finance => context.t(
-        'gestao.finance.summaryTitle',
-        fallback: 'Resumo financeiro',
-      ),
-      _ManagementSectionType.settings => section.title,
-    };
-  }
-
-  ManagementSummaryCardVariant _summaryVariantForSection(
-    _ManagementSection section,
-  ) {
-    return switch (section.type) {
-      _ManagementSectionType.catalog => ManagementSummaryCardVariant.catalog,
-      _ManagementSectionType.people => ManagementSummaryCardVariant.people,
-      _ManagementSectionType.finance => ManagementSummaryCardVariant.finance,
-      _ManagementSectionType.settings => ManagementSummaryCardVariant.catalog,
-    };
-  }
-
-  List<ManagementMetricData> _metricsForSection(
-    BuildContext context,
-    _ManagementSection section,
-    ManagementOverviewSnapshot snapshot, {
-    required bool podeAcessarCatalogo,
-  }) {
-    final SixMobileColorScheme colors = context.sixMobileColors;
-
-    switch (section.type) {
-      case _ManagementSectionType.catalog:
-        final ManagementSectionLoadState<ManagementCatalogOverview> state =
-            snapshot.catalog;
-        final ManagementCatalogOverview? data = state.data;
-        return <ManagementMetricData>[
-          if (podeAcessarCatalogo)
-            ManagementMetricData(
-              id: 'catalog-products',
-              label: context.t(
-                'gestao.catalog.metric.products',
-                fallback: 'Produtos',
-              ),
-              icon: Icons.shopping_bag_outlined,
-              accentColor: colors.accent,
-              value: data?.productServiceCount,
-              loading: state.isLoading,
-            ),
-          ManagementMetricData(
-            label: context.t(
-              'gestao.catalog.metric.lowStock',
-              fallback: 'Estoque baixo',
-            ),
-            id: 'catalog-low-stock',
-            icon: Icons.warning_amber_rounded,
-            accentColor: _attentionAccent,
-            value: data?.lowStockItems,
-            loading: state.isLoading,
-            showAttentionDot: (data?.lowStockItems ?? 0) > 0,
-            attentionSemanticLabel: context.t(
-              'gestao.catalog.lowStockAlertSemantic',
-              fallback: 'Indicador de atenção para estoque baixo',
-            ),
-          ),
-          ManagementMetricData(
-            id: 'catalog-categories',
-            label: context.t(
-              'gestao.catalog.metric.categories',
-              fallback: 'Categorias',
-            ),
-            icon: Icons.category_outlined,
-            accentColor: _peopleAccent,
-            value: data?.categoryCount,
-            loading: state.isLoading,
-          ),
-        ];
-      case _ManagementSectionType.people:
-        final ManagementSectionLoadState<ManagementPeopleOverview> state =
-            snapshot.people;
-        final ManagementPeopleOverview? data = state.data;
-        return <ManagementMetricData>[
-          ManagementMetricData(
-            id: 'people-clients',
-            label: context.t(
-              'gestao.people.metric.clients',
-              fallback: 'Clientes',
-            ),
-            icon: Icons.people_alt_outlined,
-            accentColor: colors.accent,
-            value: data?.clientCount,
-            loading: state.isLoading,
-          ),
-          ManagementMetricData(
-            id: 'people-collaborators',
-            label: context.t(
-              'gestao.people.metric.collaborators',
-              fallback: 'Colaboradores',
-            ),
-            icon: Icons.badge_outlined,
-            accentColor: _peopleAccent,
-            value: data?.collaboratorCount,
-            loading: state.isLoading,
-          ),
-          ManagementMetricData(
-            id: 'people-suppliers',
-            label: context.t(
-              'gestao.people.metric.suppliers',
-              fallback: 'Fornecedores',
-            ),
-            icon: Icons.local_shipping_outlined,
-            accentColor: _peopleAccent,
-            valueText: context.watch<ColaboradorAutorizacoesProvider>().podeConsultarFornecedores
-                ? 'Disponível' : 'Sem acesso',
-            semanticValue: context.watch<ColaboradorAutorizacoesProvider>().podeConsultarFornecedores
-                ? 'Cadastro e consulta de fornecedores disponíveis'
-                : 'Acesso a fornecedores não autorizado neste comércio',
-          ),
-        ];
-      case _ManagementSectionType.finance:
-        final ManagementSectionLoadState<ManagementFinanceOverview> state =
-            snapshot.finance;
-        final ManagementFinanceOverview? data = state.data;
-        return <ManagementMetricData>[
-          ManagementMetricData(
-            id: 'finance-events',
-            label: context.t(
-              'gestao.finance.metric.events',
-              fallback: 'Próximos eventos',
-            ),
-            icon: Icons.event_note_outlined,
-            accentColor: _financeAccent,
-            value: data?.totalEvents,
-            loading: state.isLoading,
-          ),
-          ManagementMetricData(
-            id: 'finance-receivable',
-            label: context.t(
-              'gestao.finance.metric.receivableEvents',
-              fallback: 'A receber',
-            ),
-            icon: Icons.south_west_rounded,
-            accentColor: _peopleAccent,
-            value: data?.receivableEvents,
-            loading: state.isLoading,
-          ),
-          ManagementMetricData(
-            id: 'finance-payable',
-            label: context.t(
-              'gestao.finance.metric.payableEvents',
-              fallback: 'A pagar',
-            ),
-            icon: Icons.north_east_rounded,
-            accentColor: _attentionAccent,
-            value: data?.payableEvents,
-            loading: state.isLoading,
-          ),
-        ];
-      case _ManagementSectionType.settings:
-        return <ManagementMetricData>[];
-    }
-  }
-
-  Widget? _stateMessageForSection(
-    BuildContext context,
-    _ManagementSection section,
-    ManagementOverviewSnapshot snapshot,
-  ) {
-    switch (section.type) {
-      case _ManagementSectionType.catalog:
-        return _stateMessage(
-          context,
-          snapshot.catalog,
-          emptyTitleKey: 'gestao.catalog.emptyTitle',
-          emptyTitleFallback: 'Catálogo sem dados para exibir',
-          emptyMessageKey: 'gestao.catalog.emptyMessage',
-          emptyMessageFallback:
-              'Cadastre produtos, serviços ou categorias para preencher os indicadores.',
-        );
-      case _ManagementSectionType.people:
-        return _stateMessage(
-          context,
-          snapshot.people,
-          emptyTitleKey: 'gestao.people.emptyTitle',
-          emptyTitleFallback: 'Nenhum contato carregado',
-          emptyMessageKey: 'gestao.people.emptyMessage',
-          emptyMessageFallback:
-              'Clientes e colaboradores aparecerão aqui quando estiverem cadastrados.',
-        );
-      case _ManagementSectionType.finance:
-        return _stateMessage(
-          context,
-          snapshot.finance,
-          emptyTitleKey: 'gestao.finance.emptyTitle',
-          emptyTitleFallback: 'Agenda sem lançamentos próximos',
-          emptyMessageKey: 'gestao.finance.emptyMessage',
-          emptyMessageFallback:
-              'Abra a agenda financeira para criar previsões e acompanhar vencimentos.',
-          actionLabel: context.t(
-            'gestao.finance.openSchedule',
-            fallback: 'Abrir agenda',
-          ),
-          onAction: () => _navigateTo(context, AgendaFinanceiraMobileScreen()),
-        );
-      case _ManagementSectionType.settings:
-        return null;
-    }
-  }
-
-  Widget? _stateMessage<T>(
-    BuildContext context,
-    ManagementSectionLoadState<T> state, {
-    required String emptyTitleKey,
-    required String emptyTitleFallback,
-    required String emptyMessageKey,
-    required String emptyMessageFallback,
-    String? actionLabel,
-    VoidCallback? onAction,
-  }) {
-    if (state.isLoading || state.hasData) return null;
-
-    if (state.hasError) {
-      return ManagementOverviewStatusMessage(
-        title: context.t(
-          state.errorKey!,
-          fallback: 'Não foi possível carregar os indicadores.',
-        ),
-        message: context.t(
-          'gestao.overview.errorMessage',
-          fallback:
-              'As ações continuam disponíveis. Tente atualizar os dados em instantes.',
-        ),
-        icon: Icons.cloud_off_outlined,
-        toneColor: SixMobilePalette.error,
-        actionLabel: context.t('common.refresh', fallback: 'Atualizar'),
-        onAction: () => context.read<ManagementOverviewProvider>().reload(),
-      );
-    }
-
-    if (state.isEmpty) {
-      return ManagementOverviewStatusMessage(
-        title: context.t(emptyTitleKey, fallback: emptyTitleFallback),
-        message: context.t(emptyMessageKey, fallback: emptyMessageFallback),
-        icon: Icons.info_outline_rounded,
-        toneColor: _lockedAccent,
-        actionLabel: actionLabel,
-        onAction: onAction,
-      );
-    }
-
-    return null;
-  }
-
-  Widget? _contextualBlockForSection(
-    BuildContext context,
-    _ManagementSection section,
-    ManagementOverviewSnapshot snapshot, {
-    required bool podeAcessarCatalogo,
-  }) {
-    switch (section.type) {
-      case _ManagementSectionType.catalog:
-        if (!podeAcessarCatalogo) {
-          return ManagementAttentionBlock(
-            title: context.t(
-              'gestao.catalog.permissionRestrictedTitle',
-              fallback: 'Catálogo restrito para este usuário',
-            ),
-            message: context.t(
-              'gestao.catalog.permissionRestrictedMessage',
-              fallback:
-                  'A ação de produtos e serviços respeita as permissões atuais.',
-            ),
-            icon: Icons.lock_outline_rounded,
-            toneColor: _lockedAccent,
-          );
-        }
-        return null;
-      case _ManagementSectionType.people:
-        return null;
-      case _ManagementSectionType.finance:
-        final int attentionEvents = snapshot.finance.data?.attentionEvents ?? 0;
-        if (attentionEvents > 0) {
-          return ManagementAttentionBlock(
-            title: context.t(
-              'gestao.finance.attentionTitle',
-              fallback: 'Agenda com vencimentos próximos',
-            ),
-            message: context
-                .t(
-                  'gestao.finance.attentionMessage',
-                  fallback:
-                      '{count} evento(s) vencido(s) ou vencendo hoje na agenda.',
-                )
-                .replaceAll('{count}', attentionEvents.toString()),
-            icon: Icons.event_busy_outlined,
-            toneColor: _attentionAccent,
-            actionLabel: context.t(
-              'gestao.finance.openSchedule',
-              fallback: 'Abrir agenda',
-            ),
-            onAction:
-                () => _navigateTo(context, AgendaFinanceiraMobileScreen()),
-          );
-        }
-        return null;
-      case _ManagementSectionType.settings:
-        return null;
-    }
-  }
-
-  List<ManagementActionItemData> _actionDataForSection(
-    BuildContext context,
-    _ManagementSection section,
-  ) {
-    return section.items
-        .map((_ManagementItem item) {
-          final String? statusLabel =
-              item.maturity == ManagementSettingsMaturity.functional
-                  ? null
-                  : _maturityLabel(context, item.maturity);
-
-          return ManagementActionItemData(
-            permissao: item.permissao,
-            title: item.title,
-            subtitle: item.subtitle,
-            icon: item.icon,
-            accentColor: item.accentColor ?? section.accentColor,
-            maturity: item.maturity,
-            emphasis: item.emphasis,
-            onTap: item.onTap,
-            statusLabel: statusLabel,
-            visualGroupId: item.visualGroupId,
-            disabledHint:
-                item.maturity == ManagementSettingsMaturity.comingSoon
-                    ? statusLabel
-                    : null,
-          );
-        })
-        .toList(growable: false);
-  }
-
-  String _maturityLabel(
-    BuildContext context,
-    ManagementSettingsMaturity maturity,
-  ) {
-    return switch (maturity) {
-      ManagementSettingsMaturity.experimental => context.t(
-        'gestao.settings.badge.experimental',
-        fallback: 'Experimental',
-      ),
-      ManagementSettingsMaturity.comingSoon => context.t(
-        'gestao.settings.badge.comingSoon',
-        fallback: 'Em breve',
-      ),
-      ManagementSettingsMaturity.functional => '',
-    };
-  }
-
-  // ─── Section definitions ────────────────────────────────────────
-
-  List<_ManagementSection> _managementSections(BuildContext context) {
-    final ColaboradorAutorizacoesProvider autorizacoes =
-        context.watch<ColaboradorAutorizacoesProvider>();
-    final bool podeAcessarCatalogo = autorizacoes.podeAcessarCatalogo;
-    final SixMobileColorScheme colors = context.sixMobileColors;
-
-    return <_ManagementSection>[
-      _ManagementSection(
-        type: _ManagementSectionType.catalog,
-        title: context.t('gestao.catalog.title', fallback: 'Catálogo'),
-        accentColor: colors.accent,
-        actionGroupTitle:
-            context
-                .t('gestao.overview.mainActions', fallback: 'Ações principais')
-                .toUpperCase(),
-        items: <_ManagementItem>[
-          if (podeAcessarCatalogo)
-            _ManagementItem(
-              title: context.t(
-                'gestao.catalog.productsServices',
-                fallback: 'Produtos e Serviços',
-              ),
-              subtitle: context.t(
-                'gestao.catalog.productsServicesDesc',
-                fallback: 'Saúde, cadastro e revisão do catálogo',
-              ),
-              icon: Icons.shopping_bag_outlined,
-              accentColor: colors.accent,
-              emphasis: ManagementActionEmphasis.secondary,
-              onTap: () => _navigateTo(context, CatalogHealthMobileScreen()),
-            ),
-          if (autorizacoes.podeVerEstoqueDeProduto)
-            _ManagementItem(
-              title: context.t('gestao.catalog.inventory', fallback: 'Estoque'),
-              subtitle: context.t(
-                'gestao.catalog.inventoryDesc',
-                fallback: 'Saldos, entradas e ajustes',
-              ),
-              icon: Icons.warehouse_outlined,
-              accentColor: _attentionAccent,
-              emphasis: ManagementActionEmphasis.operational,
-              onTap: () => _navigateTo(context, EstoqueMobileScreen()),
-            ),
-          if (podeAcessarCatalogo)
-            _ManagementItem(
-              title: context.t(
-                'catalog.publicPage.title',
-                fallback: 'Catálogo virtual',
-              ),
-              subtitle: context.t(
-                'catalog.publicPage.subtitle',
-                fallback:
-                    'Personalize, visualize e compartilhe sua vitrine em um só lugar.',
-              ),
-              icon: Icons.language_outlined,
-              accentColor: colors.accent,
-              emphasis: ManagementActionEmphasis.secondary,
-              onTap:
-                  () =>
-                      _navigateTo(context, const CatalogoVirtualMobileScreen()),
-            ),
-        ],
-      ),
-      _ManagementSection(
-        type: _ManagementSectionType.people,
-        title: context.t('gestao.people.title', fallback: 'Pessoas'),
-        accentColor: _peopleAccent,
-        actionGroupTitle:
-            context
-                .t('gestao.overview.mainActions', fallback: 'Ações principais')
-                .toUpperCase(),
-        items: <_ManagementItem>[
-          _ManagementItem(
-            title: context.t('gestao.people.clients', fallback: 'Clientes'),
-            subtitle: context.t(
-              'gestao.people.clientsDesc',
-              fallback: 'Base de atendimento e relacionamento',
-            ),
-            icon: Icons.people_alt_outlined,
-            accentColor: colors.accent,
-            emphasis: ManagementActionEmphasis.secondary,
-            onTap: () => _navigateTo(context, ClientesUsuarioMobileScreen()),
-          ),
-          _ManagementItem(
-            title: context.t(
-              'gestao.people.collaborators',
-              fallback: 'Colaboradores',
-            ),
-            subtitle: context.t(
-              'gestao.people.collaboratorsDesc',
-              fallback: 'Equipe, acessos e responsabilidades',
-            ),
-            icon: Icons.badge_outlined,
-            accentColor: _peopleAccent,
-            emphasis: ManagementActionEmphasis.secondary,
-            onTap:
-                () => _navigateTo(context, ColaboradoresUsuarioMobileScreen()),
-          ),
-          if (!autorizacoes.ehColaborador)
-            _ManagementItem(
-              title: context.t(
-                'gestao.people.performance',
-                fallback: 'Desempenho do colaborador',
-              ),
-              subtitle: context.t(
-                'gestao.people.performanceDesc',
-                fallback: 'Metas, vendas, serviços e evolução da equipe',
-              ),
-              icon: Icons.trending_up_rounded,
-              accentColor: colors.accent,
-              emphasis: ManagementActionEmphasis.secondary,
-              onTap:
-                  () => _navigateTo(
-                    context,
-                    const DesempenhoColaboradorMobileScreen(),
-                  ),
-            ),
-          if (autorizacoes.ehSuperUsuario)
-            _ManagementItem(
-              title: context.t(
-                'gestao.people.sixoUsers',
-                fallback: 'Usuários do Sixo',
-              ),
-              subtitle: context.t(
-                'gestao.people.sixoUsersDesc',
-                fallback: 'Base global protegida pelo perfil SUPER',
-              ),
-              icon: Icons.hub_outlined,
-              accentColor: colors.accent,
-              emphasis: ManagementActionEmphasis.secondary,
-              onTap:
-                  () => _navigateTo(context, const UsuariosSixoMobileScreen()),
-            ),
-          if (autorizacoes.podeConsultarFornecedores)
-          _ManagementItem(
-            title: context.t(
-              'gestao.people.suppliers',
-              fallback: 'Fornecedores',
-            ),
-            subtitle: context.t(
-              'gestao.people.suppliersDesc',
-              fallback: 'Parceiros e compras do comércio',
-            ),
-            icon: Icons.local_shipping_outlined,
-            accentColor: _peopleAccent,
-            emphasis: ManagementActionEmphasis.secondary,
-            permissao: PermissaoColaborador.fornecedoresRead,
-              onTap: () => _navigateTo(context, const FornecedoresMobileScreen()),
-          ),
-        ],
-      ),
-      _ManagementSection(
-        type: _ManagementSectionType.finance,
-        title: context.t('gestao.finance.title', fallback: 'Financeiro'),
-        accentColor: _financeAccent,
-        actionGroupTitle:
-            context
-                .t('gestao.finance.actionGroup', fallback: 'Agenda e recursos')
-                .toUpperCase(),
-        items: <_ManagementItem>[
-          _ManagementItem(
-            title: context.t(
-              'gestao.finance.schedule',
-              fallback: 'Agenda financeira',
-            ),
-            subtitle: context.t(
-              'gestao.finance.scheduleDesc',
-              fallback: 'Previsões, fiado e crediário',
-            ),
-            icon: Icons.event_note_outlined,
-            accentColor: _financeAccent,
-            emphasis: ManagementActionEmphasis.primary,
-            onTap: () => _navigateTo(context, AgendaFinanceiraMobileScreen()),
-          ),
-          _ManagementItem(
-            title: context.t(
-              'gestao.finance.receivable',
-              fallback: 'Contas a receber',
-            ),
-            subtitle: context.t(
-              'gestao.finance.receivableDesc',
-              fallback: 'Recebíveis e cobranças em aberto',
-            ),
-            icon: Icons.south_west_rounded,
-            accentColor: _peopleAccent,
-            emphasis: ManagementActionEmphasis.secondary,
-            onTap: () => _navigateTo(
-              context,
-              const AgendaFinanceiraMobileScreen(contas: AgendaContasMobile.receber,),
-            ),
-            visualGroupId: 'finance-receivable-payable',
-          ),
-          _ManagementItem(
-            title: context.t(
-              'gestao.finance.payable',
-              fallback: 'Contas a pagar',
-            ),
-            subtitle: context.t(
-              'gestao.finance.payableDesc',
-              fallback: 'Despesas e compromissos',
-            ),
-            icon: Icons.north_east_rounded,
-            accentColor: _attentionAccent,
-            emphasis: ManagementActionEmphasis.secondary,
-            onTap: () => _navigateTo(
-              context,
-              const AgendaFinanceiraMobileScreen(contas: AgendaContasMobile.pagar,),
-            ),
-            visualGroupId: 'finance-receivable-payable',
-          ),
-          _ManagementItem(
-            title: context.t(
-              'gestao.finance.paymentMethods',
-              fallback: 'Formas de recebimento',
-            ),
-            subtitle: context.t(
-              'gestao.finance.paymentMethodsDesc',
-              fallback: 'Dinheiro, cartão, Pix e outros meios',
-            ),
-            icon: Icons.payments_outlined,
-            accentColor: colors.primary,
-            emphasis: ManagementActionEmphasis.operational,
-            onTap:
-                () => _navigateTo(
-                  context,
-                  const FormasRecebimentoConfiguracaoMobileScreen(),
-                ),
-          ),
-        ],
-      ),
-      _ManagementSection(
-        type: _ManagementSectionType.settings,
-        title: context.t('gestao.settings.title', fallback: 'Configurações'),
-        accentColor: colors.primary,
-        actionGroupTitle: '',
-        isSettingsCentral: true,
-        settingsGroups: _settingsGroups(context),
-        items: <_ManagementItem>[],
-      ),
-    ];
   }
 
   List<ManagementSettingsGroupData> _settingsGroups(BuildContext context) {
@@ -1671,52 +961,4 @@ class _GestaoHubActionData {
   final String assetAcento;
   final String? backgroundImageUrl;
   final VoidCallback onTap;
-}
-
-// ─── Data classes ─────────────────────────────────────────────────
-
-enum _ManagementSectionType { catalog, people, finance, settings }
-
-class _ManagementSection {
-  const _ManagementSection({
-    required this.type,
-    required this.title,
-    required this.accentColor,
-    required this.actionGroupTitle,
-    required this.items,
-    this.isSettingsCentral = false,
-    this.settingsGroups,
-  });
-
-  final _ManagementSectionType type;
-  final String title;
-  final Color accentColor;
-  final String actionGroupTitle;
-  final List<_ManagementItem> items;
-  final bool isSettingsCentral;
-  final List<ManagementSettingsGroupData>? settingsGroups;
-}
-
-class _ManagementItem {
-  final PermissaoColaborador? permissao;
-  const _ManagementItem({
-    this.permissao,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    this.onTap,
-    this.accentColor,
-    this.emphasis = ManagementActionEmphasis.secondary,
-    this.maturity = ManagementSettingsMaturity.functional,
-    this.visualGroupId,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final VoidCallback? onTap;
-  final Color? accentColor;
-  final ManagementActionEmphasis emphasis;
-  final ManagementSettingsMaturity maturity;
-  final String? visualGroupId;
 }

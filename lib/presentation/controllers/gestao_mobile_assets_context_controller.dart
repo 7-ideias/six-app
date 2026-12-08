@@ -66,7 +66,7 @@ class GestaoMobileAssetsContextController extends ChangeNotifier {
     if (environment != null) {
       final Map<String, dynamic>? cached =
           await _manifestCacheService.load(
-        kind: 'gestao_mobile',
+        kind: 'gestao_mobile_cards',
         companyId: empresaId,
         environment: environment,
       );
@@ -93,7 +93,7 @@ class GestaoMobileAssetsContextController extends ChangeNotifier {
     final String current = await _perfilNegocioService.empresaAtual();
     if (_disposed || current != companyId) return;
     await _manifestCacheService.remove(
-      kind: 'gestao_mobile',
+      kind: 'gestao_mobile_cards',
       companyId: companyId,
     );
     await _reloadWithShimmer();
@@ -134,7 +134,7 @@ class GestaoMobileAssetsContextController extends ChangeNotifier {
       final String version =
           _visualAssetSyncService.version ?? '000000000000';
       final bool cached = await _manifestCacheService.prefetchAndSave(
-        kind: 'gestao_mobile',
+        kind: 'gestao_mobile_cards',
         companyId: empresaId,
         environment: environment,
         assetsVersion: version,

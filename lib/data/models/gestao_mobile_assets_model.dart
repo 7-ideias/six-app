@@ -2,6 +2,14 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'perfil_negocio_model.dart';
 
 enum GestaoMobileAssetSlot {
+  produtosServicos('PRODUTOS_SERVICOS'),
+  estoque('ESTOQUE'),
+  catalogoVirtual('CATALOGO_VIRTUAL'),
+  reservas('RESERVAS'),
+  clientes('CLIENTES'),
+  fornecedores('FORNECEDORES'),
+  colaboradores('COLABORADORES'),
+  desempenho('DESEMPENHO'),
   hero('HERO'),
   catalogo('CATALOGO'),
   pessoas('PESSOAS'),
