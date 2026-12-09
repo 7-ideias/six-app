@@ -1,10 +1,10 @@
+import 'dart:convert';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
 import '../components/delegacao_suporte_switch.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import '../components/confirmar_exclusao_convite.dart';
 import '../components/web/six_web_empty_state_card.dart';
 import 'package:sixpos/domain/services/etiqueta/edicao_permissoes_colaborador.dart';
-import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/presentation/components/web/permissoes_colaborador_web.dart';
@@ -14,13 +14,13 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/models/colaborador_usuario_model.dart';
-import '../../data/models/web_header_assets_model.dart';
+import '../components/colaborador_saude_cadastro.dart';
 import '../../data/services/colaborador_usuario/colaborador_usuario_api_client.dart';
 import '../../domain/services/etiqueta/etiqueta_service.dart';
 import '../../l10n/six_i18n.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../components/web/six_web_animated_dialog.dart';
-import '../components/web/six_managed_web_hero.dart';
+
 import '../components/web_dashboard_widgets.dart';
 import '../components/user_profile_avatar_image.dart';
 import '../layouts/six_web_page_shell.dart';
@@ -29,41 +29,44 @@ import 'colaborador_convite_web_body.dart';
 
 const double _larguraConteudoColaborador = 1320;
 
-Future<void> showNovoColaboradorWebDialog(BuildContext context, String title) async {
+Future<void> showNovoColaboradorWebDialog(
+  BuildContext context,
+  String title,
+) async {
   final sentTo = await showSixWebAnimatedDialog<String>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: title,
-      overlayColor: const Color(0xC20B1324),
-      overlayBlurSigma: 12,
-      transitionDuration: const Duration(milliseconds: 320),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      builder: (BuildContext dialogContext) {
-        final WebThemeTokens tokens = WebThemeTokens.of(dialogContext);
-        final Size size = MediaQuery.of(dialogContext).size;
-        return _EscCloseScope(
-          child: Semantics(
-            namesRoute: true,
-            label: title,
-            child: Dialog(
-              backgroundColor: tokens.surfaceElevated,
-              surfaceTintColor: Colors.transparent,
-              insetPadding: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(28),
-                side: BorderSide(color: tokens.cardBorder),
-              ),
-              child: SizedBox(
-                width: _larguraConteudoColaborador + 48,
-                height: size.height * 0.84,
-                child: const ColaboradorConviteWebBody(),
-              ),
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: title,
+    overlayColor: const Color(0xC20B1324),
+    overlayBlurSigma: 12,
+    transitionDuration: const Duration(milliseconds: 320),
+    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+    builder: (BuildContext dialogContext) {
+      final WebThemeTokens tokens = WebThemeTokens.of(dialogContext);
+      final Size size = MediaQuery.of(dialogContext).size;
+      return _EscCloseScope(
+        child: Semantics(
+          namesRoute: true,
+          label: title,
+          child: Dialog(
+            backgroundColor: tokens.surfaceElevated,
+            surfaceTintColor: Colors.transparent,
+            insetPadding: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+              side: BorderSide(color: tokens.cardBorder),
+            ),
+            child: SizedBox(
+              width: _larguraConteudoColaborador + 48,
+              height: size.height * 0.84,
+              child: const ColaboradorConviteWebBody(),
             ),
           ),
-        );
-      },
-    );
+        ),
+      );
+    },
+  );
   if (!context.mounted || sentTo == null) return;
 
   await showSixWebAnimatedDialog<void>(
@@ -94,12 +97,14 @@ class ColaboradoresUsuarioListPage extends StatefulWidget {
     super.key,
     this.embedded = false,
     this.onBack,
+    this.onDesempenho,
     this.apiClient,
     this.etiquetaService,
   });
 
   final bool embedded;
   final VoidCallback? onBack;
+  final VoidCallback? onDesempenho;
   final ColaboradorUsuarioApiClient? apiClient;
   final EtiquetaService? etiquetaService;
 
@@ -119,6 +124,7 @@ class _ColaboradoresUsuarioListPageState
   List<ColaboradorUsuarioResumo> _colaboradores = <ColaboradorUsuarioResumo>[];
   final Set<String> _excluindo = {};
   String _filter = '';
+  bool _convites = false;
   bool get _showSearch => _colaboradores.length >= 3;
   List<ConviteColaboradorPendente> _pendentes = const [];
   String? _erroConvitesKey;
@@ -183,14 +189,18 @@ class _ColaboradoresUsuarioListPageState
       try {
         pendentes = await _api.listarConvitesPendentes();
       } on ColaboradorUsuarioApiException catch (error) {
-        erroConvitesKey = error.statusCode == 403
-            ? 'colaborador.invite.pendingForbidden'
-            : 'colaborador.invite.pendingLoadError';
+        erroConvitesKey =
+            error.statusCode == 403
+                ? 'colaborador.invite.pendingForbidden'
+                : 'colaborador.invite.pendingLoadError';
       } catch (_) {
         erroConvitesKey = 'colaborador.invite.pendingLoadError';
       }
       if (!mounted) return;
       setState(() {
+        if (_colaboradores.isEmpty && data.isEmpty && pendentes.isNotEmpty) {
+          _convites = true;
+        }
         _colaboradores = data;
         if (!_showSearch && _filter.isNotEmpty) {
           _search.clear();
@@ -268,7 +278,8 @@ class _ColaboradoresUsuarioListPageState
 
   Future<void> _openNovoColaborador() async {
     await showNovoColaboradorWebDialog(
-      context, _t('colaboradores.newCollaborator', 'Novo colaborador'),
+      context,
+      _t('colaboradores.newCollaborator', 'Novo colaborador'),
     );
 
     if (mounted) {
@@ -276,17 +287,131 @@ class _ColaboradoresUsuarioListPageState
     }
   }
 
-  Future<void> _openEditar(ColaboradorUsuarioResumo resumo) async {
+  String? _perfilAberto;
+
+  Future<void> _openPerfil(ColaboradorUsuarioResumo resumo) async {
+    if (_perfilAberto != null) return;
+    setState(() => _perfilAberto = resumo.idUnicoPessoal);
     try {
       final ColaboradorUsuarioDetalhe detalhe = await _api.buscarColaborador(
         resumo.idUnicoPessoal,
       );
       if (!mounted) return;
 
+      final permissoes = EdicaoPermissoesColaborador(
+        Map<String, dynamic>.from(
+          detalhe.toJson()['objAutorizacoes'] as Map? ?? {},
+        ),
+      );
+      await permissoes.carregarEtiquetas(
+        _etiquetaService,
+        resumo.idUnicoPessoal,
+      );
+      if (!mounted) return;
+      final editar = await showDialog<bool>(
+        context: context,
+        barrierColor: Colors.black26,
+        builder:
+            (ctx) => Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Material(
+                color: WebThemeTokens.of(ctx).surface,
+                child: SafeArea(
+                  child: SizedBox(
+                    width: 380,
+                    height: double.infinity,
+                    child: ListView(
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _t('colaboradores.collaborator', 'Colaborador'),
+                                style: Theme.of(ctx).textTheme.titleLarge,
+                              ),
+                            ),
+                            _FecharPerfil(onPressed: () => Navigator.pop(ctx)),
+                          ],
+                        ),
+                        const Divider(),
+                        Text(
+                          resumo.nomeExibicao,
+                          style: Theme.of(ctx).textTheme.headlineSmall,
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.person_outline),
+                          title: Text(_t('colaboradores.name', 'Nome')),
+                          subtitle: Text(
+                            resumo.nome.trim().isEmpty
+                                ? ctx.t('staff.directory.missing')
+                                : resumo.nome,
+                          ),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.mail_outline),
+                          title: Text(_t('colaboradores.email', 'E-mail')),
+                          subtitle: Text(
+                            resumo.email.trim().isEmpty
+                                ? ctx.t('staff.directory.missing')
+                                : resumo.email,
+                          ),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.phone_outlined),
+                          title: Text(_t('colaboradores.phone', 'Celular')),
+                          subtitle: Text(
+                            resumo.celularInformado
+                                ? resumo.celularDeAcesso
+                                : ctx.t('staff.directory.missing'),
+                          ),
+                        ),
+                        ListTile(
+                          title: Text(acessoColaboradorText(ctx, 'access')),
+                          subtitle: Text(
+                            resumo.ativo
+                                ? _t('common.active', 'Ativo')
+                                : _colaboradorStatusLabel(resumo.status),
+                          ),
+                        ),
+                        Text(
+                          ctx.t('staff.permissions'),
+                          style: Theme.of(ctx).textTheme.titleMedium,
+                        ),
+                        for (final p in permissoes.marcadas)
+                          ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.check),
+                            title: Text(ctx.t(p.titulo)),
+                          ),
+                        for (final reason in permissoes.indisponiveis.values)
+                          Text(ctx.t(reason)),
+                        if (context
+                                .read<ColaboradorAutorizacoesProvider?>()
+                                ?.ehColaborador !=
+                            true)
+                          FilledButton.icon(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            icon: const Icon(Icons.edit_outlined),
+                            label: Text(
+                              _t(
+                                'colaboradores.editCollaborator',
+                                'Editar colaborador',
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+      );
+      if (!mounted || editar != true) return;
       final WebThemeTokens pageTokens = WebThemeTokens.of(context);
       final edicao = await showSixWebDialog<_EdicaoColaborador>(
         context: context,
-        barrierDismissible: true,
+        barrierDismissible: false,
         barrierColor: pageTokens.workspaceBackground.withValues(
           alpha: Theme.of(context).brightness == Brightness.dark ? 0.70 : 0.42,
         ),
@@ -315,11 +440,14 @@ class _ColaboradoresUsuarioListPageState
         SnackBar(
           content: Text(
             edicao.payload['ativo'] is bool
-                ? acessoColaboradorText(context, edicao.payload['ativo'] == true ? 'enabled' : 'disabled')
+                ? acessoColaboradorText(
+                  context,
+                  edicao.payload['ativo'] == true ? 'enabled' : 'disabled',
+                )
                 : _t(
-              'colaboradores.updatedSuccessfully',
-              'Colaborador atualizado com sucesso.',
-            ),
+                  'colaboradores.updatedSuccessfully',
+                  'Colaborador atualizado com sucesso.',
+                ),
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -328,7 +456,10 @@ class _ColaboradoresUsuarioListPageState
     } on PermissoesNaoConfirmadas {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.t('staff.permissionsNotSaved')), behavior: SnackBarBehavior.floating),
+        SnackBar(
+          content: Text(context.t('staff.permissionsNotSaved')),
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     } on ColaboradorUsuarioApiException catch (error) {
       if (!mounted) return;
@@ -346,6 +477,8 @@ class _ColaboradoresUsuarioListPageState
           behavior: SnackBarBehavior.floating,
         ),
       );
+    } finally {
+      if (mounted) setState(() => _perfilAberto = null);
     }
   }
 
@@ -388,84 +521,32 @@ class _ColaboradoresUsuarioListPageState
       _erroConvitesKey == null;
 
   Widget _header() {
-    return SixManagedWebHero(
-      page: WebHeaderAssetPage.colaboradores,
-      icon: Icons.badge_outlined,
-      title: _t('colaboradores.title', 'Colaboradores'),
-      subtitle: _t(
-        'colaboradores.webSubtitle',
-        'Gestão de colaboradores, convites, contatos e permissões de acesso por comércio.',
-      ),
-      onBack: widget.onBack,
-      actions: (_semColaboradoresOuConvites ||
-          (_loading && _colaboradores.isEmpty && _pendentes.isEmpty)) ? const <Widget>[] : <Widget>[
-        OutlinedButton.icon(
+    return Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (widget.onBack != null) BackButton(onPressed: widget.onBack),
+        Text(
+          _t('colaboradores.title', 'Colaboradores'),
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        IconButton(
+          tooltip: _t('common.refresh', 'Atualizar'),
           onPressed: _loading ? null : _reload,
-          icon: const Icon(Icons.refresh_rounded),
-          label: Text(_t('common.refresh', 'Atualizar')),
-          style: _outlinedCtaStyle(),
+          icon: const Icon(Icons.refresh),
         ),
-        FilledButton.icon(
-          onPressed: _loading ? null : _openNovoColaborador,
-          icon: const Icon(Icons.group_add_outlined),
-          label: Text(_t('colaboradores.newCollaborator', 'Novo colaborador')),
-          style: _filledCtaStyle(),
-        ),
+        if (!_semColaboradoresOuConvites)
+          FilledButton.icon(
+            onPressed: _loading ? null : _openNovoColaborador,
+            icon: const Icon(Icons.person_add_alt),
+            label: Text(
+              _t('colaboradores.newCollaborator', 'Novo colaborador'),
+            ),
+            style: _filledCtaStyle(),
+          ),
       ],
     );
-  }
-
-  Future<void> _abrirConvitesPendentes() async {
-    final erro = _erroConvitesKey;
-    final convites = _pendentes;
-    final selecionado = await showSixWebDialog<ConviteColaboradorPendente>(
-      context: context,
-      builder: (dialogContext) {
-        final tokens = WebThemeTokens.of(dialogContext);
-        return Dialog(
-          backgroundColor: tokens.surfaceElevated,
-          surfaceTintColor: Colors.transparent,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: tokens.cardBorder),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: SixWebModalBody(
-              title: Text(dialogContext.t('colaborador.invite.awaitingAcceptance'),
-                  style: Theme.of(dialogContext).textTheme.titleLarge),
-              onClose: () => Navigator.of(dialogContext).pop(),
-              body: erro != null || convites.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Text(dialogContext.t(erro ?? 'colaborador.invite.nonePending')),
-                    )
-                  : ListView.separated(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: convites.length,
-                      separatorBuilder: (_, _) => Divider(height: 1, color: tokens.cardBorder),
-                      itemBuilder: (_, index) {
-                        final convite = convites[index];
-                        return ListTile(
-                          leading: Icon(Icons.mail_outline_rounded, color: tokens.info),
-                          title: Text(convite.nome.isEmpty ? convite.email : convite.nome),
-                          subtitle: convite.nome.isEmpty ? null : Text(convite.email),
-                          trailing: convite.id.isEmpty ? null : IconButton(
-                            tooltip: context.t('colaborador.invite.delete'),
-                            icon: const Icon(Icons.delete_outline_rounded),
-                            onPressed: () => Navigator.of(dialogContext).pop(convite),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ),
-        );
-      },
-    );
-    if (selecionado != null && mounted) await _excluirConvite(selecionado);
   }
 
   Widget _body() {
@@ -479,143 +560,138 @@ class _ColaboradoresUsuarioListPageState
     }
 
     if (_semColaboradoresOuConvites) {
-      return SixWebPageInset(child: SixWebEmptyStateCard(
-        icon: Icons.group_add_outlined,
-        title: context.t('colaboradores.firstCollaboratorTitle'),
-        description: context.t('colaboradores.firstCollaboratorSubtitle'),
-        action: FilledButton.icon(
-          onPressed: _openNovoColaborador,
-          icon: const Icon(Icons.add_rounded),
-          label: Text(context.t('colaboradores.newCollaborator')),
+      return SixWebPageInset(
+        child: SixWebEmptyStateCard(
+          icon: Icons.group_add_outlined,
+          title: context.t('colaboradores.firstCollaboratorTitle'),
+          description: context.t('colaboradores.firstCollaboratorSubtitle'),
+          action: FilledButton.icon(
+            onPressed: _openNovoColaborador,
+            icon: const Icon(Icons.add_rounded),
+            label: Text(context.t('colaboradores.newCollaborator')),
+          ),
         ),
-      ));
+      );
     }
 
     return RefreshIndicator(
       onRefresh: _reload,
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
-          final columns = (SixWebPageInsets.contentWidth(context, constraints) / 220).floor().clamp(1, 5);
-          return SixWebPageScrollArea(child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: SixWebPageShell.scrollPadding,
-            children: <Widget>[
-              SixWebEntry(order: 0, child: _kpis(columns)),
-              if (_showSearch) ...[
-                SixWebPageShell.sectionGap,
-                SixWebEntry(order: 4, child: _searchSection()),
-              ],
-              if (_erro != null) ...<Widget>[
-                SixWebPageShell.sectionGap,
-                _inlineError(_erro!),
-              ],
-              if (_colaboradores.isNotEmpty) ...[
-                SixWebPageShell.sectionGap,
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        _t(
-                          'colaboradores.foundCollaborators',
-                          'Colaboradores encontrados',
-                        ),
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              color: tokens.primaryText,
-                              fontWeight: FontWeight.w900,
-                            ),
+          return SixWebPageScrollArea(
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: SixWebPageShell.scrollPadding,
+              children: <Widget>[
+                if (_colaboradores.isNotEmpty)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: ColaboradorSaudeCadastro(
+                        equipe: _colaboradores,
+                        cor: tokens.success,
                       ),
                     ),
-                    _countChip(_formatCount(_items.length)),
+                  ),
+                SegmentedButton<bool>(
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: Text(context.t('staff.directory.team')),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      label: Text(
+                        '${context.t('staff.directory.invites')} (${_erroConvitesKey == null ? _formatCount(_pendentes.length) : '—'})',
+                      ),
+                    ),
                   ],
+                  selected: {_convites},
+                  onSelectionChanged:
+                      (value) => setState(() => _convites = value.single),
                 ),
-                const SizedBox(height: 12),
-                if (_items.isEmpty)
-                  _emptySearchResult()
-                else
-                  ..._items.map(_card),
+                if (_convites) ...[
+                  if (_erroConvitesKey != null || _pendentes.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(
+                        context.t(
+                          _erroConvitesKey ?? 'colaborador.invite.nonePending',
+                        ),
+                      ),
+                    ),
+                  for (final convite in _pendentes)
+                    ListTile(
+                      leading: const Icon(Icons.mail_outline),
+                      title: Text(
+                        convite.nome.isEmpty ? convite.email : convite.nome,
+                      ),
+                      subtitle:
+                          convite.nome.isEmpty ? null : Text(convite.email),
+                      trailing:
+                          convite.id.isEmpty
+                              ? null
+                              : IconButton(
+                                tooltip: context.t('colaborador.invite.delete'),
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => _excluirConvite(convite),
+                              ),
+                    ),
+                ],
+                if (!_convites && _showSearch) ...[
+                  SixWebPageShell.sectionGap,
+                  SixWebEntry(order: 4, child: _searchSection()),
+                ],
+                if (_erro != null) ...<Widget>[
+                  SixWebPageShell.sectionGap,
+                  _inlineError(_erro!),
+                ],
+                if (!_convites && _colaboradores.isNotEmpty) ...[
+                  SixWebPageShell.sectionGap,
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          _t(
+                            'colaboradores.foundCollaborators',
+                            'Colaboradores encontrados',
+                          ),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.titleMedium?.copyWith(
+                            color: tokens.primaryText,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      _countChip(_formatCount(_items.length)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (_items.isEmpty)
+                    _emptySearchResult()
+                  else
+                    ..._items.map(_card),
+                  if (widget.onDesempenho != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: widget.onDesempenho,
+                        icon: const Icon(Icons.trending_up),
+                        label: Text(
+                          _t(
+                            'gestao.people.performance',
+                            'Desempenho do colaborador',
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ],
-            ],
-          ));
+            ),
+          );
         },
       ),
-    );
-  }
-
-  Widget _kpis(int columns) {
-    final int comEmail =
-        _colaboradores
-            .where((ColaboradorUsuarioResumo c) => c.email.trim().isNotEmpty)
-            .length;
-    final int comCelular =
-        _colaboradores
-            .where(
-              (ColaboradorUsuarioResumo c) =>
-                  c.celularDeAcesso.trim().isNotEmpty,
-            )
-            .length;
-    final int semNome =
-        _colaboradores
-            .where((ColaboradorUsuarioResumo c) => c.nome.trim().isEmpty)
-            .length;
-
-    final List<_Metric> metrics = <_Metric>[
-      _Metric(
-        Icons.groups_2_outlined,
-        _t(
-          'colaboradores.registeredCollaborators',
-          'Colaboradores cadastrados',
-        ),
-        _colaboradores.length.toDouble(),
-      ),
-      _Metric(
-        Icons.alternate_email_rounded,
-        _t('colaboradores.withEmail', 'Com e-mail'),
-        comEmail.toDouble(),
-      ),
-      _Metric(
-        Icons.phone_iphone_rounded,
-        _t('colaboradores.withPhone', 'Com celular'),
-        comCelular.toDouble(),
-      ),
-      _Metric(
-        Icons.manage_accounts_outlined,
-        _t('colaboradores.incompleteRegistration', 'Cadastro incompleto'),
-        semNome.toDouble(),
-        semNome > 0,
-      ),
-    ];
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: metrics.length + 1,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        crossAxisSpacing: SixWebPageShell.sectionSpacing,
-        mainAxisSpacing: SixWebPageShell.sectionSpacing,
-        mainAxisExtent: 118,
-      ),
-      itemBuilder: (_, int index) {
-        if (index == metrics.length) {
-          return SixWebKpiCard(
-            icon: Icons.mark_email_unread_outlined,
-            label: context.t('colaborador.invite.awaitingAcceptance'),
-            value: _pendentes.length.toDouble(),
-            formatter: (valor) => _erroConvitesKey == null ? _formatCount(valor.round()) : '—',
-            highlight: _pendentes.isNotEmpty,
-            onTap: _abrirConvitesPendentes,
-          );
-        }
-        final _Metric metric = metrics[index];
-        return SixWebKpiCard(
-          icon: metric.icon,
-          label: metric.label,
-          value: metric.value,
-          formatter: (double value) => _formatCount(value.round()),
-          highlight: metric.highlight,
-        );
-      },
     );
   }
 
@@ -664,213 +740,51 @@ class _ColaboradoresUsuarioListPageState
     );
   }
 
-  Widget _card(ColaboradorUsuarioResumo colaborador) {
-    final ThemeData theme = Theme.of(context);
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: SixWebEntry(
-        order: 6,
-        child: _HoverableColaboradorCard(
-          child: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              final bool compact = constraints.maxWidth < 760;
-              final Widget data = Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: tokens.info.withValues(alpha: 0.10),
-                    child: colaborador.foto.trim().isNotEmpty
-                        ? UserProfileAvatarImage(
-                            imageValue: colaborador.foto,
-                            circle: true,
-                            size: 48,
-                            fallbackIcon: Icons.person_outline_rounded,
-                            fallbackIconSize: 24,
-                            fallbackColor: tokens.info,
-                          )
-                        : Text(
-                            _initials(colaborador.nome),
-                            style: TextStyle(color: tokens.info, fontWeight: FontWeight.w900),
-                          ),
+  Widget _card(ColaboradorUsuarioResumo pessoa) {
+    final tokens = WebThemeTokens.of(context);
+    final nome =
+        pessoa.nomeExibicao.isEmpty
+            ? _t('colaboradores.unnamedCollaborator', 'Colaborador sem nome')
+            : pessoa.nomeExibicao;
+    final selecionado = _perfilAberto == pessoa.idUnicoPessoal;
+    return Card(
+      color: selecionado ? tokens.selectedBackground : tokens.cardBackground,
+      child: ListTile(
+        onTap: () => _openPerfil(pessoa),
+        leading: CircleAvatar(
+          child:
+              pessoa.foto.trim().isEmpty
+                  ? Text(_initials(nome))
+                  : UserProfileAvatarImage(
+                    imageValue: pessoa.foto,
+                    circle: true,
+                    size: 40,
+                    fallbackIcon: Icons.person_outline,
+                    fallbackColor: tokens.info,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                colaborador.nome.isEmpty
-                                    ? _t(
-                                      'colaboradores.unnamedCollaborator',
-                                      'Colaborador sem nome',
-                                    )
-                                    : colaborador.nome,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  color: tokens.primaryText,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            _status(
-                              colaborador.ativo
-                                  ? _t('common.active', 'Ativo')
-                                  : _colaboradorStatusLabel(colaborador.status),
-                              colaborador.ativo
-                                  ? tokens.success
-                                  : tokens.statusNeutral,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          colaborador.nomeDeGuerra.isEmpty
-                              ? _t(
-                                'colaboradores.noNickname',
-                                'Sem nome de guerra',
-                              )
-                              : colaborador.nomeDeGuerra,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: tokens.secondaryText,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: <Widget>[
-                            _info(
-                              Icons.mail_outline,
-                              colaborador.email.isEmpty
-                                  ? _t('colaboradores.noEmail', 'Sem e-mail')
-                                  : colaborador.email,
-                            ),
-                            _info(
-                              Icons.phone_outlined,
-                              colaborador.celularDeAcesso.isEmpty
-                                  ? _t('colaboradores.noPhone', 'Sem celular')
-                                  : colaborador.celularDeAcesso,
-                            ),
-                            _info(
-                              Icons.badge_outlined,
-                              colaborador.idUnicoPessoal,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        _accessHint(colaborador),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-
-              final Widget buttons =
-                  compact
-                      ? Row(
-                        children: <Widget>[
-                          Expanded(child: _detailButton(colaborador)),
-                          const SizedBox(width: 10),
-                          Expanded(child: _editButton(colaborador)),
-                        ],
-                      )
-                      : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          _detailButton(colaborador),
-                          const SizedBox(height: 10),
-                          _editButton(colaborador),
-                        ],
-                      );
-
-              return compact
-                  ? Column(
-                    children: <Widget>[
-                      data,
-                      const SizedBox(height: 14),
-                      buttons,
-                    ],
-                  )
-                  : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Expanded(child: data),
-                      const SizedBox(width: 16),
-                      SizedBox(width: 210, child: buttons),
-                    ],
-                  );
-            },
-          ),
         ),
-      ),
-    );
-  }
-
-  Widget _detailButton(ColaboradorUsuarioResumo colaborador) {
-    return OutlinedButton.icon(
-      onPressed: () => _showDetails(colaborador),
-      icon: const Icon(Icons.info_outline_rounded, size: 18),
-      label: Text(_t('colaboradores.summary', 'Resumo')),
-      style: _outlinedCtaStyle(),
-    );
-  }
-
-  Widget _editButton(ColaboradorUsuarioResumo colaborador) {
-    return FilledButton.icon(
-      onPressed: () => _openEditar(colaborador),
-      icon: const Icon(Icons.edit_outlined, size: 18),
-      label: Text(_t('common.edit', 'Editar')),
-      style: _filledCtaStyle(),
-    );
-  }
-
-  Widget _accessHint(ColaboradorUsuarioResumo colaborador) {
-    final ThemeData theme = Theme.of(context);
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: tokens.surfaceMuted,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(
-            Icons.admin_panel_settings_outlined,
-            color: Theme.of(context).colorScheme.primary,
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              colaborador.email.isEmpty
-                  ? _t(
-                    'colaboradores.emailRequiredForSystemAccess',
-                    'Informe um e-mail para permitir vínculo de acesso ao sistema.',
-                  )
-                  : _t(
-                    'colaboradores.accessControlledByActiveCompany',
-                    'Acesso controlado por convite e permissões da empresa ativa.',
-                  ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: tokens.primaryText,
-                fontWeight: FontWeight.w800,
-              ),
+        title: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(nome),
+            if (!pessoa.cadastroCompleto)
+              _status(context.t('staff.directory.partial'), tokens.warning),
+          ],
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _status(
+              pessoa.ativo
+                  ? _t('common.active', 'Ativo')
+                  : _colaboradorStatusLabel(pessoa.status),
+              pessoa.ativo ? tokens.success : tokens.statusNeutral,
             ),
-          ),
-        ],
+            const Icon(Icons.chevron_right),
+          ],
+        ),
       ),
     );
   }
@@ -891,21 +805,6 @@ class _ColaboradoresUsuarioListPageState
           fontWeight: FontWeight.w900,
         ),
       ),
-    );
-  }
-
-  Widget _info(IconData icon, String label) {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return Chip(
-      avatar: Icon(icon, size: 14, color: tokens.secondaryText),
-      label: Text(
-        label,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: tokens.secondaryText),
-      ),
-      visualDensity: VisualDensity.compact,
-      backgroundColor: tokens.surfaceMuted,
-      side: BorderSide(color: tokens.cardBorder),
     );
   }
 
@@ -984,50 +883,6 @@ class _ColaboradoresUsuarioListPageState
     );
   }
 
-  void _showDetails(ColaboradorUsuarioResumo colaborador) {
-    final WebThemeTokens pageTokens = WebThemeTokens.of(context);
-    showSixWebDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierColor: pageTokens.workspaceBackground.withValues(
-        alpha: Theme.of(context).brightness == Brightness.dark ? 0.70 : 0.42,
-      ),
-      builder: (BuildContext dialogContext) {
-        final WebThemeTokens tokens = WebThemeTokens.of(dialogContext);
-        return _EscCloseScope(
-          child: AlertDialog(
-            backgroundColor: tokens.surfaceElevated,
-            surfaceTintColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-              side: BorderSide(color: tokens.cardBorder),
-            ),
-            title: SixWebAlertTitle(
-              child: Text(
-              colaborador.nome.isEmpty
-                  ? _t('colaboradores.collaborator', 'Colaborador')
-                  : colaborador.nome,
-            ),
-            ),
-            content: Text(
-              '${_t('colaboradores.nickname', 'Nome de guerra')}: ${colaborador.nomeDeGuerra.isEmpty ? '-' : colaborador.nomeDeGuerra}\n'
-              '${_t('colaboradores.phone', 'Celular')}: ${colaborador.celularDeAcesso.isEmpty ? '-' : colaborador.celularDeAcesso}\n'
-              '${_t('colaboradores.email', 'E-mail')}: ${colaborador.email.isEmpty ? '-' : colaborador.email}\n'
-              '${_t('colaboradores.identifier', 'Identificador')}: ${colaborador.idUnicoPessoal}',
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: _textCtaStyle(),
-                child: Text(_t('common.close', 'Fechar')),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   String _initials(String name) {
     final List<String> parts =
         name.trim().split(' ').where((String item) => item.isNotEmpty).toList();
@@ -1056,60 +911,24 @@ class _ColaboradoresUsuarioListPageState
     );
   }
 
-  ButtonStyle _outlinedCtaStyle() => SixWebActionStyles.secondary(context);
-
   ButtonStyle _filledCtaStyle() => SixWebActionStyles.primary(context);
-
-  ButtonStyle _textCtaStyle() => SixWebActionStyles.text(context);
 }
 
-class _HoverableColaboradorCard extends StatefulWidget {
-  const _HoverableColaboradorCard({required this.child});
-
-  final Widget child;
-
+class _FecharPerfil extends StatelessWidget {
+  const _FecharPerfil({required this.onPressed});
+  final VoidCallback onPressed;
   @override
-  State<_HoverableColaboradorCard> createState() =>
-      _HoverableColaboradorCardState();
-}
-
-class _HoverableColaboradorCardState extends State<_HoverableColaboradorCard> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: _hovered ? tokens.hoverBackground : tokens.cardBackground,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: _hovered ? tokens.selectedBorder : tokens.cardBorder,
-          ),
-          boxShadow:
-              _hovered
-                  ? <BoxShadow>[
-                    BoxShadow(
-                      color: theme.colorScheme.shadow.withValues(alpha: 0.10),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),
-                    ),
-                  ]
-                  : const <BoxShadow>[],
-        ),
-        child: widget.child,
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    style: SixWebActionStyles.secondary(context),
+    onPressed: onPressed,
+    icon: const Icon(Icons.close),
+    label: Text(
+      context.t(
+        'common.close',
+        fallback: MaterialLocalizations.of(context).closeButtonTooltip,
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _CloseDialogIntent extends Intent {
@@ -1148,7 +967,8 @@ class _EscCloseScope extends StatelessWidget {
   }
 }
 
-typedef _EdicaoColaborador = ({Map<String, dynamic> payload, bool? novoAcessoEtiquetas});
+typedef _EdicaoColaborador =
+    ({Map<String, dynamic> payload, bool? novoAcessoEtiquetas});
 
 class _EditarColaboradorDialog extends StatefulWidget {
   const _EditarColaboradorDialog({
@@ -1212,7 +1032,9 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
     );
     _ativo = widget.resumo.ativo;
     _permissoes = EdicaoPermissoesColaborador(autorizacoes);
-    _permissoes.carregarEtiquetas(widget.etiquetaService, widget.resumo.idUnicoPessoal)
+    _inicial = jsonEncode(_payload());
+    _permissoes
+        .carregarEtiquetas(widget.etiquetaService, widget.resumo.idUnicoPessoal)
         .then((_) {
           if (mounted) setState(() {});
         });
@@ -1257,178 +1079,242 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
 
   String _t(String key, String fallback) => context.t(key, fallback: fallback);
 
+  late String _inicial;
+  Future<void> _fechar() async {
+    if (jsonEncode(_payload()) != _inicial ||
+        _permissoes.novoAcessoEtiquetas != null) {
+      final descartar = await showSixWebDialog<bool>(
+        context: context,
+        builder:
+            (ctx) => AlertDialog(
+              title: Text(ctx.t('staff.directory.discardTitle')),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(ctx.t('staff.directory.keep')),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(ctx.t('staff.directory.discard')),
+                ),
+              ],
+            ),
+      );
+      if (!mounted || descartar != true) return;
+    }
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return AlertDialog(
-      backgroundColor: tokens.surfaceElevated,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: tokens.cardBorder),
-      ),
-      title: SixWebAlertTitle(
-        onClose: () => Navigator.of(context).pop(),
-        child: Text(_t('colaboradores.editCollaborator', 'Editar colaborador')),
-      ),
-      content: SizedBox(
-        width: _larguraConteudoColaborador,
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(top: 10),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                LayoutBuilder(builder: (context, bounds) {
-                  final width = bounds.maxWidth;
-                  final wide = width >= 1024;
-                  final half = width < 560 ? width : (width - 12) / 2;
-                  final unit = (width - 36) / 16;
-                  return Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: <Widget>[
-                      SizedBox(
-                        width: wide ? unit * 4 : half,
-                        child: TextFormField(
-                          controller: _nome,
-                          decoration: _input(
-                            _t('colaboradores.name', 'Nome'),
-                            Icons.person_outline,
-                          ),
-                          validator:
-                              (String? value) =>
-                                  value == null || value.trim().isEmpty
-                                      ? _t(
-                                        'colaboradores.nameRequired',
-                                        'Informe o nome.',
-                                      )
-                                      : null,
-                        ),
-                      ),
-                      SizedBox(
-                        width: wide ? unit * 3 : half,
-                        child: TextFormField(
-                          controller: _nomeDeGuerra,
-                          decoration: _input(
-                            _t('colaboradores.nickname', 'Nome de guerra'),
-                            Icons.badge_outlined,
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: wide ? unit * 6 : half,
-                        child: TextFormField(
-                          controller: _email,
-                          readOnly: true,
-                          decoration: _input(
-                            _t('colaboradores.email', 'E-mail'),
-                            Icons.lock_outline,
-                          ),
-                          keyboardType: TextInputType.emailAddress,
-                        ),
-                      ),
-                      SizedBox(
-                        width: wide ? unit * 3 : half,
-                        child: TextFormField(
-                          controller: _celular,
-                          decoration: _input(
-                            _t('colaboradores.phone', 'Celular'),
-                            Icons.phone_outlined,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                }),
-                const SizedBox(height: 14),
-                LayoutBuilder(
-                  builder: (context, bounds) {
-                    final titulo = Text(
-                      context.t('staff.permissions'),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                    );
-                    final busca = TextField(
-                      controller: _buscaPermissao,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: acessoColaboradorText(context, 'search'),
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: _buscaPermissao.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: MaterialLocalizations.of(context)
-                                    .deleteButtonTooltip,
-                                icon: const Icon(Icons.close),
-                                onPressed: () => setState(_buscaPermissao.clear),
+    return _EscCloseScope(
+      onEscape: _fechar,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _fechar();
+        },
+        child: AlertDialog(
+          backgroundColor: tokens.surfaceElevated,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: tokens.cardBorder),
+          ),
+          title: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _t('colaboradores.editCollaborator', 'Editar colaborador'),
+                ),
+              ),
+              _FecharPerfil(onPressed: _fechar),
+            ],
+          ),
+          content: SizedBox(
+            width: _larguraConteudoColaborador,
+            child: Form(
+              key: _formKey,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(top: 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    LayoutBuilder(
+                      builder: (context, bounds) {
+                        final width = bounds.maxWidth;
+                        final wide = width >= 1024;
+                        final half = width < 560 ? width : (width - 12) / 2;
+                        final unit = (width - 36) / 16;
+                        return Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: <Widget>[
+                            SizedBox(
+                              width: wide ? unit * 4 : half,
+                              child: TextFormField(
+                                controller: _nome,
+                                decoration: _input(
+                                  _t('colaboradores.name', 'Nome'),
+                                  Icons.person_outline,
+                                ),
+                                validator:
+                                    (String? value) =>
+                                        value == null || value.trim().isEmpty
+                                            ? _t(
+                                              'colaboradores.nameRequired',
+                                              'Informe o nome.',
+                                            )
+                                            : null,
                               ),
-                      ),
-                    );
-                    if (bounds.maxWidth < 620) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [titulo, const SizedBox(height: 8), busca],
-                      );
-                    }
-                    return Row(children: [
-                      Expanded(child: titulo),
-                      SizedBox(width: 320, child: busca),
-                    ]);
-                  },
-                ),
-                if (widget.resumo.possuiVinculo)
-                  SwitchListTile.adaptive(
-                    dense: true,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(acessoColaboradorText(context, 'access')),
-                    subtitle: Text(acessoColaboradorText(context, 'hint')),
-                    value: _ativo,
-                    onChanged: (value) => setState(() => _ativo = value),
-                  ),
-                if (context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true &&
-                    (_buscaPermissao.text.trim().isEmpty || PermissaoColaborador.normalizarBusca(context.t('chatSupport.delegate.title')).contains(PermissaoColaborador.normalizarBusca(_buscaPermissao.text))))
-                  DelegacaoSuporteSwitch(pessoa: widget.resumo.idUnicoPessoal),
-                PermissoesColaboradorWeb(
-                  filtro: _buscaPermissao.text,
-                  marcadas: _permissoes.marcadas,
-                  indisponiveis: _permissoes.indisponiveis,
-                  onChanged:
-                      (p, valor) => setState(() {
-                        if (valor) {
-                          _permissoes.marcadas.add(p);
-                        } else {
-                          _permissoes.marcadas.remove(p);
+                            ),
+                            SizedBox(
+                              width: wide ? unit * 3 : half,
+                              child: TextFormField(
+                                controller: _nomeDeGuerra,
+                                decoration: _input(
+                                  _t(
+                                    'colaboradores.nickname',
+                                    'Nome de guerra',
+                                  ),
+                                  Icons.badge_outlined,
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: wide ? unit * 6 : half,
+                              child: TextFormField(
+                                controller: _email,
+                                readOnly: true,
+                                decoration: _input(
+                                  _t('colaboradores.email', 'E-mail'),
+                                  Icons.lock_outline,
+                                ),
+                                keyboardType: TextInputType.emailAddress,
+                              ),
+                            ),
+                            SizedBox(
+                              width: wide ? unit * 3 : half,
+                              child: TextFormField(
+                                controller: _celular,
+                                decoration: _input(
+                                  _t('colaboradores.phone', 'Celular'),
+                                  Icons.phone_outlined,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    LayoutBuilder(
+                      builder: (context, bounds) {
+                        final titulo = Text(
+                          context.t('staff.permissions'),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
+                        );
+                        final busca = TextField(
+                          controller: _buscaPermissao,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            labelText: acessoColaboradorText(context, 'search'),
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon:
+                                _buscaPermissao.text.isEmpty
+                                    ? null
+                                    : IconButton(
+                                      tooltip:
+                                          MaterialLocalizations.of(
+                                            context,
+                                          ).deleteButtonTooltip,
+                                      icon: const Icon(Icons.close),
+                                      onPressed:
+                                          () => setState(_buscaPermissao.clear),
+                                    ),
+                          ),
+                        );
+                        if (bounds.maxWidth < 620) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              titulo,
+                              const SizedBox(height: 8),
+                              busca,
+                            ],
+                          );
                         }
-                      }),
+                        return Row(
+                          children: [
+                            Expanded(child: titulo),
+                            SizedBox(width: 320, child: busca),
+                          ],
+                        );
+                      },
+                    ),
+                    if (widget.resumo.possuiVinculo)
+                      SwitchListTile.adaptive(
+                        dense: true,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(acessoColaboradorText(context, 'access')),
+                        subtitle: Text(acessoColaboradorText(context, 'hint')),
+                        value: _ativo,
+                        onChanged: (value) => setState(() => _ativo = value),
+                      ),
+                    if (context
+                                .read<ColaboradorAutorizacoesProvider?>()
+                                ?.ehSuperUsuario ==
+                            true &&
+                        (_buscaPermissao.text.trim().isEmpty ||
+                            PermissaoColaborador.normalizarBusca(
+                              context.t('chatSupport.delegate.title'),
+                            ).contains(
+                              PermissaoColaborador.normalizarBusca(
+                                _buscaPermissao.text,
+                              ),
+                            )))
+                      DelegacaoSuporteSwitch(
+                        pessoa: widget.resumo.idUnicoPessoal,
+                      ),
+                    PermissoesColaboradorWeb(
+                      filtro: _buscaPermissao.text,
+                      marcadas: _permissoes.marcadas,
+                      indisponiveis: _permissoes.indisponiveis,
+                      onChanged:
+                          (p, valor) => setState(() {
+                            if (valor) {
+                              _permissoes.marcadas.add(p);
+                            } else {
+                              _permissoes.marcadas.remove(p);
+                            }
+                          }),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
+          actions: <Widget>[
+            FilledButton.icon(
+              onPressed: () {
+                if (!_formKey.currentState!.validate()) return;
+                Navigator.of(context).pop<_EdicaoColaborador>((
+                  payload: _payload(),
+                  novoAcessoEtiquetas: _permissoes.novoAcessoEtiquetas,
+                ));
+              },
+              icon: const Icon(Icons.save_outlined),
+              label: Text(_t('common.saveChanges', 'Salvar alterações')),
+            ),
+          ],
         ),
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(_t('common.cancel', 'Cancelar')),
-        ),
-        FilledButton.icon(
-          onPressed: () {
-            if (!_formKey.currentState!.validate()) return;
-            Navigator.of(context).pop<_EdicaoColaborador>((
-              payload: _payload(),
-              novoAcessoEtiquetas: _permissoes.novoAcessoEtiquetas,
-            ));
-          },
-          icon: const Icon(Icons.save_outlined),
-          label: Text(_t('common.saveChanges', 'Salvar alterações')),
-        ),
-      ],
     );
   }
 
@@ -1464,26 +1350,19 @@ class _LoadingColaboradores extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SixWebPageScrollArea(child: ListView(
-      padding: SixWebPageShell.scrollPadding,
-      children: const <Widget>[
-        SixWebLoadingBlock(height: 118),
-        SixWebPageShell.sectionGap,
-        SixWebLoadingBlock(height: 124),
-        SixWebPageShell.sectionGap,
-        SixWebLoadingBlock(height: 172),
-        SizedBox(height: 12),
-        SixWebLoadingBlock(height: 172),
-      ],
-    ));
+    return SixWebPageScrollArea(
+      child: ListView(
+        padding: SixWebPageShell.scrollPadding,
+        children: const <Widget>[
+          SixWebLoadingBlock(height: 90),
+          SixWebPageShell.sectionGap,
+          SixWebLoadingBlock(height: 44),
+          SixWebPageShell.sectionGap,
+          SixWebLoadingBlock(height: 68),
+          SizedBox(height: 12),
+          SixWebLoadingBlock(height: 68),
+        ],
+      ),
+    );
   }
-}
-
-class _Metric {
-  const _Metric(this.icon, this.label, this.value, [this.highlight = false]);
-
-  final IconData icon;
-  final String label;
-  final double value;
-  final bool highlight;
 }

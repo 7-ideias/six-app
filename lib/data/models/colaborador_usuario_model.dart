@@ -1,7 +1,11 @@
 import 'dart:convert';
 
 class ConviteColaboradorPendente {
-  const ConviteColaboradorPendente({this.id = '', required this.nome, required this.email});
+  const ConviteColaboradorPendente({
+    this.id = '',
+    required this.nome,
+    required this.email,
+  });
 
   final String id;
   final String nome;
@@ -37,6 +41,15 @@ class ColaboradorUsuarioResumo {
   final bool ativo;
   final bool possuiVinculo;
   final bool? ehUmTecnicoEFazAssistenciaTecnica;
+
+  String get nomeExibicao =>
+      nomeDeGuerra.trim().isEmpty ? nome.trim() : nomeDeGuerra.trim();
+
+  bool get celularInformado =>
+      celularDeAcesso.replaceAll(RegExp(r'\D'), '').length >= 10;
+
+  bool get cadastroCompleto =>
+      nome.trim().isNotEmpty && email.trim().isNotEmpty && celularInformado;
 
   bool get ehTecnicoAssistenciaTecnica =>
       ehUmTecnicoEFazAssistenciaTecnica == true;

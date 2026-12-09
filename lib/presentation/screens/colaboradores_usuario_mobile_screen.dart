@@ -1,3 +1,4 @@
+import '../components/colaborador_saude_cadastro.dart';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
 import '../components/delegacao_suporte_switch.dart';
 import '../components/confirmar_exclusao_convite.dart';
@@ -51,8 +52,6 @@ class _ColaboradoresUsuarioMobileScreenState
   Color get _titleTextColor => _colors.titleText;
   Color get _borderColor => _colors.border;
   Color get _strongBorderColor => _colors.strongBorder;
-  Color get _errorColor => _colors.error;
-  Color get _errorBorderColor => _colors.errorBorder;
 
   late final ColaboradorUsuarioApiClient _api;
   late final EtiquetaService _etiquetaService =
@@ -63,6 +62,7 @@ class _ColaboradoresUsuarioMobileScreenState
   String? _erro;
   final Set<String> _excluindo = {};
   String _filter = '';
+  bool _convites = false;
   bool get _showSearch => _colaboradores.length >= 3;
   List<ConviteColaboradorPendente> _pendentes = const [];
   bool _falhaConvites = false;
@@ -139,6 +139,9 @@ class _ColaboradoresUsuarioMobileScreenState
         return;
       }
       setState(() {
+        if (_colaboradores.isEmpty && data.isEmpty && pendentes.isNotEmpty) {
+          _convites = true;
+        }
         _colaboradores = data;
         _pendentes = pendentes;
         _falhaConvites = falhaConvites;
@@ -218,7 +221,6 @@ class _ColaboradoresUsuarioMobileScreenState
     return '${rounded < 0 ? '-' : ''}$buffer';
   }
 
-
   Future<void> _openNovoColaborador() async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
@@ -240,24 +242,15 @@ class _ColaboradoresUsuarioMobileScreenState
         return;
       }
 
-      final edicao = await showModalBottomSheet<_EdicaoColaborador>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        barrierColor: Colors.black.withValues(alpha: 0.36),
-        backgroundColor: Colors.transparent,
-        builder: (BuildContext bottomSheetContext) {
-          return Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(bottomSheetContext).bottom,
-            ),
-            child: _EditarColaboradorMobileSheet(
-              resumo: resumo,
-              detalhe: detalhe,
-              etiquetaService: _etiquetaService,
-            ),
-          );
-        },
+      final edicao = await Navigator.of(context).push<_EdicaoColaborador>(
+        MaterialPageRoute(
+          builder:
+              (_) => _PerfilColaboradorMobile(
+                resumo: resumo,
+                detalhe: detalhe,
+                etiquetaService: _etiquetaService,
+              ),
+        ),
       );
 
       if (edicao == null) {
@@ -277,11 +270,14 @@ class _ColaboradoresUsuarioMobileScreenState
         SnackBar(
           content: Text(
             edicao.payload['ativo'] is bool
-                ? acessoColaboradorText(context, edicao.payload['ativo'] == true ? 'enabled' : 'disabled')
+                ? acessoColaboradorText(
+                  context,
+                  edicao.payload['ativo'] == true ? 'enabled' : 'disabled',
+                )
                 : _t(
-              'colaboradores.updatedSuccessfully',
-              'Colaborador atualizado com sucesso.',
-            ),
+                  'colaboradores.updatedSuccessfully',
+                  'Colaborador atualizado com sucesso.',
+                ),
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -290,7 +286,10 @@ class _ColaboradoresUsuarioMobileScreenState
     } on PermissoesNaoConfirmadas {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.t('staff.permissionsNotSaved')), behavior: SnackBarBehavior.floating),
+        SnackBar(
+          content: Text(context.t('staff.permissionsNotSaved')),
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     } on ColaboradorUsuarioApiException catch (error) {
       if (!mounted) {
@@ -326,10 +325,6 @@ class _ColaboradoresUsuarioMobileScreenState
   @override
   Widget build(BuildContext context) {
     context.watch<LocaleSettingsProvider>();
-    final bool podeAcessarDesempenho =
-        !context.watch<ColaboradorAutorizacoesProvider>().ehColaborador &&
-        _colaboradores.isNotEmpty;
-
     return SixMobilePageShell(
       title: _t('colaboradores.title', 'Colaboradores'),
       backgroundColor: _backgroundColor,
@@ -340,12 +335,6 @@ class _ColaboradoresUsuarioMobileScreenState
       toolbarHeight: 48,
       initialContentSpacing: 4,
       actions: <Widget>[
-        if (podeAcessarDesempenho)
-          IconButton(
-            tooltip: _t('performance.mobile.title', 'Desempenho'),
-            onPressed: _loading ? null : _openDesempenhoColaborador,
-            icon: Icon(Icons.flag_outlined),
-          ),
         IconButton(
           tooltip: _t('colaboradores.newCollaborator', 'Novo colaborador'),
           onPressed: _loading ? null : _openNovoColaborador,
@@ -366,12 +355,14 @@ class _ColaboradoresUsuarioMobileScreenState
     if (_falhaConvites) {
       return [_inlineError(context.t('colaborador.invite.pendingLoadError'))];
     }
-    final itens = _pendentes.where((convite) => convite.corresponde(_filter));
+    final itens = _pendentes;
     if (itens.isEmpty) {
-      if (_colaboradores.isEmpty && _filter.trim().isNotEmpty) {
-        return [_emptyState(searchResult: true)];
-      }
-      return const [];
+      return [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(context.t('colaborador.invite.nonePending')),
+        ),
+      ];
     }
     return [
       const SizedBox(height: 16),
@@ -394,20 +385,22 @@ class _ColaboradoresUsuarioMobileScreenState
             leading: const Icon(Icons.mark_email_unread_outlined),
             title: Text(convite.nome.isEmpty ? convite.email : convite.nome),
             subtitle: convite.nome.isEmpty ? null : Text(convite.email),
-            trailing: convite.id.isEmpty ? null : IconButton(
-              tooltip: context.t('colaborador.invite.delete'),
-              icon: const Icon(Icons.delete_outline_rounded),
-              onPressed: () => _excluirConvite(convite),
-            ),
+            trailing:
+                convite.id.isEmpty
+                    ? null
+                    : IconButton(
+                      tooltip: context.t('colaborador.invite.delete'),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      onPressed: () => _excluirConvite(convite),
+                    ),
           ),
         ),
     ];
   }
 
   Widget _body(ScrollController scrollController, double topInset) {
-    final bool exibirAtalhoDesempenho = !context
-        .watch<ColaboradorAutorizacoesProvider>()
-        .ehColaborador;
+    final bool exibirAtalhoDesempenho =
+        !context.watch<ColaboradorAutorizacoesProvider>().ehColaborador;
 
     if (_loading && _colaboradores.isEmpty) {
       return _MobileColaboradoresLoading(topInset: topInset);
@@ -441,20 +434,44 @@ class _ColaboradoresUsuarioMobileScreenState
           if (_colaboradores.isNotEmpty)
             _entry(
               order: 0,
-              child: _headerCard(
-                showPerformanceShortcut: exibirAtalhoDesempenho,
+              child: Card(
+                color: _surfaceColor,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: ColaboradorSaudeCadastro(
+                    equipe: _colaboradores,
+                    cor: _accentColor,
+                  ),
+                ),
               ),
             ),
-          if (_showSearch) ...[
+          SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(
+                value: false,
+                label: Text(context.t('staff.directory.team')),
+              ),
+              ButtonSegment(
+                value: true,
+                label: Text(
+                  '${context.t('staff.directory.invites')} (${_falhaConvites ? '—' : _formatCount(_pendentes.length)})',
+                ),
+              ),
+            ],
+            selected: {_convites},
+            onSelectionChanged:
+                (value) => setState(() => _convites = value.single),
+          ),
+          if (!_convites && _showSearch) ...[
             const SizedBox(height: 14),
             _entry(order: 1, child: _searchBox()),
           ],
-          ..._convitesPendentes(),
+          if (_convites) ..._convitesPendentes(),
           if (_erro != null) ...<Widget>[
             SizedBox(height: 12),
             _inlineError(_erro!),
           ],
-          if (_colaboradores.isNotEmpty) ...[
+          if (!_convites && _colaboradores.isNotEmpty) ...[
             SizedBox(height: 16),
             Row(
               children: <Widget>[
@@ -496,6 +513,21 @@ class _ColaboradoresUsuarioMobileScreenState
                   child: _colaboradorCard(entry.value),
                 ),
               ),
+            if (exibirAtalhoDesempenho)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const ValueKey<String>('colaboradores-performance-card'),
+                  onPressed: _openDesempenhoColaborador,
+                  icon: const Icon(Icons.trending_up),
+                  label: Text(
+                    _t(
+                      'gestao.people.performance',
+                      'Desempenho do colaborador',
+                    ),
+                  ),
+                ),
+              ),
           ],
         ],
       ),
@@ -511,546 +543,6 @@ class _ColaboradoresUsuarioMobileScreenState
       delay: Duration(milliseconds: 45 * order.clamp(0, 8)),
       beginOffset: Offset(0, 0.035),
       child: child,
-    );
-  }
-
-  Widget _headerCard({required bool showPerformanceShortcut}) {
-    final int total = _colaboradores.length;
-    final int comEmail =
-        _colaboradores
-            .where(
-              (ColaboradorUsuarioResumo item) => item.email.trim().isNotEmpty,
-            )
-            .length;
-    final int comCelular =
-        _colaboradores
-            .where(
-              (ColaboradorUsuarioResumo item) =>
-                  item.celularDeAcesso.trim().isNotEmpty,
-            )
-            .length;
-    final int incompletos =
-        _colaboradores
-            .where((ColaboradorUsuarioResumo item) => item.nome.trim().isEmpty)
-            .length;
-    final int attentionCount =
-        _colaboradores
-            .where(
-              (ColaboradorUsuarioResumo item) =>
-                  _collaboratorNeedsAttention(item),
-            )
-            .length;
-    final int percentage =
-        total == 0 ? 0 : (((total - attentionCount) / total) * 100).round();
-    final bool reduceMotion =
-        MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.accessibleNavigationOf(context);
-    final Color ringColor = _healthAccentColor(
-      percentage: percentage,
-      total: total,
-      attentionCount: attentionCount,
-    );
-    final String statusLabel = _healthStatusLabel(
-      percentage: percentage,
-      total: total,
-      attentionCount: attentionCount,
-    );
-    final String subtitle = _healthSubtitle(
-      total: total,
-      attentionCount: attentionCount,
-    );
-    final String attentionLabel = _healthAttentionLabel(
-      total: total,
-      attentionCount: attentionCount,
-    );
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        18,
-        18,
-        18,
-        showPerformanceShortcut ? 12 : 18,
-      ),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: <Color>[_primaryColor, _secondaryColor],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: SixMobilePalette.heroShadow,
-            blurRadius: 18,
-            offset: Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            _t('colaboradores.registrationHealthTitle', 'Saúde do cadastro'),
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          SizedBox(height: 6),
-          Text(
-            subtitle,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.82),
-              height: 1.25,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              final bool useStackedLayout = constraints.maxWidth < 340;
-              final Widget ring = _healthScoreRing(
-                percentage: percentage,
-                statusLabel: statusLabel,
-                accentColor: ringColor,
-                reduceMotion: reduceMotion,
-                size: useStackedLayout ? 136 : 122,
-              );
-              final Widget metrics = _healthMetrics(
-                total: total,
-                withEmail: comEmail,
-                withPhone: comCelular,
-                incomplete: incompletos,
-              );
-
-              if (useStackedLayout) {
-                return Column(
-                  children: <Widget>[
-                    Center(child: ring),
-                    SizedBox(height: 14),
-                    metrics,
-                  ],
-                );
-              }
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  Expanded(child: metrics),
-                  SizedBox(width: 14),
-                  ring,
-                ],
-              );
-            },
-          ),
-          SizedBox(height: 14),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-            ),
-            child: Row(
-              children: <Widget>[
-                Icon(Icons.priority_high_rounded, color: ringColor, size: 16),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    attentionLabel,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      height: 1.25,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (showPerformanceShortcut) ...<Widget>[
-            SizedBox(height: 12),
-            Divider(
-              height: 1,
-              thickness: 1,
-              color: Colors.white.withValues(alpha: 0.08),
-            ),
-            SizedBox(height: 4),
-            _healthPerformanceShortcut(),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _healthMetrics({
-    required int total,
-    required int withEmail,
-    required int withPhone,
-    required int incomplete,
-  }) {
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final double itemWidth =
-            constraints.maxWidth >= 280
-                ? (constraints.maxWidth - 12) / 2
-                : constraints.maxWidth;
-
-        return Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          children: <Widget>[
-            SizedBox(
-              width: itemWidth,
-              child: _healthMetricItem(
-                Icons.groups_2_outlined,
-                _t('colaboradores.team', 'Equipe'),
-                _formatCount(total),
-              ),
-            ),
-            SizedBox(
-              width: itemWidth,
-              child: _healthMetricItem(
-                Icons.alternate_email_rounded,
-                _t('colaboradores.withEmail', 'Com e-mail'),
-                _formatCount(withEmail),
-              ),
-            ),
-            SizedBox(
-              width: itemWidth,
-              child: _healthMetricItem(
-                Icons.phone_iphone_rounded,
-                _t('colaboradores.withPhone', 'Com celular'),
-                _formatCount(withPhone),
-              ),
-            ),
-            SizedBox(
-              width: itemWidth,
-              child: _healthMetricItem(
-                Icons.manage_accounts_outlined,
-                _t('colaboradores.incomplete', 'Incompleto'),
-                _formatCount(incomplete),
-                highlight: incomplete > 0,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _healthMetricItem(
-    IconData icon,
-    String label,
-    String value, {
-    bool highlight = false,
-  }) {
-    final Color iconColor = highlight ? _errorColor : Colors.white;
-    final Color iconSurface =
-        highlight
-            ? _errorColor.withValues(alpha: 0.18)
-            : Colors.white.withValues(alpha: 0.12);
-
-    return Row(
-      children: <Widget>[
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: iconSurface,
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(
-              color:
-                  highlight
-                      ? _errorBorderColor.withValues(alpha: 0.55)
-                      : Colors.white.withValues(alpha: 0.10),
-            ),
-          ),
-          child: Icon(icon, color: iconColor, size: 17),
-        ),
-        SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.74),
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              SizedBox(height: 2),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  height: 1,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  bool _collaboratorNeedsAttention(ColaboradorUsuarioResumo colaborador) {
-    return colaborador.nome.trim().isEmpty ||
-        colaborador.email.trim().isEmpty ||
-        colaborador.celularDeAcesso.trim().isEmpty ||
-        colaborador.foto.trim().isEmpty;
-  }
-
-  Color _healthAccentColor({
-    required int percentage,
-    required int total,
-    required int attentionCount,
-  }) {
-    if (total == 0) {
-      return _accentColor;
-    }
-    if (attentionCount == 0 || percentage >= 85) {
-      return _accentColor;
-    }
-    if (percentage >= 60) {
-      return Color.lerp(_accentColor, _errorColor, 0.42) ?? _accentColor;
-    }
-    return _errorColor;
-  }
-
-  String _healthStatusLabel({
-    required int percentage,
-    required int total,
-    required int attentionCount,
-  }) {
-    if (total == 0) {
-      return _t('colaboradores.registrationHealthStart', 'Comece aqui');
-    }
-    if (attentionCount == 0 || percentage >= 85) {
-      return _t('colaboradores.registrationHealthHealthy', 'Saudável');
-    }
-    if (percentage >= 60) {
-      return _t('colaboradores.registrationHealthWarning', 'Atenção');
-    }
-    return _t('colaboradores.registrationHealthCritical', 'Crítico');
-  }
-
-  String _healthSubtitle({required int total, required int attentionCount}) {
-    if (total == 0) {
-      return _t(
-        'colaboradores.registrationHealthEmptySubtitle',
-        'Cadastre colaboradores para acompanhar os dados essenciais de acesso.',
-      );
-    }
-    if (attentionCount == 0) {
-      return _t(
-        'colaboradores.registrationHealthOkSubtitle',
-        'Todos os cadastros estão com os dados principais preenchidos.',
-      );
-    }
-    return _t(
-      'colaboradores.registrationHealthPendingSubtitle',
-      '{count} cadastros precisam de atenção para manter a equipe pronta para acesso.',
-    ).replaceAll('{count}', _formatCount(attentionCount));
-  }
-
-  String _healthAttentionLabel({
-    required int total,
-    required int attentionCount,
-  }) {
-    if (total == 0) {
-      return _t(
-        'colaboradores.registrationHealthEmptyLabel',
-        'Adicione o primeiro colaborador para iniciar o acompanhamento.',
-      );
-    }
-    if (attentionCount == 0) {
-      return _t(
-        'colaboradores.registrationHealthOkLabel',
-        'Nenhum cadastro com pendência essencial.',
-      );
-    }
-    return _t(
-      'colaboradores.registrationHealthPendingLabel',
-      '{count} cadastros precisam de atenção',
-    ).replaceAll('{count}', _formatCount(attentionCount));
-  }
-
-  Widget _healthScoreRing({
-    required int percentage,
-    required String statusLabel,
-    required Color accentColor,
-    required bool reduceMotion,
-    required double size,
-  }) {
-    final Duration duration =
-        reduceMotion ? Duration.zero : Duration(milliseconds: 760);
-    final double progressSize = size - 24;
-    final double innerSize = size - 44;
-
-    return TweenAnimationBuilder<double>(
-      key: ValueKey<String>('collaborators-health-$percentage'),
-      tween: Tween<double>(
-        begin: reduceMotion ? percentage / 100 : 0,
-        end: percentage / 100,
-      ),
-      duration: duration,
-      curve: Curves.easeOutCubic,
-      builder: (BuildContext context, double progress, _) {
-        final int displayedPercentage = (progress * 100).round();
-        return SizedBox(
-          width: size,
-          height: size,
-          child: Stack(
-            alignment: Alignment.center,
-            children: <Widget>[
-              SizedBox(
-                width: progressSize,
-                height: progressSize,
-                child: CircularProgressIndicator(
-                  value: progress.clamp(0, 1),
-                  strokeWidth: 10,
-                  backgroundColor: Colors.white.withValues(alpha: 0.12),
-                  valueColor: AlwaysStoppedAnimation<Color>(accentColor),
-                ),
-              ),
-              Container(
-                width: innerSize,
-                height: innerSize,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.black.withValues(alpha: 0.10),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.06),
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Text(
-                      '$displayedPercentage%',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: size >= 136 ? 24 : 21,
-                        height: 1,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 8),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: accentColor.withValues(alpha: 0.22),
-                        ),
-                      ),
-                      child: Text(
-                        statusLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: accentColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _healthPerformanceShortcut() {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: const ValueKey<String>('colaboradores-performance-card'),
-        borderRadius: BorderRadius.circular(18),
-        onTap: _openDesempenhoColaborador,
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            children: <Widget>[
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.trending_up_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-              SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      _t(
-                        'gestao.people.performance',
-                        'Desempenho do colaborador',
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      _t(
-                        'gestao.people.performanceDesc',
-                        'Metas, vendas, serviços e evolução da equipe',
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.74),
-                        fontSize: 11.5,
-                        height: 1.25,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: 8),
-              Icon(Icons.chevron_right_rounded, color: Colors.white, size: 21),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -1094,15 +586,14 @@ class _ColaboradoresUsuarioMobileScreenState
   }
 
   Widget _colaboradorCard(ColaboradorUsuarioResumo colaborador) {
+    final aviso =
+        Theme.of(context).brightness == Brightness.dark
+            ? SixMobilePalette.warningDark
+            : SixMobilePalette.warningLight;
     final String nome =
-        colaborador.nome.isEmpty
+        colaborador.nomeExibicao.isEmpty
             ? _t('colaboradores.unnamedCollaborator', 'Colaborador sem nome')
-            : colaborador.nome;
-    final String email =
-        colaborador.email.isEmpty
-            ? _t('colaboradores.noEmail', 'Sem e-mail')
-            : colaborador.email;
-
+            : colaborador.nomeExibicao;
     return Padding(
       padding: EdgeInsets.only(bottom: 12),
       child: Material(
@@ -1143,17 +634,21 @@ class _ColaboradoresUsuarioMobileScreenState
                           _statusBadge(colaborador),
                         ],
                       ),
-                      SizedBox(height: 4),
-                      Text(
-                        email,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: _mutedTextColor,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                      if (!colaborador.cadastroCompleto)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: aviso.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            context.t('staff.directory.partial'),
+                            style: TextStyle(color: aviso, fontSize: 12),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -1390,15 +885,11 @@ class _ColaboradoresUsuarioMobileScreenState
   }
 }
 
+typedef _EdicaoColaborador =
+    ({Map<String, dynamic> payload, bool? novoAcessoEtiquetas});
 
-
-typedef _EdicaoColaborador = ({
-  Map<String, dynamic> payload,
-  bool? novoAcessoEtiquetas,
-});
-
-class _EditarColaboradorMobileSheet extends StatefulWidget {
-  const _EditarColaboradorMobileSheet({
+class _PerfilColaboradorMobile extends StatefulWidget {
+  const _PerfilColaboradorMobile({
     required this.resumo,
     required this.detalhe,
     required this.etiquetaService,
@@ -1409,12 +900,11 @@ class _EditarColaboradorMobileSheet extends StatefulWidget {
   final ColaboradorUsuarioDetalhe detalhe;
 
   @override
-  State<_EditarColaboradorMobileSheet> createState() =>
-      _EditarColaboradorMobileSheetState();
+  State<_PerfilColaboradorMobile> createState() =>
+      _PerfilColaboradorMobileState();
 }
 
-class _EditarColaboradorMobileSheetState
-    extends State<_EditarColaboradorMobileSheet> {
+class _PerfilColaboradorMobileState extends State<_PerfilColaboradorMobile> {
   SixMobileColorScheme get _colors => context.sixMobileColors;
   Color get _accentColor => _colors.accent;
   Color get _surfaceColor => _colors.surface;
@@ -1422,7 +912,6 @@ class _EditarColaboradorMobileSheetState
   Color get _softAccentColor => _colors.softAccentSurface;
   Color get _mutedTextColor => _colors.mutedText;
   Color get _titleTextColor => _colors.titleText;
-  Color get _strongBorderColor => _colors.strongBorder;
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _nome;
@@ -1469,7 +958,8 @@ class _EditarColaboradorMobileSheetState
     );
     _ativo = widget.resumo.ativo;
     _permissoes = EdicaoPermissoesColaborador(autorizacoes);
-    _permissoes.carregarEtiquetas(widget.etiquetaService, widget.resumo.idUnicoPessoal)
+    _permissoes
+        .carregarEtiquetas(widget.etiquetaService, widget.resumo.idUnicoPessoal)
         .then((_) {
           if (mounted) setState(() {});
         });
@@ -1516,220 +1006,278 @@ class _EditarColaboradorMobileSheetState
 
   @override
   Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.92,
-      maxChildSize: 0.92,
-      minChildSize: 0.25,
-      builder: (context, scrollController) => Container(
-      decoration: BoxDecoration(
-        color: _surfaceColor,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: SingleChildScrollView(
-        controller: scrollController,
-        padding: EdgeInsets.fromLTRB(18, 12, 18, 24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: _strongBorderColor.withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-              SizedBox(height: 18),
-              Row(
-                children: <Widget>[
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: _softAccentColor,
-                      borderRadius: BorderRadius.circular(16),
+    return Scaffold(
+      backgroundColor: _surfaceColor,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(18),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: _softAccentColor,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Icon(Icons.edit_outlined, color: _accentColor),
                     ),
-                    child: Icon(Icons.edit_outlined, color: _accentColor),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          !_editando ? _t('colaboradores.collaborator', 'Colaborador') : _t(
-                            'colaboradores.editCollaborator',
-                            'Editar colaborador',
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            !_editando
+                                ? _t(
+                                  'colaboradores.collaborator',
+                                  'Colaborador',
+                                )
+                                : _t(
+                                  'colaboradores.editCollaborator',
+                                  'Editar colaborador',
+                                ),
+                            style: TextStyle(
+                              color: _titleTextColor,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
-                          style: TextStyle(
-                            color: _titleTextColor,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        if (_editando) ...[
-                        SizedBox(height: 3),
-                        Text(
-                          _t(
-                            'colaboradores.editCollaboratorSubtitle',
-                            'Atualize dados de acesso e permissões.',
-                          ),
-                          style: TextStyle(
-                            color: _mutedTextColor,
-                            height: 1.25,
-                          ),
-                        ),
+                          if (_editando) ...[
+                            SizedBox(height: 3),
+                            Text(
+                              _t(
+                                'colaboradores.editCollaboratorSubtitle',
+                                'Atualize dados de acesso e permissões.',
+                              ),
+                              style: TextStyle(
+                                color: _mutedTextColor,
+                                height: 1.25,
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  if (!_editando)
-                    TextButton.icon(
-                      onPressed: () => setState(() => _editando = true),
-                      icon: const Icon(Icons.edit_outlined),
-                      label: Text(_t('common.edit', 'Editar')),
-                    ),
-                  IconButton(
-                    tooltip: _t('common.close', 'Fechar'),
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-              SizedBox(height: 18),
-              if (!_editando) ...[
-                Text('${_t('colaboradores.identifier', 'Identificador')}: ${widget.resumo.idUnicoPessoal}'),
-                if (widget.resumo.dataCadastro != null)
-                  Text('${_t('colaboradores.createdAt', 'Cadastro')}: ${context.read<LocaleSettingsProvider>().formatDate(widget.resumo.dataCadastro!)}'),
-                const SizedBox(height: 12),
-              ],
-              TextFormField(
-                controller: _nome,
-                readOnly: !_editando,
-                decoration: _input(
-                  _t('colaboradores.name', 'Nome'),
-                  Icons.person_outline,
-                ),
-                validator:
-                    (String? value) =>
-                        value == null || value.trim().isEmpty
-                            ? _t(
-                              'colaboradores.nameRequired',
-                              'Informe o nome.',
-                            )
-                            : null,
-              ),
-              SizedBox(height: 12),
-              TextFormField(
-                controller: _nomeDeGuerra,
-                readOnly: !_editando,
-                decoration: _input(
-                  _t('colaboradores.nickname', 'Nome de guerra'),
-                  Icons.badge_outlined,
-                ),
-              ),
-              SizedBox(height: 12),
-              TextFormField(
-                controller: _email,
-                        readOnly: true,
-                decoration: _input(
-                  _t('colaboradores.email', 'E-mail'),
-                  Icons.lock_outline,
-                ),
-                keyboardType: TextInputType.emailAddress,
-              ),
-              SizedBox(height: 12),
-              TextFormField(
-                controller: _celular,
-                readOnly: !_editando,
-                decoration: _input(
-                  _t('colaboradores.phone', 'Celular'),
-                  Icons.phone_outlined,
-                ),
-                keyboardType: TextInputType.phone,
-              ),
-              SizedBox(height: 18),
-              Text(
-                context.t('staff.permissions'),
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
-              ),
-              SizedBox(height: 10),
-              if (widget.resumo.possuiVinculo)
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(acessoColaboradorText(context, 'access')),
-                    subtitle: Text(acessoColaboradorText(context, 'hint')),
-                    value: _ativo,
-                    onChanged: !_editando ? null : (value) => setState(() => _ativo = value),
-                  ),
-                TextField(
-                  controller: _buscaPermissao,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: acessoColaboradorText(context, 'search'),
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _buscaPermissao.text.isEmpty ? null : IconButton(
-                      tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-                      icon: const Icon(Icons.close),
-                      onPressed: () => setState(_buscaPermissao.clear),
-                    ),
-                  ),
-                ),
-                if (context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true &&
-                    (_buscaPermissao.text.trim().isEmpty || PermissaoColaborador.normalizarBusca(context.t('chatSupport.delegate.title')).contains(PermissaoColaborador.normalizarBusca(_buscaPermissao.text))))
-                AbsorbPointer(absorbing: !_editando, child: ExcludeFocus(excluding: !_editando, child: DelegacaoSuporteSwitch(pessoa: widget.resumo.idUnicoPessoal))),
-              PermissoesColaboradorMobile(
-                filtro: _buscaPermissao.text,
-                marcadas: _permissoes.marcadas,
-                indisponiveis: _permissoes.indisponiveis,
-                onChanged: !_editando ? null :
-                    (p, valor) => setState(() {
-                      if (valor) {
-                        _permissoes.marcadas.add(p);
-                      } else {
-                        _permissoes.marcadas.remove(p);
-                      }
-                    }),
-              ),
-              SizedBox(height: 18),
-              if (_editando) Row(
-                children: <Widget>[
-                  Expanded(
-                    child: OutlinedButton(
+                    if (!_editando &&
+                        context
+                                .watch<ColaboradorAutorizacoesProvider>()
+                                .ehColaborador ==
+                            false)
+                      TextButton.icon(
+                        onPressed: () => setState(() => _editando = true),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: Text(_t('common.edit', 'Editar')),
+                      ),
+                    IconButton(
+                      tooltip: _t('common.close', 'Fechar'),
                       onPressed: () => Navigator.of(context).pop(),
-                      child: Text(_t('common.cancel', 'Cancelar')),
+                      icon: Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 18),
+                if (!_editando) ...[
+                  Text(
+                    widget.resumo.nomeExibicao,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  for (final field in [
+                    (_t('colaboradores.name', 'Nome'), _nome.text),
+                    (_t('colaboradores.email', 'E-mail'), _email.text),
+                    (
+                      _t('colaboradores.phone', 'Celular'),
+                      widget.resumo.celularInformado ? _celular.text : '',
+                    ),
+                  ])
+                    ListTile(
+                      title: Text(field.$1),
+                      subtitle: Text(
+                        field.$2.trim().isEmpty
+                            ? context.t('staff.directory.missing')
+                            : field.$2,
+                      ),
+                    ),
+                  ListTile(
+                    title: Text(acessoColaboradorText(context, 'access')),
+                    subtitle: Text(
+                      widget.resumo.ativo
+                          ? context.t('common.active')
+                          : context.t('common.inactive', fallback: 'Inativo'),
                     ),
                   ),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        if (!_formKey.currentState!.validate()) {
-                          return;
-                        }
-                        Navigator.of(context).pop<_EdicaoColaborador>((
-                          payload: _payload(),
-                          novoAcessoEtiquetas: _permissoes.novoAcessoEtiquetas,
-                        ));
-                      },
-                      icon: Icon(Icons.save_outlined, size: 18),
-                      label: Text(_t('common.save', 'Salvar')),
+                  Text(
+                    context.t('staff.permissions'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  for (final p in _permissoes.marcadas)
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.check),
+                      title: Text(context.t(p.titulo)),
                     ),
+                  for (final reason in _permissoes.indisponiveis.values)
+                    Text(context.t(reason)),
+                ] else ...[
+                  TextFormField(
+                    controller: _nome,
+                    readOnly: !_editando,
+                    decoration: _input(
+                      _t('colaboradores.name', 'Nome'),
+                      Icons.person_outline,
+                    ),
+                    validator:
+                        (String? value) =>
+                            value == null || value.trim().isEmpty
+                                ? _t(
+                                  'colaboradores.nameRequired',
+                                  'Informe o nome.',
+                                )
+                                : null,
+                  ),
+                  SizedBox(height: 12),
+                  TextFormField(
+                    controller: _nomeDeGuerra,
+                    readOnly: !_editando,
+                    decoration: _input(
+                      _t('colaboradores.nickname', 'Nome de guerra'),
+                      Icons.badge_outlined,
+                    ),
+                  ),
+                  SizedBox(height: 12),
+                  TextFormField(
+                    controller: _email,
+                    readOnly: true,
+                    decoration: _input(
+                      _t('colaboradores.email', 'E-mail'),
+                      Icons.lock_outline,
+                    ),
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  SizedBox(height: 12),
+                  TextFormField(
+                    controller: _celular,
+                    readOnly: !_editando,
+                    decoration: _input(
+                      _t('colaboradores.phone', 'Celular'),
+                      Icons.phone_outlined,
+                    ),
+                    keyboardType: TextInputType.phone,
+                  ),
+                  SizedBox(height: 18),
+                  Text(
+                    context.t('staff.permissions'),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  SizedBox(height: 10),
+                  if (widget.resumo.possuiVinculo)
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(acessoColaboradorText(context, 'access')),
+                      subtitle: Text(acessoColaboradorText(context, 'hint')),
+                      value: _ativo,
+                      onChanged:
+                          !_editando
+                              ? null
+                              : (value) => setState(() => _ativo = value),
+                    ),
+                  TextField(
+                    controller: _buscaPermissao,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: acessoColaboradorText(context, 'search'),
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon:
+                          _buscaPermissao.text.isEmpty
+                              ? null
+                              : IconButton(
+                                tooltip:
+                                    MaterialLocalizations.of(
+                                      context,
+                                    ).deleteButtonTooltip,
+                                icon: const Icon(Icons.close),
+                                onPressed:
+                                    () => setState(_buscaPermissao.clear),
+                              ),
+                    ),
+                  ),
+                  if (context
+                              .read<ColaboradorAutorizacoesProvider?>()
+                              ?.ehSuperUsuario ==
+                          true &&
+                      (_buscaPermissao.text.trim().isEmpty ||
+                          PermissaoColaborador.normalizarBusca(
+                            context.t('chatSupport.delegate.title'),
+                          ).contains(
+                            PermissaoColaborador.normalizarBusca(
+                              _buscaPermissao.text,
+                            ),
+                          )))
+                    AbsorbPointer(
+                      absorbing: !_editando,
+                      child: ExcludeFocus(
+                        excluding: !_editando,
+                        child: DelegacaoSuporteSwitch(
+                          pessoa: widget.resumo.idUnicoPessoal,
+                        ),
+                      ),
+                    ),
+                  PermissoesColaboradorMobile(
+                    filtro: _buscaPermissao.text,
+                    marcadas: _permissoes.marcadas,
+                    indisponiveis: _permissoes.indisponiveis,
+                    onChanged:
+                        !_editando
+                            ? null
+                            : (p, valor) => setState(() {
+                              if (valor) {
+                                _permissoes.marcadas.add(p);
+                              } else {
+                                _permissoes.marcadas.remove(p);
+                              }
+                            }),
+                  ),
+                  SizedBox(height: 18),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(_t('common.cancel', 'Cancelar')),
+                        ),
+                      ),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () {
+                            if (!_formKey.currentState!.validate()) {
+                              return;
+                            }
+                            Navigator.of(context).pop<_EdicaoColaborador>((
+                              payload: _payload(),
+                              novoAcessoEtiquetas:
+                                  _permissoes.novoAcessoEtiquetas,
+                            ));
+                          },
+                          icon: Icon(Icons.save_outlined, size: 18),
+                          label: Text(_t('common.save', 'Salvar')),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -1766,29 +1314,13 @@ class _MobileColaboradoresLoading extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.fromLTRB(16, topInset, 16, 24),
         children: <Widget>[
-          _LoadingBlock(height: 130),
-          SizedBox(height: 14),
-          Row(
-            children: <Widget>[
-              Expanded(child: _LoadingBlock(height: 104)),
-              SizedBox(width: 10),
-              Expanded(child: _LoadingBlock(height: 104)),
-            ],
-          ),
-          SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              Expanded(child: _LoadingBlock(height: 104)),
-              SizedBox(width: 10),
-              Expanded(child: _LoadingBlock(height: 104)),
-            ],
-          ),
-          SizedBox(height: 14),
-          _LoadingBlock(height: 76),
-          SizedBox(height: 16),
-          _LoadingBlock(height: 190),
-          SizedBox(height: 12),
-          _LoadingBlock(height: 190),
+          const _LoadingBlock(height: 90),
+          const SizedBox(height: 12),
+          const _LoadingBlock(height: 44),
+          for (var i = 0; i < 3; i++) ...[
+            const SizedBox(height: 10),
+            const _LoadingBlock(height: 66),
+          ],
         ],
       ),
     );
@@ -1805,9 +1337,9 @@ class _LoadingBlock extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: SixMobilePalette.surface,
+        color: context.sixMobileColors.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: SixMobilePalette.border),
+        border: Border.all(color: context.sixMobileColors.border),
       ),
     );
   }

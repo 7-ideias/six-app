@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sixpos/domain/services/etiqueta/etiqueta_service.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -46,24 +47,45 @@ void main() {
 
     expect(_scaffoldBackground(tester), SixMobileColorScheme.dark.background);
     expect(find.text('Colaboradores encontrados'), findsOneWidget);
-    expect(find.text('Equipe Alfa'), findsOneWidget);
+    expect(find.text('Alfa'), findsOneWidget);
+    expect(find.text('Cadastro parcial'), findsOneWidget);
+    expect(find.text('50%'), findsOneWidget);
+    expect(find.text('alfa@six.test'), findsNothing);
     expect(
       _hasDecoratedAncestorColor(
         tester,
-        find.text('Equipe'),
-        SixMobileColorScheme.dark.primary,
-      ),
-      isTrue,
-    );
-    expect(
-      _hasDecoratedAncestorColor(
-        tester,
-        find.text('Equipe Alfa'),
+        find.text('Alfa'),
         SixMobileColorScheme.dark.surface,
       ),
       isTrue,
     );
     expect(find.text('Buscar colaborador...'), findsNothing);
+  });
+
+  testWidgets('DDI isolado abre perfil parcial antes da edição', (
+    tester,
+  ) async {
+    final pessoa = _colaborador(
+      id: 'p1',
+      nome: 'Ana Lima',
+      nomeDeGuerra: 'Ana',
+      email: 'ana@example.com',
+      celular: '+55',
+    );
+    await _pumpCollaborators(
+      tester,
+      apiClient: _FakeColaboradorUsuarioApiClient(colaboradores: [pessoa]),
+    );
+    expect(find.text('Cadastro parcial'), findsOneWidget);
+    expect(find.text('0%'), findsOneWidget);
+    await tester.tap(find.text('Ana'));
+    await tester.pumpAndSettle();
+    expect(find.text('ana@example.com'), findsOneWidget);
+    expect(find.text('Não informado'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    await tester.tap(find.widgetWithIcon(TextButton, Icons.edit_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextFormField), findsWidgets);
   });
 
   for (final total in [2, 3]) {
@@ -97,7 +119,11 @@ void main() {
       tester,
       apiClient: _FakeColaboradorUsuarioApiClient(
         pendentes: [
-          ConviteColaboradorPendente(id: 'id-ana', nome: 'Ana', email: 'ana@example.com'),
+          ConviteColaboradorPendente(
+            id: 'id-ana',
+            nome: 'Ana',
+            email: 'ana@example.com',
+          ),
         ],
       ),
     );
@@ -186,7 +212,7 @@ void main() {
               )
               .dy >
           tester.getTopLeft(find.text('Colaboradores encontrados')).dy,
-      isFalse,
+      isTrue,
     );
   });
 
@@ -274,7 +300,10 @@ Future<void> _pumpCollaborators(
             size: Size(390, 900),
             devicePixelRatio: 1,
           ),
-          child: ColaboradoresUsuarioMobileScreen(apiClient: apiClient),
+          child: ColaboradoresUsuarioMobileScreen(
+            apiClient: apiClient,
+            etiquetaService: _Etiquetas(),
+          ),
         ),
       ),
     ),
@@ -333,6 +362,11 @@ bool _hasDecoratedAncestorColor(
       });
 }
 
+class _Etiquetas extends Fake implements EtiquetaService {
+  @override
+  Future<bool> buscarPermissaoColaborador(String id) async => false;
+}
+
 class _FakeColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
   @override
   Future<void> excluirConvitePendente(String id) async {
@@ -357,8 +391,10 @@ class _FakeColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
   final List<ColaboradorUsuarioResumo> colaboradores;
 
   @override
-  Future<ColaboradorUsuarioDetalhe> buscarColaborador(String idUnicoDoUsuario) {
-    throw UnimplementedError();
+  Future<ColaboradorUsuarioDetalhe> buscarColaborador(
+    String idUnicoDoUsuario,
+  ) async {
+    return ColaboradorUsuarioDetalhe.fromJson({});
   }
 
   @override

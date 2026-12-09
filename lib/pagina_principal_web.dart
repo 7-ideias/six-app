@@ -3224,6 +3224,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       case ModuloCentralPDV.colaboradoresList:
         return Expanded(
           child: ColaboradoresUsuarioListPage(
+            onDesempenho: _navigationItemsContainDestination(
+              _webNavigationItemsPermitidos(context.read<ColaboradorAutorizacoesProvider>()),
+              WebNavigationDestination.peoplePerformance,
+            ) ? () => _abrirModuloCentralPelaNavegacaoWeb(ModuloCentralPDV.desempenho) : null,
             embedded: true,
             onBack: voltarParaInicio,
           ),

@@ -5,7 +5,7 @@ import 'package:sixpos/presentation/components/user_profile_avatar_image.dart';
 import 'package:sixpos/data/models/colaborador_usuario_model.dart';
 import 'package:sixpos/data/services/colaborador_usuario/colaborador_usuario_api_client.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
-import 'package:sixpos/presentation/components/web_dashboard_widgets.dart';
+import 'package:sixpos/domain/services/etiqueta/etiqueta_service.dart';
 import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dart';
 import 'package:sixpos/presentation/screens/colaborador_convite_web_body.dart';
 import 'package:sixpos/presentation/screens/colaboradores_usuario_web_page.dart';
@@ -13,10 +13,21 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 
 class _RegionalizacaoService extends Fake implements RegionalizacaoService {}
 
+class _Etiquetas extends Fake implements EtiquetaService {
+  @override
+  Future<bool> buscarPermissaoColaborador(String id) async => false;
+}
+
 class _Directory extends Fake implements ColaboradorUsuarioApiClient {
   _Directory(this.status);
   final int status;
   bool excluido = false;
+
+  @override
+  Future<ColaboradorUsuarioDetalhe> buscarColaborador(String id) async =>
+      ColaboradorUsuarioDetalhe.fromJson({
+        'objPessoa': {'nome': 'Rui Silva'},
+      });
 
   @override
   Future<void> excluirConvitePendente(String id) async {
@@ -65,7 +76,10 @@ void main() {
                 regionalizacaoService: _RegionalizacaoService(),
               ),
           child: MaterialApp(
-            home: ColaboradoresUsuarioListPage(apiClient: _Directory(status)),
+            home: ColaboradoresUsuarioListPage(
+              apiClient: _Directory(status),
+              etiquetaService: _Etiquetas(),
+            ),
           ),
         ),
       );
@@ -73,60 +87,67 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       final ctx = tester.element(find.byType(ColaboradoresUsuarioListPage));
       if (status == 204) {
-        expect(find.text(ctx.t('colaboradores.firstCollaboratorTitle')), findsOneWidget);
+        expect(
+          find.text(ctx.t('colaboradores.firstCollaboratorTitle')),
+          findsOneWidget,
+        );
         expect(find.byIcon(Icons.search_rounded), findsNothing);
         return;
       }
-      expect(
-        find.text(ctx.t('colaborador.invite.awaitingAcceptance')),
-        findsOneWidget,
+      final tab = find.text(
+        '${ctx.t('staff.directory.invites')} (${status == 200 ? '1' : '—'})',
       );
+      expect(tab, findsOneWidget);
       expect(find.byIcon(Icons.search_rounded), findsNothing);
-      final cards = find.byType(SixWebKpiCard);
-      expect(cards, findsNWidgets(5));
-      expect(tester.getTopLeft(cards.first).dy, tester.getTopLeft(cards.last).dy);
-      final pendingCard = tester.widget<SixWebKpiCard>(cards.last);
-      expect(pendingCard.highlight, status == 200);
-      expect(pendingCard.formatter(pendingCard.value), switch (status) {
-        200 => '1',
-        204 => '0',
-        _ => '—',
-      });
-      final expected = switch (status) {
-        200 => 'ana@example.com',
-        403 => ctx.t('colaborador.invite.pendingForbidden'),
-        500 => ctx.t('colaborador.invite.pendingLoadError'),
-        _ => ctx.t('colaborador.invite.nonePending'),
-      };
-      expect(find.text(expected), findsNothing);
-      await tester.tap(find.text(ctx.t('colaborador.invite.awaitingAcceptance')));
-      await tester.pumpAndSettle();
-      expect(find.byType(Dialog), findsOneWidget);
-      expect(find.text(expected), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.close_rounded).last);
-      await tester.pumpAndSettle();
-      expect(find.byType(Dialog), findsNothing);
       if (status == 200) {
-        final avatar = find.byType(UserProfileAvatarImage);
-        await tester.scrollUntilVisible(
-          avatar,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
+        expect(find.text(ctx.t('staff.directory.partial')), findsNWidgets(2));
+        expect(find.text('ana@example.com'), findsNothing);
         expect(
-          tester.widget<UserProfileAvatarImage>(avatar).imageValue,
+          tester
+              .widget<UserProfileAvatarImage>(
+                find.byType(UserProfileAvatarImage),
+              )
+              .imageValue,
           'https://example.com/profile.png',
         );
         expect(find.text('RS'), findsOneWidget);
-        await tester.ensureVisible(find.text(ctx.t('colaborador.invite.awaitingAcceptance')));
-        await tester.tap(find.text(ctx.t('colaborador.invite.awaitingAcceptance')));
+        await tester.tap(find.text('Rui Silva'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+        final edit = find.widgetWithIcon(FilledButton, Icons.edit_outlined);
+        expect(edit, findsOneWidget);
+        await tester.tap(edit);
         await tester.pumpAndSettle();
-        expect(find.textContaining('ana@example.com'), findsOneWidget);
-        await tester.tap(find.widgetWithText(FilledButton, ctx.t('colaborador.invite.delete')));
+        await tester.enterText(find.byType(TextFormField).first, 'Novo nome');
+        await tester.tap(find.widgetWithIcon(OutlinedButton, Icons.close));
         await tester.pumpAndSettle();
-        expect(tester.widget<SixWebKpiCard>(cards.last).value, 0);
+        expect(
+          find.text(ctx.t('staff.directory.discardTitle')),
+          findsOneWidget,
+        );
+        await tester.tap(find.text(ctx.t('staff.directory.discard')));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(switch (status) {
+          200 => 'ana@example.com',
+          403 => ctx.t('colaborador.invite.pendingForbidden'),
+          _ => ctx.t('colaborador.invite.pendingLoadError'),
+        }),
+        findsOneWidget,
+      );
+      if (status == 200) {
+        await tester.tap(find.byIcon(Icons.delete_outline));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(FilledButton, ctx.t('colaborador.invite.delete')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(ctx.t('colaborador.invite.nonePending')),
+          findsOneWidget,
+        );
       }
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 2));
