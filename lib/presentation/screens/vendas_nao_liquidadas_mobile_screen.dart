@@ -207,6 +207,7 @@ class _VendasNaoLiquidadasMobileScreenState
   }
 
   Future<void> _carregar() async {
+    unawaited(context.read<ColaboradorAutorizacoesProvider?>()?.atualizarAutorizacoesDoPdv());
     setState(() {
       _loading = true;
       _erro = null;
@@ -1810,7 +1811,8 @@ class _VendasNaoLiquidadasMobileScreenState
             if (context.watch<ColaboradorAutorizacoesProvider?>()?.podeGerenciarPerdas == true && venda.permitePerda && venda.valorAberto>0)
               OutlinedButton.icon(icon:const Icon(Icons.money_off),label:Text(context.t('loss.REGISTRAR_PERDA')),
                 onPressed:()=>_runAfterClosingSheet(sheetContext,()async {
-                  if(await alterarPerdaMobile(context,venda.idRecebimento,'REGISTRAR_PERDA',venda.valorAberto,venda.codigoOperacao) && mounted) await _carregar();
+                  if(this.context.read<ColaboradorAutorizacoesProvider?>()?.podeGerenciarPerdas != true) return;
+                  if(await alterarPerdaMobile(this.context,venda.idRecebimento,'REGISTRAR_PERDA',venda.valorAberto,venda.codigoOperacao) && mounted) await _carregar();
                 })),
             if (venda.permiteRevisao &&
                 context

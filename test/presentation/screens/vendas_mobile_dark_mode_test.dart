@@ -47,6 +47,36 @@ void main() {
   });
 
   for (final mobile in [true, false]) {
+    testWidgets('revogar perda atualiza ações abertas (mobile=$mobile)', (tester) async {
+      for (final tema in _themeCases) {
+        final permissoes = _PermissoesDePerda();
+        final api = _FakeVendaNaoLiquidadaApiClient(vendas: _sampleSales());
+        await _pumpMobile(tester, brightness: tema.brightness,
+          size: mobile ? const Size(390, 900) : const Size(1400, 900),
+          permissoes: permissoes,
+          child: mobile ? VendasNaoLiquidadasMobileScreen(
+            apiClient: api, caixaApiClient: _FakeCaixaApiClient(),
+            vendedoresLoader: () async => _sampleSellers(),
+            habilitarPersistenciaPreferencias: false,
+          ) : Scaffold(body: VendasAReceberWebWidget(apiClient: api)),
+        );
+        expect(permissoes.consultas, greaterThan(0));
+        if (mobile) {
+          await _openFirstSaleDetail(tester);
+        } else {
+          await tester.tap(find.byIcon(Icons.more_vert).first);
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('Registrar perda do saldo'), findsOneWidget);
+        permissoes.revogar();
+        await tester.pumpAndSettle();
+        expect(find.text('Registrar perda do saldo'), findsNothing);
+        expect(find.text('Receber'), findsWidgets);
+      }
+    });
+  }
+
+  for (final mobile in [true, false]) {
     testWidgets('registrar perda exige motivo e permite cancelar (mobile=$mobile)', (tester) async {
       bool? confirmado;
       await _pumpMobile(tester, brightness: Brightness.light, child: Builder(
@@ -748,9 +778,28 @@ Future<void> _pumpReceivables(
   );
 }
 
+class _PermissoesDePerda extends PermissoesPdvTeste {
+  bool _perda = true;
+  int consultas = 0;
+  @override
+  bool get podeGerenciarPerdas => _perda;
+
+  @override
+  Future<bool> atualizarAutorizacoesDoPdv() async {
+    consultas++;
+    return true;
+  }
+
+  void revogar() {
+    _perda = false;
+    notifyListeners();
+  }
+}
+
 Future<void> _pumpMobile(
   WidgetTester tester, {
   required Widget child,
+  PermissoesPdvTeste? permissoes,
   required Brightness brightness,
   Size size = const Size(390, 900),
   double textScale = 1,
@@ -776,7 +825,7 @@ Future<void> _pumpMobile(
     MultiProvider(
       providers: [
         ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => PermissoesPdvTeste(consultar: true),
+          create: (_) => permissoes ?? PermissoesPdvTeste(consultar: true),
         ),
         ChangeNotifierProvider<LocaleSettingsProvider>(
           create:
@@ -957,6 +1006,7 @@ VendaNaoLiquidadaModel _sale({
   List<VendaNaoLiquidadaRecebimentoModel>? recebimentos,
 }) {
   return VendaNaoLiquidadaModel(
+    permitePerda: true,
     idRecebimento: idRecebimento,
     idOperacaoFinanceira: idOperacaoFinanceira,
     idOperacaoApp: idOperacaoApp ?? 'op-$idRecebimento',

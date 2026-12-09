@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../components/web/perda_venda_web.dart';
 import '../components/web/six_web_sale_cancellation_blocked_dialog.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
@@ -65,6 +66,8 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
   }
 
   Future<void> _carregar() async {
+    if (!mounted) return;
+    unawaited(context.read<ColaboradorAutorizacoesProvider?>()?.atualizarAutorizacoesDoPdv());
     setState(() {
       _loading = true;
       _erro = null;
@@ -703,7 +706,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
   }
 
   Widget _linha(VendaNaoLiquidadaModel v, bool wide) {
-    final permissoes = context.read<ColaboradorAutorizacoesProvider?>();
+    final permissoes = context.watch<ColaboradorAutorizacoesProvider?>();
     final id = v.codigoOperacao.isEmpty ? v.idOperacaoApp : v.codigoOperacao;
     final podeConsultar =
         permissoes?.podeConsultarVendas == true && id.isNotEmpty;
@@ -734,50 +737,33 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       _formatarValor(v.valorAberto),
       style: Theme.of(context).textTheme.titleSmall,
     );
-    final acoes = PopupMenuButton<String>(
-      onSelected: (acao) {
-        switch (acao) {
-          case 'receber':
-            _receberVenda(v);
-            break;
-          case 'perda':
-            _registrarPerda(v);
-            break;
-          case 'editar':
-            widget.onAbrirNoPdv?.call(v);
-            break;
-          case 'cancelar':
-            _confirmarCancelamentoVenda(v);
-            break;
-        }
-      },
-      itemBuilder:
-          (_) => [
-            PopupMenuItem(
-              value: 'receber',
-              child: Text(
-                context.t('vendasAReceber.receive', fallback: 'Receber'),
-              ),
-            ),
-            if(v.permitePerda && permissoes?.podeGerenciarPerdas==true)
-              PopupMenuItem(value:'perda',child:Text(context.t('loss.REGISTRAR_PERDA'))),
-            if (widget.onAbrirNoPdv != null &&
-                v.permiteRevisao &&
-                permissoes?.podeRegistrarVendaPdv == true)
-              PopupMenuItem(
-                value: 'editar',
-                child: Text(context.t('sale.resume.edit')),
-              ),
-            PopupMenuItem(
-              value: 'cancelar',
-              child: Text(
-                context.t(
-                  'vendasNaoLiquidadas.cancelarVenda',
-                  fallback: 'Cancelar venda',
-                ),
-              ),
-            ),
-          ],
+    final acoes = MenuAnchor(
+      builder: (context, controller, _) => IconButton(
+        tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+        icon: const Icon(Icons.more_vert),
+        onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+      ),
+      menuChildren: [
+        MenuItemButton(
+          onPressed: () => _receberVenda(v),
+          child: Text(context.t('vendasAReceber.receive', fallback: 'Receber')),
+        ),
+        if (v.permitePerda && permissoes?.podeGerenciarPerdas == true)
+          MenuItemButton(
+            onPressed: () => _registrarPerda(v),
+            child: Text(context.t('loss.REGISTRAR_PERDA')),
+          ),
+        if (widget.onAbrirNoPdv != null && v.permiteRevisao &&
+            permissoes?.podeRegistrarVendaPdv == true)
+          MenuItemButton(
+            onPressed: () => widget.onAbrirNoPdv!(v),
+            child: Text(context.t('sale.resume.edit')),
+          ),
+        MenuItemButton(
+          onPressed: () => _confirmarCancelamentoVenda(v),
+          child: Text(context.t('vendasNaoLiquidadas.cancelarVenda', fallback: 'Cancelar venda')),
+        ),
+      ],
     );
     return InkWell(
       onTap:
