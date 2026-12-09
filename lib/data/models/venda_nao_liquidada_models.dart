@@ -44,6 +44,16 @@ class VendaNaoLiquidadaModel {
 
   final bool revisaoAutorizada;
 
+  bool get parcialmenteRecebida =>
+      status.toUpperCase().contains('PARCIAL') || valorOriginal > valorAberto;
+
+  bool venceNoPeriodo(DateTime inicio, DateTime fim) {
+    final data = dataVencimento ?? dataCompetencia;
+    if (data == null) return false;
+    final dia = DateTime(data.year, data.month, data.day);
+    return !dia.isBefore(inicio) && !dia.isAfter(fim);
+  }
+
   bool get permiteRevisao => revisaoAutorizada && status.toUpperCase() == 'PENDENTE' && recebimentos.isEmpty &&
       valorAberto > 0 && (valorOriginal - valorAberto).abs() < 0.005;
 

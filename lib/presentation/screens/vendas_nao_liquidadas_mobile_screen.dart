@@ -30,7 +30,6 @@ import '../components/mobile/six_mobile_page_shell.dart';
 import '../components/mobile/six_mobile_recebimento_bottom_sheet.dart';
 import '../components/mobile/six_mobile_selection_sheet.dart';
 import '../components/mobile/sixoapp_mobile_loading_scene.dart';
-import '../components/mobile_motion.dart';
 
 class VendasNaoLiquidadasMobileScreen extends StatefulWidget {
   const VendasNaoLiquidadasMobileScreen({
@@ -56,6 +55,7 @@ class VendasNaoLiquidadasMobileScreen extends StatefulWidget {
 class _VendasNaoLiquidadasMobileScreenState
     extends State<VendasNaoLiquidadasMobileScreen> {
   static const Duration _stateTransitionDuration = Duration(milliseconds: 240);
+  static const String _todoPeriodo = 'TODOS';
   static const String _periodoHoje = 'HOJE';
   static const String _periodoUltimos7Dias = 'ULTIMOS_7_DIAS';
   static const String _periodoUltimos30Dias = 'ULTIMOS_30_DIAS';
@@ -63,6 +63,7 @@ class _VendasNaoLiquidadasMobileScreenState
   static const String _periodoMesPassado = 'MES_PASSADO';
   static const String _periodoPersonalizado = 'PERSONALIZADO';
   static const List<String> _periodos = <String>[
+    _todoPeriodo,
     _periodoHoje,
     _periodoUltimos7Dias,
     _periodoUltimos30Dias,
@@ -101,7 +102,6 @@ class _VendasNaoLiquidadasMobileScreenState
   Color get _softAccentSurface => _colors.softAccentSurface;
   Color get _softSurface => _colors.softSurface;
   Color get _borderColor => _colors.border;
-  Color get _heroShadow => _colors.heroShadow;
 
   bool _loading = true;
   bool _cancelando = false;
@@ -113,7 +113,7 @@ class _VendasNaoLiquidadasMobileScreenState
   late DateTime _dataFinal;
   late DateTime _dataInicioPersonalizada;
   late DateTime _dataFimPersonalizada;
-  String _periodoSelecionado = _periodoUltimos30Dias;
+  String _periodoSelecionado = _todoPeriodo;
   String? _statusFinanceiroSelecionado;
   Set<String> _idsVendedoresSelecionados = <String>{};
   String _ordenacaoSelecionada = 'MAIS_RECENTES';
@@ -409,7 +409,8 @@ class _VendasNaoLiquidadasMobileScreenState
                   ],
                 ),
                 SizedBox(height: 18),
-                if (venda.codigoOperacao.isNotEmpty) NumeroVendaCopiavel(venda.codigoOperacao),
+                if (venda.codigoOperacao.isNotEmpty)
+                  NumeroVendaCopiavel(venda.codigoOperacao),
                 _cancelamentoResumo(venda),
                 SizedBox(height: 18),
                 FilledButton.icon(
@@ -470,64 +471,74 @@ class _VendasNaoLiquidadasMobileScreenState
       bloqueio,
       _formatarValor,
     );
-    final opcoes = bloqueio != null && permissoes.podeEstornarRecebimentos
-        ? rotulosParaEstorno(bloqueio, venda, _formatarValor, _formatarData)
-        : const <String, String>{};
+    final opcoes =
+        bloqueio != null && permissoes.podeEstornarRecebimentos
+            ? rotulosParaEstorno(bloqueio, venda, _formatarValor, _formatarData)
+            : const <String, String>{};
     final escolher = context
         .t('receipt.select')
         .replaceAll('{count}', opcoes.length.toString());
     final acao = await showDialog<String>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        scrollable: true,
-        icon: Image.asset(
-          'assets/images/atendimento mobile/acao-operacoes-caixa.webp',
-          height: 80,
-          excludeFromSemantics: true,
-        ),
-        title: Text(context.t('vendasAReceber.cancelFailed')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (numero.isNotEmpty) NumeroVendaCopiavel(numero),
-            Text(mensagem),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: Text(context.t('common.close')),
+      builder:
+          (dialog) => AlertDialog(
+            scrollable: true,
+            icon: Image.asset(
+              'assets/images/atendimento mobile/acao-operacoes-caixa.webp',
+              height: 80,
+              excludeFromSemantics: true,
+            ),
+            title: Text(context.t('vendasAReceber.cancelFailed')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (numero.isNotEmpty) NumeroVendaCopiavel(numero),
+                Text(mensagem),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: Text(context.t('common.close')),
+              ),
+              if (opcoes.length == 1)
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialog, opcoes.keys.single),
+                  child: Text(
+                    context
+                        .t('receipt.review')
+                        .replaceAll(
+                          '{amount}',
+                          _formatarValor(bloqueio!.estornos.single.valor),
+                        ),
+                  ),
+                ),
+              if (opcoes.length > 1)
+                SeletorEstornoMobile(
+                  opcoes: opcoes,
+                  escolher: escolher,
+                  onSelected: (id) => Navigator.pop(dialog, id),
+                ),
+              if (verHistorico)
+                TextButton(
+                  onPressed: () => Navigator.pop(dialog, 'historico'),
+                  child: Text(context.t('sale.history')),
+                ),
+              if (verMovimento)
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialog, 'movimento'),
+                  child: Text(context.t('sale.movement')),
+                ),
+            ],
           ),
-          if (opcoes.length == 1)
-            FilledButton(
-              onPressed: () => Navigator.pop(dialog, opcoes.keys.single),
-              child: Text(context.t('receipt.review').replaceAll(
-                '{amount}', _formatarValor(bloqueio!.estornos.single.valor),
-              )),
-            ),
-          if (opcoes.length > 1)
-            SeletorEstornoMobile(
-              opcoes: opcoes,
-              escolher: escolher,
-              onSelected: (id) => Navigator.pop(dialog, id),
-            ),
-          if (verHistorico)
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, 'historico'),
-              child: Text(context.t('sale.history')),
-            ),
-          if (verMovimento)
-            FilledButton(
-              onPressed: () => Navigator.pop(dialog, 'movimento'),
-              child: Text(context.t('sale.movement')),
-            ),
-        ],
-      ),
     );
     if (!mounted) return;
-    if (acao != null && bloqueio?.estornos.any((opcao) => opcao.movimento == acao) == true) {
-      if (await revisarEstornoMobile(context, acao, numero) && mounted) await _carregar();
+    if (acao != null &&
+        bloqueio?.estornos.any((opcao) => opcao.movimento == acao) == true) {
+      if (await revisarEstornoMobile(context, acao, numero) && mounted) {
+        await _carregar();
+      }
     } else if (acao == 'historico') {
       await showVendaDetalheMobileSheet(
         context: context,
@@ -538,10 +549,11 @@ class _VendasNaoLiquidadasMobileScreenState
     } else if (acao == 'movimento') {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => OperacoesCaixaMobileScreen(
-            idCaixaInicial: bloqueio!.idCaixa,
-            idMovimentoInicial: bloqueio.idMovimento,
-          ),
+          builder:
+              (_) => OperacoesCaixaMobileScreen(
+                idCaixaInicial: bloqueio!.idCaixa,
+                idMovimentoInicial: bloqueio.idMovimento,
+              ),
         ),
       );
     }
@@ -597,16 +609,6 @@ class _VendasNaoLiquidadasMobileScreenState
     final String dataFormatada = localeSettings.formatDate(data);
     if (!incluirHora) return dataFormatada;
     return '$dataFormatada ${localeSettings.formatTime(data)}';
-  }
-
-  String _formatarQuantidadeVendas(int quantidade) {
-    if (quantidade == 1) {
-      return _txt(
-        'vendasNaoLiquidadas.umaVendaAguardando',
-        '1 venda aguardando liquidação',
-      );
-    }
-    return '$quantidade ${_txt('vendasNaoLiquidadas.vendasAguardando', 'vendas aguardando liquidação')}';
   }
 
   String _formatarQuantidadeItens(int quantidade) {
@@ -781,10 +783,7 @@ class _VendasNaoLiquidadasMobileScreenState
   }
 
   String _statusFinanceiroDaVenda(VendaNaoLiquidadaModel venda) {
-    final String status = venda.status.trim().toUpperCase();
-    return status.contains('PARCIAL') || _valorJaRecebido(venda) > 0
-        ? 'PARCIAL'
-        : 'EM_ABERTO';
+    return venda.parcialmenteRecebida ? 'PARCIAL' : 'EM_ABERTO';
   }
 
   String _textoBuscaVenda(VendaNaoLiquidadaModel venda) {
@@ -822,18 +821,17 @@ class _VendasNaoLiquidadasMobileScreenState
               )) {
             return false;
           }
-          final DateTime? dataCompetencia = venda.dataCompetencia;
-          if (dataCompetencia == null) return false;
-          final DateTime data = _normalizarData(dataCompetencia);
-          if (data.isBefore(_dataInicial) || data.isAfter(_dataFinal)) {
+          if (_periodoSelecionado != _todoPeriodo &&
+              !venda.venceNoPeriodo(_dataInicial, _dataFinal)) {
             return false;
           }
           if (_statusFinanceiroSelecionado != null &&
               _statusFinanceiroDaVenda(venda) != _statusFinanceiroSelecionado) {
             return false;
           }
-          if (valorMinimo != null && venda.valorAberto < valorMinimo)
+          if (valorMinimo != null && venda.valorAberto < valorMinimo) {
             return false;
+          }
           return valorMaximo == null || venda.valorAberto <= valorMaximo;
         })
         .toList(growable: false);
@@ -877,7 +875,7 @@ class _VendasNaoLiquidadasMobileScreenState
   bool get _temFiltrosAtivos =>
       _buscaController.text.trim().isNotEmpty ||
       _idsVendedoresSelecionados.isNotEmpty ||
-      _periodoSelecionado != _periodoUltimos30Dias ||
+      _periodoSelecionado != _todoPeriodo ||
       _statusFinanceiroSelecionado != null ||
       _valorMinimoTexto.trim().isNotEmpty ||
       _valorMaximoTexto.trim().isNotEmpty ||
@@ -886,7 +884,7 @@ class _VendasNaoLiquidadasMobileScreenState
   int get _quantidadeFiltrosAtivos {
     int quantidade = 0;
     if (_idsVendedoresSelecionados.isNotEmpty) quantidade++;
-    if (_periodoSelecionado != _periodoUltimos30Dias) quantidade++;
+    if (_periodoSelecionado != _todoPeriodo) quantidade++;
     if (_statusFinanceiroSelecionado != null) quantidade++;
     if (_valorMinimoTexto.trim().isNotEmpty) quantidade++;
     if (_valorMaximoTexto.trim().isNotEmpty) quantidade++;
@@ -980,7 +978,7 @@ class _VendasNaoLiquidadasMobileScreenState
     _aplicandoPreferencias = true;
     _buscaController.text = filtros.busca;
     setState(() {
-      _periodoSelecionado = filtros.periodo.codigo;
+      _periodoSelecionado = _todoPeriodo;
       _idsVendedoresSelecionados = filtros.idsVendedores.toSet();
       _statusFinanceiroSelecionado = filtros.statusFinanceiro;
       _ordenacaoSelecionada = filtros.ordenacao;
@@ -1003,7 +1001,7 @@ class _VendasNaoLiquidadasMobileScreenState
     _aplicandoPreferencias = false;
   }
 
-  Future<void> _abrirFiltros() async {
+  Future<void> _abrirFiltros({String? periodoInicial}) async {
     final LocaleSettingsProvider regionalizacao =
         context.read<LocaleSettingsProvider>();
     final _VendasNaoLiquidadasFilterDraft? draft =
@@ -1016,7 +1014,7 @@ class _VendasNaoLiquidadasMobileScreenState
           builder: (BuildContext context) {
             return _VendasNaoLiquidadasFilterSheet(
               initialDraft: _VendasNaoLiquidadasFilterDraft(
-                periodo: _periodoSelecionado,
+                periodo: periodoInicial ?? _periodoSelecionado,
                 dataInicio: _dataInicioPersonalizada,
                 dataFim: _dataFimPersonalizada,
                 idsVendedores: _idsVendedoresSelecionados,
@@ -1073,7 +1071,9 @@ class _VendasNaoLiquidadasMobileScreenState
           title: title,
           initialDate: initialDate,
           minimumDate: minimumDate,
-          maximumDate: context.read<LocaleSettingsProvider>().calendarNow.add(const Duration(days: 365),),
+          maximumDate: context.read<LocaleSettingsProvider>().calendarNow.add(
+            const Duration(days: 365),
+          ),
         );
       },
     );
@@ -1084,7 +1084,7 @@ class _VendasNaoLiquidadasMobileScreenState
     _aplicandoPreferencias = true;
     _buscaController.clear();
     setState(() {
-      _periodoSelecionado = _periodoUltimos30Dias;
+      _periodoSelecionado = _todoPeriodo;
       _dataFinal = hoje;
       _dataInicial = hoje.subtract(const Duration(days: 29));
       _dataInicioPersonalizada = _dataInicial;
@@ -1102,8 +1102,10 @@ class _VendasNaoLiquidadasMobileScreenState
 
   String _periodoLabel(String value) {
     switch (value) {
+      case _todoPeriodo:
+        return context.t('receivables.all');
       case _periodoHoje:
-        return _txt('sales.query.period.today', 'Hoje');
+        return context.t('receivables.today');
       case _periodoUltimos7Dias:
         return _txt('sales.query.period.last7Days', 'Últimos 7 dias');
       case _periodoEsteMes:
@@ -1145,11 +1147,6 @@ class _VendasNaoLiquidadasMobileScreenState
   int _quantidadeItensDaVenda(VendaNaoLiquidadaModel venda) {
     return venda.itens.fold<int>(0, (soma, item) => soma + item.quantidade);
   }
-
-  double get _totalAberto => _vendasFiltradas.fold<double>(
-    0,
-    (double soma, VendaNaoLiquidadaModel venda) => soma + venda.valorAberto,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -1206,6 +1203,31 @@ class _VendasNaoLiquidadasMobileScreenState
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.accessibleNavigationOf(context);
 
+    if (!_loading && _erro == null) {
+      final vendas = _vendasFiltradas;
+      return SafeArea(
+        top: false,
+        child: RefreshIndicator(
+          onRefresh: _carregar,
+          child: ListView.separated(
+            controller: scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(16, topInset + 10, 16, 28),
+            itemCount: vendas.isEmpty ? 2 : vendas.length + 1,
+            separatorBuilder:
+                (_, i) =>
+                    i == 0
+                        ? const SizedBox.shrink()
+                        : Divider(height: 1, color: _borderColor),
+            itemBuilder: (_, i) {
+              if (i == 0) return _resumoLista(vendas);
+              if (vendas.isEmpty) return _empty(filtrada: _vendas.isNotEmpty);
+              return _vendaCard(vendas[i - 1]);
+            },
+          ),
+        ),
+      );
+    }
     return SafeArea(
       top: false,
       child: RefreshIndicator(
@@ -1246,175 +1268,31 @@ class _VendasNaoLiquidadasMobileScreenState
       );
     }
 
-    return _successState(
-      key: ValueKey<String>(
-        'vendas-nao-liquidadas-success-${_vendas.length}-${_totalAberto.toStringAsFixed(2)}',
-      ),
-      reduceMotion: reduceMotion,
-    );
+    return const SizedBox.shrink();
   }
 
-  Widget _successState({Key? key, required bool reduceMotion}) {
-    final List<VendaNaoLiquidadaModel> vendas = _vendasFiltradas;
+  Widget _resumoLista(List<VendaNaoLiquidadaModel> vendas) {
+    final count = context
+        .t(vendas.length == 1 ? 'receivables.one' : 'receivables.many')
+        .replaceAll('{n}', vendas.length.toString());
     return Column(
-      key: key,
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        _entry(_header(reduceMotion: reduceMotion), reduceMotion: reduceMotion),
-        SizedBox(height: 14),
-        _entry(
-          _filtersCard(),
-          delay: Duration(milliseconds: 55),
-          reduceMotion: reduceMotion,
+      children: [
+        _filtersCard(vendas.fold<double>(0, (sum, v) => sum + v.valorAberto)),
+        if (_temFiltrosAtivos) _activeFilters(),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(child: _section(context.t('receivables.list'))),
+            Text(count),
+          ],
         ),
-        if (_temFiltrosAtivos) ...<Widget>[
-          SizedBox(height: 10),
-          _activeFilters(),
-        ],
-        SizedBox(height: 18),
-        _entry(
-          _section(
-            _txt('vendasNaoLiquidadas.secaoAbertas', 'Vendas em aberto'),
-          ),
-          delay: Duration(milliseconds: 70),
-          reduceMotion: reduceMotion,
-        ),
-        SizedBox(height: 12),
-        if (vendas.isEmpty)
-          _entry(
-            _empty(filtrada: _vendas.isNotEmpty),
-            delay: Duration(milliseconds: 110),
-            reduceMotion: reduceMotion,
-          )
-        else
-          ...vendas.asMap().entries.map((
-            MapEntry<int, VendaNaoLiquidadaModel> entry,
-          ) {
-            return Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: _entry(
-                _vendaCard(entry.value),
-                delay: Duration(milliseconds: 110 + entry.key * 40),
-                reduceMotion: reduceMotion,
-              ),
-            );
-          }),
+        const SizedBox(height: 8),
       ],
     );
   }
 
-  Widget _entry(
-    Widget child, {
-    Duration delay = Duration.zero,
-    required bool reduceMotion,
-  }) {
-    if (reduceMotion) return child;
-    return SixStaggeredEntry(delay: delay, child: child);
-  }
-
-  Widget _header({required bool reduceMotion}) {
-    final int quantidadeFiltrada = _vendasFiltradas.length;
-    return Container(
-      padding: EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: <Color>[_primaryColor, _secondaryColor],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: <BoxShadow>[
-          BoxShadow(color: _heroShadow, blurRadius: 20, offset: Offset(0, 10)),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              _icon(
-                Icons.point_of_sale_outlined,
-                bg: _withAlpha(SixMobilePalette.onPrimary, 0.12),
-                fg: SixMobilePalette.onPrimary,
-              ),
-              SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      _txt(
-                        'vendasNaoLiquidadas.dashboardTitulo',
-                        'Recebimentos pendentes',
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: SixMobilePalette.onPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      _formatarQuantidadeVendas(quantidadeFiltrada),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: SixMobilePalette.heroSupportingText,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: _withAlpha(SixMobilePalette.onPrimary, 0.10),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: _withAlpha(SixMobilePalette.onPrimary, 0.18),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  _txt('vendasNaoLiquidadas.totalEmAberto', 'Total em aberto'),
-                  style: TextStyle(
-                    color: SixMobilePalette.heroLabelText,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(height: 4),
-                _AnimatedMetricValue(
-                  key: ValueKey<String>(
-                    'header-total-${_totalAberto.toStringAsFixed(2)}',
-                  ),
-                  value: _totalAberto,
-                  formatter: _formatarValor,
-                  reduceMotion: reduceMotion,
-                  style: TextStyle(
-                    color: SixMobilePalette.onPrimary,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _filtersCard() {
+  Widget _filtersCard(double total) {
     final int quantidade = _quantidadeFiltrosAtivos;
     return Container(
       padding: EdgeInsets.all(14),
@@ -1433,6 +1311,45 @@ class _VendasNaoLiquidadasMobileScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final periodo in [
+                _todoPeriodo,
+                _periodoHoje,
+                _periodoPersonalizado,
+              ])
+                ChoiceChip(
+                  selected: _periodoSelecionado == periodo,
+                  label: Text(
+                    periodo == _periodoPersonalizado
+                        ? context.t('receivables.custom')
+                        : _periodoLabel(periodo),
+                  ),
+                  onSelected: (_) {
+                    if (periodo == _periodoPersonalizado) {
+                      _abrirFiltros(periodoInicial: periodo);
+                      return;
+                    }
+                    _usuarioAlterouFiltros = true;
+                    setState(() {
+                      _periodoSelecionado = periodo;
+                      _sincronizarPeriodoComDatas();
+                    });
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(context.t('receivables.total')),
+          Text(
+            _formatarValor(total),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
           TextField(
             key: ValueKey<String>('vendas-a-receber-busca'),
             controller: _buscaController,
@@ -1505,41 +1422,6 @@ class _VendasNaoLiquidadasMobileScreenState
               ],
             ],
           ),
-          SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              Icon(Icons.date_range_rounded, size: 15, color: _mutedTextColor),
-              SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  _periodoLabel(_periodoSelecionado),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: _mutedTextColor,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              SizedBox(width: 10),
-              Icon(Icons.people_alt_outlined, size: 15, color: _mutedTextColor),
-              SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  _valorFiltroVendedores(_idsVendedoresSelecionados),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(
-                    color: _mutedTextColor,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -1547,7 +1429,14 @@ class _VendasNaoLiquidadasMobileScreenState
 
   Widget _activeFilters() {
     final List<Widget> chips = <Widget>[];
-    if (_periodoSelecionado != _periodoUltimos30Dias) {
+    if (_periodoSelecionado == _periodoPersonalizado) {
+      chips.add(
+        _pill(
+          '${_formatarData(_dataInicial, incluirHora: false)} – ${_formatarData(_dataFinal, incluirHora: false)}',
+        ),
+      );
+    } else if (_periodoSelecionado != _todoPeriodo &&
+        _periodoSelecionado != _periodoHoje) {
       chips.add(_pill(_periodoLabel(_periodoSelecionado)));
     }
     if (_idsVendedoresSelecionados.isNotEmpty) {
@@ -1580,154 +1469,72 @@ class _VendasNaoLiquidadasMobileScreenState
   }
 
   Widget _vendaCard(VendaNaoLiquidadaModel venda) {
-    final int quantidadeItens = _quantidadeItensDaVenda(venda);
-    final String colaborador =
-        venda.nomeColaboradorCriacao.trim().isEmpty
-            ? _txt('vendasNaoLiquidadas.colaboradorPadrao', 'colaborador')
-            : venda.nomeColaboradorCriacao.trim();
-    final String cliente =
-        venda.nomeCliente.trim().isEmpty
-            ? _txt(
-              'vendasNaoLiquidadas.clienteNaoInformado',
-              'Cliente não informado',
-            )
-            : venda.nomeCliente.trim();
-    final Widget detailsButton = _cardDetailsButton(venda);
-
+    final vencimento = venda.dataVencimento;
+    final hoje = _hojeNormalizado();
+    String prazo = context.t('receivables.noDate');
+    if (vencimento != null) {
+      final dia = _normalizarData(vencimento);
+      final label =
+          dia == hoje
+              ? 'receivables.dueToday'
+              : dia.isBefore(hoje)
+              ? 'receivables.late'
+              : 'receivables.due';
+      prazo = '${context.t(label)} · ${_formatarData(dia, incluirHora: false)}';
+    }
     return Material(
       color: _surfaceColor,
-      borderRadius: BorderRadius.circular(22),
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
         onTap: _cancelando ? null : () => _abrirDetalhesVenda(venda),
-        child: Container(
-          padding: EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: _borderColor),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: _colors.navigationShadow,
-                blurRadius: 14,
-                offset: Offset(0, 6),
-              ),
-            ],
-          ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
+            children: [
               Row(
-                children: <Widget>[
-                  _icon(
-                    Icons.receipt_long_outlined,
-                    bg: _softAccentSurface,
-                    fg: _accentColor,
-                    size: 48,
-                  ),
-                  SizedBox(width: 14),
+                children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        if (venda.codigoOperacao.isNotEmpty)
-                          NumeroVendaCopiavel(venda.codigoOperacao),
-                        Text(
-                          venda.descricao,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: _titleTextColor,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 15,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          cliente,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: _titleTextColor,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          '${_txt('vendasNaoLiquidadas.criadaPor', 'Criada por')} $colaborador',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: _mutedTextColor,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child:
+                          venda.codigoOperacao.isEmpty
+                              ? Text(
+                                venda.descricao,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                              : NumeroVendaCopiavel(venda.codigoOperacao),
                     ),
                   ),
-                  SizedBox(width: 10),
-                  detailsButton,
+                  Flexible(
+                    child: Text(
+                      _formatarValor(venda.valorAberto),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  _cardDetailsButton(venda),
                 ],
               ),
-              SizedBox(height: 12),
+              Text(
+                venda.nomeCliente.isEmpty
+                    ? context.t('devolucao.mobile.unidentifiedCustomer')
+                    : venda.nomeCliente,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               Wrap(
                 spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  _pill(_formatarData(venda.dataCompetencia)),
-                  _pill(_formatarQuantidadeItens(quantidadeItens)),
-                  if (venda.formaPagamentoRealizada.trim().isNotEmpty)
-                    _pill(venda.formaPagamentoRealizada),
-                  if (venda.status.trim().isNotEmpty)
-                    _pill(
-                      venda.status,
-                      fg: _accentColor,
-                      bg: _softAccentSurface,
-                    ),
-                  if (venda.dataVencimento != null)
-                    _pill(
-                      '${_txt('vendasNaoLiquidadas.venceEm', 'Vence em')} '
-                      '${_formatarData(venda.dataVencimento, incluirHora: false)}',
-                    ),
-                ],
-              ),
-              SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          _txt(
-                            'vendasNaoLiquidadas.valorAberto',
-                            'Valor em aberto',
-                          ),
-                          style: TextStyle(
-                            color: _mutedTextColor,
-                            fontSize: 12,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          _formatarValor(venda.valorAberto),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: _titleTextColor,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 18,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: 12),
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(prazo),
                   _pill(
-                    _txt('vendasNaoLiquidadas.verDetalhes', 'Ver detalhes'),
-                    fg: _accentColor,
-                    bg: _softAccentSurface,
+                    context.t(
+                      venda.parcialmenteRecebida
+                          ? 'receivables.partial'
+                          : 'receivables.open',
+                    ),
                   ),
                 ],
               ),
@@ -1758,7 +1565,7 @@ class _VendasNaoLiquidadasMobileScreenState
           'Ver detalhes da venda',
         ),
         onPressed: _cancelando ? null : () => _abrirDetalhesVenda(venda),
-        icon: Icon(Icons.add_rounded, size: 22),
+        icon: Icon(Icons.chevron_right, size: 22),
       ),
     );
   }
@@ -1999,13 +1806,33 @@ class _VendasNaoLiquidadasMobileScreenState
                         : null,
               ),
             ),
-            if (venda.permiteRevisao && context.read<ColaboradorAutorizacoesProvider?>()?.podeRegistrarVendaPdv == true)
-              SizedBox(width: itemWidth, child: _sheetActionButton(label: context.t('sale.resume.edit'),
-                icon: Icons.edit_outlined, onPressed: () => _runAfterClosingSheet(sheetContext, () async {
-                  final alterada = await Navigator.of(this.context).push<bool>(MaterialPageRoute(
-                    builder: (_) => PdvMobileScreen(vendaNaoLiquidada: venda, vendaNaoLiquidadaApiClient: _api)));
-                  if (alterada == true && mounted) await _carregar();
-                }))),
+            if (venda.permiteRevisao &&
+                context
+                        .read<ColaboradorAutorizacoesProvider?>()
+                        ?.podeRegistrarVendaPdv ==
+                    true)
+              SizedBox(
+                width: itemWidth,
+                child: _sheetActionButton(
+                  label: context.t('sale.resume.edit'),
+                  icon: Icons.edit_outlined,
+                  onPressed:
+                      () => _runAfterClosingSheet(sheetContext, () async {
+                        final alterada = await Navigator.of(
+                          this.context,
+                        ).push<bool>(
+                          MaterialPageRoute(
+                            builder:
+                                (_) => PdvMobileScreen(
+                                  vendaNaoLiquidada: venda,
+                                  vendaNaoLiquidadaApiClient: _api,
+                                ),
+                          ),
+                        );
+                        if (alterada == true && mounted) await _carregar();
+                      }),
+                ),
+              ),
             SizedBox(
               width: itemWidth,
               child: _sheetActionButton(
@@ -2187,7 +2014,10 @@ class _VendasNaoLiquidadasMobileScreenState
     );
   }
 
-  Widget _recebimentosVendaSection(BuildContext sheetContext, VendaNaoLiquidadaModel venda) {
+  Widget _recebimentosVendaSection(
+    BuildContext sheetContext,
+    VendaNaoLiquidadaModel venda,
+  ) {
     return _detailSection(
       title: _txt('vendasNaoLiquidadas.recebimentos', 'Recebimentos'),
       icon: Icons.receipt_long_outlined,
@@ -2209,29 +2039,44 @@ class _VendasNaoLiquidadasMobileScreenState
             final String? tipoLiquidacao = _tipoLiquidacaoLabel(
               item.tipoLiquidacao,
             );
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _detailListTile(
-              icon: Icons.payments_outlined,
-              title: _descricaoRecebimento(item),
-              subtitle: <String>[
-                _formatarDataRecebimento(item),
-                if (tipoLiquidacao != null) tipoLiquidacao,
-                if (referencia.isNotEmpty)
-                  '${_txt('vendasNaoLiquidadas.referencia', 'Referência')}: '
-                      '$referencia',
-                if (observacoes.isNotEmpty) observacoes,
-              ].join(' • '),
-              trailing: _formatarValor(item.valorLiquidado),
-              ),
-              if (item.idMovimentoEstornavel != null && sheetContext.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)
-                TextButton.icon(icon: const Icon(Icons.undo_rounded), label: Text(sheetContext.t('receipt.reverse')),
-                  onPressed: () async {
-                    if (await revisarEstornoMobile(sheetContext, item.idMovimentoEstornavel!, venda.codigoOperacao) && sheetContext.mounted) {
-                      Navigator.pop(sheetContext);
-                      if (mounted) await _carregar();
-                    }
-                  }),
-            ]);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _detailListTile(
+                  icon: Icons.payments_outlined,
+                  title: _descricaoRecebimento(item),
+                  subtitle: <String>[
+                    _formatarDataRecebimento(item),
+                    if (tipoLiquidacao != null) tipoLiquidacao,
+                    if (referencia.isNotEmpty)
+                      '${_txt('vendasNaoLiquidadas.referencia', 'Referência')}: '
+                          '$referencia',
+                    if (observacoes.isNotEmpty) observacoes,
+                  ].join(' • '),
+                  trailing: _formatarValor(item.valorLiquidado),
+                ),
+                if (item.idMovimentoEstornavel != null &&
+                    sheetContext
+                            .watch<ColaboradorAutorizacoesProvider?>()
+                            ?.podeEstornarRecebimentos ==
+                        true)
+                  TextButton.icon(
+                    icon: const Icon(Icons.undo_rounded),
+                    label: Text(sheetContext.t('receipt.reverse')),
+                    onPressed: () async {
+                      if (await revisarEstornoMobile(
+                            sheetContext,
+                            item.idMovimentoEstornavel!,
+                            venda.codigoOperacao,
+                          ) &&
+                          sheetContext.mounted) {
+                        Navigator.pop(sheetContext);
+                        if (mounted) await _carregar();
+                      }
+                    },
+                  ),
+              ],
+            );
           }),
       ],
     );
@@ -2488,8 +2333,6 @@ class _VendasNaoLiquidadasMobileScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          _loadingHeader(),
-          SizedBox(height: 14),
           _loadingFiltersCard(),
           SizedBox(height: 18),
           _section(
@@ -2508,104 +2351,18 @@ class _VendasNaoLiquidadasMobileScreenState
     );
   }
 
-  Widget _loadingHeader() {
-    return Container(
-      padding: EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: <Color>[_primaryColor, _secondaryColor],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: <BoxShadow>[
-          BoxShadow(color: _heroShadow, blurRadius: 20, offset: Offset(0, 10)),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              _icon(
-                Icons.point_of_sale_outlined,
-                bg: _withAlpha(SixMobilePalette.onPrimary, 0.12),
-                fg: SixMobilePalette.onPrimary,
-              ),
-              SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    _skeletonLine(width: 190, colorOnDark: true),
-                    SizedBox(height: 8),
-                    _skeletonLine(width: 150, height: 12, colorOnDark: true),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: _withAlpha(SixMobilePalette.onPrimary, 0.10),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: _withAlpha(SixMobilePalette.onPrimary, 0.18),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _skeletonLine(width: 98, height: 12, colorOnDark: true),
-                SizedBox(height: 8),
-                _skeletonLine(width: 150, height: 24, colorOnDark: true),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _loadingVendaCard() {
-    return _baseCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              _icon(
-                Icons.receipt_long_outlined,
-                bg: _softAccentSurface,
-                fg: _accentColor,
-                size: 48,
-              ),
-              SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    _skeletonLine(width: double.infinity, height: 16),
-                    SizedBox(height: 8),
-                    _skeletonLine(width: 160, height: 12),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 14),
-          _skeletonLine(width: 220, height: 28),
-          SizedBox(height: 14),
-          _skeletonLine(width: 145, height: 20),
-          SizedBox(height: 10),
-          _skeletonLine(width: double.infinity, height: 42),
-        ],
-      ),
-    );
-  }
+  Widget _loadingVendaCard() => _baseCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _skeletonLine(width: double.infinity, height: 16),
+        const SizedBox(height: 8),
+        _skeletonLine(width: 180, height: 12),
+        const SizedBox(height: 8),
+        _skeletonLine(width: 130, height: 12),
+      ],
+    ),
+  );
 
   Widget _loadingFiltersCard() {
     return _baseCard(
@@ -2734,19 +2491,12 @@ class _VendasNaoLiquidadasMobileScreenState
     );
   }
 
-  Widget _skeletonLine({
-    required double width,
-    double height = 14,
-    bool colorOnDark = false,
-  }) {
+  Widget _skeletonLine({required double width, double height = 14}) {
     return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color:
-            colorOnDark
-                ? _withAlpha(SixMobilePalette.onPrimary, 0.18)
-                : _withAlpha(_borderColor, 0.55),
+        color: _withAlpha(_borderColor, 0.55),
         borderRadius: BorderRadius.circular(999),
       ),
     );
@@ -3009,7 +2759,7 @@ class _VendasNaoLiquidadasFilterSheetState
     final DateTime hoje = context.read<LocaleSettingsProvider>().calendarNow;
     setState(() {
       _draft = _draft.copyWith(
-        periodo: _VendasNaoLiquidadasMobileScreenState._periodoUltimos30Dias,
+        periodo: _VendasNaoLiquidadasMobileScreenState._todoPeriodo,
         dataInicio: hoje.subtract(const Duration(days: 29)),
         dataFim: hoje,
         idsVendedores: <String>{},
@@ -3401,7 +3151,6 @@ class _VendasNaoLiquidadasDateSheetState
 
 class _AnimatedMetricValue extends StatelessWidget {
   const _AnimatedMetricValue({
-    super.key,
     required this.value,
     required this.formatter,
     required this.reduceMotion,
