@@ -6,10 +6,12 @@ class ColaboradorConviteRequest {
     required this.permissoes,
     this.tipoCadastro = 'SIMPLES',
     this.percentualQualidadeCadastro = 0,
+    this.foto,
     this.dadosPessoais,
     this.dadosContratuais,
   });
 
+  final String? foto;
   final String nome;
   final String email;
   final String celular;
@@ -21,6 +23,7 @@ class ColaboradorConviteRequest {
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
+      if (foto != null) 'foto': foto,
       'nome': nome,
       'email': email,
       'celular': celular,

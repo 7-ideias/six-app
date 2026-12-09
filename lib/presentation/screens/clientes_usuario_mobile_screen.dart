@@ -1,3 +1,4 @@
+import '../components/user_profile_avatar_image.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -1183,14 +1184,24 @@ class _ClientesUsuarioMobileScreenState
               CircleAvatar(
                 radius: 23,
                 backgroundColor: _softAccentColor,
-                child: Text(
-                  _initials(cliente.nome),
-                  style: TextStyle(
-                    color: _accentColor,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
+                child:
+                    cliente.foto.isEmpty
+                        ? Text(
+                            _initials(cliente.nome),
+                            style: TextStyle(
+                              color: _accentColor,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          )
+                        : UserProfileAvatarImage(
+                            imageValue: cliente.foto,
+                            size: 46,
+                            circle: true,
+                            fallbackIcon: Icons.person_outline,
+                            fallbackIconSize: 24,
+                            fallbackColor: _accentColor,
+                          ),
               ),
               SizedBox(width: 12),
               Expanded(
@@ -1422,14 +1433,24 @@ class _ClientesUsuarioMobileScreenState
                         CircleAvatar(
                           radius: 25,
                           backgroundColor: _softAccentColor,
-                          child: Text(
-                            _initials(cliente.nome),
-                            style: TextStyle(
-                              color: _accentColor,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
+                          child:
+                              cliente.foto.isEmpty
+                                  ? Text(
+                                      _initials(cliente.nome),
+                                      style: TextStyle(
+                                        color: _accentColor,
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    )
+                                  : UserProfileAvatarImage(
+                                      imageValue: cliente.foto,
+                                      size: 50,
+                                      circle: true,
+                                      fallbackIcon: Icons.person_outline,
+                                      fallbackIconSize: 24,
+                                      fallbackColor: _accentColor,
+                                    ),
                         ),
                         SizedBox(width: 12),
                         Expanded(

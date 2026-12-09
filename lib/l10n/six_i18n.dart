@@ -77,6 +77,10 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'people.photo.add': 'Adicionar foto',
+    'people.photo.change': 'Alterar foto',
+    'people.photo.loading': 'Preparando foto…',
+    'people.photo.error': 'Não foi possível abrir a imagem. Escolha outra foto.',
     'sale.numberLabel': 'Venda nº {n}',
     'sale.numberSearch': 'Buscar pelo número da venda',
     'sale.numberInvalid': 'Informe os 13 dígitos do número da venda.',
@@ -3754,6 +3758,10 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'people.photo.add': 'Add photo',
+    'people.photo.change': 'Change photo',
+    'people.photo.loading': 'Preparing photo…',
+    'people.photo.error': 'Could not open the image. Choose another photo.',
     'sale.numberLabel': 'Sale #{n}',
     'sale.numberSearch': 'Find by sale number',
     'sale.numberInvalid': 'Enter the 13-digit sale number.',
@@ -7204,6 +7212,10 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'people.photo.add': 'Añadir foto',
+    'people.photo.change': 'Cambiar foto',
+    'people.photo.loading': 'Preparando la foto…',
+    'people.photo.error': 'No se pudo abrir la imagen. Elige otra foto.',
     'sale.numberLabel': 'Venta n.º {n}',
     'sale.numberSearch': 'Buscar por número de venta',
     'sale.numberInvalid': 'Ingresa los 13 dígitos del número de venta.',

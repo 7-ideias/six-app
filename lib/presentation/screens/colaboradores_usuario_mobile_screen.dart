@@ -1,3 +1,4 @@
+import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
 import '../components/delegacao_suporte_switch.dart';
 import '../components/confirmar_exclusao_convite.dart';
@@ -391,7 +392,17 @@ class _ColaboradoresUsuarioMobileScreenState
             side: BorderSide(color: _borderColor),
           ),
           child: ListTile(
-            leading: const Icon(Icons.mark_email_unread_outlined),
+            leading: SizedBox.square(
+              dimension: 40,
+              child: UserProfileAvatarImage(
+                imageValue: convite.foto,
+                size: 40,
+                circle: true,
+                fallbackIcon: Icons.mark_email_unread_outlined,
+                fallbackIconSize: 24,
+                fallbackColor: Theme.of(context).colorScheme.primary,
+              ),
+            ),
             title: Text(convite.nome.isEmpty ? convite.email : convite.nome),
             subtitle: convite.nome.isEmpty ? null : Text(convite.email),
             trailing: convite.id.isEmpty ? null : IconButton(
@@ -1424,6 +1435,7 @@ class _EditarColaboradorMobileSheetState
   Color get _titleTextColor => _colors.titleText;
   Color get _strongBorderColor => _colors.strongBorder;
 
+  String? _novaFoto;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _nome;
   late final TextEditingController _nomeDeGuerra;
@@ -1509,6 +1521,8 @@ class _EditarColaboradorMobileSheetState
     );
     PermissaoColaborador.aplicar(autorizacoes, _permissoes.marcadas);
     json['objAutorizacoes'] = autorizacoes;
+    json.remove('foto');
+    if (_novaFoto != null) json['fotoCadastro'] = _novaFoto;
     return json;
   }
 
@@ -1609,6 +1623,13 @@ class _EditarColaboradorMobileSheetState
                   Text('${_t('colaboradores.createdAt', 'Cadastro')}: ${context.read<LocaleSettingsProvider>().formatDate(widget.resumo.dataCadastro!)}'),
                 const SizedBox(height: 12),
               ],
+              PessoaFotoCampo(
+                foto: _novaFoto ?? widget.resumo.foto,
+                onChanged: !_editando
+                    ? null
+                    : (foto) => setState(() => _novaFoto = foto),
+              ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: _nome,
                 readOnly: !_editando,

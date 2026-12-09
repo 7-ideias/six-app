@@ -1,3 +1,4 @@
+import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/presentation/components/web/permissoes_colaborador_web.dart';
 import 'package:flutter/material.dart';
@@ -28,6 +29,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
   static const double _compactBreakpoint = 760;
   static const double _wideBreakpoint = 1180;
 
+  String? _novaFoto;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final ColaboradorConviteWebService _service = ColaboradorConviteWebService();
 
@@ -175,6 +177,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
   ColaboradorConviteRequest _request() {
     final QualidadeCadastroColaborador qualidade = _qualidade;
     return ColaboradorConviteRequest(
+      foto: _novaFoto,
       nome: _nome.text.trim(),
       email: _email.text.trim(),
       celular: _celular.text.trim(),
@@ -606,26 +609,28 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
               ),
         ),
         const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              _t('colaborador.quality.title', 'Qualidade do cadastro'),
-              style: TextStyle(
-                color: tokens.primaryText,
-                fontWeight: FontWeight.w900,
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                _t('colaborador.quality.title', 'Qualidade do cadastro'),
+                style: TextStyle(
+                  color: tokens.primaryText,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _qualityLevel(qualidade.nivel),
-              style: TextStyle(
-                color: tokens.info,
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
+              const SizedBox(height: 4),
+              Text(
+                _qualityLevel(qualidade.nivel),
+                style: TextStyle(
+                  color: tokens.info,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -813,6 +818,15 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
         spacing: 14,
         runSpacing: 14,
         children: <Widget>[
+          SizedBox(
+            width: double.infinity,
+            child: PessoaFotoCampo(
+              foto: _novaFoto,
+              onChanged: _isLoading
+                  ? null
+                  : (foto) => setState(() => _novaFoto = foto),
+            ),
+          ),
           _field(
             controller: _nome,
             label: _t('colaboradores.collaboratorName', 'Nome do colaborador'),

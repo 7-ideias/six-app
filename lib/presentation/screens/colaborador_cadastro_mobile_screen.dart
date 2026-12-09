@@ -1,3 +1,4 @@
+import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/presentation/components/mobile/permissoes_colaborador_mobile.dart';
 import 'package:flutter/material.dart';
@@ -28,6 +29,7 @@ class ColaboradorCadastroMobileScreen extends StatefulWidget {
 
 class _ColaboradorCadastroMobileScreenState
     extends State<ColaboradorCadastroMobileScreen> {
+  String? _novaFoto;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final ColaboradorConviteWebService _service = ColaboradorConviteWebService();
 
@@ -175,6 +177,7 @@ class _ColaboradorCadastroMobileScreenState
 
   ColaboradorConviteRequest _request() {
     return ColaboradorConviteRequest(
+      foto: _novaFoto,
       nome: _nome.text.trim(),
       email: _email.text.trim(),
       celular: _celular.text.trim(),
@@ -768,6 +771,13 @@ class _ColaboradorCadastroMobileScreenState
       icon: Icons.contact_mail_outlined,
       child: Column(
         children: <Widget>[
+          PessoaFotoCampo(
+            foto: _novaFoto,
+            onChanged: _loading
+                ? null
+                : (foto) => setState(() => _novaFoto = foto),
+          ),
+          const SizedBox(height: 12),
           _field(
             controller: _nome,
             label: _t('colaboradores.collaboratorName', 'Nome do colaborador'),

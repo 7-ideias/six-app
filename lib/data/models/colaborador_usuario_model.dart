@@ -1,11 +1,13 @@
 import 'dart:convert';
 
 class ConviteColaboradorPendente {
-  const ConviteColaboradorPendente({this.id = '', required this.nome, required this.email});
+  const ConviteColaboradorPendente({this.id = '', required this.nome, required this.email, this.foto});
 
   final String id;
   final String nome;
   final String email;
+
+  final String? foto;
 
   bool corresponde(String filtro) =>
       '$nome $email'.toLowerCase().contains(filtro.trim().toLowerCase());

@@ -1,3 +1,4 @@
+import '../components/user_profile_avatar_image.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -387,13 +388,23 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
                   CircleAvatar(
                     radius: 24,
                     backgroundColor: tokens.info.withValues(alpha: 0.10),
-                    child: Text(
-                      _initials(cliente.nome),
-                      style: TextStyle(
-                        color: tokens.info,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
+                    child:
+                        cliente.foto.isEmpty
+                            ? Text(
+                                _initials(cliente.nome),
+                                style: TextStyle(
+                                  color: tokens.info,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              )
+                            : UserProfileAvatarImage(
+                                imageValue: cliente.foto,
+                                size: 48,
+                                circle: true,
+                                fallbackIcon: Icons.person_outline,
+                                fallbackIconSize: 24,
+                                fallbackColor: tokens.info,
+                              ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
