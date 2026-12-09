@@ -347,7 +347,13 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         raise
 
-    print(f"[DEV WEB] Servindo {web_root} em http://{args.host}:{args.port}", flush=True)
+    host, port = server.server_address[:2]
+    print(
+        f"\033[1;32m✅ [DEV WEB] SixoApp Web subiu com sucesso! "
+        f"http://{host}:{port}\033[0m",
+        flush=True,
+    )
+    print(f"[DEV WEB] Servindo {web_root}", flush=True)
     print("[DEV WEB] Pressione Ctrl+C para encerrar.", flush=True)
 
     if args.open_login:

@@ -20,5 +20,25 @@ for tool in flutter python3; do
 done
 export SIXAPP_PUBLIC_API_BASE_URL="${SIXAPP_PUBLIC_API_BASE_URL:-${API_BASE_URL:-http://localhost:8082}}"
 
+# Preserve the normal browser profile/tab for the standard IDE launch.
+# Opt into Flutter's separate debug browser with SIXAPP_WEB_MODE=debug.
+MODE="${SIXAPP_WEB_MODE:-preview}"
+case "$MODE" in
+  debug)
+    exec bash scripts/dev_web_hot_reload.sh "$@"
+    ;;
+  preview) ;;
+  *)
+    echo "[DEV WEB] SIXAPP_WEB_MODE invalido: $MODE. Use debug ou preview." >&2
+    exit 1
+    ;;
+esac
+
+# Local preview favors compilation speed; production builds keep their default O4.
+export SIXAPP_WEB_OPTIMIZATION="${SIXAPP_WEB_OPTIMIZATION:-1}"
+
+# Local preview reuses a verified release build when its inputs are unchanged.
+# SIXAPP_FORCE_WEB_BUILD=1 rebuilds; SIXAPP_REFRESH_DEPS=1 resolves online.
+export SIXAPP_REUSE_WEB_BUILD="${SIXAPP_REUSE_WEB_BUILD:-1}"
 bash scripts/build_web_with_public_home.sh
 exec python3 scripts/dev_web_production_server.py --open-login --port "${SIXAPP_WEB_PORT:-39441}" "$@"
