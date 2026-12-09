@@ -2801,6 +2801,25 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     return KeyEventResult.ignored;
   }
 
+  Future<void> _continuarVendaDepois() async {
+    final venda = _vendaNaoLiquidadaEmConsulta;
+    if (venda == null || !_vendaNaoLiquidadaPermiteEdicaoItens || _registrandoReceberDepois || _recebendoVendaNaoLiquidada) return;
+    setState(() => _registrandoReceberDepois = true);
+    try {
+      if (_vendaNaoLiquidadaPossuiAlteracoesNosItens) {
+        await _vendaNaoLiquidadaApiClient.salvarItens(venda, _montarItensVendaNaoLiquidadaDoPdv());
+      }
+      if (!mounted) return;
+      _limparVendaAposSucessoRecebimento();
+      await _abrirVendasAReceberWeb();
+    } catch (erro) {
+      if (mounted) _mostrarMensagemVendaNaoLiquidada(context.t('sale.resume.failed'),
+          context.t(erro is VendaNaoLiquidadaApiException && erro.statusCode == 409 ? 'sale.resume.conflict' : 'sale.resume.retry'));
+    } finally {
+      if (mounted) setState(() => _registrandoReceberDepois = false);
+    }
+  }
+
   Future<void> _pausarVenda() => _registrarVendaParaReceberDepoisWeb();
 
   List<ItemVendaAtual> _montarItensDaVendaParaOperacao() {
@@ -2855,7 +2874,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
               ),
               title: SixWebAlertTitle(
                 onClose: () => Navigator.of(dialogContext).pop(false),
-                child: Text('Receber depois'),
+                child: Text(context.t('sale.resume.later')),
               ),
               content: SizedBox(
                 width: 420,
@@ -2908,7 +2927,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                 FilledButton.icon(
                   onPressed: () => Navigator.of(dialogContext).pop(true),
                   icon: const Icon(Icons.check_circle_outline),
-                  label: const Text('Registrar para receber depois'),
+                  label: Text(context.t('sale.resume.confirm')),
                 ),
               ],
             );

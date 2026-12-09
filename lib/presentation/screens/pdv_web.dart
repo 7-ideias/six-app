@@ -27,10 +27,10 @@ extension _PdvWeb on _PaginaPrincipalWebState {
 
   bool get _vendaNaoLiquidadaPermiteEdicaoItens =>
       _pdvPodeLancarVenda && _consultandoVendaNaoLiquidada &&
-      !_vendaNaoLiquidadaPossuiRecebimentoAnterior;
+      _vendaNaoLiquidadaEmConsulta!.permiteRevisao;
 
   bool get _pdvPodeEditarVenda =>
-      _pdvPodeLancarVenda &&
+      !_registrandoReceberDepois && !_recebendoVendaNaoLiquidada && _pdvPodeLancarVenda &&
       (!_consultandoVendaNaoLiquidada || _vendaNaoLiquidadaPermiteEdicaoItens);
 
   bool get _pdvPodeEditarCliente =>
@@ -1186,13 +1186,13 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                 Text(
                   context.t(
                     permiteEdicao
-                        ? 'pdv.openSale.editSubtitle'
+                        ? 'sale.resume.hint'
                         : (_vendaNaoLiquidadaPossuiRecebimentoAnterior
                             ? 'pdv.openSale.partialReadOnlySubtitle'
                             : 'pdv.openSale.readOnlySubtitle'),
                     fallback:
                         permiteEdicao
-                            ? 'Inclua, remova ou altere quantidades. As mudanças serão aplicadas somente ao receber a venda.'
+                            ? 'Salve para continuar depois ou receba a venda.'
                             : (_vendaNaoLiquidadaPossuiRecebimentoAnterior
                                 ? 'Esta venda já possui recebimentos. Para preservar o histórico financeiro, os itens permanecem bloqueados.'
                                 : 'Produtos, quantidades e preços estão bloqueados nesta etapa. Revise os dados e receba o saldo.'),
@@ -1888,7 +1888,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                 l10n: l10n,
                 formasPagamento: formasPagamento,
               )
-            else if (_podeReceberPdv)
+            else if (_podeReceberPdv && !_consultandoVendaNaoLiquidada)
               OutlinedButton.icon(
                 onPressed:
                     _recebendoVendaNaoLiquidada
@@ -2245,7 +2245,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
     final String labelAcaoPrincipal;
     if (_consultandoVendaNaoLiquidada) {
       labelAcaoPrincipal =
-          '${context.t(_vendaNaoLiquidadaPermiteEdicaoItens ? 'pdv.openSale.receiveUpdatedSale' : 'pdv.openSale.receiveBalance', fallback: _vendaNaoLiquidadaPermiteEdicaoItens ? 'Receber venda revisada' : 'Receber saldo')} — ${_formatCurrency(valorRecebimento)}';
+          '${context.t(_vendaNaoLiquidadaPermiteEdicaoItens ? 'vendasAReceber.receive' : 'pdv.openSale.receiveBalance', fallback: _vendaNaoLiquidadaPermiteEdicaoItens ? 'Receber' : 'Receber saldo')} — ${_formatCurrency(valorRecebimento)}';
     } else if (!temItens) {
       labelAcaoPrincipal = l10n?.pdvWebReceiveAction ?? 'Receber';
     } else if (pagamentoParcial) {
@@ -2393,7 +2393,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                 children: <Widget>[
               if (podeLimpar)
                 OutlinedButton.icon(
-                  onPressed: _confirmarLimparVendaAtual,
+                  onPressed: _registrandoReceberDepois || _recebendoVendaNaoLiquidada ? null : _confirmarLimparVendaAtual,
                   icon: Icon(
                     _consultandoVendaNaoLiquidada
                         ? Icons.close_rounded
@@ -2418,11 +2418,11 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                           : SixWebActionStyles.dangerSecondary(context),
                 ),
 
-              if (!_consultandoVendaNaoLiquidada && podeLancarVenda)
+              if ((!_consultandoVendaNaoLiquidada || _vendaNaoLiquidadaPermiteEdicaoItens) && podeLancarVenda)
                 OutlinedButton.icon(
                   onPressed:
-                      temItens && podeLancarVenda && !_registrandoReceberDepois
-                          ? _pausarVenda
+                      temItens && podeLancarVenda && !_registrandoReceberDepois && !_recebendoVendaNaoLiquidada
+                          ? (_consultandoVendaNaoLiquidada ? _continuarVendaDepois : _pausarVenda)
                           : null,
                   icon:
                       _registrandoReceberDepois
@@ -2435,7 +2435,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                   label: Text(
                     _registrandoReceberDepois
                         ? (l10n?.pdvWebRegisteringAction ?? 'Registrando...')
-                        : (l10n?.pdvWebReceiveLaterAction ?? 'Receber depois'),
+                        : context.t('sale.resume.later'),
                   ),
                   style: _pdvOutlinedCtaStyle(),
                 ),
@@ -2445,7 +2445,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                 onPressed:
                     temItens &&
                             podeReceber &&
-                            (_consultandoVendaNaoLiquidada || podeLancarVenda) &&
+                            (_consultandoVendaNaoLiquidada || podeLancarVenda) && !_registrandoReceberDepois &&
                             !_recebendoVendaNaoLiquidada
                         ? _acionarRecebimentoPrincipal
                         : null,

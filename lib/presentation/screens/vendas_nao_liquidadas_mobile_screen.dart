@@ -1,6 +1,7 @@
 import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
 import '../components/cancelamento_venda_feedback.dart';
 import 'operacoes_caixa_mobile_screen.dart';
+import 'pdv_mobile.dart';
 import 'consulta_vendas_mobile_screen.dart';
 import '../components/consulta_numero_venda.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
@@ -1998,6 +1999,13 @@ class _VendasNaoLiquidadasMobileScreenState
                         : null,
               ),
             ),
+            if (venda.permiteRevisao && context.read<ColaboradorAutorizacoesProvider?>()?.podeRegistrarVendaPdv == true)
+              SizedBox(width: itemWidth, child: _sheetActionButton(label: context.t('sale.resume.edit'),
+                icon: Icons.edit_outlined, onPressed: () => _runAfterClosingSheet(sheetContext, () async {
+                  final alterada = await Navigator.of(this.context).push<bool>(MaterialPageRoute(
+                    builder: (_) => PdvMobileScreen(vendaNaoLiquidada: venda, vendaNaoLiquidadaApiClient: _api)));
+                  if (alterada == true && mounted) await _carregar();
+                }))),
             SizedBox(
               width: itemWidth,
               child: _sheetActionButton(

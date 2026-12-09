@@ -6,6 +6,7 @@ class VendaNaoLiquidadaModel {
     required this.idOperacaoFinanceira,
     required this.idOperacaoApp,
     this.codigoOperacao = '',
+    this.revisaoAutorizada = true,
     required this.descricao,
     required this.valorOriginal,
     required this.valorAberto,
@@ -41,6 +42,11 @@ class VendaNaoLiquidadaModel {
   final List<VendaNaoLiquidadaItemModel> itens;
   final List<VendaNaoLiquidadaRecebimentoModel> recebimentos;
 
+  final bool revisaoAutorizada;
+
+  bool get permiteRevisao => revisaoAutorizada && status.toUpperCase() == 'PENDENTE' && recebimentos.isEmpty &&
+      valorAberto > 0 && (valorOriginal - valorAberto).abs() < 0.005;
+
   factory VendaNaoLiquidadaModel.fromJson(Map<String, dynamic> json) {
     final dynamic itensJson = json['itens'];
     final dynamic recebimentosJson =
@@ -49,6 +55,7 @@ class VendaNaoLiquidadaModel {
       idRecebimento: (json['idRecebimento'] ?? '').toString(),
       idOperacaoFinanceira: (json['idOperacaoFinanceira'] ?? '').toString(),
       idOperacaoApp: (json['idOperacaoApp'] ?? '').toString(),
+      revisaoAutorizada: json['permiteRevisao'] != false,
       codigoOperacao: (json['codigoOperacao'] ?? '').toString(),
       descricao: (json['descricao'] ?? 'Venda não liquidada').toString(),
       valorOriginal: _toDouble(json['valorOriginal']),

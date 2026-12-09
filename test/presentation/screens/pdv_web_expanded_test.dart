@@ -77,7 +77,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(panel, findsNothing);
-      expect(find.text('Receber depois'), findsOneWidget);
+      expect(find.text('Continuar depois'), findsOneWidget);
     },
   );
 
@@ -92,7 +92,7 @@ void main() {
     await tester.pump();
     expect(find.text('Abrir caixa'), findsOneWidget);
     expect(find.text('Buscar item'), findsNothing);
-    expect(find.text('Receber depois'), findsNothing);
+    expect(find.text('Continuar depois'), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.f4);
     await tester.pump();
     expect(find.byKey(const ValueKey('pdv-identificar-cliente-painel')), findsNothing);
@@ -127,7 +127,7 @@ void main() {
         expect(acionarPdvFrenteCaixaPeloElemento(page), isTrue);
         await tester.pump();
         await tester.pump();
-        expect(find.text('Receber depois'), findsOneWidget);
+        expect(find.text('Continuar depois'), findsOneWidget);
         expect(find.byTooltip('Operações de caixa'), findsNothing);
         expect(find.text('Vendas a receber'), findsNothing);
         expect(find.widgetWithText(FilledButton, 'Receber'), findsNothing);

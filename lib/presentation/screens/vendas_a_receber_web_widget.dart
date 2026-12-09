@@ -1110,7 +1110,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
             spacing: 8,
             runSpacing: 8,
             children: <Widget>[
-              if (widget.onAbrirNoPdv != null)
+              if (widget.onAbrirNoPdv != null && venda.permiteRevisao && context.read<ColaboradorAutorizacoesProvider?>()?.podeRegistrarVendaPdv == true)
                 OutlinedButton.icon(
                   onPressed:
                       _processando
@@ -1119,20 +1119,12 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                   icon: const Icon(Icons.point_of_sale_outlined, size: 18),
                   label: Text(
                     context.t(
-                      'vendasAReceber.openInPdv',
-                      fallback: 'Abrir no PDV',
+                      'sale.resume.edit',
+                      fallback: 'Editar na frente de caixa',
                     ),
                   ),
                   style: SixWebActionStyles.secondary(context),
                 ),
-              OutlinedButton(
-                onPressed:
-                    _processando
-                        ? null
-                        : () => _confirmarCancelamentoVenda(venda),
-                style: SixWebActionStyles.dangerSecondary(context),
-                child: Text(context.t('common.cancel', fallback: 'Cancelar')),
-              ),
               FilledButton.icon(
                 onPressed: _processando ? null : () => _receberVenda(venda),
                 icon: const Icon(Icons.payments_rounded, size: 18),
@@ -1140,6 +1132,12 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                   context.t('vendasAReceber.receive', fallback: 'Receber'),
                 ),
                 style: SixWebActionStyles.primary(context),
+              ),
+              PopupMenuButton<String>(
+                enabled: !_processando,
+                onSelected: (_) => _confirmarCancelamentoVenda(venda),
+                itemBuilder: (_) => [PopupMenuItem(value: 'cancelar',
+                  child: Text(context.t('vendasNaoLiquidadas.cancelarVenda', fallback: 'Cancelar venda')))],
               ),
             ],
           ),

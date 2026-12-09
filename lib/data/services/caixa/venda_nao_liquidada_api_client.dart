@@ -81,6 +81,15 @@ class VendaNaoLiquidadaApiClient {
     });
   }
 
+  Future<void> salvarItens(VendaNaoLiquidadaModel venda, List<VendaNaoLiquidadaItemModel> itens) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/private/api/caixa/vendas-nao-liquidadas/${venda.idRecebimento}/itens');
+    final resposta = await _httpClient.put(uri, headers: await _getHeaders(), body: jsonEncode({
+      'originais': venda.itens.map((i) => i.toJson()).toList(),
+      'itens': itens.map((i) => i.toJson()).toList(),
+    }));
+    if (resposta.statusCode != 204) throw VendaNaoLiquidadaApiException(statusCode: resposta.statusCode, body: resposta.body);
+  }
+
   Future<void> cancelar({required String idRecebimento}) async {
     final uri = Uri.parse(
       '${AppConfig.baseUrl}/private/api/caixa/vendas-nao-liquidadas/$idRecebimento/cancelar',
