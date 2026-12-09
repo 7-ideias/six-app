@@ -26,9 +26,12 @@ class VendaNaoLiquidadaApiClient {
     };
   }
 
-  Future<List<VendaNaoLiquidadaModel>> listar() async {
+  Future<List<VendaNaoLiquidadaModel>> listar() => _listar('');
+  Future<List<VendaNaoLiquidadaModel>> listarPerdas() => _listar('/perdas');
+
+  Future<List<VendaNaoLiquidadaModel>> _listar(String caminho) async {
     final uri = Uri.parse(
-      '${AppConfig.baseUrl}/private/api/caixa/vendas-nao-liquidadas',
+      '${AppConfig.baseUrl}/private/api/caixa/vendas-nao-liquidadas$caminho',
     );
     final response = await _httpClient.get(uri, headers: await _getHeaders());
 

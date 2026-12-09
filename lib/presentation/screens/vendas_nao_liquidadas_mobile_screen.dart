@@ -206,21 +206,60 @@ class _VendasNaoLiquidadasMobileScreenState
     }
   }
 
+  bool _verPerdas = false;
+  int _consulta = 0;
+
+  Widget _abas() => SegmentedButton<bool>(
+    segments: [
+      ButtonSegment(value: false, label: Text(context.t('receivables.open'))),
+      ButtonSegment(value: true, label: Text(context.t('loss.view'))),
+    ],
+    selected: {_verPerdas},
+    onSelectionChanged: (selecao) {
+      if (selecao.single == _verPerdas) return;
+      setState(() {
+        _verPerdas = selecao.single;
+        _vendas = [];
+      });
+      _carregar();
+    },
+  );
+
+  Future<void> _agirSobrePerda(
+    VendaNaoLiquidadaModel venda,
+    String acao,
+  ) async {
+    final permissoes = context.read<ColaboradorAutorizacoesProvider?>();
+    if (permissoes?.podeGerenciarPerdas != true ||
+        (acao == 'RECUPERAR_PERDA' && permissoes?.podeReceberVendaPdv != true))
+      return;
+    final confirmou = await alterarPerdaMobile(
+      context,
+      venda.idRecebimento,
+      acao,
+      venda.saldoPerda,
+      venda.codigoOperacao,
+      apiClient: _api,
+    );
+    if (confirmou && mounted) await _carregar();
+  }
+
   Future<void> _carregar() async {
+    final consulta = ++_consulta;
     unawaited(context.read<ColaboradorAutorizacoesProvider?>()?.atualizarAutorizacoesDoPdv());
     setState(() {
       _loading = true;
       _erro = null;
     });
     try {
-      final vendas = await _api.listar();
-      if (!mounted) return;
+      final vendas = await (_verPerdas ? _api.listarPerdas() : _api.listar());
+      if (!mounted || consulta != _consulta) return;
       setState(() => _vendas = vendas);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || consulta != _consulta) return;
       setState(() => _erro = e.toString().replaceAll('Exception: ', ''));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && consulta == _consulta) setState(() => _loading = false);
     }
   }
 
@@ -1180,7 +1219,7 @@ class _VendasNaoLiquidadasMobileScreenState
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         actions: <Widget>[
-          IconButton(
+          if (!_verPerdas) IconButton(
             tooltip: _txt('sales.query.mobile.manageFilters', 'Abrir filtros'),
             onPressed: _loading || _cancelando ? null : _abrirFiltros,
             icon: Icon(Icons.tune_rounded),
@@ -1206,7 +1245,7 @@ class _VendasNaoLiquidadasMobileScreenState
         MediaQuery.accessibleNavigationOf(context);
 
     if (!_loading && _erro == null) {
-      final vendas = _vendasFiltradas;
+      final vendas = _verPerdas ? _vendas : _vendasFiltradas;
       return SafeArea(
         top: false,
         child: RefreshIndicator(
@@ -1222,7 +1261,13 @@ class _VendasNaoLiquidadasMobileScreenState
                         ? const SizedBox.shrink()
                         : Divider(height: 1, color: _borderColor),
             itemBuilder: (_, i) {
-              if (i == 0) return _resumoLista(vendas);
+              if (i == 0) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _abas(), const SizedBox(height: 12),
+                if (!_verPerdas) _resumoLista(vendas),
+              ]);
+              if (_verPerdas) return vendas.isEmpty
+                  ? Center(child: Text(context.t('loss.empty')))
+                  : _perdaCard(vendas[i - 1]);
               if (vendas.isEmpty) return _empty(filtrada: _vendas.isNotEmpty);
               return _vendaCard(vendas[i - 1]);
             },
@@ -1239,6 +1284,7 @@ class _VendasNaoLiquidadasMobileScreenState
           physics: AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(16, topInset + 10, 16, 28),
           children: <Widget>[
+            _abas(),
             AnimatedSwitcher(
               duration: reduceMotion ? Duration.zero : _stateTransitionDuration,
               switchInCurve: Curves.easeOutCubic,
@@ -1271,6 +1317,41 @@ class _VendasNaoLiquidadasMobileScreenState
     }
 
     return const SizedBox.shrink();
+  }
+
+  Widget _perdaCard(VendaNaoLiquidadaModel venda) {
+    final permissoes = context.watch<ColaboradorAutorizacoesProvider?>();
+    final cliente = venda.nomeCliente.isEmpty
+        ? context.t('devolucao.mobile.unidentifiedCustomer')
+        : venda.nomeCliente;
+    return ExpansionTile(
+      key: ValueKey(venda.idRecebimento),
+      title: Text(
+        [context.t('receivables.sale'), venda.codigoOperacao].join(' ').trim(),
+      ),
+      subtitle: Text('$cliente · ${_formatarValor(venda.saldoPerda)}'),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      children: [
+        Text('${context.t('loss.date')} · ${_formatarData(venda.dataPerda)}'),
+        Text('${context.t('loss.reason')} · ${venda.motivoPerda}'),
+        if (permissoes?.podeGerenciarPerdas == true)
+          Wrap(
+            spacing: 8,
+            children: [
+              if (permissoes?.podeReceberVendaPdv == true)
+                TextButton(
+                  onPressed: () => _agirSobrePerda(venda, 'RECUPERAR_PERDA'),
+                  child: Text(context.t('loss.RECUPERAR_PERDA')),
+                ),
+              TextButton(
+                onPressed: () => _agirSobrePerda(venda, 'REABRIR_COBRANCA'),
+                child: Text(context.t('loss.REABRIR_COBRANCA')),
+              ),
+            ],
+          ),
+      ],
+    );
   }
 
   Widget _resumoLista(List<VendaNaoLiquidadaModel> vendas) {

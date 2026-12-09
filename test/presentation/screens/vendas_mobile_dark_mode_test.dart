@@ -47,6 +47,41 @@ void main() {
   });
 
   for (final mobile in [true, false]) {
+    testWidgets('Ver perdas reabre o saldo restante sem sair da tela (mobile=$mobile)', (tester) async {
+      final api = _FakeVendaNaoLiquidadaApiClient();
+      api.perdas.add(VendaNaoLiquidadaModel.fromJson({
+        'idRecebimento': 'baixa', 'codigoOperacao': '1796742338546',
+        'saldoPerda': 47, 'dataPerda': '2026-12-09T15:00:00Z',
+        'motivoPerda': 'Inadimplência', 'nomeCliente': 'Cliente Six',
+      }));
+      await _pumpMobile(tester, brightness: mobile ? Brightness.dark : Brightness.light,
+        size: mobile ? const Size(390, 900) : const Size(1400, 900),
+        permissoes: _PermissoesDePerda(),
+        child: mobile ? VendasNaoLiquidadasMobileScreen(apiClient: api,
+          vendedoresLoader: () async => [], habilitarPersistenciaPreferencias: false)
+          : Scaffold(body: VendasAReceberWebWidget(apiClient: api)));
+      await tester.tap(find.text('Ver perdas'));
+      await tester.pumpAndSettle();
+      if (mobile) {
+        await tester.tap(find.byType(ExpansionTile));
+      } else {
+        await tester.tap(find.byIcon(Icons.more_vert).first);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Receber valor baixado'), findsOneWidget);
+      await tester.tap(find.text('Reabrir saldo para cobrança'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton,'Reabrir saldo para cobrança'));
+      await tester.pumpAndSettle();
+      expect(api.ultimoSaldoReaberto, 47);
+      expect(find.text('Nenhuma venda com saldo em perda'), findsOneWidget);
+      await tester.tap(find.text('Em aberto').first);
+      await tester.pumpAndSettle();
+      expect(api.listCalls, 2);
+    });
+  }
+
+  for (final mobile in [true, false]) {
     testWidgets('revogar perda atualiza ações abertas (mobile=$mobile)', (tester) async {
       for (final tema in _themeCases) {
         final permissoes = _PermissoesDePerda();
@@ -1075,6 +1110,21 @@ class _FakeVendaNaoLiquidadaApiClient extends VendaNaoLiquidadaApiClient {
   Object? liquidarError;
   Object? cancelError;
   int listCalls = 0;
+  final perdas = <VendaNaoLiquidadaModel>[];
+  double? ultimoSaldoReaberto;
+
+  @override
+  Future<List<VendaNaoLiquidadaModel>> listarPerdas() async => List.of(perdas);
+
+  @override
+  Future<void> alterarPerda(String id, String acao, String chave, double saldo,
+      {String? motivo, LiquidarVendaNaoLiquidadaInput? recebimento}) async {
+    if (acao == 'REABRIR_COBRANCA') {
+      perdas.removeWhere((v) => v.idRecebimento == id);
+      ultimoSaldoReaberto = saldo;
+    }
+  }
+
   int liquidarCalls = 0;
   int cancelCalls = 0;
   String? lastLiquidarId;

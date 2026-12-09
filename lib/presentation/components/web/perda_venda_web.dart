@@ -14,11 +14,12 @@ Future<bool> alterarPerdaWeb(
   String id,
   String acao,
   double saldo,
-  String venda,
-) async {
+  String venda, {
+  VendaNaoLiquidadaApiClient? apiClient,
+}) async {
   final label = context.t('loss.$acao');
   final chave = const Uuid().v4();
-  final api = VendaNaoLiquidadaApiClient();
+  final api = apiClient ?? VendaNaoLiquidadaApiClient();
   final erro = context.t('loss.failed');
   try {
     if (acao == 'RECUPERAR_PERDA') {
