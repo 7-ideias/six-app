@@ -1,3 +1,4 @@
+import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,6 +44,7 @@ class _ClienteUsuarioCadastroMobileScreenState
   static Color get _titleTextColor => SixMobilePalette.titleText;
   static Color get _mutedTextColor => SixMobilePalette.mutedText;
 
+  String? _novaFoto;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final ClienteUsuarioApiClient _api;
   late final TextEditingController _nome;
@@ -511,7 +513,7 @@ class _ClienteUsuarioCadastroMobileScreenState
         cidade: _cidade.text.trim(),
         uf: _uf.text.trim().toUpperCase(),
         observacoes: _observacoes.text.trim(),
-        foto: widget.cliente?.foto ?? '',
+        foto: _novaFoto ?? widget.cliente?.foto ?? '',
         permiteCompraFiado: _permiteFiado,
         limiteFiado: _permiteFiado ? _money(_limite.text) : 0,
         prazoPagamentoDias: _permiteFiado
@@ -1143,6 +1145,13 @@ class _ClienteUsuarioCadastroMobileScreenState
       icon: Icons.badge_outlined,
       child: Column(
         children: <Widget>[
+          PessoaFotoCampo(
+            foto: _novaFoto ?? widget.cliente?.foto,
+            onChanged: _saving
+                ? null
+                : (foto) => setState(() => _novaFoto = foto),
+          ),
+          const SizedBox(height: 12),
           _field(
             _nome,
             _t('clientes.form.name', 'Nome completo / Razão social'),

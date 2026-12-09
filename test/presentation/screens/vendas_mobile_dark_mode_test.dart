@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/mobile/perda_venda_mobile.dart';
+import 'package:sixpos/presentation/components/web/perda_venda_web.dart';
 import '../../support/pdv_permissoes_teste.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'dart:async';
@@ -27,6 +29,7 @@ import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dar
 import 'package:sixpos/presentation/coordinators/operational_procedure_flow_coordinator.dart';
 import 'package:sixpos/presentation/screens/opcoes_venda_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/pdv_mobile_screen.dart';
+import 'package:sixpos/presentation/screens/vendas_a_receber_web_widget.dart';
 import 'package:sixpos/presentation/screens/vendas_nao_liquidadas_mobile_screen.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 
@@ -42,6 +45,59 @@ void main() {
   tearDown(() {
     SixThemeResolver().atualizarTema(TemaSistema.claro);
   });
+
+  for (final mobile in [true, false]) {
+    testWidgets('revogar perda atualiza ações abertas (mobile=$mobile)', (tester) async {
+      for (final tema in _themeCases) {
+        final permissoes = _PermissoesDePerda();
+        final api = _FakeVendaNaoLiquidadaApiClient(vendas: _sampleSales());
+        await _pumpMobile(tester, brightness: tema.brightness,
+          size: mobile ? const Size(390, 900) : const Size(1400, 900),
+          permissoes: permissoes,
+          child: mobile ? VendasNaoLiquidadasMobileScreen(
+            apiClient: api, caixaApiClient: _FakeCaixaApiClient(),
+            vendedoresLoader: () async => _sampleSellers(),
+            habilitarPersistenciaPreferencias: false,
+          ) : Scaffold(body: VendasAReceberWebWidget(apiClient: api)),
+        );
+        expect(permissoes.consultas, greaterThan(0));
+        if (mobile) {
+          await _openFirstSaleDetail(tester);
+        } else {
+          await tester.tap(find.byIcon(Icons.more_vert).first);
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('Registrar perda do saldo'), findsOneWidget);
+        permissoes.revogar();
+        await tester.pumpAndSettle();
+        expect(find.text('Registrar perda do saldo'), findsNothing);
+        expect(find.text('Receber'), findsWidgets);
+      }
+    });
+  }
+
+  for (final mobile in [true, false]) {
+    testWidgets('registrar perda exige motivo e permite cancelar (mobile=$mobile)', (tester) async {
+      bool? confirmado;
+      await _pumpMobile(tester, brightness: Brightness.light, child: Builder(
+        builder: (ctx) => TextButton(child: const Text('Abrir'), onPressed: () async {
+          final mostrar = mobile ? alterarPerdaMobile : alterarPerdaWeb;
+          confirmado = await mostrar(ctx, 'conta', 'REGISTRAR_PERDA', 67, 'Venda 123');
+        }),
+      ));
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+      final botao = find.widgetWithText(FilledButton, 'Registrar perda do saldo');
+      expect(tester.widget<FilledButton>(botao).onPressed, isNull);
+      await tester.enterText(find.byType(TextField), 'Cliente encerrou as atividades');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(botao).onPressed, isNotNull);
+      final cancelar = MaterialLocalizations.of(tester.element(botao)).cancelButtonLabel;
+      await tester.tap(find.text(cancelar));
+      await tester.pumpAndSettle();
+      expect(confirmado, isFalse);
+    });
+  }
 
   testWidgets(
     'sales entry menus preserve navigation boundary in light and dark',
@@ -178,14 +234,14 @@ void main() {
         await _pumpReceivables(tester, themeCase: themeCase, apiClient: api);
 
         expect(_scaffoldBackground(tester), themeCase.colors.background);
-        expect(find.text('Recebimentos pendentes'), findsOneWidget);
-        expect(find.text('2 vendas aguardando liquidação'), findsOneWidget);
+        expect(find.text('Todo o período'), findsOneWidget);
+        expect(find.text('2 vendas'), findsOneWidget);
         expect(find.text('Venda PDV 1001'), findsOneWidget);
         expect(find.text(_longCustomerName), findsWidgets);
-        expect(find.text('PAGAMENTO_PARCIAL'), findsWidgets);
-        expect(find.text('Valor em aberto'), findsWidgets);
+        expect(find.text('Parcial'), findsWidgets);
+        expect(find.text('Total em aberto'), findsWidgets);
         expect(find.textContaining('R\$'), findsWidgets);
-        expect(find.byIcon(Icons.receipt_long_outlined), findsWidgets);
+        expect(find.byIcon(Icons.chevron_right), findsWidgets);
 
         await _openFirstSaleDetail(tester);
 
@@ -210,7 +266,7 @@ void main() {
           scrollable: find.byType(Scrollable).last,
         );
         expect(find.text('Recebimentos'), findsOneWidget);
-        expect(find.text('Pix'), findsWidgets);
+        expect(find.text('PIX'), findsWidgets);
         expect(find.textContaining('Parcial'), findsWidgets);
 
         await _scrollUntilVisible(
@@ -221,6 +277,66 @@ void main() {
         expect(find.text('Itens da venda'), findsOneWidget);
         expect(find.text(_longProductName), findsOneWidget);
         expect(find.text(_longServiceName), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  test(
+    'período inclui ambos os limites e usa competência somente sem vencimento',
+    () {
+      final inicio = DateTime(2026, 1, 1);
+      final fim = DateTime(2026, 1, 31);
+      VendaNaoLiquidadaModel venda(String? vencimento, String? competencia) =>
+          VendaNaoLiquidadaModel.fromJson({
+            'dataVencimento': vencimento,
+            'dataCompetencia': competencia,
+          });
+      expect(venda('2026-01-01', null).venceNoPeriodo(inicio, fim), isTrue);
+      expect(
+        venda('2026-01-31T23:59:59', null).venceNoPeriodo(inicio, fim),
+        isTrue,
+      );
+      expect(venda(null, '2026-01-15').venceNoPeriodo(inicio, fim), isTrue);
+      expect(
+        venda('2026-02-01', '2026-01-15').venceNoPeriodo(inicio, fim),
+        isFalse,
+      );
+      expect(venda(null, null).venceNoPeriodo(inicio, fim), isFalse);
+    },
+  );
+
+  testWidgets(
+    'web receivables opens on all dates and filters the same balance',
+    (tester) async {
+      for (final theme in _themeCases) {
+        await _pumpMobile(
+          tester,
+          brightness: theme.brightness,
+          size: const Size(1400, 900),
+          child: Scaffold(
+            body: VendasAReceberWebWidget(
+              apiClient: _FakeVendaNaoLiquidadaApiClient(
+                vendas: _sampleSales(),
+              ),
+            ),
+          ),
+        );
+        expect(
+          tester
+              .widget<ChoiceChip>(
+                find.widgetWithText(ChoiceChip, 'Todo o período'),
+              )
+              .selected,
+          isTrue,
+        );
+        expect(find.text('2 vendas'), findsOneWidget);
+        expect(find.text('Total em aberto'), findsOneWidget);
+        expect(find.text('Saldo a receber'), findsOneWidget);
+        expect(find.text('Parcial'), findsOneWidget);
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Hoje'));
+        await tester.pumpAndSettle();
+        expect(find.text('0 vendas'), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
     },
@@ -240,8 +356,18 @@ void main() {
       find.byKey(const ValueKey<String>('vendas-a-receber-abrir-filtros')),
       findsOneWidget,
     );
-    expect(find.text('Últimos 30 dias'), findsOneWidget);
-    expect(find.text('Todos os vendedores'), findsOneWidget);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Todo o período'))
+          .selected,
+      isTrue,
+    );
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Hoje'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 vendas'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Todo o período'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 vendas'), findsOneWidget);
 
     await tester.tap(
       find.byKey(const ValueKey<String>('vendas-a-receber-abrir-filtros')),
@@ -266,15 +392,25 @@ void main() {
 
     expect(find.text('Venda PDV 1001'), findsNothing);
     expect(find.text('Venda PDV 1002'), findsOneWidget);
-    expect(find.text('1 venda aguardando liquidação'), findsOneWidget);
+    expect(find.text('1 venda'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('caixa fechado impede abrir recebimento de venda', (tester) async {
-    final api = _FakeVendaNaoLiquidadaApiClient(vendas: [_sale(idRecebimento: 'venda-fechada')]);
+  testWidgets('caixa fechado impede abrir recebimento de venda', (
+    tester,
+  ) async {
+    final api = _FakeVendaNaoLiquidadaApiClient(
+      vendas: [_sale(idRecebimento: 'venda-fechada')],
+    );
     final actions = _FakeAgendaActions();
     final caixa = _FakeCaixaApiClient()..caixaAberto = false;
-    await _pumpReceivables(tester, themeCase: _darkTheme, apiClient: api, acoesFinanceiras: actions, caixaApiClient: caixa);
+    await _pumpReceivables(
+      tester,
+      themeCase: _darkTheme,
+      apiClient: api,
+      acoesFinanceiras: actions,
+      caixaApiClient: caixa,
+    );
     await _openFirstSaleDetail(tester);
     await _tapScrollableButton<FilledButton>(tester, 'Receber');
     expect(caixa.sessaoAtualCalls, 1);
@@ -366,7 +502,7 @@ void main() {
     await _openFirstSaleDetail(tester);
     await _tapScrollableButton<FilledButton>(tester, 'Receber');
 
-    await tester.tap(find.text('Parcial'));
+    await tester.tap(find.text('Parcial').last);
     await tester.pump();
     await tester.enterText(
       find.widgetWithText(TextField, 'Valor da forma 1'),
@@ -500,25 +636,22 @@ void main() {
 
       expect(_scaffoldBackground(tester), themeCase.colors.background);
       expect(find.text(_longCustomerName), findsWidgets);
-      expect(
-        find.text('AGUARDANDO_PAGAMENTO_PARCIAL_COM_VALIDACAO_OPERACIONAL'),
-        findsWidgets,
-      );
+      expect(find.text('Parcial'), findsWidgets);
       expect(find.textContaining('R\$'), findsWidgets);
       expect(tester.takeException(), isNull);
 
       await _openFirstSaleDetail(tester);
       await _scrollUntilVisible(
         tester,
-        'Valor em aberto',
-        scrollable: find.byType(Scrollable).last,
-      );
-      await _scrollUntilVisible(
-        tester,
         'Receber',
         scrollable: find.byType(Scrollable).last,
       );
       expect(find.widgetWithText(FilledButton, 'Receber'), findsOneWidget);
+      await _scrollUntilVisible(
+        tester,
+        'Valor em aberto',
+        scrollable: find.byType(Scrollable).last,
+      );
       await _scrollUntilVisible(
         tester,
         _longProductName,
@@ -645,9 +778,28 @@ Future<void> _pumpReceivables(
   );
 }
 
+class _PermissoesDePerda extends PermissoesPdvTeste {
+  bool _perda = true;
+  int consultas = 0;
+  @override
+  bool get podeGerenciarPerdas => _perda;
+
+  @override
+  Future<bool> atualizarAutorizacoesDoPdv() async {
+    consultas++;
+    return true;
+  }
+
+  void revogar() {
+    _perda = false;
+    notifyListeners();
+  }
+}
+
 Future<void> _pumpMobile(
   WidgetTester tester, {
   required Widget child,
+  PermissoesPdvTeste? permissoes,
   required Brightness brightness,
   Size size = const Size(390, 900),
   double textScale = 1,
@@ -672,13 +824,16 @@ Future<void> _pumpMobile(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(create: (_) => PermissoesPdvTeste(consultar: true)),
-        ChangeNotifierProvider<LocaleSettingsProvider>(
-      create: (_) => LocaleSettingsProvider(
-        regionalizacaoService: RegionalizacaoService(
-          apiClient: _FakeRegionalizacaoApiClient(),
+        ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
+          create: (_) => permissoes ?? PermissoesPdvTeste(consultar: true),
         ),
-      ),
+        ChangeNotifierProvider<LocaleSettingsProvider>(
+          create:
+              (_) => LocaleSettingsProvider(
+                regionalizacaoService: RegionalizacaoService(
+                  apiClient: _FakeRegionalizacaoApiClient(),
+                ),
+              ),
         ),
       ],
       child: MaterialApp(
@@ -720,12 +875,14 @@ OperationalProcedureFlowCoordinator _procedureCoordinator() {
 }
 
 Future<void> _openFirstSaleDetail(WidgetTester tester) async {
-  final Finder detailsButton = find
-      .byWidgetPredicate(
-        (Widget widget) =>
-            widget is IconButton && widget.tooltip == 'Ver detalhes da venda',
-      )
-      .first;
+  final detailsButton = find.byTooltip('Ver detalhes da venda').first;
+  if (detailsButton.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      detailsButton,
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
   await Scrollable.ensureVisible(
     tester.element(detailsButton),
     alignment: 0.65,
@@ -849,6 +1006,7 @@ VendaNaoLiquidadaModel _sale({
   List<VendaNaoLiquidadaRecebimentoModel>? recebimentos,
 }) {
   return VendaNaoLiquidadaModel(
+    permitePerda: true,
     idRecebimento: idRecebimento,
     idOperacaoFinanceira: idOperacaoFinanceira,
     idOperacaoApp: idOperacaoApp ?? 'op-$idRecebimento',
@@ -857,8 +1015,8 @@ VendaNaoLiquidadaModel _sale({
     valorAberto: valorAberto,
     status: status,
     codigoTipoRecebimento: 'tipo2',
-    dataCompetencia: DateTime.now().subtract(const Duration(days: 1)),
-    dataVencimento: DateTime(2026, 8, 15),
+    dataCompetencia: DateTime(2025, 1, idRecebimento == 'recv-2' ? 1 : 2),
+    dataVencimento: DateTime.now().subtract(const Duration(days: 90)),
     idCliente: 'cliente-1',
     nomeCliente: cliente,
     idColaboradorCriacao: 'colab-1',

@@ -1,3 +1,5 @@
+import '../components/user_profile_avatar_image.dart';
+import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -494,7 +496,14 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
               CircleAvatar(
                 radius: 24,
                 backgroundColor: tokens.info.withValues(alpha: .10),
-                child: Icon(Icons.local_shipping_outlined, color: tokens.info),
+                child: UserProfileAvatarImage(
+                  imageValue: f.foto,
+                  size: 48,
+                  circle: true,
+                  fallbackIcon: Icons.local_shipping_outlined,
+                  fallbackIconSize: 24,
+                  fallbackColor: tokens.info,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -606,6 +615,7 @@ class _FornecedorEditor extends StatefulWidget {
 }
 
 class _FornecedorEditorState extends State<_FornecedorEditor> {
+  String? _novaFoto;
   final _formKey = GlobalKey<FormState>();
   final Map<String, TextEditingController> _campos = {};
   late bool _ativo;
@@ -681,6 +691,7 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
     try {
       final salvo = await widget.onSave(
         FornecedorUsuarioDraft(
+          foto: _novaFoto,
           ativo: _ativo,
           tipoPessoa: _tipoPessoa,
           nome: _valor('nome'),
@@ -763,6 +774,13 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
                           ? (selecionado) =>
                                 setState(() => _tipoPessoa = selecionado.first)
                           : null,
+                    ),
+                    const SizedBox(height: 12),
+                    PessoaFotoCampo(
+                      foto: _novaFoto ?? widget.atual?.foto,
+                      onChanged: !widget.podeEditar || _salvando
+                          ? null
+                          : (foto) => setState(() => _novaFoto = foto),
                     ),
                     const SizedBox(height: 12),
                     _campo('nome', 'Nome / razão social *', obrigatorio: true),

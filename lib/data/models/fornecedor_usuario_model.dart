@@ -4,6 +4,7 @@ class FornecedorUsuario {
     required this.idUnicoDaEmpresa,
     required this.ativo,
     required this.tipoPessoa,
+    this.foto,
     required this.nome,
     required this.documento,
     required this.telefone,
@@ -24,6 +25,7 @@ class FornecedorUsuario {
   final String id, idUnicoDaEmpresa, tipoPessoa, nome, documento, telefone,
       email, cep, logradouro, numero, complemento, bairro, cidade, uf, pais,
       contatoResponsavel, condicoesPagamento, observacoes;
+  final String? foto;
   final bool ativo;
 
   factory FornecedorUsuario.fromJson(Map<String, dynamic> json) {
@@ -33,6 +35,7 @@ class FornecedorUsuario {
       idUnicoDaEmpresa: text('idUnicoDaEmpresa'),
       ativo: json['ativo'] == true || json['ativo'] == 'true',
       tipoPessoa: text('tipoPessoa'),
+      foto: text('foto'),
       nome: text('nome'),
       documento: text('documento'),
       telefone: text('telefone'),
@@ -56,6 +59,7 @@ class FornecedorUsuarioDraft {
   const FornecedorUsuarioDraft({
     required this.ativo,
     required this.tipoPessoa,
+    this.foto,
     required this.nome,
     required this.documento,
     required this.telefone,
@@ -73,12 +77,14 @@ class FornecedorUsuarioDraft {
     required this.observacoes,
   });
 
+  final String? foto;
   final bool ativo;
   final String tipoPessoa, nome, documento, telefone, email, cep, logradouro,
       numero, complemento, bairro, cidade, uf, pais, contatoResponsavel,
       condicoesPagamento, observacoes;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+    if (foto != null) 'foto': foto,
     'ativo': ativo,
     'tipoPessoa': tipoPessoa,
     'nome': nome.trim(),

@@ -1,3 +1,4 @@
+import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
 import '../components/delegacao_suporte_switch.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
@@ -449,7 +450,17 @@ class _ColaboradoresUsuarioListPageState
                       itemBuilder: (_, index) {
                         final convite = convites[index];
                         return ListTile(
-                          leading: Icon(Icons.mail_outline_rounded, color: tokens.info),
+                          leading: SizedBox.square(
+                            dimension: 40,
+                            child: UserProfileAvatarImage(
+                              imageValue: convite.foto,
+                              size: 40,
+                              circle: true,
+                              fallbackIcon: Icons.mark_email_unread_outlined,
+                              fallbackIconSize: 24,
+                              fallbackColor: tokens.info,
+                            ),
+                          ),
                           title: Text(convite.nome.isEmpty ? convite.email : convite.nome),
                           subtitle: convite.nome.isEmpty ? null : Text(convite.email),
                           trailing: convite.id.isEmpty ? null : IconButton(
@@ -1168,6 +1179,7 @@ class _EditarColaboradorDialog extends StatefulWidget {
 }
 
 class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
+  String? _novaFoto;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _nome;
   late final TextEditingController _nomeDeGuerra;
@@ -1252,6 +1264,8 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
     );
     PermissaoColaborador.aplicar(autorizacoes, _permissoes.marcadas);
     json['objAutorizacoes'] = autorizacoes;
+    json.remove('foto');
+    if (_novaFoto != null) json['fotoCadastro'] = _novaFoto;
     return json;
   }
 
@@ -1282,6 +1296,11 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+                PessoaFotoCampo(
+                  foto: _novaFoto ?? widget.resumo.foto,
+                  onChanged: (foto) => setState(() => _novaFoto = foto),
+                ),
+                const SizedBox(height: 12),
                 LayoutBuilder(builder: (context, bounds) {
                   final width = bounds.maxWidth;
                   final wide = width >= 1024;

@@ -1,3 +1,4 @@
+import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -65,6 +66,7 @@ class _ClienteUsuarioCadastroWebBody extends StatefulWidget {
 
 class _ClienteUsuarioCadastroWebBodyState
     extends State<_ClienteUsuarioCadastroWebBody> {
+  String? _novaFoto;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final ClienteUsuarioApiClient _api;
   late final TextEditingController _nome;
@@ -298,7 +300,7 @@ class _ClienteUsuarioCadastroWebBodyState
         cidade: _cidade.text.trim(),
         uf: _uf.text.trim().toUpperCase(),
         observacoes: _observacoes.text.trim(),
-        foto: widget.cliente?.foto ?? '',
+        foto: _novaFoto ?? widget.cliente?.foto ?? '',
         permiteCompraFiado: _permiteFiado,
         limiteFiado: _permiteFiado ? _money(_limite.text) : 0,
         prazoPagamentoDias: _permiteFiado
@@ -1197,6 +1199,15 @@ class _ClienteUsuarioCadastroWebBodyState
             spacing: 16,
             runSpacing: 16,
             children: <Widget>[
+              SizedBox(
+                width: double.infinity,
+                child: PessoaFotoCampo(
+                  foto: _novaFoto ?? widget.cliente?.foto,
+                  onChanged: _saving
+                      ? null
+                      : (foto) => setState(() => _novaFoto = foto),
+                ),
+              ),
               SizedBox(
                 width: _fieldWidth(
                   telaGrande: telaGrande,

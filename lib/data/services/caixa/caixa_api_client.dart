@@ -32,9 +32,10 @@ abstract class CaixaApiClient {
 }
 
 class HttpCaixaApiClient implements CaixaApiClient {
-  HttpCaixaApiClient({http.Client? httpClient, this.espacoFinanceiro})
+  HttpCaixaApiClient({http.Client? httpClient, this.espacoFinanceiro, this.incluirOperadores = false})
     : _httpClient = httpClient ?? createHttpClient();
 
+  final bool incluirOperadores;
   final http.Client _httpClient;
   final String Function()? espacoFinanceiro;
 
@@ -58,7 +59,7 @@ class HttpCaixaApiClient implements CaixaApiClient {
           : '${AppConfig.baseUrl}/private/api/agenda-financeira/formas-recebimento',
     );
     final response = await _httpClient.get(
-      uri,
+      incluirOperadores ? uri.replace(queryParameters: {'incluirOperadores': 'true'}) : uri,
       headers: {
         ...await _getHeaders(),
         if (espacoFinanceiro != null) 'espacoFinanceiro': espacoFinanceiro!(),

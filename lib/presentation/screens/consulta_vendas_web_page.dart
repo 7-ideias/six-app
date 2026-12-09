@@ -1,3 +1,4 @@
+import '../components/web/perda_venda_web.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
 import '../components/consulta_numero_venda.dart';
@@ -1292,7 +1293,8 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                     items: <String>[
                       _allLabel(context),
                       for (final String value in const <String>[
-                        'QUITADA',
+                        'PERDA',
+    'QUITADA',
                         'PARCIAL',
                         'EM_ABERTO',
                         'CANCELADA',
@@ -2700,6 +2702,24 @@ class _VendaDetalheDialogState extends State<_VendaDetalheDialog> {
     );
   }
 
+  Widget _acoesPerda(VendaDetalheResponse detalhe) {
+    final permissoes=context.watch<ColaboradorAutorizacoesProvider?>();
+    final valor=context.read<LocaleSettingsProvider>().formatCurrency(detalhe.saldoPerda);
+    Future<void> agir(String acao) async {
+      if(await alterarPerdaWeb(context,detalhe.idRecebimento!,acao,detalhe.saldoPerda,detalhe.resumo.identificadorPreferencial) && mounted) {
+        widget.onEstorno?.call();
+        await _carregar();
+      }
+    }
+    return Wrap(spacing:8,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
+      Text("${context.t('loss.balance')} · $valor"),
+      if(detalhe.idRecebimento!=null && permissoes?.podeGerenciarPerdas==true)...[
+        if(permissoes?.podeReceberVendaPdv==true) FilledButton(onPressed:()=>agir('RECUPERAR_PERDA'),child:Text(context.t('loss.RECUPERAR_PERDA'))),
+        OutlinedButton(onPressed:()=>agir('REABRIR_COBRANCA'),child:Text(context.t('loss.REABRIR_COBRANCA'))),
+      ]
+    ]);
+  }
+
   Widget _buildConteudo(BuildContext context, WebThemeTokens tokens) {
     final VendaDetalheResponse? detalhe = _detalhe;
     if (_erro != null) {
@@ -2738,6 +2758,7 @@ class _VendaDetalheDialogState extends State<_VendaDetalheDialog> {
       length: 4,
       child: Column(
         children: <Widget>[
+          if(detalhe.saldoPerda>0) _acoesPerda(detalhe),
           _DetalheResumoHeader(
             detalhe: detalhe,
             tokens: tokens,
@@ -3607,7 +3628,7 @@ class _HistoricoDetalheTab extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        evento.tipo == 'RECEBIMENTO_ESTORNADO' ? context.t('receipt.reversed') : evento.tipo,
+                        evento.chaveDeTraducao != null ? context.t(evento.chaveDeTraducao!) : evento.tipo,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: tokens.primaryText,
                           fontWeight: FontWeight.w900,
@@ -3906,6 +3927,7 @@ String _allLabel(BuildContext context) {
 
 String _statusFinanceiroLabel(BuildContext context, String status) {
   return switch (status.trim().toUpperCase()) {
+    'PERDA' => context.t('loss.status'),
     'QUITADA' => _t(context, 'Quitada', 'Paid', 'Pagada'),
     'PARCIAL' => _t(context, 'Parcial', 'Partial', 'Parcial'),
     'EM_ABERTO' => _t(context, 'Em aberto', 'Open', 'Abierta'),
@@ -3919,6 +3941,7 @@ String? _financialStatusValueFromLabel(BuildContext context, String label) {
     return null;
   }
   for (final String value in const <String>[
+    'PERDA',
     'QUITADA',
     'PARCIAL',
     'EM_ABERTO',

@@ -81,6 +81,26 @@ class VendaNaoLiquidadaApiClient {
     });
   }
 
+  Future<void> alterarPerda(String id, String acao, String chave, double saldo,
+      {String? motivo, LiquidarVendaNaoLiquidadaInput? recebimento}) async {
+    final response = await _httpClient.post(
+      Uri.parse('${AppConfig.baseUrl}/private/api/caixa/vendas-nao-liquidadas/${Uri.encodeComponent(id)}/perda'),
+      headers: await _getHeaders(),
+      body: jsonEncode({'acao':acao,'chave':chave,'saldoEsperado':saldo,
+          if(motivo!=null) 'motivo':motivo, if(recebimento!=null) 'recebimento':recebimento.toJson()}),
+    );
+    if (response.statusCode != 204) throw VendaNaoLiquidadaApiException(statusCode:response.statusCode,body:response.body);
+  }
+
+  Future<void> salvarItens(VendaNaoLiquidadaModel venda, List<VendaNaoLiquidadaItemModel> itens) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/private/api/caixa/vendas-nao-liquidadas/${venda.idRecebimento}/itens');
+    final resposta = await _httpClient.put(uri, headers: await _getHeaders(), body: jsonEncode({
+      'originais': venda.itens.map((i) => i.toJson()).toList(),
+      'itens': itens.map((i) => i.toJson()).toList(),
+    }));
+    if (resposta.statusCode != 204) throw VendaNaoLiquidadaApiException(statusCode: resposta.statusCode, body: resposta.body);
+  }
+
   Future<void> cancelar({required String idRecebimento}) async {
     final uri = Uri.parse(
       '${AppConfig.baseUrl}/private/api/caixa/vendas-nao-liquidadas/$idRecebimento/cancelar',

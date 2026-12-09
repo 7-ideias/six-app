@@ -153,6 +153,8 @@ enum PermissaoColaborador {
     'objLancamentosFinanceirosPode',
     'podeReceberNoCaixa',
   ),
+  perdas(GrupoPermissao.atendimento, 'VENDAS_GERENCIAR_PERDAS', Icons.money_off,
+    'loss.permission','loss.permissionHint'),
   estornar(GrupoPermissao.atendimento, 'CAIXA_ESTORNAR_RECEBIMENTOS', Icons.undo_rounded,
     'staff.pos.reverse', 'receipt.reverseHint'),
   resumo(

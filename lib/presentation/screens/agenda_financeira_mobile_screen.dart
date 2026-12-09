@@ -3961,6 +3961,8 @@ class _AgendaFinanceiraMobileScreenState
         return 'Recebido';
       case 'PARCIAL':
         return 'Parcial';
+      case 'PERDA':
+        return context.t('loss.status');
       case 'CANCELADO':
         return 'Cancelado';
       case 'VENCIDO':

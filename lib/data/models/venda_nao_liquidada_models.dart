@@ -6,6 +6,8 @@ class VendaNaoLiquidadaModel {
     required this.idOperacaoFinanceira,
     required this.idOperacaoApp,
     this.codigoOperacao = '',
+    this.revisaoAutorizada = true,
+    this.permitePerda = false,
     required this.descricao,
     required this.valorOriginal,
     required this.valorAberto,
@@ -41,6 +43,22 @@ class VendaNaoLiquidadaModel {
   final List<VendaNaoLiquidadaItemModel> itens;
   final List<VendaNaoLiquidadaRecebimentoModel> recebimentos;
 
+  final bool revisaoAutorizada;
+  final bool permitePerda;
+
+  bool get parcialmenteRecebida =>
+      status.toUpperCase().contains('PARCIAL') || valorOriginal > valorAberto;
+
+  bool venceNoPeriodo(DateTime inicio, DateTime fim) {
+    final data = dataVencimento ?? dataCompetencia;
+    if (data == null) return false;
+    final dia = DateTime(data.year, data.month, data.day);
+    return !dia.isBefore(inicio) && !dia.isAfter(fim);
+  }
+
+  bool get permiteRevisao => revisaoAutorizada && status.toUpperCase() == 'PENDENTE' && recebimentos.isEmpty &&
+      valorAberto > 0 && (valorOriginal - valorAberto).abs() < 0.005;
+
   factory VendaNaoLiquidadaModel.fromJson(Map<String, dynamic> json) {
     final dynamic itensJson = json['itens'];
     final dynamic recebimentosJson =
@@ -49,6 +67,8 @@ class VendaNaoLiquidadaModel {
       idRecebimento: (json['idRecebimento'] ?? '').toString(),
       idOperacaoFinanceira: (json['idOperacaoFinanceira'] ?? '').toString(),
       idOperacaoApp: (json['idOperacaoApp'] ?? '').toString(),
+      permitePerda: json['permitePerda'] == true,
+      revisaoAutorizada: json['permiteRevisao'] != false,
       codigoOperacao: (json['codigoOperacao'] ?? '').toString(),
       descricao: (json['descricao'] ?? 'Venda não liquidada').toString(),
       valorOriginal: _toDouble(json['valorOriginal']),

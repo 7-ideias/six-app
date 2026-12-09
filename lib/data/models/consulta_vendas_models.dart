@@ -292,6 +292,8 @@ class VendaDetalheResponse {
     required this.recebimentos,
     required this.devolucoes,
     required this.historico,
+    this.idRecebimento,
+    this.saldoPerda = 0,
   });
 
   final VendaConsultaResumo resumo;
@@ -300,9 +302,13 @@ class VendaDetalheResponse {
   final List<RecebimentoVendaDetalhe> recebimentos;
   final List<DevolucaoVendaDetalhe> devolucoes;
   final List<EventoVendaDetalhe> historico;
+  final String? idRecebimento;
+  final double saldoPerda;
 
   factory VendaDetalheResponse.fromJson(Map<String, dynamic> json) {
     return VendaDetalheResponse(
+      idRecebimento: json['idRecebimento']?.toString(),
+      saldoPerda: _asDouble(json['saldoPerda']),
       resumo: VendaConsultaResumo.fromJson(_asMap(json['resumo'])),
       descricao: json['descricao']?.toString() ?? '',
       itens: _asList(json['itens'])
@@ -550,6 +556,14 @@ class ItemTrocaDetalhe {
 }
 
 class EventoVendaDetalhe {
+  String? get chaveDeTraducao => switch (tipo) {
+    'REGISTRAR_PERDA' => 'loss.registered',
+    'REABRIR_COBRANCA' => 'loss.reopened',
+    'RECUPERAR_PERDA' => 'loss.recovered',
+    'RECEBIMENTO_ESTORNADO' => 'receipt.reversed',
+    _ => null,
+  };
+
   const EventoVendaDetalhe({
     required this.dataHora,
     required this.tipo,

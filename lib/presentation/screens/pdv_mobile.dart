@@ -114,6 +114,13 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   bool _erroSessaoCaixa = false;
   CaixaSessao? _sessaoCaixa;
 
+  bool get _itensRevisados {
+    final venda = widget.vendaNaoLiquidada;
+    if (venda == null) return false;
+    return jsonEncode(venda.itens.map((i) => i.toJson()).toList()) !=
+        jsonEncode(_itens.map((i) => i.toVendaNaoLiquidadaItem().toJson()).toList());
+  }
+
   bool get _editandoVendaNaoLiquidada => widget.vendaNaoLiquidada != null;
   double get _total => _itens.fold<double>(0, (s, item) => s + item.subtotal);
   int get _quantidadeItens =>
@@ -199,7 +206,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   bool get _podeVender =>
       context.read<ColaboradorAutorizacoesProvider>().podeRegistrarVendaPdv &&
-      !_aguardandoCaixaParaVenda;
+      !_aguardandoCaixaParaVenda && (!_editandoVendaNaoLiquidada || widget.vendaNaoLiquidada!.permiteRevisao);
   bool get _podeReceber =>
       context.read<ColaboradorAutorizacoesProvider>().podeReceberVendaPdv;
 
@@ -522,7 +529,23 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   Future<void> _receberDepois() async {
     if (_editandoVendaNaoLiquidada) {
-      Navigator.of(context).pop(false);
+      final venda = widget.vendaNaoLiquidada!;
+      if (!_podeVender || !venda.permiteRevisao || _enviando || _itens.isEmpty) return;
+      if (!_itensRevisados) {
+        Navigator.of(context).pop(false);
+        return;
+      }
+      setState(() => _enviando = true);
+      try {
+        await _vendaNaoLiquidadaApiClient.salvarItens(venda, _itens.map((i) => i.toVendaNaoLiquidadaItem()).toList());
+        await _vincularExecucoesPendentesAVendaExistente(venda);
+        if (mounted) Navigator.of(context).pop(true);
+      } catch (erro) {
+        if (mounted) _mostrarSnack(context.t(erro is VendaNaoLiquidadaApiException && erro.statusCode == 409
+            ? 'sale.resume.conflict' : 'sale.resume.retry'));
+      } finally {
+        if (mounted) setState(() => _enviando = false);
+      }
       return;
     }
     if (!_podeVender) {
@@ -576,7 +599,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            'Receber depois',
+                            context.t('sale.resume.later'),
                             style: theme.textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w900,
                             ),
@@ -598,7 +621,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                 FilledButton.icon(
                   onPressed: () => Navigator.of(bottomSheetContext).pop(true),
                   icon: Icon(Icons.check_circle_outline),
-                  label: Text('Registrar para receber depois'),
+                  label: Text(context.t('sale.resume.confirm')),
                   style: FilledButton.styleFrom(
                     minimumSize: Size.fromHeight(50),
                     shape: RoundedRectangleBorder(
@@ -767,8 +790,19 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     });
   }
 
-  void _cancelarVenda() {
+  Future<void> _cancelarVenda() async {
     if (_editandoVendaNaoLiquidada) {
+      if (_itensRevisados) {
+        final sair = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+          title: Text(ctx.t('pdv.openSale.discardTitle')),
+          content: Text(ctx.t('pdv.openSale.discardMessage')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.t('sale.resume.keepEditing'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.t('pdv.openSale.discardAction'))),
+          ],
+        ));
+        if (sair != true || !mounted) return;
+      }
       Navigator.of(context).pop(false);
       return;
     }
@@ -861,10 +895,15 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     final temItens = _itens.isNotEmpty;
     final bottomPadding = temItens ? 16.0 : 28.0;
 
-    return SixMobilePageShell(
+    return PopScope(
+      canPop: !_enviando && (!_editandoVendaNaoLiquidada || !_itensRevisados),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_enviando) _cancelarVenda();
+      },
+      child: SixMobilePageShell(
       title:
           _editandoVendaNaoLiquidada
-              ? 'Receber venda'
+              ? context.t('sale.resume.edit')
               : context.t('web.navigation.operations.pos'),
       backgroundColor: SixMobilePalette.background,
       primaryColor: SixMobilePalette.primary,
@@ -990,6 +1029,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
         );
       },
       bottomNavigationBar: skeleton || _aguardandoCaixaParaVenda || _itens.isEmpty ? null : _buildBottomActions(),
+      ),
     );
   }
 
@@ -2488,7 +2528,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   child: OutlinedButton.icon(
                     onPressed:
                         _enviando ||
-                                (!_editandoVendaNaoLiquidada && !_podeVender)
+                                (!_podeVender || (_editandoVendaNaoLiquidada && !widget.vendaNaoLiquidada!.permiteRevisao))
                             ? null
                             : _receberDepois,
                     icon: Icon(
@@ -2497,7 +2537,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                           : Icons.schedule_send_outlined,
                     ),
                     label: Text(
-                      _editandoVendaNaoLiquidada ? 'Voltar' : 'Receber depois',
+                      context.t('sale.resume.later'),
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: SixMobilePalette.accent,
@@ -2514,7 +2554,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _enviando ? null : _cancelarVenda,
                     icon: Icon(Icons.close_rounded),
-                    label: Text('Cancelar'),
+                    label: Text(_editandoVendaNaoLiquidada ? context.t('common.back', fallback: 'Voltar') : 'Cancelar'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: SixMobilePalette.error,
                       side: BorderSide(color: SixMobilePalette.errorBorder),

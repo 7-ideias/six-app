@@ -239,9 +239,9 @@ void main() {
       expect(productSelectionCalls, 1);
       expect(cashNavigationCalls, 0);
       expect(find.widgetWithText(FilledButton, 'Finalizar venda'), findsNothing);
-      await _tapText(tester, 'Receber depois');
+      await _tapText(tester, 'Continuar depois');
       await tester.pumpAndSettle();
-      await _tapText(tester, 'Registrar para receber depois');
+      await _tapText(tester, 'Salvar venda em aberto');
       await tester.pumpAndSettle();
       expect(operacoes.finalizarCalls, 1);
       expect(operacoes.lastInput?.receberDepois, isTrue);
@@ -448,11 +448,11 @@ void main() {
     );
     expect(find.text(_longProductName), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Receber depois'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Continuar depois'));
     await tester.pumpAndSettle();
-    expect(find.text('Receber depois'), findsWidgets);
+    expect(find.text('Continuar depois'), findsWidgets);
     await tester.tap(
-      find.widgetWithText(FilledButton, 'Registrar para receber depois'),
+      find.widgetWithText(FilledButton, 'Salvar venda em aberto'),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 260));
@@ -498,10 +498,10 @@ void main() {
 
     await _tapText(tester, 'Adicionar produto ou serviço');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Receber depois'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Continuar depois'));
     await tester.pumpAndSettle();
     await tester.tap(
-      find.widgetWithText(FilledButton, 'Registrar para receber depois'),
+      find.widgetWithText(FilledButton, 'Salvar venda em aberto'),
     );
     await tester.pumpAndSettle();
 
@@ -510,6 +510,22 @@ void main() {
       ProcedureOperationPoint.saleFinishBefore,
     ]);
     expect(operacaoService.finalizarCalls, 1);
+  });
+
+  testWidgets('Continuar depois salva quantidade na venda retomada sem receber', (tester) async {
+    final api = _FakeVendaNaoLiquidadaApiClient();
+    final operacoes = _FakeOperacaoService();
+    await _pumpPdv(tester, themeCase: _darkTheme, operacaoService: operacoes,
+        vendaNaoLiquidadaApiClient: api, vendaNaoLiquidada: _pendingSale(), size: const Size(480, 1600));
+    final aumentar = find.bySemanticsLabel('Aumentar quantidade').first;
+    await tester.ensureVisible(aumentar);
+    await tester.tap(aumentar);
+    await tester.pumpAndSettle();
+    await _tapText(tester, 'Continuar depois');
+    expect(api.lastIdRecebimento, 'recebimento-pdv');
+    expect(api.itensSalvos!.first.quantidade, 3);
+    expect(api.liquidarCalls, 0);
+    expect(operacoes.finalizarCalls, 0);
   });
 
   testWidgets('open sale receiving liquidates selected pending sale only', (
@@ -947,7 +963,7 @@ VendaNaoLiquidadaModel _pendingSale() {
     descricao: 'Venda PDV em aberto',
     valorOriginal: 190,
     valorAberto: 190,
-    status: 'PENDENTE_PAGAMENTO',
+    status: 'PENDENTE',
     codigoTipoRecebimento: 'tipo2',
     dataCompetencia: DateTime(2026, 8, 8),
     dataVencimento: DateTime(2026, 8, 15),
@@ -1043,6 +1059,14 @@ class _FakeVendaNaoLiquidadaApiClient extends VendaNaoLiquidadaApiClient {
     : super(httpClient: MockClient((_) async => http.Response('{}', 200)));
 
   int liquidarCalls = 0;
+  List<VendaNaoLiquidadaItemModel>? itensSalvos;
+
+  @override
+  Future<void> salvarItens(VendaNaoLiquidadaModel venda, List<VendaNaoLiquidadaItemModel> itens) async {
+    lastIdRecebimento = venda.idRecebimento;
+    itensSalvos = itens;
+  }
+
   String? lastIdRecebimento;
   LiquidarVendaNaoLiquidadaInput? lastInput;
 

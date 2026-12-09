@@ -69,6 +69,7 @@ class HttpColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
             id: item['id'] as String? ?? '',
             nome: item['nome'] as String? ?? '',
             email: item['email'] as String? ?? '',
+            foto: item['foto'] as String?,
           ),
         )
         .toList(growable: false);
