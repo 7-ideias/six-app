@@ -151,41 +151,58 @@ class _ConsultaNumeroVendaState extends State<ConsultaNumeroVenda>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: _numero,
-          keyboardType: TextInputType.number,
-          inputFormatters: [NumeroVendaInput.formato],
-          textInputAction: TextInputAction.search,
-          onSubmitted: (_) => _buscar(),
-          onChanged: _alterar,
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            filled: ativo,
-            fillColor: cores.primaryContainer.withValues(alpha: 0.4),
-            prefixIcon: ativo ? Icon(Icons.tag, color: cores.primary) : null,
-            helperText: ativo ? context.t('sale.searchAllTime') : null,
-            labelText: context.t('sale.numberSearch'),
-            errorText: _erro == null ? null : context.t(_erro!),
-            errorMaxLines: 2,
-            suffixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LimparCampoVenda(_numero, aoLimpar: () => _alterar('')),
-                IconButton(
-                  tooltip: context.t('sale.numberSearch'),
-                  onPressed:
-                      !_buscando && NumeroVendaInput.valido(_numero.text)
-                          ? _buscar
-                          : null,
-                  icon:
-                      _buscando
-                          ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                          : const Icon(Icons.search),
-                ),
-              ],
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 2, bottom: 6),
+          child: ExcludeSemantics(
+            child: Text(
+              context.t('sale.numberSearch'),
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: cores.onSurface),
+            ),
+          ),
+        ),
+        Semantics(
+          label: context.t('sale.numberSearch'),
+          child: TextField(
+            controller: _numero,
+            keyboardType: TextInputType.number,
+            inputFormatters: [NumeroVendaInput.formato],
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _buscar(),
+            onChanged: _alterar,
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 14,
+              ),
+              filled: ativo,
+              fillColor: cores.primaryContainer.withValues(alpha: 0.4),
+              prefixIcon: ativo ? Icon(Icons.tag, color: cores.primary) : null,
+              helperText: ativo ? context.t('sale.searchAllTime') : null,
+              errorText: _erro == null ? null : context.t(_erro!),
+              errorMaxLines: 2,
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  LimparCampoVenda(_numero, aoLimpar: () => _alterar('')),
+                  IconButton(
+                    tooltip: context.t('sale.numberSearch'),
+                    onPressed:
+                        !_buscando && NumeroVendaInput.valido(_numero.text)
+                            ? _buscar
+                            : null,
+                    icon:
+                        _buscando
+                            ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                            : const Icon(Icons.search),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
