@@ -46,14 +46,17 @@ void main() {
   for (final mobile in [false, true]) {
     testWidgets('Busca exata funciona fora da lista e preserva filtros (mobile=$mobile)', (tester) async {
       SharedPreferences.setMockInitialValues({});
-      final api = _Vendas();
+      final api = _Vendas({
+        'vendas': [{'idOperacao': 'anterior', 'codigoOperacao': '1796672302900', 'nomeCliente': 'Cliente anterior'}],
+        'totalElementos': 1, 'totalPaginas': 1,
+      });
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(mobile ? 420 : 1400, 2200);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
       await tester.pumpWidget(ChangeNotifierProvider(
         create: (_) => LocaleSettingsProvider(regionalizacaoService: RegionalizacaoService(apiClient: HttpRegionalizacaoApiClient())),
-        child: MaterialApp(home: Scaffold(body: mobile
+        child: MaterialApp(theme: mobile ? ThemeData.dark() : ThemeData.light(), home: Scaffold(body: mobile
             ? ConsultaVendasMobileScreen(apiClient: api, vendedoresLoader: () async => [])
             : ConsultaVendasWebPage(apiClient: api, vendedoresLoader: () async => []))),
       ));
@@ -62,7 +65,26 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       await tester.ensureVisible(campo);
+      final filtro = mobile
+          ? find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText != null)
+          : _campo('search');
+      for (var frame = 0; frame < 40 && filtro.evaluate().isEmpty; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.enterText(filtro, 'Cabo USB');
+      await tester.pump();
+      await tester.tap(campo);
+      await tester.pump();
+      expect(filtro, findsOneWidget);
       final filtrosAntes = api.consultas.length;
+      await tester.enterText(campo, '1');
+      await tester.pump();
+      expect(filtro, findsNothing);
+      expect(find.text('Cliente anterior'), findsNothing);
+      final lupa = find.descendant(of: campo, matching: find.widgetWithIcon(IconButton, Icons.search));
+      expect(tester.widget<IconButton>(lupa).onPressed, isNull);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      expect(api.detalhes, isEmpty);
       await tester.enterText(campo, '1796672302912');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pump();
@@ -73,12 +95,20 @@ void main() {
       await tester.pump();
       expect(tester.widget<TextField>(campo).controller!.text, isEmpty);
       expect(limpar, findsNothing);
+      expect(tester.widget<TextField>(filtro).controller!.text, 'Cabo USB');
+      expect(find.text('Cliente anterior'), findsWidgets);
       await tester.enterText(campo, '1796672302913');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(api.detalhes, ['1796672302912', '1796672302913']);
-      expect(find.text('Venda fora do período'), findsWidgets);
+      expect(find.text('Michelli'), findsWidgets);
+      expect(find.text('Cliente anterior'), findsNothing);
+      await tester.enterText(campo, '');
+      await tester.pump();
+      expect(find.text('Michelli'), findsNothing);
+      expect(tester.widget<TextField>(filtro).controller!.text, 'Cabo USB');
+      expect(find.text('Cliente anterior'), findsWidgets);
       expect(api.consultas.length, filtrosAntes);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

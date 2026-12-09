@@ -74,20 +74,28 @@ class ConsultaNumeroVenda extends StatefulWidget {
   const ConsultaNumeroVenda({
     super.key,
     required this.api,
-    required this.abrir,
+    required this.onModoAlterado,
+    required this.resultadoBuilder,
   });
   final ConsultaVendasApiClient api;
-  final Future<void> Function(String numero, VendaDetalheResponse detalhe)
-  abrir;
+  final ValueChanged<bool> onModoAlterado;
+  final Widget Function(VendaDetalheResponse detalhe, VoidCallback atualizar)
+  resultadoBuilder;
 
   @override
   State<ConsultaNumeroVenda> createState() => _ConsultaNumeroVendaState();
 }
 
-class _ConsultaNumeroVendaState extends State<ConsultaNumeroVenda> {
+class _ConsultaNumeroVendaState extends State<ConsultaNumeroVenda>
+    with AutomaticKeepAliveClientMixin {
   final _numero = TextEditingController();
   bool _buscando = false;
+  int _consulta = 0;
   String? _erro;
+  VendaDetalheResponse? _resultado;
+
+  @override
+  bool get wantKeepAlive => _numero.text.isNotEmpty;
 
   @override
   void dispose() {
@@ -95,24 +103,33 @@ class _ConsultaNumeroVendaState extends State<ConsultaNumeroVenda> {
     super.dispose();
   }
 
-  Future<void> _buscar() async {
-    if (_buscando) return;
-    final numero = _numero.text;
-    if (!NumeroVendaInput.valido(numero)) {
-      setState(() => _erro = 'sale.numberInvalid');
-      return;
-    }
+  void _alterar(String texto) {
     setState(() {
-      _buscando = true;
+      _consulta++;
+      _resultado = null;
       _erro = null;
+      _buscando = false;
+    });
+    updateKeepAlive();
+    widget.onModoAlterado(texto.isNotEmpty);
+  }
+
+  Future<void> _buscar() async {
+    if (!mounted) return;
+    final numero = _numero.text;
+    if (_buscando || !NumeroVendaInput.valido(numero)) return;
+    final consulta = ++_consulta;
+    setState(() {
+      _resultado = null;
+      _erro = null;
+      _buscando = true;
     });
     try {
       final detalhe = await widget.api.detalhar(numero);
-      if (mounted && _numero.text == numero) {
-        await widget.abrir(numero, detalhe);
-      }
+      if (mounted && consulta == _consulta)
+        setState(() => _resultado = detalhe);
     } catch (error) {
-      if (mounted && _numero.text == numero) {
+      if (mounted && consulta == _consulta) {
         setState(
           () =>
               _erro =
@@ -122,45 +139,61 @@ class _ConsultaNumeroVendaState extends State<ConsultaNumeroVenda> {
         );
       }
     } finally {
-      if (mounted) setState(() => _buscando = false);
+      if (mounted && consulta == _consulta) setState(() => _buscando = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: _numero,
-    keyboardType: TextInputType.number,
-    inputFormatters: [NumeroVendaInput.formato],
-    textInputAction: TextInputAction.search,
-    onSubmitted: (_) => _buscar(),
-    onChanged: (_) {
-      if (_erro != null) setState(() => _erro = null);
-    },
-    decoration: InputDecoration(
-      border: const OutlineInputBorder(),
-      labelText: context.t('sale.numberSearch'),
-      errorText: _erro == null ? null : context.t(_erro!),
-      errorMaxLines: 2,
-      suffixIcon: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          LimparCampoVenda(
-            _numero,
-            aoLimpar: () => setState(() => _erro = null),
+  Widget build(BuildContext context) {
+    super.build(context);
+    final ativo = _numero.text.isNotEmpty;
+    final cores = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _numero,
+          keyboardType: TextInputType.number,
+          inputFormatters: [NumeroVendaInput.formato],
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _buscar(),
+          onChanged: _alterar,
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            filled: ativo,
+            fillColor: cores.primaryContainer.withValues(alpha: 0.4),
+            prefixIcon: ativo ? Icon(Icons.tag, color: cores.primary) : null,
+            helperText: ativo ? context.t('sale.searchAllTime') : null,
+            labelText: context.t('sale.numberSearch'),
+            errorText: _erro == null ? null : context.t(_erro!),
+            errorMaxLines: 2,
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LimparCampoVenda(_numero, aoLimpar: () => _alterar('')),
+                IconButton(
+                  tooltip: context.t('sale.numberSearch'),
+                  onPressed:
+                      !_buscando && NumeroVendaInput.valido(_numero.text)
+                          ? _buscar
+                          : null,
+                  icon:
+                      _buscando
+                          ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                          : const Icon(Icons.search),
+                ),
+              ],
+            ),
           ),
-          IconButton(
-            tooltip: context.t('sale.numberSearch'),
-            onPressed: _buscando ? null : _buscar,
-            icon:
-                _buscando
-                    ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                    : const Icon(Icons.search),
-          ),
+        ),
+        if (_resultado != null) ...[
+          const SizedBox(height: 12),
+          widget.resultadoBuilder(_resultado!, _buscar),
         ],
-      ),
-    ),
-  );
+      ],
+    );
+  }
 }
