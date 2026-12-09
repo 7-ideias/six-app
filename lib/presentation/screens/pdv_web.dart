@@ -2349,7 +2349,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                 style: _pdvOutlinedCtaStyle(),
               ),
 
-              if (_podeReceberPdv)
+              if (_podeReceberPdv && !escolha)
               OutlinedButton.icon(
                 onPressed: _abrirVendasAReceberWeb,
                 icon: const Icon(Icons.receipt_long_outlined),
@@ -2510,40 +2510,29 @@ extension _PdvWeb on _PaginaPrincipalWebState {
     );
   }
 
-  Widget _buildEscolhaAtendimentoWeb(bool podeVender) {
-    Widget opcao(String titulo, String descricao, IconData icone, VoidCallback abrir) {
-      return SizedBox(
-        width: 310,
-        child: Card.outlined(
-          color: _pdvTheme.cardBackground,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            leading: Icon(icone, color: _pdvTheme.iconColor),
-            title: Text(context.t(titulo)),
-            subtitle: Text(context.t(descricao)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: abrir,
-          ),
-        ),
-      );
-    }
-
-    return Center(child: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+  Widget _buildEscolhaAtendimentoWeb() {
+    final acesso = context.watch<ColaboradorAutorizacoesProvider>();
+    return Center(child: SingleChildScrollView(padding: const EdgeInsets.all(16),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (podeVender) Text(context.t('pdv.start.title'), style: Theme.of(context).textTheme.headlineSmall),
+        Text(context.t('pdv.start.title'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 16),
-        Wrap(alignment: WrapAlignment.center, spacing: 16, runSpacing: 8, children: [
-          if (podeVender) opcao('homeToday.sale', 'pdv.start.saleHint', Icons.shopping_cart_outlined, _escolherNovaVenda),
-          opcao('assist.new', 'pdv.start.serviceHint', Icons.build_outlined, _abrirAssistenciaPdv),
-        ]),
-      ]),
-    ));
+        FrenteCaixaCards(venda: acesso.podeRegistrarVendaPdv ? _escolherNovaVenda : null,
+          assistencia: acesso.podeLancarAssistenciaTecnica ? _abrirAssistenciaPdv : null,
+          receberVenda: acesso.podeReceberVendaPdv ? _abrirVendasAReceberWeb : null,
+          receberAssistencia: acesso.podeAcessarRecebiveisOs ? () => showSixWebAnimatedDialog<void>(
+            context: context, builder: (ctx) => Dialog(clipBehavior: Clip.antiAlias, child: SizedBox(
+              width: MediaQuery.sizeOf(ctx).width * .9, height: MediaQuery.sizeOf(ctx).height * .86,
+              child: const AtendimentosTecnicosListaWebPage(modoCaixa: true)))) : null),
+      ])));
   }
 
+  Widget _voltarDaNovaVenda() => TextButton.icon(
+    onPressed: _registrandoReceberDepois || _recebendoVendaNaoLiquidada ? null : _cancelarNovaVenda,
+    icon: const Icon(Icons.arrow_back), label: Text(context.t('common.cancel')),
+  );
+
   Widget _buildAreaVenda(double total) {
-    final acesso = context.watch<ColaboradorAutorizacoesProvider>();
-    final escolha = acesso.podeLancarAssistenciaTecnica && !_vendaEscolhida &&
+    final escolha = !_vendaEscolhida &&
         !_vendaPossuiItens && !_consultandoVendaNaoLiquidada && !_clienteSelecionadoNaVenda;
     if (_aguardandoCaixaParaVenda && !escolha) {
       final checking = _carregandoSessaoCaixaPdv;
@@ -2562,6 +2551,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (_vendaEscolhida) _voltarDaNovaVenda(),
                       if (checking)
                         const CircularProgressIndicator()
                       else
@@ -2612,12 +2602,13 @@ extension _PdvWeb on _PaginaPrincipalWebState {
             return Column(
               children: <Widget>[
                 _buildCabecalhoVendaCompacto(escolha: escolha),
+                if (_vendaEscolhida && !_consultandoVendaNaoLiquidada) Align(alignment: Alignment.centerLeft, child: _voltarDaNovaVenda()),
                 const SizedBox(height: 10),
                 if (_consultandoVendaNaoLiquidada) ...<Widget>[
                   _buildAvisoVendaNaoLiquidadaEmConsulta(),
                   const SizedBox(height: 10),
                 ],
-                if (!escolha || _pdvPodeLancarVenda) _buildLeituraBuscaItem(),
+                if (!escolha) _buildLeituraBuscaItem(),
                 const SizedBox(height: 10),
                 Expanded(
                   child:
@@ -2664,7 +2655,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                                   ),
                                 ],
                               ))
-                          : escolha ? _buildEscolhaAtendimentoWeb(acesso.podeRegistrarVendaPdv) : _buildSecaoItensVenda(),
+                          : escolha ? _buildEscolhaAtendimentoWeb() : _buildSecaoItensVenda(),
                 ),
                 const SizedBox(height: 10),
                 if (!escolha || _podeReceberPdv) _buildBarraFechamento(total, escolha: escolha),

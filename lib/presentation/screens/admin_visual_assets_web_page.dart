@@ -554,7 +554,7 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
             service: _service,
             imageUrl: panel.slots
                 .where((slot) => slot.platform == 'WEB' &&
-                    !slot.slot.startsWith('PDV_SELECAO_') &&
+                    !slot.slot.startsWith('PDV_') &&
                     (slot.current ?? slot.fallback) != null,)
                 .map((slot) => (slot.current ?? slot.fallback)!.imageUrl)
                 .firstOrNull,
@@ -600,7 +600,7 @@ bool _inImageGroup(AdminVisualAssetSlotPanel slot, String group) {
     'GESTAO_FINANCEIRO',
     'GESTAO_CONFIGURACOES',
   }.contains(slot.slot)) return false;
-  if (slot.slot.startsWith('PDV_SELECAO_')) return group == 'PDV';
+  if (slot.slot.startsWith('PDV_')) return group == 'PDV';
   return slot.platform == group;
 }
 
@@ -3063,6 +3063,14 @@ class _VisualAssetsTexts {
       return '${context.t('staff.groups.atendimento')} · ${context.t(acao)}';
     }
     final labels = <String, List<String>>{
+      'PDV_FRENTE_WEB_NOVA_VENDA': ['Web · Nova venda', 'Web · New sale', 'Web · Nueva venta'],
+      'PDV_FRENTE_WEB_NOVA_ASSISTENCIA': ['Web · Nova assistência técnica', 'Web · New repair order', 'Web · Nueva asistencia técnica'],
+      'PDV_FRENTE_WEB_VENDAS_A_RECEBER': ['Web · Vendas a receber', 'Web · Sales receivables', 'Web · Ventas por cobrar'],
+      'PDV_FRENTE_WEB_ASSISTENCIAS_A_RECEBER': ['Web · Serviços a receber', 'Web · Service receivables', 'Web · Servicios por cobrar'],
+      'PDV_FRENTE_MOBILE_NOVA_VENDA': ['Mobile · Nova venda', 'Mobile · New sale', 'Mobile · Nueva venta'],
+      'PDV_FRENTE_MOBILE_NOVA_ASSISTENCIA': ['Mobile · Nova assistência técnica', 'Mobile · New repair order', 'Mobile · Nueva asistencia técnica'],
+      'PDV_FRENTE_MOBILE_VENDAS_A_RECEBER': ['Mobile · Vendas a receber', 'Mobile · Sales receivables', 'Mobile · Ventas por cobrar'],
+      'PDV_FRENTE_MOBILE_ASSISTENCIAS_A_RECEBER': ['Mobile · Serviços a receber', 'Mobile · Service receivables', 'Mobile · Servicios por cobrar'],
       'PDV_SELECAO_WEB_PRODUTO': ['Web · Produtos', 'Web · Products', 'Web · Productos'],
       'PDV_SELECAO_WEB_SERVICO': ['Web · Serviços', 'Web · Services', 'Web · Servicios'],
       'PDV_SELECAO_MOBILE_PRODUTO': ['Mobile · Produtos', 'Mobile · Products', 'Mobile · Productos'],

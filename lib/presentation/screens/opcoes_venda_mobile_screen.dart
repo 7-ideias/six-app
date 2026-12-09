@@ -186,6 +186,7 @@ class _OpcoesVendaMobileScreenState extends State<OpcoesVendaMobileScreen> {
         .where((item) => switch (item) {
           VendasMobileCardPreferencia.novaVenda => permissoes?.podeAcessarFrenteCaixa == true,
           VendasMobileCardPreferencia.vendasAReceber => permissoes?.podeReceberVendaPdv == true,
+          VendasMobileCardPreferencia.novaAssistencia || VendasMobileCardPreferencia.assistenciasAReceber => false,
           VendasMobileCardPreferencia.consultarVendas => permissoes?.podeConsultarVendas == true,
         })
         .map((preferencia) => actions[preferencia]!)
@@ -273,6 +274,8 @@ class _OpcoesVendaMobileScreenState extends State<OpcoesVendaMobileScreen> {
                                   permissao: switch (actions[index].preferencia) {
                                     VendasMobileCardPreferencia.novaVenda => PermissaoColaborador.vendas,
                                     VendasMobileCardPreferencia.vendasAReceber => PermissaoColaborador.receber,
+                                    VendasMobileCardPreferencia.novaAssistencia => PermissaoColaborador.criarOs,
+                                    VendasMobileCardPreferencia.assistenciasAReceber => PermissaoColaborador.receber,
                                     VendasMobileCardPreferencia.consultarVendas => PermissaoColaborador.resumo,
                                   },
                                   title: actions[index].title,

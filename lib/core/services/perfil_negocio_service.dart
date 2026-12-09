@@ -53,6 +53,11 @@ class PerfilNegocioService {
         ),
       );
 
+  Future<Map<String, String>> imagensFrenteCaixa(String empresaId) async =>
+      pdvSelecaoUrls(await _request('GET',
+        '/pdv/selecao/assets/frente-caixa?plataforma=${kIsWeb ? 'WEB' : 'MOBILE'}', empresaId),
+        keys: frenteCaixaImageKeys);
+
   Future<Map<String, String>> imagensSelecaoPdv(String empresaId) async {
     return pdvSelecaoUrls(
       await _request(

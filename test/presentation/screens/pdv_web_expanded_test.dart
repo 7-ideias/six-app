@@ -41,6 +41,8 @@ void main() {
 
     expect(find.text('Frente de caixa'), findsOneWidget);
 
+    await tester.tap(find.text('Nova venda'));
+    await tester.pump();
     await tester.tap(find.byTooltip('Expandir frente de caixa'));
     await tester.pump();
 
@@ -64,6 +66,8 @@ void main() {
       expect(acionarPdvFrenteCaixaPeloElemento(page), isTrue);
       await tester.pump();
       await tester.pump();
+    await tester.tap(find.text('Nova venda'));
+    await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.f4);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -89,6 +93,8 @@ void main() {
     final page = tester.element(find.byType(PaginaPrincipalWeb));
     acionarPdvFrenteCaixaPeloElemento(page);
     await tester.pump();
+    await tester.pump();
+    await tester.tap(find.text('Nova venda'));
     await tester.pump();
     expect(find.text('Abrir caixa'), findsOneWidget);
     expect(find.text('Buscar item'), findsNothing);
@@ -126,10 +132,15 @@ void main() {
       await tester.pump();
       expect(find.text('Como deseja atender?'), findsOneWidget);
       expect(find.text('Nova assistência técnica'), findsOneWidget);
+      expect(find.text('Serviços a receber'), findsOneWidget);
+      expect(find.text('Vendas a receber'), findsOneWidget);
       expect(find.text('Continuar depois'), findsNothing);
       await tester.tap(find.text('Nova venda'));
       await tester.pump();
       expect(find.text('Abrir caixa'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pump();
+      expect(find.text('Como deseja atender?'), findsOneWidget);
     });
 
     testWidgets(
@@ -145,6 +156,8 @@ void main() {
         expect(acionarPdvFrenteCaixaPeloElemento(page), isTrue);
         await tester.pump();
         await tester.pump();
+    await tester.tap(find.text('Nova venda'));
+    await tester.pump();
         expect(find.text('Continuar depois'), findsOneWidget);
         expect(find.byTooltip('Operações de caixa'), findsNothing);
         expect(find.text('Vendas a receber'), findsNothing);

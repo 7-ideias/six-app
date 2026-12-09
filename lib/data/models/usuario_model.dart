@@ -908,7 +908,7 @@ extension AtendimentoMobileCardPreferenciaApi
   }
 }
 
-enum VendasMobileCardPreferencia { novaVenda, vendasAReceber, consultarVendas }
+enum VendasMobileCardPreferencia { novaVenda, novaAssistencia, vendasAReceber, assistenciasAReceber, consultarVendas }
 
 extension VendasMobileCardPreferenciaApi on VendasMobileCardPreferencia {
   String get codigo {
@@ -917,6 +917,10 @@ extension VendasMobileCardPreferenciaApi on VendasMobileCardPreferencia {
         return 'NOVA_VENDA';
       case VendasMobileCardPreferencia.vendasAReceber:
         return 'VENDAS_A_RECEBER';
+      case VendasMobileCardPreferencia.novaAssistencia:
+        return 'NOVA_ASSISTENCIA';
+      case VendasMobileCardPreferencia.assistenciasAReceber:
+        return 'ASSISTENCIAS_A_RECEBER';
       case VendasMobileCardPreferencia.consultarVendas:
         return 'CONSULTAR_VENDAS';
     }
@@ -929,6 +933,10 @@ extension VendasMobileCardPreferenciaApi on VendasMobileCardPreferencia {
         return VendasMobileCardPreferencia.novaVenda;
       case 'VENDAS_A_RECEBER':
         return VendasMobileCardPreferencia.vendasAReceber;
+      case 'NOVA_ASSISTENCIA':
+        return VendasMobileCardPreferencia.novaAssistencia;
+      case 'ASSISTENCIAS_A_RECEBER':
+        return VendasMobileCardPreferencia.assistenciasAReceber;
       case 'CONSULTAR_VENDAS':
         return VendasMobileCardPreferencia.consultarVendas;
       default:
@@ -936,12 +944,18 @@ extension VendasMobileCardPreferenciaApi on VendasMobileCardPreferencia {
     }
   }
 
-  static List<VendasMobileCardPreferencia> normalizarOrdem(dynamic value) =>
-      _normalizarOrdemDeCards<VendasMobileCardPreferencia>(
-        value,
-        VendasMobileCardPreferencia.values,
-        tryFromCodigo,
-      );
+  static List<VendasMobileCardPreferencia> normalizarOrdem(dynamic value) {
+    if (value is Iterable && value.length == 3) {
+      final ordem = value.map((v) => v is VendasMobileCardPreferencia ? v : tryFromCodigo(v)).toList();
+      if (ordem.contains(VendasMobileCardPreferencia.novaVenda) &&
+          ordem.contains(VendasMobileCardPreferencia.vendasAReceber) &&
+          ordem.contains(VendasMobileCardPreferencia.consultarVendas)) {
+        return [...ordem.cast<VendasMobileCardPreferencia>(),
+          VendasMobileCardPreferencia.novaAssistencia, VendasMobileCardPreferencia.assistenciasAReceber];
+      }
+    }
+    return _normalizarOrdemDeCards(value, VendasMobileCardPreferencia.values, tryFromCodigo);
+  }
 }
 
 enum ServicosMobileCardPreferencia {

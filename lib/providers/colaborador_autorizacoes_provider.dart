@@ -132,7 +132,8 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
   bool get podeConsultarVendas => ehAdministrador || podeVerQuantoVendeu;
   bool get podeGerenciarPerdas => ehAdministrador || autorizacoes.permissoesAdicionais.contains('VENDAS_GERENCIAR_PERDAS');
   bool get podeEstornarRecebimentos => ehAdministrador || autorizacoes.permissoesAdicionais.contains('CAIXA_ESTORNAR_RECEBIMENTOS');
-  bool get podeAcessarFrenteCaixa => podeRegistrarVendaPdv || podeReceberVendaPdv || podeLancarAssistenciaTecnica;
+  bool get podeAcessarFrenteCaixa => podeRegistrarVendaPdv || podeReceberVendaPdv || podeLancarAssistenciaTecnica || podeAcessarRecebiveisOs;
+  bool get podeAcessarRecebiveisOs => podeReceberOs || temAcaoOs('ENTREGAR');
   bool get podeRegistrarVendaPdv => ehAdministrador || podeFazerVenda;
   bool get podeReceberVendaPdv => ehAdministrador || podeReceberNoCaixa;
 

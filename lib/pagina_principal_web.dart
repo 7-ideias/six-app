@@ -1,3 +1,4 @@
+import 'presentation/components/frente_caixa_cards.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -1681,17 +1682,14 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       _moduloAtual = ModuloCentralPDV.vendas;
     });
     _carregarSessaoCaixaPdv();
-    if (!acesso.podeRegistrarVendaPdv && acesso.podeLancarAssistenciaTecnica &&
-        !_vendaTemDadosTemporariosPreenchidos()) {
-      await _abrirAssistenciaPdv();
-      return;
-    }
+  }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _focarCodigoBarras();
-      }
-    });
+  void _cancelarNovaVenda() {
+    if (_vendaTemDadosTemporariosPreenchidos()) {
+      _confirmarLimparVendaAtual();
+    } else {
+      setState(() => _vendaEscolhida = false);
+    }
   }
 
   void _escolherNovaVenda() {

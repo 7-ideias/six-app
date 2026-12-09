@@ -7,6 +7,9 @@ class PermissoesPdvTeste extends ColaboradorAutorizacoesProvider {
   @override
   bool get podeConsultarCompras => consultarCompras;
 
+  @override
+  bool get podeReceberOs => receber && assistencia;
+
   final bool assistencia;
 
   @override

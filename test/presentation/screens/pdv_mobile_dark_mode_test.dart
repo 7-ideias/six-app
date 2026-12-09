@@ -58,6 +58,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Como deseja atender?'), findsNothing);
       expect(find.text('Adicionar produto ou serviço'), findsWidgets);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Como deseja atender?'), findsOneWidget);
     });
   }
 
@@ -174,7 +177,7 @@ void main() {
       session.complete(_openSession());
       await tester.pumpAndSettle();
       expect(skeleton, findsNothing);
-      expect(find.text('Adicionar produto ou serviço'), findsWidgets);
+      expect(find.text('Nova venda'), findsOneWidget);
       expect(find.text('Vendas a receber'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -199,6 +202,8 @@ void main() {
     await tester.pump();
     expect(find.text('Adicionar produto ou serviço'), findsNothing);
     session.complete(null);
+    await tester.pumpAndSettle();
+    await _tapText(tester, 'Nova venda');
     await tester.pumpAndSettle();
     expect(find.text('Adicionar produto ou serviço'), findsNothing);
     await tester.tap(find.text('Abrir caixa'));
@@ -243,6 +248,8 @@ void main() {
       expect(caixaApiClient.sessaoAtualCalls, 1);
 
       sessionCompleter.complete(null);
+      await tester.pumpAndSettle();
+      await _tapText(tester, 'Nova venda');
       await tester.pumpAndSettle();
 
       expect(find.text('Operações de caixa'), findsNothing);
@@ -722,12 +729,12 @@ Future<void> _pumpPdv(
   bool settle = true,
   bool receber = true,
   bool assistencia = false,
-}) {
+}) async {
   final _FakeCaixaApiClient effectiveCaixaApiClient =
       caixaApiClient ??
       _FakeCaixaApiClient(paymentTypes: paymentTypes ?? _paymentTypes());
 
-  return _pumpMobile(
+  await _pumpMobile(
     tester,
     brightness: themeCase.brightness,
     size: size,
@@ -754,6 +761,10 @@ Future<void> _pumpPdv(
       onSaleCompleted: onSaleCompleted,
     ),
   );
+  if (settle && !assistencia && vendaNaoLiquidada == null) {
+    await _tapText(tester, 'Nova venda');
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> _pumpMobile(
