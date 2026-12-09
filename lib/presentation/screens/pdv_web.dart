@@ -604,7 +604,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
     return false;
   }
 
-  Widget _buildCabecalhoVendaCompacto() {
+  Widget _buildCabecalhoVendaCompacto({bool escolha = false}) {
     final AppLocalizations? l10n = AppLocalizations.of(context);
     final bool expandido = _modoExpandidoFrenteCaixa;
     final bool temPagamentoConfirmado = _temPagamentoConfirmado();
@@ -730,7 +730,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                     );
                   },
                   child:
-                      _atalhosContextuaisDisponiveis
+                      !escolha && _atalhosContextuaisDisponiveis
                           ? Padding(
                             key: const ValueKey<String>('on-wrap'),
                             padding: const EdgeInsets.only(top: 8),
@@ -2229,7 +2229,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
     );
   }
 
-  Widget _buildBarraFechamento(double total) {
+  Widget _buildBarraFechamento(double total, {bool escolha = false}) {
     final AppLocalizations? l10n = AppLocalizations.of(context);
     final bool temItens = _vendaPossuiItens || _consultandoVendaNaoLiquidada;
     final bool podeLancarVenda = _pdvPodeLancarVenda;
@@ -2325,7 +2325,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                     ),
                 ],
               )
-              : _somenteRecebimento ? const SizedBox.shrink() : Text(
+              : escolha || _somenteRecebimento ? const SizedBox.shrink() : Text(
                 l10n?.pdvWebReadyToStartSaleHint ??
                     'Leia um item para iniciar uma nova venda.',
                 style: TextStyle(
@@ -2469,6 +2469,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
               ),
             ],
           );
+          if (escolha) return consultas;
           if (constraints.maxWidth >= 1450) {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -2509,8 +2510,42 @@ extension _PdvWeb on _PaginaPrincipalWebState {
     );
   }
 
+  Widget _buildEscolhaAtendimentoWeb(bool podeVender) {
+    Widget opcao(String titulo, String descricao, IconData icone, VoidCallback abrir) {
+      return SizedBox(
+        width: 310,
+        child: Card.outlined(
+          color: _pdvTheme.cardBackground,
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            leading: Icon(icone, color: _pdvTheme.iconColor),
+            title: Text(context.t(titulo)),
+            subtitle: Text(context.t(descricao)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: abrir,
+          ),
+        ),
+      );
+    }
+
+    return Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (podeVender) Text(context.t('pdv.start.title'), style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 16),
+        Wrap(alignment: WrapAlignment.center, spacing: 16, runSpacing: 8, children: [
+          if (podeVender) opcao('homeToday.sale', 'pdv.start.saleHint', Icons.shopping_cart_outlined, _escolherNovaVenda),
+          opcao('assist.new', 'pdv.start.serviceHint', Icons.build_outlined, _abrirAssistenciaPdv),
+        ]),
+      ]),
+    ));
+  }
+
   Widget _buildAreaVenda(double total) {
-    if (_aguardandoCaixaParaVenda) {
+    final acesso = context.watch<ColaboradorAutorizacoesProvider>();
+    final escolha = acesso.podeLancarAssistenciaTecnica && !_vendaEscolhida &&
+        !_vendaPossuiItens && !_consultandoVendaNaoLiquidada && !_clienteSelecionadoNaVenda;
+    if (_aguardandoCaixaParaVenda && !escolha) {
       final checking = _carregandoSessaoCaixaPdv;
       final failed = _erroSessaoCaixaPdv;
       final tokens = WebThemeTokens.of(context);
@@ -2567,7 +2602,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       child: Focus(
         autofocus: true,
         focusNode: _atalhosFocusNode,
-        onKeyEvent: _handleAtalhoPdv,
+        onKeyEvent: escolha ? null : _handleAtalhoPdv,
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final bool compactWidth = constraints.maxWidth < 1220;
@@ -2576,13 +2611,13 @@ extension _PdvWeb on _PaginaPrincipalWebState {
 
             return Column(
               children: <Widget>[
-                _buildCabecalhoVendaCompacto(),
+                _buildCabecalhoVendaCompacto(escolha: escolha),
                 const SizedBox(height: 10),
                 if (_consultandoVendaNaoLiquidada) ...<Widget>[
                   _buildAvisoVendaNaoLiquidadaEmConsulta(),
                   const SizedBox(height: 10),
                 ],
-                _buildLeituraBuscaItem(),
+                if (!escolha || _pdvPodeLancarVenda) _buildLeituraBuscaItem(),
                 const SizedBox(height: 10),
                 Expanded(
                   child:
@@ -2629,10 +2664,10 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                                   ),
                                 ],
                               ))
-                          : _buildSecaoItensVenda(),
+                          : escolha ? _buildEscolhaAtendimentoWeb(acesso.podeRegistrarVendaPdv) : _buildSecaoItensVenda(),
                 ),
                 const SizedBox(height: 10),
-                _buildBarraFechamento(total),
+                if (!escolha || _podeReceberPdv) _buildBarraFechamento(total, escolha: escolha),
               ],
             );
           },

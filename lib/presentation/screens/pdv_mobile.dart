@@ -39,6 +39,7 @@ import '../components/mobile/six_mobile_recebimento_bottom_sheet.dart';
 import '../components/mobile_motion.dart';
 import '../components/six_visual_asset_shimmer.dart';
 import '../coordinators/operational_procedure_flow_coordinator.dart';
+import 'atendimento_tecnico_mobile_screen.dart';
 import 'operacoes_caixa_mobile_screen.dart';
 import 'produto_list_mobile_screen.dart';
 
@@ -256,6 +257,30 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       MaterialPageRoute<void>(builder: (_) => pagina),
     );
     if (mounted) await _carregarSessaoCaixa();
+  }
+
+  bool _vendaEscolhida = false;
+  bool _abriuAssistenciaDireta = false;
+  bool _abrindoAssistencia = false;
+
+  Future<void> _abrirAssistencia() async {
+    if (_abrindoAssistencia || !context.read<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica) return;
+    _abrindoAssistencia = true;
+    try {
+      final procedimento = await _procedureCoordinator.execute(
+        context: context, operationPoint: ProcedureOperationPoint.technicalServiceStartBefore,
+      );
+      if (!mounted || !procedimento.shouldContinue ||
+          !context.read<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica) {
+        return;
+      }
+      final resultado = await Navigator.of(context).push<AtendimentoTecnicoCreateFlowResult>(
+        MaterialPageRoute(builder: (_) => const AtendimentoTecnicoMobileScreen()),
+      );
+      if (mounted && resultado != null) _mostrarSnack(resultado.feedbackMessage);
+    } finally {
+      _abrindoAssistencia = false;
+    }
   }
 
   bool _aberturaCatalogoEmCurso = false;
@@ -786,6 +811,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   void _limparVenda() {
     setState(() {
       _procedimentoInicialConcluido = false;
+      _vendaEscolhida = false;
       _itens.clear();
     });
   }
@@ -889,10 +915,19 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     }
     if (!aguardandoPermissoes) {
       registrarAcessoVisivel(context, permissoes.podeRegistrarVendaPdv
-          ? PermissaoColaborador.vendas : PermissaoColaborador.receber);
+          ? PermissaoColaborador.vendas
+          : permissoes.podeReceberVendaPdv ? PermissaoColaborador.receber : PermissaoColaborador.criarOs);
     }
     final skeleton = aguardandoPermissoes || (_podeReceber && _carregandoSessaoCaixa);
     final temItens = _itens.isNotEmpty;
+    final escolha = !skeleton && !temItens && !_editandoVendaNaoLiquidada &&
+        !_vendaEscolhida && permissoes.podeLancarAssistenciaTecnica;
+    if (escolha && !permissoes.podeRegistrarVendaPdv && !_abriuAssistenciaDireta) {
+      _abriuAssistenciaDireta = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _abrirAssistencia();
+      });
+    }
     final bottomPadding = temItens ? 16.0 : 28.0;
 
     return PopScope(
@@ -914,7 +949,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       initialContentSpacing: 4,
       scrollEffectOffset: 24,
       scrolledSurfaceOpacity: 0.66,
-      actions: !skeleton && _aguardandoCaixaParaVenda ? const <Widget>[] : <Widget>[
+      actions: escolha || (!skeleton && _aguardandoCaixaParaVenda) ? const <Widget>[] : <Widget>[
         IconButton(
           tooltip: context.t('pdv.addProductOrService'),
           onPressed:
@@ -942,7 +977,25 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
             physics: AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomPadding),
             children: <Widget>[
-              if (!skeleton && _aguardandoCaixaParaVenda)
+              if (escolha) ...[
+                if (_podeReceber) Align(child: _buildSessaoCaixaMobileChip()),
+                if (permissoes.podeRegistrarVendaPdv) ...[
+                  const SizedBox(height: 16),
+                  Text(context.t('pdv.start.title'), style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 12),
+                  _buildQuickActionButton(
+                    label: context.t('homeToday.sale'), helper: context.t('pdv.start.saleHint'),
+                    icon: Icons.shopping_cart_outlined, onTap: () => setState(() => _vendaEscolhida = true),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                _buildQuickActionButton(
+                  label: context.t('assist.new'), helper: context.t('pdv.start.serviceHint'),
+                  icon: Icons.build_outlined, onTap: _abrirAssistencia,
+                ),
+                if (_podeReceber) TextButton.icon(onPressed: _abrirOperacoesCaixaMobile,
+                  icon: const Icon(Icons.point_of_sale), label: Text(context.t('web.navigation.operations.cash'))),
+              ] else if (!skeleton && _aguardandoCaixaParaVenda)
                 _buildCaixaObrigatorioNotice()
               else ...<Widget>[
                 SixStaggeredEntry(

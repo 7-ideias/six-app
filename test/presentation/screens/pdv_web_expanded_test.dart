@@ -114,6 +114,24 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
+    testWidgets('Escolha de atendimento com caixa fechado ($brightness)', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 768));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_PdvExpandedTestApp(
+        open: false, receber: true, assistencia: true, brightness: brightness,
+      ));
+      await tester.pump();
+      acionarPdvFrenteCaixaPeloElemento(tester.element(find.byType(PaginaPrincipalWeb)));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Como deseja atender?'), findsOneWidget);
+      expect(find.text('Nova assistência técnica'), findsOneWidget);
+      expect(find.text('Continuar depois'), findsNothing);
+      await tester.tap(find.text('Nova venda'));
+      await tester.pump();
+      expect(find.text('Abrir caixa'), findsOneWidget);
+    });
+
     testWidgets(
       'vendedor pode lançar com caixa fechado e sem ações de recebimento ($brightness)',
       (tester) async {
@@ -171,10 +189,12 @@ class _FakeCaixaService extends Fake implements CaixaService {
 class _PdvExpandedTestApp extends StatelessWidget {
   const _PdvExpandedTestApp({
     this.open = true,
+    this.assistencia = false,
     this.receber,
     this.brightness = Brightness.light,
   });
   final bool open;
+  final bool assistencia;
   final Brightness brightness;
   final bool? receber;
 
@@ -184,7 +204,7 @@ class _PdvExpandedTestApp extends StatelessWidget {
       providers: <SingleChildWidget>[
         ChangeNotifierProvider<EmpresaProvider>.value(value: EmpresaProvider()),
         ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => PermissoesPdvTeste(receber: receber ?? open),
+          create: (_) => PermissoesPdvTeste(receber: receber ?? open, assistencia: assistencia),
         ),
         ChangeNotifierProvider<StreakProvider>(
           create:

@@ -212,6 +212,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     });
   }
 
+  bool _vendaEscolhida = false;
+  bool _abrindoAssistenciaPdv = false;
   ModuloCentralPDV _moduloAtual = ModuloCentralPDV.seletor;
   ModuloCentralPDV? _moduloRetornoOperacoesCaixa;
   bool _abrindoCaixaParaVenda = false;
@@ -1672,17 +1674,39 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _iniciarVenda() async {
-    if (!context.read<ColaboradorAutorizacoesProvider>().podeAcessarFrenteCaixa) return;
+    final acesso = context.read<ColaboradorAutorizacoesProvider>();
+    if (!acesso.podeAcessarFrenteCaixa) return;
+    if (!_vendaTemDadosTemporariosPreenchidos()) _vendaEscolhida = false;
     setState(() {
       _moduloAtual = ModuloCentralPDV.vendas;
     });
     _carregarSessaoCaixaPdv();
+    if (!acesso.podeRegistrarVendaPdv && acesso.podeLancarAssistenciaTecnica &&
+        !_vendaTemDadosTemporariosPreenchidos()) {
+      await _abrirAssistenciaPdv();
+      return;
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _focarCodigoBarras();
       }
     });
+  }
+
+  void _escolherNovaVenda() {
+    setState(() => _vendaEscolhida = true);
+    _restaurarFocoLeituraRapidaSeCabivel();
+  }
+
+  Future<void> _abrirAssistenciaPdv() async {
+    if (_abrindoAssistenciaPdv || !context.read<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica) return;
+    _abrindoAssistenciaPdv = true;
+    try {
+      await _abrirNovoAtendimentoTecnico();
+    } finally {
+      _abrindoAssistenciaPdv = false;
+    }
   }
 
   Future<void> _abrirNovoAtendimentoTecnico() async {
@@ -1695,7 +1719,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
           context: context,
           operationPoint: ProcedureOperationPoint.technicalServiceStartBefore,
         );
-    if (!mounted || !procedureResult.shouldContinue) return;
+    if (!mounted || !procedureResult.shouldContinue ||
+        !context.read<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica) {
+      return;
+    }
 
     final criado = await showSixWebDialog<AtendimentoCriadoWeb>(
       context: context,
@@ -2232,6 +2259,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   void _limparDadosTemporariosVenda({required ModuloCentralPDV moduloDestino}) {
     setState(() {
+      _vendaEscolhida = false;
       _produtosSelecionados.clear();
       _formasPagamentoConfirmadas = <FormaPagamentoSelecionada>[];
       _descricoesFormaPagamentoPorCodigo = <String, String>{};
@@ -2502,6 +2530,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       );
     }
 
+    _vendaEscolhida = true;
     _produtosSelecionados.add(<String, dynamic>{
       'id': _extrairIdProduto(produto),
       'codigo': produto.codigoDeBarras,

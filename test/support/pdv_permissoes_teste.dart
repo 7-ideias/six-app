@@ -1,11 +1,16 @@
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 
 class PermissoesPdvTeste extends ColaboradorAutorizacoesProvider {
-  PermissoesPdvTeste({this.receber = true, this.consultar = false, this.consultarCompras = false});
+  PermissoesPdvTeste({this.receber = true, this.assistencia = false, this.consultar = false, this.consultarCompras = false});
   final bool consultarCompras;
 
   @override
   bool get podeConsultarCompras => consultarCompras;
+
+  final bool assistencia;
+
+  @override
+  bool get podeLancarAssistenciaTecnica => assistencia;
 
   final bool receber;
   final bool consultar;

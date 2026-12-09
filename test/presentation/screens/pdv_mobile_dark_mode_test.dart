@@ -49,6 +49,18 @@ void main() {
     SixThemeResolver().atualizarTema(TemaSistema.claro);
   });
 
+  for (final tema in _themeCases) {
+    testWidgets('Escolha de atendimento no tema ${tema.description}', (tester) async {
+      await _pumpPdv(tester, themeCase: tema, receber: false, assistencia: true);
+      expect(find.text('Como deseja atender?'), findsOneWidget);
+      expect(find.text('Nova assistência técnica'), findsOneWidget);
+      await _tapText(tester, 'Nova venda');
+      await tester.pumpAndSettle();
+      expect(find.text('Como deseja atender?'), findsNothing);
+      expect(find.text('Adicionar produto ou serviço'), findsWidgets);
+    });
+  }
+
   testWidgets('PDV executa o procedimento uma vez ao adicionar e respeita cancelamento', (
     WidgetTester tester,
   ) async {
@@ -709,6 +721,7 @@ Future<void> _pumpPdv(
   EdgeInsets viewInsets = EdgeInsets.zero,
   bool settle = true,
   bool receber = true,
+  bool assistencia = false,
 }) {
   final _FakeCaixaApiClient effectiveCaixaApiClient =
       caixaApiClient ??
@@ -722,6 +735,7 @@ Future<void> _pumpPdv(
     viewInsets: viewInsets,
     settle: settle,
     receber: receber,
+    assistencia: assistencia,
     productFetch: (_) async => <ProdutoModel>[],
     child: pdv_base.PdvMobileScreen(
       vendaNaoLiquidada: vendaNaoLiquidada,
@@ -753,6 +767,7 @@ Future<void> _pumpMobile(
   productFetch,
   bool settle = true,
   bool receber = true,
+  bool assistencia = false,
 }) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump();
@@ -772,7 +787,7 @@ Future<void> _pumpMobile(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(create: (_) => PermissoesPdvTeste(receber: receber)),
+        ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(create: (_) => PermissoesPdvTeste(receber: receber, assistencia: assistencia)),
         ChangeNotifierProvider<LocaleSettingsProvider>(
           create:
               (_) => LocaleSettingsProvider(

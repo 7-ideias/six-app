@@ -77,6 +77,9 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'pdv.start.title': 'Como deseja atender?',
+    'pdv.start.saleHint': 'Vender produtos ou serviços',
+    'pdv.start.serviceHint': 'Registrar equipamento para reparo',
     'sale.resume.confirm': 'Salvar venda em aberto',
     'sale.resume.keepEditing': 'Continuar editando',
     'sale.resume.edit': 'Editar na frente de caixa',
@@ -3813,6 +3816,9 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'pdv.start.title': 'How would you like to help?',
+    'pdv.start.saleHint': 'Sell products or services',
+    'pdv.start.serviceHint': 'Check in equipment for repair',
     'sale.resume.confirm': 'Save open sale',
     'sale.resume.keepEditing': 'Continue editing',
     'sale.resume.edit': 'Edit at checkout',
@@ -7322,6 +7328,9 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'pdv.start.title': '¿Cómo desea atender?',
+    'pdv.start.saleHint': 'Vender productos o servicios',
+    'pdv.start.serviceHint': 'Registrar equipos para reparación',
     'sale.resume.confirm': 'Guardar venta abierta',
     'sale.resume.keepEditing': 'Seguir editando',
     'sale.resume.edit': 'Editar en caja',
