@@ -1,3 +1,4 @@
+import '../components/mobile/perda_venda_mobile.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
 import '../components/consulta_numero_venda.dart';
@@ -57,6 +58,7 @@ class _ConsultaVendasMobileScreenState
   ];
 
   static const List<String> _statusFinanceiros = <String>[
+    'PERDA',
     'QUITADA',
     'PARCIAL',
     'EM_ABERTO',
@@ -1247,6 +1249,7 @@ class _ConsultaVendasMobileScreenState
 
   String _statusFinanceiroLabel(BuildContext context, String value) {
     switch (value) {
+      case 'PERDA': return context.t('loss.status');
       case 'QUITADA':
         return _txt('sales.query.financial.paid', 'Quitada', 'Paid', 'Pagada');
       case 'PARCIAL':
@@ -3305,6 +3308,24 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> {
     );
   }
 
+  Widget _acoesPerda(VendaDetalheResponse detalhe) {
+    final permissoes=context.watch<ColaboradorAutorizacoesProvider?>();
+    final valor=context.read<LocaleSettingsProvider>().formatCurrency(detalhe.saldoPerda);
+    Future<void> agir(String acao) async {
+      if(await alterarPerdaMobile(context,detalhe.idRecebimento!,acao,detalhe.saldoPerda,detalhe.resumo.identificadorPreferencial) && mounted) {
+        widget.onEstorno?.call();
+        await _carregar();
+      }
+    }
+    return Wrap(spacing:8,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
+      Text("${context.t('loss.balance')} · $valor"),
+      if(detalhe.idRecebimento!=null && permissoes?.podeGerenciarPerdas==true)...[
+        if(permissoes?.podeReceberVendaPdv==true) FilledButton(onPressed:()=>agir('RECUPERAR_PERDA'),child:Text(context.t('loss.RECUPERAR_PERDA'))),
+        OutlinedButton(onPressed:()=>agir('REABRIR_COBRANCA'),child:Text(context.t('loss.REABRIR_COBRANCA'))),
+      ]
+    ]);
+  }
+
   Widget _buildBody(
     ScrollController controller,
     SixMobileColorScheme colors,
@@ -3355,6 +3376,7 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> {
       controller: controller,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: <Widget>[
+        if(detalhe.saldoPerda>0) _acoesPerda(detalhe),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -3699,7 +3721,7 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> {
           children: detalhe.historico
               .map(
                 (EventoVendaDetalhe evento) => _HistoryTile(
-                  title: evento.tipo == 'RECEBIMENTO_ESTORNADO' ? context.t('receipt.reversed') : _humanizeCode(evento.tipo),
+                  title: evento.chaveDeTraducao != null ? context.t(evento.chaveDeTraducao!) : _humanizeCode(evento.tipo),
                   subtitle:
                       '${_formatDateTime(regionalizacao, evento.dataHora)}${evento.referencia.trim().isNotEmpty ? ' · ${evento.referencia}' : ''}',
                   amount:
@@ -4104,6 +4126,7 @@ Color _returnStatusColor(String value) {
 
 String _financialStatusLabel(BuildContext context, String value) {
   switch (value) {
+    case 'PERDA': return context.t('loss.status');
     case 'QUITADA':
       return _triple(
         context,

@@ -7,6 +7,7 @@ class VendaNaoLiquidadaModel {
     required this.idOperacaoApp,
     this.codigoOperacao = '',
     this.revisaoAutorizada = true,
+    this.permitePerda = false,
     required this.descricao,
     required this.valorOriginal,
     required this.valorAberto,
@@ -43,6 +44,7 @@ class VendaNaoLiquidadaModel {
   final List<VendaNaoLiquidadaRecebimentoModel> recebimentos;
 
   final bool revisaoAutorizada;
+  final bool permitePerda;
 
   bool get parcialmenteRecebida =>
       status.toUpperCase().contains('PARCIAL') || valorOriginal > valorAberto;
@@ -65,6 +67,7 @@ class VendaNaoLiquidadaModel {
       idRecebimento: (json['idRecebimento'] ?? '').toString(),
       idOperacaoFinanceira: (json['idOperacaoFinanceira'] ?? '').toString(),
       idOperacaoApp: (json['idOperacaoApp'] ?? '').toString(),
+      permitePerda: json['permitePerda'] == true,
       revisaoAutorizada: json['permiteRevisao'] != false,
       codigoOperacao: (json['codigoOperacao'] ?? '').toString(),
       descricao: (json['descricao'] ?? 'Venda não liquidada').toString(),

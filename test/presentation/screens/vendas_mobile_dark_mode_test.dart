@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/mobile/perda_venda_mobile.dart';
+import 'package:sixpos/presentation/components/web/perda_venda_web.dart';
 import '../../support/pdv_permissoes_teste.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'dart:async';
@@ -43,6 +45,29 @@ void main() {
   tearDown(() {
     SixThemeResolver().atualizarTema(TemaSistema.claro);
   });
+
+  for (final mobile in [true, false]) {
+    testWidgets('registrar perda exige motivo e permite cancelar (mobile=$mobile)', (tester) async {
+      bool? confirmado;
+      await _pumpMobile(tester, brightness: Brightness.light, child: Builder(
+        builder: (ctx) => TextButton(child: const Text('Abrir'), onPressed: () async {
+          final mostrar = mobile ? alterarPerdaMobile : alterarPerdaWeb;
+          confirmado = await mostrar(ctx, 'conta', 'REGISTRAR_PERDA', 67, 'Venda 123');
+        }),
+      ));
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+      final botao = find.widgetWithText(FilledButton, 'Registrar perda do saldo');
+      expect(tester.widget<FilledButton>(botao).onPressed, isNull);
+      await tester.enterText(find.byType(TextField), 'Cliente encerrou as atividades');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(botao).onPressed, isNotNull);
+      final cancelar = MaterialLocalizations.of(tester.element(botao)).cancelButtonLabel;
+      await tester.tap(find.text(cancelar));
+      await tester.pumpAndSettle();
+      expect(confirmado, isFalse);
+    });
+  }
 
   testWidgets(
     'sales entry menus preserve navigation boundary in light and dark',

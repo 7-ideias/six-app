@@ -1,3 +1,4 @@
+import '../components/web/perda_venda_web.dart';
 import '../components/web/six_web_sale_cancellation_blocked_dialog.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
 import '../components/cancelamento_venda_feedback.dart';
@@ -697,6 +698,10 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
     ],
   );
 
+  Future<void> _registrarPerda(VendaNaoLiquidadaModel v) async {
+    if (await alterarPerdaWeb(context,v.idRecebimento,'REGISTRAR_PERDA',v.valorAberto,v.codigoOperacao) && mounted) await _carregar();
+  }
+
   Widget _linha(VendaNaoLiquidadaModel v, bool wide) {
     final permissoes = context.read<ColaboradorAutorizacoesProvider?>();
     final id = v.codigoOperacao.isEmpty ? v.idOperacaoApp : v.codigoOperacao;
@@ -735,6 +740,9 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
           case 'receber':
             _receberVenda(v);
             break;
+          case 'perda':
+            _registrarPerda(v);
+            break;
           case 'editar':
             widget.onAbrirNoPdv?.call(v);
             break;
@@ -751,6 +759,8 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                 context.t('vendasAReceber.receive', fallback: 'Receber'),
               ),
             ),
+            if(v.permitePerda && permissoes?.podeGerenciarPerdas==true)
+              PopupMenuItem(value:'perda',child:Text(context.t('loss.REGISTRAR_PERDA'))),
             if (widget.onAbrirNoPdv != null &&
                 v.permiteRevisao &&
                 permissoes?.podeRegistrarVendaPdv == true)

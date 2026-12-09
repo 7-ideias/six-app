@@ -1,3 +1,4 @@
+import '../components/mobile/perda_venda_mobile.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
 import '../components/cancelamento_venda_feedback.dart';
 import 'operacoes_caixa_mobile_screen.dart';
@@ -1806,6 +1807,11 @@ class _VendasNaoLiquidadasMobileScreenState
                         : null,
               ),
             ),
+            if (context.watch<ColaboradorAutorizacoesProvider?>()?.podeGerenciarPerdas == true && venda.permitePerda && venda.valorAberto>0)
+              OutlinedButton.icon(icon:const Icon(Icons.money_off),label:Text(context.t('loss.REGISTRAR_PERDA')),
+                onPressed:()=>_runAfterClosingSheet(sheetContext,()async {
+                  if(await alterarPerdaMobile(context,venda.idRecebimento,'REGISTRAR_PERDA',venda.valorAberto,venda.codigoOperacao) && mounted) await _carregar();
+                })),
             if (venda.permiteRevisao &&
                 context
                         .read<ColaboradorAutorizacoesProvider?>()
