@@ -65,7 +65,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     _periodoIntervaloPersonalizado,
   ];
 
-  late final CaixaService _caixaService = widget.caixaService ?? CaixaModule.caixaService;
+  late final CaixaService _caixaService = widget.caixaService ?? CaixaModule.operacoes;
   final ScrollController _scrollController = ScrollController();
 
   final TextEditingController _trocoInicialController = TextEditingController();
@@ -94,15 +94,35 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
 
   CaixaSessao? _sessaoAtual;
   CaixaSessao? _sessaoFiltroSelecionada;
+  InformacoesBasicasCaixaResponse? _infoAbertura;
+  CaixaSessao? _minhaSessao;
+  String? _responsavel;
+  Map<String, String> get _elegiveis => _infoAbertura?.responsaveisDisponiveis ?? const {};
+  bool get _operadorDisponivel => _responsavel == null ? _minhaSessao == null : _elegiveis.containsKey(_responsavel);
+
+  String _estadoCaixa(CaixaOuGuiche caixa) {
+    if (_minhaSessao?.idCaixaOuGuiche == caixa.id) return context.t('cashDesk.own');
+    if (!_ocupados.contains(caixa.id)) return context.t('cashDesk.free');
+    final nome = _infoAbertura?.ocupacaoPorCaixa[caixa.id] ?? '';
+    return nome.isEmpty ? context.t('cashDesk.occupied') : context.t('cashDesk.usedBy').replaceAll('{nome}', nome);
+  }
+
+  Future<void> _verMeuCaixa() async {
+    final caixa = _minhaSessao?.idCaixaOuGuiche;
+    if (caixa == null) return;
+    setState(() => _idsFiltro = {caixa});
+    await _carregarDadosIniciais(idCaixaPreferencial: caixa);
+  }
+
   Set<String> _ocupados = {};
   CaixaOuGuiche? _caixaSelecionado;
   CaixaOuGuiche? get _caixaParaAbrir {
     final selecionado = _caixaSelecionado;
     if (selecionado != null && !_ocupados.contains(selecionado.id)) return selecionado;
-    return _caixasDisponiveis.where((c) => !_ocupados.contains(c.id)).firstOrNull;
+    return null;
   }
 
-  String get _avisoSelecao => context.t(_caixasDisponiveis.isNotEmpty && _caixaParaAbrir == null
+  String get _avisoSelecao => context.t(_caixasDisponiveis.isNotEmpty && _caixasDisponiveis.every((c) => _ocupados.contains(c.id))
       ? 'cashDesk.allOccupied' : 'caixa.operacoes.mobile.select');
 
   InformacoesCaixaComSomatorioResponse? _movimentosComSomatorio;
@@ -254,7 +274,11 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     try {
       final info = await _caixaService.buscarInformacoesBasicasDoCaixa();
       if (!mounted) return false;
-      setState(() => _ocupados = info.idsGuichesOcupados);
+      setState(() {
+        _infoAbertura = info;
+        _minhaSessao = info.minhaSessao;
+        _ocupados = info.idsGuichesOcupados;
+      });
       return true;
     } catch (error) {
       if (mounted) _mostrarErro(error.toString());
@@ -319,6 +343,10 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         }
         setState(() {
           _usuarioEhAdministrador = usuarioEhAdministrador;
+          _infoAbertura = informacoesBasicas;
+          _minhaSessao = sessao;
+          _caixaSelecionado ??= caixas.length == 1 ? caixas.single : null;
+
           _caixasDisponiveis = caixas;
           _ocupados = {
             ...informacoesBasicas.idsGuichesOcupados,
@@ -380,6 +408,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                   (sessoesAbertas.isNotEmpty ? sessoesAbertas.first : null);
       setState(() {
         _usuarioEhAdministrador = usuarioEhAdministrador;
+        _infoAbertura = informacoesBasicas;
+        _minhaSessao = sessao;
+
         _idsFiltro = idsFiltro;
         _ocupados = {...informacoesBasicas.idsGuichesOcupados, for (final s in sessoesAbertas) s.idCaixaOuGuiche};
         _caixasDisponiveis = caixas;
@@ -599,7 +630,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                         ],
                         SixWebEntry(order: 0, child: _buildKpis(theme)),
                         SixWebPageShell.sectionGap,
-                        if (!_temCaixaAberto && !(_visaoConsolidada && _selecaoAtual.isNotEmpty))
+                        if (!_temCaixaAberto && !_visaoConsolidada)
                           SixWebEntry(
                             order: 1,
                             child: _buildPainelAbertura(theme),
@@ -752,7 +783,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             : context.t(
               _temCaixaAberto
                   ? 'homeToday.cashOpen'
-                  : 'caixa.operacoes.awaitingOpen',
+                  : (_caixaSelecionado == null ? 'caixa.operacoes.awaitingOpen' : _ocupados.contains(_caixaSelecionado!.id) ? 'cashDesk.occupied' : 'cashDesk.free'),
             );
     final movementCount = context
         .t(
@@ -995,17 +1026,21 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                   showInlineLabel: false,
                   icon: Icons.store_mall_directory_outlined,
                   value: _caixaParaAbrir?.id ?? '',
-                  displayValue: _caixaParaAbrir?.nome ?? _avisoSelecao,
+                  displayValue: _caixaSelecionado?.nome ?? _avisoSelecao,
                   items: [for (final desk in _caixasDisponiveis) desk.id],
                   beforeOpen: _atualizarOcupacao,
                   itemEnabled: (id) => !_ocupados.contains(id),
                   itemLabel: (id) {
                     final nome = _primeiroCaixaPorId(id)?.nome ?? id;
-                    return _ocupados.contains(id) ? '$nome · ${context.t('cashDesk.occupied')}' : nome;
+                    final caixa = _primeiroCaixaPorId(id);
+                    return caixa == null ? nome : '$nome · ${_estadoCaixa(caixa)}';
                   },
                   enabled: !_confirmandoAberturaCaixa &&
                       (_usuarioEhAdministrador || _caixasDisponiveis.isNotEmpty),
-                  onSelected: (id) => setState(() => _caixaSelecionado = _primeiroCaixaPorId(id)),
+                  onSelected: (id) => setState(() {
+                    _caixaSelecionado = _primeiroCaixaPorId(id);
+                    if (_idsFiltro != null) _idsFiltro = {id};
+                  }),
                   addLabel: context.t('cashDesk.create.add'),
                   onAdd: _usuarioEhAdministrador ? () => _editarNomeCaixa() : null,
                   editLabel: context.t('cashDesk.rename.title'),
@@ -1030,7 +1065,14 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                 theme,
                 width: 280,
                 label: 'Colaborador responsável',
-                child: _buildReadOnlyField(
+                child: _usuarioEhAdministrador && widget.onCaixaDisponivelParaVenda == null ? SixWebSelectField(
+                  label: context.t('caixa.operacoes.mobile.responsible'), showInlineLabel: false, value: _responsavel ?? '',
+                  displayValue: _elegiveis[_responsavel] ?? (_minhaSessao == null && _responsavel == null ? (UsuarioProvider().usuario?.nomeDeGuerra ?? '--') : context.t('cashDesk.chooseOperator')),
+                  items: [if (_minhaSessao == null) '', ..._elegiveis.keys], enabled: !_isLoading && !_confirmandoAberturaCaixa,
+                  beforeOpen: _atualizarOcupacao,
+                  itemLabel: (id) => _elegiveis[id] ?? (UsuarioProvider().usuario?.nomeDeGuerra ?? '--'),
+                  onSelected: (id) => setState(() => _responsavel = id.isEmpty ? null : id),
+                ) : _buildReadOnlyField(
                   theme,
                   UsuarioProvider().usuario?.nomeDeGuerra ?? '--',
                 ),
@@ -1038,9 +1080,13 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             ],
           ),
           const SizedBox(height: 18),
+          if (_minhaSessao != null && _responsavel == null) ...[
+            Text(context.t('cashDesk.alreadyOperating').replaceAll('{caixa}', _minhaSessao!.nomeCaixa)),
+            TextButton(onPressed: _verMeuCaixa, child: Text(context.t('cashDesk.viewOwn'))),
+          ],
           FilledButton.icon(
             onPressed:
-                _isLoading || _confirmandoAberturaCaixa || _caixaParaAbrir == null ? null : _abrirCaixa,
+                _isLoading || _confirmandoAberturaCaixa || !_operadorDisponivel || _caixaParaAbrir == null ? null : _abrirCaixa,
             icon: const Icon(Icons.play_arrow_rounded),
             label: const Text('Abrir caixa'),
           ),
@@ -2027,15 +2073,6 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     return novo;
   }
 
-  String? _responsavelDoCaixa(CaixaOuGuiche caixa) {
-    final sessao = _sessaoAbertaPorCaixa(caixa);
-    final nome = sessao?.nomeColaboradorAbertura.trim() ?? '';
-    if (nome.isNotEmpty) return nome;
-    return sessao != null || _ocupados.contains(caixa.id)
-        ? context.t('cashDesk.occupied')
-        : null;
-  }
-
   Widget _buildFiltroCaixaAction() => SixWebMultiSelectField(
     width: 260,
     label: context.t('cashDesk.filter.title'),
@@ -2057,7 +2094,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       SixWebMultiSelectOption(
         value: caixa.id,
         label: caixa.nome,
-        badge: _responsavelDoCaixa(caixa),
+        badge: _estadoCaixa(caixa),
       )],
     onChanged: (ids) {
       setState(() {
@@ -2587,10 +2624,12 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
           idCaixaOuGuiche: caixaSelecionado.id,
           nomeCaixa: caixaSelecionado.nome,
           valorAbertura: valorAbertura,
+          idResponsavel: _responsavel,
         ),
       );
       if (!mounted) return;
       _trocoInicialController.clear();
+      _responsavel = null;
       final continuarVenda = widget.onCaixaDisponivelParaVenda;
       if (continuarVenda != null) {
         continuarVenda();
@@ -2605,7 +2644,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       if (!mounted) return;
       if (erro.statusCode == 409) {
         await _carregarDadosIniciais();
-        if (mounted) _mostrarErro(context.t('cashDesk.occupied'));
+        if (mounted) _mostrarErro(erro.body.contains('OPERADOR_COM_CAIXA_ABERTO') ? context.t('cashDesk.operatorBusy') : _estadoCaixa(caixaSelecionado));
       } else {
         _mostrarErro(erro.toString());
       }
@@ -3263,7 +3302,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
           'caixa.operacoes.openConfirmMessage',
           'Deseja abrir {cashDesk} com troco inicial de {amount}?',
         )
-        .replaceAll('{cashDesk}', caixa.nome)
+        .replaceAll('{cashDesk}', _responsavel == null ? caixa.nome :
+            context.t('cashDesk.forOperator').replaceAll('{caixa}', caixa.nome).replaceAll('{nome}', _elegiveis[_responsavel] ?? ''))
         .replaceAll('{amount}', _formatCurrency(valorAbertura));
   }
 

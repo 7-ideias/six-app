@@ -19,6 +19,7 @@ import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dar
 import 'package:sixpos/presentation/screens/operacoes_caixa_mobile_screen.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/usuario_provider.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 
 void main() {
   setUp(() {
@@ -33,6 +34,34 @@ void main() {
   tearDown(() {
     SixThemeResolver().atualizarTema(TemaSistema.claro);
     UsuarioProvider().clear();
+  });
+
+  testWidgets('admin seleciona responsável e abre exatamente o caixa livre', (tester) async {
+    for (final tema in _themeCases) {
+      final minha = _openSession(nomeCaixa: 'Caixa 1');
+      final info = Completer<InformacoesBasicasCaixaResponse>()..complete(InformacoesBasicasCaixaResponse(
+        minhaSessao: minha, idsGuichesOcupados: {'caixa-1'},
+        possuiSessaoAberta: true, tiposRecebimento: [], caixas: [], formas: [],
+        caixaOuGuiche: [_cashDesk(nome: 'Caixa 1'), _cashDesk(id: '3', nome: 'Caixa 3')],
+        responsaveisDisponiveis: const {'operador-c2': 'C2'},
+      ));
+      final api = _FakeCaixaApiClient(infoCompleter: info, session: minha);
+      await _pumpCash(tester, themeCase: tema, fake: api, admin: true, idCaixaInicial: '3', size: const Size(480, 1600));
+      expect(find.text('Caixa livre'), findsWidgets);
+      expect(find.text('Você já está operando o Caixa 1.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Abrir caixa')).onPressed, isNull);
+      await _tapText(tester, 'Selecione o responsável');
+      await tester.pumpAndSettle();
+      await _tapText(tester, 'C2');
+      await tester.pumpAndSettle();
+      await _tapText(tester, 'Abrir caixa');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Caixa 3 para C2'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Abrir caixa').last);
+      await tester.pumpAndSettle();
+      expect(api.lastOpenRequest?.idResponsavel, 'operador-c2');
+      expect(api.lastOpenRequest?.idCaixaOuGuiche, '3');
+    }
   });
 
   testWidgets(
@@ -152,9 +181,10 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Abrir caixa').last);
       await tester.pump();
       expect(fake.openCalls, 1);
+      await tester.pumpAndSettle();
 
       await tester.tap(
-        find.widgetWithText(FilledButton, 'Abrir caixa'),
+        find.widgetWithText(FilledButton, 'Abrir caixa').first,
         warnIfMissed: false,
       );
       await tester.pump();
@@ -246,6 +276,7 @@ void main() {
         await _openMovementDetail(tester, 'Suprimento');
         expect(find.text('Entrada'), findsOneWidget);
         expect(find.text('SUP-777'), findsOneWidget);
+        await _scrollUntilVisible(tester, 'Suprimento operacional para reforço do caixa', scrollable: find.byType(Scrollable).last);
         expect(
           find.text('Suprimento operacional para reforço do caixa'),
           findsOneWidget,
@@ -326,6 +357,7 @@ void main() {
       await _openMovementDetail(tester, 'Sangria');
       expect(find.text('Saída'), findsOneWidget);
       expect(find.text('SAN-001'), findsOneWidget);
+      await _scrollUntilVisible(tester, 'Sangria para depósito seguro no fim do turno', scrollable: find.byType(Scrollable).last);
       expect(
         find.text('Sangria para depósito seguro no fim do turno'),
         findsOneWidget,
@@ -647,6 +679,8 @@ Future<void> _pumpCash(
   WidgetTester tester, {
   required _ThemeCase themeCase,
   required _FakeCaixaApiClient fake,
+  String? idCaixaInicial,
+  bool admin = false,
   Size size = const Size(390, 900),
   double textScale = 1,
   EdgeInsets viewInsets = EdgeInsets.zero,
@@ -659,7 +693,9 @@ Future<void> _pumpCash(
     textScale: textScale,
     viewInsets: viewInsets,
     settle: settle,
+    admin: admin,
     child: OperacoesCaixaMobileScreen(
+      idCaixaInicial: idCaixaInicial,
       caixaService: CaixaService(apiClient: fake),
       usuarioAtualLoader: () async {},
       collaboratorNameProvider: () => _operatorName,
@@ -671,6 +707,7 @@ Future<void> _pumpCash(
 Future<void> _pumpMobile(
   WidgetTester tester, {
   required Widget child,
+  bool admin = false,
   required Brightness brightness,
   Size size = const Size(390, 900),
   double textScale = 1,
@@ -716,7 +753,7 @@ Future<void> _pumpMobile(
             textScaler: TextScaler.linear(textScale),
             viewInsets: viewInsets,
           ),
-          child: child,
+          child: ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(create: (_) => _PermissoesCaixa(admin), child: child),
         ),
       ),
     ),
@@ -1211,4 +1248,11 @@ extension on ConfiguracaoRegionalizacaoSistema {
       'applyFinancialRounding': formatting.applyFinancialRounding,
     };
   }
+}
+
+class _PermissoesCaixa extends ColaboradorAutorizacoesProvider {
+  _PermissoesCaixa(this.admin);
+  final bool admin;
+  @override
+  bool get ehAdministrador => admin;
 }

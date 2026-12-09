@@ -6,6 +6,9 @@ class InformacoesBasicasCaixaResponse {
   final bool podeEditarTiposRecebimento;
   final List<TiposRecebimento> tiposRecebimento;
   final Set<String> idsGuichesOcupados;
+  final Map<String, String> ocupacaoPorCaixa;
+  final Map<String, String> responsaveisDisponiveis;
+  final CaixaSessao? minhaSessao;
   final List<String> caixas;
   final List<CaixaOuGuiche> caixaOuGuiche;
   final List<FormaMovimento> formas;
@@ -15,6 +18,9 @@ class InformacoesBasicasCaixaResponse {
     required this.possuiSessaoAberta,
     required this.tiposRecebimento,
     this.idsGuichesOcupados = const {},
+    this.ocupacaoPorCaixa = const {},
+    this.responsaveisDisponiveis = const {},
+    this.minhaSessao,
     required this.caixas,
     required this.caixaOuGuiche,
     required this.formas,
@@ -30,6 +36,9 @@ class InformacoesBasicasCaixaResponse {
           (json['tiposRecebimento'] as List? ?? [])
               .map((item) => TiposRecebimento.fromJson(item))
               .toList(),
+      minhaSessao: json['sessaoAtual'] is Map<String, dynamic> ? CaixaSessao.fromJson(json['sessaoAtual']) : null,
+      ocupacaoPorCaixa: Map<String, String>.from(json['ocupacaoPorCaixa'] ?? {}),
+      responsaveisDisponiveis: Map<String, String>.from(json['responsaveisDisponiveis'] ?? {}),
       idsGuichesOcupados: (json['idsGuichesOcupados'] as List? ?? []).whereType<String>().toSet(),
       caixas: List<String>.from(json['caixas'] ?? []),
       caixaOuGuiche: _parseCaixaOuGuiche(json['caixaOuGuiche']),
@@ -531,11 +540,13 @@ enum OperacaoCaixaTipo {
 }
 
 class AbrirCaixaRequest {
+  final String? idResponsavel;
   final String idCaixaOuGuiche;
   final String nomeCaixa;
   final double valorAbertura;
 
   AbrirCaixaRequest({
+    this.idResponsavel,
     required this.idCaixaOuGuiche,
     required this.nomeCaixa,
     required this.valorAbertura,
@@ -544,6 +555,7 @@ class AbrirCaixaRequest {
   Map<String, dynamic> toJson() {
     return {
       'idCaixaOuGuiche': idCaixaOuGuiche,
+      if (idResponsavel != null) 'idResponsavel': idResponsavel,
       'caixaNome': nomeCaixa,
       'valorAbertura': valorAbertura,
     };
