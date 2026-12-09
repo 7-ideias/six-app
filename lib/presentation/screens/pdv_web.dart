@@ -2498,14 +2498,14 @@ extension _PdvWeb on _PaginaPrincipalWebState {
 
   Widget _buildPdvSalesToReceiveLabel(String title) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final int pendentes = _totalVendasAReceberPendentes;
+    final pendentes = _totalVendasAReceberPendentes;
     return Wrap(
       spacing: 8,
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
         Text(title),
-        _PdvSalesToReceiveBadge(count: pendentes, tokens: tokens),
+        if (pendentes != null) _PdvSalesToReceiveBadge(count: pendentes, tokens: tokens),
       ],
     );
   }
@@ -2516,7 +2516,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(context.t('pdv.start.title'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 16),
-        FrenteCaixaCards(venda: acesso.podeRegistrarVendaPdv ? _escolherNovaVenda : null,
+        FrenteCaixaCards(totalVendasAReceber: _totalVendasAReceberPendentes, venda: acesso.podeRegistrarVendaPdv ? _escolherNovaVenda : null,
           assistencia: acesso.podeLancarAssistenciaTecnica ? _abrirAssistenciaPdv : null,
           receberVenda: acesso.podeReceberVendaPdv ? _abrirVendasAReceberWeb : null,
           receberAssistencia: acesso.podeAcessarRecebiveisOs ? () => showSixWebAnimatedDialog<void>(

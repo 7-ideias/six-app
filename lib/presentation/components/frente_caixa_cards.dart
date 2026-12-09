@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/locale_settings_provider.dart';
 import 'package:sixpos/data/models/usuario_model.dart';
 import 'package:sixpos/domain/services/usuario/usuario_service.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -14,9 +16,11 @@ class FrenteCaixaCards extends StatefulWidget {
     this.venda,
     this.assistencia,
     this.receberVenda,
+    this.totalVendasAReceber,
     this.receberAssistencia,
   });
   final bool mobile;
+  final int? totalVendasAReceber;
   final VoidCallback? venda, assistencia, receberVenda, receberAssistencia;
   @override
   State<FrenteCaixaCards> createState() => _FrenteCaixaCardsState();
@@ -131,13 +135,29 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                                   ),
                                   Padding(
                                     padding: const EdgeInsets.all(8),
-                                    child: Text(
-                                      context.t(title),
-                                      textAlign: TextAlign.center,
-                                      style:
-                                          Theme.of(
-                                            context,
-                                          ).textTheme.titleSmall,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.center,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: 6,
+                                      runSpacing: 2,
+                                      children: [
+                                        Text(
+                                          context.t(title),
+                                          textAlign: TextAlign.center,
+                                          style:
+                                              Theme.of(
+                                                context,
+                                              ).textTheme.titleSmall,
+                                        ),
+                                        if (id ==
+                                                VendasMobileCardPreferencia
+                                                    .vendasAReceber &&
+                                            widget.totalVendasAReceber != null)
+                                          _ContadorVendas(
+                                            total: widget.totalVendasAReceber!,
+                                          ),
+                                      ],
                                     ),
                                   ),
                                 ],
@@ -164,6 +184,33 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _ContadorVendas extends StatelessWidget {
+  const _ContadorVendas({required this.total});
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: ShapeDecoration(
+        shape: const StadiumBorder(),
+        color:
+            total > 0 ? cores.primaryContainer : cores.surfaceContainerHighest,
+      ),
+      child: Text(
+        context.watch<LocaleSettingsProvider>().formatInteger(total),
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: total > 0 ? cores.onPrimaryContainer : cores.onSurfaceVariant,
+        ),
       ),
     );
   }

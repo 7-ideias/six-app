@@ -167,6 +167,17 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final acesso = Provider.of<ColaboradorAutorizacoesProvider>(context);
+    final escopo = (acesso.empresaIdCarregada, acesso.idUnicoDoUsuarioCarregado, acesso.podeReceberVendaPdv);
+    if (_escopoContador != escopo) {
+      _escopoContador = escopo;
+      _totalVendasAReceberPendentes = null;
+      _geracaoContador++;
+      _sincronizandoTotalVendasAReceber = false;
+      if (acesso.podeReceberVendaPdv) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _sincronizarTotalVendasAReceber());
+      }
+    }
     final router = WebAppRouter.maybeOf(context);
     final route = ModalRoute.of(context);
     if (router != null && route != null) {
@@ -241,7 +252,9 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   DateTime _referenciaTempoSessaoCaixaPdv = DateTime.now().toUtc();
   ClienteUsuario? _clienteIdentificado;
   VendaNaoLiquidadaModel? _vendaNaoLiquidadaEmConsulta;
-  int _totalVendasAReceberPendentes = 0;
+  int? _totalVendasAReceberPendentes;
+  (String?, String?, bool)? _escopoContador;
+  int _geracaoContador = 0;
 
   bool _consultandoCodigoProduto = false;
   final TextEditingController _codigoBarrasController = TextEditingController();
@@ -489,11 +502,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       return;
     }
 
+    final geracao = _geracaoContador;
     _sincronizandoTotalVendasAReceber = true;
     try {
       final List<VendaNaoLiquidadaModel> vendas =
           await _vendaNaoLiquidadaApiClient.listar();
-      if (!mounted) {
+      if (!mounted || geracao != _geracaoContador) {
         return;
       }
 
@@ -507,7 +521,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       // Polling silencioso: manter o último total conhecido é preferível
       // a poluir o fluxo do PDV com mensagens transitórias.
     } finally {
-      _sincronizandoTotalVendasAReceber = false;
+      if (geracao == _geracaoContador) _sincronizandoTotalVendasAReceber = false;
     }
   }
 

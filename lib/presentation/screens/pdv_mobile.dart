@@ -3,6 +3,7 @@ import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/data/models/venda_descricao_padrao.dart';
 import 'dart:convert';
+import 'dart:async';
 
 import '../components/frente_caixa_cards.dart';
 import 'atendimentos_tecnicos_mobile_screen.dart';
@@ -165,6 +166,52 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     _carregarSessaoCaixa();
   }
 
+  int? _totalVendasAReceber;
+  int _consultaContador = 0;
+  Timer? _timerContador;
+  bool _consultandoContador = false;
+  (String?, String?, bool)? _escopoContador;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final acesso = Provider.of<ColaboradorAutorizacoesProvider>(context);
+    final escopo = (acesso.empresaIdCarregada, acesso.idUnicoDoUsuarioCarregado, acesso.podeReceberVendaPdv);
+    if (_escopoContador == escopo) return;
+    _escopoContador = escopo;
+    _consultaContador++;
+    _totalVendasAReceber = null;
+    _timerContador?.cancel();
+    if (acesso.podeReceberVendaPdv && !_editandoVendaNaoLiquidada) {
+      _atualizarContador();
+      _timerContador = Timer.periodic(const Duration(seconds: 20), (_) {
+        if (!_consultandoContador && !_vendaEscolhida && ModalRoute.of(context)?.isCurrent == true) _atualizarContador();
+      });
+    }
+  }
+
+  Future<void> _atualizarContador() async {
+    if (!_podeReceber || _editandoVendaNaoLiquidada) return;
+    final consulta = ++_consultaContador;
+    _consultandoContador = true;
+    try {
+      final vendas = await _vendaNaoLiquidadaApiClient.listar();
+      if (mounted && consulta == _consultaContador && vendas.length != _totalVendasAReceber) {
+        setState(() => _totalVendasAReceber = vendas.length);
+      }
+    } catch (_) {
+      // Mantém o último total confirmado para este operador e comércio.
+    } finally {
+      if (consulta == _consultaContador) _consultandoContador = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timerContador?.cancel();
+    super.dispose();
+  }
+
   Future<void> _carregarSessaoCaixa() async {
     if (_carregandoSessaoCaixa) {
       return;
@@ -257,7 +304,10 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (_) => pagina),
     );
-    if (mounted) await _carregarSessaoCaixa();
+    if (mounted) {
+      _atualizarContador();
+      await _carregarSessaoCaixa();
+    }
   }
 
   bool _vendaEscolhida = false;
@@ -834,6 +884,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       Navigator.of(context).pop(false);
     } else {
       _limparVenda();
+      _atualizarContador();
     }
   }
 
@@ -978,7 +1029,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                 const SizedBox(height: 16),
                 Text(context.t('pdv.start.title'), style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 12),
-                FrenteCaixaCards(mobile: true, venda: permissoes.podeRegistrarVendaPdv ? () => setState(() => _vendaEscolhida = true) : null,
+                FrenteCaixaCards(mobile: true, totalVendasAReceber: _totalVendasAReceber, venda: permissoes.podeRegistrarVendaPdv ? () => setState(() => _vendaEscolhida = true) : null,
                   assistencia: permissoes.podeLancarAssistenciaTecnica ? _abrirAssistencia : null,
                   receberVenda: _podeReceber ? () => _abrirRecebiveis(VendasNaoLiquidadasMobileScreen()) : null,
                   receberAssistencia: permissoes.podeAcessarRecebiveisOs ? () => _abrirRecebiveis(const AtendimentosTecnicosMobileScreen(modoCaixa: true)) : null),

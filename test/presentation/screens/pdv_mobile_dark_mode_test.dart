@@ -64,6 +64,18 @@ void main() {
     });
   }
 
+  testWidgets('Escolha de atendimento atualiza a contagem no card de vendas', (tester) async {
+    final api = _FakeVendaNaoLiquidadaApiClient()..pendentes = [_pendingSale(), _pendingSale()];
+    await _pumpPdv(tester, themeCase: _darkTheme, receber: true, assistencia: true,
+      vendaNaoLiquidadaApiClient: api);
+    final card = find.widgetWithText(Card, 'Vendas a receber');
+    expect(find.descendant(of: card, matching: find.text('2')), findsOneWidget);
+    api.pendentes = [];
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump();
+    expect(find.descendant(of: card, matching: find.text('0')), findsOneWidget);
+  });
+
   testWidgets('PDV executa o procedimento uma vez ao adicionar e respeita cancelamento', (
     WidgetTester tester,
   ) async {
@@ -1083,6 +1095,10 @@ class _FakeOperacaoService implements OperacaoService {
 class _FakeVendaNaoLiquidadaApiClient extends VendaNaoLiquidadaApiClient {
   _FakeVendaNaoLiquidadaApiClient()
     : super(httpClient: MockClient((_) async => http.Response('{}', 200)));
+
+  List<VendaNaoLiquidadaModel> pendentes = [];
+  @override
+  Future<List<VendaNaoLiquidadaModel>> listar() async => pendentes;
 
   int liquidarCalls = 0;
   List<VendaNaoLiquidadaItemModel>? itensSalvos;
