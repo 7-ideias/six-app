@@ -165,7 +165,8 @@ class _Canceladas extends StatefulWidget {
   State<_Canceladas> createState() => _CanceladasState();
 }
 
-class _CanceladasState extends State<_Canceladas> {
+mixin ConsultaAssistenciasCanceladas<T extends StatefulWidget> on State<T> {
+  AtendimentoTecnicoService get service;
   Future<List<AtendimentoTecnicoModel>>? ordens;
   (String?, String?, bool, bool)? escopo;
 
@@ -177,10 +178,21 @@ class _CanceladasState extends State<_Canceladas> {
         acesso.temAcaoOs('RESTAURAR'), acesso.temAcaoOs('CONSULTAR_TODAS'));
     if (escopo == atual) return;
     escopo = atual;
-    ordens = atual.$3 ? widget.service.listar(status: 'CANCELED') : null;
+    ordens = atual.$3 ? service.listar(status: 'CANCELED') : null;
   }
 
-  void recarregar() => setState(() => ordens = widget.service.listar(status: 'CANCELED'));
+  void recarregar() {
+    if (escopo?.$3 != true) return;
+    setState(() {
+      ordens = service.listar(status: 'CANCELED');
+    });
+  }
+
+}
+
+class _CanceladasState extends State<_Canceladas> with ConsultaAssistenciasCanceladas<_Canceladas> {
+  @override
+  AtendimentoTecnicoService get service => widget.service;
 
   @override
   Widget build(BuildContext context) {

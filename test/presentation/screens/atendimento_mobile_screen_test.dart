@@ -142,6 +142,7 @@ void main() {
   testWidgets('preserva as navegações e abre devoluções pelo atendimento', (
     WidgetTester tester,
   ) async {
+    SharedPreferences.setMockInitialValues({'idUnicoDaEmpresa': 'empresa-teste'});
     final List<String> navigations = await _pumpAtendimento(tester);
 
     await tester.tap(
@@ -160,6 +161,7 @@ void main() {
       find.byKey(const ValueKey<String>('atendimento-action-cash')),
     );
     await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(const ValueKey<String>('atendimento-action-return')),
     );
@@ -172,7 +174,7 @@ void main() {
 
     expect(navigations, <String>[
       'PdvMobileScreen',
-      'OpcoesServicosAtendimentoMobileScreen',
+      'AtendimentosTecnicosMobileScreen',
       'OperacoesCaixaMobileScreen',
       'DevolucoesProdutosMobileScreen',
       'ConsultaVendasMobileScreen',
@@ -548,7 +550,7 @@ Future<List<String>> _pumpAtendimento(
           textScaler: TextScaler.linear(textScale),
         ),
         child: ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => PermissoesPdvTeste(consultar: consultar, consultarCompras: consultarCompras),
+          create: (_) => _PermissoesAtendimento(consultar: consultar, consultarCompras: consultarCompras),
           child: AtendimentoMobileScreen(
             procedureCoordinator: procedureCoordinator,
             showBottomNavigationBar: false,
@@ -678,7 +680,7 @@ Future<List<String>> _pumpNovaVenda(
           devicePixelRatio: 1,
         ),
         child: ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => PermissoesPdvTeste(consultar: consultar, consultarCompras: consultarCompras),
+          create: (_) => _PermissoesAtendimento(consultar: consultar, consultarCompras: consultarCompras),
           child: OpcoesVendaMobileScreen(
             procedureCoordinator: procedureCoordinator,
             onNavigate:
@@ -870,4 +872,11 @@ AtendimentoTecnicoModel _atendimento({
       modelo: 'Pro',
     ),
   );
+}
+
+class _PermissoesAtendimento extends PermissoesPdvTeste {
+  _PermissoesAtendimento({required super.consultar, required super.consultarCompras});
+
+  @override
+  bool get podeAcompanharAssistenciaTecnica => true;
 }

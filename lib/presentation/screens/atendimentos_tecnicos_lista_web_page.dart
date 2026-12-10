@@ -1,4 +1,5 @@
-import '../components/assistencias_frente_caixa.dart';
+import '../components/web/servicos_a_receber_web.dart';
+import '../components/web/assistencias_canceladas_web.dart';
 import '../components/web/six_managed_web_hero.dart';
 import '../../data/models/web_header_assets_model.dart';
 import '../components/assistencia_lista_item.dart';
@@ -1545,11 +1546,12 @@ class _AtendimentosTecnicosListaWebPageState
       return FutureBuilder<_ListaAtendimentosState>(future: _future, builder: (context, snapshot) {
         final status = snapshot.data?.dominios.statusAtendimentoTecnico ?? [];
         final entregue = status.where((s) => const {'DELIVERED', 'ENTREGUE'}.contains(s.codigo)).firstOrNull;
-        return AssistenciasFrenteCaixa(
+        return ServicosAReceberWeb(
           ordens: acesso.podeAcessarRecebiveisOs ? snapshot.data?.atendimentos ?? [] : [],
           carregando: snapshot.connectionState != ConnectionState.done,
           erro: snapshot.hasError, atualizar: _recarregar,
-          descricao: (o) => '${_clienteLabelAtendimento(o)} · ${_equipamentoTitulo(o)}',
+          cliente: _clienteLabelAtendimento, equipamento: _equipamentoTitulo,
+          situacao: (o) => _statusLabel(o, status), tecnico: _tecnicoLabelAtendimento,
           receber: acesso.podeReceberOs ? _abrirRecebimento : null,
           entregar: entregue != null && acesso.temAcaoOs('ENTREGAR') ? (o) => _abrirAlterarStatusDialog(o, status, destino: entregue) : null,
         );
@@ -1705,7 +1707,7 @@ class _AtendimentosTecnicosListaWebPageState
       children: <Widget>[
         if (_acessoOs.temAcaoOs('RESTAURAR'))
           _headerButton(theme, Icons.history, context.t('staff.os.canceladas'), () async {
-            await abrirAssistenciasCanceladas(context, _service);
+            await abrirAssistenciasCanceladasWeb(context, _service);
             if (mounted) _recarregar();
           }),
         _headerButton(theme, Icons.refresh_rounded, 'Atualizar', _recarregar),
