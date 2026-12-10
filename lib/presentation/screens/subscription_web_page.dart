@@ -16,7 +16,7 @@ import '../theme/web_theme_tokens.dart';
 import 'storage_usage_web_page.dart';
 
 import '../../l10n/billing_texts.dart';
-import '../../l10n/storage_texts.dart';
+import '../../data/models/billing_access.dart';
 import '../controllers/subscription_billing_controller.dart';
 
 Future<void> showSubscriptionWebDialog(BuildContext context) =>
@@ -235,7 +235,6 @@ class SubscriptionWebPanel extends StatefulWidget {
 }
 
 class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
-  late bool showInlinePlans = widget.fromAccessGate;
   bool forwarding = false;
   String? selectionNotice;
   Uri get destination => widget.selection ?? Uri.base;
@@ -299,7 +298,7 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
     final tokens = WebThemeTokens.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: tokens.surfaceMuted,
+        color: tokens.cardBackground,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: tokens.cardBorder),
       ),
@@ -354,11 +353,6 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
             ),
           );
         }
-        final usePublicCatalog =
-            widget.campaignId == null &&
-            (widget.fromAccessGate || widget.companyId == null) &&
-            controller.selectedPlanId == null &&
-            !showInlinePlans;
         final details = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -371,11 +365,6 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
               ),
             ),
             const SizedBox(height: 8),
-            if (state != null && !state.hasSubscription && !widget.fromAccessGate)
-              Text(
-                billingText(context, 'plansIntro'),
-                style: TextStyle(color: tokens.secondaryText, height: 1.5),
-              ),
             const SizedBox(height: 24),
             if (controller.busy)
               SixBackendLoading(
@@ -418,34 +407,31 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
                 ),
               if (state.status != null)
                 Text(billingText(context, state.status!)),
-              if (state.paidUntil != null)
-                Text(
-                  '${billingText(context, 'until')}: ${storageTimestamp(context, state.paidUntil!)}',
+              if (controller.entitlement case final BillingAccess access)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Wrap(spacing: 24, runSpacing: 8,
+                    children: [
+                      for (final row in billingAccessDates(context, access))
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(row.icon, size: 19, color: tokens.info),
+                          const SizedBox(width: 8),
+                          Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(row.label, style: Theme.of(context).textTheme.labelMedium),
+                            Text(row.value, style: Theme.of(context).textTheme.titleSmall),
+                          ])),
+                        ]),
+                    ],
+                  ),
                 ),
+              if (state.paidUntil != null && state.paidUntil != controller.entitlement?.blocksAt)
+                Text('${billingText(context, 'until')}: ${context.watch<LocaleSettingsProvider>().formatDateTime(state.paidUntil!.toUtc())}'),
               if (state.cancelAtPeriodEnd)
                 Text(billingText(context, 'cancelScheduled')),
               if (!state.available)
                 Text(billingText(context, 'paymentUnavailable')),
               if (!state.canManage) Text(billingText(context, 'ownerOnly')),
-              if (state.available &&
-                  state.canManage &&
-                  !state.hasSubscription && usePublicCatalog) ...[
-                FilledButton.icon(
-                  onPressed: controller.busy ? null : () {
-                    final target = Uri(path: '/checkout', queryParameters: {'locale': controller.locale});
-                    if (!assignBrowserLocation(target.toString())) {
-                      setState(() => showInlinePlans = true);
-                    }
-                  },
-                  icon: const Icon(Icons.compare_arrows),
-                  label: Text(billingText(context, 'comparePlans')),
-                ),
-                TextButton(
-                  onPressed: controller.busy ? null : () => setState(() => showInlinePlans = true),
-                  child: Text(billingText(context, 'continueHere')),
-                ),
-              ],
-              if (state.available && state.canManage && !state.hasSubscription && !usePublicCatalog) ...[
+              if (state.available && state.canManage && !state.hasSubscription) ...[
                 const SizedBox(height: 16),
                 Wrap(
                   spacing: 12,
@@ -521,7 +507,21 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
                       icon: const Icon(Icons.credit_card),
                       label: Text(billingText(context, state.needsPayment ? 'resolvePayment' : 'portal')),
                     ),
+                  if (!widget.fromAccessGate && widget.companyId == null &&
+                      widget.campaignId == null && state.available && state.canManage && !state.hasSubscription)
+                    TextButton.icon(
+                      icon: const Icon(Icons.compare_arrows),
+                      label: Text(billingText(context, 'comparePlans')),
+                      onPressed: controller.busy ? null : () => assignBrowserLocation(
+                        Uri(path: '/checkout', queryParameters: {'locale': controller.locale}).toString(),
+                      ),
+                    ),
                   OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: tokens.primaryText,
+                      backgroundColor: tokens.cardBackground,
+                      side: BorderSide(color: tokens.cardBorder),
+                    ),
                     onPressed:
                         controller.busy
                             ? null

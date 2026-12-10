@@ -12,7 +12,7 @@ import 'package:sixpos/presentation/screens/billing_access_web_page.dart';
 import 'package:sixpos/presentation/screens/subscription_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/configuracoes_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/subscription_web_page.dart';
-import 'package:sixpos/presentation/theme/subscription_visuals.dart';
+import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/presentation/theme/web_theme_tokens.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/empresa_provider.dart';
@@ -286,7 +286,7 @@ void main() {
                   widget.decoration is BoxDecoration &&
                   (widget.decoration as BoxDecoration).color ==
                       (mobile
-                          ? SubscriptionVisuals.highlightedSurface
+                          ? (theme.brightness == Brightness.dark ? SixMobileColorScheme.dark : SixMobileColorScheme.light).softAccentSurface
                           : WebThemeTokens.resolve(theme).selectedBackground),
             ),
             findsOneWidget,

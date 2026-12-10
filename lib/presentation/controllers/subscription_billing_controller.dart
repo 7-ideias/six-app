@@ -8,6 +8,7 @@ import '../../core/services/auth_service.dart';
 import '../../core/services/billing_http_client.dart';
 import '../../core/services/billing_return_service.dart';
 import '../../data/models/subscription_billing.dart';
+import '../../data/models/billing_access.dart';
 import '../../data/services/billing_access_api.dart';
 import '../../data/services/subscription_billing_api.dart';
 
@@ -85,6 +86,7 @@ class SubscriptionBillingController extends ChangeNotifier
   final SubscriptionBillingApi _api;
   final BillingAccessApi _access;
   SubscriptionSummary? value;
+  BillingAccess? entitlement;
   String? error;
   bool _busy = false, _disposed = false, _reconciling = false;
   bool _checkoutOpened = false, _foreground = true;
@@ -192,6 +194,7 @@ class SubscriptionBillingController extends ChangeNotifier
       final access = await _access.load(_company!);
       if (!_disposed && requestedLocale == locale) {
         value = summary;
+        entitlement = access;
         if (returnMessage == 'paymentStillPending' &&
             summary.status == 'active' &&
             summary.paidUntil?.isAfter(DateTime.now()) == true) {
