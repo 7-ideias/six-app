@@ -176,21 +176,85 @@ const billingTexts = <String, List<String>>{
     'Subscription and access',
     'Suscripción y acceso',
   ],
-  'blocked': [
-    'Regularize o acesso ao comércio',
-    'Restore business access',
-    'Regulariza el acceso al comercio',
+  "gateTrial": [
+    "Seu período de teste terminou",
+    "Your trial has ended",
+    "Tu período de prueba ha terminado",
   ],
-  'contactAdminForAccess': [
-    'Peça ao administrador do comércio para regularizar a assinatura.',
-    'Ask the business administrator to resolve the subscription payment.',
-    'Pide al administrador del comercio que regularice la suscripción.',
+  "gateSuspended": [
+    "Acesso ao comércio suspenso",
+    "Business access suspended",
+    "Acceso al comercio suspendido",
   ],
-  'message': [
-    'O acesso está bloqueado por falta de pagamento ou término do teste. Seus dados foram preservados. O administrador pode escolher um plano ou regularizar o pagamento abaixo.',
-    'Access is blocked due to missing payment or an expired trial. Your data has been preserved. The administrator can choose a plan or resolve payment below.',
-    'El acceso está bloqueado por falta de pago o fin de la prueba. Tus datos se conservaron. El administrador puede elegir un plan o regularizar el pago abajo.',
+  "gateSelectMessage": [
+    "Escolha um plano pago para voltar a usar o Six neste comércio.",
+    "Choose a paid plan to use Six in this business again.",
+    "Elige un plan de pago para volver a usar Six en este comercio.",
   ],
+  "gatePaymentMessage": [
+    "Regularize o pagamento da assinatura para retomar o acesso.",
+    "Resolve the subscription payment to restore access.",
+    "Regulariza el pago de la suscripción para recuperar el acceso.",
+  ],
+  "gateStaffMessage": [
+    "Para retomar o acesso, fale com o administrador deste comércio.",
+    "Contact the administrator of this business to restore access.",
+    "Para recuperar el acceso, habla con el administrador de este comercio.",
+  ],
+  "gateReviewMessage": [
+    "Confira a situação da assinatura deste comércio.",
+    "Review the subscription for this business.",
+    "Revisa la suscripción de este comercio.",
+  ],
+  "gateUnknown": [
+    "Verifique o acesso novamente para atualizar os dados deste comércio.",
+    "Check access again to refresh this business’s details.",
+    "Verifica el acceso de nuevo para actualizar los datos de este comercio.",
+  ],
+  "gateChoose": ["Escolher plano", "Choose a plan", "Elegir plan"],
+  "gateSwitch": [
+    "Trocar de comércio",
+    "Switch business",
+    "Cambiar de comercio",
+  ],
+  "gateSwitchError": [
+    "Não foi possível trocar de comércio. Tente novamente.",
+    "Could not switch businesses. Try again.",
+    "No se pudo cambiar de comercio. Inténtalo de nuevo.",
+  ],
+  "gateStillBlocked": [
+    "O acesso a este comércio continua suspenso.",
+    "Access to this business is still suspended.",
+    "El acceso a este comercio sigue suspendido.",
+  ],
+  "gateCheckFailed": [
+    "Não foi possível verificar o acesso. Tente novamente.",
+    "Could not check access. Try again.",
+    "No se pudo verificar el acceso. Inténtalo de nuevo.",
+  ],
+  "gateLinksFailed": [
+    "Não foi possível carregar a lista de comércios. Verifique o acesso novamente.",
+    "Could not load your businesses. Check access again.",
+    "No se pudieron cargar tus comercios. Verifica el acceso de nuevo.",
+  ],
+  "gateAvailable": [
+    "Acesso disponível",
+    "Access available",
+    "Acceso disponible",
+  ],
+  "gateUnavailable": [
+    "Acesso suspenso",
+    "Access suspended",
+    "Acceso suspendido",
+  ],
+  "gateUnconfirmed": [
+    "Acesso a verificar",
+    "Access unconfirmed",
+    "Acceso por verificar",
+  ],
+  "gateBack": ["Voltar", "Back", "Volver"],
+  "gateBusiness": ["Comércio", "Business", "Comercio"],
+  "gateExit": ["Sair da conta", "Sign out", "Cerrar sesión"],
   'adminMessage': [
     'A liberação vale para todos os usuários deste comércio até ser revogada. Ela não registra pagamento e não altera as franquias de armazenamento.',
     'Release applies to all users of this business until revoked. It does not record a payment or change storage allowances.',

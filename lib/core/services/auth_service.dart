@@ -510,8 +510,7 @@ class AuthService {
     return prefs.getString(_empresaIdKey);
   }
 
-  Future<void> setEmpresaId(String empresaId) async {
-    paymentRequiredCompany.value = null;
+  Future<void> setEmpresaId(String empresaId, {bool clearBillingBlock = true}) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final String normalized = empresaId.trim();
 
@@ -525,6 +524,7 @@ class AuthService {
     } else {
       await prefs.setString(_empresaIdKey, normalized);
     }
+    if (clearBillingBlock) paymentRequiredCompany.value = null;
     await notifications.selectInbox(subject, normalized);
   }
 

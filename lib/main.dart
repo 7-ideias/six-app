@@ -149,6 +149,7 @@ class _MyAppState extends State<MyApp> {
   );
 
   String? _billingLogoutCompany;
+  String? _switchingBillingCompany;
   Future<void>? _revokedLogout;
 
   @override
@@ -196,6 +197,49 @@ class _MyAppState extends State<MyApp> {
     }
   }
 
+  Future<void> _switchBillingCompany(String target, bool allowed) async {
+    final previous = paymentRequiredCompany.value;
+    if (previous == null ||
+        previous == target ||
+        _switchingBillingCompany != null) {
+      return;
+    }
+    setState(() => _switchingBillingCompany = previous);
+    try {
+      disconnectStomp();
+      await AuthService().setEmpresaId(target, clearBillingBlock: false);
+      if (!mounted) return;
+      context.read<EmpresaProvider>().clear();
+      context.read<ColaboradorAutorizacoesProvider>().limpar();
+      context.read<OnboardingInicialProvider>().limpar();
+      paymentRequiredCampaignId = null;
+      paymentRequiredCompany.value = allowed ? null : target;
+      _restartBillingDestination();
+    } finally {
+      if (mounted) setState(() => _switchingBillingCompany = null);
+    }
+  }
+
+  void _restartBillingDestination() {
+    if (kIsWeb) {
+      if (!replaceBrowserLocation('/app')) {
+        _webRouter.navigatorKey.currentState?.pushNamedAndRemoveUntil(
+          '/app',
+          (_) => false,
+        );
+      }
+      return;
+    }
+    PushNavigationService.navigatorKey.currentState?.pushAndRemoveUntil<void>(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, __, ___) => const SplashScreen(),
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+      ),
+      (_) => false,
+    );
+  }
+
   Widget _webBillingGate(String company) {
     // The billing gate sits above the app navigator. Give its dialogs a
     // navigator in the same layer so the blocker cannot cover them.
@@ -210,6 +254,8 @@ class _MyAppState extends State<MyApp> {
                     key: ValueKey('$company:$paymentRequiredCampaignId'),
                     campaignId: paymentRequiredCampaignId,
                     companyId: company,
+                    onSwitch: _switchBillingCompany,
+                    onRestored: _restartBillingDestination,
                     onExit: () => _exitWebBilling(context, company),
                   ),
             ),
@@ -611,7 +657,8 @@ class _MyAppState extends State<MyApp> {
         return ValueListenableBuilder<String?>(
           valueListenable: paymentRequiredCompany,
           builder: (context, requiredCompany, _) {
-            final company = _billingLogoutCompany ?? requiredCompany;
+            final company =
+                _switchingBillingCompany ?? _billingLogoutCompany ?? requiredCompany;
             return Stack(
               children: [
                 ExcludeSemantics(
@@ -640,6 +687,8 @@ class _MyAppState extends State<MyApp> {
                               ),
                               campaignId: paymentRequiredCampaignId,
                               companyId: company,
+                              onSwitch: _switchBillingCompany,
+                              onRestored: _restartBillingDestination,
                               onExit: _exitMobileBilling,
                             ),
                   ),
