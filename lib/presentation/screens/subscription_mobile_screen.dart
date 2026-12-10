@@ -6,12 +6,12 @@ import 'package:provider/provider.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../data/models/subscription_billing.dart';
 import '../components/six_backend_loading.dart';
-import '../theme/subscription_visuals.dart';
 import 'storage_usage_mobile_screen.dart';
 
 import '../../design_system/themes/six_mobile_color_scheme.dart';
 import '../../l10n/billing_texts.dart';
 import '../../l10n/storage_texts.dart';
+import '../../data/models/billing_access.dart';
 import '../../core/services/billing_return_service.dart';
 import '../components/mobile/six_mobile_page_shell.dart';
 import '../controllers/subscription_billing_controller.dart';
@@ -81,13 +81,13 @@ class SubscriptionOfferMobileCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: offer.featured || selected
-            ? SubscriptionVisuals.highlightedSurface
-            : SubscriptionVisuals.surface,
+            ? context.sixMobileColors.softAccentSurface
+            : context.sixMobileColors.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: offer.featured || selected
-              ? SubscriptionVisuals.cyan
-              : SubscriptionVisuals.border,
+              ? context.sixMobileColors.accent
+              : context.sixMobileColors.border,
         ),
       ),
       child: Column(
@@ -98,8 +98,8 @@ class SubscriptionOfferMobileCard extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
                 billingText(context, selected ? 'selectedPlan' : 'popular'),
-                style: const TextStyle(
-                  color: SubscriptionVisuals.cyan,
+                style: TextStyle(
+                  color: context.sixMobileColors.accent,
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
                 ),
@@ -116,8 +116,8 @@ class SubscriptionOfferMobileCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 12),
               child: Text(
                 offer.description,
-                style: const TextStyle(
-                  color: SubscriptionVisuals.muted,
+                style: TextStyle(
+                  color: context.sixMobileColors.mutedText,
                   height: 1.5,
                 ),
               ),
@@ -141,8 +141,8 @@ class SubscriptionOfferMobileCard extends StatelessWidget {
               context,
               offer.interval == 'year' ? 'yearCycle' : 'monthCycle',
             ),
-            style: const TextStyle(
-              color: SubscriptionVisuals.muted,
+            style: TextStyle(
+              color: context.sixMobileColors.mutedText,
               height: 1.5,
               fontSize: 13,
             ),
@@ -155,17 +155,17 @@ class SubscriptionOfferMobileCard extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.check_circle_outline,
                       size: 18,
-                      color: SubscriptionVisuals.cyan,
+                      color: context.sixMobileColors.accent,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         benefit,
-                        style: const TextStyle(
-                          color: SubscriptionVisuals.muted,
+                        style: TextStyle(
+                          color: context.sixMobileColors.mutedText,
                           height: 1.5,
                         ),
                       ),
@@ -228,18 +228,10 @@ class _SubscriptionMobilePanelState extends State<SubscriptionMobilePanel> {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: SubscriptionVisuals.theme(context),
-      child: Builder(
-        builder: (context) => Material(
-          color: SubscriptionVisuals.background,
-          borderRadius: BorderRadius.circular(24),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: _content(context),
-          ),
-        ),
-      ),
+    return Material(
+      color: context.sixMobileColors.softSurface,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(padding: const EdgeInsets.all(16), child: _content(context)),
     );
   }
 
@@ -252,29 +244,20 @@ class _SubscriptionMobilePanelState extends State<SubscriptionMobilePanel> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              billingText(context, 'plans'),
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.8,
+              billingText(context, state != null && !state.hasSubscription ? 'choosePlan' : 'subscriptionDetails'),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: context.sixMobileColors.titleText,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 8),
-            if (state != null && !state.hasSubscription)
-              Text(
-                billingText(context, 'plansIntro'),
-                style: const TextStyle(
-                  color: SubscriptionVisuals.muted,
-                  height: 1.5,
-                ),
-              ),
             const SizedBox(height: 24),
             if (controller.busy)
               SixBackendLoading(
                 title: billingText(context, 'loading'),
                 subtitle: '',
                 compact: true,
-                backgroundColor: SubscriptionVisuals.surface,
-                borderColor: SubscriptionVisuals.border,
+                backgroundColor: context.sixMobileColors.surface,
+                borderColor: context.sixMobileColors.border,
               ),
             if (controller.returnMessage != null)
               Semantics(
@@ -283,7 +266,7 @@ class _SubscriptionMobilePanelState extends State<SubscriptionMobilePanel> {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
                     billingText(context, controller.returnMessage!),
-                    style: const TextStyle(color: SubscriptionVisuals.cyan),
+                    style: TextStyle(color: context.sixMobileColors.accent),
                   ),
                 ),
               ),
@@ -301,15 +284,30 @@ class _SubscriptionMobilePanelState extends State<SubscriptionMobilePanel> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(
                     billingText(context, 'paymentTest'),
-                    style: const TextStyle(color: SubscriptionVisuals.cyan),
+                    style: TextStyle(color: context.sixMobileColors.accent),
                   ),
                 ),
               if (state.status != null)
                 Text(billingText(context, state.status!)),
-              if (state.paidUntil != null)
-                Text(
-                  '${billingText(context, 'until')}: ${storageTimestamp(context, state.paidUntil!)}',
+              if (controller.entitlement case final BillingAccess access)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8,
+                    children: [
+                      for (final row in billingAccessDates(context, access))
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(row.icon, size: 19, color: context.sixMobileColors.accent),
+                          const SizedBox(width: 8),
+                          Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(row.label, style: Theme.of(context).textTheme.labelMedium),
+                            Text(row.value, style: Theme.of(context).textTheme.titleSmall),
+                          ])),
+                        ]),
+                    ],
+                  ),
                 ),
+              if (state.paidUntil != null && state.paidUntil != controller.entitlement?.blocksAt)
+                Text('${billingText(context, 'until')}: ${context.watch<LocaleSettingsProvider>().formatDateTime(state.paidUntil!.toUtc())}'),
               if (state.cancelAtPeriodEnd)
                 Text(billingText(context, 'cancelScheduled')),
               if (!state.available)
@@ -326,11 +324,6 @@ class _SubscriptionMobilePanelState extends State<SubscriptionMobilePanel> {
                     for (final option in controller.intervals)
                       ChoiceChip(
                         label: Text(billingText(context, option)),
-                        labelStyle: TextStyle(
-                          color: controller.selectedInterval == option
-                              ? SubscriptionVisuals.background
-                              : SubscriptionVisuals.foreground,
-                        ),
                         selected: controller.selectedInterval == option,
                         onSelected: controller.busy
                             ? null
@@ -353,8 +346,8 @@ class _SubscriptionMobilePanelState extends State<SubscriptionMobilePanel> {
                 const SizedBox(height: 16),
                 Text(
                   billingText(context, 'paymentTerms'),
-                  style: const TextStyle(
-                    color: SubscriptionVisuals.muted,
+                  style: TextStyle(
+                    color: context.sixMobileColors.mutedText,
                     height: 1.6,
                     fontSize: 12,
                   ),

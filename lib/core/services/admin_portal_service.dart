@@ -256,6 +256,7 @@ class AdminUsuarioEmpresaAtiva {
     required this.fezOnboardingInicial,
     this.ultimoLoginEm,
     this.planoPago = false,
+    this.liberacaoManualAtiva = false,
   });
 
   final String idUnicoDoUsuario;
@@ -270,6 +271,7 @@ class AdminUsuarioEmpresaAtiva {
   final bool fezOnboardingInicial;
   final DateTime? ultimoLoginEm;
   final bool planoPago;
+  final bool liberacaoManualAtiva;
 
   String get identificador =>
       idUnicoDoUsuario.trim().isNotEmpty
@@ -297,6 +299,7 @@ class AdminUsuarioEmpresaAtiva {
       dataCadastro: _parseDate(json['dataCadastro']),
       ultimoLoginEm: _parseDate(json['ultimoLoginEm']),
       planoPago: json['planoPago'] == true,
+      liberacaoManualAtiva: json['liberacaoManualAtiva'] == true,
       fezOnboardingInicial: json['fezOnboardingInicial'] == true,
     );
   }

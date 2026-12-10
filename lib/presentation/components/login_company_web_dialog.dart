@@ -6,27 +6,29 @@ import '../../l10n/login_company_texts.dart';
 import 'login_company_logo.dart';
 import 'web/six_web_select_field.dart';
 
-Future<void> showLoginCompanyWebDialog(
+Future<bool> showLoginCompanyWebDialog(
   BuildContext context, {
+  String? currentId,
   Future<List<EmpresaVinculoWebModel>> Function() load = loadLoginCompanyNotice,
   Future<void> Function(String) select = selectLoginCompany,
 }) async {
   final companies = await load();
-  if (!context.mounted || companies.isEmpty) return;
+  if (!context.mounted) return false;
+  if (companies.isEmpty) return true;
   if (companies.length == 1) {
     await select(companies.single.idUnicoDaEmpresa);
-    return;
+    return true;
   }
   final byId = {
     for (final company in companies) company.idUnicoDaEmpresa: company,
   };
-  String? selectedId;
+  String? selectedId = byId.containsKey(currentId) ? currentId : null;
   final chosen = await showDialog<String>(
     context: context,
-    barrierDismissible: false,
+    barrierDismissible: currentId != null,
     builder:
         (context) => PopScope(
-          canPop: false,
+          canPop: currentId != null,
           child: StatefulBuilder(
             builder: (context, setState) {
               final texts = LoginCompanyTexts(context);
@@ -79,9 +81,15 @@ Future<void> showLoginCompanyWebDialog(
                   ],
                 ),
                 actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(
+                      MaterialLocalizations.of(context).cancelButtonLabel,
+                    ),
+                  ),
                   FilledButton(
                     onPressed:
-                        selectedId == null
+                        selectedId == null || selectedId == currentId
                             ? null
                             : () => Navigator.pop(context, selectedId),
                     child: Text(texts.next),
@@ -92,5 +100,7 @@ Future<void> showLoginCompanyWebDialog(
           ),
         ),
   );
-  if (chosen != null) await select(chosen);
+  if (chosen == null) return false;
+  await select(chosen);
+  return true;
 }

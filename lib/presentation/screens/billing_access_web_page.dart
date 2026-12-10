@@ -12,6 +12,7 @@ import '../../data/services/billing_access_api.dart';
 import '../../l10n/billing_texts.dart';
 import '../../l10n/storage_texts.dart';
 import '../controllers/billing_access_controller.dart';
+import '../components/web/web_commerce_switch_dialog.dart';
 import '../components/six_backend_loading.dart';
 import '../components/six_web_splash_scene.dart';
 import '../theme/web_theme_tokens.dart';
@@ -306,11 +307,12 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
                             '${LoginCompanyTexts(context).role(member.papel)} · ${label(gate.availabilityKey(member.idUnicoDaEmpresa))}',
                           ),
                           trailing: const Icon(Icons.chevron_right),
-                          onTap:
-                              () => gate.switchCompany(
-                                member.idUnicoDaEmpresa,
-                                widget.onSwitch!,
-                              ),
+                          onTap: () async {
+                            final confirmed = await confirmWebCommerceSwitch(context,
+                                BillingGateController.displayName(member) ?? label('gateBusiness'));
+                            if (!confirmed || !context.mounted) return;
+                            await gate.switchCompany(member.idUnicoDaEmpresa, widget.onSwitch!);
+                          },
                         ),
                       TextButton(
                         onPressed: gate.cancelSelection,

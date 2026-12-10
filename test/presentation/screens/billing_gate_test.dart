@@ -112,6 +112,12 @@ void main() {
           expect(find.text('Administrator · Access available'), findsOneWidget);
           await tester.tap(find.text('Smart Reparos'));
           await tester.pumpAndSettle();
+          if (web) {
+            expect(switched, isNull);
+            expect(find.text('Switch to Smart Reparos?'), findsOneWidget);
+            await tester.tap(find.widgetWithText(FilledButton, 'Switch business'));
+            await tester.pumpAndSettle();
+          }
           expect(switched, 'other');
           await tester.tap(find.text('Back'));
           await tester.pumpAndSettle();

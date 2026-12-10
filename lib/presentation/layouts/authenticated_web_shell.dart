@@ -31,6 +31,7 @@ class AuthenticatedWebShell extends StatefulWidget {
     required this.child,
     required this.appVersion,
     this.currentCommerceName,
+    this.commerceSelector,
     this.initialDestination,
     this.syncBrowserLocation = false,
     this.routeRevision = 0,
@@ -43,6 +44,7 @@ class AuthenticatedWebShell extends StatefulWidget {
   final Widget child;
   final String appVersion;
   final String? currentCommerceName;
+  final Widget? commerceSelector;
   final WebNavigationDestination? initialDestination;
   final bool syncBrowserLocation;
   final int routeRevision;
@@ -184,6 +186,7 @@ class _AuthenticatedWebShellState extends State<AuthenticatedWebShell> {
                           sidebarExpanded: expanded,
                           onToggleSidebar: _toggleSidebar,
                           currentCommerceName: widget.currentCommerceName,
+                          commerceSelector: widget.commerceSelector,
                           actions: widget.headerActions,
                         ),
                       ),

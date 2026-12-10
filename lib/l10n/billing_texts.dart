@@ -1,8 +1,23 @@
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
+import '../data/models/billing_access.dart';
+import '../providers/locale_settings_provider.dart';
 import 'six_i18n.dart';
 
 const billingTexts = <String, List<String>>{
+  'manualAccessTag': ['Liberação manual', 'Manual access', 'Acceso manual'],
+  'manualAccessHint': [
+    'Possui comércio com acesso liberado pelo SUPER.',
+    'Owns a business with access granted by a SUPER user.',
+    'Tiene un comercio con acceso concedido por un usuario SUPER.',
+  ],
+  'registeredAt': ['Cadastro do comércio', 'Business registration', 'Registro del comercio'],
+  'blocksAt': ['Bloqueio sem contratação ou renovação', 'Access ends without purchase or renewal', 'Bloqueo sin contratación o renovación'],
+  'alreadyBlocked': ['Acesso suspenso', 'Access suspended', 'Acceso suspendido'],
+  'noDeadline': ['Sem bloqueio previsto', 'No scheduled suspension', 'Sin bloqueo previsto'],
+  'unknownDate': ['Data indisponível', 'Date unavailable', 'Fecha no disponible'],
   'subscriptionDetails': [
     'Detalhes da assinatura',
     'Subscription details',
@@ -327,4 +342,18 @@ String billingText(BuildContext context, String key) {
             ? 2
             : 0],
   );
+}
+
+List<({IconData icon, String label, String value})> billingAccessDates(BuildContext context, BillingAccess access) {
+  final settings = context.watch<LocaleSettingsProvider>();
+  String date(DateTime instant) => '${settings.formatDateTime(instant.toUtc())} (${settings.timeZone})';
+  final unknown = billingText(context, 'unknownDate');
+  return [
+    (icon: Icons.storefront_outlined, label: billingText(context, 'registeredAt'),
+      value: access.registeredAt == null ? unknown : date(access.registeredAt!)),
+    (icon: Icons.event_outlined, label: billingText(context, access.allowed ? 'blocksAt' : 'alreadyBlocked'),
+      value: access.blocksAt != null ? date(access.blocksAt!)
+          : (access.status == 'SUPER' || (access.allowed && access.manualRelease && access.validUntil == null))
+              ? billingText(context, 'noDeadline') : unknown),
+  ];
 }

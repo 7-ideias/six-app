@@ -27,3 +27,14 @@ Future<bool> confirmWebLogout(
   }
   return false;
 }
+
+Future<void> cancelWebLoginSelection(BuildContext context) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  await AuthService().logout();
+  WebAuthenticatedBootstrapService().clearInMemorySession(
+    context.mounted ? context : null,
+  );
+  if (!replaceBrowserLocation('/') && navigator.mounted) {
+    navigator.pushNamedAndRemoveUntil('/', (_) => false);
+  }
+}

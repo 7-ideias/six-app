@@ -6,6 +6,8 @@ class BillingAccess {
     required this.manualRelease,
     required this.version,
     this.validUntil,
+    this.registeredAt,
+    this.blocksAt,
     this.blockedReason,
   });
   final String companyId;
@@ -14,7 +16,7 @@ class BillingAccess {
   final bool allowed;
   final bool manualRelease;
   final int version;
-  final DateTime? validUntil;
+  final DateTime? validUntil, registeredAt, blocksAt;
   factory BillingAccess.fromJson(Map<String, dynamic> json) => BillingAccess(
     companyId: json['companyId'] as String,
     status: json['status'] as String,
@@ -22,6 +24,8 @@ class BillingAccess {
     allowed: json['allowed'] == true,
     manualRelease: json['manualRelease'] == true,
     version: (json['version'] as num).toInt(),
+    registeredAt: DateTime.tryParse(json['registeredAt']?.toString() ?? ''),
+    blocksAt: DateTime.tryParse(json['blocksAt']?.toString() ?? ''),
     validUntil: DateTime.tryParse(json['validUntil']?.toString() ?? ''),
   );
 }
