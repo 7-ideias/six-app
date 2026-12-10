@@ -34,21 +34,13 @@ class _AssistenciasFrenteCaixaState extends State<AssistenciasFrenteCaixa> {
     'READY_FOR_PICKUP',
     'PRONTO_PARA_RETIRADA',
   }.contains(o.statusCodigo.toUpperCase());
-  bool saldo(AtendimentoTecnicoModel o) =>
-      !o.operacaoLiquidada && o.valorEmAberto > 0;
   bool visivel(
     AtendimentoTecnicoModel o,
     DateTime hoje,
     LocaleSettingsProvider locale,
   ) {
     if (retirada) return pronta(o);
-    if (!saldo(o) ||
-        const {
-          'CANCELED',
-          'CANCELADA',
-          'CANCELADO',
-        }.contains(o.statusCodigo.toUpperCase()))
-      return false;
+    if (!o.temSaldoAReceber) return false;
     if (periodo == 'all') return true;
     final data = o.dataVencimentoEm;
     if (data == null) return false;
@@ -170,7 +162,7 @@ class _AssistenciasFrenteCaixaState extends State<AssistenciasFrenteCaixa> {
                       Wrap(
                         spacing: 8,
                         children: [
-                          if (widget.receber != null && saldo(o))
+                          if (widget.receber != null && o.temSaldoAReceber)
                             TextButton.icon(
                               onPressed: () => widget.receber!(o),
                               icon: const Icon(Icons.payments_outlined),

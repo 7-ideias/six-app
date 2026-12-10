@@ -1,3 +1,6 @@
+import 'dart:async';
+import '../../domain/services/atendimento_tecnico/atendimento_tecnico_service.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/locale_settings_provider.dart';
@@ -18,10 +21,13 @@ class FrenteCaixaCards extends StatefulWidget {
     this.receberVenda,
     this.totalVendasAReceber,
     this.receberAssistencia,
+    this.servicoTecnico,
   });
   final bool mobile;
   final int? totalVendasAReceber;
-  final VoidCallback? venda, assistencia, receberVenda, receberAssistencia;
+  final VoidCallback? venda, assistencia, receberVenda;
+  final Future<void> Function()? receberAssistencia;
+  final AtendimentoTecnicoService? servicoTecnico;
   @override
   State<FrenteCaixaCards> createState() => _FrenteCaixaCardsState();
 }
@@ -51,9 +57,79 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
     }
   }
 
+  late final _servico = widget.servicoTecnico ?? AtendimentoTecnicoService();
+  Timer? _timerServicos;
+  (String?, String?, String?, bool, bool)? _escopo;
+  int _consulta = 0;
+  int? _totalServicos;
+  bool _carregando = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    Provider.of<ColaboradorAutorizacoesProvider>(context);
+    _sincronizarEscopo();
+  }
+
+  @override
+  void didUpdateWidget(FrenteCaixaCards oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((oldWidget.receberAssistencia == null) !=
+        (widget.receberAssistencia == null)) {
+      _sincronizarEscopo();
+    }
+  }
+
+  void _sincronizarEscopo() {
+    final acesso = context.read<ColaboradorAutorizacoesProvider>();
+    final permitido =
+        widget.receberAssistencia != null && acesso.podeAcessarRecebiveisOs;
+    final escopo = (
+      acesso.empresaIdCarregada,
+      acesso.idUnicoDoUsuarioCarregado,
+      acesso.autorizacoes.idTecnicoDoVinculo,
+      acesso.temAcaoOs('CONSULTAR_TODAS'),
+      permitido,
+    );
+    if (_escopo == escopo) return;
+    _escopo = escopo;
+    ++_consulta;
+    _totalServicos = null;
+    _timerServicos?.cancel();
+    if (!permitido) return;
+    _atualizarServicos();
+    _timerServicos = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!_carregando && ModalRoute.of(context)?.isCurrent == true) {
+        _atualizarServicos();
+      }
+    });
+  }
+
+  Future<void> _atualizarServicos() async {
+    if (_escopo?.$5 != true) return;
+    final consulta = ++_consulta;
+    _carregando = true;
+    try {
+      final ordens = await _servico.listar();
+      if (!mounted || consulta != _consulta) return;
+      final total = ordens.where((o) => o.temSaldoAReceber).length;
+      if (total != _totalServicos) setState(() => _totalServicos = total);
+    } catch (_) {
+      // Uma falha transitória preserva a última contagem confirmada neste escopo.
+    } finally {
+      if (consulta == _consulta) _carregando = false;
+    }
+  }
+
+  Future<void> _abrirServicos() async {
+    await widget.receberAssistencia?.call();
+    if (mounted) await _atualizarServicos();
+  }
+
   void _atualizar() => setState(() {});
   @override
   void dispose() {
+    _timerServicos?.cancel();
     imagens.dispose();
     ordem?.dispose();
     super.dispose();
@@ -80,7 +156,7 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
       VendasMobileCardPreferencia.assistenciasAReceber: (
         'atendimento.mobile.servicesToReceiveTitle',
         'receber mobile/acao-servicos-a-receber',
-        widget.receberAssistencia,
+        widget.receberAssistencia == null ? null : _abrirServicos,
       ),
     };
     return ConstrainedBox(
@@ -104,6 +180,13 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                   Builder(
                     builder: (context) {
                       final (title, asset, onTap) = cards[id]!;
+                      final total = switch (id) {
+                        VendasMobileCardPreferencia.vendasAReceber =>
+                          widget.totalVendasAReceber,
+                        VendasMobileCardPreferencia.assistenciasAReceber =>
+                          _totalServicos,
+                        _ => null,
+                      };
                       Widget card() {
                         final url = imagens.url(id.codigo);
                         Widget fallback() => Image.asset(
@@ -150,13 +233,8 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                                                 context,
                                               ).textTheme.titleSmall,
                                         ),
-                                        if (id ==
-                                                VendasMobileCardPreferencia
-                                                    .vendasAReceber &&
-                                            widget.totalVendasAReceber != null)
-                                          _ContadorVendas(
-                                            total: widget.totalVendasAReceber!,
-                                          ),
+                                        if (total != null)
+                                          _ContadorPendencias(total: total),
                                       ],
                                     ),
                                   ),
@@ -189,8 +267,8 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
   }
 }
 
-class _ContadorVendas extends StatelessWidget {
-  const _ContadorVendas({required this.total});
+class _ContadorPendencias extends StatelessWidget {
+  const _ContadorPendencias({required this.total});
   final int total;
 
   @override

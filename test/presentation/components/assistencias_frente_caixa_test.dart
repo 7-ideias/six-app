@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sixpos/presentation/components/frente_caixa_cards.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
+import 'package:sixpos/domain/services/atendimento_tecnico/atendimento_tecnico_service.dart';
+import '../../support/pdv_permissoes_teste.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/atendimento_tecnico_models.dart';
@@ -8,7 +13,78 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 
 class _Regionalizacao extends Fake implements RegionalizacaoService {}
 
+class _Servicos extends Fake implements AtendimentoTecnicoService {
+  List<AtendimentoTecnicoModel> ordens = [];
+  @override
+  Future<List<AtendimentoTecnicoModel>> listar({String? status}) async =>
+      ordens;
+}
+
 void main() {
+  for (final mobile in [false, true]) {
+    testWidgets('Contador de serviços com saldo, mobile=$mobile', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final locale = LocaleSettingsProvider(
+        regionalizacaoService: _Regionalizacao(),
+      );
+      final acesso = PermissoesPdvTeste(assistencia: true);
+      addTearDown(locale.dispose);
+      addTearDown(acesso.dispose);
+      AtendimentoTecnicoModel ordem(
+        String status,
+        double saldo, {
+        bool quitada = false,
+      }) => AtendimentoTecnicoModel.fromJson({
+        'statusCodigo': status,
+        'valorEmAberto': saldo,
+        'operacaoLiquidada': quitada,
+      });
+      final servico =
+          _Servicos()
+            ..ordens = [
+              ordem('IN_PROGRESS', 67),
+              ordem('READY_FOR_PICKUP', 55),
+              ordem('READY_FOR_PICKUP', 0, quitada: true),
+              ordem('CANCELED', 34),
+            ];
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<ColaboradorAutorizacoesProvider>.value(
+              value: acesso,
+            ),
+            ChangeNotifierProvider.value(value: locale),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: FrenteCaixaCards(
+                mobile: mobile,
+                servicoTecnico: servico,
+                receberAssistencia: () async {
+                  servico.ordens = [];
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final card = find.widgetWithText(Card, 'Services to receive');
+      expect(
+        find.descendant(of: card, matching: find.text('2')),
+        findsOneWidget,
+      );
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: card, matching: find.text('0')),
+        findsOneWidget,
+      );
+    });
+  }
+
   for (final largura in [390.0, 1280.0]) {
     testWidgets('Saldo e retirada independentes em tela de largura $largura', (
       tester,
