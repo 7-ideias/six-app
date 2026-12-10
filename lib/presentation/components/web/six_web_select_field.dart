@@ -23,6 +23,7 @@ class SixWebSelectField extends StatefulWidget {
     this.tooltip,
     this.enabled = true,
     this.showInlineLabel = true,
+    this.compact = false,
   });
 
   final String label;
@@ -43,6 +44,7 @@ class SixWebSelectField extends StatefulWidget {
   final String? tooltip;
   final bool enabled;
   final bool showInlineLabel;
+  final bool compact;
 
   @override
   State<SixWebSelectField> createState() => _SixWebSelectFieldState();
@@ -114,10 +116,10 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
             return PopupMenuItem<String>(
               value: item,
               enabled: widget.itemEnabled?.call(item) ?? true,
-              height: 50,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              height: widget.compact ? 38 : 50,
+              padding: widget.compact ? const EdgeInsets.symmetric(horizontal: 4) : const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: Container(
-                padding: const EdgeInsets.symmetric(
+                padding: widget.compact ? const EdgeInsets.symmetric(horizontal: 6, vertical: 3) : const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 9,
                 ),
@@ -144,6 +146,8 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                     Expanded(
                       child: Text(
                         widget.itemLabel?.call(item) ?? item,
+                        maxLines: widget.compact ? 1 : null,
+                        overflow: widget.compact ? TextOverflow.ellipsis : null,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: tokens.primaryText,
                           fontWeight:
@@ -219,9 +223,9 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                   duration: WebThemeTokens.transitionDuration,
                   curve: WebThemeTokens.transitionCurve,
                   constraints: BoxConstraints(
-                    minHeight: widget.showInlineLabel ? 64 : 52,
+                    minHeight: widget.compact ? 36 : widget.showInlineLabel ? 64 : 52,
                   ),
-                  padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+                  padding: widget.compact ? const EdgeInsets.symmetric(horizontal: 9, vertical: 3) : const EdgeInsets.fromLTRB(14, 11, 12, 11),
                   decoration: BoxDecoration(
                     color:
                         active
@@ -264,6 +268,7 @@ class _SixWebSelectFieldState extends State<SixWebSelectField> {
                       ],
                       Expanded(
                         child: Column(
+                          mainAxisSize: widget.compact ? MainAxisSize.min : MainAxisSize.max,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: <Widget>[

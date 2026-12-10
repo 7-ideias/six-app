@@ -5,6 +5,7 @@ import 'package:sixpos/domain/services/usuario/login_company_notice.dart';
 import 'package:sixpos/presentation/components/login_company_web_dialog.dart';
 import 'package:sixpos/presentation/components/login_company_logo.dart';
 import 'package:sixpos/presentation/components/web/web_commerce_selector.dart';
+import 'package:sixpos/presentation/components/web/six_web_select_field.dart';
 import 'package:sixpos/presentation/components/mobile/login_company_mobile_sheet.dart';
 
 EmpresaVinculoWebModel company(String id, String name, String role,
@@ -41,6 +42,20 @@ void main() {
     expect(rows.singleWhere((row) => row.idUnicoDaEmpresa == 'b').papel, isEmpty);
     expect(companiesForLoginNotice(['a', 'b'], []).length, 2);
   });
+  testWidgets('cancel initial web choice before selecting a commerce', (tester) async {
+    bool? result;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(
+      builder: (context) => TextButton(child: const Text('Login'), onPressed: () async {
+        result = await showLoginCompanyWebDialog(context, load: () async => companies,
+          select: (_) async => fail('Cancel must not select a commerce'));
+      }),
+    ))));
+    await tester.tap(find.text('Login'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextButton).last);
+    await tester.pumpAndSettle();
+    expect(result, isFalse);
+  });
   for (final brightness in Brightness.values) {
     testWidgets('header only switches between owned businesses: $brightness', (tester) async {
       final c = company('c', 'Central', 'ADMINISTRADOR');
@@ -56,6 +71,7 @@ void main() {
       await render('b', [a, b, c], admin: false);
       expect(find.text('Fixed'), findsOneWidget);
       await render('a', [a, b, c]);
+      expect(tester.getSize(find.byType(SixWebSelectField)), const Size(200, 36));
       await tester.tap(find.text('Michelli'));
       await tester.pumpAndSettle();
       expect(find.text('Oficina'), findsNothing);

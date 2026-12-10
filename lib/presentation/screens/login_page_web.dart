@@ -1,3 +1,4 @@
+import '../navigation/web_logout.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -234,7 +235,10 @@ class _LoginPageWebState extends State<_LoginFormWeb> {
       return;
     }
     try {
-      await showLoginCompanyWebDialog(context);
+      if (!await showLoginCompanyWebDialog(context)) {
+        if (mounted) await cancelWebLoginSelection(context);
+        return;
+      }
     } on Exception {
       // The authenticated destination handles a pending selection and retry.
       if (mounted) _navigateToAuthenticatedRoute();

@@ -21,6 +21,8 @@ Widget? buildWebCommerceSelector({
   return SixWebSelectField(
     label: LoginCompanyTexts(context).selectBusiness,
     showInlineLabel: false,
+    compact: true,
+    width: 200,
     icon: Icons.storefront_outlined,
     value: id!,
     items: owned.keys.toList(),
@@ -29,7 +31,12 @@ Widget? buildWebCommerceSelector({
         (key, selected) => Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LoginCompanyLogo(owned[key]?.logoMiniatura),
+            SizedBox.square(
+              dimension: 24,
+              child: FittedBox(
+                child: LoginCompanyLogo(owned[key]?.logoMiniatura),
+              ),
+            ),
             if (selected) const Icon(Icons.check, size: 16),
           ],
         ),

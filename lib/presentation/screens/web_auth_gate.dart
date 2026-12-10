@@ -1,3 +1,4 @@
+import '../navigation/web_logout.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -239,7 +240,10 @@ class _BuildContextWebAuthGateBootstrap implements WebAuthGateBootstrap {
   Future<void> bootstrap({bool force = false}) async {
     final choosingCompany = await AuthService().getEmpresaId() == null;
     if (!context.mounted) return;
-    if (choosingCompany) await showLoginCompanyWebDialog(context);
+    if (choosingCompany && !await showLoginCompanyWebDialog(context)) {
+      if (context.mounted) await cancelWebLoginSelection(context);
+      throw const WebLoginSelectionCancelled();
+    }
     if (!context.mounted || paymentRequiredCompany.value != null) return;
     await _service.bootstrap(context, force: force || choosingCompany);
   }

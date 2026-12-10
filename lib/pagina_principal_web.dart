@@ -1,3 +1,4 @@
+import 'presentation/components/web/web_commerce_switch_dialog.dart';
 import 'core/utils/browser_location.dart';
 import 'core/services/billing_http_client.dart';
 import 'data/models/colaborador_convite_model.dart';
@@ -1086,6 +1087,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   List<EmpresaVinculoWebModel> _memberships = const [];
   bool _switchingCommerce = false;
+  bool _confirmingCommerce = false;
 
   Future<void> _loadMemberships() async {
     try {
@@ -1105,37 +1107,18 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _switchCommerce(String id) async {
-    if (_switchingCommerce ||
+    if (_confirmingCommerce || _switchingCommerce ||
         _gravandoVendaPdv ||
         !_memberships.any((company) => company.idUnicoDaEmpresa == id)) {
       return;
     }
-    setState(() => _switchingCommerce = true);
+    _confirmingCommerce = true;
     try {
-      if (_possuiVendaEmAndamentoParaRetomar) {
-        final confirmed = await showSixWebAnimatedDialog<bool>(
-          context: context,
-          barrierLabel: MaterialLocalizations.of(context).cancelButtonLabel,
-          builder:
-              (context) => AlertDialog(
-                title: Text(LoginCompanyTexts(context).switchProfile),
-                content: Text(LoginCompanyTexts(context).leaveSale),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: Text(
-                      MaterialLocalizations.of(context).cancelButtonLabel,
-                    ),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: Text(LoginCompanyTexts(context).next),
-                  ),
-                ],
-              ),
-        );
-        if (confirmed != true || !mounted) return;
-      }
+      final destination = _memberships.firstWhere((c) => c.idUnicoDaEmpresa == id);
+      final confirmed = await confirmWebCommerceSwitch(context, destination.nomeFantasia,
+          hasSale: _possuiVendaEmAndamentoParaRetomar);
+      if (!mounted || !confirmed) return;
+      setState(() => _switchingCommerce = true);
       await selectLoginCompany(id);
       if (paymentRequiredCompany.value == null &&
           !replaceBrowserLocation('/app') &&
@@ -1152,7 +1135,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         );
       }
     } finally {
-      if (mounted) setState(() => _switchingCommerce = false);
+      _confirmingCommerce = false;
+      if (mounted && _switchingCommerce) setState(() => _switchingCommerce = false);
     }
   }
 

@@ -31,6 +31,10 @@ abstract class WebAuthGateSession {
   Future<void> clearLocalSession();
 }
 
+class WebLoginSelectionCancelled implements Exception {
+  const WebLoginSelectionCancelled();
+}
+
 abstract class WebAuthGateBootstrap {
   Future<void> bootstrap({bool force = false});
 
@@ -241,6 +245,9 @@ class WebAuthGateController extends ChangeNotifier {
       await _bootstrap.bootstrap();
       _failure = null;
       _setStatus(WebAuthGateStatus.authenticated);
+    } on WebLoginSelectionCancelled {
+      // Cancellation already navigated back to the public home page.
+      return;
     } catch (error) {
       final WebAuthGateFailure failure = WebAuthGateFailure.fromError(error);
       if (allowRestoreOnAuthFailure &&
