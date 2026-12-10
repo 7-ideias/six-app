@@ -4,6 +4,7 @@ import 'package:sixpos/data/models/colaborador_convite_model.dart';
 import 'package:sixpos/domain/services/usuario/login_company_notice.dart';
 import 'package:sixpos/presentation/components/login_company_web_dialog.dart';
 import 'package:sixpos/presentation/components/login_company_logo.dart';
+import 'package:sixpos/presentation/components/web/web_commerce_selector.dart';
 import 'package:sixpos/presentation/components/mobile/login_company_mobile_sheet.dart';
 
 EmpresaVinculoWebModel company(String id, String name, String role,
@@ -40,6 +41,54 @@ void main() {
     expect(rows.singleWhere((row) => row.idUnicoDaEmpresa == 'b').papel, isEmpty);
     expect(companiesForLoginNotice(['a', 'b'], []).length, 2);
   });
+  for (final brightness in Brightness.values) {
+    testWidgets('header only switches between owned businesses: $brightness', (tester) async {
+      final c = company('c', 'Central', 'ADMINISTRADOR');
+      final selected = <String>[];
+      Future<void> render(String id, List<EmpresaVinculoWebModel> links, {bool admin = true}) =>
+          tester.pumpWidget(MaterialApp(theme: ThemeData(brightness: brightness),
+            home: Scaffold(body: Builder(builder: (context) => buildWebCommerceSelector(
+              context: context, id: id, administrator: admin, memberships: links,
+              enabled: true, onSelected: selected.add,
+            ) ?? const Text('Fixed')))));
+      await render('a', [a, b]);
+      expect(find.text('Fixed'), findsOneWidget);
+      await render('b', [a, b, c], admin: false);
+      expect(find.text('Fixed'), findsOneWidget);
+      await render('a', [a, b, c]);
+      await tester.tap(find.text('Michelli'));
+      await tester.pumpAndSettle();
+      expect(find.text('Oficina'), findsNothing);
+      await tester.tap(find.text('Central'));
+      await tester.pumpAndSettle();
+      expect(selected, ['c']);
+    });
+    testWidgets('web switch profile can cancel or change commerce: $brightness', (tester) async {
+      final selected = <String>[];
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(brightness: brightness),
+        home: Scaffold(body: Builder(builder: (context) => TextButton(
+          onPressed: () => showLoginCompanyWebDialog(context, currentId: 'a',
+              load: () async => companies, select: (id) async { selected.add(id); }),
+          child: const Text('Switch profile'),
+        ))),
+      ));
+      await tester.tap(find.text('Switch profile'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Michelli')).selected, isTrue);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
+      await tester.tap(find.byType(TextButton).last);
+      await tester.pumpAndSettle();
+      expect(selected, isEmpty);
+      await tester.tap(find.text('Switch profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Oficina'));
+      await tester.pump();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(selected, ['b']);
+    });
+  }
   for (final mobile in [false, true]) {
     for (final brightness in Brightness.values) {
       testWidgets('login notice mobile=$mobile brightness=$brightness', (tester) async {

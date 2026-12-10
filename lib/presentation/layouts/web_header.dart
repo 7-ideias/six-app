@@ -10,6 +10,7 @@ class WebHeader extends StatelessWidget {
     required this.workspaceWidth,
     required this.onToggleSidebar,
     this.currentCommerceName,
+    this.commerceSelector,
     this.actions = const <Widget>[],
   });
 
@@ -18,6 +19,7 @@ class WebHeader extends StatelessWidget {
   final double workspaceWidth;
   final VoidCallback onToggleSidebar;
   final String? currentCommerceName;
+  final Widget? commerceSelector;
   final List<Widget> actions;
 
   static const double height = 56;
@@ -39,7 +41,7 @@ class WebHeader extends StatelessWidget {
         builder: (BuildContext context, BoxConstraints constraints) {
           final bool compact = constraints.maxWidth < 900;
           final String commerceName = currentCommerceName?.trim() ?? '';
-          final bool showCommerceContext = !compact && commerceName.isNotEmpty;
+          final bool showCommerceContext = !compact && (commerceName.isNotEmpty || commerceSelector != null);
 
           final leading = Row(
             children: <Widget>[
@@ -91,7 +93,7 @@ class WebHeader extends StatelessWidget {
                 SizedBox(
                   width: _CommerceContextPill.maxWidth,
                   child: Center(
-                    child: _CommerceContextPill(currentCommerceName: commerceName),
+                    child: commerceSelector ?? _CommerceContextPill(currentCommerceName: commerceName),
                   ),
                 ),
                 const Spacer(),

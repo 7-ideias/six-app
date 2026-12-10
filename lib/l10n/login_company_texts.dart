@@ -42,6 +42,18 @@ class LoginCompanyTexts {
     _ => 'Nenhum comércio encontrado',
   };
 
+  String get switchProfile => switch (language) {
+    'en' => 'Switch profile',
+    'es' => 'Cambiar de perfil',
+    _ => 'Trocar perfil',
+  };
+
+  String get leaveSale => switch (language) {
+    'en' => 'Switching businesses will discard the current sale draft.',
+    'es' => 'Al cambiar de comercio se descartará la venta en curso.',
+    _ => 'Ao trocar de comércio, a venda em andamento será descartada.',
+  };
+
   String get next => language == 'en' ? 'Continue' : 'Continuar';
 
   String role(String value) => switch (value.trim().toUpperCase()) {

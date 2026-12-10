@@ -1,3 +1,11 @@
+import 'core/utils/browser_location.dart';
+import 'core/services/billing_http_client.dart';
+import 'data/models/colaborador_convite_model.dart';
+import 'domain/services/usuario/login_company_notice.dart';
+import 'domain/services/usuario/usuario_service.dart';
+import 'l10n/login_company_texts.dart';
+import 'presentation/components/login_company_web_dialog.dart';
+import 'presentation/components/web/web_commerce_selector.dart';
 import 'presentation/components/frente_caixa_cards.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
@@ -118,7 +126,7 @@ enum StatusComunicacaoBackend { conectando, conectado, desconectado }
 
 enum _PdvItemVisualFeedback { itemAdded, quantityIncreased, quantityDecreased }
 
-enum _WebHeaderUserAction { profile, subscription, support, logout }
+enum _WebHeaderUserAction { profile, switchProfile, subscription, support, logout }
 
 class _PdvItemMutationResult {
   const _PdvItemMutationResult({
@@ -372,6 +380,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   @override
   void initState() {
     super.initState();
+    unawaited(_loadMemberships());
     NotificacaoService().addListener(_atualizarCentral);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) PushNavigationService().bindExecutor(_campaignPushExecutor);
@@ -1075,6 +1084,76 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     }
   }
 
+  List<EmpresaVinculoWebModel> _memberships = const [];
+  bool _switchingCommerce = false;
+
+  Future<void> _loadMemberships() async {
+    try {
+      final memberships = await UsuarioService().listarEmpresasVinculadas(
+        incluirLogos: true,
+      );
+      if (mounted)
+        setState(
+          () => _memberships = companiesForLoginNotice(const [], memberships),
+        );
+    } on Exception catch (error) {
+      debugPrint(
+        'Falha ao carregar os vínculos do cabeçalho: ${error.runtimeType}',
+      );
+    }
+  }
+
+  Future<void> _switchCommerce(String id) async {
+    if (_switchingCommerce ||
+        _gravandoVendaPdv ||
+        !_memberships.any((company) => company.idUnicoDaEmpresa == id)) {
+      return;
+    }
+    setState(() => _switchingCommerce = true);
+    try {
+      if (_possuiVendaEmAndamentoParaRetomar) {
+        final confirmed = await showSixWebAnimatedDialog<bool>(
+          context: context,
+          barrierLabel: MaterialLocalizations.of(context).cancelButtonLabel,
+          builder:
+              (context) => AlertDialog(
+                title: Text(LoginCompanyTexts(context).switchProfile),
+                content: Text(LoginCompanyTexts(context).leaveSale),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: Text(
+                      MaterialLocalizations.of(context).cancelButtonLabel,
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: Text(LoginCompanyTexts(context).next),
+                  ),
+                ],
+              ),
+        );
+        if (confirmed != true || !mounted) return;
+      }
+      await selectLoginCompany(id);
+      if (paymentRequiredCompany.value == null &&
+          !replaceBrowserLocation('/app') &&
+          mounted) {
+        Navigator.of(
+          context,
+          rootNavigator: true,
+        ).pushNamedAndRemoveUntil('/app', (_) => false);
+      }
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(billingText(context, 'gateSwitchError'))),
+        );
+    } finally {
+      if (mounted) setState(() => _switchingCommerce = false);
+    }
+  }
+
   Widget _buildUserMenuButton() {
     final ThemeData theme = Theme.of(context);
     final ColorScheme colorScheme = theme.colorScheme;
@@ -1103,6 +1182,13 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
               switch (action) {
                 case _WebHeaderUserAction.subscription:
                   showSubscriptionWebDialog(context);
+                  return;
+                case _WebHeaderUserAction.switchProfile:
+                  showLoginCompanyWebDialog(context,
+                    currentId: autorizacoes.empresaIdCarregada,
+                    load: () async => _memberships,
+                    select: _switchCommerce,
+                  );
                   return;
                 case _WebHeaderUserAction.profile:
                   showMeuPerfilWebDialog(context);
@@ -1142,6 +1228,16 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                       ],
                     ),
                   ),
+                  if (_memberships.length > 1 && autorizacoes.empresaIdCarregada != null)
+                    PopupMenuItem<_WebHeaderUserAction>(
+                      value: _WebHeaderUserAction.switchProfile,
+                      enabled: !_switchingCommerce && !_gravandoVendaPdv,
+                      child: Row(children: [
+                        Icon(Icons.switch_account_outlined, size: 18, color: accent),
+                        const SizedBox(width: 10),
+                        Text(LoginCompanyTexts(context).switchProfile),
+                      ]),
+                    ),
                   if (podeAcessarSuporte)
                     PopupMenuItem<_WebHeaderUserAction>(
                       value: _WebHeaderUserAction.support,
@@ -3830,6 +3926,14 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       ),
       appVersion: AppConfig.appVersion,
       currentCommerceName: _nomeEmpresaAtualParaHeader(),
+      commerceSelector: buildWebCommerceSelector(
+        context: context,
+        id: autorizacoesProvider.empresaIdCarregada,
+        administrator: autorizacoesProvider.ehAdministrador,
+        memberships: _memberships,
+        enabled: !_switchingCommerce && !_gravandoVendaPdv,
+        onSelected: _switchCommerce,
+      ),
       headerActions: _buildWebShellHeaderActions(),
       child: _buildConteudoPrincipalWeb(total),
     );
@@ -3845,6 +3949,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
               if (_deveExibirVendaEmAndamentoFlutuante)
                 _buildVendaEmAndamentoFlutuante(regionalizacao, total),
               if (_assistenteIAMinimizado) _buildAssistenteIAMinimizado(),
+              if (_switchingCommerce) ...[
+                const ModalBarrier(dismissible: false),
+                const Center(child: CircularProgressIndicator()),
+              ],
             ],
           ),
         ),

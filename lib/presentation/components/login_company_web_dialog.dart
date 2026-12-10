@@ -8,6 +8,7 @@ import 'web/six_web_select_field.dart';
 
 Future<void> showLoginCompanyWebDialog(
   BuildContext context, {
+  String? currentId,
   Future<List<EmpresaVinculoWebModel>> Function() load = loadLoginCompanyNotice,
   Future<void> Function(String) select = selectLoginCompany,
 }) async {
@@ -20,13 +21,13 @@ Future<void> showLoginCompanyWebDialog(
   final byId = {
     for (final company in companies) company.idUnicoDaEmpresa: company,
   };
-  String? selectedId;
+  String? selectedId = byId.containsKey(currentId) ? currentId : null;
   final chosen = await showDialog<String>(
     context: context,
-    barrierDismissible: false,
+    barrierDismissible: currentId != null,
     builder:
         (context) => PopScope(
-          canPop: false,
+          canPop: currentId != null,
           child: StatefulBuilder(
             builder: (context, setState) {
               final texts = LoginCompanyTexts(context);
@@ -79,9 +80,16 @@ Future<void> showLoginCompanyWebDialog(
                   ],
                 ),
                 actions: [
+                  if (currentId != null)
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(
+                        MaterialLocalizations.of(context).cancelButtonLabel,
+                      ),
+                    ),
                   FilledButton(
                     onPressed:
-                        selectedId == null
+                        selectedId == null || selectedId == currentId
                             ? null
                             : () => Navigator.pop(context, selectedId),
                     child: Text(texts.next),
