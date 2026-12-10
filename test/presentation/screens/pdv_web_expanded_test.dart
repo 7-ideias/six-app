@@ -138,7 +138,7 @@ void main() {
       await tester.tap(find.text('Nova venda'));
       await tester.pump();
       expect(find.text('Abrir caixa'), findsOneWidget);
-      await tester.tap(find.text('Cancelar'));
+      await tester.tap(find.text('Voltar ao início do caixa'));
       await tester.pump();
       expect(find.text('Como deseja atender?'), findsOneWidget);
     });
@@ -162,6 +162,11 @@ void main() {
         expect(find.byTooltip('Operações de caixa'), findsNothing);
         expect(find.text('Vendas a receber'), findsNothing);
         expect(find.widgetWithText(FilledButton, 'Receber'), findsNothing);
+        final voltar = find.text('Voltar ao início do caixa');
+        expect(tester.getCenter(voltar).dx, lessThan(tester.getCenter(find.text('Continuar depois')).dx));
+        await tester.tap(voltar);
+        await tester.pump();
+        expect(find.text('Como deseja atender?'), findsOneWidget);
       },
     );
   }

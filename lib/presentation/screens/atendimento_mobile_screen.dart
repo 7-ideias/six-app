@@ -31,7 +31,7 @@ import 'package:sixpos/presentation/screens/notificacoes_mobile_screen.dart';
 import 'consulta_vendas_mobile_screen.dart';
 import 'pdv_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/operacoes_caixa_mobile_screen.dart';
-import 'package:sixpos/presentation/screens/opcoes_servicos_atendimento_mobile_screen.dart';
+import 'package:sixpos/presentation/screens/atendimentos_tecnicos_mobile_screen.dart';
 import 'package:sixpos/providers/empresa_provider.dart';
 
 import '../components/nav_bar_mobile.dart';
@@ -484,7 +484,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
             contextualImageFullCard: _businessImageFullCard(
               AtendimentoMobileAssetSlot.servicos,
             ),
-            onTap: _openServicesMenu,
+            onTap: _openTechnicalServices,
             enabled: true,
           ),
           AtendimentoMobileCardPreferencia.consultarVendas: _PrimaryActionData(
@@ -550,9 +550,9 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
         .toList(growable: false);
   }
 
-  void _openServicesMenu() {
+  void _openTechnicalServices() {
     _go(
-      OpcoesServicosAtendimentoMobileScreen(
+      AtendimentosTecnicosMobileScreen(
         procedureCoordinator: _procedureCoordinator,
       ),
     );

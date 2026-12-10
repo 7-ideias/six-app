@@ -2418,6 +2418,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                           : SixWebActionStyles.dangerSecondary(context),
                 ),
 
+              if (!escolha && !_consultandoVendaNaoLiquidada) _voltarDaNovaVenda(),
               if ((!_consultandoVendaNaoLiquidada || _vendaNaoLiquidadaPermiteEdicaoItens) && podeLancarVenda)
                 OutlinedButton.icon(
                   onPressed:
@@ -2528,7 +2529,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
 
   Widget _voltarDaNovaVenda() => TextButton.icon(
     onPressed: _registrandoReceberDepois || _recebendoVendaNaoLiquidada ? null : _cancelarNovaVenda,
-    icon: const Icon(Icons.arrow_back), label: Text(context.t('common.cancel')),
+    icon: const Icon(Icons.arrow_back), label: Text(context.t('pdv.start.back')),
   );
 
   Widget _buildAreaVenda(double total) {
@@ -2602,7 +2603,6 @@ extension _PdvWeb on _PaginaPrincipalWebState {
             return Column(
               children: <Widget>[
                 _buildCabecalhoVendaCompacto(escolha: escolha),
-                if (_vendaEscolhida && !_consultandoVendaNaoLiquidada) Align(alignment: Alignment.centerLeft, child: _voltarDaNovaVenda()),
                 const SizedBox(height: 10),
                 if (_consultandoVendaNaoLiquidada) ...<Widget>[
                   _buildAvisoVendaNaoLiquidadaEmConsulta(),

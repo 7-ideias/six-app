@@ -1,4 +1,4 @@
-import '../components/assistencias_frente_caixa.dart';
+import '../components/mobile/servicos_a_receber_mobile.dart';
 import '../components/assistencia_lista_item.dart';
 import '../components/cancelamento_assistencia.dart';
 import '../components/mobile/estado_acesso_assistencia_mobile.dart';
@@ -581,11 +581,12 @@ class _AtendimentosTecnicosMobileScreenState
       return FutureBuilder<_AtendimentosTecnicosMobileState>(future: _future, builder: (context, snapshot) {
         final status = snapshot.data?.dominios.statusAtendimentoTecnico ?? [];
         final entregue = status.where((s) => const {'DELIVERED', 'ENTREGUE'}.contains(s.codigo)).firstOrNull;
-        return AssistenciasFrenteCaixa(
+        return ServicosAReceberMobile(
           ordens: acesso.podeAcessarRecebiveisOs ? snapshot.data?.atendimentos ?? [] : [],
           carregando: snapshot.connectionState != ConnectionState.done,
           erro: snapshot.hasError, atualizar: _recarregar,
-          descricao: (o) => '${_clienteLabel(o)} · ${_equipamentoTitulo(o)}',
+          cliente: _clienteLabel, equipamento: _equipamentoTitulo,
+          situacao: (o) => _statusLabel(o, status), tecnico: _tecnicoLabelAtendimento,
           receber: acesso.podeReceberOs ? _abrirRecebimento : null,
           entregar: entregue != null && acesso.temAcaoOs('ENTREGAR') ? (o) => _abrirAlterarStatus(o, [entregue]) : null,
         );
@@ -617,6 +618,15 @@ class _AtendimentosTecnicosMobileScreenState
       ),
       actions: <Widget>[
         _advancedFilterButton(),
+        if (_acessoOs.temAcaoOs('RESTAURAR'))
+          IconButton(
+            tooltip: context.t('staff.os.canceladas'),
+            icon: const Icon(Icons.history),
+            onPressed: () async {
+              await abrirAssistenciasCanceladas(context, _service);
+              if (mounted) await _recarregar();
+            },
+          ),
         if (_acessoOs.podeLancarAssistenciaTecnica) IconButton(
           tooltip: context.t('assist.new'),
           icon: Icon(Icons.add_rounded),
@@ -2420,7 +2430,9 @@ class _AtendimentosTecnicosMobileScreenState
       _aplicarConsulta(_AtendimentosTecnicosConsulta(busca: result.numero),
           salvarPreferencias: false);
       _mostrarMensagem(result.feedbackMessage);
-      setState(() => _future = _carregarECachear());
+      setState(() {
+        _future = _carregarECachear();
+      });
     } finally {
       if (mounted) setState(() => _abrindoNovoAtendimento = false);
     }

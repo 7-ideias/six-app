@@ -77,6 +77,7 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'pdv.start.back': 'Voltar ao início do caixa',
     'pdv.start.title': 'Como deseja atender?',
     'pdv.start.saleHint': 'Vender produtos ou serviços',
     'pdv.start.serviceHint': 'Registrar equipamento para reparo',
@@ -3823,6 +3824,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'pdv.start.back': 'Back to register home',
     'pdv.start.title': 'How would you like to help?',
     'pdv.start.saleHint': 'Sell products or services',
     'pdv.start.serviceHint': 'Check in equipment for repair',
@@ -7342,6 +7344,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'pdv.start.back': 'Volver al inicio de caja',
     'pdv.start.title': '¿Cómo desea atender?',
     'pdv.start.saleHint': 'Vender productos o servicios',
     'pdv.start.serviceHint': 'Registrar equipos para reparación',
