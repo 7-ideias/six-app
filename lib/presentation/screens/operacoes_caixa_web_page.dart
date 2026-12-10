@@ -3193,6 +3193,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     }
     if (tipoStr == null) return '--';
     switch (tipoStr) {
+      case 'ATENDIMENTO_TECNICO':
+        return context.t('receipt.serviceOrder');
       case 'aberturaCaixa':
       case 'ABERTURA_CAIXA':
         return 'Abertura de caixa';

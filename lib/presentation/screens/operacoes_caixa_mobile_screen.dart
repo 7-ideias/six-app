@@ -4374,6 +4374,8 @@ class _OperacoesCaixaMobileScreenState
     }
     if (tipoStr == null) return '--';
     switch (tipoStr) {
+      case 'ATENDIMENTO_TECNICO':
+        return context.t('receipt.serviceOrder');
       case 'aberturaCaixa':
       case 'ABERTURA_CAIXA':
         return _txt('caixa.operacoes.mobile.typeOpenCash', 'Abertura de caixa');

@@ -24,6 +24,12 @@ void main() {
       expect(movimento.recebimentoVinculadoAoFinanceiro, isTrue);
     },
   );
+  test('recebimento de OS sem referência continua vinculado ao financeiro', () {
+    final movimento = MovimentoCaixa.fromJson({'tipoMovimento': 'ATENDIMENTO_TECNICO'});
+    expect(movimento.ehRecebimento, isTrue);
+    expect(movimento.recebimentoVinculadoAoFinanceiro, isTrue);
+    expect(movimento.identificadorVendaVinculada, isNull);
+  });
   test('venda antiga usa referência e lançamento avulso não vira venda', () {
     for (final (tipo, referencia, esperado) in [
       ('VENDA', 'legado', 'legado'),

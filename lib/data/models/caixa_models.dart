@@ -365,12 +365,13 @@ class MovimentoCaixa {
 
   bool get ehRecebimento {
     final tipo = tipoMovimento.trim().toUpperCase();
-    return tipo == 'VENDA' || tipo.startsWith('VENDA_') || tipo.startsWith('RECEBIMENTO');
+    return tipo == 'ATENDIMENTO_TECNICO' || tipo == 'VENDA' || tipo.startsWith('VENDA_') || tipo.startsWith('RECEBIMENTO');
   }
 
   bool get recebimentoVinculadoAoFinanceiro =>
-      tipoMovimento.trim().toUpperCase() == 'RECEBIMENTO_FINANCEIRO' &&
-      codigoOperacao.trim().isNotEmpty;
+      tipoMovimento.trim().toUpperCase() == 'ATENDIMENTO_TECNICO' ||
+      (tipoMovimento.trim().toUpperCase() == 'RECEBIMENTO_FINANCEIRO' &&
+          codigoOperacao.trim().isNotEmpty);
 
   String? get identificadorVendaVinculada {
     final tipo = tipoMovimento.trim().toUpperCase();
