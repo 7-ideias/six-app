@@ -219,6 +219,7 @@ class SubscriptionOfferWebCard extends StatelessWidget {
 class SubscriptionWebPanel extends StatefulWidget {
   const SubscriptionWebPanel({
     super.key,
+    this.onAccessRestored,
     this.companyId,
     this.selection,
     this.campaignId,
@@ -226,6 +227,7 @@ class SubscriptionWebPanel extends StatefulWidget {
   });
   final bool fromAccessGate;
   final String? campaignId;
+  final VoidCallback? onAccessRestored;
   final Uri? selection;
   final String? companyId;
   @override
@@ -233,7 +235,7 @@ class SubscriptionWebPanel extends StatefulWidget {
 }
 
 class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
-  bool showInlinePlans = false;
+  late bool showInlinePlans = widget.fromAccessGate;
   bool forwarding = false;
   String? selectionNotice;
   Uri get destination => widget.selection ?? Uri.base;
@@ -273,6 +275,7 @@ class _SubscriptionWebPanelState extends State<SubscriptionWebPanel> {
     setState(() => forwarding = false);
   }
   late final controller = SubscriptionBillingController(
+    onAccessRestored: widget.onAccessRestored,
     companyId: widget.companyId,
     campaignId: widget.campaignId,
     selection: widget.selection,

@@ -191,12 +191,14 @@ class SubscriptionOfferMobileCard extends StatelessWidget {
 class SubscriptionMobilePanel extends StatefulWidget {
   const SubscriptionMobilePanel({
     super.key,
+    this.onAccessRestored,
     this.companyId,
     this.campaignId,
     this.initialReturn,
   });
   final String? companyId;
   final String? campaignId;
+  final VoidCallback? onAccessRestored;
   final BillingReturn? initialReturn;
   @override
   State<SubscriptionMobilePanel> createState() =>
@@ -205,6 +207,7 @@ class SubscriptionMobilePanel extends StatefulWidget {
 
 class _SubscriptionMobilePanelState extends State<SubscriptionMobilePanel> {
   late final controller = SubscriptionBillingController(
+    onAccessRestored: widget.onAccessRestored,
     companyId: widget.companyId,
     campaignId: widget.campaignId,
     initialReturn: widget.initialReturn,

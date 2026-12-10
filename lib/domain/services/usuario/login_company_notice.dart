@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/services/auth_service.dart';
+import '../../../core/services/billing_http_client.dart';
+import '../../../data/services/billing_access_api.dart';
 import '../../../data/models/colaborador_convite_model.dart';
 import '../../../core/services/empresa_service.dart';
 import '../../../providers/empresa_provider.dart';
@@ -38,18 +40,33 @@ Future<List<EmpresaVinculoWebModel>> loadLoginCompanyNotice() async {
   final loginIds = await AuthService().getLoginCompanyIds();
   try {
     final memberships = await UsuarioService()
-        .listarEmpresasVinculadas()
+        .listarEmpresasVinculadas(incluirLogos: true)
         .timeout(const Duration(seconds: 6));
     return companiesForLoginNotice(loginIds, memberships);
   } on Exception catch (error) {
     debugPrint('Aviso de comércios indisponível: ${error.runtimeType}');
-    return companiesForLoginNotice(loginIds, const []);
+    final knownCompanies = companiesForLoginNotice(loginIds, const []);
+    // A legacy login may list only the first of several memberships.
+    if (knownCompanies.length < 2) rethrow;
+    return knownCompanies;
   }
 }
 
 Future<void> selectLoginCompany(String id) async {
+  final accessApi = BillingAccessApi();
+  final bool allowed;
+  try {
+    allowed = (await accessApi.load(id)).allowed;
+  } finally {
+    accessApi.close();
+  }
   await AuthService().setEmpresaId(id);
   EmpresaProvider().clear();
+  if (!allowed) {
+    paymentRequiredCampaignId = null;
+    paymentRequiredCompany.value = id;
+    return;
+  }
   if (!kIsWeb) {
     try {
       await EmpresaService().buscarDadosDaEmpresa();

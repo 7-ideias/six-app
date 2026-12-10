@@ -9,6 +9,7 @@ import 'package:sixpos/presentation/components/mobile_motion.dart';
 import '../../design_system/components/auth/email_domain_suggestions.dart';
 import '../../core/exceptions/google_auth_exception.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/billing_http_client.dart';
 import '../../core/services/biometric_auth_service.dart';
 import '../../core/services/google_auth_service.dart';
 import '../../core/services/mobile_session_restoration_service.dart';
@@ -316,6 +317,7 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
         ),
       );
       if (!authenticated) return;
+      await _authService.beginLoginCompanySelection();
 
       final MobileSessionRestorationResult restoration =
           await _sessionRestorationService.restore();
@@ -323,8 +325,7 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
 
       switch (restoration.status) {
         case MobileSessionRestorationStatus.restored:
-          await showLoginCompanyMobileSheet(context);
-          if (mounted) _navigateToPostLoginSplash();
+          _navigateToPostLoginSplash();
           return;
         case MobileSessionRestorationStatus.noStoredSession:
         case MobileSessionRestorationStatus.invalidSession:
@@ -361,8 +362,18 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
     await _biometricAuthService.reconcileAuthenticatedUser(userId);
     if (!mounted) return;
 
-    await showLoginCompanyMobileSheet(context);
-    if (!mounted) return;
+    if (widget.voltarAoConvite) {
+      _navigateToPostLoginSplash();
+      return;
+    }
+    try {
+      await showLoginCompanyMobileSheet(context);
+    } on Exception {
+      // The authenticated splash can retry without requiring credentials again.
+      if (mounted) _navigateToPostLoginSplash();
+      return;
+    }
+    if (!mounted || paymentRequiredCompany.value != null) return;
     await _maybeOfferBiometricEnrollment(userId);
     if (!mounted) return;
     _navigateToPostLoginSplash();

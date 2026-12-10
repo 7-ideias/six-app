@@ -6,6 +6,7 @@ import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 
 import '../../core/services/auth_service.dart';
+import '../../core/services/billing_http_client.dart';
 import '../../core/services/biometric_auth_service.dart';
 import '../../core/services/empresa_service.dart';
 import '../../core/services/mobile_session_restoration_service.dart';
@@ -16,6 +17,7 @@ import '../../domain/services/usuario/usuario_service.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../providers/onboarding_inicial_provider.dart';
+import '../components/mobile/login_company_mobile_sheet.dart';
 import '../components/mobile/sixoapp_mobile_loading_scene.dart';
 import '../navigation/mobile_navigation_controller.dart';
 import 'auth_entry_mobile.dart';
@@ -147,6 +149,11 @@ class _AuthGateMobileState extends State<AuthGateMobile>
           break;
       }
 
+      if (await _authService.getEmpresaId() == null) {
+        if (!mounted) return;
+        await showLoginCompanyMobileSheet(context);
+      }
+      if (!mounted || paymentRequiredCompany.value != null) return;
       // Somente as consultas essenciais impedem a entrada. Falhas de
       // notificacoes e regionalizacao nao invalidam a sessao autenticada.
       await _bootstrapService.prepare(

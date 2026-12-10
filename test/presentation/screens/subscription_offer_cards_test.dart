@@ -33,6 +33,8 @@ class AccountPermissions extends ColaboradorAutorizacoesProvider {
   String get tipoPerfilUsuario => profile;
   @override
   bool get ehSuperUsuario => superUser;
+  @override
+  bool get ehAdministrador => profile == 'ADMIN';
 }
 
 class _PendingAccessApi extends Fake implements BillingAccessApi {
@@ -119,11 +121,15 @@ void main() {
             create: (_) => AccountPermissions('COLABORADOR'),
             child: MaterialApp(
               theme: themed,
-              home: BillingAccessWebPage(companyId: 'test', accessApi: api),
+              home: BillingAccessWebPage(
+                companyId: 'test',
+                accessApi: api,
+                memberships: () async => const [],
+              ),
             ),
           ),
         );
-        final title = find.text('Restore business access');
+        final title = find.text('Business access suspended');
         final splashText = find.descendant(
           of: find.byType(SixWebSplashScene),
           matching: find.byType(RichText),
@@ -155,6 +161,7 @@ void main() {
           const BillingAccess(
             companyId: 'test',
             status: 'PAYMENT_REQUIRED',
+            blockedReason: 'CONTACT_ADMIN',
             allowed: false,
             manualRelease: false,
             version: 1,
@@ -210,7 +217,7 @@ void main() {
         expect(find.byType(StorageUsageWebPage), findsOneWidget);
         final bar = tester.widget<AppBar>(find.byType(AppBar));
         expect(bar.foregroundColor, WebThemeTokens.resolve(theme).primaryText);
-        await tester.tap(find.byType(BackButton));
+        await tester.tap(find.byType(CloseButton));
         await tester.pumpAndSettle();
         expect(find.byType(Dialog), findsNothing);
         expect(find.text('Open'), findsOneWidget);

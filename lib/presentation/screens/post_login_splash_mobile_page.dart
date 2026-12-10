@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/services/auth_service.dart';
+import '../../core/services/billing_http_client.dart';
 import '../../core/state/loading_do_mobile_comunicando_com_backend_controller.dart';
 import '../../data/services/regionalizacao/regionalizacao_api_client.dart';
 import '../../domain/services/regionalizacao/regionalizacao_service.dart';
@@ -10,6 +12,7 @@ import '../../providers/colaborador_autorizacoes_provider.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../providers/onboarding_inicial_provider.dart';
 import '../../design_system/themes/six_mobile_color_scheme.dart';
+import '../components/mobile/login_company_mobile_sheet.dart';
 import '../components/mobile/sixoapp_mobile_loading_scene.dart';
 import '../navigation/mobile_navigation_controller.dart';
 import 'mobile_main_shell.dart';
@@ -35,6 +38,11 @@ class _PostLoginSplashMobilePageState extends State<PostLoginSplashMobilePage> {
   Future<void> _prepareSessionAndNavigate() async {
     if (mounted) setState(() => _failed = false);
     try {
+      if (await AuthService().getEmpresaId() == null) {
+        if (!mounted) return;
+        await showLoginCompanyMobileSheet(context);
+      }
+      if (!mounted || paymentRequiredCompany.value != null) return;
       await LoadingDoMobileComunicandoComBackendController.track<void>(() async {
         await _bootstrapAuthenticatedSession();
       });

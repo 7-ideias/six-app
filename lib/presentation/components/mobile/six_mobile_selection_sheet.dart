@@ -8,12 +8,14 @@ class SixMobileSelectionOption<T> {
     required this.value,
     required this.title,
     this.subtitle,
+    this.leading,
     this.trailingBuilder,
     this.enabled = true,
     this.icon = Icons.check_circle_outline_rounded,
   });
 
   final bool enabled;
+  final Widget? leading;
   final WidgetBuilder? trailingBuilder;
   final T value;
   final String title;
@@ -102,11 +104,13 @@ class SixMobileSelectionField extends StatelessWidget {
     required this.value,
     required this.icon,
     required this.onTap,
+    this.leading,
     this.hint,
     this.helperText,
     this.enabled = true,
   });
 
+  final Widget? leading;
   final String label;
   final String? value;
   final String? hint;
@@ -148,7 +152,7 @@ class SixMobileSelectionField extends StatelessWidget {
                     color: colors.iconSurface,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(
+                  child: leading ?? Icon(
                     icon,
                     size: 20,
                     color: enabled ? colors.accent : colors.mutedText,
@@ -382,6 +386,7 @@ class _SixMobileSelectionSheetState<T>
                                   option.value == widget.selectedValue;
                               return _SelectionOptionTile(
                                 trailing: option.trailingBuilder?.call(context),
+                                leading: option.leading,
                                 title: option.title,
                                 subtitle: option.subtitle,
                                 icon: option.icon,
@@ -655,6 +660,7 @@ class _SixMobileMultiSelectionSheetState<T>
                               final SixMobileSelectionOption<T> option =
                                   options[index];
                               return _MultiSelectionOptionTile(
+                                leading: option.leading,
                                 title: option.title,
                                 subtitle: option.subtitle,
                                 icon: option.icon,
@@ -718,9 +724,11 @@ class _MultiSelectionOptionTile extends StatelessWidget {
     required this.icon,
     required this.selected,
     required this.onTap,
+    this.leading,
     this.subtitle,
   });
 
+  final Widget? leading;
   final String title;
   final String? subtitle;
   final IconData icon;
@@ -762,7 +770,7 @@ class _MultiSelectionOptionTile extends StatelessWidget {
                         : colors.iconSurface,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(
+                  child: leading ?? Icon(
                     icon,
                     color: selected ? colors.accent : colors.mutedText,
                     size: 21,
@@ -817,11 +825,13 @@ class _SelectionOptionTile extends StatelessWidget {
     required this.icon,
     required this.selected,
     required this.onTap,
+    this.leading,
     this.subtitle,
     this.trailing,
   });
 
   final Widget? trailing;
+  final Widget? leading;
   final String title;
   final String? subtitle;
   final IconData icon;
@@ -864,7 +874,7 @@ class _SelectionOptionTile extends StatelessWidget {
                         : colors.iconSurface,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(
+                  child: leading ?? Icon(
                     icon,
                     color: selected ? colors.accent : colors.mutedText,
                     size: 21,

@@ -7,7 +7,7 @@ import 'subscription_web_page.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/services/billing_http_client.dart';
-import '../../core/utils/browser_location.dart';
+import '../../l10n/login_company_texts.dart';
 import '../../data/services/billing_access_api.dart';
 import '../../l10n/billing_texts.dart';
 import '../../l10n/storage_texts.dart';
@@ -24,18 +24,19 @@ Future<void> showBillingAccessWeb(
 ) => showSixWebDialog<void>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => Dialog(
-    clipBehavior: Clip.antiAlias,
-    child: SizedBox(
-      width: 680,
-      height: MediaQuery.sizeOf(context).height * .8,
-      child: BillingAccessWebPage(
-        companyId: companyId,
-        companyName: companyName,
-        admin: true,
+  builder:
+      (_) => Dialog(
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: 680,
+          height: MediaQuery.sizeOf(context).height * .8,
+          child: BillingAccessWebPage(
+            companyId: companyId,
+            companyName: companyName,
+            admin: true,
+          ),
+        ),
       ),
-    ),
-  ),
 );
 
 class BillingAccessWebPage extends StatefulWidget {
@@ -45,6 +46,9 @@ class BillingAccessWebPage extends StatefulWidget {
     this.companyName = '',
     this.admin = false,
     this.onExit,
+    this.onSwitch,
+    this.onRestored,
+    this.memberships,
     this.campaignId,
     this.accessApi,
   });
@@ -54,46 +58,40 @@ class BillingAccessWebPage extends StatefulWidget {
   final String companyName;
   final bool admin;
   final Future<void> Function()? onExit;
+  final Future<void> Function(String, bool)? onSwitch;
+  final BillingMemberships? memberships;
+  final VoidCallback? onRestored;
   @override
   State<BillingAccessWebPage> createState() => _BillingAccessWebPageState();
 }
 
 class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
-  late final controller = BillingAccessController(
-    widget.companyId,
-    admin: widget.admin,
-    api: widget.accessApi,
-  );
+  late final controller =
+      widget.admin
+          ? BillingAccessController(
+            widget.companyId,
+            admin: true,
+            api: widget.accessApi,
+          )
+          : BillingGateController(
+            widget.companyId,
+            api: widget.accessApi,
+            memberships: widget.memberships,
+          );
+  BillingGateController get gate => controller as BillingGateController;
   final reason = TextEditingController();
-  bool handoffScheduled = false;
-  bool useLocalFallback = false;
-  bool checkingProfile = false;
+  late bool showPlans =
+      widget.campaignId != null || !shouldOpenBlockedStorefront(Uri.base);
+
   @override
   void initState() {
     super.initState();
     controller.addListener(_changed);
-    _verifyAccess();
-  }
-
-  Future<void> _verifyAccess() async {
-    final permissions = context.read<ColaboradorAutorizacoesProvider>();
-    final loadProfile =
-        !widget.admin &&
-        !permissions.podeConsultarPlanoEConsumo &&
-        permissions.tipoPerfilUsuario == 'DESCONHECIDO' &&
-        !permissions.loading;
-    checkingProfile = loadProfile;
-    final access = controller.load();
-    if (loadProfile) {
-      try {
-        await permissions.carregarAutorizacoesDoUsuarioLogado();
-      } catch (_) {
-        // An unresolved profile can retry verification or sign out.
-      } finally {
-        if (mounted) setState(() => checkingProfile = false);
-      }
+    if (widget.admin) {
+      controller.load();
+    } else {
+      gate.verify();
     }
-    await access;
   }
 
   void _changed() {
@@ -103,6 +101,7 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
         controller.error == null &&
         paymentRequiredCompany.value == widget.companyId) {
       paymentRequiredCompany.value = null;
+      widget.onRestored?.call();
     }
     if (mounted) setState(() {});
   }
@@ -118,68 +117,18 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
   @override
   Widget build(BuildContext context) {
     final colors = WebThemeTokens.of(context);
-    final permissions = context.watch<ColaboradorAutorizacoesProvider>();
-    final canViewPlans = permissions.podeConsultarPlanoEConsumo;
-    final unknownProfile =
-        !canViewPlans && permissions.tipoPerfilUsuario == 'DESCONHECIDO';
-    final verifying =
-        controller.busy ||
-        (controller.error == null &&
-            (controller.value?.allowed == true ||
-                (unknownProfile && (checkingProfile || permissions.loading))));
-    final openStorefront =
-        !widget.admin &&
-        canViewPlans &&
-        controller.paymentRequired &&
-        widget.campaignId == null &&
-        !useLocalFallback &&
-        shouldOpenBlockedStorefront(Uri.base) &&
-        paymentRequiredCompany.value == widget.companyId;
-    if (openStorefront && !handoffScheduled) {
-      handoffScheduled = true;
-      final target = Uri(
-        path: '/checkout',
-        queryParameters: {
-          'origem': 'acesso',
-          'locale': Localizations.localeOf(context).toLanguageTag(),
-        },
-      );
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        handoffScheduled = false;
-        if (!controller.paymentRequired ||
-            paymentRequiredCompany.value != widget.companyId ||
-            !context
-                .read<ColaboradorAutorizacoesProvider>()
-                .podeConsultarPlanoEConsumo) {
-          return;
-        }
-        if (!replaceBrowserLocation(target.toString())) {
-          setState(() => useLocalFallback = true);
-        }
-      });
-    }
-    if (openStorefront || (!widget.admin && verifying)) {
-      return PopScope(
-        canPop: false,
-        child: SixWebSplashScene(
-          animateEntry: false,
-          subtitle: billingText(context, 'loading'),
-        ),
-      );
-    }
-    final showBlockedNotice =
-        !widget.admin &&
-        controller.paymentRequired &&
-        !canViewPlans &&
-        !unknownProfile;
+    if (!widget.admin) return _blocked(context);
+    final canViewPlans =
+        context
+            .watch<ColaboradorAutorizacoesProvider>()
+            .podeConsultarPlanoEConsumo;
     return PopScope(
-      canPop: widget.admin && !controller.busy,
+      canPop: !controller.busy,
       child: Material(
         color: colors.workspaceBackground,
         child: Center(
           child: SixWebPageScrollArea(
-            maxContentWidth: widget.admin ? 680 : 1152,
+            maxContentWidth: 680,
             child: ListView(
               shrinkWrap: true,
               padding: const EdgeInsets.all(28),
@@ -190,22 +139,19 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        billingText(
-                          context,
-                          showBlockedNotice ? 'blocked' : 'title',
-                        ),
+                        billingText(context, 'title'),
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(color: colors.primaryText),
                       ),
                     ),
-                    if (widget.admin)
-                      IconButton(
-                        tooltip: billingText(context, 'close'),
-                        onPressed: controller.busy
-                            ? null
-                            : () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close),
-                      ),
+                    IconButton(
+                      tooltip: billingText(context, 'close'),
+                      onPressed:
+                          controller.busy
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
                   ],
                 ),
                 if (widget.companyName.isNotEmpty)
@@ -214,11 +160,7 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
                     child: Text(widget.companyName),
                   ),
                 const SizedBox(height: 24),
-                if (widget.admin) Text(billingText(context, 'adminMessage')),
-                if (showBlockedNotice)
-                  Text(billingText(context, 'contactAdminForAccess')),
-                if (!widget.admin && unknownProfile && controller.error == null)
-                  Text(billingText(context, 'error')),
+                Text(billingText(context, 'adminMessage')),
                 const SizedBox(height: 20),
                 if (controller.busy)
                   SixBackendLoading(
@@ -226,16 +168,15 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
                     subtitle: '',
                     compact: true,
                   ),
-                if (widget.admin &&
-                    canViewPlans &&
-                    controller.value != null) ...[
+                if (canViewPlans && controller.value != null) ...[
                   Text(
                     billingText(context, controller.value!.status),
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: controller.value!.allowed
-                          ? colors.success
-                          : colors.danger,
+                      color:
+                          controller.value!.allowed
+                              ? colors.success
+                              : colors.danger,
                     ),
                   ),
                   if (controller.value!.validUntil != null)
@@ -251,61 +192,217 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
                       style: TextStyle(color: colors.danger),
                     ),
                   ),
-                if (!widget.admin &&
-                    canViewPlans &&
-                    controller.paymentRequired) ...[
-                  const SizedBox(height: 24),
-                  SubscriptionWebPanel(
-                    fromAccessGate: true,
-                    companyId: widget.companyId,
-                    campaignId: widget.campaignId,
+                const SizedBox(height: 20),
+                TextField(
+                  controller: reason,
+                  enabled: !controller.busy,
+                  maxLength: 500,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: billingText(context, 'reason'),
+                    border: const OutlineInputBorder(),
                   ),
-                ],
-                if (widget.admin) ...[
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: reason,
-                    enabled: !controller.busy,
-                    maxLength: 500,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      labelText: billingText(context, 'reason'),
-                      border: const OutlineInputBorder(),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed:
+                      controller.busy || controller.value == null
+                          ? null
+                          : () => controller.release(reason.text),
+                  child: Text(
+                    billingText(
+                      context,
+                      controller.value?.manualRelease == true
+                          ? 'revoke'
+                          : 'release',
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: controller.busy || controller.value == null
-                        ? null
-                        : () => controller.release(reason.text),
-                    child: Text(
-                      billingText(
-                        context,
-                        controller.value?.manualRelease == true
-                            ? 'revoke'
-                            : 'release',
-                      ),
-                    ),
-                  ),
-                ],
+                ),
                 const SizedBox(height: 20),
                 Wrap(
                   spacing: 12,
                   runSpacing: 12,
                   children: [
                     OutlinedButton.icon(
-                      onPressed: controller.busy ? null : _verifyAccess,
+                      onPressed: controller.busy ? null : controller.load,
                       icon: const Icon(Icons.refresh),
                       label: Text(billingText(context, 'refresh')),
                     ),
-                    if (!widget.admin)
-                      TextButton(
-                        onPressed: widget.onExit,
-                        child: Text(billingText(context, 'exit')),
-                      ),
                   ],
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _blocked(BuildContext context) {
+    final colors = WebThemeTokens.of(context);
+    if ((gate.busy && !gate.selecting) ||
+        (gate.value?.allowed == true && gate.error == null)) {
+      return PopScope(
+        canPop: false,
+        child: SixWebSplashScene(
+          animateEntry: false,
+          subtitle: billingText(context, 'loading'),
+        ),
+      );
+    }
+    final canSwitch = widget.onSwitch != null && gate.alternatives.isNotEmpty;
+    final confirmed = gate.paymentRequired;
+    final plans = confirmed && gate.owner && showPlans && !gate.selecting;
+    String label(String key) => billingText(context, key);
+    return PopScope(
+      canPop: false,
+      child: Material(
+        color: colors.workspaceBackground,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: plans ? 940 : 550),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(28),
+                decoration: BoxDecoration(
+                  color: colors.cardBackground,
+                  border: Border.all(color: colors.cardBorder),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.lock_outline_rounded, color: colors.info),
+                    const SizedBox(height: 14),
+                    if (gate.companyName case final name?)
+                      Text(
+                        name,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    const SizedBox(height: 6),
+                    if (gate.busy) ...[
+                      SixBackendLoading(
+                        title: label('loading'),
+                        subtitle: '',
+                        compact: true,
+                      ),
+                    ] else if (gate.selecting) ...[
+                      Text(
+                        label('gateSwitch'),
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      for (final member in gate.alternatives)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.storefront_outlined),
+                          title: Text(
+                            BillingGateController.displayName(member) ??
+                                label('gateBusiness'),
+                          ),
+                          subtitle: Text(
+                            '${LoginCompanyTexts(context).role(member.papel)} · ${label(gate.availabilityKey(member.idUnicoDaEmpresa))}',
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap:
+                              () => gate.switchCompany(
+                                member.idUnicoDaEmpresa,
+                                widget.onSwitch!,
+                              ),
+                        ),
+                      TextButton(
+                        onPressed: gate.cancelSelection,
+                        child: Text(label('gateBack')),
+                      ),
+                    ] else ...[
+                      Text(
+                        label(confirmed ? gate.titleKey : 'title'),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.headlineSmall?.copyWith(
+                          color: colors.primaryText,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        label(confirmed ? gate.messageKey : 'gateCheckFailed'),
+                      ),
+                      if (confirmed && gate.verifiedAgain)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(label('gateStillBlocked')),
+                          ),
+                        ),
+                      if (gate.membershipsUnavailable)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Text(label('gateLinksFailed')),
+                        ),
+                      const SizedBox(height: 20),
+                      if (plans)
+                        SubscriptionWebPanel(
+                          fromAccessGate: true,
+                          companyId: widget.companyId,
+                          campaignId: widget.campaignId,
+                          onAccessRestored: widget.onRestored,
+                        ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (confirmed && gate.owner && !plans)
+                            FilledButton(
+                              onPressed: () async {
+                                if (gate.reason == 'PAYMENT_PENDING') {
+                                  await gate.openPortal();
+                                } else {
+                                  setState(() => showPlans = true);
+                                }
+                              },
+                              child: Text(label(gate.ownerActionKey)),
+                            ),
+                          if (canSwitch && confirmed && !gate.owner)
+                            FilledButton.icon(
+                              onPressed: gate.chooseCompany,
+                              icon: const Icon(Icons.storefront_outlined),
+                              label: Text(label('gateSwitch')),
+                            )
+                          else if (canSwitch)
+                            OutlinedButton.icon(
+                              onPressed: gate.chooseCompany,
+                              icon: const Icon(Icons.storefront_outlined),
+                              label: Text(label('gateSwitch')),
+                            ),
+                          if (confirmed && (gate.owner || canSwitch))
+                            OutlinedButton.icon(
+                              onPressed: () => gate.verify(again: true),
+                              icon: const Icon(Icons.refresh),
+                              label: Text(label('refresh')),
+                            )
+                          else
+                            FilledButton.icon(
+                              onPressed: () => gate.verify(again: true),
+                              icon: const Icon(Icons.refresh),
+                              label: Text(label('refresh')),
+                            ),
+                          TextButton(
+                            onPressed: widget.onExit,
+                            child: Text(label('gateExit')),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (gate.actionError case final message?)
+                      Semantics(liveRegion: true, child: Text(label(message))),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

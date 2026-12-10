@@ -16,6 +16,7 @@ class SubscriptionBillingController extends ChangeNotifier
   SubscriptionBillingController({
     String? companyId,
     this.campaignId,
+    this.onAccessRestored,
     Uri? selection,
     BillingReturn? initialReturn,
     SubscriptionBillingApi? api,
@@ -42,6 +43,7 @@ class SubscriptionBillingController extends ChangeNotifier
     _ => language,
   };
   final String? campaignId;
+  final VoidCallback? onAccessRestored;
   String? _company;
   String? selectedPlanId, selectedInterval;
   String currency = 'BRL', locale = 'pt-BR';
@@ -178,8 +180,9 @@ class SubscriptionBillingController extends ChangeNotifier
         currency = target['currency'] as String;
       }
       _company ??= await AuthService().getEmpresaId();
-      if (_company == null || _company!.isEmpty)
+      if (_company == null || _company!.isEmpty) {
         throw const BillingAccessException('selectCompany');
+      }
       final summary = await _api.summary(
         _company!,
         sync: sync && value?.canManage == true,
@@ -202,8 +205,10 @@ class SubscriptionBillingController extends ChangeNotifier
             !summary.offers.any((o) => o.planId == selectedPlanId)) {
           error = 'selectedPlanUnavailable';
         }
-        if (access.allowed && paymentRequiredCompany.value == _company)
+        if (access.allowed && paymentRequiredCompany.value == _company) {
           paymentRequiredCompany.value = null;
+          onAccessRestored?.call();
+        }
       }
     } on BillingAccessException catch (e) {
       if (requestedLocale == locale) error = e.code;
@@ -241,8 +246,9 @@ class SubscriptionBillingController extends ChangeNotifier
         uri,
         mode: LaunchMode.externalApplication,
         webOnlyWindowName: '_self',
-      ))
+      )) {
         throw const BillingAccessException('error');
+      }
     } on BillingAccessException catch (e) {
       error = e.code;
     } catch (_) {

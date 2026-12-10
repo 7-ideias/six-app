@@ -15,14 +15,14 @@ function browser() {
   };
 }
 
-test('active session on public home replaces URL with /app', async () => {
+test('active session on public home enters the app through the company chooser', async () => {
   const windowLike = browser();
   const check = installPublicHomeSessionGuard({ windowLike, restoreSession: async ({apiBaseUrl}) => {
     assert.equal(apiBaseUrl, 'https://api.example.test');
     return true;
   }});
   await check();
-  assert.deepEqual(windowLike.destinations, ['/app']);
+  assert.deepEqual(windowLike.destinations, ['/app?loginCompanyNotice=1']);
 });
 
 test('anonymous visitor stays on public home', async () => {
@@ -46,7 +46,7 @@ test('Back restoring cached home rechecks the session acquired after first visit
   windowLike.events.get('pageshow')({persisted: true});
   await check();
   assert.equal(calls, 2);
-  assert.deepEqual(windowLike.destinations, ['/app']);
+  assert.deepEqual(windowLike.destinations, ['/app?loginCompanyNotice=1']);
 });
 
 test('in-flight requests are shared and temporary failures leave public content available', async () => {

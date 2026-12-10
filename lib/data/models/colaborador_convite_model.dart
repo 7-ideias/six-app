@@ -228,6 +228,7 @@ class EmpresaVinculoWebModel {
   const EmpresaVinculoWebModel({
     required this.idUnicoDaEmpresa,
     required this.nomeFantasia,
+    this.logoMiniatura,
     required this.papel,
     required this.status,
     required this.permissoes,
@@ -235,6 +236,7 @@ class EmpresaVinculoWebModel {
 
   final String idUnicoDaEmpresa;
   final String nomeFantasia;
+  final String? logoMiniatura;
   final String papel;
   final String status;
   final List<String> permissoes;
@@ -243,6 +245,7 @@ class EmpresaVinculoWebModel {
     return EmpresaVinculoWebModel(
       idUnicoDaEmpresa: json['idUnicoDaEmpresa']?.toString() ?? '',
       nomeFantasia: json['nomeFantasia']?.toString() ?? '',
+      logoMiniatura: json['logoMiniatura'] as String?,
       papel: json['papel']?.toString() ?? '',
       status: json['status']?.toString() ?? '',
       permissoes: (json['permissoes'] as List<dynamic>? ?? <dynamic>[])
