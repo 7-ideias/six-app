@@ -145,6 +145,12 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
   _vendedoresLoader;
   final UsuarioService _usuarioService = UsuarioService();
   final UsuarioProvider _usuarioProvider = UsuarioProvider();
+  bool _buscaPorNumero = false;
+
+  void _alternarBuscaPorNumero(bool ativo) {
+    if (ativo != _buscaPorNumero) setState(() => _buscaPorNumero = ativo);
+  }
+
   final TextEditingController _buscaController = TextEditingController();
   final TextEditingController _valorMinimoController = TextEditingController();
   final TextEditingController _valorMaximoController = TextEditingController();
@@ -759,12 +765,12 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                     else if (_resultado == null)
                       _ErroConsulta(tokens: tokens, mensagem: _erro!, onRetry: _carregar)
                     else ...<Widget>[
-                      _buildResumo(context, tokens, regionalizacao),
-                      for (final entry in (_resultado?.totalLicencasPorMoeda ?? const <String, double>{}).entries)
+                      if (!_buscaPorNumero) _buildResumo(context, tokens, regionalizacao),
+                      if (!_buscaPorNumero) for (final entry in (_resultado?.totalLicencasPorMoeda ?? const <String, double>{}).entries)
                         Text('${_t(context, 'Assinaturas após reembolsos', 'Subscriptions after refunds', 'Suscripciones tras reembolsos')} · ${entry.key} ${regionalizacao.formatDecimal(entry.value)}'),
                       SixWebPageShell.sectionGap,
-                      _buildFiltros(context, tokens, regionalizacao),
-                      if (_resultado?.consultaLicencasDisponivel == true)
+                      KeyedSubtree(key: const ValueKey('saleFilters'), child: _buildFiltros(context, tokens, regionalizacao)),
+                      if (!_buscaPorNumero && _resultado?.consultaLicencasDisponivel == true)
                         SixWebSelectField(
                           label: _t(context, 'Origem da venda', 'Sale source', 'Origen de la venta'),
                           value: _origens[_origem]!,
@@ -777,7 +783,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                           },
                         ),
                       SixWebPageShell.sectionGap,
-                      _buildResultados(context, tokens, regionalizacao, compacto),
+                      if (!_buscaPorNumero) _buildResultados(context, tokens, regionalizacao, compacto),
                     ],
                   ],
                 ),
@@ -794,7 +800,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
       spacing: 10,
       runSpacing: 10,
       children: <Widget>[
-        OutlinedButton.icon(
+        if (!_buscaPorNumero) OutlinedButton.icon(
           style: SixWebActionStyles.secondary(context),
           onPressed: _carregando ? null : () => _carregar(),
           icon: const Icon(Icons.refresh_rounded),
@@ -1052,7 +1058,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                       ),
                     ),
                   ),
-                  if (_temFiltrosAtivos)
+                  if (!_buscaPorNumero && _temFiltrosAtivos)
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -1082,15 +1088,25 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
               const SizedBox(height: 14),
               ConsultaNumeroVenda(
                 api: _api,
-                abrir: (numero, detalhe) => showVendaDetalheWebDialog(
-                  context: context,
-                  identificador: numero,
-                  apiClient: _api,
-                  initialDetail: detalhe,
-      onEstorno: () { if (mounted) _carregar(); },
-                  onAbrirDevolucoes: widget.onAbrirDevolucoes,
-                ),
+                onModoAlterado: _alternarBuscaPorNumero,
+                resultadoBuilder: (detalhe, atualizar) {
+                  void abrir(VendaConsultaResumo venda) => showVendaDetalheWebDialog(
+                    context: context, identificador: venda.identificadorPreferencial,
+                    apiClient: _api, initialDetail: detalhe,
+                    onEstorno: () {
+                          if (!mounted) return;
+                          atualizar();
+                          _carregar();
+                        },
+                    onAbrirDevolucoes: widget.onAbrirDevolucoes,
+                  );
+                  final vendas = [detalhe.resumo];
+                  return constraints.maxWidth < 980
+                      ? _VendasCompactList(vendas: vendas, tokens: tokens, regionalizacao: regionalizacao, onTap: abrir)
+                      : _VendasWideTable(vendas: vendas, tokens: tokens, regionalizacao: regionalizacao, onTap: abrir);
+                },
               ),
+              if (!_buscaPorNumero) ...[
               const SizedBox(height: 12),
               GridView(
                 shrinkWrap: true,
@@ -1423,6 +1439,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                   ],
                 ),
               ),
+              ],
             ],
           );
         },

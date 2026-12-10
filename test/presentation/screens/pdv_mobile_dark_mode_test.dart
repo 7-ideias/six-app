@@ -49,6 +49,33 @@ void main() {
     SixThemeResolver().atualizarTema(TemaSistema.claro);
   });
 
+  for (final tema in _themeCases) {
+    testWidgets('Escolha de atendimento no tema ${tema.description}', (tester) async {
+      await _pumpPdv(tester, themeCase: tema, receber: false, assistencia: true);
+      expect(find.text('Como deseja atender?'), findsOneWidget);
+      expect(find.text('Nova assistência técnica'), findsOneWidget);
+      await _tapText(tester, 'Nova venda');
+      await tester.pumpAndSettle();
+      expect(find.text('Como deseja atender?'), findsNothing);
+      expect(find.text('Adicionar produto ou serviço'), findsWidgets);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Como deseja atender?'), findsOneWidget);
+    });
+  }
+
+  testWidgets('Escolha de atendimento atualiza a contagem no card de vendas', (tester) async {
+    final api = _FakeVendaNaoLiquidadaApiClient()..pendentes = [_pendingSale(), _pendingSale()];
+    await _pumpPdv(tester, themeCase: _darkTheme, receber: true, assistencia: true,
+      vendaNaoLiquidadaApiClient: api);
+    final card = find.widgetWithText(Card, 'Vendas a receber');
+    expect(find.descendant(of: card, matching: find.text('2')), findsOneWidget);
+    api.pendentes = [];
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump();
+    expect(find.descendant(of: card, matching: find.text('0')), findsOneWidget);
+  });
+
   testWidgets('PDV executa o procedimento uma vez ao adicionar e respeita cancelamento', (
     WidgetTester tester,
   ) async {
@@ -162,7 +189,7 @@ void main() {
       session.complete(_openSession());
       await tester.pumpAndSettle();
       expect(skeleton, findsNothing);
-      expect(find.text('Adicionar produto ou serviço'), findsWidgets);
+      expect(find.text('Nova venda'), findsOneWidget);
       expect(find.text('Vendas a receber'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -187,6 +214,8 @@ void main() {
     await tester.pump();
     expect(find.text('Adicionar produto ou serviço'), findsNothing);
     session.complete(null);
+    await tester.pumpAndSettle();
+    await _tapText(tester, 'Nova venda');
     await tester.pumpAndSettle();
     expect(find.text('Adicionar produto ou serviço'), findsNothing);
     await tester.tap(find.text('Abrir caixa'));
@@ -231,6 +260,8 @@ void main() {
       expect(caixaApiClient.sessaoAtualCalls, 1);
 
       sessionCompleter.complete(null);
+      await tester.pumpAndSettle();
+      await _tapText(tester, 'Nova venda');
       await tester.pumpAndSettle();
 
       expect(find.text('Operações de caixa'), findsNothing);
@@ -709,12 +740,13 @@ Future<void> _pumpPdv(
   EdgeInsets viewInsets = EdgeInsets.zero,
   bool settle = true,
   bool receber = true,
-}) {
+  bool assistencia = false,
+}) async {
   final _FakeCaixaApiClient effectiveCaixaApiClient =
       caixaApiClient ??
       _FakeCaixaApiClient(paymentTypes: paymentTypes ?? _paymentTypes());
 
-  return _pumpMobile(
+  await _pumpMobile(
     tester,
     brightness: themeCase.brightness,
     size: size,
@@ -722,6 +754,7 @@ Future<void> _pumpPdv(
     viewInsets: viewInsets,
     settle: settle,
     receber: receber,
+    assistencia: assistencia,
     productFetch: (_) async => <ProdutoModel>[],
     child: pdv_base.PdvMobileScreen(
       vendaNaoLiquidada: vendaNaoLiquidada,
@@ -740,6 +773,10 @@ Future<void> _pumpPdv(
       onSaleCompleted: onSaleCompleted,
     ),
   );
+  if (settle && !assistencia && vendaNaoLiquidada == null) {
+    await _tapText(tester, 'Nova venda');
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> _pumpMobile(
@@ -753,6 +790,7 @@ Future<void> _pumpMobile(
   productFetch,
   bool settle = true,
   bool receber = true,
+  bool assistencia = false,
 }) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump();
@@ -772,7 +810,7 @@ Future<void> _pumpMobile(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(create: (_) => PermissoesPdvTeste(receber: receber)),
+        ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(create: (_) => PermissoesPdvTeste(receber: receber, assistencia: assistencia)),
         ChangeNotifierProvider<LocaleSettingsProvider>(
           create:
               (_) => LocaleSettingsProvider(
@@ -1057,6 +1095,10 @@ class _FakeOperacaoService implements OperacaoService {
 class _FakeVendaNaoLiquidadaApiClient extends VendaNaoLiquidadaApiClient {
   _FakeVendaNaoLiquidadaApiClient()
     : super(httpClient: MockClient((_) async => http.Response('{}', 200)));
+
+  List<VendaNaoLiquidadaModel> pendentes = [];
+  @override
+  Future<List<VendaNaoLiquidadaModel>> listar() async => pendentes;
 
   int liquidarCalls = 0;
   List<VendaNaoLiquidadaItemModel>? itensSalvos;

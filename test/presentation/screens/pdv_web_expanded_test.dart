@@ -41,6 +41,8 @@ void main() {
 
     expect(find.text('Frente de caixa'), findsOneWidget);
 
+    await tester.tap(find.text('Nova venda'));
+    await tester.pump();
     await tester.tap(find.byTooltip('Expandir frente de caixa'));
     await tester.pump();
 
@@ -64,6 +66,8 @@ void main() {
       expect(acionarPdvFrenteCaixaPeloElemento(page), isTrue);
       await tester.pump();
       await tester.pump();
+    await tester.tap(find.text('Nova venda'));
+    await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.f4);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -90,6 +94,8 @@ void main() {
     acionarPdvFrenteCaixaPeloElemento(page);
     await tester.pump();
     await tester.pump();
+    await tester.tap(find.text('Nova venda'));
+    await tester.pump();
     expect(find.text('Abrir caixa'), findsOneWidget);
     expect(find.text('Buscar item'), findsNothing);
     expect(find.text('Continuar depois'), findsNothing);
@@ -114,6 +120,29 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
+    testWidgets('Escolha de atendimento com caixa fechado ($brightness)', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 768));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_PdvExpandedTestApp(
+        open: false, receber: true, assistencia: true, brightness: brightness,
+      ));
+      await tester.pump();
+      acionarPdvFrenteCaixaPeloElemento(tester.element(find.byType(PaginaPrincipalWeb)));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Como deseja atender?'), findsOneWidget);
+      expect(find.text('Nova assistência técnica'), findsOneWidget);
+      expect(find.text('Serviços a receber'), findsOneWidget);
+      expect(find.text('Vendas a receber'), findsOneWidget);
+      expect(find.text('Continuar depois'), findsNothing);
+      await tester.tap(find.text('Nova venda'));
+      await tester.pump();
+      expect(find.text('Abrir caixa'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pump();
+      expect(find.text('Como deseja atender?'), findsOneWidget);
+    });
+
     testWidgets(
       'vendedor pode lançar com caixa fechado e sem ações de recebimento ($brightness)',
       (tester) async {
@@ -127,6 +156,8 @@ void main() {
         expect(acionarPdvFrenteCaixaPeloElemento(page), isTrue);
         await tester.pump();
         await tester.pump();
+    await tester.tap(find.text('Nova venda'));
+    await tester.pump();
         expect(find.text('Continuar depois'), findsOneWidget);
         expect(find.byTooltip('Operações de caixa'), findsNothing);
         expect(find.text('Vendas a receber'), findsNothing);
@@ -171,10 +202,12 @@ class _FakeCaixaService extends Fake implements CaixaService {
 class _PdvExpandedTestApp extends StatelessWidget {
   const _PdvExpandedTestApp({
     this.open = true,
+    this.assistencia = false,
     this.receber,
     this.brightness = Brightness.light,
   });
   final bool open;
+  final bool assistencia;
   final Brightness brightness;
   final bool? receber;
 
@@ -184,7 +217,7 @@ class _PdvExpandedTestApp extends StatelessWidget {
       providers: <SingleChildWidget>[
         ChangeNotifierProvider<EmpresaProvider>.value(value: EmpresaProvider()),
         ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => PermissoesPdvTeste(receber: receber ?? open),
+          create: (_) => PermissoesPdvTeste(receber: receber ?? open, assistencia: assistencia),
         ),
         ChangeNotifierProvider<StreakProvider>(
           create:

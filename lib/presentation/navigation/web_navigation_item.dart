@@ -107,6 +107,7 @@ enum WebNavigationPermission {
   podeFazerVenda,
   podeConsultarVendas,
   podeFazerDevolucao,
+  podeAcessarFrenteCaixa,
   podeLancarAssistenciaTecnica,
   podeEditarCliente,
   podeConsultarFornecedores,

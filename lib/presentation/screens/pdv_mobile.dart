@@ -3,8 +3,10 @@ import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/data/models/venda_descricao_padrao.dart';
 import 'dart:convert';
+import 'dart:async';
 
-import 'atendimentos_tecnicos_pendentes_pagamento_mobile_screen.dart';
+import '../components/frente_caixa_cards.dart';
+import 'atendimentos_tecnicos_mobile_screen.dart';
 import 'vendas_nao_liquidadas_mobile_screen.dart';
 
 import 'package:flutter/material.dart';
@@ -39,6 +41,7 @@ import '../components/mobile/six_mobile_recebimento_bottom_sheet.dart';
 import '../components/mobile_motion.dart';
 import '../components/six_visual_asset_shimmer.dart';
 import '../coordinators/operational_procedure_flow_coordinator.dart';
+import 'atendimento_tecnico_mobile_screen.dart';
 import 'operacoes_caixa_mobile_screen.dart';
 import 'produto_list_mobile_screen.dart';
 
@@ -163,6 +166,52 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     _carregarSessaoCaixa();
   }
 
+  int? _totalVendasAReceber;
+  int _consultaContador = 0;
+  Timer? _timerContador;
+  bool _consultandoContador = false;
+  (String?, String?, bool)? _escopoContador;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final acesso = Provider.of<ColaboradorAutorizacoesProvider>(context);
+    final escopo = (acesso.empresaIdCarregada, acesso.idUnicoDoUsuarioCarregado, acesso.podeReceberVendaPdv);
+    if (_escopoContador == escopo) return;
+    _escopoContador = escopo;
+    _consultaContador++;
+    _totalVendasAReceber = null;
+    _timerContador?.cancel();
+    if (acesso.podeReceberVendaPdv && !_editandoVendaNaoLiquidada) {
+      _atualizarContador();
+      _timerContador = Timer.periodic(const Duration(seconds: 20), (_) {
+        if (!_consultandoContador && !_vendaEscolhida && ModalRoute.of(context)?.isCurrent == true) _atualizarContador();
+      });
+    }
+  }
+
+  Future<void> _atualizarContador() async {
+    if (!_podeReceber || _editandoVendaNaoLiquidada) return;
+    final consulta = ++_consultaContador;
+    _consultandoContador = true;
+    try {
+      final vendas = await _vendaNaoLiquidadaApiClient.listar();
+      if (mounted && consulta == _consultaContador && vendas.length != _totalVendasAReceber) {
+        setState(() => _totalVendasAReceber = vendas.length);
+      }
+    } catch (_) {
+      // Mantém o último total confirmado para este operador e comércio.
+    } finally {
+      if (consulta == _consultaContador) _consultandoContador = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timerContador?.cancel();
+    super.dispose();
+  }
+
   Future<void> _carregarSessaoCaixa() async {
     if (_carregandoSessaoCaixa) {
       return;
@@ -255,7 +304,34 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (_) => pagina),
     );
-    if (mounted) await _carregarSessaoCaixa();
+    if (mounted) {
+      _atualizarContador();
+      await _carregarSessaoCaixa();
+    }
+  }
+
+  bool _vendaEscolhida = false;
+
+  bool _abrindoAssistencia = false;
+
+  Future<void> _abrirAssistencia() async {
+    if (_abrindoAssistencia || !context.read<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica) return;
+    _abrindoAssistencia = true;
+    try {
+      final procedimento = await _procedureCoordinator.execute(
+        context: context, operationPoint: ProcedureOperationPoint.technicalServiceStartBefore,
+      );
+      if (!mounted || !procedimento.shouldContinue ||
+          !context.read<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica) {
+        return;
+      }
+      final resultado = await Navigator.of(context).push<AtendimentoTecnicoCreateFlowResult>(
+        MaterialPageRoute(builder: (_) => const AtendimentoTecnicoMobileScreen()),
+      );
+      if (mounted && resultado != null) _mostrarSnack(resultado.feedbackMessage);
+    } finally {
+      _abrindoAssistencia = false;
+    }
   }
 
   bool _aberturaCatalogoEmCurso = false;
@@ -786,28 +862,30 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   void _limparVenda() {
     setState(() {
       _procedimentoInicialConcluido = false;
+      _vendaEscolhida = false;
       _itens.clear();
     });
   }
 
   Future<void> _cancelarVenda() async {
-    if (_editandoVendaNaoLiquidada) {
-      if (_itensRevisados) {
-        final sair = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-          title: Text(ctx.t('pdv.openSale.discardTitle')),
-          content: Text(ctx.t('pdv.openSale.discardMessage')),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.t('sale.resume.keepEditing'))),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.t('pdv.openSale.discardAction'))),
-          ],
-        ));
-        if (sair != true || !mounted) return;
-      }
-      Navigator.of(context).pop(false);
-      return;
+    final descartarDados = _editandoVendaNaoLiquidada ? _itensRevisados : _itens.isNotEmpty;
+    if (descartarDados) {
+      final descartar = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: Text(ctx.t('pdv.openSale.discardTitle')),
+        content: Text(ctx.t('pdv.openSale.discardMessage')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.t('sale.resume.keepEditing'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.t('pdv.openSale.discardAction'))),
+        ],
+      ));
+      if (descartar != true || !mounted) return;
     }
-    _limparVenda();
-    _mostrarSnack('Venda cancelada.');
+    if (_editandoVendaNaoLiquidada) {
+      Navigator.of(context).pop(false);
+    } else {
+      _limparVenda();
+      _atualizarContador();
+    }
   }
 
   Widget _modalIcon(IconData icon) {
@@ -889,18 +967,22 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     }
     if (!aguardandoPermissoes) {
       registrarAcessoVisivel(context, permissoes.podeRegistrarVendaPdv
-          ? PermissaoColaborador.vendas : PermissaoColaborador.receber);
+          ? PermissaoColaborador.vendas
+          : permissoes.podeReceberVendaPdv ? PermissaoColaborador.receber : permissoes.podeLancarAssistenciaTecnica ? PermissaoColaborador.criarOs : PermissaoColaborador.entregarOs);
     }
     final skeleton = aguardandoPermissoes || (_podeReceber && _carregandoSessaoCaixa);
     final temItens = _itens.isNotEmpty;
+    final escolha = !skeleton && !temItens && !_editandoVendaNaoLiquidada &&
+        !_vendaEscolhida;
     final bottomPadding = temItens ? 16.0 : 28.0;
 
     return PopScope(
-      canPop: !_enviando && (!_editandoVendaNaoLiquidada || !_itensRevisados),
+      canPop: !_enviando && (!_vendaEscolhida || _editandoVendaNaoLiquidada) && (!_editandoVendaNaoLiquidada || !_itensRevisados),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_enviando) _cancelarVenda();
       },
       child: SixMobilePageShell(
+      leading: BackButton(onPressed: () => Navigator.of(context).maybePop()),
       title:
           _editandoVendaNaoLiquidada
               ? context.t('sale.resume.edit')
@@ -914,7 +996,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       initialContentSpacing: 4,
       scrollEffectOffset: 24,
       scrolledSurfaceOpacity: 0.66,
-      actions: !skeleton && _aguardandoCaixaParaVenda ? const <Widget>[] : <Widget>[
+      actions: escolha || (!skeleton && _aguardandoCaixaParaVenda) ? const <Widget>[] : <Widget>[
         IconButton(
           tooltip: context.t('pdv.addProductOrService'),
           onPressed:
@@ -942,7 +1024,18 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
             physics: AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomPadding),
             children: <Widget>[
-              if (!skeleton && _aguardandoCaixaParaVenda)
+              if (escolha) ...[
+                if (_podeReceber) Align(child: _buildSessaoCaixaMobileChip()),
+                const SizedBox(height: 16),
+                Text(context.t('pdv.start.title'), style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 12),
+                FrenteCaixaCards(mobile: true, totalVendasAReceber: _totalVendasAReceber, venda: permissoes.podeRegistrarVendaPdv ? () => setState(() => _vendaEscolhida = true) : null,
+                  assistencia: permissoes.podeLancarAssistenciaTecnica ? _abrirAssistencia : null,
+                  receberVenda: _podeReceber ? () => _abrirRecebiveis(VendasNaoLiquidadasMobileScreen()) : null,
+                  receberAssistencia: permissoes.podeAcessarRecebiveisOs ? () => _abrirRecebiveis(const AtendimentosTecnicosMobileScreen(modoCaixa: true)) : null),
+                if (_podeReceber) TextButton.icon(onPressed: _abrirOperacoesCaixaMobile,
+                  icon: const Icon(Icons.point_of_sale), label: Text(context.t('web.navigation.operations.cash'))),
+              ] else if (!skeleton && _aguardandoCaixaParaVenda)
                 _buildCaixaObrigatorioNotice()
               else ...<Widget>[
                 SixStaggeredEntry(
@@ -1003,7 +1096,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   ),
                 ],
               ],
-              if ((_podeReceber || aguardandoPermissoes) && !temItens && !_editandoVendaNaoLiquidada) ...[
+              if (skeleton && !temItens && !_editandoVendaNaoLiquidada) ...[
                 const SizedBox(height: 12),
                 _buildQuickActionButton(
                   label: context.t('atendimento.mobile.salesToReceiveTitle'),
@@ -1019,7 +1112,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   icon: Icons.build_circle_outlined,
                   skeleton: skeleton,
                   onTap: () => _abrirRecebiveis(
-                    AtendimentosTecnicosPendentesPagamentoMobileScreen(),
+                    const AtendimentosTecnicosMobileScreen(modoCaixa: true),
                   ),
                 ),
               ],

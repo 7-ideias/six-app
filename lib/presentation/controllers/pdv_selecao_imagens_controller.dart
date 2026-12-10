@@ -13,6 +13,7 @@ import '../../providers/empresa_provider.dart';
 /// Mantém somente a composição visual, independente do catálogo e da seleção.
 class PdvSelecaoImagensController extends ChangeNotifier {
   PdvSelecaoImagensController({
+    this.frenteCaixa = false,
     PerfilNegocioService? service,
     VisualAssetSyncService? sync,
     VisualAssetManifestCacheService? cache,
@@ -23,7 +24,8 @@ class PdvSelecaoImagensController extends ChangeNotifier {
   final PerfilNegocioService _service;
   final VisualAssetSyncService _sync;
   final VisualAssetManifestCacheService _cache;
-  static const _kind = 'pdv_selecao_mobile';
+  final bool frenteCaixa;
+  String get _kind => frenteCaixa ? 'pdv_frente_${kIsWeb ? 'web' : 'mobile'}' : 'pdv_selecao_mobile';
   Map<String, String> _urls = const {};
   String? _company;
   String? _environment;
@@ -84,13 +86,13 @@ class PdvSelecaoImagensController extends ChangeNotifier {
             assetsVersion: version,
           );
           if (!current()) return;
-          if (saved != null) _setUrls(pdvSelecaoUrls(saved));
+          if (saved != null) _setUrls(frenteCaixa ? pdvSelecaoUrls(saved, keys: frenteCaixaImageKeys) : pdvSelecaoUrls(saved));
         } catch (error) {
           debugPrint('[PDV] Cache de imagens indisponível: $error');
         }
         if (!current()) return;
       }
-      final urls = await _service.imagensSelecaoPdv(company);
+      final urls = frenteCaixa ? await _service.imagensFrenteCaixa(company) : await _service.imagensSelecaoPdv(company);
       if (!current()) return;
       _setUrls(urls);
       if (env != null && version != null) {

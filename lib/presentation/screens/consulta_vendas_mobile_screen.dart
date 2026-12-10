@@ -86,6 +86,12 @@ class _ConsultaVendasMobileScreenState
   final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
       GlobalKey<ScaffoldMessengerState>();
   bool _resultadoTemBuscaTextual = false;
+  bool _buscaPorNumero = false;
+
+  void _alternarBuscaPorNumero(bool ativo) {
+    if (ativo != _buscaPorNumero) setState(() => _buscaPorNumero = ativo);
+  }
+
   final TextEditingController _buscaController = TextEditingController();
 
   ConsultaVendasResponse? _resultado;
@@ -795,7 +801,7 @@ class _ConsultaVendasMobileScreenState
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         actions: <Widget>[
-          IconButton(
+          if (!_buscaPorNumero) IconButton(
             tooltip: _txt(
               'sales.query.mobile.manageFilters',
               'Abrir filtros',
@@ -814,6 +820,7 @@ class _ConsultaVendasMobileScreenState
           return SafeArea(
             top: false,
             child: RefreshIndicator(
+              notificationPredicate: (n) => !_buscaPorNumero && n.depth == 0,
               onRefresh: () => _consultar(mostrarFeedback: true),
               color: _colors.accent,
               backgroundColor: _colors.surface,
@@ -840,7 +847,7 @@ class _ConsultaVendasMobileScreenState
                     ),
                   ),
                   const SizedBox(height: 14),
-                  SixStaggeredEntry(
+                  if (_buscaPorNumero) const SizedBox.shrink() else SixStaggeredEntry(
                     delay: const Duration(milliseconds: 90),
                     child: _ConsultaVendasSummaryGrid(
                       resumo: resumo,
@@ -850,16 +857,23 @@ class _ConsultaVendasMobileScreenState
                   ),
                   ConsultaNumeroVenda(
                     api: _api,
-                    abrir: (numero, detalhe) => showVendaDetalheMobileSheet(
-                      context: context,
-                      identificador: numero,
-                      title: numero,
-                      api: _api,
-                      initialDetail: detalhe,
-      onEstorno: () { if (mounted) _consultar(); },
-                      scaffoldMessengerKey: _scaffoldMessengerKey,
+                    onModoAlterado: _alternarBuscaPorNumero,
+                    resultadoBuilder: (detalhe, atualizar) => _VendaResumoMobileCard(
+                      venda: detalhe.resumo,
+                      regionalizacao: regionalizacao,
+                      onTap: () => showVendaDetalheMobileSheet(
+                        context: context, identificador: detalhe.resumo.identificadorPreferencial,
+                        title: detalhe.resumo.identificadorPreferencial, api: _api,
+                        initialDetail: detalhe, scaffoldMessengerKey: _scaffoldMessengerKey,
+                        onEstorno: () {
+                          if (!mounted) return;
+                          atualizar();
+                          _consultar();
+                        },
+                      ),
                     ),
                   ),
+                  if (!_buscaPorNumero) ...[
                   const SizedBox(height: 12),
                   if (_exibirBusca) ...<Widget>[
                     const SizedBox(height: 14),
@@ -931,6 +945,7 @@ class _ConsultaVendasMobileScreenState
                               )
                               : null,
                     ),
+                  ],
                   ],
                 ],
               ),

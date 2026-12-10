@@ -1,3 +1,4 @@
+import '../components/assistencias_frente_caixa.dart';
 import '../components/assistencia_lista_item.dart';
 import '../components/cancelamento_assistencia.dart';
 import '../components/mobile/estado_acesso_assistencia_mobile.dart';
@@ -204,6 +205,7 @@ class AtendimentosTecnicosMobileListContext {
 class AtendimentosTecnicosMobileScreen extends StatefulWidget {
   const AtendimentosTecnicosMobileScreen({
     super.key,
+    this.modoCaixa = false,
     this.service,
     this.pdfShareService,
     this.colaboradorApiClient,
@@ -214,6 +216,7 @@ class AtendimentosTecnicosMobileScreen extends StatefulWidget {
     this.numeroRecemCriado,
   });
 
+  final bool modoCaixa;
   final AtendimentoTecnicoService? service;
   final AtendimentoPdfShareService? pdfShareService;
   final ColaboradorUsuarioApiClient? colaboradorApiClient;
@@ -335,7 +338,7 @@ class _AtendimentosTecnicosMobileScreenState
     final List<dynamic> results = await Future.wait<dynamic>(<Future<dynamic>>[
       _service.buscarDominiosBase(),
       _service.listar(status: widget.listContext.statusFilter),
-      _colaboradorApiClient.listarTecnicosAssistenciaTecnica(),
+      widget.modoCaixa ? Future.value(<ColaboradorUsuarioResumo>[]) : _colaboradorApiClient.listarTecnicosAssistenciaTecnica(),
     ]);
     return _AtendimentosTecnicosMobileState(
       dominios: results[0] as AtendimentoTecnicoDominiosBaseModel,
@@ -497,7 +500,7 @@ class _AtendimentosTecnicosMobileScreenState
   }
 
   bool get _permitePreferenciasAtendimentosCriados =>
-      widget.listContext.preferenciaFiltrosMobile != null;
+      !widget.modoCaixa && widget.listContext.preferenciaFiltrosMobile != null;
 
   bool get _permiteFiltroStatusPagamento =>
       widget.listContext.allowPaymentStatusFilter;
@@ -571,6 +574,22 @@ class _AtendimentosTecnicosMobileScreenState
             ? null
             : () => acesso.carregarAutorizacoesDoUsuarioLogado(force: true),
       );
+    }
+
+    if (widget.modoCaixa) {
+      final acesso = context.watch<ColaboradorAutorizacoesProvider>();
+      return FutureBuilder<_AtendimentosTecnicosMobileState>(future: _future, builder: (context, snapshot) {
+        final status = snapshot.data?.dominios.statusAtendimentoTecnico ?? [];
+        final entregue = status.where((s) => const {'DELIVERED', 'ENTREGUE'}.contains(s.codigo)).firstOrNull;
+        return AssistenciasFrenteCaixa(
+          ordens: acesso.podeAcessarRecebiveisOs ? snapshot.data?.atendimentos ?? [] : [],
+          carregando: snapshot.connectionState != ConnectionState.done,
+          erro: snapshot.hasError, atualizar: _recarregar,
+          descricao: (o) => '${_clienteLabel(o)} · ${_equipamentoTitulo(o)}',
+          receber: acesso.podeReceberOs ? _abrirRecebimento : null,
+          entregar: entregue != null && acesso.temAcaoOs('ENTREGAR') ? (o) => _abrirAlterarStatus(o, [entregue]) : null,
+        );
+      });
     }
 
     context.select<LocaleSettingsProvider, String>(
@@ -6310,7 +6329,7 @@ class _StatusAtendimentoMobileSheetState
 
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _observacaoController = TextEditingController();
-  late DominioOpcaoModel? _statusSelecionado = widget.statusAtual;
+  late DominioOpcaoModel? _statusSelecionado = widget.status.length == 1 ? widget.status.single : widget.statusAtual;
   String _filter = '';
 
   List<DominioOpcaoModel> get _statusFiltrados {

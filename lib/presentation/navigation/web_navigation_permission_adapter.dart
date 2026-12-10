@@ -24,6 +24,7 @@ abstract final class WebNavigationPermissionAdapter {
       return permissions;
     }
     return <WebNavigationPermission>{
+      if (provider.podeAcessarFrenteCaixa) WebNavigationPermission.podeAcessarFrenteCaixa,
       if (provider.podeFazerVenda) WebNavigationPermission.podeFazerVenda,
       if (provider.podeConsultarVendas)
         WebNavigationPermission.podeConsultarVendas,

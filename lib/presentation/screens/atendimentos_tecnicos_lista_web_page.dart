@@ -1,3 +1,4 @@
+import '../components/assistencias_frente_caixa.dart';
 import '../components/web/six_managed_web_hero.dart';
 import '../../data/models/web_header_assets_model.dart';
 import '../components/assistencia_lista_item.dart';
@@ -42,6 +43,7 @@ import 'atendimentos_tecnicos_web_page.dart';
 class AtendimentosTecnicosListaWebPage extends StatefulWidget {
   const AtendimentosTecnicosListaWebPage({
     super.key,
+    this.modoCaixa = false,
     this.embedded = false,
     this.onBack,
     this.procedureCoordinator,
@@ -49,6 +51,7 @@ class AtendimentosTecnicosListaWebPage extends StatefulWidget {
   });
 
   final AtendimentoCriadoWeb? criado;
+  final bool modoCaixa;
   final bool embedded;
   final VoidCallback? onBack;
   final OperationalProcedureFlowCoordinator? procedureCoordinator;
@@ -101,6 +104,7 @@ class _AtendimentosTecnicosListaWebPageState
     }
     _buscaController.addListener(_onBuscaChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (widget.modoCaixa) return;
       await _restaurarPreferenciasAtendimentosCriados();
       await _restaurarPreferenciasAtendimentosCriadosBackend();
     });
@@ -137,7 +141,7 @@ class _AtendimentosTecnicosListaWebPageState
     final results = await Future.wait<dynamic>(<Future<dynamic>>[
       _service.buscarDominiosBase(),
       _service.listar(),
-      _colaboradorApiClient.listarTecnicosAssistenciaTecnica(),
+      widget.modoCaixa ? Future.value(<ColaboradorUsuarioResumo>[]) : _colaboradorApiClient.listarTecnicosAssistenciaTecnica(),
     ]);
     return _ListaAtendimentosState(
       dominios: results[0] as AtendimentoTecnicoDominiosBaseModel,
@@ -1534,6 +1538,22 @@ class _AtendimentosTecnicosListaWebPageState
   Widget build(BuildContext context) {
     if (!context.watch<ColaboradorAutorizacoesProvider>().podeAcompanharAssistenciaTecnica) {
       return Center(child: Text(context.t('staff.os.nenhuma')));
+    }
+
+    if (widget.modoCaixa) {
+      final acesso = context.watch<ColaboradorAutorizacoesProvider>();
+      return FutureBuilder<_ListaAtendimentosState>(future: _future, builder: (context, snapshot) {
+        final status = snapshot.data?.dominios.statusAtendimentoTecnico ?? [];
+        final entregue = status.where((s) => const {'DELIVERED', 'ENTREGUE'}.contains(s.codigo)).firstOrNull;
+        return AssistenciasFrenteCaixa(
+          ordens: acesso.podeAcessarRecebiveisOs ? snapshot.data?.atendimentos ?? [] : [],
+          carregando: snapshot.connectionState != ConnectionState.done,
+          erro: snapshot.hasError, atualizar: _recarregar,
+          descricao: (o) => '${_clienteLabelAtendimento(o)} · ${_equipamentoTitulo(o)}',
+          receber: acesso.podeReceberOs ? _abrirRecebimento : null,
+          entregar: entregue != null && acesso.temAcaoOs('ENTREGAR') ? (o) => _abrirAlterarStatusDialog(o, status, destino: entregue) : null,
+        );
+      });
     }
 
     context.select<LocaleSettingsProvider, String>(

@@ -60,7 +60,7 @@ abstract final class WebNavigationRegistry {
           labelFallback: 'Frente de caixa',
           icon: Icons.point_of_sale_outlined,
           visibility: WebNavigationVisibilityRule.anyOf(
-            <WebNavigationPermission>[WebNavigationPermission.podeFazerVenda, WebNavigationPermission.podeReceberNoCaixa],
+            <WebNavigationPermission>[WebNavigationPermission.podeFazerVenda, WebNavigationPermission.podeReceberNoCaixa, WebNavigationPermission.podeAcessarFrenteCaixa],
           ),
           destination: WebNavigationDestination.operationsPointOfSale,
         ),

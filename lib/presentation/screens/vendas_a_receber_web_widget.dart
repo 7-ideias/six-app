@@ -65,22 +65,62 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _carregar());
   }
 
+  bool _verPerdas = false;
+  int _consulta = 0;
+
+  Widget _abas() => SegmentedButton<bool>(
+    segments: [
+      ButtonSegment(value: false, label: Text(context.t('receivables.open'))),
+      ButtonSegment(value: true, label: Text(context.t('loss.view'))),
+    ],
+    selected: {_verPerdas},
+    onSelectionChanged: (selecao) {
+      if (selecao.single == _verPerdas) return;
+      setState(() {
+        _verPerdas = selecao.single;
+        _vendas = [];
+        _pagina = 0;
+      });
+      _carregar();
+    },
+  );
+
+  Future<void> _agirSobrePerda(
+    VendaNaoLiquidadaModel venda,
+    String acao,
+  ) async {
+    final permissoes = context.read<ColaboradorAutorizacoesProvider?>();
+    if (permissoes?.podeGerenciarPerdas != true ||
+        (acao == 'RECUPERAR_PERDA' && permissoes?.podeReceberVendaPdv != true))
+      return;
+    final confirmou = await alterarPerdaWeb(
+      context,
+      venda.idRecebimento,
+      acao,
+      venda.saldoPerda,
+      venda.codigoOperacao,
+      apiClient: _api,
+    );
+    if (confirmou && mounted) await _carregar();
+  }
+
   Future<void> _carregar() async {
-    if (!mounted) return;
+    final consulta = ++_consulta;
+    if (!mounted || consulta != _consulta) return;
     unawaited(context.read<ColaboradorAutorizacoesProvider?>()?.atualizarAutorizacoesDoPdv());
     setState(() {
       _loading = true;
       _erro = null;
     });
     try {
-      final List<VendaNaoLiquidadaModel> vendas = await _api.listar();
-      if (!mounted) return;
+      final List<VendaNaoLiquidadaModel> vendas = await (_verPerdas ? _api.listarPerdas() : _api.listar());
+      if (!mounted || consulta != _consulta) return;
       setState(() => _vendas = vendas);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || consulta != _consulta) return;
       setState(() => _erro = e.toString().replaceAll('Exception: ', ''));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && consulta == _consulta) setState(() => _loading = false);
     }
   }
 
@@ -416,7 +456,11 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       child: SafeArea(
         child: Stack(
           children: <Widget>[
-            Column(children: <Widget>[_header(), Expanded(child: _body())]),
+            Column(children: <Widget>[
+              _header(),
+              Padding(padding: const EdgeInsets.only(top: 12), child: _abas()),
+              Expanded(child: _body()),
+            ]),
             if (_processando)
               Positioned.fill(
                 child: _VendasAReceberProcessingOverlay(
@@ -471,7 +515,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       );
     }
 
-    final List<VendaNaoLiquidadaModel> vendas = _vendasFiltradas;
+    final List<VendaNaoLiquidadaModel> vendas = _verPerdas ? _vendas : _vendasFiltradas;
     return RefreshIndicator(
       onRefresh: _carregar,
       child: LayoutBuilder(
@@ -488,7 +532,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      SixWebEntry(order: 0, child: _filtrosData(vendas)),
+                      if (!_verPerdas) SixWebEntry(order: 0, child: _filtrosData(vendas)),
                       const SizedBox(height: 16),
                       SixWebEntry(order: 1, child: _lista(vendas)),
                     ],
@@ -594,7 +638,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
     final pagina = paginas == 0 ? 0 : _pagina.clamp(0, paginas - 1);
     final local = MaterialLocalizations.of(context);
     return SixWebSectionCard(
-      title: context.t('receivables.list'),
+      title: context.t(_verPerdas ? 'loss.view' : 'receivables.list'),
       icon: Icons.receipt_long_outlined,
       trailing: Text(
         context
@@ -612,7 +656,9 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: _colunas([
-                      for (final key in [
+                      for (final key in _verPerdas ? [
+                        'receivables.sale','loss.date','common.customer','loss.reason','loss.balance',
+                      ] : [
                         'receivables.sale',
                         'receivables.due',
                         'common.customer',
@@ -627,11 +673,12 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                     ], const SizedBox.shrink()),
                   ),
                 ),
-              if (vendas.isEmpty) _empty(),
+              if (vendas.isEmpty)
+                if (_verPerdas) Padding(padding: const EdgeInsets.all(16), child: Text(context.t('loss.empty'))) else _empty(),
               for (final venda in vendas
                   .skip(pagina * _porPagina)
                   .take(_porPagina)) ...[
-                _linha(venda, wide),
+                if (_verPerdas) _linhaPerda(venda, wide) else _linha(venda, wide),
                 const Divider(height: 1),
               ],
               if (vendas.isNotEmpty)
@@ -693,7 +740,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
         Expanded(
           flex: [4, 3, 4, 2, 2, 3][i],
           child: Align(
-            alignment: i == 5 ? Alignment.centerRight : Alignment.centerLeft,
+            alignment: i == cells.length - 1 ? Alignment.centerRight : Alignment.centerLeft,
             child: cells[i],
           ),
         ),
@@ -703,6 +750,56 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
 
   Future<void> _registrarPerda(VendaNaoLiquidadaModel v) async {
     if (await alterarPerdaWeb(context,v.idRecebimento,'REGISTRAR_PERDA',v.valorAberto,v.codigoOperacao) && mounted) await _carregar();
+  }
+
+  Widget _linhaPerda(VendaNaoLiquidadaModel v, bool wide) {
+    final permissoes = context.watch<ColaboradorAutorizacoesProvider?>();
+    final cliente = v.nomeCliente.isEmpty
+        ? context.t('devolucao.mobile.unidentifiedCustomer')
+        : v.nomeCliente;
+    final valores = [
+      v.codigoOperacao.isEmpty
+          ? Text(context.t('receivables.sale'))
+          : NumeroVendaCopiavel(v.codigoOperacao),
+      Text(v.dataPerda == null ? '—' : _formatarDataDia(v.dataPerda!)),
+      Text(cliente),
+      Text(v.motivoPerda),
+      Text(_formatarValor(v.saldoPerda)),
+    ];
+    final acoes = permissoes?.podeGerenciarPerdas != true
+        ? const SizedBox.shrink()
+        : MenuAnchor(
+            builder: (context, controller, _) => IconButton(
+              tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+              icon: const Icon(Icons.more_vert),
+              onPressed: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+            ),
+            menuChildren: [
+              if (permissoes?.podeReceberVendaPdv == true)
+                MenuItemButton(
+                  onPressed: () => _agirSobrePerda(v, 'RECUPERAR_PERDA'),
+                  child: Text(context.t('loss.RECUPERAR_PERDA')),
+                ),
+              MenuItemButton(
+                onPressed: () => _agirSobrePerda(v, 'REABRIR_COBRANCA'),
+                child: Text(context.t('loss.REABRIR_COBRANCA')),
+              ),
+            ],
+          );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: wide
+          ? _colunas(valores, acoes)
+          : ListTile(
+              title: valores.first,
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: valores.skip(1).toList(),
+              ),
+              trailing: acoes,
+            ),
+    );
   }
 
   Widget _linha(VendaNaoLiquidadaModel v, bool wide) {

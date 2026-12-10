@@ -2,12 +2,15 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/config/app_config.dart';
 
+const frenteCaixaImageKeys = ['NOVA_VENDA', 'NOVA_ASSISTENCIA', 'VENDAS_A_RECEBER', 'ASSISTENCIAS_A_RECEBER'];
+
 Map<String, String> pdvSelecaoUrls(
   Map<String, dynamic> source, {
+  List<String> keys = const ['PRODUTO', 'SERVICO'],
   String apiBaseUrl = AppConfig.baseUrl,
 }) {
   final urls = <String, String>{};
-  for (final key in ['PRODUTO', 'SERVICO']) {
+  for (final key in keys) {
     final value = source[key];
     if (value is! String) continue;
     final uri = Uri.tryParse(value.trim());

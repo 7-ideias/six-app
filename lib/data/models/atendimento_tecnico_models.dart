@@ -415,6 +415,11 @@ class AtendimentoTecnicoModel {
   final List<AtendimentoTecnicoRecebimentoModel> recebimentos;
   final DateTime? dataAtualizacao;
 
+  bool get temSaldoAReceber =>
+      !operacaoLiquidada &&
+      valorEmAberto > 0 &&
+      !const {'CANCELED', 'CANCELADA', 'CANCELADO'}.contains(statusCodigo.toUpperCase());
+
   factory AtendimentoTecnicoModel.fromJson(Map<String, dynamic> json) {
     return AtendimentoTecnicoModel(
       id: json['id']?.toString() ?? '',
