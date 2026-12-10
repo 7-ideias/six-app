@@ -7,6 +7,12 @@ import '../providers/locale_settings_provider.dart';
 import 'six_i18n.dart';
 
 const billingTexts = <String, List<String>>{
+  'manualAccessTag': ['Liberação manual', 'Manual access', 'Acceso manual'],
+  'manualAccessHint': [
+    'Possui comércio com acesso liberado pelo SUPER.',
+    'Owns a business with access granted by a SUPER user.',
+    'Tiene un comercio con acceso concedido por un usuario SUPER.',
+  ],
   'registeredAt': ['Cadastro do comércio', 'Business registration', 'Registro del comercio'],
   'blocksAt': ['Bloqueio sem contratação ou renovação', 'Access ends without purchase or renewal', 'Bloqueo sin contratación o renovación'],
   'alreadyBlocked': ['Acesso suspenso', 'Access suspended', 'Acceso suspendido'],

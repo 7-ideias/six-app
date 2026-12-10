@@ -10,6 +10,7 @@ import 'package:sixpos/presentation/layouts/six_web_page_shell.dart';
 import 'package:sixpos/presentation/theme/web_theme_tokens.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 
+import '../../l10n/billing_texts.dart';
 import 'usuario_sixo_detalhe_web_page.dart';
 
 class UsuariosSixoWebPage extends StatefulWidget {
@@ -28,6 +29,7 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
 
   bool _requestStarted = false;
   bool _loading = false;
+  bool _manualOnly = false;
   bool _loadFailed = false;
   List<AdminUsuarioEmpresaAtiva> _users = const <AdminUsuarioEmpresaAtiva>[];
   AdminUsuarioEmpresaAtiva? _selectedUser;
@@ -87,9 +89,10 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
 
   List<AdminUsuarioEmpresaAtiva> get _filteredUsers {
     final String query = _searchController.text.trim().toLowerCase();
-    if (query.isEmpty) return _users;
+    if (query.isEmpty && !_manualOnly) return _users;
     return _users
         .where((AdminUsuarioEmpresaAtiva user) {
+          if (_manualOnly && !user.liberacaoManualAtiva) return false;
           return <String>[
             user.nome,
             user.email,
@@ -251,20 +254,30 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
       ),
     );
 
+    final filter = FilterChip(
+      avatar: const Icon(Icons.key_outlined, size: 16),
+      label: Text(billingText(context, 'manualAccessTag')),
+      selected: _manualOnly,
+      onSelected: (selected) => setState(() => _manualOnly = selected),
+    );
+
     if (compact) {
       return Column(
         children: <Widget>[
-          SizedBox(height: 92, child: total),
+          SizedBox(height: 108, child: total),
           SixWebPageShell.sectionGap,
           search,
+          Align(alignment: Alignment.centerLeft, child: filter),
         ],
       );
     }
     return Row(
       children: <Widget>[
-        SizedBox(width: 280, height: 92, child: total),
+        SizedBox(width: 280, height: 108, child: total),
         SixWebPageShell.columnGap,
         Expanded(child: search),
+        SixWebPageShell.columnGap,
+        filter,
       ],
     );
   }
@@ -461,6 +474,14 @@ class _WebSixoUserCard extends StatelessWidget {
                     spacing: 10,
                     runSpacing: 8,
                     children: <Widget>[
+                      if (user.liberacaoManualAtiva)
+                        Tooltip(
+                          message: billingText(context, 'manualAccessHint'),
+                          child: _WebMetadataChip(
+                            icon: Icons.key_outlined,
+                            value: billingText(context, 'manualAccessTag'),
+                          ),
+                        ),
                       if (user.planoPago)
                         Tooltip(
                           message: context.t('usuariosSixo.paidPlanHint'),

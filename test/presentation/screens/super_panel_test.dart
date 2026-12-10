@@ -10,6 +10,7 @@ import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/screens/super_panel_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/super_panel_web_page.dart';
+import 'package:sixpos/presentation/screens/usuarios_sixo_web_page.dart';
 import 'package:sixpos/presentation/controllers/super_panel_controller.dart';
 
 const _summary = AdminPortalResumo(
@@ -56,6 +57,14 @@ class _Service implements AdminPortalService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _DirectoryService extends _Service {
+  @override
+  Future<List<AdminUsuarioEmpresaAtiva>> listarUsuariosSixo() async => [
+    AdminUsuarioEmpresaAtiva.fromJson({'nome': 'A101', 'liberacaoManualAtiva': true}),
+    AdminUsuarioEmpresaAtiva.fromJson({'nome': 'A101C2', 'planoPago': true}),
+  ];
 }
 
 class _ResendService extends _Service {
@@ -117,6 +126,33 @@ class _Locale extends ChangeNotifier implements LocaleSettingsProvider {
 }
 
 void main() {
+  for (final dark in [false, true]) {
+    testWidgets('manual release filter combines with search, dark=$dark', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(create: (_) => _Permissions(true)),
+          ChangeNotifierProvider<LocaleSettingsProvider>(create: (_) => _Locale()),
+        ],
+        child: MaterialApp(theme: dark ? ThemeData.dark() : ThemeData.light(),
+          home: Scaffold(body: UsuariosSixoWebPage(service: _DirectoryService()))),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('A101C2'), findsOneWidget);
+      await tester.tap(find.byType(FilterChip));
+      await tester.pumpAndSettle();
+      expect(find.text('A101'), findsOneWidget);
+      expect(find.text('A101C2'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'C2');
+      await tester.pumpAndSettle();
+      expect(find.text('A101'), findsNothing);
+      await tester.tap(find.byType(FilterChip));
+      await tester.pumpAndSettle();
+      expect(find.text('A101C2'), findsOneWidget);
+    });
+  }
+
   test(
     'controller does not query without SUPER, and ignores late responses after revocation',
     () async {
