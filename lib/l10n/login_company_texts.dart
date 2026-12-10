@@ -18,6 +18,30 @@ class LoginCompanyTexts {
     _ => 'Escolha o comércio que deseja acessar.',
   };
 
+  String get business => switch (language) {
+    'en' => 'Business',
+    'es' => 'Comercio',
+    _ => 'Comércio',
+  };
+
+  String get selectBusiness => switch (language) {
+    'en' => 'Select a business',
+    'es' => 'Selecciona un comercio',
+    _ => 'Selecione um comércio',
+  };
+
+  String get searchBusiness => switch (language) {
+    'en' => 'Search businesses',
+    'es' => 'Buscar comercio',
+    _ => 'Buscar comércio',
+  };
+
+  String get noMatches => switch (language) {
+    'en' => 'No businesses found',
+    'es' => 'No se encontraron comercios',
+    _ => 'Nenhum comércio encontrado',
+  };
+
   String get next => language == 'en' ? 'Continue' : 'Continuar';
 
   String role(String value) => switch (value.trim().toUpperCase()) {

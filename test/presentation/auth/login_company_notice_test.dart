@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sixpos/data/models/colaborador_convite_model.dart';
 import 'package:sixpos/domain/services/usuario/login_company_notice.dart';
 import 'package:sixpos/presentation/components/login_company_web_dialog.dart';
+import 'package:sixpos/presentation/components/login_company_logo.dart';
 import 'package:sixpos/presentation/components/mobile/login_company_mobile_sheet.dart';
 
 EmpresaVinculoWebModel company(String id, String name, String role,
@@ -17,7 +18,11 @@ EmpresaVinculoWebModel company(String id, String name, String role,
 }
 
 void main() {
-  final a = company('a', 'Michelli', 'ADMINISTRADOR');
+  const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGM0SpnGAANMDEgANwcAOzgBNNLZ8HoAAAAASUVORK5CYII=';
+  final a = EmpresaVinculoWebModel.fromJson({
+    'idUnicoDaEmpresa': 'a', 'nomeFantasia': 'Michelli', 'papel': 'ADMINISTRADOR',
+    'status': 'ATIVO', 'logoMiniatura': logo,
+  });
   final b = company('b', 'Oficina', 'COLABORADOR');
   final companies = companiesForLoginNotice(const [], [
     b, a, a,
@@ -68,6 +73,7 @@ void main() {
               matching: find.text(entry.value),
             ), findsOneWidget);
           }
+          expect(tester.widgetList<LoginCompanyLogo>(find.byType(LoginCompanyLogo)).map((w) => w.image), [logo, null]);
           expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
           expect(selected, ['a']); // Only the earlier single-business login.
           await tester.tap(find.text('Oficina'));
@@ -78,6 +84,22 @@ void main() {
           expect(find.text('Login'), findsOneWidget);
           expect(selected, ['a', 'b']);
         }
+
+        offered = [...companies, company('c', 'Central', 'COLABORADOR')];
+        await tester.tap(find.text('Login'));
+        await tester.pumpAndSettle();
+        expect(find.text('Michelli'), findsNothing);
+        expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
+        await tester.tap(find.text('Select a business'));
+        await tester.pumpAndSettle();
+        expect(find.byWidgetPredicate((w) => w is LoginCompanyLogo && w.image == logo), findsOneWidget);
+        await tester.tap(find.text(mobile ? 'Michelli' : 'Michelli · Administrator'));
+        await tester.pumpAndSettle();
+        expect(find.byWidgetPredicate((w) => w is LoginCompanyLogo && w.image == logo), findsOneWidget);
+        expect(selected, ['a', 'b']);
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+        expect(selected, ['a', 'b', 'a']);
       });
     }
   }

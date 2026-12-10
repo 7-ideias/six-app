@@ -15,7 +15,7 @@ abstract class UsuarioApiClient {
 
   Future<void> atualizarPreferenciasIndividuais(Map<String, dynamic> body);
 
-  Future<List<EmpresaVinculoWebModel>> listarEmpresasVinculadas();
+  Future<List<EmpresaVinculoWebModel>> listarEmpresasVinculadas({bool incluirLogos = false});
 }
 
 class HttpUsuarioApiClient implements UsuarioApiClient {
@@ -100,9 +100,11 @@ class HttpUsuarioApiClient implements UsuarioApiClient {
   }
 
   @override
-  Future<List<EmpresaVinculoWebModel>> listarEmpresasVinculadas() async {
+  Future<List<EmpresaVinculoWebModel>> listarEmpresasVinculadas({bool incluirLogos = false}) async {
     final http.Response response = await _httpClient.get(
-      _empresasVinculadasUri,
+      incluirLogos
+          ? _empresasVinculadasUri.replace(queryParameters: {'incluirLogos': 'true'})
+          : _empresasVinculadasUri,
       headers: await _headers(acceptOnly: true, includeEmpresaId: false),
     );
 

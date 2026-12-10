@@ -40,7 +40,7 @@ Future<List<EmpresaVinculoWebModel>> loadLoginCompanyNotice() async {
   final loginIds = await AuthService().getLoginCompanyIds();
   try {
     final memberships = await UsuarioService()
-        .listarEmpresasVinculadas()
+        .listarEmpresasVinculadas(incluirLogos: true)
         .timeout(const Duration(seconds: 6));
     return companiesForLoginNotice(loginIds, memberships);
   } on Exception catch (error) {

@@ -66,6 +66,7 @@ void main() {
               200,
             );
           case '/private/api/usuario/empresas-vinculos':
+            expect(request.url.queryParameters['incluirLogos'], 'true');
             expect(company, isNull);
             return http.Response(
               jsonEncode([

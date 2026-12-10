@@ -237,8 +237,8 @@ class UsuarioService {
     }
   }
 
-  Future<List<EmpresaVinculoWebModel>> listarEmpresasVinculadas() {
-    return _apiClient.listarEmpresasVinculadas();
+  Future<List<EmpresaVinculoWebModel>> listarEmpresasVinculadas({bool incluirLogos = false}) {
+    return _apiClient.listarEmpresasVinculadas(incluirLogos: incluirLogos);
   }
 
   Future<void> atualizarFotoDoUsuario(String foto) async {
