@@ -1092,10 +1092,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       final memberships = await UsuarioService().listarEmpresasVinculadas(
         incluirLogos: true,
       );
-      if (mounted)
+      if (mounted) {
         setState(
           () => _memberships = companiesForLoginNotice(const [], memberships),
         );
+      }
     } on Exception catch (error) {
       debugPrint(
         'Falha ao carregar os vínculos do cabeçalho: ${error.runtimeType}',
@@ -1145,10 +1146,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         ).pushNamedAndRemoveUntil('/app', (_) => false);
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(billingText(context, 'gateSwitchError'))),
         );
+      }
     } finally {
       if (mounted) setState(() => _switchingCommerce = false);
     }
