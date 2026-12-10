@@ -75,6 +75,11 @@ void main() async {
   }
   if (kIsWeb) usePathUrlStrategy();
   final SharedPreferences? prefs = await _loadSharedPreferences();
+  await AuthService().prepareLoginCompany(
+    newEntry: kIsWeb
+        ? takeLoginCompanyNotice()
+        : WidgetsBinding.instance.platformDispatcher.defaultRouteName == '/',
+  );
   final ThemeProvider themeProvider = await ThemeProvider.load(
     enableLocalPersistence: !kIsWeb,
     storage: prefs == null

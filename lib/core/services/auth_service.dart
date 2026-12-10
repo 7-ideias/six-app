@@ -10,7 +10,6 @@ import 'google_auth_service.dart';
 import 'notificacao_service.dart';
 import 'http_client_factory.dart';
 import 'billing_http_client.dart';
-import 'empresa_service.dart';
 import 'secure_auth_storage_service.dart';
 import '../config/app_config.dart';
 import '../../data/models/auth_response_model.dart';
@@ -46,6 +45,7 @@ class AuthService {
   static const String _userDataKey = 'userData';
   static const String _loginCompanyIdsKey = 'loginCompanyIds';
   static const String _empresaIdKey = 'idUnicoDaEmpresa';
+  static const String _confirmedCompanyKey = 'loginCompanyConfirmed';
   static const String _accessTokenExpiresAtKey = 'accessTokenExpiresAt';
   static const Duration _refreshSafetyWindow = Duration(seconds: 30);
   static const Duration _refreshRetryDelay = Duration(seconds: 30);
@@ -153,16 +153,6 @@ class AuthService {
   Future<void> _completeAuthenticatedSession(AuthResponseModel authData) async {
     await _saveAuthData(authData);
     _scheduleRefreshTimer(authData);
-    if (authData.idUnicoDaEmpresa.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet().length > 1) {
-      return; // O comércio será carregado após a seleção no login.
-    }
-
-    try {
-      await EmpresaService().buscarDadosDaEmpresa();
-      debugPrint('Dados da empresa buscados e armazenados com sucesso');
-    } catch (error) {
-      debugPrint('Dados da empresa serão carregados sob demanda: $error');
-    }
   }
 
   void cancelPendingWebGoogleLogin() {
@@ -309,19 +299,12 @@ class AuthService {
   Future<void> _saveAuthData(AuthResponseModel authData, {bool refreshing = false}) async {
     final prefs = await SharedPreferences.getInstance();
 
-    final previousCompany = prefs.getString(_empresaIdKey);
     final previousSubject = _extrairSubjectDoJwt(prefs.getString(_accessTokenKey));
     final currentSubject = _extrairSubjectDoJwt(authData.accessToken);
-    final companies = authData.idUnicoDaEmpresa;
-    await prefs.setStringList(_loginCompanyIdsKey, companies);
-    final company = currentSubject != null && currentSubject == previousSubject &&
-            previousCompany != null && (refreshing || companies.contains(previousCompany))
-        ? previousCompany : companies.isEmpty ? null : companies.first;
-    final notifications = NotificacaoService();
-    if (notifications.inbox?.user != currentSubject ||
-        notifications.inbox?.company != (company ?? '')) {
-      await notifications.selectInbox(null, null);
+    if (!refreshing || currentSubject == null || currentSubject != previousSubject) {
+      await beginLoginCompanySelection();
     }
+    await prefs.setStringList(_loginCompanyIdsKey, authData.idUnicoDaEmpresa);
     await prefs.setString(_accessTokenKey, authData.accessToken);
     await prefs.setString(_userDataKey, jsonEncode(authData.usuario.toJson()));
 
@@ -338,13 +321,11 @@ class AuthService {
       );
     }
 
-    if (company == null) {
-      await prefs.remove(_empresaIdKey);
-    } else {
-      await prefs.setString(_empresaIdKey, company);
-    }
     if (kIsWeb) _webSessionConfirmed = true;
-    await notifications.selectInbox(currentSubject, company);
+    final selected = prefs.getString(_empresaIdKey);
+    if (selected != null) {
+      await NotificacaoService().selectInbox(currentSubject, selected);
+    }
 
     if (!kIsWeb && authData.refreshToken.isNotEmpty) {
       await _secureAuthStorage.writeRefreshToken(authData.refreshToken);
@@ -487,6 +468,7 @@ class AuthService {
     await prefs.remove(_refreshTokenKey);
     await prefs.remove(_userDataKey);
     await prefs.remove(_loginCompanyIdsKey);
+    await prefs.remove(_confirmedCompanyKey);
     await prefs.remove(_empresaIdKey);
     paymentRequiredCompany.value = null;
     await prefs.remove(_accessTokenExpiresAtKey);
@@ -498,6 +480,24 @@ class AuthService {
     try {
       await GoogleAuthService().signOut();
     } catch (_) {}
+  }
+
+  /// Older sessions may contain a company assigned from the first login ID.
+  /// Only a selection completed by the picker can be resumed automatically.
+  Future<void> prepareLoginCompany({required bool newEntry}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (newEntry || prefs.getBool(_confirmedCompanyKey) != true) {
+      await beginLoginCompanySelection();
+    }
+  }
+
+  Future<void> beginLoginCompanySelection() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_confirmedCompanyKey);
+    await prefs.remove(_empresaIdKey);
+    paymentRequiredCampaignId = null;
+    paymentRequiredCompany.value = null;
+    await NotificacaoService().selectInbox(null, null);
   }
 
   Future<List<String>> getLoginCompanyIds() async {
@@ -520,9 +520,11 @@ class AuthService {
       await notifications.selectInbox(null, null);
     }
     if (normalized.isEmpty) {
+      await prefs.remove(_confirmedCompanyKey);
       await prefs.remove(_empresaIdKey);
     } else {
       await prefs.setString(_empresaIdKey, normalized);
+      await prefs.setBool(_confirmedCompanyKey, true);
     }
     if (clearBillingBlock) paymentRequiredCompany.value = null;
     await notifications.selectInbox(subject, normalized);
@@ -531,10 +533,11 @@ class AuthService {
   Future<void> restoreNotificationInbox() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
-    await NotificacaoService().selectInbox(
-      _extrairSubjectDoJwt(prefs.getString(_accessTokenKey)),
-      prefs.getString(_empresaIdKey),
-    );
+    final company = prefs.getString(_empresaIdKey);
+    final subject = company == null
+        ? null
+        : _extrairSubjectDoJwt(prefs.getString(_accessTokenKey));
+    await NotificacaoService().selectInbox(subject, company);
   }
 
   Future<String?> getUserId() async {

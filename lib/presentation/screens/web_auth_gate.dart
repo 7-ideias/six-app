@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/six_i18n.dart';
 import '../../core/utils/browser_location.dart';
+import '../../core/services/auth_service.dart';
+import '../../core/services/billing_http_client.dart';
 import '../auth/web_auth_gate_controller.dart';
 import '../components/login_company_web_dialog.dart';
 import '../components/six_web_splash_scene.dart';
@@ -209,6 +211,7 @@ class _WebAuthGateState extends State<WebAuthGate> {
   }
 
   Widget _authenticatedContent() {
+    if (paymentRequiredCompany.value != null) return const SizedBox.shrink();
     final OnboardingInicialProvider onboarding =
         context.watch<OnboardingInicialProvider>();
     if (onboarding.precisaFazerOnboarding) {
@@ -234,9 +237,11 @@ class _BuildContextWebAuthGateBootstrap implements WebAuthGateBootstrap {
 
   @override
   Future<void> bootstrap({bool force = false}) async {
-    final choosingCompany = context.mounted && takeLoginCompanyNotice();
+    final choosingCompany = await AuthService().getEmpresaId() == null;
+    if (!context.mounted) return;
     if (choosingCompany) await showLoginCompanyWebDialog(context);
-    if (context.mounted) await _service.bootstrap(context, force: force || choosingCompany);
+    if (!context.mounted || paymentRequiredCompany.value != null) return;
+    await _service.bootstrap(context, force: force || choosingCompany);
   }
 
   @override

@@ -69,8 +69,10 @@ void main() {
             ), findsOneWidget);
           }
           expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
+          expect(selected, ['a']); // Only the earlier single-business login.
           await tester.tap(find.text('Oficina'));
           await tester.pump();
+          expect(selected, ['a']);
           await tester.tap(find.text('Continue'));
           await tester.pumpAndSettle();
           expect(find.text('Login'), findsOneWidget);

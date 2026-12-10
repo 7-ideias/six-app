@@ -8,6 +8,7 @@ import 'package:sixpos/l10n/web_root_l10n.dart';
 
 import '../../design_system/components/auth/email_domain_suggestions.dart';
 import '../../core/exceptions/google_auth_exception.dart';
+import '../../core/services/billing_http_client.dart';
 import '../../core/services/auth_service.dart';
 import '../navigation/web_auth_route_utils.dart';
 import '../components/web_auth_logout_splash_scene.dart';
@@ -228,12 +229,18 @@ class _LoginPageWebState extends State<_LoginFormWeb> {
   }
 
   Future<void> _completeAuthenticatedLogin() async {
-    await showLoginCompanyWebDialog(context);
-    if (!mounted) return;
     if (widget.voltarAoConvite) {
       Navigator.of(context).pop(true);
       return;
     }
+    try {
+      await showLoginCompanyWebDialog(context);
+    } on Exception {
+      // The authenticated destination handles a pending selection and retry.
+      if (mounted) _navigateToAuthenticatedRoute();
+      return;
+    }
+    if (!mounted || paymentRequiredCompany.value != null) return;
     await _prepareAuthenticatedSession();
     if (!mounted) return;
     _navigateToAuthenticatedRoute();

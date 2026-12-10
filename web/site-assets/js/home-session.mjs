@@ -41,7 +41,7 @@ export function installPublicHomeSessionGuard({
         const { apiBaseUrl } = resolvePublicApiConfig(windowLike.SIXAPP_PUBLIC_CONFIG);
         if (await restoreSession({ apiBaseUrl })) {
           // Replace the public entry; do not add another login/public hop.
-          windowLike.location.replace('/app');
+          windowLike.location.replace('/app?loginCompanyNotice=1');
         }
       } catch (_) {
         // A public visitor must still be able to read the site during an outage.
