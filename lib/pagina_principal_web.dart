@@ -1011,6 +1011,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       case ModuloCentralPDV.orcamento:
         return 'pdv';
       case ModuloCentralPDV.recebimento:
+      case ModuloCentralPDV.agendaFinanceiraPessoal:
       case ModuloCentralPDV.agendaFinanceira:
         return 'financeiro';
       case ModuloCentralPDV.clientesList:
@@ -1062,6 +1063,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         return 'orcamento_web';
       case ModuloCentralPDV.operacoesCaixa:
         return 'operacoes_caixa_web';
+      case ModuloCentralPDV.agendaFinanceiraPessoal:
       case ModuloCentralPDV.agendaFinanceira:
         return 'agenda_financeira_web';
       case ModuloCentralPDV.atendimentoTecnico:
@@ -3396,9 +3398,17 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
           ),
         );
 
+      case ModuloCentralPDV.agendaFinanceiraPessoal:
       case ModuloCentralPDV.agendaFinanceira:
         return Expanded(
-          child: AgendaFinanceiraWeb(embedded: true, onBack: voltarParaInicio),
+          child: AgendaFinanceiraWeb(
+            key: ValueKey((_moduloAtual, context.read<ColaboradorAutorizacoesProvider>().empresaIdCarregada)),
+            espacoInicial: _moduloAtual == ModuloCentralPDV.agendaFinanceiraPessoal ? 'PESSOAL' : 'EMPRESA',
+            embedded: true,
+            onEspacoChanged: (espaco) => _abrirModuloCentralPelaNavegacaoWeb(
+              espaco == 'PESSOAL' ? ModuloCentralPDV.agendaFinanceiraPessoal : ModuloCentralPDV.agendaFinanceira,
+            ),
+          ),
         );
 
       case ModuloCentralPDV.atendimentoTecnico:

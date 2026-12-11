@@ -38,6 +38,8 @@ WebNavigationDestination? webNavigationDestinationForModuloCentralPdv(
       return WebNavigationDestination.peoplePerformance;
     case ModuloCentralPDV.operacoesCaixa:
       return WebNavigationDestination.cash;
+    case ModuloCentralPDV.agendaFinanceiraPessoal:
+      return WebNavigationDestination.personalAgenda;
     case ModuloCentralPDV.agendaFinanceira:
       return WebNavigationDestination.financialAgenda;
     case ModuloCentralPDV.configuracoes:

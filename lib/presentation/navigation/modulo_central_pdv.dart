@@ -9,6 +9,7 @@ enum ModuloCentralPDV {
   orcamento,
   operacoesCaixa,
   agendaFinanceira,
+  agendaFinanceiraPessoal,
   atendimentoTecnico,
   compras,
   reservas,

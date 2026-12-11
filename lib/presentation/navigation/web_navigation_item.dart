@@ -99,6 +99,7 @@ enum WebNavigationDestination {
   productIdeas,
   cash,
   financialAgenda,
+  personalAgenda,
   settings,
   reports,
 }
@@ -125,6 +126,7 @@ enum WebNavigationPermission {
   podeEnviarCampanhasPush,
   podeAcessarPainelSuper,
   podeAcessarFinanceiro,
+  podeAcessarAgendaPessoal,
   podeReceberNoCaixa,
   podeEstornarRecebimentos,
 }

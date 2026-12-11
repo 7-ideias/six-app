@@ -137,10 +137,10 @@ class PaginaPrincipalWebNavigationActions
   }
 
   @override
-  WebNavigationResolutionResult openFinancialAgenda() {
+  WebNavigationResolutionResult openFinancialAgenda({bool pessoal = false}) {
     return _abrirModulo(
-      WebNavigationDestination.financialAgenda,
-      ModuloCentralPDV.agendaFinanceira,
+      pessoal ? WebNavigationDestination.personalAgenda : WebNavigationDestination.financialAgenda,
+      pessoal ? ModuloCentralPDV.agendaFinanceiraPessoal : ModuloCentralPDV.agendaFinanceira,
     );
   }
 

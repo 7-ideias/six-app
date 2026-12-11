@@ -29,6 +29,7 @@ void main() {
             ModuloCentralPDV.colaboradoresList,
         WebNavigationDestination.peoplePerformance: ModuloCentralPDV.desempenho,
         WebNavigationDestination.cash: ModuloCentralPDV.operacoesCaixa,
+        WebNavigationDestination.personalAgenda: ModuloCentralPDV.agendaFinanceiraPessoal,
         WebNavigationDestination.financialAgenda:
             ModuloCentralPDV.agendaFinanceira,
         WebNavigationDestination.settings: ModuloCentralPDV.configuracoes,

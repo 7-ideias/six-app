@@ -32,6 +32,7 @@ abstract final class WebNavigationIds {
   static const String visualAssets = 'visual.assets';
   static const String cash = 'cash';
   static const String financial = 'financial';
+  static const String personalAgenda = 'financial.personal';
   static const String financialAgenda = 'financial.agenda';
   static const String settings = 'settings';
   static const String reports = 'reports';
@@ -244,8 +245,8 @@ abstract final class WebNavigationRegistry {
       children: <WebNavigationItem>[
         WebNavigationItem(
           id: WebNavigationIds.financialAgenda,
-          labelKey: 'web.navigation.financial.agenda',
-          labelFallback: 'Agenda financeira',
+          labelKey: 'space.EMPRESA',
+          labelFallback: 'Empresa',
           icon: Icons.event_note_outlined,
           visibility: WebNavigationVisibilityRule.anyOf(
             <WebNavigationPermission>[
@@ -253,6 +254,14 @@ abstract final class WebNavigationRegistry {
             ],
           ),
           destination: WebNavigationDestination.financialAgenda,
+        ),
+        WebNavigationItem(
+          id: WebNavigationIds.personalAgenda,
+          labelKey: 'space.PESSOAL',
+          labelFallback: 'Pessoal',
+          icon: Icons.person_outline,
+          visibility: WebNavigationVisibilityRule.anyOf([WebNavigationPermission.podeAcessarAgendaPessoal]),
+          destination: WebNavigationDestination.personalAgenda,
         ),
       ],
     ),

@@ -16,7 +16,7 @@ abstract interface class WebNavigationDestinationActions {
   WebNavigationResolutionResult openPeopleCollaborators();
   WebNavigationResolutionResult openPeoplePerformance();
   WebNavigationResolutionResult openCash();
-  WebNavigationResolutionResult openFinancialAgenda();
+  WebNavigationResolutionResult openFinancialAgenda({bool pessoal = false});
   WebNavigationResolutionResult openSettings();
 }
 
@@ -133,6 +133,8 @@ class WebNavigationDestinationResolver {
         );
       case WebNavigationDestination.cash:
         return actions.openCash();
+      case WebNavigationDestination.personalAgenda:
+        return actions.openFinancialAgenda(pessoal: true);
       case WebNavigationDestination.financialAgenda:
         return actions.openFinancialAgenda();
       case WebNavigationDestination.settings:

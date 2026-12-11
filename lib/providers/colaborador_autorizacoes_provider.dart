@@ -186,6 +186,20 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
       autorizacoes.objLancamentosFinanceirosPode.podeReceberNoCaixa;
   bool get podeVerQuantoVendeu =>
       autorizacoes.objLancamentosFinanceirosPode.podeVerQuantoVendeu;
+  bool get podeAcessarAgendaPessoal => ehAdministrador ||
+      (autorizacoesCarregadasComSucesso &&
+       !autorizacoes.permissoesAdicionais.contains('AGENDA_PESSOAL_DESABILITADA'));
+
+  List<String> get espacosFinanceiros => [
+    if (ehAdministrador || podeAcessarFinanceiro) 'EMPRESA',
+    if (podeAcessarAgendaPessoal) 'PESSOAL',
+  ];
+
+  List<String> get espacosFinanceirosWeb => [
+    if (ehAdministrador || podeVerQuantoVendeu) 'EMPRESA',
+    if (podeAcessarAgendaPessoal) 'PESSOAL',
+  ];
+
   bool get podeAcessarFinanceiro =>
       autorizacoes.objLancamentosFinanceirosPode.podeReceberNoCaixa ||
       autorizacoes.objLancamentosFinanceirosPode.podeVerQuantoVendeu;

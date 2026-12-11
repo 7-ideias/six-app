@@ -64,8 +64,10 @@ import '../layouts/six_web_page_shell.dart';
 import '../theme/web_theme_tokens.dart';
 
 class AgendaFinanceiraWeb extends StatefulWidget {
-  const AgendaFinanceiraWeb({super.key, this.embedded = false, this.onBack});
+  const AgendaFinanceiraWeb({super.key, this.embedded = false, this.espacoInicial, this.onEspacoChanged, this.onBack});
 
+  final String? espacoInicial;
+  final ValueChanged<String>? onEspacoChanged;
   final bool embedded;
   final VoidCallback? onBack;
 
@@ -138,6 +140,11 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
         _service.espacoFinanceiro == espaco) {
       return;
     }
+    if (!(context.read<ColaboradorAutorizacoesProvider?>()?.espacosFinanceirosWeb.contains(espaco) ?? true)) return;
+    if (widget.onEspacoChanged != null) {
+      widget.onEspacoChanged!(espaco);
+      return;
+    }
     setState(() {
       _trocandoEspaco = true;
       _gruposAgenda.clear();
@@ -179,6 +186,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
 
   Widget _seletorEspaco() {
     final tokens = WebThemeTokens.of(context);
+    final options = context.watch<ColaboradorAutorizacoesProvider?>()?.espacosFinanceirosWeb ?? const ['EMPRESA', 'PESSOAL'];
     return Wrap(
       spacing: 16,
       runSpacing: 10,
@@ -191,7 +199,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        SegmentedButton<String>(
+        if (options.length < 2) Text(options.isEmpty ? '' : context.t('space.${options.first}')) else SegmentedButton<String>(
           showSelectedIcon: false,
           style: SegmentedButton.styleFrom(
             minimumSize: const Size(0, 44),
@@ -204,7 +212,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
             side: BorderSide(color: tokens.cardBorder),
           ),
           segments: [
-            for (final tipo in ['EMPRESA', 'PESSOAL'])
+            for (final tipo in options)
               ButtonSegment(value: tipo, label: Text(context.t('space.$tipo'))),
           ],
           selected: {_service.espacoFinanceiro},
@@ -339,6 +347,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   @override
   void initState() {
     super.initState();
+    _service.espacoFinanceiro = _acoesService.espacoFinanceiro = widget.espacoInicial ?? 'EMPRESA';
     final hoje = _hojeNormalizado();
     _dataInicioPersonalizada = DateTime(hoje.year, hoje.month, 1);
     _dataFimPersonalizada = hoje;
@@ -402,8 +411,8 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
         .toSet();
 
     setState(() {
-      _service.espacoFinanceiro = filtros.espacoFinanceiro;
-      _acoesService.espacoFinanceiro = filtros.espacoFinanceiro;
+      _service.espacoFinanceiro = widget.espacoInicial ?? filtros.espacoFinanceiro;
+      _acoesService.espacoFinanceiro = widget.espacoInicial ?? filtros.espacoFinanceiro;
       _somenteImpostoRenda = filtros.somenteImpostoRenda;
       _mostrarCancelados = filtros.mostrarCancelados;
       _abaSelecionada = AgendaFinanceiraFiltrosPreferencia.visoes.indexOf(
@@ -489,6 +498,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
               height: size.height * 0.90,
               child: AgendaFinanceiraWeb(
                 embedded: true,
+                espacoInicial: widget.espacoInicial,
                 onBack: () => Navigator.of(dialogContext).pop(),
               ),
             ),
@@ -1925,6 +1935,10 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
 
   @override
   Widget build(BuildContext context) {
+    final acesso = context.watch<ColaboradorAutorizacoesProvider?>();
+    if (acesso != null && !acesso.espacosFinanceirosWeb.contains(_service.espacoFinanceiro)) {
+      return Center(child: Text(context.t('finance.accessUnavailable')));
+    }
     final bool podeFecharTela = widget.onBack != null || !widget.embedded;
     if (widget.embedded && widget.onBack != null && !_estaDentroDeDialog()) {
       return const SizedBox.shrink();

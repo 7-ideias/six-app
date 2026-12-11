@@ -324,6 +324,11 @@ void main() {
       },
     );
 
+    test('pessoal pode ser o único submenu financeiro do colaborador', () {
+      final visible = _visibleItemsFor(_FakeAutorizacoesProvider(podeAcessarAgendaPessoal: true));
+      expect(_childIds(_requiredItem(visible, WebNavigationIds.financial)), [WebNavigationIds.personalAgenda]);
+    });
+
     test('Configurações fica visivel apenas para ADMIN nesta etapa', () {
       final List<WebNavigationItem> collaboratorVisible = _visibleItemsFor(
         _FakeAutorizacoesProvider(podeVerQuantoVendeu: true),
@@ -389,6 +394,7 @@ class _FakeAutorizacoesProvider extends ColaboradorAutorizacoesProvider {
     this.admin = false,
     this.superUser = false,
     this.loaded = true,
+    this.podeAcessarAgendaPessoal = false,
     this.podeFazerVenda = false,
     this.podeAcompanharAssistenciaTecnica = false,
     this.podeEditarCliente = false,
@@ -406,6 +412,8 @@ class _FakeAutorizacoesProvider extends ColaboradorAutorizacoesProvider {
   final bool admin;
   final bool superUser;
   final bool loaded;
+  @override
+  final bool podeAcessarAgendaPessoal;
 
   @override
   final bool podeFazerVenda;

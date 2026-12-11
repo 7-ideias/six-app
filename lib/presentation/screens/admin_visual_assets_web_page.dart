@@ -3125,6 +3125,8 @@ class _VisualAssetsTexts {
       'CATALOGO_MOBILE_ESTOQUE': ['Catálogo · Estoque', 'Catalog · Inventory', 'Catálogo · Inventario'],
       'CATALOGO_MOBILE_CATALOGO_VIRTUAL': ['Catálogo · Catálogo virtual', 'Catalog · Online catalog', 'Catálogo · Catálogo virtual'],
       'CATALOGO_MOBILE_RESERVAS': ['Catálogo · Reservas', 'Catalog · Reservations', 'Catálogo · Reservas'],
+      'FINANCEIRO_MOBILE_EMPRESA': ['Financeiro · Empresa', 'Finances · Company', 'Finanzas · Empresa'],
+      'FINANCEIRO_MOBILE_PESSOAL': ['Financeiro · Pessoal', 'Finances · Personal', 'Finanzas · Personal'],
       'PESSOAS_MOBILE_CLIENTES': ['Pessoas · Clientes', 'People · Customers', 'Personas · Clientes'],
       'PESSOAS_MOBILE_FORNECEDORES': ['Pessoas · Fornecedores', 'People · Suppliers', 'Personas · Proveedores'],
       'PESSOAS_MOBILE_COLABORADORES': ['Pessoas · Colaboradores', 'People · Employees', 'Personas · Colaboradores'],

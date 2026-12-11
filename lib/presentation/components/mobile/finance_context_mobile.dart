@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 
@@ -22,6 +24,8 @@ class FinanceContextSelectorMobile extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   @override
   Widget build(BuildContext context) {
+    final options = context.watch<ColaboradorAutorizacoesProvider?>()?.espacosFinanceiros ?? const ['EMPRESA', 'PESSOAL'];
+    if (options.isEmpty) return const SizedBox.shrink();
     final c = context.sixMobileColors;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final selectedColor = (space == 'PESSOAL')
@@ -42,7 +46,7 @@ class FinanceContextSelectorMobile extends StatelessWidget {
                     ? AlignmentDirectional.centerEnd
                     : AlignmentDirectional.centerStart,
                 child: FractionallySizedBox(
-                  widthFactor: .5,
+                  widthFactor: 1 / options.length,
                   heightFactor: 1,
                   child: AnimatedContainer(
                     duration: financeContextDuration(context),
@@ -57,7 +61,7 @@ class FinanceContextSelectorMobile extends StatelessWidget {
             ),
             Row(
               children: [
-                for (final option in ['EMPRESA', 'PESSOAL'])
+                for (final option in options)
                   Expanded(
                     child: Semantics(
                       selected: space == option,

@@ -247,16 +247,6 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
     final nav = tabIndex != null && !kIsWeb && widget.showBottomNavigationBar
         ? NavBarMobile(initialIndex: tabIndex)
         : null;
-    if (area == GestaoMobileArea.financeiro) {
-      return FinanceiroResumoMobileScreen(
-        bottomNavigationBar: nav,
-        overviewProvider: widget.overviewProvider,
-        onNavigate: widget.onNavigate,
-        notificationIcon: _buildNotificationIcon(),
-        onNotifications: () => _openNotifications(context),
-      );
-    }
-
     final Widget shell = SixMobilePageShell(
       title:
           isHub
@@ -557,7 +547,7 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
     if (widget.area != GestaoMobileArea.configuracoes) {
       return _AreaCards(key: ValueKey(widget.area), area: widget.area!,
           controller: scrollController, topInset: topInset, navigate: _navigateTo,
-          assets: widget.assetsContextController);
+          assets: widget.assetsContextController, overview: widget.overviewProvider);
     }
     return SafeArea(
       top: false,
