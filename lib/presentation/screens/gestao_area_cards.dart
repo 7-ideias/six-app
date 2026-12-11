@@ -8,7 +8,9 @@ class _AreaCards extends StatefulWidget {
     required this.topInset,
     required this.navigate,
     this.assets,
+    this.overview,
   });
+  final ManagementOverviewProvider? overview;
   final GestaoMobileArea area;
   final ScrollController controller;
   final double topInset;
@@ -21,7 +23,7 @@ class _AreaCards extends StatefulWidget {
 
 class _AreaCardsState extends State<_AreaCards> {
   late final GestaoMobileAssetsContextController assets;
-  late final MobileCardOrderPreferenceController<String> order;
+  MobileCardOrderPreferenceController<String>? order;
   bool get catalog => widget.area == GestaoMobileArea.catalogo;
 
   @override
@@ -29,6 +31,7 @@ class _AreaCardsState extends State<_AreaCards> {
     super.initState();
     assets = widget.assets ?? GestaoMobileAssetsContextController();
     assets.initialize();
+    if (widget.area == GestaoMobileArea.financeiro) return;
     order = MobileCardOrderPreferenceController<String>(
       nomeDaTela: widget.area.name,
       ordemPadrao:
@@ -50,7 +53,7 @@ class _AreaCardsState extends State<_AreaCards> {
 
   @override
   void dispose() {
-    order.dispose();
+    order?.dispose();
     if (widget.assets == null) assets.dispose();
     super.dispose();
   }
@@ -60,7 +63,17 @@ class _AreaCardsState extends State<_AreaCards> {
     final auth = context.watch<ColaboradorAutorizacoesProvider>();
     void open(Widget page) => widget.navigate(context, page);
     final cards = <GestaoMobileAssetSlot, (String, VoidCallback?)>{
-      if (catalog) ...{
+      if (widget.area == GestaoMobileArea.financeiro) ...{
+        for (final space in auth.espacosFinanceiros)
+          GestaoMobileAssetSlot.fromBackend(space)!: (
+            context.t('space.$space'),
+            () => open(FinanceiroResumoMobileScreen(
+              espacoInicial: space,
+              overviewProvider: widget.overview,
+              onNavigate: widget.navigate,
+            )),
+          ),
+      } else if (catalog) ...{
         if (auth.podeAcessarCatalogo)
           GestaoMobileAssetSlot.produtosServicos: (
             context.t(
@@ -130,7 +143,7 @@ class _AreaCardsState extends State<_AreaCards> {
                     runSpacing: 12,
                     children: [
                       for (final slot
-                          in order.ordem
+                          in (order?.ordem ?? cards.keys.map((s) => s.backendCode))
                               .map(GestaoMobileAssetSlot.fromBackend)
                               .whereType<GestaoMobileAssetSlot>())
                         if (cards.containsKey(slot))
@@ -138,9 +151,12 @@ class _AreaCardsState extends State<_AreaCards> {
                             key: ValueKey(slot),
                             width: width,
                             height: height,
-                            child: SixMobileReorderableCard<String>(
+                            child: order == null
+                                ? SixMobileActionCard(id: slot.backendCode, title: cards[slot]!.$1,
+                                    onTap: cards[slot]!.$2, url: assets.assets?.asset(slot)?.imagemUrl)
+                                : SixMobileReorderableCard<String>(
                               value: slot.backendCode,
-                              onReorder: order.reordenar,
+                              onReorder: order!.reordenar,
                               feedbackWidth: width,
                               feedbackHeight: height,
                               showHandle: false,
@@ -167,7 +183,7 @@ class _AreaCardsState extends State<_AreaCards> {
               );
             },
           ),
-          if (!catalog && auth.ehSuperUsuario)
+          if (widget.area == GestaoMobileArea.pessoas && auth.ehSuperUsuario)
             TextButton(
               onPressed: () => open(const UsuariosSixoMobileScreen()),
               child: Text(

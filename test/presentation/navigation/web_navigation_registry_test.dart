@@ -63,7 +63,7 @@ void main() {
       final WebNavigationItem financial = _requiredItem(
         WebNavigationIds.financial,
       );
-      expect(_childIds(financial), <String>[WebNavigationIds.financialAgenda]);
+      expect(_childIds(financial), <String>[WebNavigationIds.financialAgenda, WebNavigationIds.personalAgenda]);
 
       expect(_requiredItem(WebNavigationIds.home).labelFallback, 'Início');
       expect(_requiredItem(WebNavigationIds.cash).labelFallback, 'Operações de caixa');

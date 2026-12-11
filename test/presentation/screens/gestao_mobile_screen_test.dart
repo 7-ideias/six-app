@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/screens/financeiro_resumo_mobile_screen.dart';
 import 'package:sixpos/data/models/agenda_financeira_lancamento_model.dart';
 import 'dart:convert';
 
@@ -368,29 +369,26 @@ void main() {
         snapshot: _emptySnapshot,
         navigations: navigations,
         area: GestaoMobileArea.financeiro,
+        colaboradorProvider: _FinanceAccessProvider(),
       );
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Nenhuma conta em aberto neste período.'),
-        200,
-        scrollable: find
-            .descendant(
-              of: find.byType(ListView),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      expect(
-        find.text('Nenhuma conta em aberto neste período.'),
-        findsOneWidget,
-      );
-
-      await tester.ensureVisible(find.text('Agenda financeira'));
-      await tester.tap(find.text('Agenda financeira'));
-      await tester.pump(const Duration(milliseconds: 80));
-      expect(navigations, contains('AgendaFinanceiraMobileScreen'));
+      expect(find.text('Empresa'), findsOneWidget);
+      expect(find.text('Pessoal'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey<String>('PESSOAL')));
+      expect(navigations, contains('FinanceiroResumoMobileScreen:PESSOAL'));
     },
   );
+
+  for (final theme in Brightness.values) {
+    testWidgets('Financeiro respeita o vínculo no tema ${theme.name}', (tester) async {
+      final navigations = <String>[];
+      await _pumpGestao(tester, area: GestaoMobileArea.financeiro, brightness: theme,
+          colaboradorProvider: _FinanceAccessProvider(personal: false), navigations: navigations);
+      expect(find.text('Pessoal'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey<String>('EMPRESA')));
+      expect(navigations, contains('FinanceiroResumoMobileScreen:EMPRESA'));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets(
     'nega ações do catálogo enquanto as permissões não foram validadas',
@@ -500,6 +498,10 @@ Future<void> _pumpGestao(
                       );
                       return;
                     }
+                    if (page is FinanceiroResumoMobileScreen) {
+                      navigations.add('FinanceiroResumoMobileScreen:${page.espacoInicial}');
+                      return;
+                    }
                     navigations.add(page.runtimeType.toString());
                   },
           ),
@@ -527,6 +529,15 @@ class _AuthenticatedCatalogProvider extends ColaboradorAutorizacoesProvider {
 
   @override
   bool get podeVerEstoqueDeProduto => true;
+}
+
+class _FinanceAccessProvider extends ColaboradorAutorizacoesProvider {
+  _FinanceAccessProvider({this.personal = true});
+  final bool personal;
+  @override
+  bool get podeAcessarAgendaPessoal => personal;
+  @override
+  bool get podeAcessarFinanceiro => true;
 }
 
 class _SupplierAccessProvider extends ColaboradorAutorizacoesProvider {

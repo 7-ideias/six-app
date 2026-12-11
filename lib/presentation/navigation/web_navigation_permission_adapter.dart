@@ -57,6 +57,7 @@ abstract final class WebNavigationPermissionAdapter {
         WebNavigationPermission.podeAcessarUsuariosSixo,
         WebNavigationPermission.podeAcessarImagensContextuais,
       ],
+      if (provider.podeAcessarAgendaPessoal) WebNavigationPermission.podeAcessarAgendaPessoal,
       if (provider.podeVerQuantoVendeu)
         WebNavigationPermission.podeAcessarFinanceiro,
       if (provider.podeEstornarRecebimentos) WebNavigationPermission.podeEstornarRecebimentos,

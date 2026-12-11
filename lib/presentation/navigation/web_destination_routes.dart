@@ -27,6 +27,7 @@ const webDestinationRoutes = <WebNavigationDestination, String>{
   WebNavigationDestination.superPanel: '/app/painel-super',
   WebNavigationDestination.productIdeas: '/app/novas-ideias',
   WebNavigationDestination.cash: '/app/caixa',
+  WebNavigationDestination.personalAgenda: '/app/financeiro/pessoal',
   WebNavigationDestination.financialAgenda: '/app/agenda-financeira',
   WebNavigationDestination.settings: '/app/configuracoes',
 };

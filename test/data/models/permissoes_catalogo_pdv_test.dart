@@ -34,7 +34,10 @@ void main() {
         expect(dados['objVendasPode']['comissaoDeVendas'], 4);
         expect(dados['podeFazerDevolucao'], true);
       }
-      expect(PermissaoColaborador.iniciais(), isEmpty);
+      expect(PermissaoColaborador.iniciais(), {PermissaoColaborador.agendaPessoal});
+      expect(PermissaoColaborador.ler({}), contains(PermissaoColaborador.agendaPessoal));
+      expect(PermissaoColaborador.codigosConvite({}), contains('AGENDA_PESSOAL_DESABILITADA'));
+      expect(PermissaoColaborador.codigosConvite(PermissaoColaborador.iniciais()), isEmpty);
     },
   );
 

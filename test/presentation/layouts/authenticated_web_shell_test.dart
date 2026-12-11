@@ -918,7 +918,7 @@ class _RecordingActions implements WebNavigationDestinationActions {
   }
 
   @override
-  WebNavigationResolutionResult openFinancialAgenda() {
+  WebNavigationResolutionResult openFinancialAgenda({bool pessoal = false}) {
     return _record(WebNavigationDestination.financialAgenda);
   }
 
@@ -1014,7 +1014,7 @@ class _InteractiveActions implements WebNavigationDestinationActions {
   }
 
   @override
-  WebNavigationResolutionResult openFinancialAgenda() {
+  WebNavigationResolutionResult openFinancialAgenda({bool pessoal = false}) {
     return _handle(WebNavigationDestination.financialAgenda);
   }
 

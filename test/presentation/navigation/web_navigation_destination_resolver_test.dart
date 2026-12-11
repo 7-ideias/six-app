@@ -24,6 +24,7 @@ void main() {
             WebNavigationDestination.peoplePerformance: 'peoplePerformance',
             WebNavigationDestination.cash: 'cash',
             WebNavigationDestination.financialAgenda: 'financialAgenda',
+            WebNavigationDestination.personalAgenda: 'personalAgenda',
             WebNavigationDestination.settings: 'settings',
           };
 
@@ -225,10 +226,10 @@ class _FakeWebNavigationActions implements WebNavigationDestinationActions {
   }
 
   @override
-  WebNavigationResolutionResult openFinancialAgenda() {
+  WebNavigationResolutionResult openFinancialAgenda({bool pessoal = false}) {
     return _handled(
-      'financialAgenda',
-      WebNavigationDestination.financialAgenda,
+      pessoal ? 'personalAgenda' : 'financialAgenda',
+      pessoal ? WebNavigationDestination.personalAgenda : WebNavigationDestination.financialAgenda,
     );
   }
 

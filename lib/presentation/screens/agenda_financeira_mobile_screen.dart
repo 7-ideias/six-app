@@ -150,6 +150,7 @@ class _AgendaFinanceiraMobileScreenState
 
   bool _trocandoEspaco = false;
   Future<void> _trocarEspaco(String espaco) async {
+    if (!(context.read<ColaboradorAutorizacoesProvider?>()?.espacosFinanceiros.contains(espaco) ?? true)) return;
     if (_trocandoEspaco ||
         _carregando ||
         _executandoAcao ||
@@ -410,11 +411,14 @@ class _AgendaFinanceiraMobileScreenState
     AgendaFinanceiraFiltrosPreferencia filtros,
   ) {
     if (widget.espacoInicial != null || widget.periodoInicial != null) return;
+    final options = context.read<ColaboradorAutorizacoesProvider?>()?.espacosFinanceiros;
+    final espaco = options == null || options.contains(filtros.espacoFinanceiro)
+        ? filtros.espacoFinanceiro : options.firstOrNull ?? 'EMPRESA';
     if (_visaoContas) {
       if (!_usuarioAlterouFiltros) {
         setState(() {
-          _service.espacoFinanceiro = filtros.espacoFinanceiro;
-          _acoesService.espacoFinanceiro = filtros.espacoFinanceiro;
+          _service.espacoFinanceiro = espaco;
+          _acoesService.espacoFinanceiro = espaco;
         });
       }
       return;
@@ -430,8 +434,8 @@ class _AgendaFinanceiraMobileScreenState
 
     _aplicandoPreferencias = true;
     setState(() {
-      _service.espacoFinanceiro = filtros.espacoFinanceiro;
-      _acoesService.espacoFinanceiro = filtros.espacoFinanceiro;
+      _service.espacoFinanceiro = espaco;
+      _acoesService.espacoFinanceiro = espaco;
       _somenteImpostoRenda = filtros.somenteImpostoRenda;
       _mostrarCancelados = filtros.mostrarCancelados;
       _calendarioDataDecrescente = filtros.calendarioDataDecrescente;
@@ -1560,6 +1564,10 @@ class _AgendaFinanceiraMobileScreenState
 
   @override
   Widget build(BuildContext context) {
+    final acesso = context.watch<ColaboradorAutorizacoesProvider?>();
+    if (acesso != null && !acesso.espacosFinanceiros.contains(_service.espacoFinanceiro)) {
+      return Scaffold(appBar: AppBar(), body: Center(child: Text(context.t('finance.accessUnavailable'))));
+    }
     final title = context.t(
       _visaoContas
           ? (widget.contas == AgendaContasMobile.receber

@@ -4,6 +4,7 @@ import 'cartoes_credito_mobile_screen.dart';
 import 'gastos_categorias_mobile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/data/models/agenda_financeira_lancamento_model.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/domain/services/usuario/usuario_service.dart';
@@ -20,12 +21,14 @@ import 'formas_recebimento_configuracao_mobile_screen.dart';
 class FinanceiroResumoMobileScreen extends StatefulWidget {
   const FinanceiroResumoMobileScreen({
     super.key,
+    this.espacoInicial,
     this.overviewProvider,
     this.notificationIcon,
     this.bottomNavigationBar,
     this.onNotifications,
     this.onNavigate,
   });
+  final String? espacoInicial;
   final ManagementOverviewProvider? overviewProvider;
   final Widget? notificationIcon;
   final Widget? bottomNavigationBar;
@@ -66,7 +69,12 @@ class _FinanceiroResumoMobileScreenState
   void initState() {
     super.initState();
     _aplicarPeriodo(1);
-    _iniciar();
+    if (widget.espacoInicial != null) {
+      _espaco = widget.espacoInicial!;
+      _load();
+    } else {
+      _iniciar();
+    }
   }
 
   Future<void> _iniciar() async {
@@ -448,6 +456,10 @@ class _FinanceiroResumoMobileScreenState
   Widget build(BuildContext context) {
     final c = context.sixMobileColors;
     final regional = context.watch<LocaleSettingsProvider>();
+    final acesso = context.watch<ColaboradorAutorizacoesProvider?>();
+    if (acesso != null && !acesso.espacosFinanceiros.contains(_espaco)) {
+      return Scaffold(appBar: AppBar(), body: Center(child: Text(context.t('finance.accessUnavailable'))));
+    }
     final topColor = financeContextTopColor(context, _espaco);
     final title = context.t(
       _pessoal ? 'finance.mobile.personalTitle' : 'finance.mobile.companyTitle',

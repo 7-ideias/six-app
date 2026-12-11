@@ -144,6 +144,8 @@ enum PermissaoColaborador {
     'purchases.permission.receive',
     'purchases.permission.receiveDescription',
   ),
+  agendaPessoal(GrupoPermissao.financeiro, 'AGENDA_PESSOAL_DESABILITADA',
+    Icons.person_outline, 'staff.finance.personal', 'staff.finance.personalHint'),
   receber(
     GrupoPermissao.financeiro,
     'FINANCEIRO_ACESSAR',
@@ -222,10 +224,14 @@ enum PermissaoColaborador {
   final String? objeto;
   final String? campo;
 
-  static Set<PermissaoColaborador> iniciais() => <PermissaoColaborador>{};
+  static Set<PermissaoColaborador> iniciais() => {agendaPessoal};
 
   static List<String> codigosConvite(Set<PermissaoColaborador> marcadas) =>
-      [for (final p in values) if (marcadas.contains(p)) p.codigo];
+      [for (final p in values) if (p.gravarCodigo(marcadas)) p.codigo];
+
+  // O bloqueio é explícito para preservar os vínculos anteriores.
+  bool gravarCodigo(Set<PermissaoColaborador> marcadas) =>
+      this == agendaPessoal ? !marcadas.contains(this) : marcadas.contains(this);
 
   // Na edição, etiquetas pertencem ao endpoint específico do vínculo.
   bool get usaAutorizacoesDoCadastro => this != etiquetas;
@@ -236,7 +242,7 @@ enum PermissaoColaborador {
       for (final p in values.where((p) => p.usaAutorizacoesDoCadastro))
         if ((p.objeto != null && autorizacoes[p.objeto]?[p.campo] == true) ||
             (p == produtos && autorizacoes['podeCadastrarProduto'] == true) ||
-            (adicionais is List && adicionais.contains(p.codigo)))
+            ((adicionais is List && adicionais.contains(p.codigo)) != (p == agendaPessoal)))
           p,
     };
     return resultado;
@@ -253,8 +259,8 @@ enum PermissaoColaborador {
     }
     autorizacoes['podeCadastrarProduto'] = marcadas.contains(produtos);
     autorizacoes['permissoesAdicionais'] = [
-      for (final p in marcadas)
-        if (p.objeto == null && p.usaAutorizacoesDoCadastro) p.codigo,
+      for (final p in values)
+        if (p.gravarCodigo(marcadas) && p.objeto == null && p.usaAutorizacoesDoCadastro) p.codigo,
     ];
   }
 }
