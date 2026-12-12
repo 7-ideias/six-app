@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/presentation/components/web/permissoes_colaborador_web.dart';
@@ -47,7 +48,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
   final TextEditingController _bairro = TextEditingController();
   final TextEditingController _cidade = TextEditingController();
   final TextEditingController _estado = TextEditingController();
-  final TextEditingController _pais = TextEditingController(text: 'BR');
+  final TextEditingController _pais = TextEditingController();
   final TextEditingController _numeroContrato = TextEditingController();
   final TextEditingController _cargo = TextEditingController();
   final TextEditingController _departamento = TextEditingController();
@@ -92,6 +93,13 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
             _t('colaborador.journey.essentialStep', 'Essenciais'),
             _t('colaborador.journey.permissionsStep', 'Permissões'),
           ];
+
+  @override
+  void initState() {
+    super.initState();
+    _pais.text = context.read<LocaleSettingsProvider?>()?.countryCode ?? 'BR';
+    if (_pais.text != 'BR') _celular.clear();
+  }
 
   @override
   void dispose() {
@@ -142,7 +150,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
       tipoCadastro: _tipoCadastro,
       entrada: EntradaQualidadeCadastroColaborador(
         nomeInformado: _nome.text.trim().isNotEmpty,
-        emailInformado: _email.text.trim().contains('@'),
+        emailInformado: emailCadastroValido(_email.text),
         celularInformado:
             _celular.text.trim().replaceAll(RegExp(r'\D'), '').length >= 10,
         permissoesConfiguradas: _permissoesSelecionadas().isNotEmpty,
@@ -180,7 +188,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
       foto: _novaFoto,
       nome: _nome.text.trim(),
       email: _email.text.trim(),
-      celular: _celular.text.trim(),
+      celular: _entrada(CampoPessoa.celular).paraApi(_celular.text.trim()),
       permissoes: _permissoesSelecionadas(),
       tipoCadastro: _tipoCadastro,
       percentualQualidadeCadastro: qualidade.percentual,
@@ -189,10 +197,10 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
               ? null
               : ColaboradorDadosPessoaisCadastro(
                 nomeSocial: _nomeSocial.text.trim(),
-                cpf: _cpf.text.trim(),
+                cpf: _entrada(CampoPessoa.cpf).paraApi(_cpf.text.trim()),
                 rg: _rg.text.trim(),
                 dataNascimento: _dataNascimento.text.trim(),
-                cep: _cep.text.trim(),
+                cep: _entrada(CampoPessoa.cep).paraApi(_cep.text.trim()),
                 logradouro: _logradouro.text.trim(),
                 numero: _numero.text.trim(),
                 complemento: _complemento.text.trim(),
@@ -829,6 +837,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
           ),
           _field(
             controller: _nome,
+            campo: CampoPessoa.nome,
             label: _t('colaboradores.collaboratorName', 'Nome do colaborador'),
             icon: Icons.person_outline,
             width: width,
@@ -838,12 +847,13 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
           ),
           _field(
             controller: _email,
+            campo: CampoPessoa.email,
             label: _t('colaboradores.loginEmail', 'E-mail de login'),
             icon: Icons.email_outlined,
             width: width,
             keyboardType: TextInputType.emailAddress,
             validator: (String? value) {
-              if (value == null || !value.trim().contains('@')) {
+              if (value == null || !emailCadastroValido(value)) {
                 return _t(
                   'colaboradores.emailRequired',
                   'Informe um e-mail válido.',
@@ -854,6 +864,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
           ),
           _field(
             controller: _celular,
+            campo: CampoPessoa.celular,
             label: _t('colaboradores.phone', 'Celular'),
             icon: Icons.phone_outlined,
             width: compact ? double.infinity : 240,
@@ -885,24 +896,28 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
             children: <Widget>[
               _field(
                 controller: _nomeSocial,
+                campo: CampoPessoa.nomeSocial,
                 label: _t('colaborador.personal.socialName', 'Nome social'),
                 icon: Icons.record_voice_over_outlined,
                 width: large,
               ),
               _field(
                 controller: _cpf,
+                campo: CampoPessoa.cpf,
                 label: _t('colaborador.personal.taxId', 'CPF/documento fiscal'),
                 icon: Icons.badge_outlined,
                 width: normal,
               ),
               _field(
                 controller: _rg,
+                campo: CampoPessoa.rg,
                 label: _t('colaborador.personal.identity', 'RG/identidade'),
                 icon: Icons.credit_card_outlined,
                 width: normal,
               ),
               _field(
                 controller: _dataNascimento,
+                campo: CampoPessoa.dataNascimento,
                 label: _t('colaborador.personal.birthDate', 'Nascimento'),
                 icon: Icons.cake_outlined,
                 width: normal,
@@ -925,48 +940,56 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
             children: <Widget>[
               _field(
                 controller: _cep,
+                campo: CampoPessoa.cep,
                 label: 'CEP',
                 icon: Icons.pin_drop_outlined,
                 width: compact ? double.infinity : 180,
               ),
               _field(
                 controller: _logradouro,
+                campo: CampoPessoa.logradouro,
                 label: _t('colaborador.address.street', 'Logradouro'),
                 icon: Icons.route_outlined,
                 width: large,
               ),
               _field(
                 controller: _numero,
+                campo: CampoPessoa.numero,
                 label: _t('colaborador.address.number', 'Número'),
                 icon: Icons.numbers_outlined,
                 width: compact ? double.infinity : 150,
               ),
               _field(
                 controller: _complemento,
+                campo: CampoPessoa.complemento,
                 label: _t('colaborador.address.complement', 'Complemento'),
                 icon: Icons.add_home_outlined,
                 width: normal,
               ),
               _field(
                 controller: _bairro,
+                campo: CampoPessoa.bairro,
                 label: _t('colaborador.address.district', 'Bairro'),
                 icon: Icons.location_city_outlined,
                 width: normal,
               ),
               _field(
                 controller: _cidade,
+                campo: CampoPessoa.cidade,
                 label: _t('colaborador.address.city', 'Cidade'),
                 icon: Icons.location_on_outlined,
                 width: normal,
               ),
               _field(
                 controller: _estado,
+                campo: CampoPessoa.estado,
                 label: _t('colaborador.address.state', 'Estado'),
                 icon: Icons.map_outlined,
                 width: compact ? double.infinity : 160,
               ),
               _field(
                 controller: _pais,
+                campo: CampoPessoa.pais,
                 label: _t('colaborador.address.country', 'País'),
                 icon: Icons.public_outlined,
                 width: compact ? double.infinity : 140,
@@ -1012,24 +1035,28 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
               ),
               _field(
                 controller: _numeroContrato,
+                campo: CampoPessoa.numeroContrato,
                 label: _t('colaborador.contract.number', 'Número do contrato'),
                 icon: Icons.tag_outlined,
                 width: normal,
               ),
               _field(
                 controller: _cargo,
+                campo: CampoPessoa.cargo,
                 label: _t('colaborador.contract.role', 'Cargo/função'),
                 icon: Icons.work_outline,
                 width: large,
               ),
               _field(
                 controller: _departamento,
+                campo: CampoPessoa.departamento,
                 label: _t('colaborador.contract.department', 'Departamento'),
                 icon: Icons.account_tree_outlined,
                 width: normal,
               ),
               _field(
                 controller: _dataInicio,
+                campo: CampoPessoa.dataInicio,
                 label: _t(
                   'colaborador.contract.startDate',
                   'Início do vínculo',
@@ -1040,6 +1067,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
               ),
               _field(
                 controller: _dataTermino,
+                campo: CampoPessoa.dataTermino,
                 label: _t('colaborador.contract.endDate', 'Término previsto'),
                 icon: Icons.event_busy_outlined,
                 width: normal,
@@ -1047,6 +1075,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
               ),
               _field(
                 controller: _cargaHoraria,
+                campo: CampoPessoa.cargaHoraria,
                 label: _t('colaborador.contract.weeklyHours', 'Horas semanais'),
                 icon: Icons.schedule_outlined,
                 width: compact ? double.infinity : 190,
@@ -1068,6 +1097,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
               if (_tipoVinculo == 'PRESTACAO_SERVICO')
                 _field(
                   controller: _escopoServico,
+                  campo: CampoPessoa.escopoServico,
                   label: _t(
                     'colaborador.contract.serviceScope',
                     'Escopo da prestação de serviço',
@@ -1078,6 +1108,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
                 ),
               _field(
                 controller: _observacoes,
+                campo: CampoPessoa.observacoes,
                 label: _t(
                   'colaborador.contract.notes',
                   'Observações contratuais',
@@ -1103,6 +1134,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
             children: <Widget>[
               _field(
                 controller: _valorBase,
+                campo: CampoPessoa.valorBase,
                 label: _t('colaborador.payment.baseValue', 'Valor base'),
                 icon: Icons.monetization_on_outlined,
                 width: normal,
@@ -1136,6 +1168,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
               ),
               _field(
                 controller: _diaPagamento,
+                campo: CampoPessoa.diaPagamento,
                 label: _t('colaborador.payment.day', 'Dia de pagamento'),
                 icon: Icons.calendar_month_outlined,
                 width: compact ? double.infinity : 190,
@@ -1158,24 +1191,28 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
               ),
               _field(
                 controller: _banco,
+                campo: CampoPessoa.banco,
                 label: _t('colaborador.payment.bank', 'Banco'),
                 icon: Icons.account_balance_outlined,
                 width: normal,
               ),
               _field(
                 controller: _agencia,
+                campo: CampoPessoa.agencia,
                 label: _t('colaborador.payment.branch', 'Agência'),
                 icon: Icons.numbers_outlined,
                 width: compact ? double.infinity : 170,
               ),
               _field(
                 controller: _conta,
+                campo: CampoPessoa.conta,
                 label: _t('colaborador.payment.account', 'Conta'),
                 icon: Icons.credit_card_outlined,
                 width: normal,
               ),
               _field(
                 controller: _chavePix,
+                campo: CampoPessoa.chavePix,
                 label: _t('colaborador.payment.pix', 'Chave PIX'),
                 icon: Icons.pix_outlined,
                 width: large,
@@ -1229,7 +1266,18 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
     ),
   );
 
+  EntradaPessoa _entrada(CampoPessoa campo) => EntradaPessoa(
+    campo,
+    brasil: {
+      'BR',
+      'BRA',
+      'BRASIL',
+      'BRAZIL',
+    }.contains(_pais.text.trim().toUpperCase()),
+  );
+
   Widget _field({
+    required CampoPessoa campo,
     required TextEditingController controller,
     required String label,
     required IconData icon,
@@ -1239,12 +1287,25 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
     TextInputType keyboardType = TextInputType.text,
     int maxLines = 1,
   }) {
+    final entrada = _entrada(campo);
     return SizedBox(
       width: width,
       child: TextFormField(
         controller: controller,
+        maxLength: entrada.limite,
+        buildCounter: EntradaPessoa.contador,
+        inputFormatters: [entrada],
+        autocorrect: campo != CampoPessoa.email,
+        enableSuggestions: campo != CampoPessoa.email,
+        autovalidateMode:
+            campo == CampoPessoa.email
+                ? AutovalidateMode.onUserInteraction
+                : AutovalidateMode.disabled,
         readOnly: _isLoading,
-        keyboardType: keyboardType,
+        keyboardType:
+            campo == CampoPessoa.cep && !entrada.brasil
+                ? TextInputType.text
+                : keyboardType,
         maxLines: maxLines,
         decoration: _decoration(label, icon, hint: hint),
         validator: validator,

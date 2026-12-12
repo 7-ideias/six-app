@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -38,6 +39,7 @@ class _ClienteAutoCadastroPublicoPageState
   bool _cadastroEnviadoComSucesso = false;
   String _tipoPessoa = 'PF';
   String _documentoOriginal = '';
+  String? _cepOriginal, _telefoneOriginal;
   String _mensagemSucesso =
       'Recebemos seu auto-cadastro com sucesso. Nossa equipe vai validar os dados.';
   String _mensagemLinkIndisponivel =
@@ -84,21 +86,29 @@ class _ClienteAutoCadastroPublicoPageState
         _query('tipo', fallback: 'PF').toUpperCase() == 'PJ' ? 'PJ' : 'PF';
     _documentoOriginal = _query('doc');
     if (_documentoOriginal.isNotEmpty) {
-      _documentoController.text = _documentoOriginal;
+      _documentoController.text = _entrada(
+        CampoPessoa.documento,
+      ).inicial(_documentoOriginal);
     }
   }
 
   void _aplicarClienteAtual(AutoCustomerPublicCustomer customer) {
     _tipoPessoa = customer.tipoPessoa;
+    _cepOriginal = customer.cep;
+    _telefoneOriginal = customer.telefone;
     _documentoOriginal =
         customer.documento.trim().isEmpty
             ? _documentoOriginal
             : customer.documento.trim();
     _nomeController.text = customer.nome;
-    _documentoController.text = customer.documento;
-    _telefoneController.text = customer.telefone;
+    _documentoController.text = _entrada(
+      CampoPessoa.documento,
+    ).inicial(customer.documento);
+    _telefoneController.text = _entrada(
+      CampoPessoa.telefone,
+    ).inicial(customer.telefone);
     _emailController.text = customer.email;
-    _cepController.text = customer.cep;
+    _cepController.text = _entrada(CampoPessoa.cep).inicial(customer.cep);
     _logradouroController.text = customer.logradouro;
     _numeroController.text = customer.numero;
     _complementoController.text = customer.complemento;
@@ -253,7 +263,7 @@ class _ClienteAutoCadastroPublicoPageState
     if (value.isEmpty) {
       return false;
     }
-    return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value);
+    return emailCadastroValido(value);
   }
 
   Future<void> _enviarCadastro() async {
@@ -273,7 +283,9 @@ class _ClienteAutoCadastroPublicoPageState
 
     final String token = _query('token');
     final String idUnicoDaEmpresa = _query('idUnicoDaEmpresa');
-    final String documentoAtual = _documentoController.text.trim();
+    final String documentoAtual = _entrada(
+      CampoPessoa.documento,
+    ).paraApi(_documentoController.text.trim(), original: _documentoOriginal);
     final String tipoCadastro = _tipoCadastroAtual();
 
     if (idUnicoDaEmpresa.isEmpty) {
@@ -313,9 +325,14 @@ class _ClienteAutoCadastroPublicoPageState
             percentualQualidadeCadastro: _percentualQualidade(tipoCadastro),
             documento: documentoAtual,
             nome: _nomeController.text.trim(),
-            telefone: _telefoneController.text.trim(),
+            telefone: _entrada(CampoPessoa.telefone).paraApi(
+              _telefoneController.text.trim(),
+              original: _telefoneOriginal,
+            ),
             email: _emailController.text.trim(),
-            cep: _cepController.text.trim(),
+            cep: _entrada(
+              CampoPessoa.cep,
+            ).paraApi(_cepController.text.trim(), original: _cepOriginal),
             logradouro: _logradouroController.text.trim(),
             numero: _numeroController.text.trim(),
             complemento: _complementoController.text.trim(),
@@ -393,19 +410,39 @@ class _ClienteAutoCadastroPublicoPageState
     );
   }
 
+  EntradaPessoa _entrada(CampoPessoa campo) => EntradaPessoa(
+    campo,
+    brasil: EntradaPessoa.noBrasil(context),
+    pj: _tipoPessoa == 'PJ',
+  );
+
   Widget _field(
     TextEditingController controller,
+    CampoPessoa campo,
     String label, {
     bool enabled = true,
     int maxLines = 1,
     TextInputType keyboardType = TextInputType.text,
     String? Function(String?)? validator,
   }) {
+    final entrada = _entrada(campo);
     return TextFormField(
       controller: controller,
+      maxLength: entrada.limite,
+      buildCounter: EntradaPessoa.contador,
+      inputFormatters: [entrada],
+      autocorrect: campo != CampoPessoa.email,
+      enableSuggestions: campo != CampoPessoa.email,
+      autovalidateMode:
+          campo == CampoPessoa.email
+              ? AutovalidateMode.onUserInteraction
+              : AutovalidateMode.disabled,
       enabled: enabled,
       maxLines: maxLines,
-      keyboardType: keyboardType,
+      keyboardType:
+          campo == CampoPessoa.cep && !entrada.brasil
+              ? TextInputType.text
+              : keyboardType,
       decoration: _dec(label),
       validator: validator,
     );
@@ -572,6 +609,7 @@ class _ClienteAutoCadastroPublicoPageState
                               const SizedBox(height: 20),
                               _field(
                                 _nomeController,
+                                CampoPessoa.nome,
                                 'Nome completo / Razão social',
                                 enabled: !_linkJaUtilizado,
                                 validator: (String? value) {
@@ -584,6 +622,7 @@ class _ClienteAutoCadastroPublicoPageState
                               const SizedBox(height: 12),
                               _field(
                                 _documentoController,
+                                CampoPessoa.documento,
                                 'Documento (CPF/CNPJ)',
                                 enabled: !_linkJaUtilizado,
                                 validator: (String? value) {
@@ -596,6 +635,7 @@ class _ClienteAutoCadastroPublicoPageState
                               const SizedBox(height: 12),
                               _field(
                                 _telefoneController,
+                                CampoPessoa.telefone,
                                 'Telefone / WhatsApp',
                                 enabled: !_linkJaUtilizado,
                                 keyboardType: TextInputType.phone,
@@ -603,6 +643,7 @@ class _ClienteAutoCadastroPublicoPageState
                               const SizedBox(height: 12),
                               _field(
                                 _emailController,
+                                CampoPessoa.email,
                                 'E-mail',
                                 enabled: !_linkJaUtilizado,
                                 keyboardType: TextInputType.emailAddress,
@@ -633,6 +674,7 @@ class _ClienteAutoCadastroPublicoPageState
                                     width: 180,
                                     child: _field(
                                       _cepController,
+                                      CampoPessoa.cep,
                                       'CEP',
                                       enabled: !_linkJaUtilizado,
                                       keyboardType: TextInputType.number,
@@ -642,6 +684,7 @@ class _ClienteAutoCadastroPublicoPageState
                                     width: 220,
                                     child: _field(
                                       _ufController,
+                                      CampoPessoa.uf,
                                       'UF',
                                       enabled: !_linkJaUtilizado,
                                     ),
@@ -650,6 +693,7 @@ class _ClienteAutoCadastroPublicoPageState
                                     width: 420,
                                     child: _field(
                                       _cidadeController,
+                                      CampoPessoa.cidade,
                                       'Cidade',
                                       enabled: !_linkJaUtilizado,
                                     ),
@@ -659,6 +703,7 @@ class _ClienteAutoCadastroPublicoPageState
                               const SizedBox(height: 12),
                               _field(
                                 _logradouroController,
+                                CampoPessoa.logradouro,
                                 'Logradouro',
                                 enabled: !_linkJaUtilizado,
                               ),
@@ -671,6 +716,7 @@ class _ClienteAutoCadastroPublicoPageState
                                     width: 220,
                                     child: _field(
                                       _numeroController,
+                                      CampoPessoa.numero,
                                       'Número',
                                       enabled: !_linkJaUtilizado,
                                     ),
@@ -679,6 +725,7 @@ class _ClienteAutoCadastroPublicoPageState
                                     width: 320,
                                     child: _field(
                                       _bairroController,
+                                      CampoPessoa.bairro,
                                       'Bairro',
                                       enabled: !_linkJaUtilizado,
                                     ),
@@ -687,6 +734,7 @@ class _ClienteAutoCadastroPublicoPageState
                                     width: 320,
                                     child: _field(
                                       _complementoController,
+                                      CampoPessoa.complemento,
                                       'Complemento',
                                       enabled: !_linkJaUtilizado,
                                     ),
@@ -696,6 +744,7 @@ class _ClienteAutoCadastroPublicoPageState
                               const SizedBox(height: 12),
                               _field(
                                 _observacoesController,
+                                CampoPessoa.observacoes,
                                 'Observações',
                                 enabled: !_linkJaUtilizado,
                                 maxLines: 3,

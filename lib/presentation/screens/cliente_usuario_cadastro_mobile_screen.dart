@@ -1,7 +1,7 @@
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/utils/cliente_cadastro_quality.dart';
 import 'package:sixpos/data/models/cliente_usuario_model.dart';
@@ -90,7 +90,7 @@ class _ClienteUsuarioCadastroMobileScreenState
       documentoInformado: _documento.text.trim().isNotEmpty,
       telefoneInformado:
           _telefone.text.replaceAll(RegExp(r'\D'), '').length > 2,
-      emailInformado: _email.text.trim().contains('@'),
+      emailInformado: emailCadastroValido(_email.text),
       cepInformado: _cep.text.trim().isNotEmpty,
       enderecoInformado: <String>[
         _logradouro.text,
@@ -120,10 +120,18 @@ class _ClienteUsuarioCadastroMobileScreenState
     _permiteFiado = c?.permiteCompraFiado ?? true;
     _bloqueadoFiado = c?.bloqueadoFiado ?? false;
     _nome = TextEditingController(text: c?.nome ?? '');
-    _documento = TextEditingController(text: c?.documento ?? '');
-    _telefone = TextEditingController(text: c?.telefone ?? '+55');
+    _documento = TextEditingController(
+      text: _entrada(CampoPessoa.documento).inicial(c?.documento ?? ''),
+    );
+    _telefone = TextEditingController(
+      text: _entrada(
+        CampoPessoa.telefone,
+      ).inicial(c?.telefone ?? (EntradaPessoa.noBrasil(context) ? '+55' : '')),
+    );
     _email = TextEditingController(text: c?.email ?? '');
-    _cep = TextEditingController(text: c?.cep ?? '');
+    _cep = TextEditingController(
+      text: _entrada(CampoPessoa.cep).inicial(c?.cep ?? ''),
+    );
     _logradouro = TextEditingController(text: c?.logradouro ?? '');
     _numero = TextEditingController(text: c?.numero ?? '');
     _complemento = TextEditingController(text: c?.complemento ?? '');
@@ -208,7 +216,7 @@ class _ClienteUsuarioCadastroMobileScreenState
 
   String? _emailValidator(String? value) {
     final String normalized = value?.trim() ?? '';
-    if (normalized.isNotEmpty && !normalized.contains('@')) {
+    if (normalized.isNotEmpty && !emailCadastroValido(normalized)) {
       return _t('clientes.form.invalidEmail', 'Informe um e-mail válido');
     }
     return null;
@@ -273,29 +281,44 @@ class _ClienteUsuarioCadastroMobileScreenState
     );
   }
 
+  EntradaPessoa _entrada(CampoPessoa campo) => EntradaPessoa(
+    campo,
+    brasil: EntradaPessoa.noBrasil(context),
+    pj: _tipoPessoa == 'PJ',
+  );
+
   Widget _field(
     TextEditingController controller,
+    CampoPessoa campo,
     String label,
     IconData icon, {
     String? Function(String?)? validator,
     int maxLines = 1,
     TextInputType keyboardType = TextInputType.text,
     String? hintText,
-    List<TextInputFormatter>? inputFormatters,
     TextCapitalization textCapitalization = TextCapitalization.none,
     ValueChanged<String>? onChanged,
   }) {
     final TextInputType effectiveKeyboardType =
         maxLines > 1 && keyboardType == TextInputType.text
-        ? TextInputType.multiline
-        : keyboardType;
+            ? TextInputType.multiline
+            : keyboardType;
 
+    final entrada = _entrada(campo);
     return TextFormField(
       controller: controller,
+      maxLength: entrada.limite,
+      buildCounter: EntradaPessoa.contador,
+      inputFormatters: [entrada],
+      autocorrect: campo != CampoPessoa.email,
+      enableSuggestions: campo != CampoPessoa.email,
+      autovalidateMode:
+          campo == CampoPessoa.email
+              ? AutovalidateMode.onUserInteraction
+              : AutovalidateMode.disabled,
       enabled: !_saving,
       maxLines: maxLines,
       keyboardType: effectiveKeyboardType,
-      inputFormatters: inputFormatters,
       textCapitalization: textCapitalization,
       decoration: _dec(label, icon, hintText: hintText),
       validator: validator,
@@ -501,11 +524,17 @@ class _ClienteUsuarioCadastroMobileScreenState
       final ClienteUsuarioRequest request = ClienteUsuarioRequest(
         ativo: _ativo,
         tipoPessoa: _tipoPessoa,
-        documento: _documento.text.trim(),
+        documento: _entrada(
+          CampoPessoa.documento,
+        ).paraApi(_documento.text.trim(), original: widget.cliente?.documento),
         nome: _nome.text.trim(),
-        telefone: _telefone.text.trim(),
+        telefone: _entrada(
+          CampoPessoa.telefone,
+        ).paraApi(_telefone.text.trim(), original: widget.cliente?.telefone),
         email: _email.text.trim(),
-        cep: _cep.text.trim(),
+        cep: _entrada(
+          CampoPessoa.cep,
+        ).paraApi(_cep.text.trim(), original: widget.cliente?.cep),
         logradouro: _logradouro.text.trim(),
         numero: _numero.text.trim(),
         complemento: _complemento.text.trim(),
@@ -638,7 +667,10 @@ class _ClienteUsuarioCadastroMobileScreenState
               ClienteAutoCadastroLinkSection(
                 key: ValueKey<String>('$_tipoPessoa-${_documento.text.trim()}'),
                 initialTipoPessoa: _tipoPessoa,
-                initialDocumento: _documento.text.trim(),
+                initialDocumento: _entrada(CampoPessoa.documento).paraApi(
+                  _documento.text.trim(),
+                  original: widget.cliente?.documento,
+                ),
                 showAsCard: true,
                 actionsOnly: true,
               ),
@@ -1154,6 +1186,7 @@ class _ClienteUsuarioCadastroMobileScreenState
           const SizedBox(height: 12),
           _field(
             _nome,
+            CampoPessoa.nome,
             _t('clientes.form.name', 'Nome completo / Razão social'),
             Icons.person_outline,
             validator: _required,
@@ -1164,10 +1197,14 @@ class _ClienteUsuarioCadastroMobileScreenState
           SizedBox(height: 14),
           _field(
             _documento,
+            CampoPessoa.documento,
             _t('clientes.form.document', 'CPF/CNPJ'),
             Icons.badge_outlined,
             validator: _required,
-            keyboardType: TextInputType.number,
+            keyboardType:
+                EntradaPessoa.noBrasil(context) && _tipoPessoa == 'PF'
+                    ? TextInputType.number
+                    : TextInputType.text,
             onChanged: (_) => setState(() {}),
           ),
           SizedBox(height: 14),
@@ -1197,6 +1234,7 @@ class _ClienteUsuarioCadastroMobileScreenState
         children: <Widget>[
           _field(
             _telefone,
+            CampoPessoa.telefone,
             _t('clientes.form.mainPhone', 'Telefone principal'),
             Icons.phone_outlined,
             keyboardType: TextInputType.phone,
@@ -1204,6 +1242,7 @@ class _ClienteUsuarioCadastroMobileScreenState
           SizedBox(height: 14),
           _field(
             _email,
+            CampoPessoa.email,
             _t('clientes.form.email', 'E-mail'),
             Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
@@ -1226,24 +1265,26 @@ class _ClienteUsuarioCadastroMobileScreenState
         children: <Widget>[
           _field(
             _cep,
+            CampoPessoa.cep,
             _t('clientes.form.zipCode', 'CEP'),
             Icons.pin_drop_outlined,
-            keyboardType: TextInputType.number,
+            keyboardType:
+                EntradaPessoa.noBrasil(context)
+                    ? TextInputType.number
+                    : TextInputType.text,
           ),
           SizedBox(height: 14),
           _field(
             _uf,
+            CampoPessoa.uf,
             _t('clientes.form.state', 'UF'),
             Icons.map_outlined,
             textCapitalization: TextCapitalization.characters,
-            inputFormatters: <TextInputFormatter>[
-              LengthLimitingTextInputFormatter(2),
-              UpperCaseTextFormatter(),
-            ],
           ),
           SizedBox(height: 14),
           _field(
             _cidade,
+            CampoPessoa.cidade,
             _t('clientes.form.city', 'Cidade'),
             Icons.location_city,
             textCapitalization: TextCapitalization.words,
@@ -1251,6 +1292,7 @@ class _ClienteUsuarioCadastroMobileScreenState
           SizedBox(height: 14),
           _field(
             _logradouro,
+            CampoPessoa.logradouro,
             _t('clientes.form.street', 'Logradouro'),
             Icons.home_outlined,
             textCapitalization: TextCapitalization.words,
@@ -1258,12 +1300,14 @@ class _ClienteUsuarioCadastroMobileScreenState
           SizedBox(height: 14),
           _field(
             _numero,
+            CampoPessoa.numero,
             _t('common.number', 'Número'),
             Icons.format_list_numbered,
           ),
           SizedBox(height: 14),
           _field(
             _bairro,
+            CampoPessoa.bairro,
             _t('clientes.form.neighborhood', 'Bairro'),
             Icons.location_city_outlined,
             textCapitalization: TextCapitalization.words,
@@ -1271,6 +1315,7 @@ class _ClienteUsuarioCadastroMobileScreenState
           SizedBox(height: 14),
           _field(
             _complemento,
+            CampoPessoa.complemento,
             _t('clientes.form.complement', 'Complemento'),
             Icons.apartment_outlined,
           ),
@@ -1291,6 +1336,7 @@ class _ClienteUsuarioCadastroMobileScreenState
         children: <Widget>[
           _field(
             _limite,
+            CampoPessoa.limiteCredito,
             _t('clientes.form.creditLimit', 'Limite de crédito'),
             Icons.credit_score_outlined,
             hintText: currencySymbol,
@@ -1299,6 +1345,7 @@ class _ClienteUsuarioCadastroMobileScreenState
           SizedBox(height: 14),
           _field(
             _prazo,
+            CampoPessoa.prazo,
             _t('clientes.form.paymentDeadline', 'Prazo pagamento'),
             Icons.timelapse_outlined,
             keyboardType: TextInputType.number,
@@ -1344,6 +1391,7 @@ class _ClienteUsuarioCadastroMobileScreenState
       icon: Icons.notes_outlined,
       child: _field(
         _observacoes,
+        CampoPessoa.observacoes,
         _t('clientes.form.notes', 'Observações'),
         Icons.note_alt_outlined,
         maxLines: 4,
@@ -1739,19 +1787,6 @@ class _MobileSheetHandle extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
         ),
       ),
-    );
-  }
-}
-
-class UpperCaseTextFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    return newValue.copyWith(
-      text: newValue.text.toUpperCase(),
-      selection: newValue.selection,
     );
   }
 }

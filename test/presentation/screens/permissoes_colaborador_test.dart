@@ -51,7 +51,7 @@ void main() {
             ),
           );
           final context = tester.element(find.byType(Scaffold));
-          expect(selecao, isEmpty);
+          expect(selecao, {PermissaoColaborador.agendaPessoal});
           expect(find.widgetWithText(SwitchListTile, context.t('staff.os.criarOs')), findsNothing);
           final etiquetas = find.widgetWithText(SwitchListTile, 'Labels');
           expect(etiquetas, findsOneWidget);

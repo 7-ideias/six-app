@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
 import '../components/delegacao_suporte_switch.dart';
@@ -1184,6 +1185,11 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
   late final TextEditingController _nome;
   late final TextEditingController _nomeDeGuerra;
   late final TextEditingController _email;
+  late final String _celularOriginal;
+  EntradaPessoa get _fone => EntradaPessoa(
+    CampoPessoa.celular,
+    brasil: EntradaPessoa.noBrasil(context),
+  );
   late final TextEditingController _celular;
 
   final _buscaPermissao = TextEditingController();
@@ -1217,6 +1223,8 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
               ? widget.detalhe.celularDeAcesso
               : widget.resumo.celularDeAcesso,
     );
+    _celularOriginal = _celular.text;
+    _celular.text = _fone.inicial(_celularOriginal);
 
     final Map<String, dynamic> json = widget.detalhe.toJson();
     final Map<String, dynamic> autorizacoes = _ensureMap(
@@ -1247,7 +1255,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
     );
     info['idUnicoDoUsuario'] = widget.resumo.idUnicoPessoal;
     json['objInformacoesDoCadastro'] = info;
-    json['celularDeAcesso'] = _celular.text.trim();
+    json['celularDeAcesso'] = _fone.paraApi(_celular.text.trim(), original: _celularOriginal);
     json['senhaParaPermitirOAcessoDoColaborador'] = null;
 
     final Map<String, dynamic> pessoa = _ensureMap(json['objPessoa']);
@@ -1255,7 +1263,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
     pessoa['nomeDeGuerra'] = _nomeDeGuerra.text.trim();
     pessoa.remove('email');
     if (_ativo != widget.resumo.ativo) json['ativo'] = _ativo;
-    pessoa['celular'] = _celular.text.trim();
+    pessoa['celular'] = _fone.paraApi(_celular.text.trim(), original: _celularOriginal);
     pessoa['senha'] = null;
     json['objPessoa'] = pessoa;
 
@@ -1314,6 +1322,8 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                         width: wide ? unit * 4 : half,
                         child: TextFormField(
                           controller: _nome,
+                          maxLength: CampoPessoa.nome.limite,
+                          buildCounter: EntradaPessoa.contador,
                           decoration: _input(
                             _t('colaboradores.name', 'Nome'),
                             Icons.person_outline,
@@ -1332,6 +1342,8 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                         width: wide ? unit * 3 : half,
                         child: TextFormField(
                           controller: _nomeDeGuerra,
+                          maxLength: CampoPessoa.nomeDeGuerra.limite,
+                          buildCounter: EntradaPessoa.contador,
                           decoration: _input(
                             _t('colaboradores.nickname', 'Nome de guerra'),
                             Icons.badge_outlined,
@@ -1354,6 +1366,9 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                         width: wide ? unit * 3 : half,
                         child: TextFormField(
                           controller: _celular,
+                          maxLength: CampoPessoa.celular.limite,
+                          buildCounter: EntradaPessoa.contador,
+                          inputFormatters: [_fone],
                           decoration: _input(
                             _t('colaboradores.phone', 'Celular'),
                             Icons.phone_outlined,
