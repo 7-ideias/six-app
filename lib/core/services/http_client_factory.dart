@@ -1,3 +1,5 @@
+import 'connection_client.dart';
+import 'connection_monitor.dart';
 import 'package:http/http.dart' as http;
 
 import 'http_client_factory_stub.dart'
@@ -16,7 +18,7 @@ void registerUnauthorizedTokenRefreshHandler(
 http.Client createHttpClient() {
   return BillingHttpClient(
     SessionRefreshingHttpClient(
-      inner: createPlatformHttpClient(),
+      inner: ConnectionClient(createPlatformHttpClient(), ConnectionMonitor.instance),
       refreshHandler: () => _unauthorizedTokenRefreshHandler,
     ),
   );

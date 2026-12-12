@@ -1,3 +1,4 @@
+import '../components/connection_gate.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -80,6 +81,10 @@ class WebAppRouter extends RouterDelegate<Uri>
 
   @override
   Future<void> setNewRoutePath(Uri configuration) async {
+    if (_initialLocation != null && ConnectionGate.locked) {
+      _scheduleNotification();
+      return;
+    }
     _location = configuration;
     if (_initialLocation == null) {
       _initialLocation = configuration.toString();

@@ -3050,6 +3050,8 @@ class _VisualAssetsTexts {
       _pick('Voltar ao topo', 'Back to top', 'Volver al inicio');
 
   String slotTitle(BuildContext context, AdminVisualAssetSlotPanel slot) {
+    if (slot.slot == 'CONNECTION_WEB') return context.t('link.artWeb');
+    if (slot.slot == 'CONNECTION_MOBILE') return context.t('link.artMobile');
     const acoesAtendimento = {
       'ATENDIMENTO_VENDAS': 'web.navigation.operations.pos',
       'ATENDIMENTO_SERVICOS': 'web.navigation.operations.technicalService',

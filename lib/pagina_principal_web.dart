@@ -670,7 +670,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       case StatusComunicacaoBackend.conectando:
         return tokens.warning;
       case StatusComunicacaoBackend.desconectado:
-        return tokens.danger;
+        return tokens.warning;
     }
   }
 
@@ -734,7 +734,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
           Text(
             switch (_statusComunicacaoBackend) {
               StatusComunicacaoBackend.conectado => 'online',
-              StatusComunicacaoBackend.desconectado => 'offline',
+              StatusComunicacaoBackend.desconectado => context.t('link.limitedShort'),
               StatusComunicacaoBackend.conectando => context.t('common.loading'),
             },
             style: theme.textTheme.labelMedium?.copyWith(

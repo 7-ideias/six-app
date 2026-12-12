@@ -1,3 +1,4 @@
+import 'presentation/components/connection_gate.dart';
 import 'presentation/screens/admin_push_campaigns_web_page.dart';
 import 'dart:async';
 import 'l10n/acesso_colaborador_text.dart';
@@ -143,7 +144,10 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  @override
+  Future<bool> didPopRoute() async => ConnectionGate.locked;
+
   late final WebAppRouter _webRouter = WebAppRouter(
     navigatorKey: PushNavigationService.navigatorKey,
     routeFactory: _onGenerateWebRoute,
@@ -160,6 +164,7 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     revokedCompany.addListener(_onRevoked);
     _onRevoked();
   }
@@ -273,6 +278,7 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     revokedCompany.removeListener(_onRevoked);
     if (kIsWeb) {
       _webRouter.dispose();
@@ -659,7 +665,7 @@ class _MyAppState extends State<MyApp> {
             ))),
           ]);
         }
-        return ValueListenableBuilder<String?>(
+        return ConnectionGate(child: ValueListenableBuilder<String?>(
           valueListenable: paymentRequiredCompany,
           builder: (context, requiredCompany, _) {
             final company =
@@ -700,7 +706,7 @@ class _MyAppState extends State<MyApp> {
               ],
             );
           },
-        );
+        ));
       },
       locale: localeProvider.currentLocale,
       supportedLocales: LocaleSettingsProvider.supportedLocales,
