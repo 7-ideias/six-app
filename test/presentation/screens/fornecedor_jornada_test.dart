@@ -131,7 +131,7 @@ void main() {
     for (final dark in [false, true]) {
       testWidgets('jornada mobile=$mobile escuro=$dark', (tester) async {
         tester.view.physicalSize =
-            mobile ? const Size(390, 844) : const Size(1360, 1000);
+            mobile ? const Size(390, 844) : const Size(1440, 960);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
@@ -168,10 +168,23 @@ void main() {
         Finder key(String k) => find.byKey(Key('fornecedor-$k'));
         await settle();
         await tap(key('novo'));
+        if (!mobile) {
+          expect(tester.getSize(key('modal')).width, 1368);
+          expect(tester.getSize(key('modal')).height, closeTo(960 * .84, .01));
+          expect(find.text('Escolha a jornada'), findsOneWidget);
+          expect(find.text('Qualidade do cadastro'), findsOneWidget);
+          expect(find.text('0%'), findsOneWidget);
+          expect(
+            tester.getTopLeft(key('campo-nome')).dy,
+            tester.getTopLeft(key('campo-email')).dy,
+          );
+          expect(tester.getCenter(key('salvar')).dx, greaterThan(1100));
+        }
         await tap(key('salvar'));
         expect(find.text('Campo obrigatório'), findsOneWidget);
         await tester.enterText(key('campo-nome'), 'Loja');
         await settle();
+        if (!mobile) expect(find.text('40%'), findsOneWidget);
         if (!dark) {
           await tap(find.text('Pessoa física'));
           expect(key('campo-contatoResponsavel'), findsNothing);

@@ -142,7 +142,9 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
       if (!identical(empresa, _empresaProvider.empresa)) {
         throw const FornecedorUsuarioApiException(403, '');
       }
-      return atual == null ? _api.cadastrar(draft) : _api.atualizar(atual.id, draft);
+      return atual == null
+          ? _api.cadastrar(draft)
+          : _api.atualizar(atual.id, draft);
     }
 
     final form = _FornecedorEditor(
@@ -156,18 +158,30 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
       podeEditar: atual == null || _acesso.editar,
       podeAlterarAtivo: atual == null || (_acesso.editar && _acesso.inativar),
     );
-    final salvo = await showSixWebDialog<FornecedorUsuario>(
+    final salvo = await showSixWebAnimatedDialog<FornecedorUsuario>(
       context: context,
       barrierDismissible: false,
-      builder:
-          (context) => Dialog(
-            backgroundColor: WebThemeTokens.of(context).surfaceElevated,
-            insetPadding: const EdgeInsets.all(14),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720, maxHeight: 820),
-              child: form,
-            ),
+      overlayColor: const Color(0xC20B1324),
+      padding: const EdgeInsets.all(24),
+      builder: (ctx) {
+        final tokens = WebThemeTokens.of(ctx);
+        return Dialog(
+          backgroundColor: tokens.surfaceElevated,
+          surfaceTintColor: Colors.transparent,
+          insetPadding: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+            side: BorderSide(color: tokens.cardBorder),
           ),
+          child: SizedBox(
+            key: const Key('fornecedor-modal'),
+            width: 1368,
+            height: MediaQuery.sizeOf(ctx).height * .84,
+            child: form,
+          ),
+        );
+      },
     );
     if (salvo != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -704,7 +718,7 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
     c,
     id,
     editavel: widget.podeEditar,
-    fundo: WebThemeTokens.of(context).inputBackground,
+    decoracao: _decoracao(id),
   );
   Widget get ativo => SwitchListTile.adaptive(
     title: NovoAcesso(
@@ -769,259 +783,531 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
     );
   }
 
-  Widget modalidade(bool completa) {
-    final tokens = WebThemeTokens.of(context);
-    final selecionada = completa == c.completo;
-    return Expanded(
-      child: Semantics(
-        selected: selecionada,
-        button: true,
-        child: Material(
-          color: selecionada ? tokens.selectedBackground : tokens.surfaceMuted,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: selecionada ? tokens.selectedBorder : tokens.cardBorder,
-            ),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () {
-              if (!selecionada) {
-                ir(0);
-                c.mudar(() => c.completo = completa);
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Icon(
-                    selecionada
-                        ? Icons.check_circle_rounded
-                        : completa
-                        ? Icons.fact_check_outlined
-                        : Icons.bolt_rounded,
-                    color: selecionada ? tokens.info : tokens.secondaryText,
+  InputDecoration _decoracao(String id) {
+    final icon = switch (id) {
+      'nome' => c.tipo == 'PJ' ? Icons.business_outlined : Icons.person_outline,
+      'documento' => Icons.badge_outlined,
+      'contatoResponsavel' => Icons.person_outline,
+      'telefone' => Icons.phone_outlined,
+      'email' => Icons.mail_outline,
+      'pais' => Icons.public,
+      'cep' => Icons.pin_drop_outlined,
+      'logradouro' => Icons.signpost_outlined,
+      'numero' => Icons.tag,
+      'complemento' => Icons.apartment_outlined,
+      'bairro' => Icons.holiday_village_outlined,
+      'cidade' => Icons.location_city_outlined,
+      'uf' => Icons.map_outlined,
+      'condicoesPagamento' => Icons.payments_outlined,
+      _ => Icons.notes_rounded,
+    };
+    final WebThemeTokens tokens = WebThemeTokens.of(context);
+    return InputDecoration(
+      prefixIcon: Icon(icon, color: tokens.info),
+      filled: true,
+      fillColor: tokens.inputBackground,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: tokens.cardBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: tokens.selectedBorder, width: 1.4),
+      ),
+    );
+  }
+
+  Widget _modeSelector(bool compact) {
+    return SixWebSectionCard(
+      title: t('choose'),
+      subtitle: t('switchHint'),
+      icon: Icons.route_outlined,
+      child: LayoutBuilder(
+        builder:
+            (_, box) => Wrap(
+              spacing: 14,
+              runSpacing: 12,
+              children: [
+                for (final full in [false, true])
+                  SizedBox(
+                    width: compact ? box.maxWidth : (box.maxWidth - 14) / 2,
+                    child: Semantics(
+                      button: true,
+                      selected: c.completo == full,
+                      child: _modeCard(
+                        full: full,
+                        icon:
+                            full
+                                ? Icons.assignment_ind_outlined
+                                : Icons.bolt_rounded,
+                        title: t(full ? 'full' : 'simple'),
+                        subtitle: t(
+                          full ? 'fullDescription' : 'simpleDescription',
+                        ),
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t(completa ? 'full' : 'simple'),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: tokens.primaryText,
-                          ),
-                        ),
-                        Text(
-                          t(completa ? 'fullHint' : 'simpleHint'),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: tokens.secondaryText),
-                        ),
-                      ],
+              ],
+            ),
+      ),
+    );
+  }
+
+  Widget _modeCard({
+    required bool full,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    final WebThemeTokens tokens = WebThemeTokens.of(context);
+    final bool selected = c.completo == full;
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () {
+        if (selected) return;
+        ir(0);
+        c.mudar(() => c.completo = full);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        constraints: const BoxConstraints(minHeight: 92),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: selected ? tokens.selectedBackground : tokens.surfaceMuted,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: selected ? tokens.selectedBorder : tokens.cardBorder,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: tokens.info.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Icon(icon, color: tokens.info),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: tokens.primaryText,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: tokens.secondaryText,
+                      fontSize: 12,
+                      height: 1.3,
                     ),
                   ),
                 ],
               ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Icon(
+              selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+              color: selected ? tokens.info : tokens.statusNeutral,
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget par(String a, String b) => LayoutBuilder(
-    builder:
-        (_, box) =>
-            box.maxWidth < 480
-                ? Column(spacing: 14, children: [campo(a), campo(b)])
-                : Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 14,
-                  children: [
-                    Expanded(child: campo(a)),
-                    Expanded(child: campo(b)),
+  Widget _qualityAndSteps(bool compact) {
+    final tokens = WebThemeTokens.of(context);
+    final locale = context.watch<LocaleSettingsProvider?>();
+    String percent(num n) => locale?.formatPercent(n) ?? '${n.round()}%';
+    final etapas =
+        FornecedorCadastroController.etapas.take(c.completo ? 3 : 1).toList();
+    final pontos = <String, int>{
+      if (!c.tem('nome')) 'addName': c.completo ? 30 : 40,
+      if (!c.contato || c.emailInvalido) 'addContact': c.completo ? 20 : 30,
+      if (!c.tem('documento') || c.duplicado)
+        'addDocument': c.completo ? 20 : 30,
+      if (c.completo && !c.endereco) 'addAddress': 30,
+    };
+    final percentual = 100 - pontos.values.fold<int>(0, (a, b) => a + b);
+    final melhorias = pontos.entries.take(2);
+    final Widget quality = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: percentual / 100),
+          duration: const Duration(milliseconds: 320),
+          builder:
+              (_, double value, __) => SizedBox(
+                width: 58,
+                height: 58,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: <Widget>[
+                    SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        value: value,
+                        strokeWidth: 6,
+                        strokeCap: StrokeCap.round,
+                        color: tokens.info,
+                        backgroundColor: tokens.cardBorder,
+                      ),
+                    ),
+                    Text(
+                      percent(value * 100),
+                      style: TextStyle(
+                        color: tokens.primaryText,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
                   ],
                 ),
-  );
-  Widget conteudo() {
-    final tokens = WebThemeTokens.of(context);
-    final theme = Theme.of(context);
-    final edicao = widget.atual != null;
-    final etapas = FornecedorCadastroController.etapas;
-    final total = c.completo ? 3 : 1;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  titulo,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                t('quality'),
+                style: TextStyle(
+                  color: tokens.primaryText,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
-              IconButton(
-                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                onPressed: fechar,
-                icon: const Icon(Icons.close_rounded),
+              const SizedBox(height: 4),
+              Text(
+                t(
+                  percentual == 100
+                      ? 'done'
+                      : percentual >= 50
+                      ? 'partial'
+                      : 'essentialLevel',
+                ),
+                style: TextStyle(
+                  color: tokens.info,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                ),
               ),
             ],
           ),
-          const Divider(),
+        ),
+      ],
+    );
+    final Widget suggestions =
+        melhorias.isEmpty
+            ? Text(
+              t('qualityDone'),
+              style: TextStyle(color: tokens.secondaryText),
+            )
+            : Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: melhorias
+                  .map(
+                    (MapEntry<String, int> melhoria) => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.surfaceMuted,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: tokens.cardBorder),
+                      ),
+                      child: Text(
+                        '${t(melhoria.key)} +${percent(melhoria.value)}',
+                        style: TextStyle(
+                          color: tokens.primaryText,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(growable: false),
+            );
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: tokens.cardBackground,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: tokens.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (compact) ...<Widget>[
+            quality,
+            const SizedBox(height: 12),
+            suggestions,
+          ] else
+            Row(
+              children: <Widget>[
+                SizedBox(width: 290, child: quality),
+                const SizedBox(width: 20),
+                Expanded(child: suggestions),
+              ],
+            ),
+          const SizedBox(height: 14),
+          Divider(height: 1, color: tokens.cardBorder),
+          const SizedBox(height: 14),
+          Text(
+            "${t('step').replaceAll('{n}', '${c.etapa + 1}').replaceAll('{total}', '${etapas.length}')} · ${t(etapas[c.etapa])}",
+            style: TextStyle(
+              color: tokens.primaryText,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: List<Widget>.generate(etapas.length, (int index) {
+              final bool active = index <= c.etapa;
+              return Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  height: 6,
+                  margin: EdgeInsets.only(
+                    right: index == etapas.length - 1 ? 0 : 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: active ? tokens.info : tokens.cardBorder,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _section(bool compact) {
+    final ids = switch (c.etapa) {
+      0 => [
+        'nome',
+        'documento',
+        if (c.tipo == 'PJ' ||
+            widget.atual?.contatoResponsavel.isNotEmpty == true)
+          'contatoResponsavel',
+        'telefone',
+        'email',
+      ],
+      1 => [
+        'pais',
+        'cep',
+        'logradouro',
+        'numero',
+        'complemento',
+        'bairro',
+        'cidade',
+        'uf',
+      ],
+      _ => ['condicoesPagamento', 'observacoes'],
+    };
+    return SixWebSectionCard(
+      title: t(FornecedorCadastroController.etapas[c.etapa]),
+      subtitle: t(['essentialHint', 'locationHint', 'termsHint'][c.etapa]),
+      icon:
+          [
+            Icons.contact_mail_outlined,
+            Icons.location_on_outlined,
+            Icons.payments_outlined,
+          ][c.etapa],
+      child: LayoutBuilder(
+        builder: (_, box) {
+          final cols = switch (c.etapa) {
+            _ when compact => 1,
+            0
+                when box.maxWidth >= 1200 &&
+                    MediaQuery.textScalerOf(context).scale(16) <= 16 =>
+              ids.length,
+            0 when box.maxWidth >= 960 => 3,
+            1 when box.maxWidth >= 1080 => 4,
+            _ => 2,
+          };
+          final width = (box.maxWidth - 14 * (cols - 1)) / cols;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 14,
+            children: [
+              if (c.etapa == 0)
+                Wrap(
+                  spacing: 18,
+                  runSpacing: 12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: compact ? box.maxWidth : 368,
+                      child: pessoa,
+                    ),
+                    SizedBox(width: compact ? box.maxWidth : 284, child: foto),
+                  ],
+                ),
+              Wrap(
+                spacing: 14,
+                runSpacing: 14,
+                children: [
+                  for (final id in ids)
+                    SizedBox(width: width, child: campo(id)),
+                ],
+              ),
+              if (c.etapa == 2) ativo,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _actionsBar(bool compact) {
+    final tokens = WebThemeTokens.of(context);
+    final back = widget.atual == null && c.etapa > 0;
+    final cancel = OutlinedButton.icon(
+      onPressed:
+          c.salvando
+              ? null
+              : back
+              ? () => ir(c.etapa - 1)
+              : fechar,
+      icon: const Icon(Icons.arrow_back_rounded),
+      label: Text(t(back ? 'back' : 'cancel')),
+    );
+    final next = FilledButton.icon(
+      key: Key(c.ultimo ? 'fornecedor-salvar' : 'fornecedor-continuar'),
+      onPressed: c.salvando ? null : avancar,
+      icon:
+          c.salvando
+              ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+              : Icon(
+                c.ultimo ? Icons.check_rounded : Icons.arrow_forward_rounded,
+              ),
+      label: Text(
+        t(
+          c.salvando
+              ? 'saving'
+              : c.ultimo
+              ? 'save'
+              : 'next',
+        ),
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      decoration: BoxDecoration(
+        color: tokens.surfaceElevated,
+        border: Border(top: BorderSide(color: tokens.cardBorder)),
+      ),
+      child:
+          compact
+              ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
+                children: [cancel, if (widget.podeEditar) next],
+              )
+              : Row(
+                children: [cancel, const Spacer(), if (widget.podeEditar) next],
+              ),
+    );
+  }
+
+  Widget conteudo() {
+    final tokens = WebThemeTokens.of(context);
+    final edit = widget.atual != null;
+    return Material(
+      color: tokens.surfaceElevated,
+      child: Column(
+        children: [
+          SixWebDashboardHeader(
+            icon: Icons.storefront_outlined,
+            title: edit ? titulo : t('new'),
+            subtitle: edit ? widget.atual!.nome : t('subtitle'),
+            onBack: fechar,
+            actions: const [],
+          ),
           Expanded(
             child: Form(
               key: form,
-              child: SingleChildScrollView(
-                controller: scroll,
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 14,
-                  children: [
-                    if (!edicao) ...[
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 10,
-                        children: [modalidade(false), modalidade(true)],
-                      ),
-                      Text(
-                        "${t('step').replaceAll('{n}', '${c.etapa + 1}').replaceAll('{total}', '$total')} · ${t(etapas[c.etapa])}",
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      Row(
-                        spacing: 6,
-                        children: [
-                          for (int i = 0; i < total; i++)
-                            Expanded(
-                              child: Container(
-                                height: 5,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(5),
-                                  color:
-                                      i <= c.etapa
-                                          ? tokens.info
-                                          : tokens.divider,
+              child: LayoutBuilder(
+                builder: (_, bounds) {
+                  final compact = bounds.maxWidth < 760;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          controller: scroll,
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SixWebEntry(
+                                order: 0,
+                                child:
+                                    edit
+                                        ? Wrap(
+                                          spacing: 8,
+                                          runSpacing: 6,
+                                          children: [
+                                            for (int i = 0; i < 3; i++)
+                                              ChoiceChip(
+                                                label: Text(
+                                                  '${t(FornecedorCadastroController.etapas[i])} · ${t(c.situacao(i))}',
+                                                ),
+                                                selected: c.etapa == i,
+                                                onSelected: (_) => ir(i),
+                                              ),
+                                          ],
+                                        )
+                                        : _modeSelector(compact),
+                              ),
+                              const SizedBox(height: 16),
+                              SixWebEntry(
+                                order: 1,
+                                child: _qualityAndSteps(compact),
+                              ),
+                              const SizedBox(height: 18),
+                              if (c.erro != null && c.erro != 'duplicate')
+                                Text(
+                                  t(c.erro!),
+                                  style: TextStyle(color: tokens.danger),
                                 ),
+                              SixWebEntry(
+                                key: ValueKey(c.etapa),
+                                order: 2,
+                                child: _section(compact),
                               ),
-                            ),
-                        ],
-                      ),
-                    ] else
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          for (int i = 0; i < 3; i++)
-                            ChoiceChip(
-                              label: Text(
-                                '${t(etapas[i])} · ${t(c.situacao(i))}',
-                              ),
-                              selected: c.etapa == i,
-                              onSelected: (_) => ir(i),
-                            ),
-                        ],
-                      ),
-                    if (c.erro != null && c.erro != 'duplicate')
-                      Text(t(c.erro!), style: TextStyle(color: tokens.danger)),
-                    if (c.etapa == 0) ...[
-                      pessoa,
-                      foto,
-                      par('nome', 'documento'),
-                      Text(t('contact'), style: theme.textTheme.titleSmall),
-                      if (c.tipo == 'PJ' ||
-                          widget.atual?.contatoResponsavel.isNotEmpty == true)
-                        campo('contatoResponsavel'),
-                      par('telefone', 'email'),
-                    ] else if (c.etapa == 1) ...[
-                      par('pais', 'cep'),
-                      par('logradouro', 'numero'),
-                      par('complemento', 'bairro'),
-                      par('cidade', 'uf'),
-                    ] else ...[
-                      campo('condicoesPagamento'),
-                      campo('observacoes'),
-                      ativo,
-                    ],
-                    Row(
-                      children: [
-                        Icon(
-                          c.qualidade == 'ready'
-                              ? Icons.check_circle_outline
-                              : Icons.info_outline,
-                          size: 18,
-                          color: tokens.info,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            [
-                              t(c.qualidade),
-                              if (c.sugestao != null) t(c.sugestao!),
-                            ].join(' · '),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: tokens.secondaryText,
-                            ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                      _actionsBar(compact),
+                    ],
+                  );
+                },
               ),
             ),
-          ),
-          const Divider(),
-          Row(
-            children: [
-              TextButton(
-                onPressed:
-                    !edicao && c.etapa > 0 ? () => ir(c.etapa - 1) : fechar,
-                child: Text(
-                  !edicao && c.etapa > 0
-                      ? t('back')
-                      : MaterialLocalizations.of(context).cancelButtonLabel,
-                ),
-              ),
-              const Spacer(),
-              if (widget.podeEditar)
-                Flexible(
-                  flex: 4,
-                  child: FilledButton.icon(
-                    key: Key(
-                      c.ultimo ? 'fornecedor-salvar' : 'fornecedor-continuar',
-                    ),
-                    onPressed: c.salvando ? null : avancar,
-                    icon:
-                        c.salvando
-                            ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                            : Icon(
-                              c.ultimo
-                                  ? Icons.check_rounded
-                                  : Icons.arrow_forward_rounded,
-                            ),
-                    label: Text(
-                      t(
-                        c.salvando
-                            ? 'saving'
-                            : c.ultimo
-                            ? 'save'
-                            : 'next',
-                      ),
-                    ),
-                  ),
-                ),
-            ],
           ),
         ],
       ),
