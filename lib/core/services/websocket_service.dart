@@ -1,3 +1,5 @@
+import 'connection_art.dart';
+import 'connection_monitor.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -62,6 +64,7 @@ Future<void> connectStomp({String? idUnicoDaEmpresa}) async {
   _stompDevePermanecerAtivo = true;
   _idUnicoDaEmpresaInscrita = empresaId;
   _inboxInscrita = inbox;
+  ConnectionArt.instance.bind(empresaId);
 
   final Completer<void> conexaoConcluida = Completer<void>();
   final Map<String, String> stompHeaders = <String, String>{
@@ -85,6 +88,8 @@ Future<void> connectStomp({String? idUnicoDaEmpresa}) async {
         }
       },
       onConnect: (StompFrame frame) {
+        if (!_ehConexaoAtual(generation)) return;
+        ConnectionMonitor.instance.socket(false);
         _onConnect(
           generation: generation,
           client: client,
@@ -94,10 +99,14 @@ Future<void> connectStomp({String? idUnicoDaEmpresa}) async {
           conexaoConcluida.complete();
         }
       },
+      onWebSocketDone: () {
+        if (_ehConexaoAtual(generation)) ConnectionMonitor.instance.socket(true);
+      },
       onWebSocketError: (dynamic error) {
         if (!_ehConexaoAtual(generation)) return;
         debugPrint('Erro no WebSocket: $error');
         onStompErro?.call(error);
+        ConnectionMonitor.instance.socket(true);
         onStompDesconectado?.call();
         if (!conexaoConcluida.isCompleted) {
           conexaoConcluida.complete();
@@ -106,10 +115,12 @@ Future<void> connectStomp({String? idUnicoDaEmpresa}) async {
       onDisconnect: (StompFrame frame) {
         if (!_ehConexaoAtual(generation)) return;
         debugPrint('WebSocket desconectado; aguardando reconexao automatica.');
+        ConnectionMonitor.instance.socket(true);
         onStompDesconectado?.call();
       },
       onStompError: (StompFrame frame) {
         if (!_ehConexaoAtual(generation)) return;
+        ConnectionMonitor.instance.socket(true);
         final Object erro = frame.body ?? 'Erro STOMP desconhecido';
         debugPrint('Erro STOMP: ${frame.body}');
         onStompErro?.call(erro);
@@ -274,6 +285,8 @@ void _desativarClienteAtual({required bool notificar}) {
   final StompClient? client = _stompClient;
   final bool haviaCliente = client != null;
 
+  ConnectionMonitor.instance.socket(false);
+  ConnectionArt.instance.clear();
   _stompGeneration++;
   _stompClient = null;
   _stompInicializado = false;

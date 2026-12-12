@@ -1,3 +1,4 @@
+import '../core/services/connection_monitor.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sixpos/data/models/operational_procedure_persistence_models.dart';
 import 'package:sixpos/domain/services/operational_procedures/operational_procedure_service.dart';
@@ -23,7 +24,16 @@ class WorkspaceHomeBlock {
 
 class WorkspaceHomeProvider extends ChangeNotifier {
   WorkspaceHomeProvider({WorkspaceHomeService? service, this.segmented = true})
-    : _service = service ?? DefaultWorkspaceHomeService();
+    : _service = service ?? DefaultWorkspaceHomeService() {
+    ConnectionMonitor.instance.recovered.addListener(_recover);
+  }
+
+  Future<void> _recover() async {
+    await _pending;
+    if (_disposed) return;
+    _procedureSummary = null;
+    await reload();
+  }
   final WorkspaceHomeService _service;
   final bool segmented;
   final Map<WorkspaceHomeSection, WorkspaceHomeBlock> _blocks = {};
@@ -248,6 +258,7 @@ class WorkspaceHomeProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    ConnectionMonitor.instance.recovered.removeListener(_recover);
     _disposed = true;
     _generation++;
     super.dispose();

@@ -1,3 +1,4 @@
+import '../../core/services/connection_monitor.dart';
 import '../../core/utils/numero_publico.dart';
 import 'dart:math';
 
@@ -81,12 +82,14 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
   @override
   void initState() {
     super.initState();
+    ConnectionMonitor.instance.recovered.addListener(_atualizarTela);
     _service = widget.service ?? DevolucaoProdutoService();
     _atualizarTela();
   }
 
   @override
   void dispose() {
+    ConnectionMonitor.instance.recovered.removeListener(_atualizarTela);
     _buscaFocus.dispose();
     _identificadorController.dispose();
     _observacoesController.dispose();
@@ -446,7 +449,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
   String _mensagemErro(Object error) {
     if (error is DevolucaoProdutoApiException) return error.mensagemUsuario;
     if (error is DevolucaoProdutoValidacaoException) return error.mensagem;
-    return error.toString().replaceFirst('Exception: ', '');
+    return context.t('link.failure');
   }
 
   void _mostrarMensagem(String mensagem, {bool sucesso = false}) {

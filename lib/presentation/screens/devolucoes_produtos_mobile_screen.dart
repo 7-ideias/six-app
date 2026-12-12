@@ -1,3 +1,4 @@
+import '../../core/services/connection_monitor.dart';
 import '../../core/utils/numero_publico.dart';
 import 'dart:math';
 
@@ -70,12 +71,14 @@ class _DevolucoesProdutosMobileScreenState
   @override
   void initState() {
     super.initState();
+    ConnectionMonitor.instance.recovered.addListener(_carregarApoio);
     _service = widget.service ?? DevolucaoProdutoService();
     _carregarApoio();
   }
 
   @override
   void dispose() {
+    ConnectionMonitor.instance.recovered.removeListener(_carregarApoio);
     _buscaFocus.dispose();
     _identificadorController.dispose();
     _observacoesController.dispose();
