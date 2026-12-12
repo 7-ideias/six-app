@@ -1,3 +1,12 @@
+import '../../core/services/customer_review_service.dart';
+import '../../l10n/customer_review.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
+import 'package:provider/provider.dart';
+import '../components/web/six_web_customer_review_dialog.dart';
+import '../../l10n/customer_invite.dart';
+import 'dart:async';
+import '../../core/services/customer_invite.dart';
+import '../../core/services/notificacao_service.dart';
 import '../components/user_profile_avatar_image.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -56,9 +65,10 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
       RegExp(r'[^a-z0-9]'),
       '',
     );
-    if (term.isEmpty) return _clientes;
+    if (term.isEmpty && _reviews.filter == null) return _clientes;
     return _clientes
         .where((ClienteUsuario c) {
+          if (!_reviews.matches(c.id)) return false;
           final String source =
               '${c.nome} ${c.documento} ${c.telefone} ${c.email} ${c.cidade} ${c.uf}'
                   .toLowerCase()
@@ -68,9 +78,42 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
         .toList(growable: false);
   }
 
+  final _reviews = ReviewIndex();
+  late final StreamSubscription<String> _reviewUpdates;
+
+  bool get _canEdit {
+    final auth = context.read<ColaboradorAutorizacoesProvider?>();
+    return auth == null || auth.ehAdministrador || auth.podeEditarCliente;
+  }
+
+  void _refreshReviews() {
+    if (mounted) setState(() {});
+  }
+
+  late final StreamSubscription<Object> _completions;
+
+  Future<void> _viewCreated(String? id) async {
+    if (!mounted || id == null) return;
+    if (!_clientes.any((item) => item.id == id)) await _reload();
+    if (!mounted) return;
+    for (final item in _clientes) {
+      if (item.id == id && item.idUnicoDaEmpresa == NotificacaoService().inbox?.company) {
+        _history(item);
+        return;
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _reviews.addListener(_refreshReviews);
+    _reviewUpdates = ReviewIndex.changed.stream.listen((company) {
+      if (mounted && company == _response?.idUnicoDaEmpresa) _reload();
+    });
+    _completions = CustomerCompletions.changes.stream.listen((event) {
+      if (mounted && event.company == NotificacaoService().inbox?.company) _reload();
+    });
     _api = widget.apiClient ?? HttpClienteUsuarioApiClient();
     _reload();
   }
@@ -78,6 +121,9 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
   @override
   void dispose() {
     _search.dispose();
+    _reviewUpdates.cancel();
+    _reviews.dispose();
+    _completions.cancel();
     super.dispose();
   }
 
@@ -94,6 +140,7 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
         _response = data;
         _loading = false;
       });
+      unawaited(_reviews.refresh(data.idUnicoDaEmpresa));
     } on ClienteUsuarioApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -155,8 +202,14 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
     );
   }
 
-  void _openAutoCadastro() {
-    showClienteAutoCadastroLinkDialog(context);
+  Future<void> _openCreateOptions() async {
+    final action = await showCustomerJourney(context);
+    if (!mounted) return;
+    if (action == 'manual') {
+      _openForm();
+    } else {
+      await _viewCreated(action);
+    }
   }
 
   @override
@@ -200,16 +253,8 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
           label: Text(SixWebOperationalTexts.action(context, 'common.refresh')),
           style: _outlinedCtaStyle(),
         ),
-        OutlinedButton.icon(
-          onPressed: _loading ? null : _openAutoCadastro,
-          icon: const Icon(Icons.link_outlined),
-          label: Text(
-            SixWebOperationalTexts.action(context, 'clientes.autoRegistration'),
-          ),
-          style: _outlinedCtaStyle(),
-        ),
-        if (_clientes.isNotEmpty) FilledButton.icon(
-          onPressed: _loading ? null : () => _openForm(),
+        if (_clientes.isNotEmpty && _canEdit) FilledButton.icon(
+          onPressed: _loading ? null : _openCreateOptions,
           icon: const Icon(Icons.person_add_alt_1_rounded),
           label: Text(
             SixWebOperationalTexts.action(context, 'clientes.newCustomer'),
@@ -238,6 +283,18 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
             children: <Widget>[
               SixWebEntry(order: 0, child: _kpis(compact)),
               SixWebPageShell.sectionGap,
+              if (_reviews.enabled) ...[
+                Wrap(spacing: 12, runSpacing: 8, children: [
+                  for (final key in ['pending','active'])
+                    FilterChip(
+                      selected: _reviews.filter == key,
+                      avatar: Icon(key == 'pending' ? Icons.pending_actions : Icons.schedule, size: 18),
+                      label: Text("${context.review(key == 'pending' ? 'pendingCount' : 'activeCount')} (${key == 'pending' ? _reviews.pending.length : _reviews.active.length})"),
+                      onSelected: (_) => _reviews.select(key),
+                    ),
+                ]),
+                SixWebPageShell.sectionGap,
+              ],
               SixWebEntry(order: 4, child: _searchSection()),
               if (_erro != null) ...<Widget>[
                 SixWebPageShell.sectionGap,
@@ -448,6 +505,8 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
                           spacing: 8,
                           runSpacing: 8,
                           children: <Widget>[
+                            if (_reviews.status(cliente.id) case final String status)
+                              _status(context.review(status), status == 'pending' ? tokens.warning : tokens.info),
                             _info(
                               Icons.phone_outlined,
                               cliente.telefone.isEmpty
@@ -479,7 +538,7 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
                         children: <Widget>[
                           Expanded(child: _historyButton(cliente)),
                           const SizedBox(width: 10),
-                          Expanded(child: _editButton(cliente)),
+                          if (_canEdit) Expanded(child: _editButton(cliente)),
                         ],
                       )
                       : Column(
@@ -487,7 +546,7 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
                         children: <Widget>[
                           _historyButton(cliente),
                           const SizedBox(height: 10),
-                          _editButton(cliente),
+                          if (_canEdit) _editButton(cliente),
                         ],
                       );
               return compact
@@ -603,9 +662,9 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
         'Cadastre clientes para registrar vendas, serviços e compras a prazo.',
     icon: Icons.person_add_alt_1_rounded,
     child: FilledButton.icon(
-      onPressed: () => _openForm(),
+      onPressed: _canEdit ? _openCreateOptions : null,
       icon: const Icon(Icons.person_add_alt_1_rounded),
-      label: const Text('Novo cliente'),
+      label: Text(context.invite('new')),
     ),
   );
 
@@ -668,8 +727,18 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
             'Telefone: ${cliente.telefone.isEmpty ? '-' : cliente.telefone}\nE-mail: ${cliente.email.isEmpty ? '-' : cliente.email}\nEndereço: ${_address(cliente)}\nFiado: ${cliente.permiteCompraFiado ? _money.format(cliente.limiteFiado) : 'não liberado'}',
           ),
           actions: <Widget>[
+            if (_reviews.enabled)
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  showWebCustomerReview(context,cliente);
+                },
+                icon: const Icon(Icons.manage_accounts_outlined),
+                label: Text(context.review(_reviews.pending.contains(cliente.id) ? 'review' :
+                    _reviews.active.contains(cliente.id) ? 'open' : _reviews.canRequest ? 'request' : 'history')),
+              ),
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(dialogContext).pop(),
               style: _textCtaStyle(),
               child: const Text('Fechar'),
             ),

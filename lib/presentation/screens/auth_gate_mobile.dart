@@ -6,6 +6,8 @@ import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 
 import '../../core/services/auth_service.dart';
+import '../../providers/empresa_provider.dart';
+import '../../l10n/billing_texts.dart';
 import '../../core/services/billing_http_client.dart';
 import '../../core/services/biometric_auth_service.dart';
 import '../../core/services/empresa_service.dart';
@@ -25,7 +27,9 @@ import 'mobile_main_shell.dart';
 import 'onboarding_inicial_mobile_screen.dart';
 
 class AuthGateMobile extends StatefulWidget {
-  const AuthGateMobile({super.key});
+  const AuthGateMobile({super.key, this.companySwitch});
+
+  final ({String from, String to})? companySwitch;
 
   @override
   State<AuthGateMobile> createState() => _AuthGateMobileState();
@@ -55,6 +59,7 @@ class _AuthGateMobileState extends State<AuthGateMobile>
   MobileBiometricAvailability _biometricAvailability =
       const MobileBiometricAvailability.unavailable();
   bool _restoring = false;
+  bool _rolledBack = false;
 
   @override
   void initState() {
@@ -200,6 +205,22 @@ class _AuthGateMobileState extends State<AuthGateMobile>
           );
         }
       } else {
+        final change = widget.companySwitch;
+        if (change != null && !_rolledBack && mounted &&
+            paymentRequiredCompany.value == null &&
+            await _authService.getEmpresaId() == change.to && mounted) {
+          // Re-enter through the normal gate, never restore cached permissions.
+          try {
+            await _authService.setEmpresaId(change.from);
+            _rolledBack = true;
+            if (!mounted) return;
+            EmpresaProvider().clear();
+            context.read<ColaboradorAutorizacoesProvider>().limpar();
+            context.read<OnboardingInicialProvider>().limpar();
+          } catch (rollbackError) {
+            debugPrint('Company recovery: ${rollbackError.runtimeType}');
+          }
+        }
         _showTemporaryFailure(error, phase: 'preparacao da conta');
       }
     } finally {
@@ -575,10 +596,12 @@ class _AuthGateMobileState extends State<AuthGateMobile>
             ),
             const SizedBox(height: 18),
             Text(
-              context.t(
-                'auth.session.temporaryErrorTitle',
-                fallback: 'Não foi possível validar sua sessão',
-              ),
+              _rolledBack
+                  ? billingText(context, 'gateSwitchError')
+                  : context.t(
+                    'auth.session.temporaryErrorTitle',
+                    fallback: 'Não foi possível validar sua sessão',
+                  ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: SixMobilePalette.titleText,

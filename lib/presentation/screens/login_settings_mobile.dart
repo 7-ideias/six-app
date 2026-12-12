@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/mobile/mobile_commerce_switch.dart';
+import '../../l10n/login_company_texts.dart';
 import 'gestao_mobile_screen.dart';
 import 'super_panel_mobile_screen.dart';
 import '../../l10n/super_panel_texts.dart';
@@ -265,6 +267,7 @@ class _LoginSettingsMobileState extends State<LoginSettingsMobile> {
     context.watch<ThemeProvider>();
     final ColaboradorAutorizacoesProvider autorizacoes =
         context.watch<ColaboradorAutorizacoesProvider>();
+    final memberships = context.watch<MobileMemberships?>();
     final bool podeAcessarSuporte =
         autorizacoes.ehSuperUsuario ||
         autorizacoes.ehAdministrador ||
@@ -374,6 +377,14 @@ class _LoginSettingsMobileState extends State<LoginSettingsMobile> {
                                         MeuPerfilMobileScreen(),
                                       ),
                                 ),
+                                if (memberships != null && memberships.canSwitchProfile(autorizacoes.empresaIdCarregada))
+                                  _GroupedItemData(
+                                    icon: Icons.switch_account_outlined,
+                                    title: LoginCompanyTexts(context).switchProfile,
+                                    subtitle: mobileCommerceName(context),
+                                    semanticsLabel: LoginCompanyTexts(context).switchProfile,
+                                    onTap: () => showCommerceSwitch(context, memberships),
+                                  ),
                                 if (autorizacoes.ehAdministrador)
                                   _GroupedItemData(
                                     icon: Icons.settings_outlined,

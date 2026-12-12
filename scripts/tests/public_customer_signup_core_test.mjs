@@ -105,7 +105,7 @@ test('payload publico mantem contrato tecnico e endereco consolidado', () => {
 
   assert.equal(payload.idUnicoDaEmpresa, companyId);
   assert.equal(payload.token, token);
-  assert.equal(payload.documentoOriginal, '12345678900');
+  assert.equal(payload.documentoOriginal, '');
   assert.equal(payload.uf, 'SC');
   assert.equal(
     payload.enderecoCompleto,
@@ -139,4 +139,47 @@ test('html publico de cadastro usa estrutura orientada pela empresa', () => {
   assert.match(source, /data-company-brand/);
   assert.match(source, /data-company-section/);
   assert.doesNotMatch(source, />SixoApp</);
+});
+
+test('nome e telefone bastam com autorização, endereço parcial permanece simples', () => {
+  const base = { nome: 'Ana', telefone: '47999999999', consentimento: true };
+  const link = {companyId, token};
+  const partial = buildCustomerSignupPayload({...base, cidade: 'Itajaí', tipoCadastro: 'COMPLETO'}, link);
+  assert.equal(partial.tipoCadastro, 'SIMPLES');
+  assert.equal(partial.cidade, 'Itajaí');
+  assert.equal(partial.documento, '');
+  for (const invalid of [{nome: ''}, {telefone: ''}, {consentimento: false}, {documento: '123'}, {telefone: 'abc'}]) {
+    assert.throws(() => buildCustomerSignupPayload({...base, ...invalid}, link), CustomerSignupValidationError);
+  }
+  const pj = buildCustomerSignupPayload({...base, tipoPessoa: 'PJ', documento: '12.345.678/0001-00',
+    nomeFantasia: 'Oficina', cidade: 'Itajaí', cep: '88300000', bairro: 'Centro', uf: 'SC', numero: '10', logradouro: 'Rua A'}, link);
+  assert.equal(pj.tipoCadastro, 'COMPLETO');
+  assert.equal(pj.nomeFantasia, 'Oficina');
+  const overseas = buildCustomerSignupPayload({...base, countryCode: 'GB', documento: 'GB891234', telefone: '+44 1234 123456', cep: 'EC1A 1BB'}, link);
+  assert.equal(overseas.cep, 'EC1A 1BB');
+});
+
+test('autocadastro possui uma única ação de envio e endereço expansível', () => {
+  const source = readFileSync('web/public_customer_signup.html','utf8');
+  assert.equal(source.match(/type="submit"/g).length,1);
+  assert.match(source, /<details>/);
+  assert.doesNotMatch(source, /name="tipoCadastro"|data-quality|name="observacoes"/);
+});
+
+test('sem JavaScript o aviso é acessível e o carregamento começa oculto', () => {
+  const source = readFileSync('web/public_customer_signup.html', 'utf8');
+  assert.match(source, /<noscript>\s*<p[^>]*data-i18n="noscript.message"[^>]*>[^<]*JavaScript[^<]*<\/p>\s*<\/noscript>/);
+  assert.match(source, /<section[^>]*data-customer-loading[^>]* hidden>/);
+});
+
+import { changedReviewFields } from '../../web/site-assets/js/customer-review.mjs';
+
+test('review only submits edits and excludes confirmation and customer type', () => {
+  const fields = Object.entries({nome:'Ana', cidade:'Itajaí', tipoPessoa:'PF', consentimento:'on'});
+  assert.deepEqual(changedReviewFields(fields, {nome:'Ana', cidade:'Itajaí'}, false), {});
+  assert.deepEqual(changedReviewFields(fields, {nome:'Ana'}, false), {cidade:'Itajaí'});
+});
+
+test('blind proposals never clear existing fields with blanks', () => {
+  assert.deepEqual(changedReviewFields([['email','  '],['cidade',' Itajaí ']], {}, true), {cidade:'Itajaí'});
 });

@@ -30,10 +30,10 @@ List<EmpresaVinculoWebModel> companiesForLoginNotice(
       byId[id] = membership;
     }
   }
-  return byId.values.toList()
-    ..sort((a, b) => a.nomeFantasia.toLowerCase().compareTo(
-      b.nomeFantasia.toLowerCase(),
-    ));
+  return byId.values.toList()..sort(
+    (a, b) =>
+        a.nomeFantasia.toLowerCase().compareTo(b.nomeFantasia.toLowerCase()),
+  );
 }
 
 Future<List<EmpresaVinculoWebModel>> loadLoginCompanyNotice() async {
@@ -52,7 +52,7 @@ Future<List<EmpresaVinculoWebModel>> loadLoginCompanyNotice() async {
   }
 }
 
-Future<void> selectLoginCompany(String id) async {
+Future<void> selectLoginCompany(String id, {String? switchingFrom}) async {
   final accessApi = BillingAccessApi();
   final bool allowed;
   try {
@@ -60,18 +60,31 @@ Future<void> selectLoginCompany(String id) async {
   } finally {
     accessApi.close();
   }
-  await AuthService().setEmpresaId(id);
+  final auth = AuthService();
+  if (switchingFrom != null && await auth.getEmpresaId() != switchingFrom) {
+    throw StateError('Company changed during access check');
+  }
+  try {
+    await auth.setEmpresaId(id);
+  } catch (_) {
+    if (switchingFrom != null && await auth.getEmpresaId() == id) {
+      await auth.setEmpresaId(switchingFrom);
+    }
+    rethrow;
+  }
   EmpresaProvider().clear();
   if (!allowed) {
     paymentRequiredCampaignId = null;
     paymentRequiredCompany.value = id;
     return;
   }
-  if (!kIsWeb) {
+  if (!kIsWeb && switchingFrom == null) {
     try {
       await EmpresaService().buscarDadosDaEmpresa();
     } on Exception catch (error) {
-      debugPrint('Dados do comércio serão carregados sob demanda: ${error.runtimeType}');
+      debugPrint(
+        'Dados do comércio serão carregados sob demanda: ${error.runtimeType}',
+      );
     }
   }
 }

@@ -1,3 +1,11 @@
+import '../../core/services/customer_review_service.dart';
+import '../../l10n/customer_review.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
+import 'customer_review_mobile.dart';
+import 'dart:async';
+import '../../core/services/customer_invite.dart';
+import '../../core/services/notificacao_service.dart';
+import '../../l10n/customer_invite.dart';
 import '../components/user_profile_avatar_image.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
@@ -8,7 +16,7 @@ import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_page_shell.dart';
 import 'package:sixpos/presentation/components/mobile_motion.dart';
-import 'package:sixpos/presentation/screens/cliente_auto_cadastro_link_section.dart';
+import 'package:sixpos/presentation/screens/customer_invite_mobile.dart';
 import 'package:sixpos/presentation/screens/cliente_usuario_cadastro_mobile_screen.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 
@@ -66,6 +74,7 @@ class _ClientesUsuarioMobileScreenState
     );
     return _clientes
         .where((ClienteUsuario cliente) {
+          if (!_reviews.matches(cliente.id)) return false;
           if (_statusFilter == _ClienteStatusFilter.ativos && !cliente.ativo) {
             return false;
           }
@@ -84,9 +93,42 @@ class _ClientesUsuarioMobileScreenState
         .toList(growable: false);
   }
 
+  final _reviews = ReviewIndex();
+  late final StreamSubscription<String> _reviewUpdates;
+
+  bool get _canEdit {
+    final auth = context.read<ColaboradorAutorizacoesProvider?>();
+    return auth == null || auth.ehAdministrador || auth.podeEditarCliente;
+  }
+
+  void _refreshReviews() {
+    if (mounted) setState(() {});
+  }
+
+  late final StreamSubscription<Object> _completions;
+
+  Future<void> _viewCreated(String? id) async {
+    if (!mounted || id == null) return;
+    if (!_clientes.any((item) => item.id == id)) await _reload();
+    if (!mounted) return;
+    for (final item in _clientes) {
+      if (item.id == id && item.idUnicoDaEmpresa == NotificacaoService().inbox?.company) {
+        _history(item);
+        return;
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _reviews.addListener(_refreshReviews);
+    _reviewUpdates = ReviewIndex.changed.stream.listen((company) {
+      if (mounted && company == _response?.idUnicoDaEmpresa) _reload();
+    });
+    _completions = CustomerCompletions.changes.stream.listen((event) {
+      if (mounted && event.company == NotificacaoService().inbox?.company) _reload();
+    });
     _api = widget.apiClient ?? HttpClienteUsuarioApiClient();
     _reload();
   }
@@ -94,6 +136,9 @@ class _ClientesUsuarioMobileScreenState
   @override
   void dispose() {
     _search.dispose();
+    _reviewUpdates.cancel();
+    _reviews.dispose();
+    _completions.cancel();
     super.dispose();
   }
 
@@ -111,6 +156,7 @@ class _ClientesUsuarioMobileScreenState
         _response = data;
         _loading = false;
       });
+      unawaited(_reviews.refresh(data.idUnicoDaEmpresa));
     } on ClienteUsuarioApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -160,13 +206,14 @@ class _ClientesUsuarioMobileScreenState
   Future<void> _openCreateOptions() async {
     final String? action = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       barrierColor: Color(0x47000000),
       builder: (BuildContext bottomSheetContext) {
         return SafeArea(
           top: false,
-          child: Padding(
+          child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Container(
               padding: EdgeInsets.fromLTRB(18, 12, 18, 18),
@@ -190,23 +237,18 @@ class _ClientesUsuarioMobileScreenState
                   ),
                   SizedBox(height: 18),
                   Text(
-                    'Novo cliente',
+                    context.invite('new'),
                     style: TextStyle(
                       color: _titleTextColor,
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Escolha como deseja iniciar o cadastro.',
-                    style: TextStyle(color: _mutedTextColor, height: 1.25),
-                  ),
                   SizedBox(height: 18),
                   _createOptionTile(
                     icon: Icons.person_add_alt_1_rounded,
-                    title: 'Fazer cadastro',
-                    subtitle: 'Abrir o formulário para cadastrar agora.',
+                    title: context.invite('manual'),
+                    subtitle: context.invite('here'),
                     onTap:
                         () => Navigator.of(
                           bottomSheetContext,
@@ -215,8 +257,8 @@ class _ClientesUsuarioMobileScreenState
                   SizedBox(height: 10),
                   _createOptionTile(
                     icon: Icons.link_outlined,
-                    title: 'Enviar ao cliente',
-                    subtitle: 'Gerar, copiar ou compartilhar o link.',
+                    title: context.invite('auto'),
+                    subtitle: context.invite('how'),
                     onTap:
                         () => Navigator.of(
                           bottomSheetContext,
@@ -244,138 +286,15 @@ class _ClientesUsuarioMobileScreenState
     }
   }
 
-  void _openAutoCadastro() {
-    showModalBottomSheet<void>(
+  Future<void> _openAutoCadastro() async {
+    final id = await showModalBottomSheet<String>(
       context: context,
-      isScrollControlled: false,
+      isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Color(0x47000000),
-      builder: (BuildContext bottomSheetContext) {
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Container(
-              padding: EdgeInsets.fromLTRB(18, 12, 18, 18),
-              decoration: BoxDecoration(
-                color: _surfaceColor,
-                border: Border.all(color: _borderColor),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: _navigationShadowColor,
-                    blurRadius: 24,
-                    offset: Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Container(
-                    width: 42,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: _borderColor,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                  SizedBox(height: 18),
-                  Row(
-                    children: <Widget>[
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: _softAccentColor,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Icon(Icons.link_outlined, color: _accentColor),
-                      ),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              'Auto cadastro',
-                              style: TextStyle(
-                                color: _titleTextColor,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            SizedBox(height: 3),
-                            Text(
-                              'Gere, copie ou compartilhe o link.',
-                              style: TextStyle(
-                                color: _mutedTextColor,
-                                height: 1.25,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.of(bottomSheetContext).pop(),
-                        color: _mutedTextColor,
-                        icon: Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 18),
-                  Container(
-                    width: double.infinity,
-                    padding: EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: _surfaceElevatedColor,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: _strongBorderColor),
-                    ),
-                    child: Theme(
-                      data: Theme.of(context).copyWith(
-                        outlinedButtonTheme: OutlinedButtonThemeData(
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: _accentColor,
-                            foregroundColor: _colors.onAccent,
-                            disabledBackgroundColor: _softAccentColor,
-                            disabledForegroundColor: _mutedTextColor,
-                            side: BorderSide.none,
-                            minimumSize: Size(double.infinity, 44),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            textStyle: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                        filledButtonTheme: FilledButtonThemeData(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _accentColor,
-                            foregroundColor: _colors.onAccent,
-                            disabledBackgroundColor: _softAccentColor,
-                            disabledForegroundColor: _mutedTextColor,
-                            minimumSize: Size(double.infinity, 44),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            textStyle: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ),
-                      child: ClienteAutoCadastroLinkSection(
-                        showAsCard: false,
-                        actionsOnly: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      builder: (_) => const CustomerInviteMobile(),
     );
+    await _viewCreated(id);
   }
 
   Future<void> _openStatusFilter() async {
@@ -591,8 +510,8 @@ class _ClientesUsuarioMobileScreenState
                 : Icons.filter_alt_rounded,
           ),
         ),
-        IconButton(
-          tooltip: 'Novo cliente',
+        if (_canEdit) IconButton(
+          tooltip: context.invite('new'),
           onPressed: _loading ? null : _openCreateOptions,
           icon: Icon(Icons.add_rounded),
         ),
@@ -627,6 +546,17 @@ class _ClientesUsuarioMobileScreenState
         padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 96),
         children: <Widget>[
           SixStaggeredEntry(child: _headerCard()),
+          if (_reviews.enabled) Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Wrap(spacing: 8, children: [
+              for (final key in ['pending','active'])
+                FilterChip(
+                  selected: _reviews.filter == key,
+                  label: Text("${context.review(key == 'pending' ? 'pendingCount' : 'activeCount')} (${key == 'pending' ? _reviews.pending.length : _reviews.active.length})"),
+                  onSelected: (_) => _reviews.select(key),
+                ),
+            ]),
+          ),
           SizedBox(height: 14),
           SixStaggeredEntry(
             delay: Duration(milliseconds: 60),
@@ -1220,6 +1150,8 @@ class _ClientesUsuarioMobileScreenState
                       ),
                     ),
                     SizedBox(height: 4),
+                    if (_reviews.status(cliente.id) case final String status)
+                      Text(context.review(status), style: TextStyle(color: _accentColor, fontWeight: FontWeight.w700)),
                     Text(
                       _clientCardSubtitle(cliente),
                       maxLines: 1,
@@ -1467,7 +1399,7 @@ class _ClientesUsuarioMobileScreenState
                             ],
                           ),
                         ),
-                        NovoAcesso(PermissaoColaborador.clientes, child: IconButton(
+                        if (_canEdit) NovoAcesso(PermissaoColaborador.clientes, child: IconButton(
                           tooltip: 'Editar cliente',
                           onPressed: () {
                             Navigator.of(bottomSheetContext).pop();
@@ -1478,6 +1410,20 @@ class _ClientesUsuarioMobileScreenState
                       ],
                     ),
                     SizedBox(height: 18),
+                    if (_reviews.enabled) ...[
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(bottomSheetContext);
+                          Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => CustomerReviewMobile(cliente),
+                          ));
+                        },
+                        icon: const Icon(Icons.manage_accounts_outlined),
+                        label: Text(context.review(_reviews.pending.contains(cliente.id) ? 'review' :
+                            _reviews.active.contains(cliente.id) ? 'open' : _reviews.canRequest ? 'request' : 'history')),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     _detailSection(
                       title: 'Contato e identificação',
                       children: <Widget>[

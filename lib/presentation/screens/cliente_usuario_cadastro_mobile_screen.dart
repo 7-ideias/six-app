@@ -10,7 +10,6 @@ import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_page_shell.dart';
 import 'package:sixpos/presentation/components/mobile_motion.dart';
-import 'package:sixpos/presentation/screens/cliente_auto_cadastro_link_section.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 
 class ClienteUsuarioCadastroMobileScreen extends StatefulWidget {
@@ -600,87 +599,6 @@ class _ClienteUsuarioCadastroMobileScreenState
     setState(() => _tipoPessoa = selected);
   }
 
-  Future<void> _openAutoCadastroSheet() {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.44),
-      builder: (BuildContext bottomSheetContext) {
-        return _MobileBottomSheetFrame(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const _MobileSheetHandle(),
-              SizedBox(height: 18),
-              Row(
-                children: <Widget>[
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: _softAccentColor,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(Icons.link_outlined, color: _accentColor),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          _t('clientes.form.autoSignupTitle', 'Auto cadastro'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: _titleTextColor,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          _t(
-                            'clientes.form.autoSignupSubtitle',
-                            'Gere, copie ou compartilhe o link.',
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: _mutedTextColor,
-                            height: 1.25,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: _t('common.close', 'Fechar'),
-                    onPressed: () => Navigator.of(bottomSheetContext).pop(),
-                    icon: Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-              SizedBox(height: 18),
-              ClienteAutoCadastroLinkSection(
-                key: ValueKey<String>('$_tipoPessoa-${_documento.text.trim()}'),
-                initialTipoPessoa: _tipoPessoa,
-                initialDocumento: _entrada(CampoPessoa.documento).paraApi(
-                  _documento.text.trim(),
-                  original: widget.cliente?.documento,
-                ),
-                showAsCard: true,
-                actionsOnly: true,
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildJourneySelector() {
     return _section(
       title: _t('clientes.journey.title', 'Escolha a jornada'),
@@ -1103,70 +1021,6 @@ class _ClienteUsuarioCadastroMobileScreenState
     );
   }
 
-  Widget _buildAutoCadastroCard() {
-    return Material(
-      color: _surfaceColor,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: _saving ? null : _openAutoCadastroSheet,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _activeBorderColor),
-          ),
-          child: Row(
-            children: <Widget>[
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: _softAccentColor,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(Icons.link_outlined, color: _accentColor),
-              ),
-              SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      _t('clientes.form.autoSignupTitle', 'Auto cadastro'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: _titleTextColor,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      _t(
-                        'clientes.form.autoSignupCardSubtitle',
-                        'Gere um link para o cliente completar os dados.',
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: _mutedTextColor,
-                        fontSize: 12,
-                        height: 1.25,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: 12),
-              Icon(Icons.chevron_right_rounded, color: _secondaryColor),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildMainDataSection() {
     return _section(
       title: _t('clientes.form.mainDataTitle', 'Dados principais'),
@@ -1515,8 +1369,6 @@ class _ClienteUsuarioCadastroMobileScreenState
                     _staggered(1, _buildJourneySelector()),
                     SizedBox(height: 16),
                     _staggered(2, _buildQualityCard()),
-                    SizedBox(height: 16),
-                    _staggered(3, _buildAutoCadastroCard()),
                     SizedBox(height: 16),
                     _staggered(4, _buildStepProgress()),
                     SizedBox(height: 16),

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/mobile/mobile_commerce_switch.dart';
 import '../../core/services/billing_http_client.dart';
 import 'dart:async';
 
@@ -385,30 +386,50 @@ class _MobileMainShellState extends State<MobileMainShell>
     final bool reduceMotion =
         mediaQuery.disableAnimations || mediaQuery.accessibleNavigation;
 
-    return MobileNavigationScope(
-      controller: _navigationController,
-      child: reduceMotion
-          ? _buildIndexedPages()
-          : AnimatedBuilder(
-              animation: _entryAnimation,
-              child: _buildIndexedPages(),
-              builder: (BuildContext context, Widget? child) {
-                final double progress = _entryAnimation.value;
-                final double dx =
-                    (1 - progress) * _slideDistance * _transitionDirection;
+    return ChangeNotifierProvider(
+      create: (_) => MobileMemberships()..refresh(),
+      child: MobileNavigationScope(
+        controller: _navigationController,
+        child: reduceMotion
+            ? _buildIndexedPages()
+            : AnimatedBuilder(
+                animation: _entryAnimation,
+                child: _buildIndexedPages(),
+                builder: (BuildContext context, Widget? child) {
+                  final double progress = _entryAnimation.value;
+                  final double dx =
+                      (1 - progress) * _slideDistance * _transitionDirection;
 
-                return Transform.translate(offset: Offset(dx, 0), child: child);
-              },
-            ),
+                  return Transform.translate(offset: Offset(dx, 0), child: child);
+                },
+              ),
+      ),
     );
   }
 
   Widget _buildIndexedPages() {
+    return MobileTabStack(selected: _selectedIndex, pages: _pages);
+  }
+}
+
+class MobileTabStack extends StatelessWidget {
+  const MobileTabStack({super.key, required this.selected, required this.pages});
+
+  final int selected;
+  final List<Widget?> pages;
+
+  @override
+  Widget build(BuildContext context) {
     return IndexedStack(
-      index: _selectedIndex,
+      index: selected,
       children: List<Widget>.generate(
-        _pages.length,
-        (int index) => _pages[index] ?? const SizedBox.shrink(),
+        pages.length,
+        // Each retained Scaffold receives the same root SnackBar. Only the
+        // visible tab may contribute heroes during a route transition.
+        (int index) => HeroMode(
+          enabled: index == selected,
+          child: pages[index] ?? const SizedBox.shrink(),
+        ),
       ),
     );
   }

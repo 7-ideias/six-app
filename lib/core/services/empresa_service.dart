@@ -42,6 +42,9 @@ class EmpresaService {
 
       if (response.statusCode == 200) {
         final EmpresaModel empresa = _decodeEmpresa(response.body);
+        if (await authService.getEmpresaId() != empresaId) {
+          throw StateError('Company changed during request');
+        }
         EmpresaProvider().setEmpresa(empresa);
 
         if (!kIsWeb) {

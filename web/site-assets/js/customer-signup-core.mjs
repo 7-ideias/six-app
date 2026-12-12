@@ -3,6 +3,37 @@ import { normalizeApiBaseUrl, resolvePublicApiConfig } from './login-core.mjs';
 export const CUSTOMER_SIGNUP_TIMEOUT_MS = 15000;
 
 const PT = {
+  'review.identity': 'Confirme sua identidade',
+  'review.instructions': 'Enviaremos um código ao e-mail do cadastro. Ele vale por 10 minutos.',
+  'review.send': 'Enviar código',
+  'review.code': 'Código de seis dígitos',
+  'review.verify': 'Verificar código',
+  'review.sent': 'Código enviado. Aguarde um minuto para solicitar outro.',
+  'review.invalid': 'Código inválido ou expirado.',
+  'review.title': 'Revise seu cadastro',
+  'review.check': 'Confira seus dados e atualize o que for necessário.',
+  'review.blind': 'Informe apenas os dados que deseja atualizar. A empresa vai revisar sua solicitação.',
+  'review.confirm': 'Confirmar meus dados',
+  'review.save': 'Salvar alterações',
+  'review.propose': 'Enviar para aprovação',
+  'review.pending': 'Alterações enviadas para aprovação',
+  'review.done': 'Revisão concluída',
+  'review.close': 'Obrigado! Você já pode fechar esta página.',
+  'review.consent': 'Confirmo que as informações enviadas estão corretas.',
+  'review.required': 'Confirme as informações antes de enviar. Para propor uma atualização, informe ao menos um dado.',
+  'review.limit': 'Limite de tentativas atingido. Aguarde ou solicite outro convite à empresa.',
+  'review.address': 'Endereço',
+  'signup.heading': 'Faça seu cadastro',
+  'signup.address': 'Adicionar endereço (opcional)',
+  'signup.trade': 'Nome fantasia',
+  'signup.name': 'Nome completo',
+  'signup.business': 'Razão social',
+  'signup.doc': 'Documento fiscal',
+  'signup.region': 'Estado ou região',
+  'signup.done': 'Cadastro realizado com sucesso!',
+  'signup.footer': 'Tecnologia SIXOAPP',
+  'signup.thanks': 'Obrigado, {name}! Seus dados foram enviados para {company}. Você já pode fechar esta página.',
+  'error.contact': 'Confira o formato do telefone e do documento, se informado.',
   title: 'Cadastro de cliente', description: 'Complete seu cadastro de cliente por um link seguro.',
   'access.skip': 'Ir para o cadastro', 'brand.aria': 'Cadastro de cliente', 'nav.aria': 'Navegação do cadastro', 'language.aria': 'Selecionar idioma',
   'topbar.eyebrow': 'Cadastro público',
@@ -23,11 +54,43 @@ const PT = {
   'form.personType': 'Tipo de pessoa', 'form.person.pf': 'Pessoa física', 'form.person.pj': 'Pessoa jurídica', 'form.name': 'Nome completo / Razão social', 'form.document': 'CPF/CNPJ', 'form.phone': 'Telefone', 'form.email': 'E-mail', 'form.consent': 'Confirmo que os dados são meus e autorizo seu uso para atendimento e relacionamento com esta empresa.',
   'form.zip': 'CEP / Código postal', 'form.street': 'Logradouro', 'form.number': 'Número', 'form.complement': 'Complemento', 'form.neighborhood': 'Bairro', 'form.city': 'Cidade', 'form.state': 'UF', 'form.notes': 'Observações para atendimento', 'form.continue': 'Continuar', 'form.back': 'Voltar', 'form.submit': 'Concluir cadastro', 'form.loading': 'Enviando...',
   'success.eyebrow': 'Cadastro concluído', 'success.title': 'Seus dados foram enviados', 'success.body': 'A empresa recebeu seu cadastro. Este link não precisa mais ser utilizado.', 'success.home': 'Ir para a página inicial', 'noscript.message': 'Ative o JavaScript para validar e enviar este cadastro.',
-  'error.invalidLink': 'Este link de cadastro é inválido. Solicite um novo link à empresa.', 'error.required': 'Preencha nome, documento e aceite a autorização para continuar.', 'error.emailInvalid': 'Informe um e-mail válido.', 'error.expired': 'Este link expirou. Solicite um novo link à empresa.', 'error.used': 'Este link já foi utilizado.', 'error.notFound': 'Este link não foi encontrado. Confira o endereço recebido.', 'error.duplicate': 'Já existe um cliente com este documento nesta empresa.', 'error.rateLimit': 'Muitas tentativas em sequência. Aguarde alguns minutos e tente novamente.', 'error.config': 'Não foi possível preparar o cadastro seguro.', 'error.unavailable': 'O serviço está temporariamente indisponível. Tente novamente em instantes.', 'error.timeout': 'A conexão demorou mais do que o esperado. Tente novamente.', 'error.network': 'Não foi possível conectar ao servidor. Verifique sua conexão.', 'error.unexpected': 'Não foi possível concluir o cadastro agora.', 'error.pending': 'Aguarde o envio atual terminar.'
+  'error.invalidLink': 'Este link de cadastro é inválido. Solicite um novo link à empresa.', 'error.required': 'Preencha nome e telefone e confirme a autorização.', 'error.emailInvalid': 'Informe um e-mail válido.', 'error.expired': 'Este link expirou. Solicite um novo link à empresa.', 'error.used': 'Este convite não está mais disponível. Solicite um novo link à empresa.', 'error.notFound': 'Este link não foi encontrado. Confira o endereço recebido.', 'error.duplicate': 'Não foi possível concluir o cadastro. Entre em contato com o estabelecimento para confirmar ou atualizar seus dados.', 'error.rateLimit': 'Muitas tentativas em sequência. Aguarde alguns minutos e tente novamente.', 'error.config': 'Não foi possível preparar o cadastro seguro.', 'error.unavailable': 'O serviço está temporariamente indisponível. Tente novamente em instantes.', 'error.timeout': 'A conexão demorou mais do que o esperado. Tente novamente.', 'error.network': 'Não foi possível conectar ao servidor. Verifique sua conexão.', 'error.unexpected': 'Não foi possível concluir o cadastro agora.', 'error.pending': 'Aguarde o envio atual terminar.'
 };
 
 const EN = {
-  ...PT, title: 'Customer registration', description: 'Complete your customer registration through a secure link.',
+  ...PT,
+  'review.identity': 'Verify your identity',
+  'review.instructions': 'We will email a code to the address on file. It expires in 10 minutes.',
+  'review.send': 'Send code',
+  'review.code': 'Six-digit code',
+  'review.verify': 'Verify code',
+  'review.sent': 'Code sent. Wait one minute to request another.',
+  'review.invalid': 'Invalid or expired code.',
+  'review.title': 'Review your details',
+  'review.check': 'Check your details and make any necessary changes.',
+  'review.blind': 'Enter only the details you want to change. The business will review your request.',
+  'review.confirm': 'Confirm my details',
+  'review.save': 'Save changes',
+  'review.propose': 'Submit for approval',
+  'review.pending': 'Changes submitted for approval',
+  'review.done': 'Review complete',
+  'review.close': 'Thank you! You may close this page.',
+  'review.consent': 'I confirm that the information I am submitting is correct.',
+  'review.required': 'Confirm your details before submitting. Include at least one change for a proposal.',
+  'review.limit': 'Attempt limit reached. Wait or request a new invitation.',
+  'review.address': 'Address',
+  'signup.heading': 'Register your details',
+  'signup.address': 'Add address (optional)',
+  'signup.trade': 'Trading name',
+  'signup.name': 'Full name',
+  'signup.business': 'Legal business name',
+  'signup.doc': 'Tax ID',
+  'signup.region': 'State or region',
+  'signup.done': 'Registration complete!',
+  'signup.footer': 'Powered by SIXOAPP',
+  'signup.thanks': 'Thank you, {name}! Your details were sent to {company}. You can close this page.',
+  'error.contact': 'Check the phone number and any tax ID provided.',
+  title: 'Customer registration', description: 'Complete your customer registration through a secure link.',
   'access.skip': 'Skip to registration', 'nav.aria': 'Registration navigation', 'language.aria': 'Select language',
   'topbar.eyebrow': 'Public registration',
   'company.eyebrow': 'Business service',
@@ -47,11 +110,43 @@ const EN = {
   'form.personType': 'Person type', 'form.person.pf': 'Individual', 'form.person.pj': 'Business', 'form.name': 'Full name / Legal name', 'form.document': 'Tax ID / Document', 'form.phone': 'Phone', 'form.email': 'Email', 'form.consent': 'I confirm that these details are mine and authorize their use for service and relationship with this business.',
   'form.zip': 'Postal code', 'form.street': 'Street', 'form.number': 'Number', 'form.complement': 'Additional address', 'form.neighborhood': 'District', 'form.city': 'City', 'form.state': 'State', 'form.notes': 'Service notes', 'form.continue': 'Continue', 'form.back': 'Back', 'form.submit': 'Complete registration', 'form.loading': 'Sending...',
   'success.eyebrow': 'Registration complete', 'success.title': 'Your details were sent', 'success.body': 'The business received your registration. This link no longer needs to be used.', 'success.home': 'Go to the home page', 'noscript.message': 'Enable JavaScript to validate and send this registration.',
-  'error.invalidLink': 'This registration link is invalid. Ask the business for a new link.', 'error.required': 'Enter your name and document, then accept the authorization.', 'error.emailInvalid': 'Enter a valid email address.', 'error.expired': 'This link has expired. Ask the business for a new link.', 'error.used': 'This link has already been used.', 'error.notFound': 'This link was not found. Check the address you received.', 'error.duplicate': 'A customer with this document already exists in this business.', 'error.rateLimit': 'Too many attempts. Wait a few minutes and try again.', 'error.config': 'Secure registration could not be prepared.', 'error.unavailable': 'The service is temporarily unavailable. Try again shortly.', 'error.timeout': 'The connection took longer than expected.', 'error.network': 'Could not connect to the server. Check your connection.', 'error.unexpected': 'Registration could not be completed right now.', 'error.pending': 'Wait for the current submission to finish.'
+  'error.invalidLink': 'This registration link is invalid. Ask the business for a new link.', 'error.required': 'Enter your name and phone number and confirm consent.', 'error.emailInvalid': 'Enter a valid email address.', 'error.expired': 'This link has expired. Ask the business for a new link.', 'error.used': 'This invitation is no longer available. Ask the business for a new link.', 'error.notFound': 'This link was not found. Check the address you received.', 'error.duplicate': 'Registration could not be completed. Contact the business to confirm or update your details.', 'error.rateLimit': 'Too many attempts. Wait a few minutes and try again.', 'error.config': 'Secure registration could not be prepared.', 'error.unavailable': 'The service is temporarily unavailable. Try again shortly.', 'error.timeout': 'The connection took longer than expected.', 'error.network': 'Could not connect to the server. Check your connection.', 'error.unexpected': 'Registration could not be completed right now.', 'error.pending': 'Wait for the current submission to finish.'
 };
 
 const ES = {
-  ...PT, title: 'Registro de cliente', description: 'Completa tu registro de cliente mediante un enlace seguro.',
+  ...PT,
+  'review.identity': 'Confirma tu identidad',
+  'review.instructions': 'Enviaremos un código al correo registrado. Caduca en 10 minutos.',
+  'review.send': 'Enviar código',
+  'review.code': 'Código de seis dígitos',
+  'review.verify': 'Verificar código',
+  'review.sent': 'Código enviado. Espera un minuto para solicitar otro.',
+  'review.invalid': 'Código incorrecto o caducado.',
+  'review.title': 'Revisa tus datos',
+  'review.check': 'Comprueba tus datos y actualiza lo necesario.',
+  'review.blind': 'Indica solo los datos que quieras cambiar. La empresa revisará tu solicitud.',
+  'review.confirm': 'Confirmar mis datos',
+  'review.save': 'Guardar cambios',
+  'review.propose': 'Enviar para aprobación',
+  'review.pending': 'Cambios enviados para aprobación',
+  'review.done': 'Revisión completada',
+  'review.close': '¡Gracias! Puedes cerrar esta página.',
+  'review.consent': 'Confirmo que la información enviada es correcta.',
+  'review.required': 'Confirma tus datos antes de enviar. Incluye al menos un cambio en tu propuesta.',
+  'review.limit': 'Se alcanzó el límite. Espera o solicita otra invitación.',
+  'review.address': 'Dirección',
+  'signup.heading': 'Completa tu registro',
+  'signup.address': 'Agregar dirección (opcional)',
+  'signup.trade': 'Nombre comercial',
+  'signup.name': 'Nombre completo',
+  'signup.business': 'Razón social',
+  'signup.doc': 'Identificación fiscal',
+  'signup.region': 'Estado o región',
+  'signup.done': '¡Registro completado!',
+  'signup.footer': 'Tecnología SIXOAPP',
+  'signup.thanks': '¡Gracias, {name}! Tus datos se enviaron a {company}. Ya puedes cerrar esta página.',
+  'error.contact': 'Revisa el teléfono y el documento, si lo informaste.',
+  title: 'Registro de cliente', description: 'Completa tu registro de cliente mediante un enlace seguro.',
   'access.skip': 'Ir al registro', 'nav.aria': 'Navegación del registro', 'language.aria': 'Seleccionar idioma',
   'topbar.eyebrow': 'Registro público',
   'company.eyebrow': 'Atención de la empresa',
@@ -71,7 +166,7 @@ const ES = {
   'form.personType': 'Tipo de persona', 'form.person.pf': 'Persona física', 'form.person.pj': 'Persona jurídica', 'form.name': 'Nombre completo / Razón social', 'form.document': 'Documento fiscal', 'form.phone': 'Teléfono', 'form.email': 'Correo', 'form.consent': 'Confirmo que estos datos son míos y autorizo su uso para la atención y relación con esta empresa.',
   'form.zip': 'Código postal', 'form.street': 'Calle', 'form.number': 'Número', 'form.complement': 'Complemento', 'form.neighborhood': 'Barrio', 'form.city': 'Ciudad', 'form.state': 'Estado', 'form.notes': 'Observaciones para la atención', 'form.continue': 'Continuar', 'form.back': 'Volver', 'form.submit': 'Completar registro', 'form.loading': 'Enviando...',
   'success.eyebrow': 'Registro concluido', 'success.title': 'Tus datos fueron enviados', 'success.body': 'La empresa recibió tu registro. Este enlace ya no necesita ser utilizado.', 'success.home': 'Ir a la página inicial', 'noscript.message': 'Activa JavaScript para validar y enviar este registro.',
-  'error.invalidLink': 'Este enlace de registro es inválido. Solicita uno nuevo a la empresa.', 'error.required': 'Informa tu nombre y documento, y acepta la autorización.', 'error.emailInvalid': 'Informa un correo válido.', 'error.expired': 'Este enlace expiró. Solicita uno nuevo a la empresa.', 'error.used': 'Este enlace ya fue utilizado.', 'error.notFound': 'Este enlace no fue encontrado. Revisa la dirección recibida.', 'error.duplicate': 'Ya existe un cliente con este documento en esta empresa.', 'error.rateLimit': 'Demasiados intentos. Espera unos minutos e intenta nuevamente.', 'error.config': 'No fue posible preparar el registro seguro.', 'error.unavailable': 'El servicio no está disponible temporalmente.', 'error.timeout': 'La conexión tardó más de lo esperado.', 'error.network': 'No fue posible conectar al servidor.', 'error.unexpected': 'No fue posible completar el registro ahora.', 'error.pending': 'Espera que termine el envío actual.'
+  'error.invalidLink': 'Este enlace de registro es inválido. Solicita uno nuevo a la empresa.', 'error.required': 'Completa el nombre y el teléfono y confirma la autorización.', 'error.emailInvalid': 'Informa un correo válido.', 'error.expired': 'Este enlace expiró. Solicita uno nuevo a la empresa.', 'error.used': 'Esta invitación ya no está disponible. Solicita un nuevo enlace al establecimiento.', 'error.notFound': 'Este enlace no fue encontrado. Revisa la dirección recibida.', 'error.duplicate': 'No se pudo completar el registro. Contacta con el establecimiento para confirmar o actualizar tus datos.', 'error.rateLimit': 'Demasiados intentos. Espera unos minutos e intenta nuevamente.', 'error.config': 'No fue posible preparar el registro seguro.', 'error.unavailable': 'El servicio no está disponible temporalmente.', 'error.timeout': 'La conexión tardó más de lo esperado.', 'error.network': 'No fue posible conectar al servidor.', 'error.unexpected': 'No fue posible completar el registro ahora.', 'error.pending': 'Espera que termine el envío actual.'
 };
 
 export const CUSTOMER_SIGNUP_DICTIONARY = Object.freeze({
@@ -109,6 +204,7 @@ export function normalizeCustomerSignupCompany(raw) {
   const tradeName = safeText(company.nomeFantasia || company.displayName, 160);
   const displayName = tradeName || legalName;
   return Object.freeze({
+    countryCode: safeText(company.countryCode, 2).toUpperCase() || 'BR',
     legalName,
     name: tradeName,
     displayName,
@@ -134,7 +230,7 @@ export function normalizeCustomerSignupValidationResponse(payload) {
 
 export function normalizeCustomerSignupCustomer(raw) {
   const customer = raw && typeof raw === 'object' ? raw : {};
-  const uf = safeText(customer.uf, 3).toUpperCase();
+  const uf = safeText(customer.uf, 60).toUpperCase();
   return Object.freeze({
     tipoCadastro: safeText(customer.tipoCadastro, 32).toUpperCase() === 'COMPLETO' ? 'COMPLETO' : 'SIMPLES',
     percentualQualidadeCadastro: Math.max(0, Math.min(100, Number(customer.percentualQualidadeCadastro) || 0)),
@@ -185,8 +281,7 @@ export function calculateCustomerSignupQuality(values) {
         ['phone', 15, text(values.telefone, 32).replace(/\D/g, '').length >= 8],
         ['email', 10, Boolean(text(values.email, 254)) && validEmail(text(values.email, 254))],
         ['zip', 10, Boolean(text(values.cep, 16))],
-        ['address', 20, ['logradouro', 'numero', 'bairro', 'cidade', 'uf'].every((key) => Boolean(text(values[key], 180)))],
-        ['notes', 5, Boolean(text(values.observacoes, 600))],
+        ['address', 25, ['logradouro', 'numero', 'cidade', ...(values.countryCode && values.countryCode !== 'BR' ? [] : ['bairro', 'uf'])].every((key) => Boolean(text(values[key], 180)))],
       ]
     : [
         ['name', 35, Boolean(text(values.nome, 160))],
@@ -200,13 +295,19 @@ export function calculateCustomerSignupQuality(values) {
 }
 
 export function buildCustomerSignupPayload(values, link) {
-  const hasDetailedData = ['cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'observacoes']
-    .some((key) => Boolean(text(values[key], key === 'observacoes' ? 600 : 180)));
-  const tipoCadastro = values.tipoCadastro === 'COMPLETO' || hasDetailedData ? 'COMPLETO' : 'SIMPLES';
+  const br = (values.countryCode || 'BR') === 'BR';
+  const address = ['logradouro', 'numero', 'cidade', 'cep', ...(br ? ['bairro', 'uf'] : [])];
+  const tipoCadastro = address.every(key => text(values[key], 180)) ? 'COMPLETO' : 'SIMPLES';
   const nome = text(values.nome, 160);
   const documento = text(values.documento, 24);
   const email = text(values.email, 254).toLowerCase();
-  if (!nome || !documento || values.consentimento !== true) throw new CustomerSignupValidationError('required');
+  if (!nome || !text(values.telefone, 32) || values.consentimento !== true) throw new CustomerSignupValidationError('required');
+  const phone = text(values.telefone, 32).replace(/[(). -]/g, '');
+  const phoneFormat = br && !phone.startsWith('+') ? /^\d{10,11}$/ : /^\+?\d{7,15}$/;
+  const docFormat = values.tipoPessoa === 'PJ' ? /^\d{14}$/ : /^\d{11}$/;
+  if (!phoneFormat.test(phone) || (documento && !(br ? docFormat.test(documento.replace(/[./ -]/g, '')) : /[a-z0-9]/i.test(documento)))) {
+    throw new CustomerSignupValidationError('contact');
+  }
   if (!validEmail(email)) throw new CustomerSignupValidationError('emailInvalid');
   const percentualQualidadeCadastro = calculateCustomerSignupQuality({ ...values, tipoCadastro }).percentage;
   const payload = {
@@ -214,6 +315,7 @@ export function buildCustomerSignupPayload(values, link) {
     percentualQualidadeCadastro,
     documentoOriginal: text(values.documentoOriginal || link.documento, 24),
     tipoPessoa: values.tipoPessoa === 'PJ' ? 'PJ' : 'PF', documento, nome,
+    nomeFantasia: values.tipoPessoa === 'PJ' ? text(values.nomeFantasia, 160) : '',
     telefone: text(values.telefone, 32), email,
     cep: text(values.cep, 16),
     logradouro: text(values.logradouro, 180),
@@ -221,7 +323,7 @@ export function buildCustomerSignupPayload(values, link) {
     complemento: text(values.complemento, 100),
     bairro: text(values.bairro, 100),
     cidade: text(values.cidade, 100),
-    uf: text(values.uf, 3).toUpperCase(),
+    uf: text(values.uf, br ? 2 : 60).toUpperCase(),
     observacoes: text(values.observacoes, 600),
     origem: 'PUBLIC_HTML', enviadoEm: new Date().toISOString(),
   };
@@ -275,6 +377,7 @@ export function customerSignupErrorKey(error) {
   if (error instanceof CustomerSignupNetworkError) return 'error.network';
   if (error instanceof CustomerSignupHttpError) {
     const code = String(error.backendCode || '').toUpperCase();
+    if (code === 'INVALID_CONTACT') return 'error.contact';
     if (code.includes('EXPIRED')) return 'error.expired';
     if (code.includes('USED')) return 'error.used';
     if (code.includes('NOT_FOUND') || code.includes('INVALID_TOKEN')) return 'error.notFound';

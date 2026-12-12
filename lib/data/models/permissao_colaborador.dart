@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 enum GrupoPermissao {
+  pessoas('staff.groups.peopleCustomers'),
   atendimento('staff.groups.atendimento'),
   catalogo('staff.groups.catalogo'),
   fornecedores('staff.groups.fornecedores'),
@@ -45,7 +46,7 @@ enum PermissaoColaborador {
   atualizarTodasOs(GrupoPermissao.atendimento, 'ASSISTENCIA_TECNICA_ATUALIZAR_TODAS', Icons.edit_note,
     'staff.os.atualizarTodasOs', 'staff.os.atualizarTodasOs'),
   clientes(
-    GrupoPermissao.atendimento,
+    GrupoPermissao.pessoas,
     'CLIENTES_EDITAR',
     Icons.people_alt_outlined,
     'staff.permission.clientes',
@@ -53,6 +54,10 @@ enum PermissaoColaborador {
     'objClientesPode',
     'podeEditarCliente',
   ),
+  solicitarRevisao(GrupoPermissao.pessoas, 'CLIENTES_REVISAO_SOLICITAR', Icons.send_outlined,
+    'staff.review.request', 'staff.review.requestHint'),
+  aprovarRevisao(GrupoPermissao.pessoas, 'CLIENTES_REVISAO_APROVAR', Icons.fact_check_outlined,
+    'staff.review.approve', 'staff.review.approveHint'),
   produtos(
     GrupoPermissao.catalogo,
     'PRODUTOS_CADASTRAR',

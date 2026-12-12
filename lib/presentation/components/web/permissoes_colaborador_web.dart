@@ -25,7 +25,7 @@ enum _Area {
     return switch (permissao.grupo) {
       GrupoPermissao.atendimento || GrupoPermissao.compras => atendimento,
       GrupoPermissao.catalogo => catalogo,
-      GrupoPermissao.fornecedores => pessoas,
+      GrupoPermissao.pessoas || GrupoPermissao.fornecedores => pessoas,
       GrupoPermissao.financeiro => financeiro,
       GrupoPermissao.administracao => administracao,
     };
@@ -69,7 +69,7 @@ class PermissoesColaboradorWeb extends StatelessWidget {
           corresponde(permissao.titulo) ||
           (permissao.grupo == GrupoPermissao.compras &&
               corresponde(permissao.grupo.chave)) ||
-          (permissao.grupo == GrupoPermissao.fornecedores &&
+          ((permissao.grupo == GrupoPermissao.pessoas || permissao.grupo == GrupoPermissao.fornecedores) &&
               corresponde(permissao.grupo.chave))) {
         (grupos[area] ??= []).add(permissao);
       }

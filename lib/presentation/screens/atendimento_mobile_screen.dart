@@ -285,6 +285,8 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
 
   AtendimentoMobileAssetModel? _businessAsset(AtendimentoMobileAssetSlot slot) {
     if (kIsWeb) return null;
+    final current = context.read<ColaboradorAutorizacoesProvider?>()?.empresaIdCarregada;
+    if (current != null && current != _businessAssetsEmpresaId) return null;
     return _businessAssets?.asset(slot);
   }
 

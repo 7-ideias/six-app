@@ -60,6 +60,12 @@ class LoginCompanyTexts {
     _ => 'Deseja trocar para $name?',
   };
 
+  String currentBusiness(String name) => switch (language) {
+    'en' => 'You are currently using $name.',
+    'es' => 'Estás usando $name.',
+    _ => 'Você está usando $name.',
+  };
+
   String get leaveSale => switch (language) {
     'en' => 'Switching businesses will discard the current sale draft.',
     'es' => 'Al cambiar de comercio se descartará la venta en curso.',

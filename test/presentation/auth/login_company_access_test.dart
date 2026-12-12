@@ -87,6 +87,7 @@ void main() {
             );
           case '/private/api/assinatura/acesso':
             checkedCompanies.add(company!);
+            if (company == 'revogado') return http.Response('', 403);
             return http.Response(
               jsonEncode({
                 'companyId': company,
@@ -139,6 +140,24 @@ void main() {
           );
           checkedCompanies.clear();
         }
+        await auth.setEmpresaId('disponivel');
+        await expectLater(
+          selectLoginCompany('revogado', switchingFrom: 'disponivel'),
+          throwsException,
+        );
+        expect(await auth.getEmpresaId(), 'disponivel');
+        expect(paymentRequiredCompany.value, isNull);
+        await expectLater(
+          selectLoginCompany('suspenso', switchingFrom: 'anterior'),
+          throwsStateError,
+        );
+        expect(await auth.getEmpresaId(), 'disponivel');
+        await selectLoginCompany('suspenso', switchingFrom: 'disponivel');
+        expect(await auth.getEmpresaId(), 'suspenso');
+        expect(paymentRequiredCompany.value, 'suspenso');
+        await selectLoginCompany('disponivel', switchingFrom: 'suspenso');
+        expect(await auth.getEmpresaId(), 'disponivel');
+        expect(paymentRequiredCompany.value, isNull);
       }, () => mock);
     },
   );
