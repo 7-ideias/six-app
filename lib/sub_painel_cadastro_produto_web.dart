@@ -2731,8 +2731,13 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
   bool _unidadeInicializada = false;
   @override
   void catalogoAlterado(CatalogoUnidades novo) {
-    if (!_unidadeInicializada && !_isModoEdicao) {
-      final u = novo.buscar(novo.padrao)!;
+    final original = _isModoEdicao
+        ? widget.produtoParaEdicao?.regrasOperacionais?.unidadeMedida ?? 'UN'
+        : null;
+    final u = !_unidadeInicializada && !_isModoEdicao
+        ? novo.buscar(novo.padrao)
+        : novo.substituta(_unidadeMedidaController.text.trim(), original: original);
+    if (u != null) {
       _categoriaUnidadeMedida = u.categoria;
       _unidadeMedidaController.text = u.codigo;
     }
@@ -2752,7 +2757,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
             ? Unidade.legada(codigoAtual, _categoriaUnidadeMedida)
             : null);
     final opcoes = {
-      for (final u in c.unidades.where((u) => u.ativa)) u.label(idioma): u,
+      for (final u in c.disponiveis) u.label(idioma): u,
     };
     final adicionar = context.t('units.add');
     final editar = context.t('units.edit');
@@ -2795,11 +2800,12 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                 mobile: false,
               )
               : opcoes[escolha];
-      if (u != null && mounted && (u.ativa || u.codigo == atual?.codigo))
+      if (u != null && mounted && u.ativa) {
         setState(() {
           _categoriaUnidadeMedida = u.categoria;
           _unidadeMedidaController.text = u.codigo;
         });
+      }
     }
 
     return SixWebSelectField(

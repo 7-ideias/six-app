@@ -40,6 +40,16 @@ class CatalogoUnidades {
   final int? versao;
   final bool podeEditar, podeConfigurar;
   final List<Unidade> unidades;
+  Iterable<Unidade> get disponiveis => unidades.where((u) => u.ativa);
+  List<Unidade> get inativas => unidades.where((u) => !u.ativa).toList();
+
+  // A unidade original continua válida apenas no produto que já a utiliza.
+  Unidade? substituta(String codigo, {String? original}) {
+    if (codigo.toLowerCase() == original?.toLowerCase()) return null;
+    if (buscar(codigo)?.ativa == true) return null;
+    return buscar(padrao);
+  }
+
   Unidade? buscar(String codigo) {
     for (final unidade in unidades) {
       if (unidade.codigo.toLowerCase() == codigo.toLowerCase()) return unidade;

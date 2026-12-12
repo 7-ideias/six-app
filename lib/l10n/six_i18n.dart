@@ -77,6 +77,7 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'units.inactive': 'Unidades inativas',
     'link.artWeb': 'Web · Conexão interrompida',
     'link.artMobile': 'Mobile · Conexão interrompida',
     'link.review': 'Confira a operação',
@@ -3957,6 +3958,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'units.inactive': 'Inactive units',
     'link.artWeb': 'Web · Connection lost',
     'link.artMobile': 'Mobile · Connection lost',
     'link.review': 'Review the operation',
@@ -7610,6 +7612,7 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'units.inactive': 'Unidades inactivas',
     'link.artWeb': 'Web · Conexión interrumpida',
     'link.artMobile': 'Mobile · Conexión interrumpida',
     'link.review': 'Revisa la operación',

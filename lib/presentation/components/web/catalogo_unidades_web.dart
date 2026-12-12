@@ -1,16 +1,22 @@
+import '../../../data/services/unidades/catalogo_unidades.dart';
 import 'package:flutter/material.dart';
 import '../../../l10n/six_i18n.dart';
 import '../unidade_selecao_state.dart';
 import '../unidades_status.dart';
 
 class CatalogoUnidadesWeb extends StatefulWidget {
-  const CatalogoUnidadesWeb({super.key});
+  const CatalogoUnidadesWeb({super.key, this.carregar});
+  final Future<CatalogoUnidades> Function()? carregar;
   @override
   State<CatalogoUnidadesWeb> createState() => _CatalogoWebState();
 }
 
 class _CatalogoWebState extends State<CatalogoUnidadesWeb>
     with UnidadeSelecaoState<CatalogoUnidadesWeb> {
+  @override
+  Future<CatalogoUnidades> buscarCatalogo() =>
+      widget.carregar?.call() ?? super.buscarCatalogo();
+
   @override
   void initState() {
     super.initState();
@@ -23,28 +29,34 @@ class _CatalogoWebState extends State<CatalogoUnidadesWeb>
     if (c == null || erroUnidades)
       return UnidadesStatus(erro: erroUnidades, recarregar: carregarUnidades);
     final lang = Localizations.localeOf(context).languageCode;
+    final inativas = c.inativas;
+    Widget grupo(Iterable<Unidade> unidades) => Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        for (final u in unidades)
+          ActionChip(
+            label: Text(u.label(lang)),
+            avatar: u.codigo == c.padrao
+                ? const Icon(Icons.star_outline, size: 16)
+                : null,
+            onPressed: c.podeEditar
+                ? () => editarOpcao(unidade: u, mobile: false)
+                : null,
+          ),
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            for (final u in c.unidades)
-              FilterChip(
-                selected: u.ativa,
-                label: Text(u.label(lang)),
-                avatar:
-                    u.codigo == c.padrao
-                        ? const Icon(Icons.star_outline, size: 16)
-                        : null,
-                onSelected:
-                    c.podeEditar
-                        ? (_) => editarOpcao(unidade: u, mobile: false)
-                        : null,
-              ),
-          ],
-        ),
+        grupo(c.disponiveis),
+        if (inativas.isNotEmpty && c.podeConfigurar)
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            expandedAlignment: Alignment.centerLeft,
+            title: Text("${context.t('units.inactive')} (${inativas.length})"),
+            children: [grupo(inativas)],
+          ),
         if (c.podeEditar)
           TextButton.icon(
             icon: const Icon(Icons.add),
