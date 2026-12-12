@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,7 +113,9 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 600));
       await tester.tap(find.byKey(const Key('fornecedor-novo')));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -167,7 +170,38 @@ void main() {
 
         Finder key(String k) => find.byKey(Key('fornecedor-$k'));
         await settle();
+        if (mobile) {
+          expect(find.text('Saúde do cadastro'), findsOneWidget);
+          expect(find.text('Fornecedores encontrados'), findsOneWidget);
+          expect(find.byType(ChoiceChip), findsNothing);
+          await tap(key('filtro'));
+          await tap(find.text('Inativos').last);
+          expect(find.text('Nenhum fornecedor encontrado.'), findsOneWidget);
+          await tap(key('filtro'));
+          await tap(find.text('Todos').last);
+        }
         await tap(key('novo'));
+        if (mobile) {
+          expect(find.text('Escolha a jornada'), findsOneWidget);
+          expect(find.text('Qualidade do cadastro'), findsOneWidget);
+          expect(
+            tester.getTopLeft(find.text('Cadastro completo')).dy,
+            greaterThan(tester.getTopLeft(find.text('Cadastro simples')).dy),
+          );
+          final nome = tester.widget<TextFormField>(key('campo-nome'));
+          expect(nome.enabled, isTrue);
+          final cores =
+              dark ? SixMobileColorScheme.dark : SixMobileColorScheme.light;
+          final campo = tester.widget<TextField>(
+            find.descendant(
+              of: key('campo-nome'),
+              matching: find.byType(TextField),
+            ),
+          );
+          expect(campo.decoration?.fillColor, cores.surface);
+          expect(campo.decoration?.enabledBorder, isA<OutlineInputBorder>());
+          expect(find.byIcon(Icons.business_outlined), findsWidgets);
+        }
         if (!mobile) {
           expect(tester.getSize(key('modal')).width, 1368);
           expect(tester.getSize(key('modal')).height, closeTo(960 * .84, .01));
@@ -186,6 +220,7 @@ void main() {
         await settle();
         if (!mobile) expect(find.text('40%'), findsOneWidget);
         if (!dark) {
+          if (mobile) await tap(key('tipo'));
           await tap(find.text('Pessoa física'));
           expect(key('campo-contatoResponsavel'), findsNothing);
           await tap(key('salvar'));
