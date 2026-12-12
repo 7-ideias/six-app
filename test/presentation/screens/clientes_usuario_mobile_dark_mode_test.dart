@@ -145,14 +145,14 @@ void main() {
 
     await tester.tap(find.byTooltip('Novo cliente'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Enviar ao cliente'));
+    await tester.tap(find.text('Autocadastro'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Auto cadastro'), findsOneWidget);
+    expect(find.text('Autocadastro'), findsOneWidget);
     expect(
       _hasDecoratedAncestorColor(
         tester,
-        find.text('Auto cadastro'),
+        find.text('Autocadastro'),
         SixMobileColorScheme.dark.surface,
       ),
       isTrue,
@@ -160,7 +160,7 @@ void main() {
     expect(
       _hasDecoratedAncestorColor(
         tester,
-        find.text('Gerar link'),
+        find.text('Copiar link'),
         SixMobileColorScheme.dark.surfaceElevated,
       ),
       isTrue,

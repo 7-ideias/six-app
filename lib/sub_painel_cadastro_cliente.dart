@@ -1,7 +1,5 @@
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
-import 'package:sixpos/core/services/auth_service.dart';
-import 'package:sixpos/core/services/auto_customer_token_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sixpos/presentation/theme/web_theme_tokens.dart';
@@ -119,8 +117,6 @@ class CadastroClienteWebBody extends StatefulWidget {
 
 class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final AutoCustomerTokenService _autoCustomerTokenService =
-      AutoCustomerTokenService();
 
   final TextEditingController _idExternoController = TextEditingController(
     text: 'CLI-',
@@ -130,8 +126,6 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
     text: _formatDateTime(
           context.read<LocaleSettingsProvider>().calendarNow,),
   );
-  final TextEditingController _idUnicoDaEmpresaController =
-      TextEditingController();
 
   final TextEditingController _nomeController = TextEditingController();
   final TextEditingController _nomeFantasiaController = TextEditingController();
@@ -176,18 +170,6 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
     text: '500',
   );
 
-  final TextEditingController _canalEnvioLinkController = TextEditingController(
-    text: 'WhatsApp',
-  );
-  final TextEditingController _destinoEnvioLinkController =
-      TextEditingController();
-  final TextEditingController _linkAutoCadastroController =
-      TextEditingController();
-  final TextEditingController
-  _mensagemConviteController = TextEditingController(
-    text:
-        'Olá! Use este link seguro para concluir seu cadastro de cliente.',
-  );
 
   final TextEditingController _observacoesController = TextEditingController();
 
@@ -197,25 +179,8 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
   bool _aceitaEmail = true;
   bool _permiteCompraPrazo = true;
   bool _bloqueadoInadimplencia = false;
-  bool _habilitarAutoCadastro = true;
   bool _isLoading = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _carregarIdUnicoDaEmpresa();
-  }
-
-  Future<void> _carregarIdUnicoDaEmpresa() async {
-    final String empresaId = (await AuthService().getEmpresaId())?.trim() ?? '';
-    if (!mounted || empresaId.isEmpty) {
-      return;
-    }
-
-    setState(() {
-      _idUnicoDaEmpresaController.text = empresaId;
-    });
-  }
 
   static String _formatDate(DateTime value) {
     final String month = value.month.toString().padLeft(2, '0');
@@ -238,7 +203,6 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
     for (final TextEditingController controller in <TextEditingController>[
       _idExternoController,
       _dataCadastroController,
-      _idUnicoDaEmpresaController,
       _nomeController,
       _nomeFantasiaController,
       _tipoPessoaController,
@@ -260,10 +224,6 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
       _prazoPagamentoController,
       _descontoPadraoController,
       _scoreCreditoController,
-      _canalEnvioLinkController,
-      _destinoEnvioLinkController,
-      _linkAutoCadastroController,
-      _mensagemConviteController,
       _observacoesController,
     ]) {
       controller.dispose();
@@ -556,7 +516,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                   ),
                   SizedBox(height: 6),
                   Text(
-                    'Cadastro completo para vendas, crediário e auto-cadastro por link.',
+                    'Cadastro completo para vendas, crediário.',
                     style: TextStyle(color: Colors.white70, fontSize: 14),
                   ),
                 ],
@@ -697,324 +657,6 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
     return context.read<LocaleSettingsProvider>().formatCurrency(value);
   }
 
-  String _fallbackErroGeracaoLink(AutoCustomerTokenApiResponse response) {
-    switch (response.statusCode) {
-      case 403:
-        return 'Usuário sem vínculo com a empresa selecionada.';
-      case 404:
-        return 'Empresa inválida ou não encontrada.';
-      case 400:
-        return 'Dados inválidos para gerar o link.';
-      case 500:
-        return 'Falha ao gerar token de auto-cadastro.';
-      default:
-        return 'Erro ao gerar link (HTTP ${response.statusCode}).';
-    }
-  }
-
-  Future<void> _gerarLinkAutoCadastro() async {
-    final String empresaId = _idUnicoDaEmpresaController.text.trim();
-    if (empresaId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Informe o ID único da empresa para gerar o link.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
-    final GlobalKey<FormState> modalFormKey = GlobalKey<FormState>();
-    final TextEditingController tipoPessoaController = TextEditingController(
-      text:
-          _tipoPessoaController.text.trim().isEmpty
-              ? 'PF'
-              : _tipoPessoaController.text.trim().toUpperCase(),
-    );
-    final TextEditingController baseUrlController = TextEditingController();
-    String tokenGerado = '';
-    String linkGerado = '';
-    String expiracaoGerada = '';
-    bool isLoading = false;
-
-    await showSixWebDialog<void>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return StatefulBuilder(
-          builder: (
-            BuildContext context,
-            void Function(void Function()) setModalState,
-          ) {
-            Future<void> gerar() async {
-              if (!modalFormKey.currentState!.validate()) {
-                return;
-              }
-
-              setModalState(() {
-                isLoading = true;
-              });
-
-              try {
-                final AutoCustomerTokenApiResponse response =
-                    await _autoCustomerTokenService.gerarToken(
-                      idUnicoDaEmpresa: empresaId,
-                      tipoPessoa:
-                          tipoPessoaController.text.trim().toUpperCase(),
-                      validadeMinutos: 1440,
-                      baseUrl: baseUrlController.text.trim(),
-                    );
-
-                if (!mounted || !context.mounted) {
-                  return;
-                }
-
-                final String message =
-                    response.message.trim().isNotEmpty
-                        ? response.message.trim()
-                        : (response.isSuccess
-                            ? 'Token de auto-cadastro criado com sucesso.'
-                            : _fallbackErroGeracaoLink(response));
-
-                if (!response.isSuccess) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(message),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                  return;
-                }
-
-                await Clipboard.setData(ClipboardData(text: response.link));
-
-                setState(() {
-                  _tipoPessoaController.text =
-                      tipoPessoaController.text.trim().toUpperCase();
-                  _linkAutoCadastroController.text = response.link;
-                });
-
-                setModalState(() {
-                  tokenGerado = response.token;
-                  linkGerado = response.link;
-                  expiracaoGerada = response.expiracao;
-                });
-
-                if (!mounted || !context.mounted) {
-                  return;
-                }
-
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '$message Link copiado para a área de transferência.',
-                    ),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              } catch (e) {
-                if (!mounted || !context.mounted) {
-                  return;
-                }
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Falha ao gerar link: $e'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              } finally {
-                if (mounted) {
-                  setModalState(() {
-                    isLoading = false;
-                  });
-                }
-              }
-            }
-
-            return AlertDialog(
-              title: SixWebAlertTitle(
-                onClose: () => Navigator.of(dialogContext).pop(),
-                enabled: !isLoading,
-                child: Text('Gerar link de auto-cadastro'),
-              ),
-              content: SizedBox(
-                width: 620,
-                child: Form(
-                  key: modalFormKey,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        DropdownButtonFormField<String>(
-                          initialValue:
-                              tipoPessoaController.text.trim().toUpperCase() ==
-                                      'PJ'
-                                  ? 'PJ'
-                                  : 'PF',
-                          decoration: const InputDecoration(
-                            labelText: 'Tipo pessoa',
-                            border: OutlineInputBorder(),
-                          ),
-                          items: const <DropdownMenuItem<String>>[
-                            DropdownMenuItem<String>(
-                              value: 'PF',
-                              child: Text('PF'),
-                            ),
-                            DropdownMenuItem<String>(
-                              value: 'PJ',
-                              child: Text('PJ'),
-                            ),
-                          ],
-                          onChanged: (String? value) {
-                            tipoPessoaController.text = value ?? 'PF';
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          initialValue: '1440 minutos',
-                          enabled: false,
-                          decoration: const InputDecoration(
-                            labelText: 'Validade fixa',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: baseUrlController,
-                          decoration: const InputDecoration(
-                            labelText: 'Base URL (opcional)',
-                            hintText:
-                                'https://sixoapp.com/cliente/auto-cadastro',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                        if (linkGerado.isNotEmpty) ...<Widget>[
-                          const SizedBox(height: 18),
-                          SelectableText('Token: $tokenGerado'),
-                          const SizedBox(height: 8),
-                          SelectableText('Expiração: $expiracaoGerada'),
-                          const SizedBox(height: 8),
-                          SelectableText('Link: $linkGerado'),
-                          const SizedBox(height: 10),
-                          OutlinedButton.icon(
-                            onPressed: () async {
-                              await Clipboard.setData(
-                                ClipboardData(text: linkGerado),
-                              );
-                              if (!mounted || !context.mounted) {
-                                return;
-                              }
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Link copiado com sucesso.'),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.copy_outlined),
-                            label: const Text('Copiar link'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed:
-                      isLoading
-                          ? null
-                          : () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Fechar'),
-                ),
-                FilledButton.icon(
-                  onPressed: isLoading ? null : gerar,
-                  icon:
-                      isLoading
-                          ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                          : const Icon(Icons.link_outlined),
-                  label: Text(isLoading ? 'Gerando...' : 'Gerar link'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-
-    tipoPessoaController.dispose();
-    baseUrlController.dispose();
-  }
-
-  Future<void> _copiarLinkAutoCadastro() async {
-    if (_linkAutoCadastroController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gere o link antes de copiar.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
-    await Clipboard.setData(
-      ClipboardData(text: _linkAutoCadastroController.text.trim()),
-    );
-
-    if (!mounted) {
-      return;
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Link de auto-cadastro copiado para a área de transferência.',
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
-  void _simularEnvioLink() {
-    if (_linkAutoCadastroController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gere o link antes de enviar para o cliente.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
-    final String destino = _destinoEnvioLinkController.text.trim();
-    if (destino.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Informe o destino para envio do link.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
-    final String canal = _canalEnvioLinkController.text.trim();
-    final String mensagem = _mensagemConviteController.text.trim();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Link enviado via $canal para $destino. Mensagem: $mensagem',
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
   ClienteMock _montarCliente() {
     return ClienteMock(
       id: MockCadastrosStore.proximoClienteId(),
@@ -1048,7 +690,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
       aceitaEmail: _aceitaEmail,
       permiteCompraPrazo: _permiteCompraPrazo,
       bloqueadoInadimplencia: _bloqueadoInadimplencia,
-      linkAutoCadastro: _linkAutoCadastroController.text.trim(),
+      linkAutoCadastro: '',
       observacoes: _observacoesController.text.trim(),
     );
   }
@@ -1132,10 +774,6 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                 : (_permiteCompraPrazo
                     ? 'Compra a prazo liberada'
                     : 'Somente à vista'),
-          ),
-          _buildInfoRow(
-            'Auto-cadastro',
-            _habilitarAutoCadastro ? 'Habilitado' : 'Desabilitado',
             isLast: true,
           ),
         ],
@@ -1169,7 +807,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
         runSpacing: 16,
         children: <Widget>[
           const Text(
-            'Cadastro completo do cliente com dados de crédito e auto-cadastro por link.',
+            'Cadastro completo do cliente com dados de crédito.',
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
           Wrap(
@@ -1252,17 +890,6 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                   icon: Icons.apartment_outlined,
                   hintText: 'PF ou PJ',
                   requiredField: true,
-                ),
-              ),
-              SizedBox(
-                width: telaGrande ? 320 : (telaMedia ? 320 : double.infinity),
-                child: _buildTextField(
-                  context: context,
-                  controller: _idUnicoDaEmpresaController,
-                  label: 'ID único da empresa',
-                  icon: Icons.business_outlined,
-                  hintText: 'Obrigatório para auto-cadastro público',
-                  requiredField: _habilitarAutoCadastro,
                 ),
               ),
               SizedBox(
@@ -1600,96 +1227,6 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
           ),
         );
 
-        final Widget autoCadastro = _buildSectionCard(
-          context: context,
-          title: 'Auto-cadastro por link',
-          subtitle:
-              'Gere, copie e envie o link para o cliente finalizar cadastro.',
-          icon: Icons.link_outlined,
-          child: Column(
-            children: <Widget>[
-              _buildSwitchTile(
-                context: context,
-                title: 'Habilitar auto-cadastro',
-                subtitle:
-                    'Quando ativo, o cliente recebe um link para revisar e completar os dados.',
-                value: _habilitarAutoCadastro,
-                onChanged: (bool value) => _habilitarAutoCadastro = value,
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: <Widget>[
-                  SizedBox(
-                    width:
-                        telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
-                    child: _buildTextField(
-                      context: context,
-                      controller: _canalEnvioLinkController,
-                      label: 'Canal de envio',
-                      icon: Icons.alt_route_outlined,
-                      hintText: 'WhatsApp, E-mail, SMS',
-                    ),
-                  ),
-                  SizedBox(
-                    width:
-                        telaGrande ? 360 : (telaMedia ? 320 : double.infinity),
-                    child: _buildTextField(
-                      context: context,
-                      controller: _destinoEnvioLinkController,
-                      label: 'Destino do envio',
-                      icon: Icons.send_outlined,
-                      hintText: '+55... ou email@dominio.com',
-                      requiredField: _habilitarAutoCadastro,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _buildTextField(
-                context: context,
-                controller: _linkAutoCadastroController,
-                label: 'Link de auto-cadastro',
-                icon: Icons.link,
-                readOnly: true,
-              ),
-              const SizedBox(height: 16),
-              _buildTextField(
-                context: context,
-                controller: _mensagemConviteController,
-                label: 'Mensagem de convite',
-                icon: Icons.message_outlined,
-                maxLines: 3,
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: <Widget>[
-                  OutlinedButton.icon(
-                    onPressed:
-                        _habilitarAutoCadastro ? _gerarLinkAutoCadastro : null,
-                    icon: const Icon(Icons.auto_awesome_outlined),
-                    label: const Text('Gerar link'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed:
-                        _habilitarAutoCadastro ? _copiarLinkAutoCadastro : null,
-                    icon: const Icon(Icons.copy_outlined),
-                    label: const Text('Copiar link'),
-                  ),
-                  FilledButton.icon(
-                    onPressed:
-                        _habilitarAutoCadastro ? _simularEnvioLink : null,
-                    icon: const Icon(Icons.send_outlined),
-                    label: const Text('Enviar para cliente'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
 
         final Widget observacoes = _buildSectionCard(
           context: context,
@@ -1735,8 +1272,6 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                                 const SizedBox(height: 20),
                                 financeiroCredito,
                                 const SizedBox(height: 20),
-                                autoCadastro,
-                                const SizedBox(height: 20),
                                 observacoes,
                               ],
                             ),
@@ -1758,8 +1293,6 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                           enderecoCliente,
                           const SizedBox(height: 20),
                           financeiroCredito,
-                          const SizedBox(height: 20),
-                          autoCadastro,
                           const SizedBox(height: 20),
                           observacoes,
                           const SizedBox(height: 20),

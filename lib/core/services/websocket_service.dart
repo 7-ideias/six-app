@@ -1,3 +1,4 @@
+import 'customer_invite.dart';
 import 'connection_art.dart';
 import 'connection_monitor.dart';
 import 'dart:async';
@@ -171,6 +172,7 @@ void _onConnect({
     '/topic/system/assets',
     '/user/queue/chat-suporte',
     '/user/queue/permissoes',
+    '/user/queue/auto-customer',
   ];
 
   for (final String destination in destinations) {
@@ -182,6 +184,7 @@ void _onConnect({
   }
 
   unawaited(NovosAcessosService.instance.atualizar());
+  unawaited(CustomerCompletions.sync());
   unawaited(NotificacaoEventoSyncService().sincronizarAvisosPermissoes());
 
   debugPrint('Conectado ao WebSocket em ${destinations.join(', ')}');
@@ -196,7 +199,9 @@ void _assinarDestino({
     destination: destination,
     callback: (StompFrame frame) {
       if (!_ehConexaoAtual(generation) ||
-          !identical(_inboxInscrita, NotificacaoService().inbox)) return;
+          !identical(_inboxInscrita, NotificacaoService().inbox)) {
+        return;
+      }
 
       final String? body = frame.body;
       debugPrint('Mensagem recebida em $destination: $body');
@@ -210,6 +215,10 @@ void _assinarDestino({
                 ? decoded
                 : Map<String, dynamic>.from(decoded as Map);
 
+        if (destination == '/user/queue/auto-customer') {
+          if (jsonBody['idUnicoDaEmpresa'] == _inboxInscrita?.company) unawaited(CustomerCompletions.sync());
+          return;
+        }
         if (destination == '/user/queue/permissoes' && jsonBody['tipoDeEvento'] == 'COLABORADOR_INATIVO') {
           final inbox = NotificacaoService().inbox;
           if (inbox != null && inbox.acceptsPush(jsonBody)) revokedCompany.value = inbox.company;

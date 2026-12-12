@@ -625,12 +625,6 @@ class _ClienteAutoCadastroPublicoPageState
                                 CampoPessoa.documento,
                                 'Documento (CPF/CNPJ)',
                                 enabled: !_linkJaUtilizado,
-                                validator: (String? value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'Campo obrigatório';
-                                  }
-                                  return null;
-                                },
                               ),
                               const SizedBox(height: 12),
                               _field(
@@ -638,6 +632,12 @@ class _ClienteAutoCadastroPublicoPageState
                                 CampoPessoa.telefone,
                                 'Telefone / WhatsApp',
                                 enabled: !_linkJaUtilizado,
+                                validator: (String? value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Campo obrigatório';
+                                  }
+                                  return null;
+                                },
                                 keyboardType: TextInputType.phone,
                               ),
                               const SizedBox(height: 12),

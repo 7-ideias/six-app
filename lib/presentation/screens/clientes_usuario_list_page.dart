@@ -1,3 +1,7 @@
+import '../../l10n/customer_invite.dart';
+import 'dart:async';
+import '../../core/services/customer_invite.dart';
+import '../../core/services/notificacao_service.dart';
 import '../components/user_profile_avatar_image.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -68,9 +72,26 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
         .toList(growable: false);
   }
 
+  late final StreamSubscription<Object> _completions;
+
+  Future<void> _viewCreated(String? id) async {
+    if (!mounted || id == null) return;
+    if (!_clientes.any((item) => item.id == id)) await _reload();
+    if (!mounted) return;
+    for (final item in _clientes) {
+      if (item.id == id && item.idUnicoDaEmpresa == NotificacaoService().inbox?.company) {
+        _history(item);
+        return;
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _completions = CustomerCompletions.changes.stream.listen((event) {
+      if (mounted && event.company == NotificacaoService().inbox?.company) _reload();
+    });
     _api = widget.apiClient ?? HttpClienteUsuarioApiClient();
     _reload();
   }
@@ -78,6 +99,7 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
   @override
   void dispose() {
     _search.dispose();
+    _completions.cancel();
     super.dispose();
   }
 
@@ -155,8 +177,14 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
     );
   }
 
-  void _openAutoCadastro() {
-    showClienteAutoCadastroLinkDialog(context);
+  Future<void> _openCreateOptions() async {
+    final action = await showCustomerJourney(context);
+    if (!mounted) return;
+    if (action == 'manual') {
+      _openForm();
+    } else {
+      await _viewCreated(action);
+    }
   }
 
   @override
@@ -200,16 +228,8 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
           label: Text(SixWebOperationalTexts.action(context, 'common.refresh')),
           style: _outlinedCtaStyle(),
         ),
-        OutlinedButton.icon(
-          onPressed: _loading ? null : _openAutoCadastro,
-          icon: const Icon(Icons.link_outlined),
-          label: Text(
-            SixWebOperationalTexts.action(context, 'clientes.autoRegistration'),
-          ),
-          style: _outlinedCtaStyle(),
-        ),
         if (_clientes.isNotEmpty) FilledButton.icon(
-          onPressed: _loading ? null : () => _openForm(),
+          onPressed: _loading ? null : _openCreateOptions,
           icon: const Icon(Icons.person_add_alt_1_rounded),
           label: Text(
             SixWebOperationalTexts.action(context, 'clientes.newCustomer'),
@@ -603,9 +623,9 @@ class _ClientesUsuarioListPageState extends State<ClientesUsuarioListPage> {
         'Cadastre clientes para registrar vendas, serviços e compras a prazo.',
     icon: Icons.person_add_alt_1_rounded,
     child: FilledButton.icon(
-      onPressed: () => _openForm(),
+      onPressed: _openCreateOptions,
       icon: const Icon(Icons.person_add_alt_1_rounded),
-      label: const Text('Novo cliente'),
+      label: Text(context.invite('new')),
     ),
   );
 

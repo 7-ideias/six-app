@@ -672,3 +672,34 @@
     transition-duration: 0.01ms;
   }
 }
+
+.customer-signup-page [hidden] { display:none !important; }
+.customer-signup-page .customer-signup-main { max-width: 620px; margin:auto; }
+.customer-signup-page .catalog-topbar-inner { max-width: 680px; }
+.customer-signup-page .catalog-brand { min-width:0; overflow-wrap:anywhere; }
+.customer-signup-page h1 { font-size:clamp(1.45rem, 4vw, 1.9rem); margin:0; letter-spacing:-.035em; }
+.customer-signup-page summary { font-weight:650; color:#204ab3; cursor:pointer; padding:10px 0; }
+.customer-signup-page details[open] summary { margin-bottom:10px; }
+.customer-signup-page footer { text-align:center; padding:20px; font-size:.78rem; color:#53637a; }
+[data-customer-success] { text-align:center; overflow-wrap:anywhere; }
+.done { background:#d6f8ec; color:#08644a; margin:0 auto 20px; font-size:38px; line-height:72px; border-radius:50%; width:72px; }
+@media (prefers-reduced-motion:no-preference) {
+  .done { animation:confirm-signup .4s ease-out; }
+  @keyframes confirm-signup { from { opacity:0; transform:scale(.6); } 75% { transform:scale(1.08); } }
+}
+@media (prefers-color-scheme:dark) {
+  body.customer-signup-page { background:#0c1628; color-scheme:dark; }
+  .customer-signup-page :is(.customer-card,.catalog-topbar,.input-shell,.person-choice label) { background:#152339; border-color:#475972; }
+  .customer-signup-page :is(h1,h2,label,legend,summary,footer,p,.catalog-brand strong,.terms-check span,.person-choice span,input) {color:#e3ecff;}
+  .customer-signup-page .input-shell input { background:transparent; color:#f4f7ff; }
+  .customer-signup-page .person-choice label:has(input:checked) {background:#23458b;}
+}
+.customer-signup-page .catalog-topbar-inner .language-switcher { width:auto; min-width:0; flex:0 0 auto; }
+.customer-signup-page .language-switcher button { min-width:36px; width:auto; padding-inline:7px; }
+.customer-signup-page .catalog-brand strong { white-space:normal; line-height:1.15; }
+.customer-signup-page .catalog-brand-mark { flex-shrink:0; display:grid; place-items:center; }
+@media (prefers-color-scheme:dark) {
+  .customer-signup-page .person-choice label:has(input) { background:transparent; }
+  .customer-signup-page .person-choice label input + span { background:#192c47; color:#e6ecfc; border-color:#526582; }
+  .customer-signup-page .person-choice label input:checked + span {background:#224da6; color:white;}
+}
