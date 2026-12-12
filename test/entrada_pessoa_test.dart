@@ -128,10 +128,11 @@ void main() {
       testWidgets('limite e e-mail em cliente=$cliente mobile=$mobile', (
         tester,
       ) async {
-        await tester.binding.setSurfaceSize(
-          mobile ? const Size(390, 850) : const Size(1500, 1030),
-        );
-        addTearDown(() => tester.binding.setSurfaceSize(null));
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize =
+            mobile ? const Size(390, 850) : const Size(1500, 1030);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
         await tester.pumpWidget(
           ChangeNotifierProvider(
             create:
@@ -167,6 +168,15 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 2));
         await tester.pump(const Duration(seconds: 1));
+        if (cliente && !mobile) {
+          final modal = find.byKey(const Key('cliente-modal'));
+          expect(tester.getSize(modal).width, 1368);
+          expect(tester.getSize(modal).height, closeTo(1030 * .84, .01));
+          tester.view.physicalSize = const Size(1280, 800);
+          await tester.pumpAndSettle();
+          expect(tester.getSize(modal), const Size(1232, 672));
+          expect(tester.takeException(), isNull);
+        }
         if (mobile) {
           if (!cliente) {
             await tester.tap(find.text('Continuar'));

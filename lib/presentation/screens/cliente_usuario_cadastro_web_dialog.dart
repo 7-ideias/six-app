@@ -467,7 +467,7 @@ class _ClienteUsuarioCadastroWebBodyState
       order: 1,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: tokens.cardBackground,
           borderRadius: BorderRadius.circular(22),
@@ -535,7 +535,7 @@ class _ClienteUsuarioCadastroWebBodyState
           borderRadius: BorderRadius.circular(18),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            constraints: const BoxConstraints(minHeight: 112),
+            constraints: const BoxConstraints(minHeight: 92),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
@@ -1599,9 +1599,8 @@ class _ClienteUsuarioCadastroWebBodyState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const SizedBox(height: 22),
                     _journeySelector(compact),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 16),
                     if (telaMedia)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,

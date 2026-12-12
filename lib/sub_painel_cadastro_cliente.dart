@@ -72,27 +72,20 @@ class SubPainelCadastroCliente extends StatelessWidget {
       },
       child: Focus(
         autofocus: true,
-        child: Center(
-          child: Container(
-            width: size.width * 0.9,
-            height: size.height * 0.9,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: tokens.surfaceElevated,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: tokens.cardBorder),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.14),
-                  blurRadius: 32,
-                  offset: const Offset(0, 18),
-                ),
-              ],
-            ),
-            child: Theme(
-              data: modalTheme,
-              child: Material(color: tokens.surfaceElevated, child: body),
-            ),
+        child: Dialog(
+          insetPadding: const EdgeInsets.all(24),
+          backgroundColor: tokens.surfaceElevated,
+          surfaceTintColor: Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+            side: BorderSide(color: tokens.cardBorder),
+          ),
+          child: SizedBox(
+            key: const Key('cliente-modal'),
+            width: 1368,
+            height: size.height * 0.84,
+            child: Theme(data: modalTheme, child: body),
           ),
         ),
       ),
