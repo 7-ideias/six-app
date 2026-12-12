@@ -69,8 +69,20 @@
           </button>
         </section>
         <section class="auth-card customer-card" data-customer-card hidden>
+          <div id="review-auth" class="customer-form" hidden>
+            <h1 data-i18n="review.identity"></h1>
+            <p data-i18n="review.instructions"></p>
+            <button type="button" id="review-send" class="button button-primary" data-i18n="review.send"></button>
+            <div id="review-check" hidden>
+              <label for="review-code" data-i18n="review.code"></label>
+              <div class="input-shell"><input id="review-code" autocomplete="one-time-code" inputmode="numeric" maxlength="6"></div>
+              <button type="button" class="button button-primary" id="review-verify" data-i18n="review.verify"></button>
+            </div>
+            <p id="review-message" role="status"></p>
+          </div>
           <form class="customer-form" data-customer-form novalidate>
             <h1 data-i18n="signup.heading">Faça seu cadastro</h1>
+            <p id="review-note" hidden></p>
             <input name="documentoOriginal" type="hidden">
               <fieldset class="person-choice">
                 <legend data-i18n="form.personType">Tipo de pessoa</legend>

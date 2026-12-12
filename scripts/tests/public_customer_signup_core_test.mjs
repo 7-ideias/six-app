@@ -171,3 +171,15 @@ test('sem JavaScript o aviso é acessível e o carregamento começa oculto', () 
   assert.match(source, /<noscript>\s*<p[^>]*data-i18n="noscript.message"[^>]*>[^<]*JavaScript[^<]*<\/p>\s*<\/noscript>/);
   assert.match(source, /<section[^>]*data-customer-loading[^>]* hidden>/);
 });
+
+import { changedReviewFields } from '../../web/site-assets/js/customer-review.mjs';
+
+test('review only submits edits and excludes confirmation and customer type', () => {
+  const fields = Object.entries({nome:'Ana', cidade:'Itajaí', tipoPessoa:'PF', consentimento:'on'});
+  assert.deepEqual(changedReviewFields(fields, {nome:'Ana', cidade:'Itajaí'}, false), {});
+  assert.deepEqual(changedReviewFields(fields, {nome:'Ana'}, false), {cidade:'Itajaí'});
+});
+
+test('blind proposals never clear existing fields with blanks', () => {
+  assert.deepEqual(changedReviewFields([['email','  '],['cidade',' Itajaí ']], {}, true), {cidade:'Itajaí'});
+});

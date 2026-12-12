@@ -167,6 +167,9 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
     }
   }
 
+  bool get podeAcessarClientes => ehAdministrador || podeEditarCliente ||
+      autorizacoes.permissoesAdicionais.contains('CLIENTES_REVISAO_SOLICITAR') ||
+      autorizacoes.permissoesAdicionais.contains('CLIENTES_REVISAO_APROVAR');
   bool get podeEditarCliente => autorizacoes.objClientesPode.podeEditarCliente;
   bool get podeCadastrarServico => autorizacoes.podeCadastrarServico;
   bool podeCadastrarTipo(String tipo) =>

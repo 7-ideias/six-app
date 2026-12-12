@@ -913,6 +913,8 @@ List<PermissaoColaborador> _permissoesDoItem(WebNavigationItem item) {
           .toList(),
     WebNavigationDestination.peopleCustomers => const [
       PermissaoColaborador.clientes,
+      PermissaoColaborador.solicitarRevisao,
+      PermissaoColaborador.aprovarRevisao,
     ],
     WebNavigationDestination.catalogProducts => const [
       PermissaoColaborador.produtos,

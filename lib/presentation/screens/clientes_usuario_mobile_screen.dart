@@ -1,3 +1,7 @@
+import '../../core/services/customer_review_service.dart';
+import '../../l10n/customer_review.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
+import 'customer_review_mobile.dart';
 import 'dart:async';
 import '../../core/services/customer_invite.dart';
 import '../../core/services/notificacao_service.dart';
@@ -70,6 +74,7 @@ class _ClientesUsuarioMobileScreenState
     );
     return _clientes
         .where((ClienteUsuario cliente) {
+          if (!_reviews.matches(cliente.id)) return false;
           if (_statusFilter == _ClienteStatusFilter.ativos && !cliente.ativo) {
             return false;
           }
@@ -86,6 +91,18 @@ class _ClientesUsuarioMobileScreenState
           return source.contains(term);
         })
         .toList(growable: false);
+  }
+
+  final _reviews = ReviewIndex();
+  late final StreamSubscription<String> _reviewUpdates;
+
+  bool get _canEdit {
+    final auth = context.read<ColaboradorAutorizacoesProvider?>();
+    return auth == null || auth.ehAdministrador || auth.podeEditarCliente;
+  }
+
+  void _refreshReviews() {
+    if (mounted) setState(() {});
   }
 
   late final StreamSubscription<Object> _completions;
@@ -105,6 +122,10 @@ class _ClientesUsuarioMobileScreenState
   @override
   void initState() {
     super.initState();
+    _reviews.addListener(_refreshReviews);
+    _reviewUpdates = ReviewIndex.changed.stream.listen((company) {
+      if (mounted && company == _response?.idUnicoDaEmpresa) _reload();
+    });
     _completions = CustomerCompletions.changes.stream.listen((event) {
       if (mounted && event.company == NotificacaoService().inbox?.company) _reload();
     });
@@ -115,6 +136,8 @@ class _ClientesUsuarioMobileScreenState
   @override
   void dispose() {
     _search.dispose();
+    _reviewUpdates.cancel();
+    _reviews.dispose();
     _completions.cancel();
     super.dispose();
   }
@@ -133,6 +156,7 @@ class _ClientesUsuarioMobileScreenState
         _response = data;
         _loading = false;
       });
+      unawaited(_reviews.refresh(data.idUnicoDaEmpresa));
     } on ClienteUsuarioApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -486,7 +510,7 @@ class _ClientesUsuarioMobileScreenState
                 : Icons.filter_alt_rounded,
           ),
         ),
-        IconButton(
+        if (_canEdit) IconButton(
           tooltip: context.invite('new'),
           onPressed: _loading ? null : _openCreateOptions,
           icon: Icon(Icons.add_rounded),
@@ -522,6 +546,17 @@ class _ClientesUsuarioMobileScreenState
         padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 96),
         children: <Widget>[
           SixStaggeredEntry(child: _headerCard()),
+          if (_reviews.enabled) Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Wrap(spacing: 8, children: [
+              for (final key in ['pending','active'])
+                FilterChip(
+                  selected: _reviews.filter == key,
+                  label: Text("${context.review(key == 'pending' ? 'pendingCount' : 'activeCount')} (${key == 'pending' ? _reviews.pending.length : _reviews.active.length})"),
+                  onSelected: (_) => _reviews.select(key),
+                ),
+            ]),
+          ),
           SizedBox(height: 14),
           SixStaggeredEntry(
             delay: Duration(milliseconds: 60),
@@ -1115,6 +1150,8 @@ class _ClientesUsuarioMobileScreenState
                       ),
                     ),
                     SizedBox(height: 4),
+                    if (_reviews.status(cliente.id) case final String status)
+                      Text(context.review(status), style: TextStyle(color: _accentColor, fontWeight: FontWeight.w700)),
                     Text(
                       _clientCardSubtitle(cliente),
                       maxLines: 1,
@@ -1362,7 +1399,7 @@ class _ClientesUsuarioMobileScreenState
                             ],
                           ),
                         ),
-                        NovoAcesso(PermissaoColaborador.clientes, child: IconButton(
+                        if (_canEdit) NovoAcesso(PermissaoColaborador.clientes, child: IconButton(
                           tooltip: 'Editar cliente',
                           onPressed: () {
                             Navigator.of(bottomSheetContext).pop();
@@ -1373,6 +1410,20 @@ class _ClientesUsuarioMobileScreenState
                       ],
                     ),
                     SizedBox(height: 18),
+                    if (_reviews.enabled) ...[
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(bottomSheetContext);
+                          Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => CustomerReviewMobile(cliente),
+                          ));
+                        },
+                        icon: const Icon(Icons.manage_accounts_outlined),
+                        label: Text(context.review(_reviews.pending.contains(cliente.id) ? 'review' :
+                            _reviews.active.contains(cliente.id) ? 'open' : _reviews.canRequest ? 'request' : 'history')),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     _detailSection(
                       title: 'Contato e identificação',
                       children: <Widget>[

@@ -1,3 +1,4 @@
+import 'customer_review_service.dart';
 import 'customer_invite.dart';
 import 'connection_art.dart';
 import 'connection_monitor.dart';
@@ -185,6 +186,7 @@ void _onConnect({
 
   unawaited(NovosAcessosService.instance.atualizar());
   unawaited(CustomerCompletions.sync());
+  unawaited(ReviewIndex.sync());
   unawaited(NotificacaoEventoSyncService().sincronizarAvisosPermissoes());
 
   debugPrint('Conectado ao WebSocket em ${destinations.join(', ')}');
@@ -216,7 +218,14 @@ void _assinarDestino({
                 : Map<String, dynamic>.from(decoded as Map);
 
         if (destination == '/user/queue/auto-customer') {
-          if (jsonBody['idUnicoDaEmpresa'] == _inboxInscrita?.company) unawaited(CustomerCompletions.sync());
+          if (jsonBody['idUnicoDaEmpresa'] == _inboxInscrita?.company) {
+            if (jsonBody['review'] == true) {
+              ReviewIndex.changed.add(_inboxInscrita!.company);
+              unawaited(ReviewIndex.sync());
+            } else {
+              unawaited(CustomerCompletions.sync());
+            }
+          }
           return;
         }
         if (destination == '/user/queue/permissoes' && jsonBody['tipoDeEvento'] == 'COLABORADOR_INATIVO') {

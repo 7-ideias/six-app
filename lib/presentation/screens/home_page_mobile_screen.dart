@@ -675,7 +675,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
                         'REPAROS': () => _openTodaySection(
                           WorkspaceHomeSection.technicalServices,
                         ),
-                      if (ehAdmin || autorizacoes.podeEditarCliente)
+                      if (ehAdmin || autorizacoes.podeAcessarClientes)
                         'COMUNICACAO': () => _navigateTo(
                           context,
                           const ClientesUsuarioMobileScreen(),
