@@ -1,3 +1,6 @@
+import '../../providers/fornecedor_cadastro_controller.dart';
+import '../components/fornecedor_campo.dart';
+import '../components/web/six_web_animated_dialog.dart';
 import '../components/user_profile_avatar_image.dart';
 import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -134,41 +137,43 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
 
   Future<void> _editar([FornecedorUsuario? atual]) async {
     if (atual == null && !_acesso.cadastrar) return;
-    final mobile = MediaQuery.sizeOf(context).width < 700;
-    Future<FornecedorUsuario> salvar(FornecedorUsuarioDraft draft) =>
-        atual == null ? _api.cadastrar(draft) : _api.atualizar(atual.id, draft);
+    final empresa = _empresaProvider.empresa;
+    Future<FornecedorUsuario> salvar(FornecedorUsuarioDraft draft) async {
+      if (!identical(empresa, _empresaProvider.empresa)) {
+        throw const FornecedorUsuarioApiException(403, '');
+      }
+      return atual == null ? _api.cadastrar(draft) : _api.atualizar(atual.id, draft);
+    }
+
     final form = _FornecedorEditor(
+      existentes: _fornecedores,
+      regiao:
+          context.read<LocaleSettingsProvider?>()?.countryCode ??
+          Localizations.localeOf(context).countryCode ??
+          '',
       atual: atual,
       onSave: salvar,
       podeEditar: atual == null || _acesso.editar,
       podeAlterarAtivo: atual == null || (_acesso.editar && _acesso.inativar),
     );
-    final FornecedorUsuario? salvo;
-    if (mobile) {
-      salvo = await showSixWebModalSheet<FornecedorUsuario>(
-        context: context,
-        useSafeArea: true,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (context) =>
-            FractionallySizedBox(heightFactor: .94, child: form),
-      );
-    } else {
-      salvo = await showSixWebDialog<FornecedorUsuario>(
-        context: context,
-        builder: (context) => Dialog(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 690, maxHeight: 760),
-            child: form,
+    final salvo = await showSixWebDialog<FornecedorUsuario>(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (context) => Dialog(
+            backgroundColor: WebThemeTokens.of(context).surfaceElevated,
+            insetPadding: const EdgeInsets.all(14),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720, maxHeight: 820),
+              child: form,
+            ),
           ),
-        ),
-      );
-    }
+    );
     if (salvo != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            atual == null ? 'Fornecedor cadastrado.' : 'Fornecedor atualizado.',
+            context.t(atual == null ? 'supplier.created' : 'supplier.updated'),
           ),
         ),
       );
@@ -601,7 +606,11 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
 }
 
 class _FornecedorEditor extends StatefulWidget {
+  final List<FornecedorUsuario> existentes;
+  final String regiao;
   const _FornecedorEditor({
+    required this.existentes,
+    required this.regiao,
     this.atual,
     required this.onSave,
     required this.podeEditar,
@@ -615,118 +624,237 @@ class _FornecedorEditor extends StatefulWidget {
 }
 
 class _FornecedorEditorState extends State<_FornecedorEditor> {
-  String? _novaFoto;
-  final _formKey = GlobalKey<FormState>();
-  final Map<String, TextEditingController> _campos = {};
-  late bool _ativo;
-  late String _tipoPessoa;
-  bool _salvando = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final a = widget.atual;
-    _ativo = a?.ativo ?? true;
-    _tipoPessoa = a?.tipoPessoa == 'PF' ? 'PF' : 'PJ';
-    final valores = <String, String>{
-      'nome': a?.nome ?? '',
-      'documento': a?.documento ?? '',
-      'telefone': a?.telefone ?? '',
-      'email': a?.email ?? '',
-      'cep': a?.cep ?? '',
-      'logradouro': a?.logradouro ?? '',
-      'numero': a?.numero ?? '',
-      'complemento': a?.complemento ?? '',
-      'bairro': a?.bairro ?? '',
-      'cidade': a?.cidade ?? '',
-      'uf': a?.uf ?? '',
-      'pais': a?.pais ?? '',
-      'contatoResponsavel': a?.contatoResponsavel ?? '',
-      'condicoesPagamento': a?.condicoesPagamento ?? '',
-      'observacoes': a?.observacoes ?? '',
-    };
-    for (final item in valores.entries) {
-      _campos[item.key] = TextEditingController(text: item.value);
-    }
-  }
-
+  late final c = FornecedorCadastroController(
+    widget.atual,
+    widget.existentes,
+    widget.regiao,
+  );
+  final form = GlobalKey<FormState>();
+  final scroll = ScrollController();
+  String t(String k) => context.t('supplier.$k');
+  String get titulo => t(
+    widget.atual == null
+        ? 'create'
+        : widget.podeEditar
+        ? 'edit'
+        : 'view',
+  );
   @override
   void dispose() {
-    for (final c in _campos.values) {
-      c.dispose();
-    }
+    scroll.dispose();
+    c.dispose();
     super.dispose();
   }
 
-  String _valor(String chave) => _campos[chave]!.text;
-  Widget _campo(
-    String chave,
-    String rotulo, {
-    bool obrigatorio = false,
-    TextInputType? teclado,
-    int maxLines = 1,
-  }) => TextFormField(
-    key: Key('fornecedor-campo-$chave'),
-    controller: _campos[chave],
-    enabled: widget.podeEditar,
-    keyboardType: teclado,
-    maxLines: maxLines,
-    decoration: InputDecoration(
-      labelText: rotulo,
-      border: const OutlineInputBorder(),
-    ),
-    validator: (value) {
-      final texto = value?.trim() ?? '';
-      if (obrigatorio && texto.isEmpty) return 'Campo obrigatório';
-      if (chave == 'email' && texto.isNotEmpty && !texto.contains('@'))
-        return 'E-mail inválido';
-      return null;
-    },
-  );
+  void ir(int i) {
+    FocusScope.of(context).unfocus();
+    if (scroll.hasClients) scroll.jumpTo(0);
+    c.mudar(() => c.etapa = i);
+  }
 
-  Future<void> _salvar() async {
-    if (!widget.podeEditar || !_formKey.currentState!.validate() || _salvando)
+  Future<void> avancar() async {
+    if (c.salvando || !widget.podeEditar) return;
+    if (!c.valido) {
+      ir(0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) form.currentState?.validate();
+      });
       return;
-    setState(() => _salvando = true);
-    try {
-      final salvo = await widget.onSave(
-        FornecedorUsuarioDraft(
-          foto: _novaFoto,
-          ativo: _ativo,
-          tipoPessoa: _tipoPessoa,
-          nome: _valor('nome'),
-          documento: _valor('documento'),
-          telefone: _valor('telefone'),
-          email: _valor('email'),
-          cep: _valor('cep'),
-          logradouro: _valor('logradouro'),
-          numero: _valor('numero'),
-          complemento: _valor('complemento'),
-          bairro: _valor('bairro'),
-          cidade: _valor('cidade'),
-          uf: _valor('uf'),
-          pais: _valor('pais'),
-          contatoResponsavel: _valor('contatoResponsavel'),
-          condicoesPagamento: _valor('condicoesPagamento'),
-          observacoes: _valor('observacoes'),
-        ),
-      );
-      if (mounted) Navigator.of(context).pop(salvo);
-    } catch (error) {
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.toString())));
-    } finally {
-      if (mounted) setState(() => _salvando = false);
+    }
+    if (form.currentState?.validate() != true) return;
+    if (!c.ultimo) {
+      ir(c.etapa + 1);
+      return;
+    }
+    final salvo = await c.salvar(widget.onSave);
+    if (!mounted) return;
+    if (salvo != null) {
+      Navigator.pop(context, salvo);
+    } else if (scroll.hasClients) {
+      scroll.jumpTo(0);
     }
   }
 
+  Future<void> fechar() async {
+    if (c.salvando) return;
+    if (c.alterado) {
+      final descartar = await showSixWebAnimatedDialog<bool>(
+        context: context,
+        builder:
+            (ctx) => AlertDialog(
+              title: Text(t('discard')),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(t('stay')),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(t('exit')),
+                ),
+              ],
+            ),
+      );
+      if (descartar != true) return;
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
+  Widget campo(String id) => FornecedorCampo(
+    c,
+    id,
+    editavel: widget.podeEditar,
+    fundo: WebThemeTokens.of(context).inputBackground,
+  );
+  Widget get ativo => SwitchListTile.adaptive(
+    title: NovoAcesso(
+      widget.atual != null && widget.podeAlterarAtivo
+          ? PermissaoColaborador.fornecedoresDisable
+          : null,
+      child: Text(t('active')),
+    ),
+    subtitle: Text(t('history')),
+    value: c.ativo,
+    onChanged:
+        widget.podeAlterarAtivo && !c.salvando
+            ? (v) {
+              c.mudar(() => c.ativo = v);
+              if (widget.atual != null) {
+                registrarAcessoAberto(
+                  context,
+                  PermissaoColaborador.fornecedoresDisable,
+                );
+              }
+            }
+            : null,
+  );
+  Widget get pessoa => SegmentedButton<String>(
+    segments: [
+      ButtonSegment(value: 'PJ', label: Text(t('company'))),
+      ButtonSegment(value: 'PF', label: Text(t('person'))),
+    ],
+    selected: {c.tipo},
+    onSelectionChanged:
+        widget.podeEditar && !c.salvando
+            ? (v) => c.mudar(() => c.tipo = v.first)
+            : null,
+  );
+  Widget get foto => PessoaFotoCampo(
+    foto: c.foto ?? widget.atual?.foto,
+    onChanged:
+        widget.podeEditar && !c.salvando
+            ? (v) => c.mudar(() => c.foto = v)
+            : null,
+  );
   @override
   Widget build(BuildContext context) {
-    registrarAcessoVisivel(context, widget.atual == null ? PermissaoColaborador.fornecedoresCreate : widget.podeEditar ? PermissaoColaborador.fornecedoresEdit : null);
+    registrarAcessoVisivel(
+      context,
+      widget.atual == null
+          ? PermissaoColaborador.fornecedoresCreate
+          : widget.podeEditar
+          ? PermissaoColaborador.fornecedoresEdit
+          : null,
+    );
+    return ListenableBuilder(
+      listenable: c,
+      builder:
+          (context, _) => PopScope<FornecedorUsuario>(
+            canPop: false,
+            onPopInvokedWithResult: (ok, _) {
+              if (!ok) fechar();
+            },
+            child: AbsorbPointer(absorbing: c.salvando, child: conteudo()),
+          ),
+    );
+  }
+
+  Widget modalidade(bool completa) {
+    final tokens = WebThemeTokens.of(context);
+    final selecionada = completa == c.completo;
+    return Expanded(
+      child: Semantics(
+        selected: selecionada,
+        button: true,
+        child: Material(
+          color: selecionada ? tokens.selectedBackground : tokens.surfaceMuted,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: selecionada ? tokens.selectedBorder : tokens.cardBorder,
+            ),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () {
+              if (!selecionada) {
+                ir(0);
+                c.mudar(() => c.completo = completa);
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Icon(
+                    selecionada
+                        ? Icons.check_circle_rounded
+                        : completa
+                        ? Icons.fact_check_outlined
+                        : Icons.bolt_rounded,
+                    color: selecionada ? tokens.info : tokens.secondaryText,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t(completa ? 'full' : 'simple'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: tokens.primaryText,
+                          ),
+                        ),
+                        Text(
+                          t(completa ? 'fullHint' : 'simpleHint'),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: tokens.secondaryText),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget par(String a, String b) => LayoutBuilder(
+    builder:
+        (_, box) =>
+            box.maxWidth < 480
+                ? Column(spacing: 14, children: [campo(a), campo(b)])
+                : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 14,
+                  children: [
+                    Expanded(child: campo(a)),
+                    Expanded(child: campo(b)),
+                  ],
+                ),
+  );
+  Widget conteudo() {
+    final tokens = WebThemeTokens.of(context);
     final theme = Theme.of(context);
+    final edicao = widget.atual != null;
+    final etapas = FornecedorCadastroController.etapas;
+    final total = c.completo ? 3 : 1;
     return Padding(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -734,17 +862,15 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
             children: [
               Expanded(
                 child: Text(
-                  widget.atual == null
-                      ? 'Cadastrar fornecedor'
-                      : 'Consultar / editar fornecedor',
+                  titulo,
                   style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
               IconButton(
                 tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                onPressed: _salvando ? null : () => Navigator.of(context).pop(),
+                onPressed: fechar,
                 icon: const Icon(Icons.close_rounded),
               ),
             ],
@@ -752,97 +878,100 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
           const Divider(),
           Expanded(
             child: Form(
-              key: _formKey,
+              key: form,
               child: SingleChildScrollView(
+                controller: scroll,
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 14,
                   children: [
-                    SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(
-                          value: 'PJ',
-                          label: Text('Pessoa jurídica'),
+                    if (!edicao) ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 10,
+                        children: [modalidade(false), modalidade(true)],
+                      ),
+                      Text(
+                        "${t('step').replaceAll('{n}', '${c.etapa + 1}').replaceAll('{total}', '$total')} · ${t(etapas[c.etapa])}",
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      Row(
+                        spacing: 6,
+                        children: [
+                          for (int i = 0; i < total; i++)
+                            Expanded(
+                              child: Container(
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(5),
+                                  color:
+                                      i <= c.etapa
+                                          ? tokens.info
+                                          : tokens.divider,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ] else
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          for (int i = 0; i < 3; i++)
+                            ChoiceChip(
+                              label: Text(
+                                '${t(etapas[i])} · ${t(c.situacao(i))}',
+                              ),
+                              selected: c.etapa == i,
+                              onSelected: (_) => ir(i),
+                            ),
+                        ],
+                      ),
+                    if (c.erro != null && c.erro != 'duplicate')
+                      Text(t(c.erro!), style: TextStyle(color: tokens.danger)),
+                    if (c.etapa == 0) ...[
+                      pessoa,
+                      foto,
+                      par('nome', 'documento'),
+                      Text(t('contact'), style: theme.textTheme.titleSmall),
+                      if (c.tipo == 'PJ' ||
+                          widget.atual?.contatoResponsavel.isNotEmpty == true)
+                        campo('contatoResponsavel'),
+                      par('telefone', 'email'),
+                    ] else if (c.etapa == 1) ...[
+                      par('pais', 'cep'),
+                      par('logradouro', 'numero'),
+                      par('complemento', 'bairro'),
+                      par('cidade', 'uf'),
+                    ] else ...[
+                      campo('condicoesPagamento'),
+                      campo('observacoes'),
+                      ativo,
+                    ],
+                    Row(
+                      children: [
+                        Icon(
+                          c.qualidade == 'ready'
+                              ? Icons.check_circle_outline
+                              : Icons.info_outline,
+                          size: 18,
+                          color: tokens.info,
                         ),
-                        ButtonSegment(
-                          value: 'PF',
-                          label: Text('Pessoa física'),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            [
+                              t(c.qualidade),
+                              if (c.sugestao != null) t(c.sugestao!),
+                            ].join(' · '),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: tokens.secondaryText,
+                            ),
+                          ),
                         ),
                       ],
-                      selected: {_tipoPessoa},
-                      onSelectionChanged: widget.podeEditar
-                          ? (selecionado) =>
-                                setState(() => _tipoPessoa = selecionado.first)
-                          : null,
-                    ),
-                    const SizedBox(height: 12),
-                    PessoaFotoCampo(
-                      foto: _novaFoto ?? widget.atual?.foto,
-                      onChanged: !widget.podeEditar || _salvando
-                          ? null
-                          : (foto) => setState(() => _novaFoto = foto),
-                    ),
-                    const SizedBox(height: 12),
-                    _campo('nome', 'Nome / razão social *', obrigatorio: true),
-                    const SizedBox(height: 12),
-                    _campo('documento', 'Documento (CPF, CNPJ ou equivalente)'),
-                    const SizedBox(height: 12),
-                    _campo('contatoResponsavel', 'Contato responsável'),
-                    const SizedBox(height: 12),
-                    _campo(
-                      'telefone',
-                      'Telefone',
-                      teclado: TextInputType.phone,
-                    ),
-                    const SizedBox(height: 12),
-                    _campo(
-                      'email',
-                      'E-mail',
-                      teclado: TextInputType.emailAddress,
-                    ),
-                    const SizedBox(height: 18),
-                    Text('Endereço', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 10),
-                    _campo('cep', 'CEP / Código postal'),
-                    const SizedBox(height: 12),
-                    _campo('logradouro', 'Endereço / Logradouro'),
-                    const SizedBox(height: 12),
-                    _campo('numero', 'Número'),
-                    const SizedBox(height: 12),
-                    _campo('complemento', 'Complemento'),
-                    const SizedBox(height: 12),
-                    _campo('bairro', 'Bairro'),
-                    const SizedBox(height: 12),
-                    _campo('cidade', 'Cidade'),
-                    const SizedBox(height: 12),
-                    _campo('uf', 'Estado / Província'),
-                    const SizedBox(height: 12),
-                    _campo('pais', 'País'),
-                    const SizedBox(height: 18),
-                    Text(
-                      'Condições comerciais',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 10),
-                    _campo(
-                      'condicoesPagamento',
-                      'Condições de pagamento',
-                      maxLines: 2,
-                    ),
-                    const SizedBox(height: 12),
-                    _campo('observacoes', 'Observações', maxLines: 3),
-                    SwitchListTile.adaptive(
-                      title: NovoAcesso(widget.atual != null && widget.podeAlterarAtivo ? PermissaoColaborador.fornecedoresDisable : null, child: const Text('Fornecedor ativo')),
-                      subtitle: const Text(
-                        'Desative sem perder o histórico do cadastro.',
-                      ),
-                      value: _ativo,
-                      onChanged: widget.podeAlterarAtivo
-                          ? (v) {
-                              setState(() => _ativo = v);
-                              if (widget.atual != null) registrarAcessoAberto(context, PermissaoColaborador.fornecedoresDisable);
-                            }
-                          : null,
                     ),
                   ],
                 ),
@@ -853,22 +982,44 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
           Row(
             children: [
               TextButton(
-                onPressed: _salvando ? null : () => Navigator.of(context).pop(),
-                child: const Text('Cancelar'),
+                onPressed:
+                    !edicao && c.etapa > 0 ? () => ir(c.etapa - 1) : fechar,
+                child: Text(
+                  !edicao && c.etapa > 0
+                      ? t('back')
+                      : MaterialLocalizations.of(context).cancelButtonLabel,
+                ),
               ),
               const Spacer(),
               if (widget.podeEditar)
-                FilledButton.icon(
-                  key: const Key('fornecedor-salvar'),
-                  onPressed: _salvando ? null : _salvar,
-                  icon: _salvando
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.check_rounded),
-                  label: Text(_salvando ? 'Salvando...' : 'Salvar fornecedor'),
+                Flexible(
+                  flex: 4,
+                  child: FilledButton.icon(
+                    key: Key(
+                      c.ultimo ? 'fornecedor-salvar' : 'fornecedor-continuar',
+                    ),
+                    onPressed: c.salvando ? null : avancar,
+                    icon:
+                        c.salvando
+                            ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                            : Icon(
+                              c.ultimo
+                                  ? Icons.check_rounded
+                                  : Icons.arrow_forward_rounded,
+                            ),
+                    label: Text(
+                      t(
+                        c.salvando
+                            ? 'saving'
+                            : c.ultimo
+                            ? 'save'
+                            : 'next',
+                      ),
+                    ),
+                  ),
                 ),
             ],
           ),
