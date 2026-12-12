@@ -575,7 +575,6 @@ class _HomePageMobileState extends State<HomePageMobile> {
       onOpenSupport: podeAcessarSuporte ? _abrirChatSuporte : null,
       child: SixMobilePageShell(
         title: context.t('mobile.nav.home'),
-        titleWidget: MobileCommerceTitle(fallback: context.t('mobile.nav.home')),
         backgroundColor: _backgroundColor,
         primaryColor: _primaryColor,
         secondaryColor: _secondaryColor,

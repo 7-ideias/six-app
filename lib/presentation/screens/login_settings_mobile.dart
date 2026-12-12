@@ -383,7 +383,7 @@ class _LoginSettingsMobileState extends State<LoginSettingsMobile> {
                                     title: LoginCompanyTexts(context).switchProfile,
                                     subtitle: mobileCommerceName(context),
                                     semanticsLabel: LoginCompanyTexts(context).switchProfile,
-                                    onTap: () => showCommerceSwitch(context, memberships, profiles: true),
+                                    onTap: () => showCommerceSwitch(context, memberships),
                                   ),
                                 if (autorizacoes.ehAdministrador)
                                   _GroupedItemData(

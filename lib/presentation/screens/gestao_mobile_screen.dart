@@ -1,4 +1,3 @@
-import 'package:sixpos/presentation/components/mobile/mobile_commerce_switch.dart';
 import '../components/mobile/six_mobile_action_card.dart';
 import '../controllers/mobile_card_order_preference_controller.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -249,9 +248,6 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
         ? NavBarMobile(initialIndex: tabIndex)
         : null;
     final Widget shell = SixMobilePageShell(
-      titleWidget: nav == null || area == null
-          ? null
-          : MobileCommerceTitle(fallback: _areaTitle(context, area)),
       title:
           isHub
               ? context.t('gestao.title', fallback: 'Gestão')

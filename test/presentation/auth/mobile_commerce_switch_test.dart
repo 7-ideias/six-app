@@ -25,8 +25,16 @@ Membership company(String id, {bool admin = true, bool active = true}) =>
       permissoes: const [],
     );
 
+Widget profileAction(MobileMemberships model) => Builder(
+  builder:
+      (context) => TextButton(
+        onPressed: () => showCommerceSwitch(context, model),
+        child: const Text('Profiles'),
+      ),
+);
+
 void main() {
-  test('only multiple active owned businesses enable the shortcut', () async {
+  test('profile switch includes all active roles once', () async {
     final rows = [company('a'), company('a'), company('b', active: false)];
     final model = MobileMemberships(load: () async => rows);
     await model.refresh();
@@ -34,12 +42,9 @@ void main() {
     rows.add(company('c', admin: false));
     await model.refresh();
     expect(model.canSwitchProfile('a'), isTrue);
-    expect(model.choices('a', admin: true, profiles: false), isEmpty);
     rows.add(company('d'));
     await model.refresh();
-    expect(model.choices('a', admin: true, profiles: false), hasLength(2));
-    expect(model.choices('c', admin: false, profiles: false), isEmpty);
-    expect(model.choices('c', admin: false, profiles: true), hasLength(3));
+    expect(model.choices('c'), hasLength(3));
     expect(model.canSwitchProfile('b'), isFalse);
     model.dispose();
   });
@@ -106,17 +111,17 @@ void main() {
             ],
             child: MaterialApp(
               theme: ThemeData(brightness: brightness),
-              home: const MobileTabStack(
+              home: MobileTabStack(
                 selected: 0,
                 pages: [
-                  Scaffold(body: MobileCommerceTitle(fallback: 'Home')),
+                  Scaffold(body: profileAction(model)),
                   Scaffold(body: Text('Inactive')),
                 ],
               ),
             ),
           ),
         );
-        await tester.tap(find.text('Shop a'));
+        await tester.tap(find.text('Profiles'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Shop b'));
         await tester.pumpAndSettle();
@@ -125,15 +130,20 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(SnackBar, skipOffstage: false), findsNothing);
         expect(find.byType(AlertDialog), findsOneWidget);
-        await tester.tap(find.byType(TextButton));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextButton),
+          ),
+        );
         await tester.pumpAndSettle();
-        expect(find.text('Shop a'), findsOneWidget);
+        expect(find.text('Profiles'), findsOneWidget);
         expect(find.byType(AlertDialog), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
 
-    testWidgets('mobile shortcut, confirmation and cancel $brightness', (
+    testWidgets('profile switch, confirmation and cancel $brightness', (
       tester,
     ) async {
       final model = MobileMemberships(
@@ -155,29 +165,13 @@ void main() {
           ],
           child: MaterialApp(
             theme: ThemeData(brightness: brightness),
-            home: Scaffold(
-              appBar: AppBar(
-                title: const MobileCommerceTitle(fallback: 'Home'),
-              ),
-              body: Builder(
-                builder:
-                    (context) => TextButton(
-                      onPressed:
-                          () => showCommerceSwitch(
-                            context,
-                            model,
-                            profiles: true,
-                          ),
-                      child: const Text('Profiles'),
-                    ),
-              ),
-            ),
+            home: Scaffold(body: profileAction(model)),
           ),
         ),
       );
-      await tester.tap(find.text('Shop a'));
+      await tester.tap(find.text('Profiles'));
       await tester.pumpAndSettle();
-      expect(find.text('Shop c'), findsNothing);
+      expect(find.text('Shop c'), findsOneWidget);
       expect(find.text('Shop b'), findsOneWidget);
       await tester.tap(find.text('Shop b'));
       await tester.pumpAndSettle();
@@ -189,7 +183,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Shop a'), findsOneWidget);
+      expect(find.text('Profiles'), findsOneWidget);
       await tester.tap(find.text('Profiles'));
       await tester.pumpAndSettle();
       expect(find.text('Shop c'), findsOneWidget);

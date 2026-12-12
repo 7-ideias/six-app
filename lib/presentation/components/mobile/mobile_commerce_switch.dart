@@ -55,19 +55,8 @@ class MobileMemberships extends ChangeNotifier {
   bool canSwitchProfile(String? id) =>
       _active.length > 1 && _active.any((c) => c.idUnicoDaEmpresa == id);
 
-  List<Membership> choices(
-    String? id, {
-    required bool admin,
-    required bool profiles,
-  }) {
-    if (!canSwitchProfile(id)) return const [];
-    if (profiles) return List.unmodifiable(_active);
-    if (!admin) return const [];
-    final owned = _active.where((c) => c.administrador).toList();
-    return owned.length > 1 && owned.any((c) => c.idUnicoDaEmpresa == id)
-        ? owned
-        : const [];
-  }
+  List<Membership> choices(String? id) =>
+      canSwitchProfile(id) ? List.unmodifiable(_active) : const [];
 
   String nameFor(String? id) {
     for (final c in _active) {
@@ -92,78 +81,22 @@ String mobileCommerceName(BuildContext context, {String? fallback}) {
       );
 }
 
-class MobileCommerceTitle extends StatelessWidget {
-  const MobileCommerceTitle({super.key, required this.fallback});
-  final String fallback;
-
-  @override
-  Widget build(BuildContext context) {
-    final memberships = context.watch<MobileMemberships?>();
-    final permissions = context.watch<ColaboradorAutorizacoesProvider?>();
-    final enabled =
-        memberships != null &&
-        memberships
-            .choices(
-              permissions?.empresaIdCarregada,
-              admin: permissions?.ehAdministrador ?? false,
-              profiles: false,
-            )
-            .isNotEmpty;
-    final name = mobileCommerceName(context, fallback: fallback);
-    final label = Text(
-      name,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
-    );
-    if (!enabled) return label;
-    return Tooltip(
-      message: LoginCompanyTexts(context).switchBusiness,
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap:
-              () => showCommerceSwitch(context, memberships, profiles: false),
-          child: SizedBox(
-            height: 48,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.storefront_outlined, size: 19),
-                const SizedBox(width: 6),
-                Flexible(child: label),
-                const Icon(Icons.expand_more_rounded),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 Future<void> showCommerceSwitch(
   BuildContext context,
-  MobileMemberships memberships, {
-  required bool profiles,
-}) async {
+  MobileMemberships memberships,
+) async {
   if (memberships._busy) return;
   final permissions = context.read<ColaboradorAutorizacoesProvider>();
   final current = permissions.empresaIdCarregada;
   if (current == null) return;
-  final options = memberships.choices(
-    current,
-    admin: permissions.ehAdministrador,
-    profiles: profiles,
-  );
+  final options = memberships.choices(current);
   if (options.isEmpty) return;
   memberships._busy = true;
   try {
     final texts = LoginCompanyTexts(context);
     final target = await showSixMobileSelectionSheet<String>(
       context: context,
-      title: profiles ? texts.switchProfile : texts.switchBusiness,
+      title: texts.switchProfile,
       subtitle: texts.choose,
       searchHint: texts.searchBusiness,
       emptyTitle: texts.noMatches,
@@ -203,7 +136,7 @@ Future<void> showCommerceSwitch(
           ),
     );
     if (confirmed != true || !context.mounted) return;
-    await _activate(context, memberships, current, target, profiles);
+    await _activate(context, memberships, current, target);
   } finally {
     memberships._busy = false;
   }
@@ -214,7 +147,6 @@ Future<void> _activate(
   MobileMemberships memberships,
   String current,
   String target,
-  bool profiles,
 ) async {
   final navigator = Navigator.of(context, rootNavigator: true);
   final permissions = context.read<ColaboradorAutorizacoesProvider>();
@@ -256,11 +188,7 @@ Future<void> _activate(
     final refreshed = await memberships.refresh();
     if (!refreshed) throw StateError('Membership refresh failed');
     stage = 'destination';
-    final choices = memberships.choices(
-      current,
-      admin: permissions.ehAdministrador,
-      profiles: profiles,
-    );
+    final choices = memberships.choices(current);
     if (!choices.any((c) => c.idUnicoDaEmpresa == target)) {
       throw StateError('Membership no longer available');
     }
