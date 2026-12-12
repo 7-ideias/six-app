@@ -217,9 +217,6 @@ class _AuthGateMobileState extends State<AuthGateMobile>
             EmpresaProvider().clear();
             context.read<ColaboradorAutorizacoesProvider>().limpar();
             context.read<OnboardingInicialProvider>().limpar();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(billingText(context, 'gateSwitchError'))),
-            );
           } catch (rollbackError) {
             debugPrint('Company recovery: ${rollbackError.runtimeType}');
           }
@@ -599,10 +596,12 @@ class _AuthGateMobileState extends State<AuthGateMobile>
             ),
             const SizedBox(height: 18),
             Text(
-              context.t(
-                'auth.session.temporaryErrorTitle',
-                fallback: 'Não foi possível validar sua sessão',
-              ),
+              _rolledBack
+                  ? billingText(context, 'gateSwitchError')
+                  : context.t(
+                    'auth.session.temporaryErrorTitle',
+                    fallback: 'Não foi possível validar sua sessão',
+                  ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: SixMobilePalette.titleText,

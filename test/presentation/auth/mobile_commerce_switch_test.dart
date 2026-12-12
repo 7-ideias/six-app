@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/screens/mobile_main_shell.dart';
+import 'package:sixpos/providers/onboarding_inicial_provider.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -55,7 +57,82 @@ void main() {
     expect(products.isLoading, isFalse);
   });
 
+  testWidgets('retained tabs do not duplicate snackbar heroes on navigation', (
+    tester,
+  ) async {
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        home: const MobileTabStack(
+          selected: 1,
+          pages: [
+            Scaffold(body: Text('Inactive')),
+            Scaffold(body: Text('Visible')),
+          ],
+        ),
+      ),
+    );
+    ScaffoldMessenger.of(
+      tester.element(find.text('Visible')),
+    ).showSnackBar(const SnackBar(content: Text('Switch failed')));
+    await tester.pump(const Duration(milliseconds: 300));
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   for (final brightness in Brightness.values) {
+    testWidgets(
+      'revoked membership reports a single error and keeps current tab $brightness',
+      (tester) async {
+        var active = true;
+        final model = MobileMemberships(
+          load: () async => [company('a'), company('b', active: active)],
+        );
+        await model.refresh();
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider(create: (_) => model),
+              ChangeNotifierProvider(
+                create: (_) => OnboardingInicialProvider(),
+              ),
+              ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
+                create: (_) => _Admin(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: ThemeData(brightness: brightness),
+              home: const MobileTabStack(
+                selected: 0,
+                pages: [
+                  Scaffold(body: MobileCommerceTitle(fallback: 'Home')),
+                  Scaffold(body: Text('Inactive')),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Shop a'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Shop b'));
+        await tester.pumpAndSettle();
+        active = false;
+        await tester.tap(find.byType(FilledButton));
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar, skipOffstage: false), findsNothing);
+        expect(find.byType(AlertDialog), findsOneWidget);
+        await tester.tap(find.byType(TextButton));
+        await tester.pumpAndSettle();
+        expect(find.text('Shop a'), findsOneWidget);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('mobile shortcut, confirmation and cancel $brightness', (
       tester,
     ) async {

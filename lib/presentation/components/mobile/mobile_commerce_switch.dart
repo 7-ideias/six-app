@@ -5,6 +5,7 @@ import '../../../core/services/auth_service.dart';
 import '../../../core/services/websocket_service.dart';
 import '../../../data/models/colaborador_convite_model.dart';
 import '../../../data/models/produto_model.dart';
+import '../../../data/services/billing_access_api.dart';
 import '../../../domain/services/usuario/login_company_notice.dart';
 import '../../../domain/services/usuario/usuario_service.dart';
 import '../../../l10n/billing_texts.dart';
@@ -250,28 +251,48 @@ Future<void> _activate(
         ),
   );
   navigator.push(progress);
+  var stage = 'memberships';
   try {
     final refreshed = await memberships.refresh();
+    if (!refreshed) throw StateError('Membership refresh failed');
+    stage = 'destination';
     final choices = memberships.choices(
       current,
       admin: permissions.ehAdministrador,
       profiles: profiles,
     );
-    if (!refreshed ||
-        !choices.any((c) => c.idUnicoDaEmpresa == target) ||
-        await AuthService().getEmpresaId() != current ||
-        !progress.isCurrent) {
-      throw StateError('Invalid membership');
+    if (!choices.any((c) => c.idUnicoDaEmpresa == target)) {
+      throw StateError('Membership no longer available');
     }
+    stage = 'session';
+    if (await AuthService().getEmpresaId() != current || !progress.isCurrent) {
+      throw StateError('Session or route changed');
+    }
+    stage = 'access';
     // AuthGate reloads company data, permissions, onboarding and locale before Home.
     await selectLoginCompany(target, switchingFrom: current);
-  } catch (_) {
+  } catch (error) {
+    final reason =
+        error is BillingAccessException ? error.code : error.runtimeType;
+    debugPrint('[MobileCommerceSwitch] stage=$stage reason=$reason');
+    final wasCurrent = progress.isCurrent;
     if (progress.isActive) navigator.removeRoute(progress);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(billingText(context, 'gateSwitchError'))),
-      );
-    }
+    if (!wasCurrent || !context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder:
+          (dialog) => AlertDialog(
+            icon: const Icon(Icons.storefront_outlined),
+            title: Text(LoginCompanyTexts(dialog).switchBusiness),
+            content: Text(billingText(dialog, 'gateSwitchError')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: Text(MaterialLocalizations.of(dialog).okButtonLabel),
+              ),
+            ],
+          ),
+    );
     return;
   }
   disconnectStomp();

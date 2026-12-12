@@ -408,11 +408,28 @@ class _MobileMainShellState extends State<MobileMainShell>
   }
 
   Widget _buildIndexedPages() {
+    return MobileTabStack(selected: _selectedIndex, pages: _pages);
+  }
+}
+
+class MobileTabStack extends StatelessWidget {
+  const MobileTabStack({super.key, required this.selected, required this.pages});
+
+  final int selected;
+  final List<Widget?> pages;
+
+  @override
+  Widget build(BuildContext context) {
     return IndexedStack(
-      index: _selectedIndex,
+      index: selected,
       children: List<Widget>.generate(
-        _pages.length,
-        (int index) => _pages[index] ?? const SizedBox.shrink(),
+        pages.length,
+        // Each retained Scaffold receives the same root SnackBar. Only the
+        // visible tab may contribute heroes during a route transition.
+        (int index) => HeroMode(
+          enabled: index == selected,
+          child: pages[index] ?? const SizedBox.shrink(),
+        ),
       ),
     );
   }
