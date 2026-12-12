@@ -24,14 +24,15 @@ CatalogoUnidades catalogo() => CatalogoUnidades({
 });
 
 void main() {
-  test('Substitui a seleção desativada sem mudar o vínculo original', () {
+  test('Limpa a seleção desativada sem mudar o vínculo original', () {
     final c = catalogo();
     expect(c.disponiveis.map((u) => u.codigo), ['UN', 'm']);
-    expect(c.substituta('h')?.codigo, 'UN');
-    expect(c.substituta('h', original: 'm')?.codigo, 'UN');
-    expect(c.substituta('H', original: 'h'), isNull);
-    expect(c.substituta('legada', original: 'legada'), isNull);
-    expect(c.substituta('m'), isNull);
+    expect(c.permite(''), isFalse);
+    expect(c.permite('h'), isFalse);
+    expect(c.permite('h', original: 'm'), isFalse);
+    expect(c.permite('H', original: 'h'), isTrue);
+    expect(c.permite('legada', original: 'legada'), isTrue);
+    expect(c.permite('m'), isTrue);
   });
   for (final mobile in [true, false]) {
     for (final brightness in Brightness.values) {
@@ -60,6 +61,7 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
           expect(find.byType(AlertDialog), findsOneWidget);
+          expect(find.byType(SwitchListTile), findsOneWidget);
           expect(
             tester
                 .widget<EditableText>(find.byType(EditableText).first)

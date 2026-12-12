@@ -241,9 +241,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
       TextEditingController();
   final TextEditingController _marcaController = TextEditingController();
   final TextEditingController _fabricanteController = TextEditingController();
-  final TextEditingController _unidadeMedidaController = TextEditingController(
-    text: 'UN',
-  );
+  final TextEditingController _unidadeMedidaController = TextEditingController();
   final TextEditingController _quantidadeMinimaVendaController =
       TextEditingController();
   final TextEditingController _ncmController = TextEditingController();
@@ -1063,7 +1061,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
 
   Future<void> _salvarProduto() async {
     if (_lendoFoto || _isLoading) return;
-    if (!_formKey.currentState!.validate()) {
+    if (!_formKey.currentState!.validate() || !_validarUnidade()) {
       return;
     }
 
@@ -2728,21 +2726,59 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
 
   @override
   Future<CatalogoUnidades> buscarCatalogo() => widget.carregarCatalogoUnidades?.call() ?? super.buscarCatalogo();
-  bool _unidadeInicializada = false;
+  bool _focarUnidade = false;
+  bool _mostrarErroUnidade = false;
+
+  String? get _unidadeOriginal => _isModoEdicao
+      ? widget.produtoParaEdicao?.regrasOperacionais?.unidadeMedida ?? 'UN'
+      : null;
+
   @override
   void catalogoAlterado(CatalogoUnidades novo) {
-    final original = _isModoEdicao
-        ? widget.produtoParaEdicao?.regrasOperacionais?.unidadeMedida ?? 'UN'
-        : null;
-    final u = !_unidadeInicializada && !_isModoEdicao
-        ? novo.buscar(novo.padrao)
-        : novo.substituta(_unidadeMedidaController.text.trim(), original: original);
-    if (u != null) {
-      _categoriaUnidadeMedida = u.categoria;
-      _unidadeMedidaController.text = u.codigo;
+    final codigo = _unidadeMedidaController.text.trim();
+    if (codigo.isNotEmpty && !novo.permite(codigo, original: _unidadeOriginal)) {
+      _unidadeMedidaController.clear();
+      _mostrarErroUnidade = true;
     }
-    _unidadeInicializada = true;
   }
+
+  bool _validarUnidade() {
+    final valido = !erroUnidades &&
+        catalogo?.permite(_unidadeMedidaController.text.trim(), original: _unidadeOriginal) == true;
+    if (valido) return true;
+    setState(() {
+      _etapaAtual = 0;
+      _mostrarErroUnidade = true;
+      _focarUnidade = true;
+    });
+    return false;
+  }
+
+  Widget _campoUnidadeObrigatorio() => Builder(
+    builder: (campo) {
+      if (_focarUnidade) {
+        _focarUnidade = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (campo.mounted) Scrollable.ensureVisible(campo, alignment: 0.5);
+        });
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _seletorUnidade(),
+          if (_mostrarErroUnidade && !erroUnidades && catalogo != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                context.t('units.required'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 
   Widget _seletorUnidade() {
     final c = catalogo;
@@ -2768,6 +2804,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
       if (c.podeEditar && editavel != null) editar,
       if (c.podeConfigurar) gerenciar,
     ];
+    if (itens.isEmpty && codigoAtual.isEmpty) {
+      return Text(context.t('units.none'));
+    }
     final valor = atual?.label(idioma) ?? _unidadeMedidaController.text;
     Future<void> selecionar(String escolha) async {
       if (escolha == gerenciar) {
@@ -2793,15 +2832,17 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
         if (mounted) await carregarUnidades();
         return;
       }
-      final u =
-          escolha == adicionar || escolha == editar
-              ? await editarOpcao(
-                unidade: escolha == editar ? editavel : null,
-                mobile: false,
-              )
-              : opcoes[escolha];
+      if (escolha == adicionar || escolha == editar) {
+        await editarOpcao(
+          unidade: escolha == editar ? editavel : null,
+          mobile: false,
+        );
+        return;
+      }
+      final u = opcoes[escolha];
       if (u != null && mounted && u.ativa) {
         setState(() {
+          _mostrarErroUnidade = false;
           _categoriaUnidadeMedida = u.categoria;
           _unidadeMedidaController.text = u.codigo;
         });
@@ -2809,9 +2850,10 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
     }
 
     return SixWebSelectField(
-      label: context.t('units.title'),
-      value: valor,
+      label: "${context.t('units.title')} *",
+      value: valor.isEmpty ? context.t('units.choose') : valor,
       items: itens,
+      enabled: itens.isNotEmpty,
       icon: Icons.straighten,
       onSelected: selecionar,
     );
@@ -2965,6 +3007,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
 
   void _avancarEtapa() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_etapaAtual == 0 && !_validarUnidade()) return;
     FocusScope.of(context).unfocus();
     if (_etapaAtual < _totalEtapas - 1) {
       setState(() {
@@ -3132,7 +3175,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
                 context,
                 telaGrande ? 280 : (telaMedia ? 260 : double.infinity),
               ),
-              SizedBox(width: telaGrande ? 280 : (telaMedia ? 240 : double.infinity),child:_seletorUnidade()),
+              SizedBox(width: telaGrande ? 280 : (telaMedia ? 240 : double.infinity),child: _campoUnidadeObrigatorio()),
               SizedBox(
                 width: telaGrande ? 180 : (telaMedia ? 160 : double.infinity),
                 child: _buildTextField(

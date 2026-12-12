@@ -35,6 +35,34 @@ void main() {
     UsuarioProvider().clear();
   });
 
+  testWidgets('mobile exige escolha explícita da unidade', (tester) async {
+    await _pumpMobileForm(
+      tester,
+      produto: null,
+      produtoService: _FakeProdutoService(),
+    );
+
+    final escolha = find.text('Selecione a unidade de medida');
+    expect(escolha, findsOneWidget);
+    expect(find.text('Unidade (UN)'), findsNothing);
+    await tester.enterText(find.byType(TextFormField).at(0), 'Teste');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escolha uma unidade para continuar.'), findsOneWidget);
+    await tester.ensureVisible(escolha);
+    await tester.tap(escolha);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Unidade (UN)').last);
+    await tester.pumpAndSettle();
+    expect(escolha, findsNothing);
+    expect(find.text('Escolha uma unidade para continuar.'), findsNothing);
+    expect(find.text('Unidade (UN)'), findsWidgets);
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Preço e estoque'), findsWidgets);
+  });
+
   testWidgets('cadastro inicia com ambos os marcadores desativados', (
     WidgetTester tester,
   ) async {
@@ -76,6 +104,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Etapa 1 de 5'), findsWidgets);
+      expect(find.text('Unidade (UN)'), findsWidgets);
+      expect(find.text('Selecione a unidade de medida'), findsNothing);
 
       await tester.tap(find.text('Continuar'));
       await tester.pumpAndSettle();
@@ -83,7 +113,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Regras operacionais'), findsOneWidget);
-      expect(find.text('Categoria da unidade'), findsOneWidget);
+      expect(find.text('Controlar estoque'), findsOneWidget);
 
       await tester.tap(find.text('Continuar'));
       await tester.pumpAndSettle();

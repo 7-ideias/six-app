@@ -29,14 +29,13 @@ class CatalogoUnidades {
   CatalogoUnidades(Map<String, dynamic> json)
     : empresa = json['catalogo']['empresa'] as String,
       versao = json['catalogo']['versao'] as int?,
-      padrao = json['catalogo']['padrao'] as String,
       podeEditar = json['podeEditar'] == true,
       podeConfigurar = json['podeConfigurar'] == true,
       unidades =
           (json['catalogo']['unidades'] as List)
               .map((e) => Unidade(e as Map<String, dynamic>))
               .toList();
-  final String empresa, padrao;
+  final String empresa;
   final int? versao;
   final bool podeEditar, podeConfigurar;
   final List<Unidade> unidades;
@@ -44,10 +43,10 @@ class CatalogoUnidades {
   List<Unidade> get inativas => unidades.where((u) => !u.ativa).toList();
 
   // A unidade original continua válida apenas no produto que já a utiliza.
-  Unidade? substituta(String codigo, {String? original}) {
-    if (codigo.toLowerCase() == original?.toLowerCase()) return null;
-    if (buscar(codigo)?.ativa == true) return null;
-    return buscar(padrao);
+  bool permite(String codigo, {String? original}) {
+    if (codigo.trim().isEmpty) return false;
+    return codigo.toLowerCase() == original?.toLowerCase() ||
+        buscar(codigo)?.ativa == true;
   }
 
   Unidade? buscar(String codigo) {

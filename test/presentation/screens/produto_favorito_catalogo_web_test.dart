@@ -28,9 +28,10 @@ void main() {
     });
   });
 
-  testWidgets('modal web alterna marcacoes e salva payload atual', (
-    WidgetTester tester,
-  ) async {
+  Future<_FakeProdutoService> montarFormulario(
+    WidgetTester tester, {
+    required bool editar,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1180, 860);
     addTearDown(() {
@@ -57,8 +58,9 @@ void main() {
           ],
           home: Scaffold(
             body: CadastroProdutoWebBody(
-              modoEdicao: true,
-              produtoParaEdicao: _produto(),
+              modoEdicao: editar,
+              produtoParaEdicao: editar ? _produto() : null,
+              tipoInicial: editar ? 'PRODUTO' : 'SERVICO',
               produtoService: service,
               carregarCatalogoUnidades: () async => CatalogoUnidades({'catalogo':{'empresa':'empresa-test','padrao':'UN','unidades':[{'codigo':'UN','categoria':'UNIDADE','pt':'Unidade','ativa':true}]}}),
               categoriaApiClient: _FakeCategoriaCatalogoApiClient(),
@@ -72,6 +74,37 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
 
+    return service;
+  }
+
+  testWidgets('web exige escolha explícita da unidade', (tester) async {
+    await montarFormulario(tester, editar: false);
+    final escolha = find.text('Selecione a unidade de medida');
+    expect(escolha, findsOneWidget);
+    expect(find.text('Unidade (UN)'), findsNothing);
+    await tester.enterText(find.byType(TextFormField).at(1), 'Teste');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escolha uma unidade para continuar.'), findsOneWidget);
+    await tester.ensureVisible(escolha);
+    await tester.tap(escolha);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Unidade (UN)').last);
+    await tester.pumpAndSettle();
+    expect(escolha, findsNothing);
+    expect(find.text('Escolha uma unidade para continuar.'), findsNothing);
+    expect(find.text('Unidade (UN)'), findsWidgets);
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Etapa 2 de'), findsWidgets);
+  });
+
+  testWidgets('modal web alterna marcacoes e salva payload atual', (
+    WidgetTester tester,
+  ) async {
+    final service = await montarFormulario(tester, editar: true);
+    expect(find.text('Unidade (UN)'), findsWidgets);
     expect(find.byTooltip('Marcar como favorito'), findsOneWidget);
     expect(find.byTooltip('Disponibilizar para catálogo'), findsOneWidget);
     expect(find.text('Qualidade do cadastro'), findsOneWidget);

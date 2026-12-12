@@ -108,7 +108,7 @@ class _CadastroProdutoMobileScreenState
   final _codigoInternoController = TextEditingController();
   final _marcaController = TextEditingController();
   final _fabricanteController = TextEditingController();
-  final _unidadeMedidaController = TextEditingController(text: 'UN');
+  final _unidadeMedidaController = TextEditingController();
   final _quantidadeMinimaVendaController = TextEditingController();
   final _ncmController = TextEditingController();
   final _cestController = TextEditingController();
@@ -552,7 +552,7 @@ class _CadastroProdutoMobileScreenState
   }
 
   Future<void> _salvar() async {
-    if (!_formKey.currentState!.validate()) {
+    if (!_formKey.currentState!.validate() || !_validarUnidade()) {
       return;
     }
 
@@ -1635,7 +1635,7 @@ class _CadastroProdutoMobileScreenState
           SizedBox(height: 12),
           _buildCategoriaField(),
           const SizedBox(height:12),
-          _seletorUnidade(),
+          _campoUnidadeObrigatorio(),
           SizedBox(height: 12),
           _buildTextField(
             controller: _modeloController,
@@ -2338,21 +2338,59 @@ class _CadastroProdutoMobileScreenState
 
   @override
   Future<CatalogoUnidades> buscarCatalogo() => widget.carregarCatalogoUnidades?.call() ?? super.buscarCatalogo();
-  bool _unidadeInicializada = false;
+  bool _focarUnidade = false;
+  bool _mostrarErroUnidade = false;
+
+  String? get _unidadeOriginal => _isModoEdicao
+      ? widget.produtoParaEdicao?.regrasOperacionais?.unidadeMedida ?? 'UN'
+      : null;
+
   @override
   void catalogoAlterado(CatalogoUnidades novo) {
-    final original = _isModoEdicao
-        ? widget.produtoParaEdicao?.regrasOperacionais?.unidadeMedida ?? 'UN'
-        : null;
-    final u = !_unidadeInicializada && !_isModoEdicao
-        ? novo.buscar(novo.padrao)
-        : novo.substituta(_unidadeMedidaController.text.trim(), original: original);
-    if (u != null) {
-      _categoriaUnidadeMedida = u.categoria;
-      _unidadeMedidaController.text = u.codigo;
+    final codigo = _unidadeMedidaController.text.trim();
+    if (codigo.isNotEmpty && !novo.permite(codigo, original: _unidadeOriginal)) {
+      _unidadeMedidaController.clear();
+      _mostrarErroUnidade = true;
     }
-    _unidadeInicializada = true;
   }
+
+  bool _validarUnidade() {
+    final valido = !erroUnidades &&
+        catalogo?.permite(_unidadeMedidaController.text.trim(), original: _unidadeOriginal) == true;
+    if (valido) return true;
+    setState(() {
+      _etapaAtual = 0;
+      _mostrarErroUnidade = true;
+      _focarUnidade = true;
+    });
+    return false;
+  }
+
+  Widget _campoUnidadeObrigatorio() => Builder(
+    builder: (campo) {
+      if (_focarUnidade) {
+        _focarUnidade = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (campo.mounted) Scrollable.ensureVisible(campo, alignment: 0.5);
+        });
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _seletorUnidade(),
+          if (_mostrarErroUnidade && !erroUnidades && catalogo != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                context.t('units.required'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 
   Widget _seletorUnidade() {
     final c = catalogo;
@@ -2378,6 +2416,9 @@ class _CadastroProdutoMobileScreenState
       if (c.podeEditar && editavel != null) editar,
       if (c.podeConfigurar) gerenciar,
     ];
+    if (itens.isEmpty && codigoAtual.isEmpty) {
+      return Text(context.t('units.none'));
+    }
     final valor = atual?.label(idioma) ?? _unidadeMedidaController.text;
     Future<void> selecionar(String escolha) async {
       if (escolha == gerenciar) {
@@ -2387,15 +2428,17 @@ class _CadastroProdutoMobileScreenState
         if (mounted) await carregarUnidades();
         return;
       }
-      final u =
-          escolha == adicionar || escolha == editar
-              ? await editarOpcao(
-                unidade: escolha == editar ? editavel : null,
-                mobile: true,
-              )
-              : opcoes[escolha];
+      if (escolha == adicionar || escolha == editar) {
+        await editarOpcao(
+          unidade: escolha == editar ? editavel : null,
+          mobile: true,
+        );
+        return;
+      }
+      final u = opcoes[escolha];
       if (u != null && mounted && u.ativa) {
         setState(() {
+          _mostrarErroUnidade = false;
           _categoriaUnidadeMedida = u.categoria;
           _unidadeMedidaController.text = u.codigo;
         });
@@ -2403,8 +2446,8 @@ class _CadastroProdutoMobileScreenState
     }
 
     return SixMobileSelectionField(
-      label: context.t('units.title'),
-      value: valor,
+      label: "${context.t('units.title')} *",
+      value: valor.isEmpty ? context.t('units.choose') : valor,
       icon: Icons.straighten,
       onTap: () async {
         final escolha = await showSixMobileSelectionSheet<String>(
@@ -2617,6 +2660,7 @@ class _CadastroProdutoMobileScreenState
 
   void _avancarEtapa() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_etapaAtual == 0 && !_validarUnidade()) return;
     FocusScope.of(context).unfocus();
     if (_etapaAtual < _totalEtapas - 1) {
       setState(() {

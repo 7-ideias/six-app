@@ -44,7 +44,7 @@ class ProdutoCadastroFormData {
     this.marca = '',
     this.fabricante = '',
     this.categoriaUnidadeMedida = 'UNIDADE',
-    this.unidadeMedida = 'UN',
+    required this.unidadeMedida,
     this.controlaEstoque = true,
     this.permiteVendaFracionada = false,
     this.permiteEstoqueNegativo = false,
@@ -394,9 +394,7 @@ class ProdutoCadastroFormUtils {
         categoriaUnidadeMedida: data.categoriaUnidadeMedida.trim().isEmpty
             ? 'UNIDADE'
             : data.categoriaUnidadeMedida.trim().toUpperCase(),
-        unidadeMedida: data.unidadeMedida.trim().isEmpty
-            ? 'UN'
-            : data.unidadeMedida.trim(),
+        unidadeMedida: data.unidadeMedida.trim(),
         controlaEstoque: data.controlaEstoque,
         permiteVendaFracionada: data.permiteVendaFracionada,
         permiteEstoqueNegativo: data.permiteEstoqueNegativo,

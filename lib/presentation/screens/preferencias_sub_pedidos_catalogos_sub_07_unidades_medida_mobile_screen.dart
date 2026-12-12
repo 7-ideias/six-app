@@ -35,9 +35,6 @@ class _UnidadesState extends State<UnidadesMedidaMobileScreen>
       leading: Icon(
         u.ativa ? Icons.check_circle_outline : Icons.circle_outlined,
       ),
-      subtitle: u.codigo == catalogo.padrao
-          ? Text(context.t('units.default'))
-          : null,
       trailing: catalogo.podeEditar ? const Icon(Icons.edit_outlined) : null,
       onTap: catalogo.podeEditar
           ? () => editarOpcao(unidade: u, mobile: true)

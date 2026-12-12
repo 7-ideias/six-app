@@ -37,9 +37,6 @@ class _CatalogoWebState extends State<CatalogoUnidadesWeb>
         for (final u in unidades)
           ActionChip(
             label: Text(u.label(lang)),
-            avatar: u.codigo == c.padrao
-                ? const Icon(Icons.star_outline, size: 16)
-                : null,
             onPressed: c.podeEditar
                 ? () => editarOpcao(unidade: u, mobile: false)
                 : null,
