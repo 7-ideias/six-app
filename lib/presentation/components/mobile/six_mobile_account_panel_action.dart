@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/mobile/mobile_commerce_switch.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -37,10 +39,13 @@ class SixMobileAccountPanelAction extends StatelessWidget {
         'account.settings.close',
         fallback: 'Fechar configurações',
       ),
-      child: LoginSettingsMobile(
-        profileImage: profileImage,
-        onPickImage: onPickImage,
-        isUpdatingImage: isUpdatingImage,
+      child: ChangeNotifierProvider<MobileMemberships?>.value(
+        value: context.read<MobileMemberships?>(),
+        child: LoginSettingsMobile(
+          profileImage: profileImage,
+          onPickImage: onPickImage,
+          isUpdatingImage: isUpdatingImage,
+        ),
       ),
     );
   }

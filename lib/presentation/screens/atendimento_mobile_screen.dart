@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/mobile/mobile_commerce_switch.dart';
 import '../components/mobile/six_mobile_action_card.dart';
 import '../navigation/mobile_navigation_controller.dart';
 import 'package:provider/provider.dart';
@@ -285,6 +286,8 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
 
   AtendimentoMobileAssetModel? _businessAsset(AtendimentoMobileAssetSlot slot) {
     if (kIsWeb) return null;
+    final current = context.read<ColaboradorAutorizacoesProvider?>()?.empresaIdCarregada;
+    if (current != null && current != _businessAssetsEmpresaId) return null;
     return _businessAssets?.asset(slot);
   }
 
@@ -307,6 +310,9 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
   Widget build(BuildContext context) {
     return SixMobilePageShell(
       title: _txt('atendimento.mobile.title', 'Atendimento'),
+      titleWidget: MobileCommerceTitle(
+        fallback: _txt('atendimento.mobile.title', 'Atendimento'),
+      ),
       enableAnimatedBackground: false,
       backgroundColor: _bg,
       primaryColor: _primary,

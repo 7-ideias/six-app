@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/mobile/mobile_commerce_switch.dart';
 import '../../core/services/billing_http_client.dart';
 import 'dart:async';
 
@@ -385,21 +386,24 @@ class _MobileMainShellState extends State<MobileMainShell>
     final bool reduceMotion =
         mediaQuery.disableAnimations || mediaQuery.accessibleNavigation;
 
-    return MobileNavigationScope(
-      controller: _navigationController,
-      child: reduceMotion
-          ? _buildIndexedPages()
-          : AnimatedBuilder(
-              animation: _entryAnimation,
-              child: _buildIndexedPages(),
-              builder: (BuildContext context, Widget? child) {
-                final double progress = _entryAnimation.value;
-                final double dx =
-                    (1 - progress) * _slideDistance * _transitionDirection;
+    return ChangeNotifierProvider(
+      create: (_) => MobileMemberships()..refresh(),
+      child: MobileNavigationScope(
+        controller: _navigationController,
+        child: reduceMotion
+            ? _buildIndexedPages()
+            : AnimatedBuilder(
+                animation: _entryAnimation,
+                child: _buildIndexedPages(),
+                builder: (BuildContext context, Widget? child) {
+                  final double progress = _entryAnimation.value;
+                  final double dx =
+                      (1 - progress) * _slideDistance * _transitionDirection;
 
-                return Transform.translate(offset: Offset(dx, 0), child: child);
-              },
-            ),
+                  return Transform.translate(offset: Offset(dx, 0), child: child);
+                },
+              ),
+      ),
     );
   }
 
