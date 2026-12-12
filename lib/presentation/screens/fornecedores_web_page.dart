@@ -1180,7 +1180,7 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
 
   Widget _actionsBar(bool compact) {
     final tokens = WebThemeTokens.of(context);
-    final back = widget.atual == null && c.etapa > 0;
+    final back = c.etapa > 0;
     final cancel = OutlinedButton.icon(
       onPressed:
           c.salvando

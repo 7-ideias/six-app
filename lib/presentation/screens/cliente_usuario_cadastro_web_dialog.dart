@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -109,7 +110,7 @@ class _ClienteUsuarioCadastroWebBodyState
       documentoInformado: _documento.text.trim().isNotEmpty,
       telefoneInformado:
           _telefone.text.replaceAll(RegExp(r'\D'), '').length > 2,
-      emailInformado: _email.text.trim().contains('@'),
+      emailInformado: emailCadastroValido(_email.text),
       cepInformado: _cep.text.trim().isNotEmpty,
       enderecoInformado: <String>[
         _logradouro.text,
@@ -139,10 +140,18 @@ class _ClienteUsuarioCadastroWebBodyState
     _permiteFiado = c?.permiteCompraFiado ?? true;
     _bloqueadoFiado = c?.bloqueadoFiado ?? false;
     _nome = TextEditingController(text: c?.nome ?? '');
-    _documento = TextEditingController(text: c?.documento ?? '');
-    _telefone = TextEditingController(text: c?.telefone ?? '+55');
+    _documento = TextEditingController(
+      text: _entrada(CampoPessoa.documento).inicial(c?.documento ?? ''),
+    );
+    _telefone = TextEditingController(
+      text: _entrada(
+        CampoPessoa.telefone,
+      ).inicial(c?.telefone ?? (EntradaPessoa.noBrasil(context) ? '+55' : '')),
+    );
     _email = TextEditingController(text: c?.email ?? '');
-    _cep = TextEditingController(text: c?.cep ?? '');
+    _cep = TextEditingController(
+      text: _entrada(CampoPessoa.cep).inicial(c?.cep ?? ''),
+    );
     _logradouro = TextEditingController(text: c?.logradouro ?? '');
     _numero = TextEditingController(text: c?.numero ?? '');
     _complemento = TextEditingController(text: c?.complemento ?? '');
@@ -235,7 +244,7 @@ class _ClienteUsuarioCadastroWebBodyState
 
   String? _emailValidator(String? value) {
     final String normalized = value?.trim() ?? '';
-    return normalized.isNotEmpty && !normalized.contains('@')
+    return normalized.isNotEmpty && !emailCadastroValido(normalized)
         ? _t('clientes.form.invalidEmail', 'Informe um e-mail válido')
         : null;
   }
@@ -288,11 +297,17 @@ class _ClienteUsuarioCadastroWebBodyState
       final ClienteUsuarioRequest request = ClienteUsuarioRequest(
         ativo: _ativo,
         tipoPessoa: _tipoPessoa,
-        documento: _documento.text.trim(),
+        documento: _entrada(
+          CampoPessoa.documento,
+        ).paraApi(_documento.text.trim(), original: widget.cliente?.documento),
         nome: _nome.text.trim(),
-        telefone: _telefone.text.trim(),
+        telefone: _entrada(
+          CampoPessoa.telefone,
+        ).paraApi(_telefone.text.trim(), original: widget.cliente?.telefone),
         email: _email.text.trim(),
-        cep: _cep.text.trim(),
+        cep: _entrada(
+          CampoPessoa.cep,
+        ).paraApi(_cep.text.trim(), original: widget.cliente?.cep),
         logradouro: _logradouro.text.trim(),
         numero: _numero.text.trim(),
         complemento: _complemento.text.trim(),
@@ -374,16 +389,33 @@ class _ClienteUsuarioCadastroWebBodyState
     );
   }
 
+  EntradaPessoa _entrada(CampoPessoa campo) => EntradaPessoa(
+    campo,
+    brasil: EntradaPessoa.noBrasil(context),
+    pj: _tipoPessoa == 'PJ',
+  );
+
   Widget _field(
     TextEditingController controller,
+    CampoPessoa campo,
     String label,
     IconData icon, {
     String? Function(String?)? validator,
     int maxLines = 1,
     TextInputType keyboardType = TextInputType.text,
   }) {
+    final entrada = _entrada(campo);
     return TextFormField(
       controller: controller,
+      maxLength: entrada.limite,
+      buildCounter: EntradaPessoa.contador,
+      inputFormatters: [entrada],
+      autocorrect: campo != CampoPessoa.email,
+      enableSuggestions: campo != CampoPessoa.email,
+      autovalidateMode:
+          campo == CampoPessoa.email
+              ? AutovalidateMode.onUserInteraction
+              : AutovalidateMode.disabled,
       maxLines: maxLines,
       readOnly: _saving,
       keyboardType: keyboardType,
@@ -1217,6 +1249,7 @@ class _ClienteUsuarioCadastroWebBodyState
                 ),
                 child: _field(
                   _nome,
+                  CampoPessoa.nome,
                   'Nome completo / Razão social',
                   Icons.person_outline,
                   validator: _required,
@@ -1231,6 +1264,7 @@ class _ClienteUsuarioCadastroWebBodyState
                 ),
                 child: _field(
                   _documento,
+                  CampoPessoa.documento,
                   'CPF/CNPJ',
                   Icons.badge_outlined,
                   validator: _required,
@@ -1282,6 +1316,7 @@ class _ClienteUsuarioCadastroWebBodyState
                     ),
                     child: _field(
                       _telefone,
+                      CampoPessoa.telefone,
                       'Telefone principal',
                       Icons.phone_outlined,
                       keyboardType: TextInputType.phone,
@@ -1296,6 +1331,7 @@ class _ClienteUsuarioCadastroWebBodyState
                     ),
                     child: _field(
                       _email,
+                      CampoPessoa.email,
                       'E-mail',
                       Icons.email_outlined,
                       validator: _emailValidator,
@@ -1339,7 +1375,12 @@ class _ClienteUsuarioCadastroWebBodyState
                   grande: 180,
                   media: 180,
                 ),
-                child: _field(_cep, 'CEP', Icons.pin_drop_outlined),
+                child: _field(
+                  _cep,
+                  CampoPessoa.cep,
+                  'CEP',
+                  Icons.pin_drop_outlined,
+                ),
               ),
               SizedBox(
                 width: _fieldWidth(
@@ -1348,7 +1389,12 @@ class _ClienteUsuarioCadastroWebBodyState
                   grande: 360,
                   media: 340,
                 ),
-                child: _field(_logradouro, 'Logradouro', Icons.home_outlined),
+                child: _field(
+                  _logradouro,
+                  CampoPessoa.logradouro,
+                  'Logradouro',
+                  Icons.home_outlined,
+                ),
               ),
               SizedBox(
                 width: _fieldWidth(
@@ -1357,7 +1403,12 @@ class _ClienteUsuarioCadastroWebBodyState
                   grande: 150,
                   media: 150,
                 ),
-                child: _field(_numero, 'Número', Icons.format_list_numbered),
+                child: _field(
+                  _numero,
+                  CampoPessoa.numero,
+                  'Número',
+                  Icons.format_list_numbered,
+                ),
               ),
               SizedBox(
                 width: _fieldWidth(
@@ -1366,7 +1417,12 @@ class _ClienteUsuarioCadastroWebBodyState
                   grande: 260,
                   media: 260,
                 ),
-                child: _field(_bairro, 'Bairro', Icons.location_city_outlined),
+                child: _field(
+                  _bairro,
+                  CampoPessoa.bairro,
+                  'Bairro',
+                  Icons.location_city_outlined,
+                ),
               ),
               SizedBox(
                 width: _fieldWidth(
@@ -1375,7 +1431,12 @@ class _ClienteUsuarioCadastroWebBodyState
                   grande: 260,
                   media: 260,
                 ),
-                child: _field(_cidade, 'Cidade', Icons.location_city),
+                child: _field(
+                  _cidade,
+                  CampoPessoa.cidade,
+                  'Cidade',
+                  Icons.location_city,
+                ),
               ),
               SizedBox(
                 width: _fieldWidth(
@@ -1384,7 +1445,7 @@ class _ClienteUsuarioCadastroWebBodyState
                   grande: 120,
                   media: 120,
                 ),
-                child: _field(_uf, 'UF', Icons.map_outlined),
+                child: _field(_uf, CampoPessoa.uf, 'UF', Icons.map_outlined),
               ),
               SizedBox(
                 width: _fieldWidth(
@@ -1395,6 +1456,7 @@ class _ClienteUsuarioCadastroWebBodyState
                 ),
                 child: _field(
                   _complemento,
+                  CampoPessoa.complemento,
                   _t('clientes.form.complement', 'Complemento'),
                   Icons.apartment_outlined,
                 ),
@@ -1424,6 +1486,7 @@ class _ClienteUsuarioCadastroWebBodyState
                     ),
                     child: _field(
                       _limite,
+                      CampoPessoa.limiteCredito,
                       'Limite de crédito',
                       Icons.credit_score_outlined,
                       keyboardType: TextInputType.number,
@@ -1438,6 +1501,7 @@ class _ClienteUsuarioCadastroWebBodyState
                     ),
                     child: _field(
                       _prazo,
+                      CampoPessoa.prazo,
                       'Prazo pagamento',
                       Icons.timelapse_outlined,
                       keyboardType: TextInputType.number,
@@ -1483,6 +1547,7 @@ class _ClienteUsuarioCadastroWebBodyState
           icon: Icons.notes_outlined,
           child: _field(
             _observacoes,
+            CampoPessoa.observacoes,
             'Observações',
             Icons.note_alt_outlined,
             maxLines: 4,

@@ -5,6 +5,8 @@ description: Use quando uma implementação SixApp envolver textos apresentados 
 
 # Regionalização do SixApp
 
+Para cadastro e edição de clientes, colaboradores ou fornecedores, consulte e aplique o [padrão de limites, contadores, máscaras e navegação por etapas](references/campos-de-cadastro.md).
+
 Use esta Skill como análise transversal sempre que uma mudança Web, Mobile ou backend puder afetar texto, idioma, moeda, data, hora, número, percentual, medida, configuração de comércio ou contrato de mensagens.
 
 Combine com `sixapp-web-ui` para telas Web, `sixapp-mobile-ui` para telas Mobile e `sixapp-shared-backend-integration` para comunicação compartilhada. Ao editar o backend `sixBack`, siga também as instruções locais desse repositório.

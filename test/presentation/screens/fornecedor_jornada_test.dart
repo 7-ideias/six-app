@@ -223,7 +223,20 @@ void main() {
               )
               .last,
         );
-        await tap(find.textContaining('Condições comerciais').first);
+        expect(key('salvar'), findsNothing);
+        expect(key('continuar'), findsOneWidget);
+        expect(find.text('5/200 · restam 195'), findsOneWidget);
+        await tap(key('continuar'));
+        expect(key('campo-cidade'), findsOneWidget);
+        await tap(find.text('Voltar'));
+        expect(key('campo-nome'), findsOneWidget);
+        if (dark) {
+          await tap(find.textContaining('Condições comerciais').first);
+        } else {
+          await tap(key('continuar'));
+          await tap(key('continuar'));
+        }
+        expect(key('continuar'), findsNothing);
         expect(
           tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,
           isNull,

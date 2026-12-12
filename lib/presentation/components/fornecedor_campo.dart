@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:flutter/material.dart';
 import '../../l10n/six_i18n.dart';
 import '../../providers/fornecedor_cadastro_controller.dart';
@@ -27,6 +28,11 @@ class FornecedorCampo extends StatelessWidget {
       'cep' when c.brasil => 'CEP',
       _ => t(id),
     };
+    final entrada = EntradaPessoa(
+      CampoPessoa.values.byName(id),
+      brasil: c.brasil,
+      pj: !pf,
+    );
     return TextFormField(
       key: Key('fornecedor-campo-$id'),
       controller: c.campos[id],
@@ -38,7 +44,11 @@ class FornecedorCampo extends StatelessWidget {
         'cep' when c.brasil => TextInputType.number,
         _ => null,
       },
-      maxLength: const {'nome': 200, 'email': 254, 'documento': 64}[id],
+      maxLength: entrada.limite,
+      inputFormatters: [entrada],
+      buildCounter: EntradaPessoa.contador,
+      autocorrect: id != 'email',
+      enableSuggestions: id != 'email',
       maxLines: const {'condicoesPagamento': 2, 'observacoes': 3}[id] ?? 1,
       decoration: (decoracao ??
               InputDecoration(
@@ -50,7 +60,6 @@ class FornecedorCampo extends StatelessWidget {
               ))
           .copyWith(
             labelText: label,
-            counterText: '',
             errorMaxLines: 3,
             errorText: id == 'documento' && c.duplicado ? t('duplicate') : null,
             suffixIcon:

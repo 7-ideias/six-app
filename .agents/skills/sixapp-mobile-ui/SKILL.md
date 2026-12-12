@@ -5,6 +5,8 @@ description: Use ao criar, reformular ou revisar interfaces Flutter mobile do Si
 
 # UI mobile do SixApp
 
+Para cadastro e edição de clientes, colaboradores ou fornecedores, consulte e aplique o [padrão de limites, contadores, máscaras e navegação por etapas](../sixapp-regionalization/references/campos-de-cadastro.md).
+
 Use esta Skill para manter a experiência mobile Flutter do SixApp consistente, profissional e separada do Flutter Web.
 
 Sempre garanta também a Skill `sixapp-mobile-colors` ao usar esta skill, mesmo quando o pedido parecer centrado em layout, composição, navegação ou componentes. Contraste, tokens semânticos, CTA em dark mode, superfícies e legibilidade fazem parte obrigatória da revisão de UI mobile.

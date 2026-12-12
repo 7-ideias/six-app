@@ -5,6 +5,8 @@ description: Use ao criar, reformular ou revisar interfaces Flutter Web do SixAp
 
 # UI Web do SixApp
 
+Para cadastro e edição de clientes, colaboradores ou fornecedores, consulte e aplique o [padrão de limites, contadores, máscaras e navegação por etapas](../sixapp-regionalization/references/campos-de-cadastro.md).
+
 Use esta Skill para manter a experiência Flutter Web do SixApp consistente com o Design System real do projeto e semanticamente alinhada com Mobile e backend.
 
 Quando a alteração Web também envolver textos, moeda, datas, números, percentuais ou configurações do comércio, use também `sixapp-regionalization`. Quando envolver endpoint, contrato, parsing, autenticação, tenant, service ou ApiClient compartilhado, use também `sixapp-shared-backend-integration`.

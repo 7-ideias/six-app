@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:flutter/widgets.dart';
 import '../data/models/fornecedor_usuario_model.dart';
 import '../data/services/fornecedor_usuario/cep_service.dart';
@@ -37,6 +38,14 @@ class FornecedorCadastroController extends ChangeNotifier {
       'condicoesPagamento': a?.condicoesPagamento ?? '',
       'observacoes': a?.observacoes ?? '',
     };
+    final nacional = _brasil(inicial['pais']!);
+    for (final id in ['documento', 'cep', 'telefone']) {
+      inicial[id] = EntradaPessoa(
+        CampoPessoa.values.byName(id),
+        brasil: nacional,
+        pj: tipo == 'PJ' && id == 'documento',
+      ).inicial(inicial[id]!);
+    }
     campos = inicial.map((k, v) => MapEntry(k, TextEditingController(text: v)));
   }
   final FornecedorUsuario? atual;
@@ -60,13 +69,14 @@ class FornecedorCadastroController extends ChangeNotifier {
       ativo != (atual?.ativo ?? true) ||
       tipo != (atual?.tipoPessoa == 'PF' ? 'PF' : 'PJ') ||
       inicial.entries.any((e) => e.value != campos[e.key]!.text);
-  bool get brasil => {
+  bool get brasil => _brasil(valor('pais'));
+  bool _brasil(String pais) => {
     'BR',
     'BRA',
     'BRASIL',
     'BRAZIL',
-  }.contains((tem('pais') ? valor('pais') : regiao).toUpperCase());
-  bool get ultimo => atual != null || !completo || etapa == 2;
+  }.contains((pais.trim().isEmpty ? regiao : pais.trim()).toUpperCase());
+  bool get ultimo => !completo || etapa == etapas.length - 1;
   String normalizar(String s) =>
       s.toUpperCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
   bool get duplicado {
@@ -74,7 +84,8 @@ class FornecedorCadastroController extends ChangeNotifier {
     return doc.isNotEmpty && (documentos.contains(doc) || doc == _conflito);
   }
 
-  bool get emailInvalido => tem('email') && !valor('email').contains('@');
+  bool get emailInvalido =>
+      tem('email') && !emailCadastroValido(valor('email'));
   bool get valido => tem('nome') && !duplicado && !emailInvalido;
   bool get contato => tem('telefone') || (tem('email') && !emailInvalido);
   bool get endereco => ['logradouro', 'cidade', 'pais'].every(tem);
@@ -181,10 +192,22 @@ class FornecedorCadastroController extends ChangeNotifier {
     ativo: ativo,
     tipoPessoa: tipo,
     nome: valor('nome'),
-    documento: valor('documento'),
-    telefone: valor('telefone'),
+    documento: EntradaPessoa(
+      CampoPessoa.documento,
+      brasil: brasil,
+      pj: tipo == 'PJ',
+    ).paraApi(valor('documento'), original: atual?.documento),
+    telefone: EntradaPessoa(
+      CampoPessoa.telefone,
+      brasil: brasil,
+      pj: tipo == 'PJ',
+    ).paraApi(valor('telefone'), original: atual?.telefone),
     email: valor('email'),
-    cep: valor('cep'),
+    cep: EntradaPessoa(
+      CampoPessoa.cep,
+      brasil: brasil,
+      pj: tipo == 'PJ',
+    ).paraApi(valor('cep'), original: atual?.cep),
     logradouro: valor('logradouro'),
     numero: valor('numero'),
     complemento: valor('complemento'),

@@ -468,7 +468,7 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
     widget.atual,
     widget.existentes,
     widget.regiao,
-  )..etapa = widget.atual == null ? 0 : -1;
+  );
   final form = GlobalKey<FormState>();
   final scroll = ScrollController();
   String t(String k) => context.t('supplier.$k');
@@ -681,7 +681,7 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
         children: [
           if (widget.atual != null)
             ListTile(
-              onTap: () => ir(aberta ? -1 : i),
+              onTap: () => ir(i),
               leading: Icon(
                 [
                   Icons.business_outlined,
@@ -742,7 +742,7 @@ class _FornecedorEditorState extends State<_FornecedorEditor> {
   Widget conteudo() {
     final edicao = widget.atual != null;
     final total = c.completo ? 3 : 1;
-    final voltar = !edicao && c.etapa > 0;
+    final voltar = c.etapa > 0;
     return SixMobilePageShell(
       title: titulo,
       scrollController: scroll,

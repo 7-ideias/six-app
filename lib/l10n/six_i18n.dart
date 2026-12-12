@@ -77,6 +77,8 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'people.counter.remaining': 'restam {n}',
+    'people.counter.excess': 'excede em {n}',
     'supplier.new': 'Novo fornecedor',
     'supplier.subtitle': 'Escolha a profundidade do cadastro e acompanhe a qualidade dos dados.',
     'supplier.choose': 'Escolha a jornada',
@@ -3903,6 +3905,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'people.counter.remaining': '{n} left',
+    'people.counter.excess': '{n} over',
     'supplier.new': 'New supplier',
     'supplier.subtitle': 'Choose how much detail to add and track data quality.',
     'supplier.choose': 'Choose your registration type',
@@ -7502,6 +7506,8 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'people.counter.remaining': 'quedan {n}',
+    'people.counter.excess': 'sobran {n}',
     'supplier.new': 'Nuevo proveedor',
     'supplier.subtitle': 'Elige el nivel de detalle y sigue la calidad de los datos.',
     'supplier.choose': 'Elige el tipo de registro',

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/presentation/components/mobile/permissoes_colaborador_mobile.dart';
@@ -47,7 +48,7 @@ class _ColaboradorCadastroMobileScreenState
   final TextEditingController _bairro = TextEditingController();
   final TextEditingController _cidade = TextEditingController();
   final TextEditingController _estado = TextEditingController();
-  final TextEditingController _pais = TextEditingController(text: 'BR');
+  final TextEditingController _pais = TextEditingController();
   final TextEditingController _numeroContrato = TextEditingController();
   final TextEditingController _cargo = TextEditingController();
   final TextEditingController _departamento = TextEditingController();
@@ -95,6 +96,13 @@ class _ColaboradorCadastroMobileScreenState
             _t('colaborador.journey.essentialStep', 'Essenciais'),
             _t('colaborador.journey.permissionsStep', 'Permissões'),
           ];
+
+  @override
+  void initState() {
+    super.initState();
+    _pais.text = context.read<LocaleSettingsProvider?>()?.countryCode ?? 'BR';
+    if (_pais.text != 'BR') _celular.clear();
+  }
 
   @override
   void dispose() {
@@ -153,7 +161,7 @@ class _ColaboradorCadastroMobileScreenState
         tipoCadastro: _tipoCadastro,
         entrada: EntradaQualidadeCadastroColaborador(
           nomeInformado: _nome.text.trim().isNotEmpty,
-          emailInformado: _email.text.trim().contains('@'),
+          emailInformado: emailCadastroValido(_email.text),
           celularInformado:
               _celular.text.replaceAll(RegExp(r'\D'), '').length >= 10,
           permissoesConfiguradas: _permissoes().isNotEmpty,
@@ -180,7 +188,7 @@ class _ColaboradorCadastroMobileScreenState
       foto: _novaFoto,
       nome: _nome.text.trim(),
       email: _email.text.trim(),
-      celular: _celular.text.trim(),
+      celular: _entrada(CampoPessoa.celular).paraApi(_celular.text.trim()),
       permissoes: _permissoes(),
       tipoCadastro: _tipoCadastro,
       percentualQualidadeCadastro: _qualidade.percentual,
@@ -189,10 +197,10 @@ class _ColaboradorCadastroMobileScreenState
               ? null
               : ColaboradorDadosPessoaisCadastro(
                 nomeSocial: _nomeSocial.text.trim(),
-                cpf: _cpf.text.trim(),
+                cpf: _entrada(CampoPessoa.cpf).paraApi(_cpf.text.trim()),
                 rg: _rg.text.trim(),
                 dataNascimento: _dataNascimento.text.trim(),
-                cep: _cep.text.trim(),
+                cep: _entrada(CampoPessoa.cep).paraApi(_cep.text.trim()),
                 logradouro: _logradouro.text.trim(),
                 numero: _numero.text.trim(),
                 complemento: _complemento.text.trim(),
@@ -780,6 +788,7 @@ class _ColaboradorCadastroMobileScreenState
           const SizedBox(height: 12),
           _field(
             controller: _nome,
+            campo: CampoPessoa.nome,
             label: _t('colaboradores.collaboratorName', 'Nome do colaborador'),
             icon: Icons.person_outline,
             validator: _required(
@@ -789,12 +798,13 @@ class _ColaboradorCadastroMobileScreenState
           _gap(),
           _field(
             controller: _email,
+            campo: CampoPessoa.email,
             label: _t('colaboradores.loginEmail', 'E-mail de login'),
             icon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             validator:
                 (String? value) =>
-                    value == null || !value.trim().contains('@')
+                    value == null || !emailCadastroValido(value)
                         ? _t(
                           'colaboradores.emailRequired',
                           'Informe um e-mail válido.',
@@ -804,6 +814,7 @@ class _ColaboradorCadastroMobileScreenState
           _gap(),
           _field(
             controller: _celular,
+            campo: CampoPessoa.celular,
             label: _t('colaboradores.phone', 'Celular'),
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
@@ -830,6 +841,7 @@ class _ColaboradorCadastroMobileScreenState
             children: <Widget>[
               _field(
                 controller: _nomeSocial,
+                campo: CampoPessoa.nomeSocial,
                 label: _t('colaborador.personal.socialName', 'Nome social'),
                 icon: Icons.record_voice_over_outlined,
               ),
@@ -839,6 +851,7 @@ class _ColaboradorCadastroMobileScreenState
                   Expanded(
                     child: _field(
                       controller: _cpf,
+                      campo: CampoPessoa.cpf,
                       label: _t('colaborador.personal.taxId', 'CPF/documento'),
                       icon: Icons.badge_outlined,
                     ),
@@ -847,6 +860,7 @@ class _ColaboradorCadastroMobileScreenState
                   Expanded(
                     child: _field(
                       controller: _rg,
+                      campo: CampoPessoa.rg,
                       label: _t(
                         'colaborador.personal.identity',
                         'RG/identidade',
@@ -880,6 +894,7 @@ class _ColaboradorCadastroMobileScreenState
             children: <Widget>[
               _field(
                 controller: _cep,
+                campo: CampoPessoa.cep,
                 label: 'CEP',
                 icon: Icons.pin_drop_outlined,
                 keyboardType: TextInputType.number,
@@ -887,6 +902,7 @@ class _ColaboradorCadastroMobileScreenState
               _gap(),
               _field(
                 controller: _logradouro,
+                campo: CampoPessoa.logradouro,
                 label: _t('colaborador.address.street', 'Logradouro'),
                 icon: Icons.route_outlined,
               ),
@@ -896,6 +912,7 @@ class _ColaboradorCadastroMobileScreenState
                   Expanded(
                     child: _field(
                       controller: _numero,
+                      campo: CampoPessoa.numero,
                       label: _t('colaborador.address.number', 'Número'),
                       icon: Icons.numbers_outlined,
                     ),
@@ -904,6 +921,7 @@ class _ColaboradorCadastroMobileScreenState
                   Expanded(
                     child: _field(
                       controller: _complemento,
+                      campo: CampoPessoa.complemento,
                       label: _t(
                         'colaborador.address.complement',
                         'Complemento',
@@ -916,12 +934,14 @@ class _ColaboradorCadastroMobileScreenState
               _gap(),
               _field(
                 controller: _bairro,
+                campo: CampoPessoa.bairro,
                 label: _t('colaborador.address.district', 'Bairro'),
                 icon: Icons.location_city_outlined,
               ),
               _gap(),
               _field(
                 controller: _cidade,
+                campo: CampoPessoa.cidade,
                 label: _t('colaborador.address.city', 'Cidade'),
                 icon: Icons.location_on_outlined,
               ),
@@ -931,6 +951,7 @@ class _ColaboradorCadastroMobileScreenState
                   Expanded(
                     child: _field(
                       controller: _estado,
+                      campo: CampoPessoa.estado,
                       label: _t('colaborador.address.state', 'Estado'),
                       icon: Icons.map_outlined,
                     ),
@@ -939,6 +960,7 @@ class _ColaboradorCadastroMobileScreenState
                   Expanded(
                     child: _field(
                       controller: _pais,
+                      campo: CampoPessoa.pais,
                       label: _t('colaborador.address.country', 'País'),
                       icon: Icons.public_outlined,
                     ),
@@ -980,18 +1002,21 @@ class _ColaboradorCadastroMobileScreenState
               _gap(),
               _field(
                 controller: _numeroContrato,
+                campo: CampoPessoa.numeroContrato,
                 label: _t('colaborador.contract.number', 'Número do contrato'),
                 icon: Icons.tag_outlined,
               ),
               _gap(),
               _field(
                 controller: _cargo,
+                campo: CampoPessoa.cargo,
                 label: _t('colaborador.contract.role', 'Cargo/função'),
                 icon: Icons.work_outline,
               ),
               _gap(),
               _field(
                 controller: _departamento,
+                campo: CampoPessoa.departamento,
                 label: _t('colaborador.contract.department', 'Departamento'),
                 icon: Icons.account_tree_outlined,
               ),
@@ -1018,6 +1043,7 @@ class _ColaboradorCadastroMobileScreenState
               _gap(),
               _field(
                 controller: _cargaHoraria,
+                campo: CampoPessoa.cargaHoraria,
                 label: _t(
                   'colaborador.contract.weeklyHours',
                   'Carga horária semanal',
@@ -1041,6 +1067,7 @@ class _ColaboradorCadastroMobileScreenState
                 _gap(),
                 _field(
                   controller: _escopoServico,
+                  campo: CampoPessoa.escopoServico,
                   label: _t(
                     'colaborador.contract.serviceScope',
                     'Escopo da prestação de serviço',
@@ -1052,6 +1079,7 @@ class _ColaboradorCadastroMobileScreenState
               _gap(),
               _field(
                 controller: _observacoes,
+                campo: CampoPessoa.observacoes,
                 label: _t(
                   'colaborador.contract.notes',
                   'Observações contratuais',
@@ -1077,6 +1105,7 @@ class _ColaboradorCadastroMobileScreenState
                   Expanded(
                     child: _field(
                       controller: _valorBase,
+                      campo: CampoPessoa.valorBase,
                       label: _t('colaborador.payment.baseValue', 'Valor base'),
                       icon: Icons.monetization_on_outlined,
                       keyboardType: const TextInputType.numberWithOptions(
@@ -1115,6 +1144,7 @@ class _ColaboradorCadastroMobileScreenState
               _gap(),
               _field(
                 controller: _diaPagamento,
+                campo: CampoPessoa.diaPagamento,
                 label: _t('colaborador.payment.day', 'Dia de pagamento'),
                 icon: Icons.calendar_month_outlined,
                 keyboardType: TextInputType.number,
@@ -1136,6 +1166,7 @@ class _ColaboradorCadastroMobileScreenState
               _gap(),
               _field(
                 controller: _banco,
+                campo: CampoPessoa.banco,
                 label: _t('colaborador.payment.bank', 'Banco'),
                 icon: Icons.account_balance_outlined,
               ),
@@ -1145,6 +1176,7 @@ class _ColaboradorCadastroMobileScreenState
                   Expanded(
                     child: _field(
                       controller: _agencia,
+                      campo: CampoPessoa.agencia,
                       label: _t('colaborador.payment.branch', 'Agência'),
                       icon: Icons.numbers_outlined,
                     ),
@@ -1153,6 +1185,7 @@ class _ColaboradorCadastroMobileScreenState
                   Expanded(
                     child: _field(
                       controller: _conta,
+                      campo: CampoPessoa.conta,
                       label: _t('colaborador.payment.account', 'Conta'),
                       icon: Icons.credit_card_outlined,
                     ),
@@ -1162,6 +1195,7 @@ class _ColaboradorCadastroMobileScreenState
               _gap(),
               _field(
                 controller: _chavePix,
+                campo: CampoPessoa.chavePix,
                 label: _t('colaborador.payment.pix', 'Chave PIX'),
                 icon: Icons.pix_outlined,
               ),
@@ -1254,7 +1288,18 @@ class _ColaboradorCadastroMobileScreenState
     );
   }
 
+  EntradaPessoa _entrada(CampoPessoa campo) => EntradaPessoa(
+    campo,
+    brasil: {
+      'BR',
+      'BRA',
+      'BRASIL',
+      'BRAZIL',
+    }.contains(_pais.text.trim().toUpperCase()),
+  );
+
   Widget _field({
+    required CampoPessoa campo,
     required TextEditingController controller,
     required String label,
     required IconData icon,
@@ -1262,9 +1307,22 @@ class _ColaboradorCadastroMobileScreenState
     String? Function(String?)? validator,
     int maxLines = 1,
   }) {
+    final entrada = _entrada(campo);
     return TextFormField(
       controller: controller,
-      keyboardType: keyboardType,
+      maxLength: entrada.limite,
+      buildCounter: EntradaPessoa.contador,
+      inputFormatters: [entrada],
+      autocorrect: campo != CampoPessoa.email,
+      enableSuggestions: campo != CampoPessoa.email,
+      autovalidateMode:
+          campo == CampoPessoa.email
+              ? AutovalidateMode.onUserInteraction
+              : AutovalidateMode.disabled,
+      keyboardType:
+          campo == CampoPessoa.cep && !entrada.brasil
+              ? TextInputType.text
+              : keyboardType,
       readOnly: _loading,
       maxLines: maxLines,
       validator: validator,
