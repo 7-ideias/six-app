@@ -165,3 +165,9 @@ test('autocadastro possui uma única ação de envio e endereço expansível', (
   assert.match(source, /<details>/);
   assert.doesNotMatch(source, /name="tipoCadastro"|data-quality|name="observacoes"/);
 });
+
+test('sem JavaScript o aviso é acessível e o carregamento começa oculto', () => {
+  const source = readFileSync('web/public_customer_signup.html', 'utf8');
+  assert.match(source, /<noscript>\s*<p[^>]*data-i18n="noscript.message"[^>]*>[^<]*JavaScript[^<]*<\/p>\s*<\/noscript>/);
+  assert.match(source, /<section[^>]*data-customer-loading[^>]* hidden>/);
+});

@@ -50,7 +50,10 @@
   </header>
 
   <main class="layout customer-signup-main" id="customer-content">
-        <section class="auth-card customer-card customer-loading-card" data-customer-loading aria-live="polite">
+        <noscript>
+          <p class="register-noscript" data-i18n="noscript.message">Ative o JavaScript para validar e enviar este cadastro.</p>
+        </noscript>
+        <section class="auth-card customer-card customer-loading-card" data-customer-loading aria-live="polite" hidden>
           <div class="customer-loading-mark" aria-hidden="true"></div>
           <div class="customer-loading-lines" aria-hidden="true"><span></span><span></span><span></span></div>
           <p class="sr-only" data-i18n="loading.message">Validando link...</p>
