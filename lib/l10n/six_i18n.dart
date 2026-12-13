@@ -77,6 +77,11 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'units.title': 'Unidade de medida',
+    'units.none': 'Nenhuma unidade disponível. Solicite a ativação ao administrador.',
+    'units.choose': 'Selecione a unidade de medida',
+    'units.required': 'Escolha uma unidade para continuar.',
+    'units.inactive': 'Unidades inativas',
     'link.artWeb': 'Web · Conexão interrompida',
     'link.artMobile': 'Mobile · Conexão interrompida',
     'link.review': 'Confira a operação',
@@ -3957,6 +3962,11 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'units.title': 'Unit of measure',
+    'units.none': 'No units available. Ask the administrator to enable a unit.',
+    'units.choose': 'Select a unit of measure',
+    'units.required': 'Choose a unit to continue.',
+    'units.inactive': 'Inactive units',
     'link.artWeb': 'Web · Connection lost',
     'link.artMobile': 'Mobile · Connection lost',
     'link.review': 'Review the operation',
@@ -7610,6 +7620,11 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'units.title': 'Unidad de medida',
+    'units.none': 'No hay unidades disponibles. Solicita al administrador que active una unidad.',
+    'units.choose': 'Selecciona la unidad de medida',
+    'units.required': 'Elige una unidad para continuar.',
+    'units.inactive': 'Unidades inactivas',
     'link.artWeb': 'Web · Conexión interrumpida',
     'link.artMobile': 'Mobile · Conexión interrumpida',
     'link.review': 'Revisa la operación',

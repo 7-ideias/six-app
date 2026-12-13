@@ -49,7 +49,6 @@ class _EditorState extends State<_Editor> {
   }
 
   late bool ativa = widget.unidade?.ativa ?? true;
-  late bool padrao = codigo == widget.catalogo.padrao;
   bool ocupado = false;
   String? erro;
   static const categorias = [
@@ -84,7 +83,6 @@ class _EditorState extends State<_Editor> {
                 ? ''
                 : nome.trim(),
         'ativa': ativa,
-        'padrao': padrao,
       });
       if (mounted) Navigator.pop(context, atualizado);
     } catch (e) {
@@ -179,21 +177,9 @@ class _EditorState extends State<_Editor> {
                 title: Text(context.t('units.active')),
                 value: ativa,
                 onChanged:
-                    !widget.catalogo.podeConfigurar || padrao
+                    !widget.catalogo.podeConfigurar
                         ? null
                         : (v) => setState(() => ativa = v),
-              ),
-              SwitchListTile(
-                title: Text(context.t('units.default')),
-                value: padrao,
-                onChanged:
-                    !widget.catalogo.podeConfigurar ||
-                            codigo == widget.catalogo.padrao
-                        ? null
-                        : (v) => setState(() {
-                          padrao = v;
-                          if (v) ativa = true;
-                        }),
               ),
               if (editar) Text(context.t('units.history')),
               if (erro != null)
