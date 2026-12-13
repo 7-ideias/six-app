@@ -1,3 +1,4 @@
+import '../components/web/six_web_cadastro_size.dart';
 import '../../domain/services/atendimento_tecnico/ordenacao_assistencia.dart';
 import '../components/web/servicos_a_receber_web.dart';
 import '../components/web/assistencias_canceladas_web.dart';
@@ -317,7 +318,6 @@ class _AtendimentosTecnicosListaWebPageState
         context: context,
         barrierDismissible: true,
         builder: (BuildContext dialogContext) {
-          final Size size = MediaQuery.of(dialogContext).size;
           return Dialog(
             insetPadding: const EdgeInsets.symmetric(
               horizontal: 24,
@@ -327,9 +327,8 @@ class _AtendimentosTecnicosListaWebPageState
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(28),
             ),
-            child: SizedBox(
-              width: 1368,
-              height: size.height * 0.92,
+            child: SixWebCadastroSize(
+              key: const Key('assistencia-modal'),
               child: AtendimentosTecnicosWebPage(
                 embedded: true,
                 onCriado: (resultado) => Navigator.of(dialogContext).pop(resultado),

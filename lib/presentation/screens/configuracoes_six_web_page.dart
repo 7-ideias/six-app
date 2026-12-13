@@ -1,3 +1,4 @@
+import '../components/web/card_regra_operacional.dart';
 import 'regras_assistencia_web.dart';
 import 'perfil_negocio_web_dialog.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
@@ -3150,26 +3151,25 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           descricao: _descricaoSecao(SecaoConfiguracaoSix.operacao),
           icone: Icons.rule_folder_outlined,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         _buildRegrasOperacionaisResumo(),
-        const RegrasAssistenciaWeb(),
-        const SizedBox(height: 20),
-        _buildCatalogoGradeOperacionalCard(),
-        const SizedBox(height: 20),
-        _buildVendaMesaOperacionalCard(),
-        const SizedBox(height: 20),
-        _buildClienteCreditoOperacionalCard(),
-        const SizedBox(height: 20),
-        _buildEstoqueCaixaOperacionalCard(),
-        const SizedBox(height: 20),
-        _buildCaixasGuichesOperacionalCard(),
-        const SizedBox(height: 20),
-        _buildDescontoComissaoOperacionalCard(),
-        const SizedBox(height: 20),
-        _buildUnidadesAssistenciaOperacionalCard(),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         _buildStatusAtendimentoOperacionalCard(),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
+        _buildCatalogoGradeOperacionalCard(),
+        const SizedBox(height: 12),
+        _buildVendaMesaOperacionalCard(),
+        const SizedBox(height: 12),
+        _buildClienteCreditoOperacionalCard(),
+        const SizedBox(height: 12),
+        _buildEstoqueCaixaOperacionalCard(),
+        const SizedBox(height: 12),
+        _buildCaixasGuichesOperacionalCard(),
+        const SizedBox(height: 12),
+        _buildDescontoComissaoOperacionalCard(),
+        const SizedBox(height: 12),
+        _buildUnidadesAssistenciaOperacionalCard(),
+        const SizedBox(height: 12),
         _buildRegrasOperacionaisFooter(),
       ],
     );
@@ -3183,10 +3183,10 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
             .where((item) => item.finalizador)
             .length;
 
-    return _buildBigCard(
-      title: 'Fluxo do atendimento técnico',
-      subtitle:
-          'Personalize como cada etapa aparece na lista, no modal de mudança de status e no acompanhamento público do serviço.',
+    return CardRegraOperacional(
+      icon: Icons.build_outlined,
+      title: context.t('os.rule.flow'),
+      subtitle: context.t('os.rule.flowHint'),
       trailing: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -3206,6 +3206,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const RegrasAssistenciaWeb(),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
@@ -3632,7 +3633,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   Widget _buildCatalogoGradeOperacionalCard() {
-    return _buildBigCard(
+    return CardRegraOperacional(
+      icon: Icons.grid_view_rounded,
       title: 'Catálogo por link e grade de produtos',
       subtitle:
           'Campos sugeridos para vender produtos por um link compartilhável e organizar variações de produto por grade.',
@@ -3794,7 +3796,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   Widget _buildVendaMesaOperacionalCard() {
-    return _buildBigCard(
+    return CardRegraOperacional(
+      icon: Icons.table_restaurant_outlined,
       title: 'Venda por mesa',
       subtitle:
           'Personalização para restaurante, lanchonete, bar ou atendimento em salão com mesa, comanda e fechamento no caixa.',
@@ -3967,7 +3970,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
         .watch<LocaleSettingsProvider>()
         .formatCurrency(_limiteCreditoPadrao);
 
-    return _buildBigCard(
+    return CardRegraOperacional(
+      icon: Icons.people_outline,
       title: 'Cliente, fiado e crédito',
       subtitle:
           'Regras sugeridas para cadastro de clientes, venda fiado, aprovação de crédito, limite e bloqueio por inadimplência.',
@@ -4232,7 +4236,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   Widget _buildEstoqueCaixaOperacionalCard() {
-    return _buildBigCard(
+    return CardRegraOperacional(
+      icon: Icons.inventory_2_outlined,
       title: 'Estoque, venda e caixa',
       subtitle:
           'Sugestão de campos para controlar disponibilidade, baixa de estoque, venda negativa e abertura de caixa.',
@@ -4303,7 +4308,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     final theme = Theme.of(context);
     final tokens = WebThemeTokens.of(context);
 
-    return _buildBigCard(
+    return CardRegraOperacional(
+      icon: Icons.point_of_sale_outlined,
       title: 'Caixas e guichês',
       subtitle:
           'Cadastre e renomeie os pontos de operação que aparecem na abertura de caixa do atendimento.',
@@ -4532,7 +4538,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   Widget _buildDescontoComissaoOperacionalCard() {
-    return _buildBigCard(
+    return CardRegraOperacional(
+      icon: Icons.percent_rounded,
       title: 'Descontos e comissão',
       subtitle:
           'Campos sugeridos para desconto no balcão, justificativa, limite e comissionamento por colaborador.',
@@ -4682,7 +4689,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     final theme = Theme.of(context);
     final tokens = WebThemeTokens.of(context);
 
-    return _buildBigCard(
+    return CardRegraOperacional(
+      icon: Icons.straighten_rounded,
       title: 'Unidades de medida e assistência técnica',
       subtitle:
           'Limite unidades aceitas pela empresa e mantenha os controles técnicos atuais da operação.',
@@ -5048,7 +5056,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           SizedBox(
             width: 680,
             child: Text(
-              'Pronto para evoluir: a gestão de unidades de medida, caixas e guichês já persiste no backend. As demais regras operacionais desta seção continuam como rascunho local nesta etapa.',
+              context.t('os.rule.savedHint'),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: tokens.secondaryText,
                 height: 1.35,
@@ -5061,9 +5069,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
                   SnackBar(
-                    content: const Text(
-                      'Rascunho das regras operacionais validado localmente. Apenas caixas e guichês já usam integração com backend.',
-                    ),
+                    content: Text(context.t('os.rule.draftChecked')),
                     behavior: SnackBarBehavior.floating,
                     backgroundColor: tokens.info,
                   ),

@@ -1,3 +1,7 @@
+import '../components/web/card_regra_operacional.dart';
+import '../../l10n/six_i18n.dart';
+import 'package:provider/provider.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'regras_assistencia_web.dart';
 import '../components/web/catalogo_unidades_web.dart';
 import 'package:flutter/material.dart';
@@ -225,7 +229,15 @@ class _RegrasOperacionaisConfiguracaoContentState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   _buildIntroCard(theme),
-                  const RegrasAssistenciaWeb(),
+                  if (context.watch<ColaboradorAutorizacoesProvider?>()?.ehAdministrador == true) ...[
+                    const SizedBox(height: 12),
+                    CardRegraOperacional(
+                      title: context.t('os.rule.flow'),
+                      subtitle: context.t('os.rule.require'),
+                      icon: Icons.build_outlined,
+                      child: const RegrasAssistenciaWeb(),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   _buildCatalogoGradeCard(theme),
                   const SizedBox(height: 18),
@@ -350,8 +362,7 @@ class _RegrasOperacionaisConfiguracaoContentState
   }
 
   Widget _buildCatalogoGradeCard(ThemeData theme) {
-    return _buildSectionCard(
-      theme: theme,
+    return CardRegraOperacional(
       title: 'Catálogo por link e grade de produtos',
       subtitle:
           'Campos sugeridos para vender produtos por um link compartilhável e organizar variações de produto por grade.',
@@ -526,8 +537,7 @@ class _RegrasOperacionaisConfiguracaoContentState
   }
 
   Widget _buildVendaPorMesaCard(ThemeData theme) {
-    return _buildSectionCard(
-      theme: theme,
+    return CardRegraOperacional(
       title: 'Venda por mesa',
       subtitle:
           'Personalização para restaurante, lanchonete, bar ou atendimento em salão com mesa, comanda e fechamento no caixa.',
@@ -676,8 +686,7 @@ class _RegrasOperacionaisConfiguracaoContentState
   }
 
   Widget _buildClienteCreditoCard(ThemeData theme) {
-    return _buildSectionCard(
-      theme: theme,
+    return CardRegraOperacional(
       title: 'Cliente, fiado e crédito',
       subtitle:
           'Regras sugeridas para cadastro de clientes, venda fiado, aprovação de crédito, limite e bloqueio por inadimplência.',
@@ -914,8 +923,7 @@ class _RegrasOperacionaisConfiguracaoContentState
   }
 
   Widget _buildEstoqueVendaCard(ThemeData theme) {
-    return _buildSectionCard(
-      theme: theme,
+    return CardRegraOperacional(
       title: 'Estoque, venda e caixa',
       subtitle:
           'Sugestão de campos para controlar disponibilidade, baixa de estoque, venda negativa e abertura de caixa.',
@@ -966,8 +974,7 @@ class _RegrasOperacionaisConfiguracaoContentState
   }
 
   Widget _buildDescontoCard(ThemeData theme) {
-    return _buildSectionCard(
-      theme: theme,
+    return CardRegraOperacional(
       title: 'Descontos na venda',
       subtitle:
           'Campos sugeridos para liberar desconto no balcão sem perder governança operacional.',
@@ -1035,8 +1042,7 @@ class _RegrasOperacionaisConfiguracaoContentState
   }
 
   Widget _buildComissaoCard(ThemeData theme) {
-    return _buildSectionCard(
-      theme: theme,
+    return CardRegraOperacional(
       title: 'Comissão de colaboradores',
       subtitle:
           'Campos sugeridos para calcular comissão por venda, serviço técnico ou produto.',
@@ -1115,8 +1121,7 @@ class _RegrasOperacionaisConfiguracaoContentState
   }
 
   Widget _buildUnidadesMedidaCard(ThemeData theme) {
-    return _buildSectionCard(
-      theme: theme,
+    return CardRegraOperacional(
       title: 'Unidades de medida',
       subtitle:
           'Campos sugeridos para limitar cadastro e venda de produtos às unidades aceitas pela empresa.',
@@ -1166,73 +1171,6 @@ class _RegrasOperacionaisConfiguracaoContentState
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionCard({
-    required ThemeData theme,
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Widget child,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(icon, color: theme.colorScheme.primary),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          child,
         ],
       ),
     );
@@ -1508,7 +1446,7 @@ class _RegrasOperacionaisConfiguracaoContentState
           SizedBox(
             width: 680,
             child: Text(
-              'Pronto para evoluir: os campos foram desenhados como rascunho de regra operacional e ainda não persistem no backend.',
+              context.t('os.rule.savedHint'),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 height: 1.35,
@@ -1520,10 +1458,8 @@ class _RegrasOperacionaisConfiguracaoContentState
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Rascunho das regras operacionais validado localmente. Backend não integrado.',
-                    ),
+                  SnackBar(
+                    content: Text(context.t('os.rule.draftChecked')),
                     behavior: SnackBarBehavior.floating,
                   ),
                 );

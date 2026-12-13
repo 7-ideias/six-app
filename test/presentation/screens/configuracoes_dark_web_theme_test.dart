@@ -46,7 +46,8 @@ void main() {
     test(
       'troca de tema nao usa key por tema nem altera infraestrutura global',
       () {
-        expect(source, contains('resolver.atualizarConfiguracao'));
+        expect(source, contains('resolver.atualizarPaleta(_palette)'));
+        expect(source, contains('resolver.atualizarDensidade('));
         expect(source, contains('_aplicarAparenciaPreview'));
         expect(source, isNot(contains('Key(_temaSelecionado)')));
         expect(source, isNot(contains('Key(themeMode)')));
