@@ -1,3 +1,5 @@
+import '../components/web/six_web_cadastro_size.dart';
+import '../../domain/services/atendimento_tecnico/ordenacao_assistencia.dart';
 import '../components/web/servicos_a_receber_web.dart';
 import '../components/web/assistencias_canceladas_web.dart';
 import '../components/web/six_managed_web_hero.dart';
@@ -64,6 +66,10 @@ class AtendimentosTecnicosListaWebPage extends StatefulWidget {
 
 class _AtendimentosTecnicosListaWebPageState
     extends State<AtendimentosTecnicosListaWebPage> {
+  final _ordem = OrdenacaoAssistencia();
+
+  void _ordenar(CampoAssistencia campo) => setState(() => _ordem.alternar(campo));
+
   static const String _semTecnicoKey = '__sem_tecnico__';
 
   final AtendimentoTecnicoService _service = AtendimentoTecnicoService();
@@ -83,6 +89,9 @@ class _AtendimentosTecnicosListaWebPageState
   bool _abrindoNovoAtendimento = false;
   bool _aplicandoPreferencias = false;
   bool _usuarioAlterouFiltros = false;
+  DateTime? _criacaoInicio;
+  DateTime? _criacaoFim;
+  bool get _filtraCriacao => _criacaoInicio != null || _criacaoFim != null;
   DateTime? _dataInicioFiltro;
   DateTime? _dataFimFiltro;
   Set<String> _tecnicoFiltroKeys = <String>{};
@@ -251,6 +260,7 @@ class _AtendimentosTecnicosListaWebPageState
   }
 
   bool get _possuiFiltrosAtivos =>
+      _filtraCriacao ||
       _buscaController.text.trim().isNotEmpty ||
       _dataInicioFiltro != null ||
       _dataFimFiltro != null ||
@@ -264,6 +274,8 @@ class _AtendimentosTecnicosListaWebPageState
       _buscaController.clear();
     }
     setState(() {
+      _criacaoInicio = null;
+      _criacaoFim = null;
       _dataInicioFiltro = null;
       _dataFimFiltro = null;
       _tecnicoFiltroKeys = <String>{};
@@ -306,7 +318,6 @@ class _AtendimentosTecnicosListaWebPageState
         context: context,
         barrierDismissible: true,
         builder: (BuildContext dialogContext) {
-          final Size size = MediaQuery.of(dialogContext).size;
           return Dialog(
             insetPadding: const EdgeInsets.symmetric(
               horizontal: 24,
@@ -316,9 +327,8 @@ class _AtendimentosTecnicosListaWebPageState
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(28),
             ),
-            child: SizedBox(
-              width: size.width * 0.96,
-              height: size.height * 0.92,
+            child: SixWebCadastroSize(
+              key: const Key('assistencia-modal'),
               child: AtendimentosTecnicosWebPage(
                 embedded: true,
                 onCriado: (resultado) => Navigator.of(dialogContext).pop(resultado),
@@ -335,6 +345,8 @@ class _AtendimentosTecnicosListaWebPageState
         _aplicandoPreferencias = true;
         _buscaController.text = criado.numero;
         _aplicandoPreferencias = false;
+        _criacaoInicio = null;
+        _criacaoFim = null;
         _dataInicioFiltro = null;
         _dataFimFiltro = null;
         _tecnicoFiltroKeys = <String>{};
@@ -364,6 +376,14 @@ class _AtendimentosTecnicosListaWebPageState
 
     return itens
         .where((atendimento) {
+          if (_filtraCriacao) {
+            final criado = atendimento.dataCadastro;
+            if (criado == null ||
+                (_criacaoInicio != null && criado.isBefore(_inicioDoDia(_criacaoInicio!))) ||
+                (_criacaoFim != null && _inicioDoDia(criado).isAfter(_inicioDoDia(_criacaoFim!)))) {
+              return false;
+            }
+          }
           final dataReferencia = _dataReferenciaFiltro(atendimento);
           if (inicio != null) {
             if (dataReferencia == null || dataReferencia.isBefore(inicio)) {
@@ -416,6 +436,7 @@ class _AtendimentosTecnicosListaWebPageState
                 equipamento?.imei ?? '',
                 atendimento.defeitoRelatado ?? '',
                 atendimento.diagnosticoTecnico ?? '',
+                _formatarDataCurta(atendimento.dataCadastro),
                 _formatarDataCurta(atendimento.dataEntregaPrevista),
               ].join(' ').toLowerCase();
           return texto.contains(termo);
@@ -698,9 +719,9 @@ class _AtendimentosTecnicosListaWebPageState
     ];
   }
 
-  String _periodoFiltroLabel() {
-    final inicio = _dataInicioFiltro;
-    final fim = _dataFimFiltro;
+  String _periodoFiltroLabel({bool criacao = false}) {
+    final inicio = criacao ? _criacaoInicio : _dataInicioFiltro;
+    final fim = criacao ? _criacaoFim : _dataFimFiltro;
     if (inicio == null && fim == null) {
       return context.t(
         'atendimentoTecnico.web.dateFilterDialog.allDates',
@@ -1583,6 +1604,8 @@ class _AtendimentosTecnicosListaWebPageState
           final state = snapshot.data!;
           final statusOptions = state.dominios.statusAtendimentoTecnico;
           final atendimentos = _filtrar(state.atendimentos, statusOptions);
+          _ordem.ordenar(atendimentos, status: (o) => _statusLabel(o, statusOptions),
+              data: _dataReferenciaFiltro);
           return LayoutBuilder(
             builder: (context, constraints) {
               final isCompact = SixWebPageInsets.contentWidth(context, constraints) < 920;
@@ -1630,8 +1653,11 @@ class _AtendimentosTecnicosListaWebPageState
                             context,
                             index,
                           ) {
-                            if (!isCompact && index == 0) return const AssistenciasCabecalhoTabela();
-                            final atendimento = atendimentos[isCompact ? index : index - 1];
+                            if (index == 0) {
+                              return AssistenciasCabecalhoTabela(ordem: _ordem,
+                                  alterar: _ordenar, compacto: isCompact);
+                            }
+                            final atendimento = atendimentos[index - 1];
                             return Padding(
                               padding: EdgeInsets.only(
                                 bottom:
@@ -1644,7 +1670,7 @@ class _AtendimentosTecnicosListaWebPageState
                                 isCompact,
                               ),
                             );
-                          }, childCount: atendimentos.length + (isCompact ? 0 : 1)),
+                          }, childCount: atendimentos.length + 1),
                         ),
                       ),
                   ],
@@ -1762,6 +1788,21 @@ class _AtendimentosTecnicosListaWebPageState
               isCompact
                   ? constraints.maxWidth
                   : (constraints.maxWidth * 0.42).clamp(320.0, 620.0);
+          Widget comOrdem(Widget filtro, CampoAssistencia campo) {
+            if (isCompact) return filtro;
+            return Row(mainAxisSize: MainAxisSize.min, children: [
+              filtro,
+              OrdemAssistenciaBotao(campo: campo, ordem: _ordem, alterar: _ordenar, somenteIcone: true),
+            ]);
+          }
+          final filtroCriacao = _filterTrigger(
+            theme,
+            width: isCompact ? constraints.maxWidth : 220,
+            label: context.t('assist.created'),
+            value: _periodoFiltroLabel(criacao: true),
+            icon: Icons.event_available_outlined,
+            onTap: () => _abrirFiltroDataWeb(criacao: true),
+          );
           final filtroData = _filterTrigger(
             theme,
             width: isCompact ? constraints.maxWidth : 220,
@@ -1835,14 +1876,17 @@ class _AtendimentosTecnicosListaWebPageState
             runSpacing: 10,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              searchField, filtroTecnico, filtroStatus,
+              comOrdem(searchField, CampoAssistencia.cliente),
+              comOrdem(filtroTecnico, CampoAssistencia.tecnico),
+              comOrdem(filtroStatus, CampoAssistencia.status),
               TextButton.icon(
                 onPressed: () => setState(() => _mostrarMaisFiltros = !_mostrarMaisFiltros),
                 icon: Icon(_mostrarMaisFiltros ? Icons.expand_less : Icons.expand_more),
                 label: Text(context.t('assist.filters')),
               ),
-              if (_mostrarMaisFiltros || _dataInicioFiltro != null || _dataFimFiltro != null) filtroData,
-              if (_mostrarMaisFiltros || _statusPagamentoFiltro != AtendimentosCriadosStatusPagamentoFiltro.todos) filtroStatusPagamento,
+              if (_mostrarMaisFiltros || _dataInicioFiltro != null || _dataFimFiltro != null) comOrdem(filtroData, CampoAssistencia.data),
+              if (_mostrarMaisFiltros || _filtraCriacao) comOrdem(filtroCriacao, CampoAssistencia.criacao),
+              if (_mostrarMaisFiltros || _statusPagamentoFiltro != AtendimentosCriadosStatusPagamentoFiltro.todos) comOrdem(filtroStatusPagamento, CampoAssistencia.pagamento),
               if (limparFiltros != null) limparFiltros,
             ],
           );
@@ -1851,15 +1895,22 @@ class _AtendimentosTecnicosListaWebPageState
     );
   }
 
-  Future<void> _abrirFiltroDataWeb() async {
+  Future<void> _abrirFiltroDataWeb({bool criacao = false}) async {
     final result = await showSixWebAtendimentoDateFilterDialog(
       context: context,
-      dataInicio: _dataInicioFiltro,
-      dataFim: _dataFimFiltro,
+      dataInicio: criacao ? _criacaoInicio : _dataInicioFiltro,
+      dataFim: criacao ? _criacaoFim : _dataFimFiltro,
       formatarData: _formatarDataCurta,
       dateFormatPattern: context.read<LocaleSettingsProvider>().dateFormat,
     );
     if (result == null || !mounted) return;
+    if (criacao) {
+      setState(() {
+        _criacaoInicio = result.dataInicio;
+        _criacaoFim = result.dataFim;
+      });
+      return;
+    }
     setState(() {
       _dataInicioFiltro = result.dataInicio;
       _dataFimFiltro = result.dataFim;
@@ -2069,6 +2120,7 @@ class _AtendimentosTecnicosListaWebPageState
     bool isCompact,
   ) {
     return AssistenciaListaItem(
+      criacao: _formatarDataCurta(atendimento.dataCadastro),
       ordem: atendimento, compacto: isCompact,
       cliente: _clienteLabelAtendimento(atendimento), tecnico: _tecnicoLabelAtendimento(atendimento),
       status: _statusLabel(atendimento, status), entrega: _formatarDataCurta(atendimento.dataEntregaPrevista),

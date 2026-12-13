@@ -175,9 +175,12 @@ class _AtendimentoTecnicoEditarDialogState
 
   String _t(String key, String fallback) => context.t(key, fallback: fallback);
 
+  bool _exigirCliente = true;
+
   Future<void> _carregarClientes() async {
     setState(() => _carregandoClientes = true);
     try {
+      _exigirCliente = await _service.regraCliente();
       final ClienteUsuarioListResponse response =
           await _clienteApiClient.listarClientesUsuario();
       final List<_ClienteAtendimentoWeb> clientes =
@@ -514,13 +517,17 @@ class _AtendimentoTecnicoEditarDialogState
       return;
     }
     final _ClienteAtendimentoWeb? cliente = _clienteSelecionado;
-    if (cliente == null) {
-      _mostrarMensagem('Selecione um cliente antes de salvar.');
+    if (_tipoEquipamentoController.text.trim().isEmpty) {
+      _mostrarMensagem(context.t('os.rule.missingType'));
       return;
     }
-    final String? idCliente = _textoOuNulo(cliente.id);
-    final String? nomeClienteSnapshot =
-        cliente.nomeInformado ? _textoOuNulo(cliente.nome) : null;
+    final idCliente = _textoOuNulo(cliente?.id ?? '');
+    if (_exigirCliente && idCliente == null) {
+      _mostrarMensagem(context.t('os.rule.missingClient'));
+      return;
+    }
+    final nomeClienteSnapshot = cliente != null && cliente.nomeInformado
+        ? _textoOuNulo(cliente.nome) : null;
     final _ResponsavelTecnicoWeb? responsavel = _responsavelSelecionado;
     final bool responsavelAlterado = _responsavelTecnicoAlterado(responsavel);
 
@@ -1222,10 +1229,7 @@ class _AtendimentoTecnicoEditarDialogState
                                         maxLength: AssistenciaLimites.tipoEquipamento,
                                         controller: _tipoEquipamentoController,
                                         decoration: InputDecoration(
-                                          labelText: _t(
-                                            'atendimentoTecnico.edit.equipmentType',
-                                            'Tipo de equipamento',
-                                          ),
+                                          labelText: context.t('os.rule.type'),
                                         ),
                                       ),
                                       TextField(
@@ -1650,10 +1654,7 @@ class _AtendimentoTecnicoEditarDialogState
                 child: Text(
                   hasSelection
                       ? cliente.nome
-                      : _t(
-                        'atendimentoTecnico.edit.selectClient',
-                        'Selecione o cliente',
-                      ),
+                      : context.t(_exigirCliente ? 'os.rule.required' : 'os.rule.optional'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

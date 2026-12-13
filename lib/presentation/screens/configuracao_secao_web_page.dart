@@ -36,7 +36,8 @@ class _ConfiguracaoSecaoWebPageState extends State<ConfiguracaoSecaoWebPage> {
   bool get _ehConfiguracaoEmpresa => widget.title == 'Empresa';
   bool get _ehRegionalizacao => widget.title == 'Regionalização';
   bool get _ehFormasRecebimento => widget.title == 'Formas de recebimento';
-  bool get _ehRegrasOperacionais => widget.title == 'Regras operacionais';
+  bool get _ehRegrasOperacionais => widget.title == 'Regras operacionais' ||
+      widget.title == context.t('settingsDirectory.section.operacao');
 
   Future<void> _handleBack() async {
     if (_ehRegionalizacao && _regionalizacaoComAlteracaoPendente) {

@@ -169,12 +169,15 @@ class _AtendimentoTecnicoEditarMobileScreenState
     super.dispose();
   }
 
+  bool _exigirCliente = true;
+
   Future<void> _carregarCadastros() async {
     if (mounted) {
       setState(() => _carregandoDados = true);
     }
 
     try {
+      _exigirCliente = await _service.regraCliente();
       final ClienteUsuarioListResponse clientesResponse =
           await _clienteApiClient.listarClientesUsuario();
       final List<ColaboradorUsuarioResumo> colaboradores =
@@ -455,7 +458,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
             maxLength: AssistenciaLimites.tipoEquipamento,
             controller: _tipoController,
             decoration: _inputDecoration(
-              label: 'Tipo de equipamento',
+              label: context.t('os.rule.type'),
               icon: Icons.devices_other_outlined,
             ),
           ),
@@ -633,7 +636,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
             suffixIcon: Icon(Icons.keyboard_arrow_down_rounded),
           ),
           child: Text(
-            hasSelection ? cliente.nome : 'Selecione um cliente',
+            hasSelection ? cliente.nome : context.t(_exigirCliente ? 'os.rule.required' : 'os.rule.optional'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -1321,14 +1324,17 @@ class _AtendimentoTecnicoEditarMobileScreenState
     if (_salvando) return;
 
     final _ClienteAtendimentoMobile? cliente = _clienteSelecionado;
-    if (cliente == null) {
-      _mostrarMensagem('Selecione um cliente antes de salvar.');
+    if (_tipoController.text.trim().isEmpty) {
+      _mostrarMensagem(context.t('os.rule.missingType'));
       return;
     }
-    final String? idCliente = _textoOuNulo(cliente.id);
-    final String? nomeClienteSnapshot =
-        cliente.nomeInformado ? _textoOuNulo(cliente.nome) : null;
-
+    final idCliente = _textoOuNulo(cliente?.id ?? '');
+    if (_exigirCliente && idCliente == null) {
+      _mostrarMensagem(context.t('os.rule.missingClient'));
+      return;
+    }
+    final nomeClienteSnapshot = cliente != null && cliente.nomeInformado
+        ? _textoOuNulo(cliente.nome) : null;
     final _ResponsavelTecnicoMobile? responsavel = _responsavelSelecionado;
     setState(() => _salvando = true);
     try {

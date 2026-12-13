@@ -80,7 +80,7 @@ class _AtendimentoTecnicoMobileScreenState
   final TextEditingController _descricaoController = TextEditingController();
   final FocusNode _descricaoFocusNode = FocusNode();
   final TextEditingController _tipoEquipamentoController =
-      TextEditingController(text: 'SMARTPHONE');
+      TextEditingController();
   final TextEditingController _marcaController = TextEditingController();
   final TextEditingController _modeloController = TextEditingController();
   final TextEditingController _numeroSerieController = TextEditingController();
@@ -170,7 +170,7 @@ class _AtendimentoTecnicoMobileScreenState
           mimeType: foto['mimeType'], conteudoBase64: foto['conteudoBase64'],
           tamanhoBytes: foto['tamanhoBytes'], legenda: foto['legenda']));
       }
-      _etapaAtual = _clienteSelecionado == null ? 0 : dados['etapa'] as int;
+      _etapaAtual = (dados['etapa'] as int).clamp(0, _primeiraPendencia).toInt();
     });
   }
 
@@ -179,6 +179,23 @@ class _AtendimentoTecnicoMobileScreenState
   bool get _salvando => _salvandoRascunho || _criandoAtendimento;
   String? _erro;
   int _etapaAtual = 0;
+  bool _exigirCliente = false;
+
+  bool _pronta(int etapa) => switch (etapa) {
+    0 => !_exigirCliente || (_clienteSelecionado?.id.trim().isNotEmpty ?? false),
+    1 => _tipoEquipamentoController.text.trim().isNotEmpty,
+    2 => _defeitoController.text.trim().isNotEmpty,
+    3 => !_validadeOrcamentoEm.isBefore(_inicioHoje()) &&
+        !_vencimentoFinanceiroEm.isBefore(_inicioHoje()),
+    _ => _primeiraPendencia == 4,
+  };
+
+  int get _primeiraPendencia {
+    for (var i = 0; i < 4; i++) {
+      if (!_pronta(i)) return i;
+    }
+    return 4;
+  }
   late DateTime _validadeOrcamentoEm = _defaultDate();
   late DateTime _vencimentoFinanceiroEm = _defaultDate();
   late DateTime _dataEntregaPrevista = _defaultDate();
@@ -239,6 +256,7 @@ class _AtendimentoTecnicoMobileScreenState
 
     try {
       await _listarRascunhos();
+      _exigirCliente = await _service.regraCliente();
       final response = await _clienteApiClient.listarClientesUsuario();
       final List<ColaboradorUsuarioResumo> colaboradores =
           await _colaboradorApiClient.listarTecnicosAssistenciaTecnica();
@@ -536,7 +554,13 @@ class _AtendimentoTecnicoMobileScreenState
     if (_salvando) return;
 
     final cliente = _clienteSelecionado;
-    if (cliente == null) {
+    if (!_pronta(1)) {
+      setState(() => _etapaAtual = 1);
+      _mostrarMensagem(context.t('os.rule.missingType'));
+      return;
+    }
+    if (!_pronta(0)) {
+      setState(() => _etapaAtual = 0);
       _mostrarMensagem('Selecione um cliente antes de salvar o atendimento.');
       return;
     }
@@ -567,8 +591,8 @@ class _AtendimentoTecnicoMobileScreenState
           validadeOrcamentoEm: _validadeOrcamentoEm,
           dataEntregaPrevista: _dataEntregaPrevista,
           descricao: _textoOuNulo(_descricaoController.text),
-          idCliente: cliente.id,
-          nomeClienteSnapshot: cliente.nome,
+          idCliente: cliente?.id,
+          nomeClienteSnapshot: cliente?.nome,
           idTecnicoResponsavel: responsavel?.id,
           nomeTecnicoResponsavelSnapshot: responsavel?.nome,
           equipamento: AtendimentoTecnicoEquipamentoModel(
@@ -940,11 +964,9 @@ class _AtendimentoTecnicoMobileScreenState
                 TextField(
                   maxLength: AssistenciaLimites.tipoEquipamento,
                   controller: _tipoEquipamentoController,
+                onChanged: (_) => setState(() {}),
                   decoration: _inputDecoration(
-                    label: _t(
-                      'atendimentoTecnico.mobile.equipmentType',
-                      'Tipo de equipamento',
-                    ),
+                    label: context.t('os.rule.type'),
                     icon: Icons.devices_other_outlined,
                   ),
                 ),
@@ -1042,6 +1064,7 @@ class _AtendimentoTecnicoMobileScreenState
                 TextField(
                   maxLength: AssistenciaLimites.defeito,
                   controller: _defeitoController,
+                onChanged: (_) => setState(() {}),
                   minLines: 3,
                   maxLines: 5,
                   decoration: _inputDecoration(
@@ -1101,15 +1124,10 @@ class _AtendimentoTecnicoMobileScreenState
           ),
         if (_etapaAtual == 4) _reviewCardMobile(),
         SizedBox(height: 18),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: _salvando ? null : _guardarRascunho,
-            icon: const Icon(Icons.save_outlined),
-            label: Text(context.t(_salvandoRascunho ? 'common.saving' : 'os.draft.save')),
-          ),
-        ),
-        const SizedBox(height: 8),
+        if (_etapaAtual == 4) ...[
+          SizedBox(width: double.infinity, child: _botaoRascunho()),
+          const SizedBox(height: 8),
+        ],
         if (_etapaAtual == 4)
           SixStaggeredEntry(
             delay: Duration(milliseconds: 330),
@@ -1166,7 +1184,7 @@ class _AtendimentoTecnicoMobileScreenState
           SizedBox(height: 16),
           Row(
             children: List<Widget>.generate(5, (int index) {
-              final bool done = index < _etapaAtual;
+              final bool done = index <= _etapaAtual && _pronta(index);
               final bool active = index == _etapaAtual;
               return Expanded(
                 child: Row(
@@ -1177,17 +1195,18 @@ class _AtendimentoTecnicoMobileScreenState
                       height: active ? 28 : 22,
                       decoration: BoxDecoration(
                         color:
-                            done || active ? _primaryColor : _softSurfaceColor,
+                            active && !done ? _primaryColor : _softSurfaceColor,
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: done || active ? _primaryColor : _borderColor,
                         ),
                       ),
                       child: Icon(
-                        done ? Icons.check_rounded : _journeyStepIcon(index),
-                        size: active ? 15 : 12,
-                        color:
-                            done || active ? _onPrimaryColor : _mutedTextColor,
+                        done ? Icons.check_circle_outline_rounded : _journeyStepIcon(index),
+                        size: done ? 19 : active ? 15 : 12,
+                        color: done ? (Theme.of(context).brightness == Brightness.dark
+                            ? SixMobilePalette.successDark : SixMobilePalette.successLight) :
+                            active ? _onPrimaryColor : _mutedTextColor,
                       ),
                     ),
                     if (index < 4)
@@ -1220,63 +1239,50 @@ class _AtendimentoTecnicoMobileScreenState
     };
   }
 
+  Widget _botaoRascunho() => OutlinedButton(
+    onPressed: _salvando ? null : _guardarRascunho,
+    child: Text(
+      context.t(_salvandoRascunho ? 'common.saving' : 'os.draft.save'),
+      textAlign: TextAlign.center,
+    ),
+  );
+
   Widget _journeyNavigation() {
-    return Row(
-      children: <Widget>[
-        if (_etapaAtual > 0)
-          Expanded(
-            child: OutlinedButton.icon(
+    final continuar = FilledButton.icon(
+      key: _continuarCtaKey,
+      onPressed: _salvando || !_pronta(_etapaAtual) ? null : _avancarEtapa,
+      icon: const Icon(Icons.arrow_forward_rounded),
+      label: Text(_t('common.continue', 'Continuar')),
+    );
+    return LayoutBuilder(builder: (context, constraints) {
+      final estreito = constraints.maxWidth < 320 ||
+          MediaQuery.textScalerOf(context).scale(14) > 16;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (estreito) ...[
+            _botaoRascunho(),
+            const SizedBox(height: 8),
+            continuar,
+          ] else
+            Row(children: [
+              Expanded(flex: 6, child: _botaoRascunho()),
+              const SizedBox(width: 8),
+              Expanded(flex: 5, child: continuar),
+            ]),
+          if (_etapaAtual > 0)
+            TextButton.icon(
               onPressed: _salvando ? null : () => setState(() => _etapaAtual--),
               icon: const Icon(Icons.arrow_back_rounded),
               label: Text(_t('common.back', 'Voltar')),
             ),
-          ),
-        if (_etapaAtual > 0) const SizedBox(width: 12),
-        Expanded(
-          flex: 2,
-          child: FilledButton.icon(
-            key: _continuarCtaKey,
-            onPressed: _salvando ? null : _avancarEtapa,
-            icon: const Icon(Icons.arrow_forward_rounded),
-            label: Text(_t('common.continue', 'Continuar')),
-          ),
-        ),
-      ],
-    );
+        ],
+      );
+    });
   }
 
   void _avancarEtapa() {
-    if (_etapaAtual == 0 && _clienteSelecionado == null) {
-      _mostrarMensagem(
-        _t(
-          'atendimentoTecnico.validation.customerRequired',
-          'Selecione um cliente para continuar.',
-        ),
-      );
-      return;
-    }
-    if (_etapaAtual == 2 && _defeitoController.text.trim().isEmpty) {
-      _mostrarMensagem(
-        _t(
-          'atendimentoTecnico.validation.issueRequired',
-          'Informe o defeito relatado para continuar.',
-        ),
-      );
-      return;
-    }
-    if (_etapaAtual == 3) {
-      final DateTime hoje = _inicioHoje();
-      if (_validadeOrcamentoEm.isBefore(hoje) ||
-          _vencimentoFinanceiroEm.isBefore(hoje)) {
-        _mostrarMensagem(
-          _t(
-            'atendimentoTecnico.validation.datesInvalid',
-            'Revise as datas: validade e vencimento não podem estar no passado.',
-          ),
-        );
-        return;
-      }
-    }
+    if (!_pronta(_etapaAtual)) return;
     if (_etapaAtual < 4) {
       setState(() => _etapaAtual++);
     }
@@ -2188,7 +2194,7 @@ class _AtendimentoTecnicoMobileScreenState
             suffixIcon: Icon(Icons.keyboard_arrow_down_rounded),
           ),
           child: Text(
-            hasSelection ? cliente.nome : 'Selecione um cliente',
+            hasSelection ? cliente.nome : context.t(_exigirCliente ? 'os.rule.required' : 'os.rule.optional'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

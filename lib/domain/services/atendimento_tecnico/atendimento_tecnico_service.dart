@@ -8,6 +8,9 @@ class AtendimentoTecnicoService {
 
   final AtendimentoTecnicoApiClient _apiClient;
 
+  Future<bool> regraCliente({bool? exigirCliente}) =>
+      _apiClient.regraCliente(exigirCliente: exigirCliente);
+
   Future<AtendimentoTecnicoDominiosBaseModel> buscarDominiosBase() {
     return _apiClient.buscarDominiosBase();
   }

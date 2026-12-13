@@ -1,3 +1,4 @@
+import '../../domain/services/atendimento_tecnico/ordenacao_assistencia.dart';
 import '../components/mobile/servicos_a_receber_mobile.dart';
 import '../components/assistencia_lista_item.dart';
 import '../components/cancelamento_assistencia.dart';
@@ -233,6 +234,10 @@ class AtendimentosTecnicosMobileScreen extends StatefulWidget {
 
 class _AtendimentosTecnicosMobileScreenState
     extends State<AtendimentosTecnicosMobileScreen> {
+  final _ordem = OrdenacaoAssistencia();
+
+  void _ordenar(CampoAssistencia campo) => setState(() => _ordem.alternar(campo));
+
   static const String _semTecnicoKey = '__sem_tecnico__';
 
   static Color get _backgroundColor => SixMobilePalette.background;
@@ -679,6 +684,8 @@ class _AtendimentosTecnicosMobileScreenState
           statusDisponiveis,
         );
 
+        _ordem.ordenar(filtrados, status: (o) => _statusLabel(o, statusDisponiveis),
+            data: _dataReferenciaFiltro);
         return RefreshIndicator(
           onRefresh: _recarregar,
           child: ListView(
@@ -692,6 +699,7 @@ class _AtendimentosTecnicosMobileScreenState
               ),
               _activeAdvancedFilterChips(tecnicos, status),
               if (filtrados.isNotEmpty) ...<Widget>[
+                AssistenciasCabecalhoTabela(ordem: _ordem, alterar: _ordenar, compacto: true),
                 SizedBox(height: 12),
                 SixStaggeredEntry(
                   delay: Duration(milliseconds: 150),
@@ -1132,6 +1140,7 @@ class _AtendimentosTecnicosMobileScreenState
 
   Widget _atendimentoCard(AtendimentoTecnicoModel atendimento, List<DominioOpcaoModel> status) {
     return AssistenciaListaItem(
+      criacao: _formatarData(atendimento.dataCadastro),
       ordem: atendimento, compacto: true,
       cliente: _clienteLabel(atendimento), tecnico: _tecnicoLabelAtendimento(atendimento),
       status: _statusLabel(atendimento, status), entrega: _formatarData(atendimento.dataEntregaPrevista),
@@ -3311,11 +3320,7 @@ class _AtendimentosTecnicosMobileScreenState
         _permiteFiltroStatusPagamento
             ? consulta.statusPagamento
             : AtendimentosCriadosStatusPagamentoFiltro.todos;
-    final List<AtendimentoTecnicoModel> sorted =
-        List<AtendimentoTecnicoModel>.from(atendimentos)
-          ..sort(_compareRecentes);
-
-    return sorted
+    return atendimentos
         .where((AtendimentoTecnicoModel atendimento) {
           final DateTime? dataReferencia = _dataReferenciaFiltro(atendimento);
           if (inicio != null) {
@@ -3371,6 +3376,7 @@ class _AtendimentosTecnicosMobileScreenState
                 equipamento?.imei ?? '',
                 atendimento.defeitoRelatado ?? '',
                 atendimento.diagnosticoTecnico ?? '',
+                _formatarData(atendimento.dataCadastro),
                 _formatarData(atendimento.dataEntregaPrevista),
               ].join(' ').toLowerCase();
           return source.contains(termo);
@@ -3398,15 +3404,6 @@ class _AtendimentosTecnicosMobileScreenState
 
   bool _pagamentoLiquidado(AtendimentoTecnicoModel atendimento) {
     return atendimento.operacaoLiquidada || atendimento.valorEmAberto <= 0;
-  }
-
-  int _compareRecentes(
-    AtendimentoTecnicoModel first,
-    AtendimentoTecnicoModel second,
-  ) {
-    final DateTime firstDate = first.dataAtualizacao ?? DateTime(1900);
-    final DateTime secondDate = second.dataAtualizacao ?? DateTime(1900);
-    return secondDate.compareTo(firstDate);
   }
 
   DateTime _inicioDoDia(DateTime value) {

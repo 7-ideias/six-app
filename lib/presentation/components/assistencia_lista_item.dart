@@ -1,3 +1,4 @@
+import '../../domain/services/atendimento_tecnico/ordenacao_assistencia.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -26,7 +27,7 @@ class AssistenciasResumo extends StatelessWidget {
 }
 
 Widget _colunas(List<Widget> celulas) {
-  const pesos = [24, 11, 19, 12, 14, 18];
+  const pesos = [21, 15, 15, 12, 11, 11, 15];
   return Row(children: [
     for (int i = 0; i < celulas.length; i++)
       Expanded(flex: pesos[i], child: Padding(padding: const EdgeInsets.only(right: 8), child: celulas[i])),
@@ -34,21 +35,63 @@ Widget _colunas(List<Widget> celulas) {
   ]);
 }
 
-class AssistenciasCabecalhoTabela extends StatelessWidget {
-  const AssistenciasCabecalhoTabela({super.key});
+class OrdemAssistenciaBotao extends StatelessWidget {
+  const OrdemAssistenciaBotao({super.key, required this.campo, required this.ordem,
+    required this.alterar, this.somenteIcone = false});
+  final CampoAssistencia campo;
+  final OrdenacaoAssistencia ordem;
+  final ValueChanged<CampoAssistencia> alterar;
+  final bool somenteIcone;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final ativo = campo == ordem.campo;
+    final cores = Theme.of(context).colorScheme;
+    final titulo = context.t(campo.chave);
+    final proxima = context.t(ativo && ordem.crescente ? 'assist.desc' : 'assist.asc');
+    final icone = Icon(!ativo ? Icons.unfold_more_rounded :
+      ordem.crescente ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+      color: ativo ? cores.primary : cores.onSurfaceVariant, size: 18);
+    if (somenteIcone) {
+      return IconButton(tooltip: '$titulo · $proxima', onPressed: () => alterar(campo), icon: icone);
+    }
+    return Semantics(button: true, selected: ativo,
+      value: ativo ? context.t(ordem.crescente ? 'assist.asc' : 'assist.desc') : null,
+      child: Tooltip(message: '$titulo · $proxima', child: InkWell(
+        onTap: () => alterar(campo),
+        child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: Text(titulo, style: TextStyle(fontWeight: FontWeight.w600,
+              color: ativo ? cores.primary : cores.onSurface))),
+            const SizedBox(width: 4), icone,
+          ])),
+      )));
+  }
+}
+
+class AssistenciasCabecalhoTabela extends StatelessWidget {
+  const AssistenciasCabecalhoTabela({super.key, required this.ordem,
+    required this.alterar, this.compacto = false});
+  final OrdenacaoAssistencia ordem;
+  final ValueChanged<CampoAssistencia> alterar;
+  final bool compacto;
+
+  @override
+  Widget build(BuildContext context) {
+    final botoes = [
+      for (final campo in CampoAssistencia.values)
+        if (compacto || (campo != CampoAssistencia.pagamento && campo != CampoAssistencia.data))
+          OrdemAssistenciaBotao(campo: campo, ordem: ordem, alterar: alterar),
+    ];
+    if (compacto) {
+      return SingleChildScrollView(scrollDirection: Axis.horizontal,
+        child: Row(children: [for (final botao in botoes)
+          Padding(padding: const EdgeInsets.only(right: 18), child: botao)]));
+    }
+    return Material(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: DefaultTextStyle.merge(
-        style: const TextStyle(fontWeight: FontWeight.w600),
-        child: _colunas([
-          for (final chave in ['clientDevice', 'number', 'status', 'technician', 'delivery', 'finance'])
-            Text(context.t('assist.$chave')),
-        ]),
-      ),
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: _colunas(botoes)),
     );
   }
 }
@@ -56,11 +99,11 @@ class AssistenciasCabecalhoTabela extends StatelessWidget {
 class AssistenciaListaItem extends StatelessWidget {
   const AssistenciaListaItem({
     super.key, required this.ordem, required this.cliente, required this.tecnico,
-    required this.status, required this.entrega, required this.total, required this.saldo,
+    required this.status, required this.criacao, required this.entrega, required this.total, required this.saldo,
     required this.compacto, required this.abrir,
   });
   final AtendimentoTecnicoModel ordem;
-  final String cliente, tecnico, status, entrega, total, saldo;
+  final String cliente, tecnico, status, criacao, entrega, total, saldo;
   final bool compacto;
   final VoidCallback abrir;
 
@@ -131,6 +174,7 @@ class AssistenciaListaItem extends StatelessWidget {
           Wrap(spacing: 14, runSpacing: 4, children: [
             Text("${context.t('assist.technician')}: $tecnico"),
             if (criador.isNotEmpty) autoria,
+            Text("${context.t('assist.created')}: $criacao"),
             Text("${context.t('assist.delivery')}: $entrega"),
           ]),
           const Divider(height: 20),
@@ -142,7 +186,7 @@ class AssistenciaListaItem extends StatelessWidget {
         ]) : Stack(alignment: Alignment.centerRight, children: [
           _colunas([identidade, numero, situacao, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(tecnico), if (criador.isNotEmpty) autoria,
-          ]), Text(entrega), financeiro]),
+          ]), Text(criacao), Text(entrega), financeiro]),
           const Icon(Icons.chevron_right, size: 20),
         ]),
       )),

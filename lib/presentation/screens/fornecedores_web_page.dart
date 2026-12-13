@@ -1,3 +1,4 @@
+import '../components/web/six_web_cadastro_size.dart';
 import '../../providers/fornecedor_cadastro_controller.dart';
 import '../components/fornecedor_campo.dart';
 import '../components/web/six_web_animated_dialog.dart';
@@ -174,10 +175,8 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
             borderRadius: BorderRadius.circular(28),
             side: BorderSide(color: tokens.cardBorder),
           ),
-          child: SizedBox(
+          child: SixWebCadastroSize(
             key: const Key('fornecedor-modal'),
-            width: 1368,
-            height: MediaQuery.sizeOf(ctx).height * .84,
             child: form,
           ),
         );

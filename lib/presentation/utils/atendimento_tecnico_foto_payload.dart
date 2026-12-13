@@ -1,3 +1,4 @@
+import '../../data/services/compactar_imagem.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -12,23 +13,33 @@ class AtendimentoTecnicoFotoPayload {
   static const int maxBytesPorFoto = 1000000;
 
   static Future<AtendimentoTecnicoFotoInput> fromXFile(XFile file) async {
-    final Uint8List bytes = await file.readAsBytes();
+    var bytes = await file.readAsBytes();
     if (bytes.isEmpty) {
       throw const AtendimentoTecnicoFotoException('PHOTO_EMPTY');
     }
-    if (bytes.length > maxBytesPorFoto) {
-      throw const AtendimentoTecnicoFotoException('PHOTO_TOO_LARGE');
-    }
-
-    final String? mimeType = _resolveMime(file.mimeType, bytes);
+    var mimeType = _resolveMime(file.mimeType, bytes);
     if (mimeType == null) {
       throw const AtendimentoTecnicoFotoException('PHOTO_FORMAT_UNSUPPORTED');
     }
+    var nome = file.name.trim();
+    // Reserve espaço para dez fotos no limite de 8 MB do atendimento.
+    const limite = 8000000 ~/ maxFotos;
+    if (bytes.length > limite) {
+      try {
+        bytes = await compactarImagem(bytes, limite);
+      } catch (_) {
+        throw const AtendimentoTecnicoFotoException('PHOTO_FORMAT_UNSUPPORTED');
+      }
+      mimeType = 'image/jpeg';
+      if (nome.isNotEmpty) {
+        nome = "${nome.replaceFirst(RegExp(r'\.[^.]*$'), '')}.jpg";
+      }
+    }
     return AtendimentoTecnicoFotoInput(
       nomeArquivo:
-          file.name.trim().isEmpty
+          nome.isEmpty
               ? 'foto-servico.${mimeType == 'image/png' ? 'png' : 'jpg'}'
-              : file.name.trim(),
+              : nome,
       mimeType: mimeType,
       conteudoBase64: 'data:$mimeType;base64,${base64Encode(bytes)}',
       tamanhoBytes: bytes.length,
