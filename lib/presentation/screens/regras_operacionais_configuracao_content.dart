@@ -1,3 +1,4 @@
+import 'regras_assistencia_web.dart';
 import '../components/web/catalogo_unidades_web.dart';
 import 'package:flutter/material.dart';
 
@@ -224,6 +225,7 @@ class _RegrasOperacionaisConfiguracaoContentState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   _buildIntroCard(theme),
+                  const RegrasAssistenciaWeb(),
                   const SizedBox(height: 18),
                   _buildCatalogoGradeCard(theme),
                   const SizedBox(height: 18),
@@ -691,7 +693,7 @@ class _RegrasOperacionaisConfiguracaoContentState
                 theme: theme,
                 title: 'Cliente obrigatório na venda',
                 subtitle:
-                    'Exige cliente vinculado para concluir vendas, orçamentos ou assistências técnicas.',
+                    'Exige cliente vinculado para concluir vendas ou orçamentos.',
                 value: _clienteObrigatorioNaVenda,
                 onChanged: (bool value) {
                   setState(() => _clienteObrigatorioNaVenda = value);

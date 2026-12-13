@@ -317,7 +317,7 @@ class _AtendimentosTecnicosListaWebPageState
               borderRadius: BorderRadius.circular(28),
             ),
             child: SizedBox(
-              width: size.width * 0.96,
+              width: 1368,
               height: size.height * 0.92,
               child: AtendimentosTecnicosWebPage(
                 embedded: true,

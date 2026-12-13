@@ -1,3 +1,4 @@
+import 'regras_assistencia_mobile.dart';
 import '../components/mobile/six_mobile_action_card.dart';
 import '../controllers/mobile_card_order_preference_controller.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -710,6 +711,14 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
           fallback: 'Operação',
         ),
         items: <ManagementSettingsItemData>[
+          if (context.watch<ColaboradorAutorizacoesProvider>().ehAdministrador)
+            ManagementSettingsItemData(
+              title: context.t('os.rule.title'),
+              subtitle: context.t('os.rule.section'),
+              icon: Icons.rule_folder_outlined,
+              maturity: ManagementSettingsMaturity.functional,
+              onTap: () => _navigateTo(context, const RegrasAssistenciaMobile()),
+            ),
           ManagementSettingsItemData(
             title: context.t(
               'gestao.settings.item.procedures.title',

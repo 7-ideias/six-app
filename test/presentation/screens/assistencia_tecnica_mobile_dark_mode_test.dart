@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/screens/atendimentos_tecnicos_web_page.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -1590,6 +1592,76 @@ void main() {
     );
 
     testWidgets(
+      'technical create web gates steps in ${themeCase.description} mode',
+      (tester) async {
+        await _pumpMobile(tester, brightness: themeCase.brightness,
+          size: const Size(1368, 880),
+          child: AtendimentosTecnicosWebPage(
+            embedded: true,
+            service: _FakeAtendimentoTecnicoService()..obrigatorio = false,
+            clienteApiClient: _FakeClienteUsuarioApiClient([]),
+            colaboradorApiClient: _FakeColaboradorUsuarioApiClient([]),
+          ));
+        final continuar = find.widgetWithText(FilledButton, 'Continuar');
+        final salvar = find.text('Salvar rascunho e sair');
+        expect(tester.getCenter(salvar).dx, lessThan(tester.getCenter(continuar).dx));
+        expect(tester.getCenter(salvar).dy, closeTo(tester.getCenter(continuar).dy, 5));
+        expect(find.byIcon(Icons.check_circle_outline_rounded), findsWidgets);
+        await tester.ensureVisible(continuar);
+        await tester.tap(continuar);
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilledButton>(continuar).onPressed, isNull);
+        await tester.enterText(find.widgetWithText(TextField, 'Tipo de equipamento *'), 'TV');
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilledButton>(continuar).onPressed, isNotNull);
+        await tester.ensureVisible(continuar);
+        await tester.tap(continuar);
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilledButton>(continuar).onPressed, isNull);
+      },
+    );
+
+    testWidgets(
+      'technical create allows optional customer in ${themeCase.description} mode',
+      (tester) async {
+        final service = _FakeAtendimentoTecnicoService()..obrigatorio = false;
+        await _pumpMobile(tester, brightness: themeCase.brightness,
+          child: AtendimentoTecnicoMobileScreen(
+            service: service,
+            clienteApiClient: _FakeClienteUsuarioApiClient([]),
+            colaboradorApiClient: _FakeColaboradorUsuarioApiClient([]),
+          ));
+        expect(find.text('Cliente opcional'), findsOneWidget);
+        await _pressFilledButton(tester, 'Continuar');
+        await tester.pumpAndSettle();
+        final field = find.widgetWithText(TextField, 'Tipo de equipamento *');
+        expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+        await tester.enterText(field, '   ');
+        await tester.pump();
+        expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continuar')).onPressed, isNull);
+        await tester.enterText(field, 'Notebook');
+        await tester.pump();
+        expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continuar')).onPressed, isNotNull);
+        await _pressFilledButton(tester, 'Continuar');
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Defeito relatado pelo cliente'),
+          'Não liga',
+        );
+        await tester.pumpAndSettle();
+        await _pressFilledButton(tester, 'Continuar');
+        await tester.pumpAndSettle();
+        await _pressFilledButton(tester, 'Continuar');
+        await tester.pumpAndSettle();
+        await _pressFilledButton(tester, 'Confirmar e salvar assistência técnica');
+        await tester.pumpAndSettle();
+        expect(service.createCalls, 1);
+        expect(service.lastCreateInput!.idCliente, isNull);
+        expect(service.lastCreateInput!.nomeClienteSnapshot, isNull);
+      },
+    );
+
+    testWidgets(
       'technical create form validates selectors date and save in ${themeCase.description} mode',
       (WidgetTester tester) async {
         final _FakeAtendimentoTecnicoService service =
@@ -1622,15 +1694,7 @@ void main() {
         final FilledButton initialContinueButton = tester.widget<FilledButton>(
           find.widgetWithText(FilledButton, 'Continuar'),
         );
-        expect(initialContinueButton.onPressed, isNotNull);
-
-        await _pressFilledButton(tester, 'Continuar');
-        await tester.pump();
-        expect(
-          find.text('Selecione um cliente para continuar.'),
-          findsOneWidget,
-        );
-        expect(service.createCalls, 0);
+        expect(initialContinueButton.onPressed, isNull);
 
         await _openCustomerSelector(tester);
         expect(find.text('Selecionar cliente'), findsOneWidget);
@@ -1666,6 +1730,10 @@ void main() {
         await _pressFilledButton(tester, 'Continuar');
         await tester.pumpAndSettle();
         expect(find.text('Equipamento'), findsWidgets);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continuar')).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'Tipo de equipamento *'), 'Tablet');
+    await tester.pumpAndSettle();
+
         await _pressFilledButton(tester, 'Continuar');
         await tester.pumpAndSettle();
         expect(find.text('Fotos do serviço'), findsOneWidget);
@@ -1703,16 +1771,16 @@ void main() {
         await _pressFilledButton(tester, 'Continuar');
         await tester.pumpAndSettle();
         final FilledButton validCreateButton = tester.widget<FilledButton>(
-          find.widgetWithText(FilledButton, 'Iniciar atendimento técnico'),
+          find.widgetWithText(FilledButton, 'Confirmar e salvar assistência técnica'),
         );
         expect(validCreateButton.onPressed, isNotNull);
         service.createCompleter = Completer<AtendimentoTecnicoModel>();
         await tester.scrollUntilVisible(
-          find.text('Iniciar atendimento técnico'),
+          find.text('Confirmar e salvar assistência técnica'),
           420,
           scrollable: _verticalScrollable(),
         );
-        await _pressFilledButton(tester, 'Iniciar atendimento técnico');
+        await _pressFilledButton(tester, 'Confirmar e salvar assistência técnica');
         await tester.pump();
 
         expect(service.createCalls, 1);
@@ -1723,19 +1791,19 @@ void main() {
           service.lastCreateInput?.nomeTecnicoResponsavelSnapshot,
           'Técnica',
         );
-        expect(service.lastCreateInput?.equipamento?.tipo, 'SMARTPHONE');
+        expect(service.lastCreateInput?.equipamento?.tipo, 'Tablet');
         expect(
           service.lastCreateInput?.defeitoRelatado,
           'Tela apaga durante o atendimento.',
         );
         expect(service.lastCreateDueDate, isNotNull);
         final FilledButton savingButton = tester.widget<FilledButton>(
-          find.widgetWithText(FilledButton, 'Iniciando atendimento...'),
+          find.widgetWithText(FilledButton, 'Salvando atendimento...'),
         );
         expect(savingButton.onPressed, isNull);
 
         await tester.tap(
-          find.widgetWithText(FilledButton, 'Iniciando atendimento...'),
+          find.widgetWithText(FilledButton, 'Salvando atendimento...'),
         );
         await tester.pump();
         expect(service.createCalls, 1);
@@ -1748,7 +1816,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Atendimento OS-CRIADA iniciado.'), findsOneWidget);
+        expect(find.byType(AtendimentoTecnicoMobileScreen), findsNothing);
         expect(service.createCalls, 1);
       },
     );
@@ -1779,7 +1847,7 @@ void main() {
           ),
         );
 
-        expect(find.text('OS-EDIT'), findsOneWidget);
+        expect(find.text('OS-EDIT'), findsNothing);
         expect(find.text('Dados principais'), findsOneWidget);
         expect(find.text('Diagnóstico técnico'), findsOneWidget);
         expect(find.text('Salvar atendimento'), findsOneWidget);
@@ -1996,13 +2064,13 @@ void main() {
         expect(find.text('Iniciar assistência'), findsOneWidget);
         await _fillCreateRequiredFields(tester);
         await tester.scrollUntilVisible(
-          find.text('Iniciar atendimento técnico'),
+          find.text('Confirmar e salvar assistência técnica'),
           420,
           scrollable: _verticalScrollable(),
         );
         await tester.pump();
         expect(
-          find.widgetWithText(FilledButton, 'Iniciar atendimento técnico'),
+          find.widgetWithText(FilledButton, 'Confirmar e salvar assistência técnica'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -2066,17 +2134,17 @@ void main() {
     await _pressFilledButton(tester, 'Continuar');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Iniciar atendimento técnico'),
+      find.text('Confirmar e salvar assistência técnica'),
       420,
       scrollable: _verticalScrollable(),
     );
     await tester.pump();
     expect(
-      find.widgetWithText(FilledButton, 'Iniciar atendimento técnico'),
+      find.widgetWithText(FilledButton, 'Confirmar e salvar assistência técnica'),
       findsOneWidget,
     );
     final FilledButton createButton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Iniciar atendimento técnico'),
+      find.widgetWithText(FilledButton, 'Confirmar e salvar assistência técnica'),
     );
     expect(createButton.onPressed, isNotNull);
     expect(tester.takeException(), isNull);
@@ -2103,14 +2171,14 @@ void main() {
       );
 
       await _fillCreateRequiredFields(tester);
-      await _pressFilledButton(tester, 'Iniciar atendimento técnico');
+      await _pressFilledButton(tester, 'Confirmar e salvar assistência técnica');
       await tester.pumpAndSettle();
 
       expect(service.createCalls, 1);
       expect(service.updateCalls, 0);
       expect(service.receiveCalls, 0);
       expect(
-        find.textContaining('Não foi possível iniciar o atendimento'),
+        find.textContaining('Não foi possível salvar o atendimento'),
         findsOneWidget,
       );
     },
@@ -2209,7 +2277,7 @@ Future<void> _pumpMobile(
   );
 
   await tester.pumpWidget(
-    ChangeNotifierProvider<LocaleSettingsProvider>(
+    ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(create: (_) => _AdminTeste(), child: ChangeNotifierProvider<LocaleSettingsProvider>(
       create:
           (_) => LocaleSettingsProvider(
             regionalizacaoService: RegionalizacaoService(
@@ -2236,7 +2304,7 @@ Future<void> _pumpMobile(
         ),
       ),
     ),
-  );
+  ));
 
   await tester.pump();
   if (settle) {
@@ -2315,7 +2383,7 @@ Future<void> _dragUntilTextVisible(
 }
 
 Future<void> _openCustomerSelector(WidgetTester tester) async {
-  final Finder customerPrompt = find.text('Selecione um cliente').first;
+  final Finder customerPrompt = find.text('Cliente obrigatório').first;
   await Scrollable.ensureVisible(
     tester.element(customerPrompt),
     alignment: 0.35,
@@ -2347,7 +2415,7 @@ Future<void> _fillCreateRequiredFields(WidgetTester tester) async {
   await _pressFilledButton(tester, 'Continuar');
   await tester.pumpAndSettle();
   await tester.scrollUntilVisible(
-    find.text('Iniciar atendimento técnico'),
+    find.text('Confirmar e salvar assistência técnica'),
     420,
     scrollable: _verticalScrollable(),
   );
@@ -2374,6 +2442,10 @@ Future<void> _advanceCreateToTechnicalRecord(WidgetTester tester) async {
 
   await _pressFilledButton(tester, 'Continuar');
   await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continuar')).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'Tipo de equipamento *'), 'Tablet');
+    await tester.pumpAndSettle();
+
   await _pressFilledButton(tester, 'Continuar');
   await tester.pumpAndSettle();
 }
@@ -2736,6 +2808,10 @@ final AtendimentoTecnicoDominiosBaseModel _dominios =
     );
 
 class _FakeAtendimentoTecnicoService extends AtendimentoTecnicoService {
+  @override
+  Future<bool> regraCliente({bool? exigirCliente}) async => obrigatorio;
+  bool obrigatorio = true;
+
   _FakeAtendimentoTecnicoService({
     this.atendimentos = const <AtendimentoTecnicoModel>[],
     this.listCompleter,
@@ -3214,4 +3290,11 @@ extension on ConfiguracaoRegionalizacaoSistema {
       'applyFinancialRounding': formatting.applyFinancialRounding,
     };
   }
+}
+
+class _AdminTeste extends ColaboradorAutorizacoesProvider {
+  @override
+  bool get ehAdministrador => true;
+  @override
+  bool get podeLancarAssistenciaTecnica => true;
 }

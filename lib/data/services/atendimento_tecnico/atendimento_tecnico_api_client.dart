@@ -15,6 +15,20 @@ class AtendimentoTecnicoApiClient {
 
   final http.Client _httpClient;
 
+  Future<bool> regraCliente({bool? exigirCliente}) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/atendimentos-tecnicos/regras');
+    final headers = await _headers();
+    final response = exigirCliente == null
+        ? await _httpClient.get(uri, headers: headers)
+        : await _httpClient.put(uri, headers: headers,
+            body: jsonEncode({'exigirCliente': exigirCliente}));
+    if (response.statusCode != 200) {
+      throw AtendimentoTecnicoApiException(
+        statusCode: response.statusCode, body: _decodeBody(response));
+    }
+    return jsonDecode(_decodeBody(response))['exigirCliente'] as bool;
+  }
+
   Future<AtendimentoTecnicoDominiosBaseModel> buscarDominiosBase() async {
     final response = await _httpClient.get(
       Uri.parse('${AppConfig.baseUrl}/dominios/atendimento-tecnico/base'),

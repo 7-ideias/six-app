@@ -33,8 +33,14 @@ class AtendimentosTecnicosWebPage extends StatefulWidget {
     this.embedded = false,
     this.onBack,
     this.onCriado,
+    this.service,
+    this.clienteApiClient,
+    this.colaboradorApiClient,
   });
 
+  final AtendimentoTecnicoService? service;
+  final ClienteUsuarioApiClient? clienteApiClient;
+  final ColaboradorUsuarioApiClient? colaboradorApiClient;
   final bool embedded;
   final VoidCallback? onBack;
   final ValueChanged<AtendimentoCriadoWeb>? onCriado;
@@ -46,16 +52,17 @@ class AtendimentosTecnicosWebPage extends StatefulWidget {
 
 class _AtendimentosTecnicosWebPageState
     extends State<AtendimentosTecnicosWebPage> {
-  final AtendimentoTecnicoService _service = AtendimentoTecnicoService();
-  final ClienteUsuarioApiClient _clienteApiClient =
-      HttpClienteUsuarioApiClient();
-  final ColaboradorUsuarioApiClient _colaboradorApiClient =
-      HttpColaboradorUsuarioApiClient();
+  late final AtendimentoTecnicoService _service =
+      widget.service ?? AtendimentoTecnicoService();
+  late final ClienteUsuarioApiClient _clienteApiClient =
+      widget.clienteApiClient ?? HttpClienteUsuarioApiClient();
+  late final ColaboradorUsuarioApiClient _colaboradorApiClient =
+      widget.colaboradorApiClient ?? HttpColaboradorUsuarioApiClient();
 
   final _mensagens = GlobalKey<ScaffoldMessengerState>();
   final TextEditingController _descricaoController = TextEditingController();
   final TextEditingController _tipoEquipamentoController =
-      TextEditingController(text: 'SMARTPHONE');
+      TextEditingController();
   final TextEditingController _marcaController = TextEditingController();
   final TextEditingController _modeloController = TextEditingController();
   final TextEditingController _numeroSerieController = TextEditingController();
@@ -153,12 +160,29 @@ class _AtendimentosTecnicosWebPageState
           mimeType: foto['mimeType'], conteudoBase64: foto['conteudoBase64'],
           tamanhoBytes: foto['tamanhoBytes'], legenda: foto['legenda']));
       }
-      _etapaAtual = _clienteSelecionado == null ? 0 : dados['etapa'] as int;
+      _etapaAtual = (dados['etapa'] as int).clamp(0, _primeiraPendencia).toInt();
     });
   }
 
   bool _salvando = false;
   int _etapaAtual = 0;
+  bool _exigirCliente = false;
+
+  bool _pronta(int etapa) => switch (etapa) {
+    0 => !_exigirCliente || (_clienteSelecionado?.id.trim().isNotEmpty ?? false),
+    1 => _tipoEquipamentoController.text.trim().isNotEmpty,
+    2 => _defeitoController.text.trim().isNotEmpty,
+    3 => !_validadeOrcamentoEm.isBefore(_inicioHoje()) &&
+        !_vencimentoFinanceiroEm.isBefore(_inicioHoje()),
+    _ => _primeiraPendencia == 4,
+  };
+
+  int get _primeiraPendencia {
+    for (var i = 0; i < 4; i++) {
+      if (!_pronta(i)) return i;
+    }
+    return 4;
+  }
 
   DateTime _inicioHoje() {
     final now = context.read<LocaleSettingsProvider>().calendarNow;
@@ -199,7 +223,9 @@ class _AtendimentosTecnicosWebPageState
       _service.buscarDominiosBase(),
       _clienteApiClient.listarClientesUsuario(),
       _colaboradorApiClient.listarTecnicosAssistenciaTecnica(),
+      _service.regraCliente(),
     ]);
+    _exigirCliente = results[3] as bool;
     final List<_ResponsavelTecnicoWeb> responsaveis = _montarResponsaveis(
       results[2] as List<ColaboradorUsuarioResumo>,
     );
@@ -464,7 +490,13 @@ class _AtendimentosTecnicosWebPageState
   Future<void> _salvarAtendimento() async {
     if (_salvando) return;
     final cliente = _clienteSelecionado;
-    if (cliente == null) {
+    if (!_pronta(1)) {
+      setState(() => _etapaAtual = 1);
+      _mostrarMensagem(context.t('os.rule.missingType'));
+      return;
+    }
+    if (!_pronta(0)) {
+      setState(() => _etapaAtual = 0);
       _mostrarMensagem('Selecione um cliente cadastrado antes de salvar.');
       return;
     }
@@ -495,8 +527,8 @@ class _AtendimentosTecnicosWebPageState
           validadeOrcamentoEm: _validadeOrcamentoEm,
           dataEntregaPrevista: _dataEntregaPrevista,
           descricao: _textoOuNulo(_descricaoController.text),
-          idCliente: cliente.id,
-          nomeClienteSnapshot: cliente.nome,
+          idCliente: cliente?.id,
+          nomeClienteSnapshot: cliente?.nome,
           idTecnicoResponsavel: responsavel?.id,
           nomeTecnicoResponsavelSnapshot: responsavel?.nome,
           equipamento: AtendimentoTecnicoEquipamentoModel(
@@ -754,8 +786,6 @@ class _AtendimentosTecnicosWebPageState
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
-        TextButton.icon(onPressed: _salvando ? null : _guardarRascunho,
-          icon: const Icon(Icons.save_outlined), label: Text(context.t('os.draft.save'))),
         _headerButton(theme, Icons.refresh_rounded, 'Atualizar', _recarregar),
         _headerBadge(
           theme,
@@ -963,9 +993,10 @@ class _AtendimentosTecnicosWebPageState
               TextField(
                 maxLength: AssistenciaLimites.tipoEquipamento,
                 controller: _tipoEquipamentoController,
+                onChanged: (_) => setState(() {}),
                 decoration: _inputDecoration(
                   theme,
-                  label: 'Tipo de equipamento',
+                  label: context.t('os.rule.type'),
                   icon: Icons.devices_other_outlined,
                 ),
               ),
@@ -1031,6 +1062,7 @@ class _AtendimentosTecnicosWebPageState
           TextField(
             maxLength: AssistenciaLimites.defeito,
             controller: _defeitoController,
+                onChanged: (_) => setState(() {}),
             minLines: 3,
             maxLines: 5,
             decoration: _inputDecoration(
@@ -1132,7 +1164,7 @@ class _AtendimentosTecnicosWebPageState
           runSpacing: spacing,
           children: List<Widget>.generate(5, (int index) {
             final bool active = index == _etapaAtual;
-            final bool done = index < _etapaAtual;
+            final bool done = index <= _etapaAtual && _pronta(index);
             return SizedBox(
               width: width,
               child: InkWell(
@@ -1163,7 +1195,7 @@ class _AtendimentosTecnicosWebPageState
                         width: 30,
                         height: 30,
                         decoration: BoxDecoration(
-                          color: active || done ? tokens.info : tokens.surface,
+                          color: active && !done ? tokens.info : tokens.surface,
                           shape: BoxShape.circle,
                           border: Border.all(
                             color:
@@ -1174,11 +1206,11 @@ class _AtendimentosTecnicosWebPageState
                         ),
                         child: Icon(
                           done
-                              ? Icons.check_rounded
+                              ? Icons.check_circle_outline_rounded
                               : _journeyStepIconWeb(index),
-                          size: 16,
-                          color:
-                              active || done
+                          size: done ? 21 : 16,
+                          color: done ? tokens.success :
+                              active
                                   ? theme.colorScheme.onPrimary
                                   : tokens.mutedText,
                         ),
@@ -1221,6 +1253,9 @@ class _AtendimentosTecnicosWebPageState
     return _t('atendimentoTecnico.journey.step.$index', labels[index]);
   }
 
+  Widget _botaoRascunho() => TextButton.icon(onPressed: _salvando ? null : _guardarRascunho,
+          icon: const Icon(Icons.save_outlined), label: Text(context.t('os.draft.save')));
+
   Widget _journeyNavigationWeb(
     ThemeData theme, {
     required bool isCompact,
@@ -1237,8 +1272,9 @@ class _AtendimentosTecnicosWebPageState
               icon: const Icon(Icons.arrow_back_rounded),
               label: Text(_t('common.back', 'Voltar')),
             ),
+          _botaoRascunho(),
           FilledButton.icon(
-            onPressed: _avancarEtapaWeb,
+            onPressed: _salvando || !_pronta(_etapaAtual) ? null : _avancarEtapaWeb,
             icon: const Icon(Icons.arrow_forward_rounded),
             label: Text(_t('common.continue', 'Continuar')),
           ),
@@ -1248,37 +1284,7 @@ class _AtendimentosTecnicosWebPageState
   }
 
   void _avancarEtapaWeb() {
-    if (_etapaAtual == 0 && _clienteSelecionado == null) {
-      _mostrarMensagem(
-        _t(
-          'atendimentoTecnico.validation.customerRequired',
-          'Selecione um cliente para continuar.',
-        ),
-      );
-      return;
-    }
-    if (_etapaAtual == 2 && _defeitoController.text.trim().isEmpty) {
-      _mostrarMensagem(
-        _t(
-          'atendimentoTecnico.validation.issueRequired',
-          'Informe o defeito relatado para continuar.',
-        ),
-      );
-      return;
-    }
-    if (_etapaAtual == 3) {
-      final DateTime hoje = _inicioHoje();
-      if (_validadeOrcamentoEm.isBefore(hoje) ||
-          _vencimentoFinanceiroEm.isBefore(hoje)) {
-        _mostrarMensagem(
-          _t(
-            'atendimentoTecnico.validation.datesInvalid',
-            'Revise as datas: validade e vencimento não podem estar no passado.',
-          ),
-        );
-        return;
-      }
-    }
+    if (!_pronta(_etapaAtual)) return;
     if (_etapaAtual < 4) {
       setState(() => _etapaAtual++);
     }
@@ -1704,7 +1710,7 @@ class _AtendimentosTecnicosWebPageState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      selected ? cliente.nome : 'Identificar cliente',
+                      selected ? cliente.nome : context.t(_exigirCliente ? 'os.rule.required' : 'os.rule.optional'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
@@ -2050,7 +2056,7 @@ class _AtendimentosTecnicosWebPageState
         ),
       ],
     );
-    final action = FilledButton.icon(
+    final concluir = FilledButton.icon(
       onPressed: _salvando ? null : _salvarAtendimento,
       icon:
           _salvando
@@ -2062,6 +2068,7 @@ class _AtendimentosTecnicosWebPageState
               : const Icon(Icons.check_rounded),
       label: Text(_salvando ? 'Salvando...' : context.t('assist.save')),
     );
+    final action = Wrap(spacing: 12, children: [_botaoRascunho(), concluir]);
 
     return Container(
       padding: const EdgeInsets.all(16),

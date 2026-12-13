@@ -1,3 +1,4 @@
+import 'regras_assistencia_web.dart';
 import 'perfil_negocio_web_dialog.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -3151,6 +3152,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
         ),
         const SizedBox(height: 20),
         _buildRegrasOperacionaisResumo(),
+        const RegrasAssistenciaWeb(),
         const SizedBox(height: 20),
         _buildCatalogoGradeOperacionalCard(),
         const SizedBox(height: 20),
@@ -3981,7 +3983,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                 child: _buildSwitchTile(
                   title: 'Cliente obrigatório na venda',
                   subtitle:
-                      'Exige cliente vinculado para concluir vendas, orçamentos ou assistências técnicas.',
+                      'Exige cliente vinculado para concluir vendas ou orçamentos.',
                   value: _exigirClienteNaVenda,
                   onChanged: (bool value) {
                     setState(() => _exigirClienteNaVenda = value);

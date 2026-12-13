@@ -1,3 +1,4 @@
+import 'package:sixpos/domain/services/atendimento_tecnico/atendimento_tecnico_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -85,6 +86,7 @@ Future<void> _pumpHarness(WidgetTester tester) async {
                       showAtendimentoTecnicoEditarDialog(
                         context: context,
                         atendimento: _buildAtendimento(),
+                        service: _ServicoTeste(),
                         clienteApiClient: _FakeClienteUsuarioApiClient(),
                         colaboradorApiClient:
                             _FakeColaboradorUsuarioApiClient(),
@@ -298,4 +300,9 @@ Map<String, dynamic> _defaultRegionalizacaoJson() {
       'applyFinancialRounding': false,
     },
   };
+}
+
+class _ServicoTeste extends AtendimentoTecnicoService {
+  @override
+  Future<bool> regraCliente({bool? exigirCliente}) async => false;
 }
