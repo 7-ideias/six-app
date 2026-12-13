@@ -367,6 +367,7 @@ class AtendimentoTecnicoModel {
     this.equipamento,
     this.defeitoRelatado,
     this.diagnosticoTecnico,
+    this.dataCadastro,
     this.dataAtualizacao,
   });
 
@@ -413,6 +414,7 @@ class AtendimentoTecnicoModel {
   final List<AtendimentoTecnicoHistoricoStatusModel> historicoStatus;
   final List<AtendimentoTecnicoAuditoriaModel> historicoAuditoria;
   final List<AtendimentoTecnicoRecebimentoModel> recebimentos;
+  final DateTime? dataCadastro;
   final DateTime? dataAtualizacao;
 
   bool get temSaldoAReceber =>
@@ -480,6 +482,7 @@ class AtendimentoTecnicoModel {
       historicoStatus: _parseHistoricoStatus(json['historicoStatus']),
       historicoAuditoria: _parseHistoricoAuditoria(json['historicoAuditoria']),
       recebimentos: _parseRecebimentos(json['recebimentos']),
+      dataCadastro: DateTime.tryParse(json['dataCadastro']?.toString() ?? ''),
       dataAtualizacao: DateTime.tryParse(
         json['dataAtualizacao']?.toString() ?? '',
       ),

@@ -1,3 +1,5 @@
+import 'package:provider/provider.dart';
+import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -187,7 +189,9 @@ Future<void> _pumpHarness(
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    MaterialApp(
+    ListenableProvider<LocaleSettingsProvider>.value(
+      value: _CalendarioTeste(),
+      child: MaterialApp(
       locale: const Locale('pt', 'BR'),
       supportedLocales: const <Locale>[Locale('pt', 'BR')],
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
@@ -217,6 +221,7 @@ Future<void> _pumpHarness(
         ),
       ),
     ),
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -227,3 +232,10 @@ String _formatarData(DateTime? value) {
 }
 
 String _two(int value) => value.toString().padLeft(2, '0');
+
+class _CalendarioTeste extends ChangeNotifier implements LocaleSettingsProvider {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  DateTime get calendarNow => DateTime(2026, 8, 10);
+}
