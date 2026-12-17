@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/screens/notificacoes_mobile_screen.dart';
+import 'web/six_web_message_center.dart';
 import 'package:sixpos/core/services/notificacao_service.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:sixpos/sub_painel_cadastro_produto_web.dart' show showSubPainelCadastroProduto;
@@ -28,8 +30,13 @@ void _aviso(BuildContext c, String chave) {
 }
 
 Future<List<PedidoPreco>> _pedidos() async {
-  final dados = await ProdutoService().catalogo('autorizacoes') as List;
-  return dados.map((d) => Map<String,dynamic>.from(d as Map)).toList();
+  final api = ProdutoService();
+  try {
+    final dados = await api.catalogo('autorizacoes').timeout(const Duration(seconds: 15)) as List;
+    return dados.map((d) => Map<String,dynamic>.from(d as Map)).toList();
+  } finally {
+    api.client.close();
+  }
 }
 
 Future<(String,int,double?)?> _detalhes(BuildContext c, {bool recusa=false, int qt=1}) async {
@@ -160,9 +167,15 @@ class VendaAutorizada {
   }
 }
 
-Future<void> abrirAutorizacoes(BuildContext c,{String? pedido,VendaAutorizada? venda,
-    Future<void> Function(ProdutoModel)? incluir}) async {
-  final d=await showDialog<PedidoPreco>(context:c,builder:(_)=>_Central(pedido:pedido,venda:venda));
+Future<void> abrirAutorizacoes(BuildContext c, {String? pedido, VendaAutorizada? venda,
+    bool mensagens = false, Future<void> Function(ProdutoModel)? incluir}) async {
+  final d = kIsWeb
+      ? await abrirCentralWeb(c, pedido: pedido, venda: venda, mensagens: mensagens)
+      : await Navigator.of(c).push<PedidoPreco>(MaterialPageRoute<PedidoPreco>(
+          builder: (_) => NotificacoesMobileScreen(
+            pedido: pedido, venda: venda, abrirMensagens: mensagens,
+          ),
+        ));
   if(d==null || !c.mounted || venda==null || incluir==null || !venda.corresponde(d)) return;
   var produto=venda.produtos[d['produto']];
   if(produto==null){
@@ -193,10 +206,12 @@ class _BotaoState extends State<BotaoAutorizacoes> {
   @override void initState(){
     super.initState();
     NotificacaoService().addListener(atualizar);
+    NotificacaoService().versaoAutorizacoes.addListener(atualizar);
     atualizar();
     timer=Timer.periodic(const Duration(seconds:20),(_)=>atualizar());
   }
-  @override void dispose(){NotificacaoService().removeListener(atualizar);timer?.cancel();super.dispose();}
+  @override void dispose(){NotificacaoService().versaoAutorizacoes.removeListener(atualizar);
+    NotificacaoService().removeListener(atualizar);timer?.cancel();super.dispose();}
   Future<void> atualizar() async {
     if(carregando) return;
     carregando=true;
@@ -234,43 +249,172 @@ class _BotaoState extends State<BotaoAutorizacoes> {
   }
 }
 
-class _Central extends StatefulWidget {
-  const _Central({this.pedido,this.venda});
-  final String? pedido;
-  final VendaAutorizada? venda;
-  @override State<_Central> createState()=>_CentralState();
+String mensagemCentral(BuildContext context, SixNotificationEvent aviso) {
+  final p = aviso.payload;
+  final nome = p['nomeItem'];
+  if (pedidoDoAviso(p) == null || nome == null) return aviso.description;
+  final chave = switch (p['estadoPedido']) {
+    'approved' => 'six.approved',
+    'rejected' => 'six.rejected',
+    _ => 'six.wait',
+  };
+  return '$nome · ${context.t(chave)}';
 }
 
-class _CentralState extends State<_Central> {
-  List<PedidoPreco> dados=[];
-  String filtro='pendingApproval', empresa='',termo='';
+enum AbaCentral {
+  avisos('inbox.notifications', Icons.notifications_outlined),
+  pendentes('inbox.pending', Icons.fact_check_outlined),
+  meus('six.mine', Icons.outbox_outlined),
+  historico('inbox.history', Icons.history_rounded);
+
+  const AbaCentral(this.chave, this.icone);
+  final String chave;
+  final IconData icone;
+}
+
+/// Estado compartilhado pelas duas apresentações. O servidor já delimita
+/// as lojas, o histórico e as ações disponíveis para o usuário autenticado.
+mixin EstadoCentral<T extends StatefulWidget> on State<T> {
+  final avisos = NotificacaoService();
+  final busca = TextEditingController();
+  final _escopo = NotificacaoService().inbox;
+  List<PedidoPreco> dados = [];
+  AbaCentral aba = AbaCentral.avisos;
+  String empresa = '';
   String? foco;
-  bool ocupado=false,erro=false;
-  Timer? timer;
-  @override void initState(){
-    super.initState();
-    NotificacaoService().addListener(atualizar);
-    foco=widget.pedido;
-    atualizar();
-    timer=Timer.periodic(const Duration(seconds:12),(_)=>atualizar());
+  bool ocupado = false, erro = false, decidindo = false;
+  bool _recarregar = false;
+  Timer? _timer;
+  bool get mesmoPerfil => identical(avisos.inbox, _escopo);
+  bool get emMensagens => aba == AbaCentral.avisos && foco == null;
+  bool pendente(PedidoPreco d) => d['estado'] == 'wait' && d['arquivado'] != true;
+  int get totalPendentes => dados.where(pendente).length;
+  Map<String,String> get lojas => {
+    for (final d in dados) d['empresa'].toString(): (d['loja'] ?? d['empresa']).toString(),
+  };
+
+  List<PedidoPreco> get resultados {
+    final termo = busca.text.trim().toLowerCase();
+    final itens = dados.where((d) {
+      if (foco != null) return d['pedido'] == foco;
+      if (empresa.isNotEmpty && d['empresa'] != empresa) return false;
+      if (termo.isNotEmpty && !['nome','sku','gtin','autor','loja','decisor'].any(
+          (k) => (d[k] ?? '').toString().toLowerCase().contains(termo))) return false;
+      return switch (aba) {
+        AbaCentral.avisos => false,
+        AbaCentral.pendentes => pendente(d),
+        AbaCentral.meus => d['meu'] == true,
+        AbaCentral.historico => !pendente(d) && d['estado'] != 'processing',
+      };
+    }).toList();
+    if (aba != AbaCentral.pendentes) {
+      String data(PedidoPreco d) => (d['decidido'] ?? d['criado'] ?? '').toString();
+      itens.sort((a,b) => data(b).compareTo(data(a)));
+    }
+    return itens;
   }
-  @override void dispose(){NotificacaoService().removeListener(atualizar);timer?.cancel();super.dispose();}
+
+  void iniciarCentral({required bool mensagens, String? pedido, bool marcar = true}) {
+    aba = mensagens && pedido == null ? AbaCentral.avisos : AbaCentral.pendentes;
+    foco = pedido;
+    _ultimaMensagem = avisos.ultimaNotificacao?.id;
+    avisos.addListener(_receber);
+    avisos.versaoAutorizacoes.addListener(atualizar);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !mesmoPerfil) return;
+      if (marcar && emMensagens) avisos.marcarTodasComoLidas();
+      atualizar();
+    });
+    _timer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) atualizar();
+    });
+  }
+
+  String? _ultimaMensagem;
+
+  void _receber() {
+    if (!mounted) return;
+    if (!mesmoPerfil) {
+      setState(() { dados = []; erro = true; });
+      return;
+    }
+    setState(() {});
+    final ultima = avisos.ultimaNotificacao;
+    if (ultima != null && ultima.id != _ultimaMensagem && pedidoDoAviso(ultima.payload) != null) {
+      _ultimaMensagem = ultima.id;
+      atualizar();
+    }
+  }
+
+  void selecionar(AbaCentral nova, {String? pedido}) {
+    if (decidindo) return;
+    setState(() {
+      aba = nova;
+      foco = pedido;
+      empresa = '';
+      busca.clear();
+    });
+    if (emMensagens && mesmoPerfil) avisos.marcarTodasComoLidas();
+    if (pedido != null || erro || !emMensagens) atualizar();
+  }
+
+  @override
+  void dispose() {
+    avisos.versaoAutorizacoes.removeListener(atualizar);
+    avisos.removeListener(_receber);
+    _timer?.cancel();
+    busca.dispose();
+    super.dispose();
+  }
+
   Future<void> atualizar() async {
-    if(ocupado)return;
-    setState(()=>ocupado=true);
-    try{
-      final lista=await _pedidos();
-      lista.sort((a,b)=>['empresa','nome','produto','criado'].map((k)=>a[k].toString().compareTo(b[k].toString()))
-        .firstWhere((n)=>n!=0,orElse:()=>0));
-      if(mounted) setState((){dados=lista;erro=false;});
-    } catch(_){if(mounted)setState(()=>erro=true);}
-    finally{if(mounted)setState(()=>ocupado=false);}
+    if (!mounted || !mesmoPerfil) return;
+    if (ocupado) { _recarregar = true; return; }
+    setState(() => ocupado = true);
+    try {
+      final lista = await _pedidos();
+      lista.sort((a,b) => ['empresa','nome','produto','criado']
+          .map((k) => a[k].toString().compareTo(b[k].toString()))
+          .firstWhere((n) => n != 0, orElse: () => 0));
+      if (!mounted || !mesmoPerfil) return;
+      setState(() {
+        dados = lista;
+        erro = false;
+        if (!lojas.containsKey(empresa)) empresa = '';
+      });
+    } catch (_) {
+      if (mounted) setState(() { erro = true; dados = []; });
+    } finally {
+      if (mounted) {
+        setState(() => ocupado = false);
+        if (_recarregar) { _recarregar = false; atualizar(); }
+      }
+    }
+  }
+
+  bool podeIncluir(PedidoPreco d, VendaAutorizada? venda) =>
+      d['estado'] == 'approved' && venda != null && venda.corresponde(d) &&
+      !venda.especiais.containsKey(d['produto']);
+
+  String situacao(PedidoPreco d) => context.t(d['estado'] == 'cancel'
+      ? 'inbox.cancelled' : 'six.${d["estado"]}');
+
+  String detalhesPedido(PedidoPreco d) {
+    final locale = context.read<LocaleSettingsProvider>();
+    final data = DateTime.tryParse((d['decidido'] ?? d['criado'] ?? '').toString());
+    final valor = double.tryParse((d['valor'] ?? d['sugestao'] ?? '').toString());
+    return [
+      d['autor'], d['motivo'], d['resposta'], d['decisor'],
+      if (data != null) locale.formatDateTime(data),
+      if (pendente(d) && data != null) '${max(0, DateTime.now().difference(data).inMinutes)} min',
+      if (valor != null) '${context.t(d["valor"] == null ? "inbox.suggested" : "six.price")} · ${locale.formatCurrency(valor)}',
+    ].where((x) => x != null && x != '').join(' · ');
   }
 
   Future<void> cadastro(PedidoPreco d) async {
     try {
       final p=ProdutoModel.fromJson(Map<String,dynamic>.from(await ProdutoService().catalogo('detalhado/${d["produto"]}')));
-      if(!mounted)return;
+      if(!mounted || !mesmoPerfil)return;
       if(kIsWeb){
         await showSubPainelCadastroProduto(context,context.t('six.viewFull'),modoEdicao:true,produtoParaEdicao:p,tipoInicial:p.tipoProduto);
       }else{
@@ -280,8 +424,8 @@ class _CentralState extends State<_Central> {
     }catch(_){if(mounted)_aviso(context,'retry');}
   }
   Future<void> decidir(PedidoPreco d,String acao) async {
-    if(ocupado)return;
-    setState(()=>ocupado=true);
+    if (ocupado || !mesmoPerfil || !pendente(d)) return;
+    setState(() { ocupado = true; decidindo = true; });
     try {
       String motivo='';
       double? valor;
@@ -304,58 +448,22 @@ class _CentralState extends State<_Central> {
         if(!await confirmarCatalogo(context,context.t('six.$acao')))return;
         if(acao=='free')valor=0;
       }
+      if (!mounted || !mesmoPerfil) return;
       await ProdutoService().catalogo('autorizacoes/${d["pedido"]}',empresa:d['empresa'],metodo:'PUT',
         dados:{'acao':acao,'valor':valor,'motivo':motivo,'demais':demais});
-      if(mounted)setState((){foco=null;filtro='history';});
+      if (!mounted || !mesmoPerfil) return;
+      setState(() {
+        foco = null;
+        aba = d['meu'] == true ? AbaCentral.meus : AbaCentral.historico;
+        busca.clear();
+      });
+      avisos.atualizarAutorizacoes();
     } catch(_){if(mounted)_aviso(context,'retry');}
-    finally {if(mounted){setState(()=>ocupado=false);await atualizar();}}
-  }
-  @override Widget build(BuildContext context){
-    String t(String k)=>context.t('six.$k');
-    final nomes={for(final d in dados)d['empresa'].toString():(d['loja']??d['empresa']).toString()};
-    final lojas=nomes.keys.toSet();
-    final lista=dados.where((d){
-      if(foco!=null)return d['pedido']==foco;
-      if(empresa.isNotEmpty&&d['empresa']!=empresa)return false;
-      if(!d['nome'].toString().toLowerCase().contains(termo))return false;
-      if(filtro=='mine')return d['meu']==true;
-      return (filtro=='pendingApproval')==(d['estado']=='wait');
-    }).toList();
-    return AlertDialog(insetPadding:const EdgeInsets.all(14),
-      title:Row(children:[Expanded(child:Text(t('requests'))),
-        IconButton(onPressed:ocupado?null:atualizar,icon:const Icon(Icons.refresh)),
-        IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close))]),
-      content:SizedBox(width:650,height:MediaQuery.sizeOf(context).height*.68,
-        child:ListView(children:[
-          if(ocupado)const LinearProgressIndicator(),
-          if(erro)Text(t('retry')),
-          Wrap(spacing:6,children:[for(final k in ['pendingApproval','mine','history']) ChoiceChip(
-            label:Text(k=='pendingApproval'?'${t(k)} (${dados.where((d)=>d["estado"]=="wait").length})':t(k)),
-            selected:foco==null&&filtro==k,onSelected:(_)=>setState((){foco=null;filtro=k;}))]),
-          if(lojas.length>1) DropdownButton<String>(isExpanded:true,value:lojas.contains(empresa)?empresa:'',
-            items:[for(final e in ['',...lojas])DropdownMenuItem(value:e,child:Text(e.isEmpty?t('all'):nomes[e]??e))],
-            onChanged:(e)=>setState((){foco=null;empresa=e??'';})),
-          TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search)),
-            onChanged:(s)=>setState((){foco=null;termo=s.toLowerCase().trim();})),
-          if(lista.isEmpty&&!ocupado)Text(t('empty')),
-          for(final d in lista) Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(
-            crossAxisAlignment:CrossAxisAlignment.start,children:[
-              if(d['foto'] is String && Uri.tryParse(d['foto'])?.scheme=='https')
-                Image.network(d['foto'],width:80,height:80,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const SizedBox.shrink()),
-              Text('${d["nome"]} × ${d["quantidade"]}',style:Theme.of(context).textTheme.titleMedium),
-              Text('${t("company")} · ${d['loja']??d['empresa']}'),
-              Text([d['autor'],t(d['estado']),d['motivo'],d['resposta'],d['decisor'],
-                if(d['estado']=='wait') '${DateTime.now().difference(DateTime.parse(d["criado"])).inMinutes} min',
-                if(d['decidido']!=null) DateTime.parse(d['decidido']).toLocal().toString(),
-              ].where((x)=>x!=null&&x!='').join(' · ')),
-              if((d['sugestao']??'')!='')Text('${t("hintPrice")} · ${d["sugestao"]}'),
-              if((d['valor']??'')!='')Text('${t("price")} · ${d["valor"]}'),
-              if(d['editar']==true)TextButton(onPressed:()=>cadastro(d),child:Text(t('viewFull'))),
-              if(d['estado']=='wait') Wrap(children:[for(final a in d['acoes'] as List)
-                TextButton(onPressed:ocupado?null:()=>decidir(d,a),child:Text(t(a)))]),
-              if(d['estado']=='approved'&&widget.venda?.corresponde(d)==true && widget.venda?.especiais[d['produto']]==null)
-                FilledButton(onPressed:()=>Navigator.pop(context,d),child:Text(t('include'))),
-            ]))),
-        ])));
+    finally {
+      if (mounted) {
+        setState(() { ocupado = false; decidindo = false; _recarregar = false; });
+        await atualizar();
+      }
+    }
   }
 }

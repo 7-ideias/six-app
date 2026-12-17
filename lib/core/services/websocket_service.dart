@@ -171,6 +171,7 @@ void _onConnect({
     if (empresaId != null) '/topic/empresa/$empresaId/produtos',
     if (empresaId != null) '/topic/empresa/$empresaId/dashboard',
     '/topic/system/assets',
+      '/user/queue/autorizacoes',
     '/user/queue/chat-suporte',
     '/user/queue/permissoes',
     '/user/queue/auto-customer',
@@ -206,7 +207,6 @@ void _assinarDestino({
       }
 
       final String? body = frame.body;
-      debugPrint('Mensagem recebida em $destination: $body');
 
       if (body == null || body.isEmpty) return;
 
@@ -216,6 +216,18 @@ void _assinarDestino({
             decoded is Map<String, dynamic>
                 ? decoded
                 : Map<String, dynamic>.from(decoded as Map);
+
+        final filaAutorizacoes = destination == '/user/queue/autorizacoes';
+        if (filaAutorizacoes != (jsonBody['tipoDeEvento'] == 'AUTORIZACAO_PRECO')) return;
+        if (filaAutorizacoes) {
+          if (pedidoDoAviso(jsonBody) == null || _inboxInscrita == null ||
+              jsonBody['notificationRecipient'] != _inboxInscrita!.user) return;
+          if (!_inboxInscrita!.acceptsPush(jsonBody)) {
+            // Atualizar a fila consultando a API, sem misturar caixas de lojas diferentes.
+            NotificacaoService().atualizarAutorizacoes();
+            return;
+          }
+        }
 
         if (destination == '/user/queue/auto-customer') {
           if (jsonBody['idUnicoDaEmpresa'] == _inboxInscrita?.company) {

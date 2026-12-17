@@ -431,6 +431,8 @@ class _CollapsedSidebarItem extends StatelessWidget {
       ],
     );
 
+    if (!context.mounted) return;
+    selected?.onActivate?.call();
     final WebNavigationDestination? destination = selected?.destination;
     if (destination != null) {
       onDestinationSelected(destination);
@@ -611,6 +613,7 @@ class _SidebarChildTile extends StatelessWidget {
       active: active,
       groupActive: false,
       onTap: () {
+        item.onActivate?.call();
         final WebNavigationDestination? destination = item.destination;
         if (destination != null) {
           onDestinationSelected(destination);

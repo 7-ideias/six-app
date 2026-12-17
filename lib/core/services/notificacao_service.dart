@@ -5,6 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+String? pedidoDoAviso(Map<String, dynamic> payload) {
+  if (payload['tipoDeEvento'] != 'AUTORIZACAO_PRECO') return null;
+  final id = payload['pedido']?.toString().trim();
+  return id == null || id.isEmpty ? null : id;
+}
+
 const eventoPermissoesAtualizadas = 'PERMISSOES_ATUALIZADAS';
 
 bool ehAvisoPermissoes(Map<String, dynamic> payload) =>
@@ -75,6 +81,10 @@ class NotificacaoService extends ChangeNotifier {
   NotificacaoService._internal();
 
   final List<SixNotificationEvent> _notificacoes = <SixNotificationEvent>[];
+  final versaoAutorizacoes = ValueNotifier<int>(0);
+
+  void atualizarAutorizacoes() => versaoAutorizacoes.value++;
+
   final _mudancasDePermissoes = StreamController<NotificationInbox>.broadcast();
   Stream<NotificationInbox> get mudancasDePermissoes => _mudancasDePermissoes.stream;
   NotificationInbox? _inbox;
@@ -496,6 +506,15 @@ class SixNotificationEvent {
   }
 
   static String _idFor(Map<String, dynamic> payload, DateTime receivedAt) {
+    // FCM e WebSocket usam identificadores de transporte diferentes.
+    // A resposta ao pedido deve continuar distinta da mensagem inicial.
+    final pedido = pedidoDoAviso(payload);
+    if (pedido != null) {
+      final evento = _read(payload, 'eventId');
+      if (evento != null) return evento;
+      return jsonEncode(['AUTORIZACAO_PRECO', payload['idUnicoDaEmpresa'],
+        pedido, payload['mensagem']]);
+    }
     final String? stableId =
         _read(payload, 'eventId') ?? _read(payload, 'messageId');
     if (stableId != null) {

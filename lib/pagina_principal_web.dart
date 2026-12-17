@@ -143,8 +143,6 @@ class _PdvItemMutationResult {
 
 class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     with TickerProviderStateMixin {
-  final List<Map<String, dynamic>> _notificacoes = <Map<String, dynamic>>[];
-  int _quantidadeNotificacoesNaoLidas = 0;
   StatusComunicacaoBackend _statusComunicacaoBackend =
       StatusComunicacaoBackend.conectando;
   Timer? _monitoramentoComunicacaoTimer;
@@ -291,7 +289,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       <String, Timer>{};
   final Map<String, GlobalKey> _itemRowKeysByItemKey = <String, GlobalKey>{};
 
-  final ScrollController _notificacoesScrollController = ScrollController();
   final ScrollController _gradeItensScrollController = ScrollController();
   final ScrollController _resumoVendaScrollController = ScrollController();
   final ScrollController _areaVendaScrollController = ScrollController();
@@ -367,10 +364,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   // }
 
   late final PushNavigationExecutor _campaignPushExecutor = (navigation) async {
-    if (!mounted ||
-        navigation.destination != PushNavigationDestination.subscription) {
+    if (!mounted) return;
+    if (navigation.destination == PushNavigationDestination.notificationsInbox) {
+      _abrirPainelNotificacoes();
       return;
     }
+    if (navigation.destination != PushNavigationDestination.subscription) return;
     final campaignId = navigation.payload['campaignId']?.toString();
     if (campaignId == null || campaignId.isEmpty) return;
     await Navigator.of(context).pushNamed(
@@ -491,7 +490,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     _codigoBarrasController.dispose();
     _itensTotalController.dispose();
     _clienteIdentificadoController.dispose();
-    _notificacoesScrollController.dispose();
     _gradeItensScrollController.dispose();
     _resumoVendaScrollController.dispose();
     _areaVendaScrollController.dispose();
@@ -570,8 +568,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       if (!mounted || ehAvisoPermissoes(json)) return;
 
       setState(() {
-        _notificacoes.insert(0, Map<String, dynamic>.of(json));
-        _quantidadeNotificacoesNaoLidas = (_quantidadeNotificacoesNaoLidas + 1).clamp(0, 9);
         _statusComunicacaoBackend = StatusComunicacaoBackend.conectado;
       });
 
@@ -597,7 +593,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                   .replaceAll('{name}', nome)
               : mensagem),
           behavior: SnackBarBehavior.floating,
-          action: conversaId == null ? null : SnackBarAction(
+        action: pedidoDoAviso(json) != null
+            ? SnackBarAction(
+                label: context.t('inbox.open'),
+                onPressed: () => _abrirPainelNotificacoes(pedido: pedidoDoAviso(json)),
+              )
+            : conversaId == null ? null : SnackBarAction(
             label: context.t('chatSupport.openChat', fallback: 'Abrir conversa'),
             onPressed: () => _abrirConversaDoAviso(json),
           ),
@@ -1340,10 +1341,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     if (mounted) setState(() {});
   }
 
-  Iterable<SixNotificationEvent> get _avisos =>
-      NotificacaoService().notificacoes.where((e) => ehAvisoPermissoes(e.payload));
-
-  int get _totalNaoLidas => _quantidadeNotificacoesNaoLidas + _avisos.where((e) => e.isUnread).length;
+  int get _totalNaoLidas => NotificacaoService().naoLidas;
 
   String _badgeNotificacaoTexto() {
     if (_totalNaoLidas <= 0) {
@@ -1365,204 +1363,9 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     );
   }
 
-  void _abrirPainelNotificacoes() {
-    final grupos = agruparAvisosDeChat<Map<String, dynamic>>(
-      [for (final aviso in _avisos) aviso.payload, ..._notificacoes],
-      (item) => item,
-    );
-    final itens = grupos.keys.toList(growable: false);
-    showSixWebDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (BuildContext context) {
-        final regionalizacao = context.watch<LocaleSettingsProvider>();
-        final ThemeData theme = Theme.of(context);
-
-        return Dialog(
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 24,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Container(
-            width: 560,
-            constraints: const BoxConstraints(maxHeight: 640),
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Icon(
-                      Icons.notifications_active_rounded,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Notificações',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        setState(() {
-                          NotificacaoService().limparAvisosPermissoes();
-                          _notificacoes.clear();
-                          _quantidadeNotificacoesNaoLidas = 0;
-                        });
-                        Navigator.of(context).pop();
-                      },
-                      child: const Text('Limpar'),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Expanded(
-                  child:
-                      itens.isEmpty
-                          ? Center(
-                            child: Text(
-                              'Nenhuma notificação recebida.',
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          )
-                          : ListView.separated(
-                            controller: _notificacoesScrollController,
-                            primary: false,
-                            itemCount: itens.length,
-                            separatorBuilder:
-                                (_, __) => const SizedBox(height: 12),
-                            itemBuilder: (BuildContext context, int index) {
-                              final Map<String, dynamic> item =
-                                  itens[index];
-                              final String ordemId =
-                                  item['ordemId']?.toString() ?? '-';
-                              final String status =
-                                  item['status']?.toString() ?? '-';
-                              final String mensagem =
-                                  item['mensagem']?.toString() ??
-                                  'Sem mensagem';
-                              final instante = DateTime.tryParse((item['recebidoEmIso'] ?? item['recebidoEm'] ?? '').toString());
-                              final recebidoEm = instante == null ? '' : regionalizacao.formatDateTime(instante);
-
-                              final conversaId = idConversaDoAviso(item);
-                              final remetente = item['nomeRemetente']?.toString();
-                              final card = Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.surface,
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(
-                                    color: theme.colorScheme.outlineVariant,
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
-                                    Row(
-                                      children: <Widget>[
-                                        Container(
-                                          width: 42,
-                                          height: 42,
-                                          decoration: BoxDecoration(
-                                            color: theme.colorScheme.primary
-                                                .withValues(alpha: 0.10),
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                          ),
-                                          child: Icon(
-                                            Icons.campaign_rounded,
-                                            color: theme.colorScheme.primary,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            conversaId != null && remetente != null
-                                                ? context.t('chatSupport.newMessageFrom',
-                                                    fallback: 'Nova mensagem de {name}')
-                                                    .replaceAll('{name}', remetente)
-                                                : mensagem,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    if ((grupos[item] ?? 0) > 1)
-                                      Badge(label: Text('${grupos[item]}')),
-                                    if (conversaId != null)
-                                      Text(
-                                        context.t('chatSupport.openChat', fallback: 'Abrir conversa'),
-                                        style: TextStyle(color: theme.colorScheme.primary),
-                                      )
-                                    else if (ehAvisoPermissoes(item))
-                                      Text(item['titulo'] as String)
-                                    else ...[
-                                      Text('Ordem: $ordemId'),
-                                      const SizedBox(height: 4),
-                                      Text('Status: $status'),
-                                    ],
-                                    if (recebidoEm.isNotEmpty) ...<Widget>[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Recebido em: $recebidoEm',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color:
-                                              theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              );
-                              if (conversaId == null) return card;
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(18),
-                                onTap: () => Navigator.of(context).pop(item),
-                                child: card,
-                              );
-                            },
-                          ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    ).then((item) {
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _quantidadeNotificacoesNaoLidas = 0;
-      });
-      NotificacaoService().marcarAvisosPermissoesComoLidos();
-      if (item != null) {
-        _abrirConversaDoAviso(item);
-      }
-    });
+  void _abrirPainelNotificacoes({String? pedido}) {
+    abrirAutorizacoes(context, pedido: pedido, mensagens: pedido == null,
+        venda: _autorizada, incluir: _adicionarProdutoSelecionado);
   }
 
   Widget _buildNotificationBellButton() {
@@ -3546,6 +3349,9 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
     return WebNavigationRegistry.activeItemsForPermissions(
       permissions,
+      onApprovals: () {
+        if (mounted) abrirAutorizacoes(context, venda: _autorizada, incluir: _adicionarProdutoSelecionado);
+      },
       includeUnresolved: WebNavigationPermissionAdapter.includeUnresolvedFor(
         autorizacoesProvider,
       ),
