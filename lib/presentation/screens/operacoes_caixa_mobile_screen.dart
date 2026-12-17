@@ -19,6 +19,7 @@ import '../components/mobile/six_mobile_selection_sheet.dart';
 import '../components/mobile/sixoapp_mobile_loading_scene.dart';
 import '../components/mobile_motion.dart';
 import '../components/six_backend_loading.dart';
+import '../components/six_visual_asset_shimmer.dart';
 
 typedef OperacoesCaixaUsuarioLoader = Future<void> Function();
 typedef OperacoesCaixaCollaboratorNameProvider = String Function();
@@ -29,6 +30,7 @@ typedef OperacoesCaixaNowProvider = DateTime Function();
 class OperacoesCaixaMobileScreen extends StatefulWidget {
   const OperacoesCaixaMobileScreen({
     super.key,
+    this.aberturaParaVenda = false,
     this.idCaixaInicial,
     this.idMovimentoInicial,
     this.caixaService,
@@ -37,6 +39,7 @@ class OperacoesCaixaMobileScreen extends StatefulWidget {
     this.nowProvider,
   });
 
+  final bool aberturaParaVenda;
   final String? idCaixaInicial;
   final String? idMovimentoInicial;
   final CaixaService? caixaService;
@@ -348,6 +351,30 @@ class _OperacoesCaixaMobileScreenState
                   .map((String nome) => CaixaOuGuiche(id: nome, nome: nome))
                   .toList(growable: false);
 
+      if (widget.aberturaParaVenda) {
+        if (!mounted) return;
+        if (sessao != null && _sessaoCaixaAberta(sessao)) {
+          if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
+          return;
+        }
+        final ocupados = {
+          ...informacoesBasicas.idsGuichesOcupados,
+          for (final aberta in sessoesAbertas) aberta.idCaixaOuGuiche,
+        };
+        final livres = caixas.where((c) => !ocupados.contains(c.id)).toList();
+        final anterior = _caixaSelecionado?.id;
+        setState(() {
+          _usuarioEhAdministrador = usuarioEhAdministrador;
+          _infoAbertura = informacoesBasicas;
+          _ocupados = ocupados;
+          _caixasDisponiveis = caixas;
+          _caixaSelecionado = livres.length == 1
+              ? livres.single
+              : livres.where((c) => c.id == anterior).firstOrNull;
+        });
+        return;
+      }
+
       final List<TiposRecebimento> tiposAtivos = informacoesBasicas
         .tiposRecebimento
         .where((TiposRecebimento item) => item.ativo)
@@ -615,7 +642,9 @@ class _OperacoesCaixaMobileScreenState
         'Processando operação...',
       ),
       child: SixMobilePageShell(
-        title: _txt('caixa.operacoes.mobile.title', 'Operações de caixa'),
+        title: widget.aberturaParaVenda
+            ? context.t('cashDesk.sale.title')
+            : _txt('caixa.operacoes.mobile.title', 'Operações de caixa'),
         backgroundColor: _backgroundColor,
         primaryColor: _primaryColor,
         secondaryColor: _secondaryColor,
@@ -630,7 +659,17 @@ class _OperacoesCaixaMobileScreenState
           icon: Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        actions: _somenteEstorno ? const [] : <Widget>[
+        actions: widget.aberturaParaVenda
+            ? [
+                IconButton(
+                  tooltip: context.t('common.refresh'),
+                  onPressed: _loading || _busy || _confirmandoAberturaCaixa
+                      ? null
+                      : () => _carregarDadosIniciais(),
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ]
+            : _somenteEstorno ? const [] : <Widget>[
           IconButton(
             tooltip: _txt(
               'caixa.operacoes.mobile.newMovement',
@@ -665,7 +704,11 @@ class _OperacoesCaixaMobileScreenState
     return SafeArea(
       top: false,
       child: RefreshIndicator(
-        onRefresh: () => _carregarDadosIniciais(),
+        onRefresh: () async {
+          if (widget.aberturaParaVenda &&
+              (_loading || _busy || _confirmandoAberturaCaixa)) return;
+          await _carregarDadosIniciais();
+        },
         child: ListView(
           controller: scrollController,
           physics: AlwaysScrollableScrollPhysics(),
@@ -696,6 +739,25 @@ class _OperacoesCaixaMobileScreenState
         actionLabel: _txt('common.tryAgain', 'Tentar novamente'),
         onAction: () => _carregarDadosIniciais(),
       );
+    }
+
+    if (widget.aberturaParaVenda) {
+      if (_loading) {
+        return const Column(
+          key: ValueKey('pdv-abertura-loading'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SixVisualAssetShimmer(height: 64),
+            SizedBox(height: 12),
+            SixVisualAssetShimmer(height: 76),
+            SizedBox(height: 8),
+            SixVisualAssetShimmer(height: 76),
+            SizedBox(height: 16),
+            SixVisualAssetShimmer(height: 52),
+          ],
+        );
+      }
+      return _buildPainelAbertura();
     }
 
     if (_somenteEstorno) return Column(children: [
@@ -1258,76 +1320,153 @@ class _OperacoesCaixaMobileScreenState
     );
   }
 
+  Widget _selecaoParaVenda() {
+    final livres = _caixasDisponiveis.where((c) => !_ocupados.contains(c.id));
+    final ocupados = _caixasDisponiveis.where((c) => _ocupados.contains(c.id));
+    final bloqueado = _busy || _confirmandoAberturaCaixa;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (livres.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(context.t(_caixasDisponiveis.isEmpty
+                ? 'cashDesk.sale.empty'
+                : 'cashDesk.allOccupied')),
+          ),
+        if (_caixasDisponiveis.isEmpty && _usuarioEhAdministrador)
+          OutlinedButton.icon(
+            onPressed: bloqueado ? null : () => _editarNomeCaixa(),
+            icon: const Icon(Icons.add_rounded),
+            label: Text(context.t('cashDesk.create.add')),
+          ),
+        for (final caixa in [...livres, ...ocupados])
+          _opcaoParaVenda(caixa, bloqueado),
+      ],
+    );
+  }
+
+  Widget _opcaoParaVenda(CaixaOuGuiche caixa, bool bloqueado) {
+    final ocupado = _ocupados.contains(caixa.id);
+    final selecionado = _caixaParaAbrir?.id == caixa.id;
+    final cor = ocupado ? SixMobilePalette.mutedText : _successColor;
+    final borda = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(
+        color: selecionado ? SixMobilePalette.accent : _withAlpha(cor, .32),
+        width: selecionado ? 2 : 1,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: selecionado
+            ? SixMobilePalette.softAccentSurface
+            : SixMobilePalette.surface,
+        shape: borda,
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          key: ValueKey('pdv-caixa-${caixa.id}'),
+          enabled: !ocupado && !bloqueado,
+          selected: selecionado,
+          selectedColor: SixMobilePalette.accent,
+          leading: Icon(Icons.point_of_sale_rounded, color: cor),
+          title: Text(caixa.nome),
+          subtitle: Text(_estadoCaixa(caixa), style: TextStyle(color: cor)),
+          trailing: Icon(ocupado
+              ? Icons.lock_outline_rounded
+              : selecionado
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded),
+          onTap: ocupado || bloqueado
+              ? null
+              : () => setState(() => _caixaSelecionado = caixa),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPainelAbertura() {
     return _sectionCard(
       icon: Icons.lock_open_rounded,
-      title: _txt('caixa.operacoes.mobile.openTitle', 'Abertura de caixa'),
-      subtitle: _txt(
-        'caixa.operacoes.mobile.openSubtitle',
-        'Defina o caixa, o troco inicial e inicie a operação do dia.',
-      ),
+      title: widget.aberturaParaVenda
+          ? context.t('cashDesk.sale.desk')
+          : _txt('caixa.operacoes.mobile.openTitle', 'Abertura de caixa'),
+      subtitle: widget.aberturaParaVenda
+          ? context.t('cashDesk.sale.choose')
+          : _txt(
+              'caixa.operacoes.mobile.openSubtitle',
+              'Defina o caixa, o troco inicial e inicie a operação do dia.',
+            ),
       child: Column(
         children: <Widget>[
-          SixMobileSelectionField(
-            label: _txt('caixa.operacoes.mobile.cashDesk', 'Caixa / guichê'),
-            value: _caixaSelecionado?.nome,
-            hint: _avisoSelecao,
-            icon: Icons.store_mall_directory_outlined,
-            enabled: !_busy && !_confirmandoAberturaCaixa,
-            onTap: _selecionarCaixa,
-          ),
-          SizedBox(height: 12),
-          _textField(
-            label: _txt(
-              'caixa.operacoes.mobile.initialChange',
-              'Troco inicial',
-            ),
-            controller: _trocoInicialController,
-            hint: _formatarDecimalDigitavel(0),
-            keyboardType: TextInputType.numberWithOptions(decimal: true),
-            prefixText:
-                '${context.read<LocaleSettingsProvider>().currencySymbol} ',
-          ),
-          SizedBox(height: 12),
-          if (_usuarioEhAdministrador)
-            SixMobileSelectionField(label: context.t('caixa.operacoes.mobile.responsible'),
-              icon: Icons.person_outline_rounded,
+          if (widget.aberturaParaVenda)
+            _selecaoParaVenda()
+          else
+            SixMobileSelectionField(
+              label: _txt('caixa.operacoes.mobile.cashDesk', 'Caixa / guichê'),
+              value: _caixaSelecionado?.nome,
+              hint: _avisoSelecao,
+              icon: Icons.store_mall_directory_outlined,
               enabled: !_busy && !_confirmandoAberturaCaixa,
-              hint: context.t('cashDesk.chooseOperator'),
-              value: _elegiveis[_responsavel] ?? (_minhaSessao == null && _responsavel == null ? _nomeColaboradorAtual() : null),
-              onTap: () async {
-                if (!await _atualizarOcupacao() || !mounted) return;
-                final id = await showSixMobileSelectionSheet<String>(context: context,
-                  title: context.t('caixa.operacoes.mobile.responsible'), searchHint: context.t('common.search'),
-                  emptyTitle: context.t('cashDesk.chooseOperator'), selectedValue: _responsavel ?? '',
-                  options: [for (final id in <String>[if (_minhaSessao == null) '', ..._elegiveis.keys])
-                    SixMobileSelectionOption(value: id, title: _elegiveis[id] ?? _nomeColaboradorAtual(), icon: Icons.person_outline_rounded)]);
-                if (mounted && id != null) setState(() => _responsavel = id.isEmpty ? null : id);
-              },
-            )
-          else _readOnlyInfo(
-            label: _txt('caixa.operacoes.mobile.responsible', 'Responsável'),
-            value: _nomeColaboradorAtual(),
-            icon: Icons.person_outline_rounded,
-          ),
-          SizedBox(height: 16),
-          if (_minhaSessao != null && _responsavel == null) ...[
-            Text(context.t('cashDesk.alreadyOperating').replaceAll('{caixa}', _minhaSessao!.nomeCaixa)),
-            TextButton(onPressed: _verMeuCaixa, child: Text(context.t('cashDesk.viewOwn'))),
-          ],
-          FilledButton.icon(
-            onPressed: _busy || _confirmandoAberturaCaixa || !_operadorDisponivel || _caixaParaAbrir == null ? null : _abrirCaixa,
-            icon: Icon(Icons.play_arrow_rounded),
-            label: Text(_txt('caixa.operacoes.mobile.openCash', 'Abrir caixa')),
-            style: FilledButton.styleFrom(
-              minimumSize: Size.fromHeight(50),
-              backgroundColor: SixMobilePalette.accent,
-              foregroundColor: SixMobilePalette.onAccent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
+              onTap: _selecionarCaixa,
+            ),
+          if (!widget.aberturaParaVenda ||
+              _caixasDisponiveis.any((c) => !_ocupados.contains(c.id))) ...[
+            SizedBox(height: 12),
+            _textField(
+              label: widget.aberturaParaVenda
+                  ? context.t('cashDesk.sale.change')
+                  : _txt('caixa.operacoes.mobile.initialChange', 'Troco inicial'),
+              controller: _trocoInicialController,
+              hint: _formatarDecimalDigitavel(0),
+              keyboardType: TextInputType.numberWithOptions(decimal: true),
+              prefixText:
+                  '${context.read<LocaleSettingsProvider>().currencySymbol} ',
+            ),
+            SizedBox(height: 12),
+            if (_usuarioEhAdministrador && !widget.aberturaParaVenda)
+              SixMobileSelectionField(label: context.t('caixa.operacoes.mobile.responsible'),
+                icon: Icons.person_outline_rounded,
+                enabled: !_busy && !_confirmandoAberturaCaixa,
+                hint: context.t('cashDesk.chooseOperator'),
+                value: _elegiveis[_responsavel] ?? (_minhaSessao == null && _responsavel == null ? _nomeColaboradorAtual() : null),
+                onTap: () async {
+                  if (!await _atualizarOcupacao() || !mounted) return;
+                  final id = await showSixMobileSelectionSheet<String>(context: context,
+                    title: context.t('caixa.operacoes.mobile.responsible'), searchHint: context.t('common.search'),
+                    emptyTitle: context.t('cashDesk.chooseOperator'), selectedValue: _responsavel ?? '',
+                    options: [for (final id in <String>[if (_minhaSessao == null) '', ..._elegiveis.keys])
+                      SixMobileSelectionOption(value: id, title: _elegiveis[id] ?? _nomeColaboradorAtual(), icon: Icons.person_outline_rounded)]);
+                  if (mounted && id != null) setState(() => _responsavel = id.isEmpty ? null : id);
+                },
+              )
+            else _readOnlyInfo(
+              label: _txt('caixa.operacoes.mobile.responsible', 'Responsável'),
+              value: _nomeColaboradorAtual(),
+              icon: Icons.person_outline_rounded,
+            ),
+            SizedBox(height: 16),
+            if (_minhaSessao != null && _responsavel == null) ...[
+              Text(context.t('cashDesk.alreadyOperating').replaceAll('{caixa}', _minhaSessao!.nomeCaixa)),
+              TextButton(onPressed: _verMeuCaixa, child: Text(context.t('cashDesk.viewOwn'))),
+            ],
+            FilledButton.icon(
+              onPressed: _busy || _confirmandoAberturaCaixa || !_operadorDisponivel || _caixaParaAbrir == null ? null : _abrirCaixa,
+              icon: Icon(Icons.play_arrow_rounded),
+              label: Text(widget.aberturaParaVenda
+                  ? context.t('cashDesk.sale.continue')
+                  : _txt('caixa.operacoes.mobile.openCash', 'Abrir caixa')),
+              style: FilledButton.styleFrom(
+                minimumSize: Size.fromHeight(50),
+                backgroundColor: SixMobilePalette.accent,
+                foregroundColor: SixMobilePalette.onAccent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -3732,6 +3871,10 @@ class _OperacoesCaixaMobileScreenState
       if (!mounted) return;
       _trocoInicialController.clear();
       _responsavel = null;
+      if (widget.aberturaParaVenda) {
+        if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
+        return;
+      }
       await _carregarDadosIniciais(idCaixaPreferencial: caixaSelecionado.id);
       if (!mounted) return;
       _snack(
@@ -3741,6 +3884,12 @@ class _OperacoesCaixaMobileScreenState
       if (!mounted) return;
       if (erro.statusCode == 409) {
         await _carregarDadosIniciais();
+        if (widget.aberturaParaVenda) {
+          if (mounted && ModalRoute.of(context)?.isCurrent == true && _erro == null) {
+            _snack(context.t('cashDesk.sale.conflict'));
+          }
+          return;
+        }
         if (mounted) _snack(erro.body.contains('OPERADOR_COM_CAIXA_ABERTO') ? context.t('cashDesk.operatorBusy') : _estadoCaixa(caixaSelecionado));
       } else {
         _snack(_mensagemErro(erro));

@@ -284,11 +284,11 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       return false;
     }
 
-    await _abrirOperacoesCaixaMobile();
+    await _abrirOperacoesCaixaMobile(paraVenda: true);
     return mounted && _podeReceber && _caixaAbertoParaVenda;
   }
 
-  Future<void> _abrirOperacoesCaixaMobile() async {
+  Future<void> _abrirOperacoesCaixaMobile({bool paraVenda = false}) async {
     final PdvMobileCashOperationsLauncher? cashOperationsLauncher =
         widget.cashOperationsLauncher;
     if (cashOperationsLauncher != null) {
@@ -296,7 +296,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     } else {
       await Navigator.push<void>(
         context,
-        MaterialPageRoute<void>(builder: (_) => OperacoesCaixaMobileScreen()),
+        MaterialPageRoute<void>(
+          builder: (_) => OperacoesCaixaMobileScreen(aberturaParaVenda: paraVenda),
+        ),
       );
     }
 
@@ -1161,7 +1163,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
               'pdv.cashSessionUnavailableTitle',
               'Não foi possível validar o caixa',
             )
-            : context.t('homeToday.cashClosed');
+            : context.t('cashDesk.sale.closed');
     final String message = _erroSessaoCaixa
             ? _txt(
               'pdv.cashSessionUnavailableMessage',
@@ -1237,7 +1239,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
               Expanded(
                 child: FilledButton.icon(
                   onPressed:
-                      _busyOrLoadingSession ? null : _abrirOperacoesCaixaMobile,
+                      _busyOrLoadingSession
+                        ? null
+                        : () => _abrirOperacoesCaixaMobile(paraVenda: true),
                   icon: Icon(Icons.point_of_sale_rounded),
                   label: Text(
                     context.t('homeToday.openCash'),
