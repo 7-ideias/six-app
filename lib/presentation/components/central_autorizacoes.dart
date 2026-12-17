@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/notificacao_service.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:sixpos/sub_painel_cadastro_produto_web.dart' show showSubPainelCadastroProduto;
 import 'package:sixpos/presentation/screens/produto_cadastrar_mobile_screen.dart' show CadastroProdutoMobileScreen;
@@ -191,10 +192,11 @@ class _BotaoState extends State<BotaoAutorizacoes> {
   bool carregando=false;
   @override void initState(){
     super.initState();
+    NotificacaoService().addListener(atualizar);
     atualizar();
     timer=Timer.periodic(const Duration(seconds:20),(_)=>atualizar());
   }
-  @override void dispose(){timer?.cancel();super.dispose();}
+  @override void dispose(){NotificacaoService().removeListener(atualizar);timer?.cancel();super.dispose();}
   Future<void> atualizar() async {
     if(carregando) return;
     carregando=true;
@@ -247,11 +249,12 @@ class _CentralState extends State<_Central> {
   Timer? timer;
   @override void initState(){
     super.initState();
+    NotificacaoService().addListener(atualizar);
     foco=widget.pedido;
     atualizar();
     timer=Timer.periodic(const Duration(seconds:12),(_)=>atualizar());
   }
-  @override void dispose(){timer?.cancel();super.dispose();}
+  @override void dispose(){NotificacaoService().removeListener(atualizar);timer?.cancel();super.dispose();}
   Future<void> atualizar() async {
     if(ocupado)return;
     setState(()=>ocupado=true);

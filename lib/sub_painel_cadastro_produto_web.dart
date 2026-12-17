@@ -1464,7 +1464,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     final slot = _imagemSlots[slotIndex];
     setState(() => slot.isLoading = true);
     try {
-      final arquivo = await ImagePicker().pickImage(source: ImageSource.gallery);
+      final arquivo = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1600);
       if (arquivo == null || !mounted) return;
       final bytes = await arquivo.readAsBytes();
       if (!mounted) return;
@@ -2376,7 +2376,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         thousandSeparator: localeSettings.thousandSeparator,
       ),
     );
-    final String preco = localeSettings.formatCurrency(precoVenda);
+    final String preco = _precoVendaController.text.trim().isEmpty
+        ? _t('common.notInformed', 'Não informado')
+        : localeSettings.formatCurrency(precoVenda);
 
     return _buildSectionCard(
       context: context,
@@ -2408,6 +2410,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                 ? '-'
                 : _categoriaSelecionadaNome!,
           ),
+          if (_tipoSelecionado == ProdutoCadastroFormUtils.tipoProduto)
           _buildInfoRow(
             context,
             _t('produto.web.modelLabel', 'Modelo'),

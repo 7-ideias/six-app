@@ -3020,7 +3020,9 @@ class _CadastroProdutoMobileScreenState
           ),
           _ProdutoReviewRowMobile(
             label: _t('produto.mobile.salePriceLabel', 'Preço de venda'),
-            value: locale.formatCurrency(preco),
+            value: _precoVendaController.text.trim().isEmpty
+                  ? _t('common.notInformed', 'Não informado')
+                  : locale.formatCurrency(preco),
           ),
           _ProdutoReviewRowMobile(
             label: _t('produto.fields.unitCode', 'Unidade de medida'),
