@@ -1451,7 +1451,8 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         if (!widget.isSelecao) ...<Widget>[
         _headerButton(context, Icons.manage_search, context.t('six.pending'),
           () => gestaoCatalogo(context,_produtoService,todosProdutos,_recarregar,(copia) async {
-            await showSubPainelCadastroProduto(context, context.t('six.duplicate'),
+            if (copia.id != null) return _abrirCadastroParaEdicao(copia);
+                  await showSubPainelCadastroProduto(context, context.t('six.duplicate'),
                 produtoParaEdicao: copia, tipoInicial: copia.tipoProduto);
           })),
           if (context

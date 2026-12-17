@@ -81,7 +81,7 @@ class ConfigurarCatalogo extends StatelessWidget {
     onTap:()=>regrasDoCatalogo(context)));
 }
 Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<ProdutoModel> itens,
-    Future<void> Function() recarregar, Future<void> Function(ProdutoModel) duplicar) async {
+    Future<void> Function() recarregar, Future<void> Function(ProdutoModel) abrirCadastro) async {
   final acesso = context.read<ColaboradorAutorizacoesProvider?>();
   final ver = permiteCatalogo(context, 'CUSTO_VER');
   final filtros = <String>{};
@@ -112,7 +112,8 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
             ]);
             final p = lista[i-1];
             final pode = acesso?.podeCadastrarTipo(p.tipoProduto) == true || acesso?.ehAdministrador == true;
-            return ListTile(title: Text(p.nomeProduto), subtitle: Text([p.sku, ...pendencias(p,ver).map(t)]
+            return ListTile(onTap: () => Navigator.pop(ctx,(pode ? 'qualityEdit' : 'quality',p)),
+          title: Text(p.nomeProduto), subtitle: Text([p.sku, ...pendencias(p,ver).map(t)]
                 .where((s) => s.isNotEmpty).join(' · ')),
               trailing: PopupMenuButton<String>(
                 onSelected: (s) => Navigator.pop(ctx,(s,p)),
@@ -137,7 +138,11 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
   final acao = escolha.$1;
   final p = escolha.$2;
   try {
-    if (acao == 'settings') {
+    if ((acao == 'quality' || acao == 'qualityEdit') && p != null) {
+      final editar = await qualidadeDoItem(context,api,p,acao == 'qualityEdit');
+      if (editar == true && context.mounted) await abrirCadastro(p);
+      return;
+    } else if (acao == 'settings') {
       await regrasDoCatalogo(context);
     } else if (acao == 'duplicate' && p != null) {
       final fotos = p.imagens?.isNotEmpty == true && await confirmarCatalogo(context,t('copyPhotos'));
@@ -147,7 +152,7 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
         'imagens': fotos ? p.imagens!.map((i) => i.toJson()).toList() : [],
         'custoReferencia': ver && permiteCatalogo(context,'CUSTO_EDITAR') ? p.custoReferencia : null,
         'estoqueMinimo': p.limiteMinimo, 'estoqueMaximo': p.limiteMaximo});
-      await duplicar(copia);
+      await abrirCadastro(copia);
     } else if (acao == 'review' || acao == 'keep') {
       if (p == null) return;
       final preco = acao == 'review' ? await precoRapido(context,p) : p.precoVenda;
@@ -203,4 +208,82 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
   } on Exception {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('retry'))));
   }
+}
+
+
+String _melhoriaItem(BuildContext context, CriterioQualidadeCadastroProduto criterio) {
+    return switch (criterio) {
+      CriterioQualidadeCadastroProduto.nome => context.t(
+        'produto.quality.actionName',
+      ),
+      CriterioQualidadeCadastroProduto.preco => context.t(
+        'produto.quality.actionPrice',
+      ),
+      CriterioQualidadeCadastroProduto.categoria => context.t(
+        'produto.quality.actionCategory',
+      ),
+      CriterioQualidadeCadastroProduto.identificador => context.t(
+        'produto.quality.actionIdentifier',
+      ),
+      CriterioQualidadeCadastroProduto.organizacao => context.t(
+        'produto.quality.actionOrganization',
+      ),
+      CriterioQualidadeCadastroProduto.estoque => context.t(
+        'produto.quality.actionStock',
+      ),
+      CriterioQualidadeCadastroProduto.imagem => context.t(
+        'produto.quality.actionImage',
+      ),
+      CriterioQualidadeCadastroProduto.detalhes => context.t(
+        'produto.quality.actionDetails',
+      ),
+      CriterioQualidadeCadastroProduto.regrasOperacionais => context.t(
+        'produto.quality.actionRules',
+      ),
+      CriterioQualidadeCadastroProduto.dadosFiscais => context.t(
+        'produto.quality.actionFiscal',
+      ),
+    };
+  }
+
+Future<bool?> qualidadeDoItem(BuildContext context, ProdutoService api, ProdutoModel p, bool editar) async {
+  final regras = await api.catalogo('regras');
+  if (!context.mounted) return null;
+  final d = p.detalhes;
+  final f = p.dadosFiscais;
+  final r = p.regrasOperacionais;
+  bool tem(String? s) => s?.trim().isNotEmpty == true;
+  final qualidade = ProdutoCadastroFormUtils.calcularQualidadeCadastro(
+    tipoCadastro: p.tipoCadastro,
+    entrada: EntradaQualidadeCadastroProduto(
+      nomeInformado: tem(p.nomeProduto),
+      precoInformado: !p.precoPendente && p.precoVenda > 0,
+      categoriaInformada: tem(p.objCategoria?.idCategoria),
+      identificadorInformado: tem(p.sku) || tem(p.codigoDeBarras),
+      organizacaoInformada: tem(p.objAgrupamento?.grupoDoProduto),
+      estoqueConfigurado: p.tipoProduto == ProdutoCadastroFormUtils.tipoServico ||
+          regras['limites'] != true || r?.controlaEstoque != true ||
+          p.limiteMinimo != null || p.limiteMaximo != null,
+      possuiImagem: p.imagens?.isNotEmpty == true,
+      detalhesInformados: [d?.marca,d?.descricao,d?.fabricante].any(tem),
+      regrasOperacionaisConfiguradas: tem(r?.unidadeMedida) && tem(r?.categoriaUnidadeMedida),
+      dadosFiscaisInformados: [f?.ncm,f?.cest,f?.cfop,f?.origemMercadoria,
+          f?.cstIcms,f?.csosn,f?.cstPis,f?.cstCofins].any(tem),
+    ),
+  );
+  return showDialog<bool>(context: context,builder: (ctx) => AlertDialog(
+    scrollable: true, title: Text(p.nomeProduto),
+    content: Column(mainAxisSize: MainAxisSize.min, children: [
+      Text('${ctx.t("produto.quality.title")} · ${qualidade.percentual}%'),
+      LinearProgressIndicator(value: qualidade.percentual / 100),
+      for (final sugestao in qualidade.melhorias)
+        ListTile(title: Text(_melhoriaItem(ctx,sugestao.criterio)),
+          trailing: editar ? const Icon(Icons.edit_outlined) : null,
+          onTap: editar ? () => Navigator.pop(ctx,true) : null),
+    ]),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(ctx,false), child: Text(ctx.t('six.done'))),
+      if (editar) FilledButton(onPressed: () => Navigator.pop(ctx,true),child: Text(ctx.t('six.edit'))),
+    ],
+  ));
 }

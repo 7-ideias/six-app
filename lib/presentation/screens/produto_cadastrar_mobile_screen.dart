@@ -414,8 +414,14 @@ class _CadastroProdutoMobileScreenState
       )),
   ]);
 
+  final _abertos = <String>{};
+  int _revisaoErro = 0;
   Widget _expansivel(String chave, Widget conteudo) => Card(child: ExpansionTile(
-      key: PageStorageKey<String>(chave), maintainState: true,
+    key: ValueKey((chave, _revisaoErro)), maintainState: true,
+    initiallyExpanded: _abertos.contains(chave),
+    onExpansionChanged: (aberto) {
+      if (aberto) { _abertos.add(chave); } else { _abertos.remove(chave); }
+    },
       title: Text(context.t(chave)),subtitle:Text(chave.contains('fiscal')?
         [_ncmController.text,_cfopController.text,_cestController.text].where((s)=>s.isNotEmpty).join(' · '):_rotulo('rulesSummary')),
       children: [conteudo]));
@@ -3067,7 +3073,18 @@ class _CadastroProdutoMobileScreenState
   }
 
   Future<void> _avancarEtapa() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      if (_cadastroCompleto && (_etapaAtual == 2 || _etapaAtual == 3)) {
+        final chave = _etapaAtual == 2 ? 'produto.journey.operationalRulesTitle' : 'produto.journey.fiscalTitle';
+        if (_abertos.add(chave)) {
+          setState(() => _revisaoErro++);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _formKey.currentState?.validate();
+          });
+        }
+      }
+      return;
+    }
     if (_etapaAtual == 0 && !_validarUnidade()) return;
     if (_etapaAtual == 0) {
       if (!_servicoAtual && !await validarAntesDeAvancar()) return;
