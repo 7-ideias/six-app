@@ -648,7 +648,11 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                         color: _pdvTheme.primaryText,
                       ),
                     ),
-                      BotaoAutorizacoes(venda:_autorizada,incluir:_adicionarProdutoSelecionado),
+                    if (!escolha)
+                      BotaoAutorizacoes(
+                        venda: _autorizada,
+                        incluir: _adicionarProdutoSelecionado,
+                      ),
                     if (_podeReceberPdv) _buildSessaoCaixaPdvChip(l10n),
                     if (_podeReceberPdv && _sessaoCaixaPdv != null)
                       _buildTempoAtivoSessaoCaixaPdvChip(_sessaoCaixaPdv!),
@@ -2521,9 +2525,6 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(context.t('pdv.start.title'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 16),
-        ConstrainedBox(constraints:const BoxConstraints(maxWidth:520),
-        child:BotaoAutorizacoes(card:true,venda:_autorizada,incluir:_adicionarProdutoSelecionado)),
-      const SizedBox(height:12),
       FrenteCaixaCards(totalVendasAReceber: _totalVendasAReceberPendentes, venda: acesso.podeRegistrarVendaPdv ? _escolherNovaVenda : null,
           assistencia: acesso.podeLancarAssistenciaTecnica ? _abrirAssistenciaPdv : null,
           receberVenda: acesso.podeReceberVendaPdv ? _abrirVendasAReceberWeb : null,
