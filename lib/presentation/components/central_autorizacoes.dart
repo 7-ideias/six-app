@@ -190,11 +190,11 @@ Future<void> abrirAutorizacoes(BuildContext c, {String? pedido, VendaAutorizada?
 }
 
 class BotaoAutorizacoes extends StatefulWidget {
-  const BotaoAutorizacoes({super.key,this.venda,this.incluir,this.card=false,this.imagem});
+  const BotaoAutorizacoes({super.key, this.venda, this.incluir, this.card = false, this.child});
   final VendaAutorizada? venda;
   final Future<void> Function(ProdutoModel)? incluir;
   final bool card;
-  final String? imagem;
+  final Widget? child;
   @override State<BotaoAutorizacoes> createState()=>_BotaoState();
 }
 
@@ -241,10 +241,22 @@ class _BotaoState extends State<BotaoAutorizacoes> {
     if(mounted) await atualizar();
   }
   @override Widget build(BuildContext context){
-    final icone=Badge.count(count:total,isLabelVisible:total>0,child:const Icon(Icons.fact_check_outlined));
-    if(widget.card) return Card(child:ListTile(leading:widget.imagem==null?icone:Badge.count(count:total,isLabelVisible:total>0,
-      child:Image.network(widget.imagem!,width:48,height:48,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Icon(Icons.fact_check_outlined))),title:Text(context.t('six.requests')),
-      trailing:const Icon(Icons.chevron_right),onTap:abrir));
+    if (widget.child != null) {
+      return Stack(fit: StackFit.expand, children: [
+        widget.child!,
+        if (total > 0)
+          PositionedDirectional(
+            end: 12, top: 12,
+            child: IgnorePointer(child: Badge.count(count: total)),
+          ),
+      ]);
+    }
+    final icone = Badge.count(count: total, isLabelVisible: total > 0,
+        child: const Icon(Icons.fact_check_outlined));
+    if (widget.card) return Card(child: ListTile(
+      leading: icone, title: Text(context.t('six.requests')),
+      trailing: const Icon(Icons.chevron_right), onTap: abrir,
+    ));
     return IconButton(onPressed:abrir,tooltip:context.t('six.requests'),icon:icone);
   }
 }

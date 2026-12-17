@@ -348,7 +348,6 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 24),
         children: <Widget>[
-              BotaoAutorizacoes(card:true,imagem:_businessImageUrl(AtendimentoMobileAssetSlot.autorizacoes)),
           LayoutBuilder(
             builder: (context, constraints) {
               final width = (constraints.maxWidth - 12) / 2;
@@ -364,6 +363,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
                   final action = actions[index];
                   // Only an unpaired card may span the row.
                   final horizontal = actions.length.isOdd && index == actions.length - 1 &&
+                      action.preferencia != AtendimentoMobileCardPreferencia.autorizacoes &&
                       action.preferencia != AtendimentoMobileCardPreferencia.consultarVendas &&
                       action.preferencia != AtendimentoMobileCardPreferencia.compras;
                   final cardWidth = horizontal ? constraints.maxWidth : width;
@@ -386,25 +386,31 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
                               feedbackHeight: cardHeight,
                               handleColor: _colors.mutedText,
                               showHandle: false,
-                              cardBuilder: () => SixMobileActionCard(
-                                id: 'atendimento-action-${action.id}',
-                                title: action.title,
-                                url: action.contextualImageUrl,
-                                onTap: action.enabled ? action.onTap : null,
-                                assetContorno: action.assetContorno,
-                                assetAcento: action.assetAcento,
-                                fullCard: action.contextualImageFullCard,
-                                horizontal: horizontal,
-                                subtitle: !action.enabled && action.preferencia ==
-                                        AtendimentoMobileCardPreferencia.consultarVendas
-                                    ? context.t('atendimento.mobile.salesAccessRequired')
-                                    : horizontal && action.id == 'cash'
-                                    ? _txt(
-                                        'atendimento.mobile.cashSummary',
-                                        'Abertura, movimentações e fechamento',
-                                      )
-                                    : null,
-                              ),
+                              cardBuilder: () {
+                                final autorizacoes = action.preferencia ==
+                                    AtendimentoMobileCardPreferencia.autorizacoes;
+                                final card = SixMobileActionCard(
+                                  fallbackIcon: autorizacoes ? Icons.fact_check_outlined : null,
+                                  id: 'atendimento-action-${action.id}',
+                                  title: action.title,
+                                  url: action.contextualImageUrl,
+                                  onTap: action.enabled ? action.onTap : null,
+                                  assetContorno: action.assetContorno,
+                                  assetAcento: action.assetAcento,
+                                  fullCard: action.contextualImageFullCard,
+                                  horizontal: horizontal,
+                                  subtitle: !action.enabled && action.preferencia ==
+                                          AtendimentoMobileCardPreferencia.consultarVendas
+                                      ? context.t('atendimento.mobile.salesAccessRequired')
+                                      : horizontal && action.id == 'cash'
+                                      ? _txt(
+                                          'atendimento.mobile.cashSummary',
+                                          'Abertura, movimentações e fechamento',
+                                        )
+                                      : null,
+                                );
+                                return autorizacoes ? BotaoAutorizacoes(child: card) : card;
+                              },
                             ),
                           ),
                   );
@@ -537,6 +543,15 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
             ),
             onTap: () => _go(DevolucoesProdutosMobileScreen()),
             enabled: true,
+          ),
+          AtendimentoMobileCardPreferencia.autorizacoes: _PrimaryActionData(
+            preferencia: AtendimentoMobileCardPreferencia.autorizacoes,
+            id: 'approvals',
+            title: context.t('six.requests'),
+            contextualImageUrl: _businessImageUrl(AtendimentoMobileAssetSlot.autorizacoes),
+            // Cobrir o cartão também para imagens publicadas no formato antigo.
+            contextualImageFullCard: true,
+            onTap: () => _go(const NotificacoesMobileScreen(abrirMensagens: false)),
           ),
         };
 

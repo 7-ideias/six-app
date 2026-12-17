@@ -16,6 +16,7 @@ class SixMobileActionCard extends StatelessWidget {
     this.url,
     this.horizontal = false,
     this.subtitle,
+    this.fallbackIcon,
     this.assetContorno,
     this.assetAcento,
     this.fullCard = true,
@@ -24,6 +25,7 @@ class SixMobileActionCard extends StatelessWidget {
   final String id;
   final String title;
   final VoidCallback? onTap;
+  final IconData? fallbackIcon;
   final String? url, subtitle, assetContorno, assetAcento;
   final bool horizontal, fullCard;
   final PermissaoColaborador? permissao;
@@ -36,7 +38,9 @@ class SixMobileActionCard extends StatelessWidget {
       color: const Color(0xFF25282C),
       child:
           assetContorno == null
-              ? null
+              ? (fallbackIcon == null
+                  ? null
+                  : Center(child: Icon(fallbackIcon, size: 64, color: Colors.white70)))
               : Center(
                 child: SixImagemCanetinha(
                   assetContorno: assetContorno!,
