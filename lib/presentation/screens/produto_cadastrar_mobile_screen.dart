@@ -252,7 +252,7 @@ class _CadastroProdutoMobileScreenState
   ProdutoModel? _recarregado;
   String? _rascunho;
   String? _erroSku;
-  String? _nomeIgual;
+  List<dynamic>? _nomeIgual;
   final _focoSku = FocusNode();
   final _focoNome = FocusNode();
   bool get _servicoAtual => _tipoSelecionado == 'SERVICO';
@@ -275,14 +275,16 @@ class _CadastroProdutoMobileScreenState
     });
     _focoNome.addListener(() async {
       final nome = _nomeController.text.trim();
-      if (_focoNome.hasFocus || nome.isEmpty) return;
+      if (_focoNome.hasFocus || nome.isEmpty) {
+        if (mounted && _nomeIgual != null) setState(() => _nomeIgual = null);
+        return;
+      }
+      final tipo = _tipoSelecionado;
       try {
-        final itens = await _produtoService.catalogo('nomes', consulta: {'nome': nome, 'tipo': _tipoSelecionado}) as List;
-        if (!mounted || nome != _nomeController.text.trim()) return;
+        final itens = await _produtoService.catalogo('nomes', consulta: {'nome': nome, 'tipo': tipo}) as List;
+        if (!mounted || tipo != _tipoSelecionado || _focoNome.hasFocus || nome != _nomeController.text.trim()) return;
         final outros = itens.where((p) => p['_id'] != _produtoEmEdicaoId);
-        setState(() => _nomeIgual = outros.isEmpty ? null :
-            outros.map((p) => [p['nomeProduto'],p['detalhes']?['codigoInterno'],p['codigoDeBarras']]
-            .where((v) => v != null && v != '').join(' · ')).join('\n'));
+        setState(() => _nomeIgual = outros.isEmpty ? null : outros.toList());
       } on Exception { /* O aviso de nome é opcional. */ }
     });
     try {
@@ -2179,7 +2181,7 @@ class _CadastroProdutoMobileScreenState
               codigoAlterado(codigo);
             }),
           if (!_servicoAtual && campoCodigo.text.isNotEmpty && !gtinValido(campoCodigo.text.trim()) && _codigoInternoController.text.isEmpty) _moverCodigo(),
-          if (_nomeIgual != null) Text('${_rotulo("similar")}\n$_nomeIgual'),
+          if (_nomeIgual != null) ConsultaNomesCatalogo(itens: _nomeIgual!),
           SizedBox(height: 12),
           _buildTipoField(),
           SizedBox(height: 12),

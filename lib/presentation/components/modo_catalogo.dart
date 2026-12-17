@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/perfil_negocio_service.dart';
 import 'package:sixpos/data/models/atendimento_mobile_assets_model.dart';
@@ -20,4 +21,25 @@ class ArteCadastro extends StatelessWidget {
       final padrao=Icon(icon,color:color);
       return url==null?padrao:Image.network(url,fit:BoxFit.contain,errorBuilder:(_,__,___)=>padrao);
     });
+}
+
+class ConsultaNomesCatalogo extends StatelessWidget {
+  const ConsultaNomesCatalogo({super.key, required this.itens});
+  final List<dynamic> itens;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    title: Text(context.t('six.similar')),
+    subtitle: Text(context.t('six.view')),
+    children: [
+      for (final p in itens)
+        ListTile(
+          title: Text(p['nomeProduto']?.toString() ?? ''),
+          subtitle: Text([
+            context.t(p['ativo'] == false ? 'common.inactive' : 'common.active'),
+            p['modeloProduto'], p['detalhes']?['codigoInterno'], p['codigoDeBarras'],
+          ].where((v) => v != null && v != '').join(' · ')),
+        ),
+    ],
+  );
 }
