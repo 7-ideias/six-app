@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/validacao_codigo_produto.dart';
 import 'package:sixpos/presentation/components/produto_markup.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/presentation/components/nova_categoria_produto_dialog.dart';
@@ -67,7 +68,41 @@ class _ProdutoImagemSlot {
 }
 
 class _CadastroProdutoMobileScreenState
-    extends State<CadastroProdutoMobileScreen> with UnidadeSelecaoState<CadastroProdutoMobileScreen> {
+    extends State<CadastroProdutoMobileScreen>
+    with UnidadeSelecaoState<CadastroProdutoMobileScreen>, ValidacaoCodigoProduto<CadastroProdutoMobileScreen> {
+  @override
+  TextEditingController get campoCodigo => _codigoController;
+  @override
+  ProdutoService get servicoCodigo => _produtoService;
+  @override
+  String get tipoCodigo => _tipoSelecionado;
+  @override
+  String? get codigoOriginal =>
+      _isModoEdicao ? widget.produtoParaEdicao?.codigoDeBarras : null;
+  @override
+  void voltarAoCodigo() => _etapaAtual = 0;
+
+  @override
+  Future<void> mostrarConflito(String mensagem) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: context.t('productCode.correct'),
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        icon: const Icon(Icons.info_outline),
+        title: Text(dialog.t('productCode.duplicateTitle')),
+        content: Text(mensagem),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialog).pop(),
+            child: Text(dialog.t('productCode.correct')),
+          ),
+        ],
+      ),
+    );
+  }
+
   static Color get _backgroundColor => SixMobilePalette.background;
   static Color get _primaryColor => SixMobilePalette.primary;
   static Color get _secondaryColor => SixMobilePalette.secondary;
@@ -598,6 +633,8 @@ class _CadastroProdutoMobileScreenState
         ),
       );
       Navigator.of(context).pop(true);
+    } on CodigoProdutoDuplicado catch (conflito) {
+      await corrigirConflito(conflito);
     } catch (e) {
       if (!mounted) return;
 
@@ -905,7 +942,22 @@ class _CadastroProdutoMobileScreenState
         fontSize: 14.5,
         fontWeight: FontWeight.w600,
       ),
-      decoration: _inputDecoration(label, hintText: hintText),
+      focusNode: codigoProduto ? focoCodigo : null,
+      onChanged: codigoProduto ? codigoAlterado : null,
+      decoration: _inputDecoration(label, hintText: hintText)
+          .copyWith(
+            errorText: codigoProduto ? erroCodigo : null,
+            errorMaxLines: 5,
+            suffixIcon: codigoProduto && consultandoCodigo
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : null,
+          ),
       autovalidateMode: codigoProduto ? AutovalidateMode.onUserInteraction : null,
       validator: (value) {
         if (codigoProduto && CodigoProduto.excedeLimite(
@@ -2658,9 +2710,11 @@ class _CadastroProdutoMobileScreenState
     return <Widget>[_buildReviewCard(), SizedBox(height: 16), _buildFotoCard()];
   }
 
-  void _avancarEtapa() {
+  Future<void> _avancarEtapa() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (_etapaAtual == 0 && !_validarUnidade()) return;
+    if (_etapaAtual == 0 && !await validarAntesDeAvancar()) return;
+    if (!mounted) return;
     FocusScope.of(context).unfocus();
     if (_etapaAtual < _totalEtapas - 1) {
       setState(() {

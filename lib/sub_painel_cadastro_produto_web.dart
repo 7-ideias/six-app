@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/validacao_codigo_produto.dart';
+import 'package:sixpos/presentation/components/web/six_web_animated_dialog.dart';
 import 'package:sixpos/presentation/components/produto_markup.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/presentation/components/nova_categoria_produto_dialog.dart';
@@ -196,7 +198,41 @@ class _ProdutoImagemSlot {
   }
 }
 
-class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with UnidadeSelecaoState<CadastroProdutoWebBody> {
+class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
+    with UnidadeSelecaoState<CadastroProdutoWebBody>, ValidacaoCodigoProduto<CadastroProdutoWebBody> {
+  @override
+  TextEditingController get campoCodigo => _codigoBarrasController;
+  @override
+  ProdutoService get servicoCodigo => _produtoService;
+  @override
+  String get tipoCodigo => _tipoSelecionado;
+  @override
+  String? get codigoOriginal =>
+      _isModoEdicao ? widget.produtoParaEdicao?.codigoDeBarras : null;
+  @override
+  void voltarAoCodigo() => _etapaAtual = 0;
+
+  @override
+  Future<void> mostrarConflito(String mensagem) async {
+    await showSixWebAnimatedDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: context.t('productCode.correct'),
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        icon: const Icon(Icons.info_outline),
+        title: Text(dialog.t('productCode.duplicateTitle')),
+        content: Text(mensagem),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialog).pop(),
+            child: Text(dialog.t('productCode.correct')),
+          ),
+        ],
+      ),
+    );
+  }
+
   static const String _novaCategoriaMenuId = '__nova_categoria__';
   static const String _categoriaSemCategoriaMenuId = '__sem_categoria__';
 
@@ -493,7 +529,22 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
       controller: controller,
       keyboardType: keyboardType,
       maxLines: maxLines,
-      decoration: _inputDecoration(context, label, hintText: hintText),
+      focusNode: codigoProduto ? focoCodigo : null,
+      onChanged: codigoProduto ? codigoAlterado : null,
+      decoration: _inputDecoration(context, label, hintText: hintText)
+          .copyWith(
+            errorText: codigoProduto ? erroCodigo : null,
+            errorMaxLines: 5,
+            suffixIcon: codigoProduto && consultandoCodigo
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : null,
+          ),
       autovalidateMode: codigoProduto ? AutovalidateMode.onUserInteraction : null,
       validator: (value) {
         if (codigoProduto && CodigoProduto.excedeLimite(
@@ -1119,6 +1170,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
 
       if (!mounted) return;
       Navigator.of(context).pop(true);
+    } on CodigoProdutoDuplicado catch (conflito) {
+      await corrigirConflito(conflito);
     } catch (e) {
       if (!mounted) return;
 
@@ -3005,9 +3058,11 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody> with Un
     );
   }
 
-  void _avancarEtapa() {
+  Future<void> _avancarEtapa() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (_etapaAtual == 0 && !_validarUnidade()) return;
+    if (_etapaAtual == 0 && !await validarAntesDeAvancar()) return;
+    if (!mounted) return;
     FocusScope.of(context).unfocus();
     if (_etapaAtual < _totalEtapas - 1) {
       setState(() {

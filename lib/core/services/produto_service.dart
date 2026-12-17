@@ -11,6 +11,28 @@ import '../config/app_config.dart';
 import 'auth_service.dart';
 import 'http_client_factory.dart';
 
+class CodigoProdutoDuplicado implements Exception {
+  const CodigoProdutoDuplicado([this.nomeProduto]);
+
+  final String? nomeProduto;
+
+  factory CodigoProdutoDuplicado.fromResponse(http.Response response) {
+    // Servidores anteriores retornam 409 sem corpo.
+    try {
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
+      if (body is Map) {
+        final nome = body['nomeProduto'];
+        if (nome is String && nome.trim().isNotEmpty) {
+          return CodigoProdutoDuplicado(nome.trim());
+        }
+      }
+    } on FormatException {
+      // Um corpo inválido não altera o conflito indicado pelo status.
+    }
+    return const CodigoProdutoDuplicado();
+  }
+}
+
 class ProdutoService {
   ProdutoService({http.Client? httpClient})
     : client = httpClient ?? createHttpClient();
@@ -256,6 +278,23 @@ class ProdutoService {
     }
   }
 
+  Future<CodigoProdutoDuplicado?> consultarCodigo(String codigo, String tipo) async {
+    final auth = AuthService();
+    final token = await auth.getAccessToken();
+    final empresa = await auth.getEmpresaId();
+    final url = Uri.parse('${AppConfig.baseUrl}/private/api/produto/validar-codigo')
+        .replace(queryParameters: {'codigo': codigo.trim(), 'tipo': tipo});
+    final response = await client.get(url, headers: {
+      'idUnicoDaEmpresa': empresa ?? '',
+      'Authorization': 'Bearer $token',
+    });
+    if (response.statusCode == 409) {
+      return CodigoProdutoDuplicado.fromResponse(response);
+    }
+    if (response.statusCode != 204) throw http.ClientException('productCode.lookupError');
+    return null;
+  }
+
   Future<String?> cadastrarProduto(ProdutoModel produto) async {
     final url = Uri.parse(endpointCadastro);
     final authService = AuthService();
@@ -277,6 +316,9 @@ class ProdutoService {
 
       print('✅ STATUS: ${response.statusCode}');
 
+      if (response.statusCode == 409) {
+        throw CodigoProdutoDuplicado.fromResponse(response);
+      }
       if (response.statusCode != 200 && response.statusCode != 201) {
         throw Exception('Erro ao cadastrar produto: ${response.statusCode}');
       }
@@ -373,6 +415,9 @@ class ProdutoService {
 
       print('✅ STATUS: ${response.statusCode}');
 
+      if (response.statusCode == 409) {
+        throw CodigoProdutoDuplicado.fromResponse(response);
+      }
       if (response.statusCode != 200 && response.statusCode != 201) {
         throw Exception('Erro ao atualizar produto: ${response.statusCode}');
       }
