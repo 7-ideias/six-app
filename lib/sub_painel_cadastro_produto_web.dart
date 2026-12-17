@@ -387,6 +387,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   bool _saiu = false;
   late final _artes = artesCadastro();
   bool _alterado = false;
+  bool _estoquePadrao=true,_fracaoPadrao=false,_negativoPadrao=false;
   bool _avancado = false;
   bool _gerando = false;
   int? _versao;
@@ -432,6 +433,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       if (!mounted) return;
       setState(() {
         _limites = regras['limites'] == true;
+        _estoquePadrao=regras['estoque']==true;
+        _negativoPadrao=regras['negativo']==true;
+        _fracaoPadrao=regras['fracionada']==true;
         if (_herdar) {
           _controlaEstoque = regras['estoque'] == true;
           _permiteVendaFracionada = regras['fracionada'] == true;
@@ -512,8 +516,32 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       });
   }
 
+  Future<bool> _confirmarFoto(String url) async=>await showSixWebAnimatedDialog<bool>(context:context,
+    builder:(ctx)=>AlertDialog(scrollable:true,title:Text(_rotulo('confirmPhoto')),
+      content:Image.network(url,height:230,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Icon(Icons.broken_image_outlined)),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(_rotulo('cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_rotulo('apply')))]))??false;
+
   Widget _revisarEtapas() => Column(children: [
-    if (!_cadastroCompleto && _avancado) Text(_rotulo('advanced')),
+    if (!_cadastroCompleto && _avancado)...[
+      Text(_rotulo('advanced')),
+      TextButton(onPressed:()=>setState((){_tipoCadastro='COMPLETO';_etapaAtual=2;_revisando=true;}),
+        child:Text(_rotulo('reviewAdvanced'))),
+    ],
+    Wrap(spacing:8,children:[
+      for(final melhoria in _qualidadeCadastro.melhorias)ActionChip(
+        label:Text(_rotuloMelhoria(melhoria.criterio)),
+        onPressed:()=>setState((){
+          _revisando=true;
+          _etapaAtual=switch(melhoria.criterio){
+            CriterioQualidadeCadastroProduto.preco || CriterioQualidadeCadastroProduto.estoque=>1,
+            CriterioQualidadeCadastroProduto.regrasOperacionais=>_cadastroCompleto?2:0,
+            CriterioQualidadeCadastroProduto.dadosFiscais=>_cadastroCompleto?3:0,
+            _=>0,
+          };
+        })),
+    ]),
     if (_precoVendaController.text.isEmpty) Text(_rotulo('noPrice')),
     if (_pode('CUSTO_VER') && _valorCustoController.text.isEmpty) Text(_rotulo('noCost')),
     if (_pode('CUSTO_VER') && (_numero(_precoVendaController) ?? double.infinity) < (_numero(_valorCustoController) ?? 0))
@@ -529,11 +557,24 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
 
   Widget _expansivel(String chave, Widget conteudo) => Card(child: ExpansionTile(
       key: PageStorageKey<String>(chave), maintainState: true,
-      title: Text(context.t(chave)), children: [conteudo]));
+      title: Text(context.t(chave)),subtitle:Text(chave.contains('fiscal')?
+        [_ncmController.text,_cfopController.text,_cestController.text].where((s)=>s.isNotEmpty).join(' · '):_rotulo('rulesSummary')),
+      children: [conteudo]));
+
+  void _herdarPadroes(bool valor)=>setState((){
+    _alterado=true;
+    _herdar=valor;
+    if(valor){
+      _controlaEstoque=_estoquePadrao;
+      _permiteVendaFracionada=_fracaoPadrao;
+      _permiteEstoqueNegativo=_negativoPadrao;
+    }
+  });
 
   Widget _regrasDoItem(Widget card) => Column(children: [
     SwitchListTile(title: Text(_rotulo('inherited')), value: _herdar,
-        onChanged: !_pode('REGRAS_PRODUTO') ? null : (v) => setState(() => _herdar = v)),
+        onChanged: !_pode('REGRAS_PRODUTO') ? null : _herdarPadroes),
+    if(!_herdar && _pode('REGRAS_PRODUTO'))TextButton(onPressed:()=>_herdarPadroes(true),child:Text(_rotulo('restoreRules'))),
     if (!_herdar) AbsorbPointer(absorbing: !_pode('REGRAS_PRODUTO'), child: card),
     SwitchListTile(title: Text(context.t('produto.web.specialCommissionTitle')),
         value: _produtoTemComissaoEspecial,
@@ -580,7 +621,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       final dados = {
         'campos': _campos.map((k,v) => MapEntry(k,v.text)),
         'ativo': _ativo, 'favorito': _favorito, 'catalogo': _disponivelParaCatalogo,
-        'modo': _tipoCadastro, 'categoria': _categoriaSelecionadaId,
+        'modo': _tipoCadastro, 'avancado':_avancado, 'categoria': _categoriaSelecionadaId,
         'categoriaNome': _categoriaSelecionadaNome, 'unidade': _categoriaUnidadeMedida,
         'entrada': _entrada, 'herdar': _herdar, 'comissao': _produtoTemComissaoEspecial,
         'estoque': _controlaEstoque, 'fracao': _permiteVendaFracionada,
@@ -618,7 +659,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         _rascunho = id;
         _tipoSelecionado = r['tipo'];
         _tipoCadastro = d['modo'];
-        _avancado = _cadastroCompleto;
+        _avancado = _cadastroCompleto || d['avancado']==true;
         _etapaAtual = r['etapa'];
         _jornadaIniciada = true;
         _seletorTipoCadastroExpandido = false;
@@ -718,7 +759,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
           child: Column(children: [
             if (!_isModoEdicao && _pode('ESTOQUE_INICIAL')) ...[
               SwitchListTile.adaptive(contentPadding: EdgeInsets.zero, value: _entrada,
-                  title: Text(_rotulo('initial')), onChanged: (v) => setState(() => _entrada = v)),
+                  title: Text(_rotulo('initial')), onChanged: (v) => setState(() { _alterado=true;_entrada = v; })),
               if (_entrada) _valor(_quantidadeEntradaController,'qty',dinheiro: false),
             ],
             if (_limites) Wrap(spacing: 14, runSpacing: 14, children: [
@@ -732,7 +773,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         title: _rotulo('availability'), subtitle: _tipoLabel(_tipoSelecionado), icon: Icons.visibility_outlined,
         child: Column(children: [
           SwitchListTile.adaptive(value: _ativo, title: Text(_rotulo(_servicoAtual ? 'enabledService' : 'enabled')),
-              onChanged: (v) => setState(() => _ativo = v)),
+              onChanged: (v) => setState(() { _alterado=true;_ativo = v; })),
           SwitchListTile.adaptive(value: _podeAlterarValorNaHora, title: Text(_rotulo('changeAtSale')),
               onChanged: (v) => setState(() => _podeAlterarValorNaHora = v)),
           _buildTextField(context: context, controller: _tempoGarantiaController, label: _rotulo('warranty')),
@@ -1029,7 +1070,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     }
   }
 
-  void _aplicarSugestaoEmSlot(ImagemSugestao sugestao) {
+  Future<void> _aplicarSugestaoEmSlot(ImagemSugestao sugestao) async {
+    if(!await _confirmarFoto(sugestao.urlAlta)||!mounted)return;
     if (_lendoFoto) return;
     if (!_temSlotLivre && _slotSelecionado.image != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1055,6 +1097,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         sugestaoId: sugestao.id,
       );
       slot.previewBytes = null;
+      _alterado=true;
       _slotSelecionadoIndex = slotIndex;
     });
   }
@@ -1433,6 +1476,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       );
       setState(() {
         slot.image = imagem;
+        _alterado=true;
         slot.previewBytes = bytes;
       });
     } catch (_) {
@@ -1454,6 +1498,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     }
 
     setState(() {
+      _alterado=true;
       _imagemSlots[slotIndex].reset();
       if (_slotSelecionadoIndex >= _maxImageSlots) {
         _slotSelecionadoIndex = 0;
@@ -1463,6 +1508,22 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
 
   Future<void> _salvarProduto() async {
     if (_lendoFoto || _isLoading) return;
+    if (_nomeProdutoController.text.trim().isEmpty ||
+        (!_servicoAtual && campoCodigo.text.trim().isNotEmpty && campoCodigo.text.trim()!=codigoOriginal && !gtinValido(campoCodigo.text.trim()))) {
+      setState(()=>_etapaAtual=0);_notificar('invalid');return;
+    }
+    if(!_servicoAtual && _controlaEstoque){
+      final min=_numero(_estoqueMinimoController);
+      final max=_numero(_estoqueMaximoController);
+      final qtd=_numero(_quantidadeEntradaController);
+      if((_limites && ((min??0)<0 || max!=null && max<(min??0))) ||
+        (_entrada && ((qtd??0)<=0 || !_permiteVendaFracionada && qtd!=null && qtd!=qtd.truncate()))){
+        setState(()=>_etapaAtual=1);_notificar('invalid');return;
+      }
+    }
+    if(_produtoTemComissaoEspecial && (_numero(_valorComissaoController)??0)<=0){
+      setState((){_tipoCadastro='COMPLETO';_etapaAtual=2;});_notificar('invalid');return;
+    }
     if (!await _confirmarInativacao() || !mounted) return;
     if (!_formKey.currentState!.validate() || !_validarUnidade()) {
       return;
@@ -1492,6 +1553,19 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       if (!mounted) return;
 
       await _sucesso(produto);
+    } on ProdutoVinculado {
+      if(!mounted)return;
+      final duplicar=await showSixWebAnimatedDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text(_rotulo('blockedType')),actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(_rotulo('cancel'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_rotulo('duplicate')))]));
+      if(duplicar==true&&mounted){
+        final p=_montarProduto();
+        final copia=ProdutoModel.fromJson({...p.toJson(),'id':null,'objEntradaSaidaProduto':[],
+          'codigoDeBarras':'','detalhes':{...?p.detalhes?.toJson(),'codigoInterno':''},'imagens':[]});
+        final salvo=await showSubPainelCadastroProduto(context,_rotulo('duplicate'),produtoParaEdicao:copia,tipoInicial:p.tipoProduto);
+        if(salvo==true&&mounted){_saiu=true;Navigator.pop(context,true);}
+      }
     } on ConflitoVersao {
       if(!mounted || !_isModoEdicao) return;
       try {
@@ -1983,6 +2057,14 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
           ),
           const SizedBox(height: 14),
           _buildImagemAtiva(context, slotAtivo),
+          if(_slotSelecionadoIndex>0 && slotAtivo.image!=null)
+            TextButton.icon(icon:const Icon(Icons.star_outline),label:Text(_rotulo('setPrimary')),
+              onPressed:()=>setState((){
+                final primeiro=_imagemSlots.first;
+                _imagemSlots[0]=_imagemSlots[_slotSelecionadoIndex];
+                _imagemSlots[_slotSelecionadoIndex]=primeiro;
+                _slotSelecionadoIndex=0;_alterado=true;
+              })),
           const SizedBox(height: 12),
           Wrap(
             spacing: 10,
@@ -2458,7 +2540,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     final bool servico =
         _tipoSelecionado == ProdutoCadastroFormUtils.tipoServico;
     final bool estoqueConfigurado =
-        servico ||
+        servico || !_limites ||
         !_controlaEstoque ||
         _estoqueMinimoController.text.trim().isNotEmpty ||
         _estoqueMaximoController.text.trim().isNotEmpty;
@@ -3608,7 +3690,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                     Expanded(flex: 7, child: dadosPrincipais),
                   ])
                 else ...[_buildFotoCard(context), dadosPrincipais],
-                if (_camposMinimosParaSugestao) _buildSugestoesImagemCard(context),
+                ValueListenableBuilder<TextEditingValue>(valueListenable:_nomeProdutoController,
+              builder:(_,__,___)=>_camposMinimosParaSugestao?_buildSugestoesImagemCard(context):const SizedBox.shrink()),
               if (_cadastroCompleto) ...<Widget>[
                 const SizedBox(height: 20),
                 _buildDetalhesComplementares(

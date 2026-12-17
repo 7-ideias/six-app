@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:sixpos/sub_painel_cadastro_produto_web.dart' show showSubPainelCadastroProduto;
+import 'package:sixpos/presentation/screens/produto_cadastrar_mobile_screen.dart' show CadastroProdutoMobileScreen;
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -61,11 +64,20 @@ class VendaAutorizada {
   final Map<String,ProdutoModel> produtos = {};
   bool _ocupado=false;
 
-  void encerrar(){
+  String? aberta;
+  bool corresponde(PedidoPreco d)=>d['meu']==true && d['arquivado']!=true &&
+      (aberta!=null ? d['aberta']==aberta : d['venda']==id && d['aberta']==null);
+
+  void retomar(String operacao){
+    aberta=operacao.isEmpty?null:operacao;
+  }
+
+  void encerrar({bool manter=false}){
     final anterior=id;
     id=_idVenda();
     especiais.clear();
-    if(produtos.isNotEmpty) unawaited(_expirar(anterior));
+    if(!manter && aberta==null && produtos.isNotEmpty) unawaited(_expirar(anterior));
+    aberta=null;
     produtos.clear();
   }
 
@@ -128,16 +140,17 @@ class VendaAutorizada {
         }
         if(!c.mounted || venda!=id) return null;
         d=Map<String,dynamic>.from(await ProdutoService().catalogo('autorizacoes',metodo:'POST',dados:{
-          'produto':k,'venda':venda,'acao':acao,'quantidade':quantidade,'valor':valor,'motivo':motivo
+          'produto':k,'venda':venda,'aberta':aberta,'acao':acao,'quantidade':quantidade,'valor':valor,'motivo':motivo
         }) as Map);
         if(!c.mounted || venda!=id) return null;
         produtos[k]=p;
         if(d['estado']!='approved'){ _aviso(c,'wait');return null; }
         especiais[k]=d;
+        if(d['alerta']==true && p.custoReferencia==null && !await confirmarCatalogo(c,c.t('six.confirmBelow')))return null;
         return p.copyWith(precoVenda:double.parse(d['valor'].toString()));
       }
       final item=d==null?p:p.copyWith(precoVenda:double.parse(d['valor'].toString()));
-      if(item.abaixoDoCusto && !await confirmarCatalogo(c,c.t('six.confirmBelow'))) return null;
+      if((item.abaixoDoCusto || d?['alerta']==true) && !await confirmarCatalogo(c,c.t('six.confirmBelow'))) return null;
       return venda==id?item:null;
     } catch(e){
       if(c.mounted) _aviso(c,e.toString().contains('422')?'changedRequest':'retry');
@@ -149,9 +162,15 @@ class VendaAutorizada {
 Future<void> abrirAutorizacoes(BuildContext c,{String? pedido,VendaAutorizada? venda,
     Future<void> Function(ProdutoModel)? incluir}) async {
   final d=await showDialog<PedidoPreco>(context:c,builder:(_)=>_Central(pedido:pedido,venda:venda));
-  if(d==null || !c.mounted || venda==null || incluir==null || venda.id!=d['venda']) return;
-  final produto=venda.produtos[d['produto']];
-  if(produto==null || !await confirmarCatalogo(c,c.t('six.include')) || venda.id!=d['venda'] || !c.mounted) return;
+  if(d==null || !c.mounted || venda==null || incluir==null || !venda.corresponde(d)) return;
+  var produto=venda.produtos[d['produto']];
+  if(produto==null){
+    try {
+      produto=ProdutoModel.fromJson(Map<String,dynamic>.from(await ProdutoService().catalogo('detalhado/${d["produto"]}')));
+    }catch(_){if(c.mounted)_aviso(c,'retry');return;}
+  }
+  if(!c.mounted || !venda.corresponde(d))return;
+  if(!await confirmarCatalogo(c,c.t('six.include')) || !venda.corresponde(d) || !c.mounted) return;
   venda.especiais[d['produto'] as String]=d;
   await incluir(produto);
 }
@@ -167,6 +186,7 @@ class BotaoAutorizacoes extends StatefulWidget {
 
 class _BotaoState extends State<BotaoAutorizacoes> {
   Timer? timer;
+  final avisados=<String>{};
   int total=0;
   bool carregando=false;
   @override void initState(){
@@ -182,8 +202,20 @@ class _BotaoState extends State<BotaoAutorizacoes> {
       final pedidos=await _pedidos();
       if(!mounted) return;
       final n=pedidos.where((p)=>p['estado']=='wait'||(p['estado']=='approved' && p['arquivado']!=true &&
-        p['meu']==true && p['venda']==widget.venda?.id && widget.venda?.especiais[p['produto']]==null)).length;
+        widget.venda?.corresponde(p)==true && widget.venda?.especiais[p['produto']]==null)).length;
       if(total!=n) setState(()=>total=n);
+      final venda=widget.venda;
+      if(venda!=null && ModalRoute.of(context)?.isCurrent==true) {
+        for(final d in pedidos.where(venda.corresponde)){
+          if(d['estado']=='used'&&venda.aberta!=null) venda.especiais[d['produto']]=d;
+          if(d['estado']!='approved'||venda.especiais.containsKey(d['produto'])||!avisados.add(d['pedido'])) continue;
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+            content:Text('${context.t("six.approved")} · ${d["nome"]}'),
+            action:SnackBarAction(label:context.t('six.view'),onPressed:(){
+              if(mounted && venda.corresponde(d))abrirAutorizacoes(context,pedido:d['pedido'],venda:venda,incluir:widget.incluir);
+            })));
+        }
+      }
     } catch(e){debugPrint('Autorizações: $e');}
     finally {carregando=false;}
   }
@@ -209,7 +241,7 @@ class _Central extends StatefulWidget {
 
 class _CentralState extends State<_Central> {
   List<PedidoPreco> dados=[];
-  String filtro='pending', empresa='',termo='';
+  String filtro='pendingApproval', empresa='',termo='';
   String? foco;
   bool ocupado=false,erro=false;
   Timer? timer;
@@ -232,6 +264,18 @@ class _CentralState extends State<_Central> {
     finally{if(mounted)setState(()=>ocupado=false);}
   }
 
+  Future<void> cadastro(PedidoPreco d) async {
+    try {
+      final p=ProdutoModel.fromJson(Map<String,dynamic>.from(await ProdutoService().catalogo('detalhado/${d["produto"]}')));
+      if(!mounted)return;
+      if(kIsWeb){
+        await showSubPainelCadastroProduto(context,context.t('six.viewFull'),modoEdicao:true,produtoParaEdicao:p,tipoInicial:p.tipoProduto);
+      }else{
+        await Navigator.of(context).push<bool>(MaterialPageRoute(builder:(_)=>CadastroProdutoMobileScreen(produtoParaEdicao:p,tipoInicial:p.tipoProduto)));
+      }
+      if(mounted)await atualizar();
+    }catch(_){if(mounted)_aviso(context,'retry');}
+  }
   Future<void> decidir(PedidoPreco d,String acao) async {
     if(ocupado)return;
     setState(()=>ocupado=true);
@@ -265,13 +309,14 @@ class _CentralState extends State<_Central> {
   }
   @override Widget build(BuildContext context){
     String t(String k)=>context.t('six.$k');
-    final lojas=dados.map((d)=>d['empresa'].toString()).toSet();
+    final nomes={for(final d in dados)d['empresa'].toString():(d['loja']??d['empresa']).toString()};
+    final lojas=nomes.keys.toSet();
     final lista=dados.where((d){
       if(foco!=null)return d['pedido']==foco;
       if(empresa.isNotEmpty&&d['empresa']!=empresa)return false;
       if(!d['nome'].toString().toLowerCase().contains(termo))return false;
       if(filtro=='mine')return d['meu']==true;
-      return (filtro=='pending')==(d['estado']=='wait');
+      return (filtro=='pendingApproval')==(d['estado']=='wait');
     }).toList();
     return AlertDialog(insetPadding:const EdgeInsets.all(14),
       title:Row(children:[Expanded(child:Text(t('requests'))),
@@ -281,11 +326,11 @@ class _CentralState extends State<_Central> {
         child:ListView(children:[
           if(ocupado)const LinearProgressIndicator(),
           if(erro)Text(t('retry')),
-          Wrap(spacing:6,children:[for(final k in ['pending','mine','history']) ChoiceChip(
-            label:Text(k=='pending'?'${t(k)} (${dados.where((d)=>d["estado"]=="wait").length})':t(k)),
+          Wrap(spacing:6,children:[for(final k in ['pendingApproval','mine','history']) ChoiceChip(
+            label:Text(k=='pendingApproval'?'${t(k)} (${dados.where((d)=>d["estado"]=="wait").length})':t(k)),
             selected:foco==null&&filtro==k,onSelected:(_)=>setState((){foco=null;filtro=k;}))]),
           if(lojas.length>1) DropdownButton<String>(isExpanded:true,value:lojas.contains(empresa)?empresa:'',
-            items:[for(final e in ['',...lojas])DropdownMenuItem(value:e,child:Text(e.isEmpty?t('all'):e))],
+            items:[for(final e in ['',...lojas])DropdownMenuItem(value:e,child:Text(e.isEmpty?t('all'):nomes[e]??e))],
             onChanged:(e)=>setState((){foco=null;empresa=e??'';})),
           TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search)),
             onChanged:(s)=>setState((){foco=null;termo=s.toLowerCase().trim();})),
@@ -295,17 +340,17 @@ class _CentralState extends State<_Central> {
               if(d['foto'] is String && Uri.tryParse(d['foto'])?.scheme=='https')
                 Image.network(d['foto'],width:80,height:80,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const SizedBox.shrink()),
               Text('${d["nome"]} × ${d["quantidade"]}',style:Theme.of(context).textTheme.titleMedium),
-              Text('${t("company")} · ${d["empresa"]}'),
+              Text('${t("company")} · ${d['loja']??d['empresa']}'),
               Text([d['autor'],t(d['estado']),d['motivo'],d['resposta'],d['decisor'],
                 if(d['estado']=='wait') '${DateTime.now().difference(DateTime.parse(d["criado"])).inMinutes} min',
                 if(d['decidido']!=null) DateTime.parse(d['decidido']).toLocal().toString(),
               ].where((x)=>x!=null&&x!='').join(' · ')),
               if((d['sugestao']??'')!='')Text('${t("hintPrice")} · ${d["sugestao"]}'),
               if((d['valor']??'')!='')Text('${t("price")} · ${d["valor"]}'),
+              if(d['editar']==true)TextButton(onPressed:()=>cadastro(d),child:Text(t('viewFull'))),
               if(d['estado']=='wait') Wrap(children:[for(final a in d['acoes'] as List)
                 TextButton(onPressed:ocupado?null:()=>decidir(d,a),child:Text(t(a)))]),
-              if(d['estado']=='approved'&&d['meu']==true&&d['arquivado']!=true&&widget.venda?.id==d['venda']
-                &&widget.venda?.produtos[d['produto']]!=null && widget.venda?.especiais[d['produto']]==null)
+              if(d['estado']=='approved'&&widget.venda?.corresponde(d)==true && widget.venda?.especiais[d['produto']]==null)
                 FilledButton(onPressed:()=>Navigator.pop(context,d),child:Text(t('include'))),
             ]))),
         ])));

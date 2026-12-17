@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart' show confirmarCatalogo;
 import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import 'presentation/components/web/web_commerce_switch_dialog.dart';
 import 'core/utils/browser_location.dart';
@@ -1661,6 +1662,15 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
           return;
         }
       }
+      final servicos=await catalogo.consultar(await ProdutoHelper.headersListagem('SERVICO',true));
+      if(!mounted||!_pdvPodeEditarVenda)return;
+      for(final s in servicos){
+        if(s.correspondeCodigo(codigo)){
+          await _adicionarProdutoSelecionado(s);
+          if(mounted)_codigoBarrasController.clear();
+          return;
+        }
+      }
       avisar('productCode.notFound');
     } catch (_) {
       if (mounted) avisar('productCode.lookupError');
@@ -3073,6 +3083,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       );
 
       await _operacaoService.finalizarVenda(input);
+      _autorizada.encerrar(manter:true);
 
       if (!mounted) {
         return;
@@ -3156,6 +3167,21 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         !await _garantirSessaoCaixaParaRecebimento()) return;
     if (!mounted) return;
 
+    if(!somenteSelecao && _calcularTotal()==0 && _vendaNaoLiquidadaEmConsulta==null){
+      if(!await confirmarCatalogo(context,context.t('six.freeSale'))||!mounted)return;
+      setState(()=>_overlayRecebimentoAberto=true);
+      try{
+        final usuario=await AuthService().getUserId()??'';
+        if(!mounted)return;
+        await _operacaoService.finalizarVenda(OperacaoVendaInput(vendaLocal:_autorizada.id,
+          descricao:'Venda',idColaborador:usuario,nomeColaborador:_nomeVendedorPdv,
+          itens:_montarItensDaVendaParaOperacao(),formasPagamento:const <FormaPagamentoSelecionada>[],
+          dataOperacao:DateTime.now().toUtc()));
+        if(mounted)_limparVendaAposSucessoRecebimento();
+      } catch(_){if(mounted)_mostrarDialogMensagem(context.t('six.free'),context.t('six.retry'));}
+      finally{if(mounted)setState(()=>_overlayRecebimentoAberto=false);}
+      return;
+    }
     setState(() {
       _overlayRecebimentoAberto = true;
     });

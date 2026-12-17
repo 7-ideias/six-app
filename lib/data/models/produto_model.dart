@@ -4,6 +4,7 @@ class ProdutoModel {
   bool conflitoRevisado=false;
   final int? versaoCatalogo;
   final bool precoPendente;
+  final bool alertaPreco;
   final double? custoReferencia;
   final bool margemReduzida;
   final bool herdarRegras;
@@ -13,7 +14,7 @@ class ProdutoModel {
   String get sku => detalhes?.codigoInterno.trim() ?? '';
   bool correspondeCodigo(String valor) => valor.trim().isNotEmpty &&
       [codigoDeBarras, sku].any((s) => s.trim().toLowerCase() == valor.trim().toLowerCase());
-  bool get abaixoDoCusto => !precoPendente && custoReferencia != null && precoVenda < custoReferencia!;
+  bool get abaixoDoCusto => !precoPendente && (alertaPreco || (custoReferencia != null && precoVenda < custoReferencia!));
   final String? id;
   final bool ativo;
   final bool favorito;
@@ -39,6 +40,7 @@ class ProdutoModel {
   ProdutoModel({
     this.versaoCatalogo,
     this.precoPendente = false,
+    this.alertaPreco=false,
     this.custoReferencia,
     this.margemReduzida = false,
     this.herdarRegras = true,
@@ -74,6 +76,7 @@ class ProdutoModel {
 
     return ProdutoModel(
       versaoCatalogo: (json['versaoCatalogo'] as num?)?.toInt() ?? 0,
+      alertaPreco:json['alertaPreco']==true,
       precoPendente: json['precoPendente'] == true || json['precoVenda'] == null,
       custoReferencia: double.tryParse('${json['custoReferencia']}'),
       margemReduzida: json['margemReduzida'] == true,
@@ -242,6 +245,7 @@ class ProdutoModel {
     return ProdutoModel(
       versaoCatalogo: versaoCatalogo,
       precoPendente: precoVenda == null && precoPendente,
+      alertaPreco: precoVenda == null && alertaPreco,
       custoReferencia: custoReferencia,
       margemReduzida: margemReduzida,
       herdarRegras: herdarRegras,

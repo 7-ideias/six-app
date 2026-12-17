@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart' show confirmarCatalogo;
 import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -161,6 +162,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
         widget.operationalProcedureService ?? OperationalProcedureService();
     final venda = widget.vendaNaoLiquidada;
     if (venda != null) {
+      _autorizada.retomar(venda.idOperacaoApp);
       _itens.addAll(
         venda.itens.map(_VendaItemMobile.fromVendaNaoLiquidadaItem),
       );
@@ -444,12 +446,17 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       }
 
       if (!mounted) return;
+      if(encontrado==null && widget.barcodeProductLoader==null){
+        final servicos=await _carregarProdutosParaCodigoBarras('SERVICO');
+        if(!mounted)return;
+        for(final s in servicos){if(s.correspondeCodigo(codigoNormalizado)){encontrado=s;break;}}
+      }
       if (encontrado == null) {
         _mostrarSnack('Produto não encontrado para o código $codigo.');
         return;
       }
 
-      _adicionarProdutoSelecionado(encontrado);
+      await _adicionarProdutoSelecionado(encontrado);
     } catch (_) {
       if (mounted) {
         _mostrarSnack('Não foi possível buscar o produto pelo código.');
@@ -459,7 +466,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     }
   }
 
-  Future<List<ProdutoModel>> _carregarProdutosParaCodigoBarras() async {
+  Future<List<ProdutoModel>> _carregarProdutosParaCodigoBarras([String tipo='PRODUTO']) async {
     final PdvMobileBarcodeProductLoader? barcodeProductLoader =
         widget.barcodeProductLoader;
     if (barcodeProductLoader != null) {
@@ -469,7 +476,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     List<ProdutoModel> produtos = <ProdutoModel>[];
     await ProdutoHelper.retornarProdutosList(
       context,
-      tipo: 'PRODUTO',
+      tipo: tipo,
       produtosAtivos: true,
       onSucesso: (lista) => produtos = lista,
     );
@@ -540,6 +547,12 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       return;
     }
 
+    if(_total==0 && !_editandoVendaNaoLiquidada && _podeVender){
+      if(!await confirmarCatalogo(context,context.t('six.freeSale')) || !mounted) return;
+      if(!await _garantirCaixaAbertoParaVenda() || !mounted || !await _executarProcedimentoAntesDeFinalizarVenda() || !mounted)return;
+      await _enviarVenda(receberDepois:false,formasPagamento:const <FormaPagamentoSelecionada>[]);
+      return;
+    }
     final SixMobileRecebimentoResultado? resultado =
         await _abrirRecebimentoBottomSheet();
     if (resultado == null || !mounted || !_podeReceber) return;

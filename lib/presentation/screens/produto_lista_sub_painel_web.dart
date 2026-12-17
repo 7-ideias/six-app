@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/catalogo_comercial.dart' show permiteCatalogo;
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
@@ -253,6 +254,14 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   bool get _selecaoPdv => widget.isSelecao && widget.apenasAtivosNoBackend;
   CatalogoSelecaoPdv? _catalogoPdv;
   int _consultaPdv = 0;
+
+  String _precoComercial(ProdutoModel p){
+    final ver=permiteCatalogo(context,'CUSTO_VER');
+    return [if(p.precoPendente||p.precoVenda==0)context.t('six.noPrice') else _precoFormatado(p.precoVenda),
+      if(ver&&p.margemReduzida)context.t('six.reduced'),
+      if(ver&&p.abaixoDoCusto)context.t('six.below'),
+      if(ver&&p.custoReferencia==null)context.t('six.noCost')].join(' · ');
+  }
 
   List<ProdutoModel> todosProdutos = <ProdutoModel>[];
   List<ProdutoModel> produtosFiltrados = <ProdutoModel>[];
@@ -1264,7 +1273,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                   ? context.t('produto.webList.itemWithoutName')
                   : produto.nomeProduto,
           codigo: _codigoLabel(produto),
-          preco: locale.formatCurrency(produto.precoVenda),
+          preco: _precoComercial(produto),
           imagem: _primeiraImagem(produto),
           icone: _iconePorTipo(produto),
           quantidade: quantidade,
@@ -2879,7 +2888,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      _precoFormatado(produto.precoVenda),
+                      _precoComercial(produto),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -3133,7 +3142,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
             Expanded(
               flex: 2,
               child: Text(
-                _precoFormatado(produto.precoVenda),
+                _precoComercial(produto),
                 textAlign: TextAlign.end,
                 style: TextStyle(
                   color: tokens.primaryText,
@@ -4171,7 +4180,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                         ),
                       ),
                       Text(
-                        _precoFormatado(produto.precoVenda),
+                        _precoComercial(produto),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w900,
@@ -4330,7 +4339,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                   _pill(
                     context,
                     Icons.sell_outlined,
-                    _precoFormatado(produto.precoVenda),
+                    _precoComercial(produto),
                     strong: true,
                   ),
                   if (_exibirInformacoesEstoque) ...<Widget>[
@@ -4399,7 +4408,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                   _pill(
                     context,
                     Icons.sell_outlined,
-                    _precoFormatado(produto.precoVenda),
+                    _precoComercial(produto),
                     strong: true,
                   ),
                 ],
@@ -4609,7 +4618,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   }
 
   String _codigoLabel(ProdutoModel produto) {
-    final codigo = produto.codigoDeBarras.trim();
+    final codigo = [produto.sku,produto.codigoDeBarras.trim()].where((x)=>x.isNotEmpty).join(' · ');
     return codigo.isEmpty
         ? context.t('produto.webList.codeUnavailable', fallback: 'Sem código')
         : codigo;

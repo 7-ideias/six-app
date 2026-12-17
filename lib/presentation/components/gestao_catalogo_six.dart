@@ -97,6 +97,10 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
         content: SizedBox(width: 620, height: MediaQuery.sizeOf(ctx).height * .62,
           child: ListView.builder(itemCount: lista.length + 1, itemBuilder: (_,i) {
             if (i == 0) return Column(children: [
+              if(ver)...[
+                Text(t('estimate')),
+                if(itens.any((p)=>p.custoReferencia==null))Text(t('incomplete')),
+              ],
               TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search)),
                 onChanged: (s) => atualizar(() => termo = s.trim().toLowerCase())),
               Wrap(spacing: 6, children: [
@@ -172,12 +176,15 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
       await api.catalogo('lixeira/${p.id}/excluir', metodo: 'POST');
     } else {
       final lixo = acao == 'trash';
+      var filtroHistorico='';
       final lista = await api.catalogo(lixo ? 'lixeira' : 'historico/${p!.id}') as List;
       if (!context.mounted) return;
-      final op = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      final op = await showDialog<String>(context: context, builder: (ctx) => StatefulBuilder(builder:(ctx,atualizar)=>AlertDialog(
         title: Text(t(acao)), scrollable: true, content: SizedBox(width: 530,child: Column(children: [
           if (lista.isEmpty) Text(t('empty')),
-          for (final x in lista.reversed)
+          if(!lixo) TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search)),
+            onChanged:(v)=>atualizar(()=>filtroHistorico=v.trim().toLowerCase())),
+          for (final x in lista.reversed.where((e)=>e.toString().toLowerCase().contains(filtroHistorico)))
             if (lixo) ListTile(title: Text(x['nomeProduto']), subtitle: Text(x['excluidoEm'] ?? ''),
               trailing: Wrap(children: [
                 IconButton(icon: const Icon(Icons.restore),tooltip:t('restore'),
@@ -187,7 +194,7 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
               ]))
             else ListTile(title: Text('${x["campo"]} · ${x["antes"]} → ${x["depois"]}'),
               subtitle: Text('${x["data"]} · ${x["usuario"]} · ${x["origem"]}')),
-        ])), actions:[TextButton(onPressed: () => Navigator.pop(ctx),child: Text(t('done')))]));
+        ])), actions:[TextButton(onPressed: () => Navigator.pop(ctx),child: Text(t('done')))])));
       if (!context.mounted || op == null) return;
       if (op.endsWith('permanente') && !await confirmarCatalogo(context,t('forever'))) return;
       await api.catalogo('lixeira/$op',metodo:'POST');

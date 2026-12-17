@@ -11,6 +11,8 @@ import '../config/app_config.dart';
 import 'auth_service.dart';
 import 'http_client_factory.dart';
 
+class ProdutoVinculado implements Exception {}
+
 class ConflitoVersao implements Exception {
   const ConflitoVersao();
 }
@@ -438,6 +440,7 @@ class ProdutoService {
 
       print('✅ STATUS: ${response.statusCode}');
 
+      if (response.statusCode == 423) throw ProdutoVinculado();
       if (response.statusCode == 412) throw const ConflitoVersao();
       if (response.statusCode == 409) {
         throw CodigoProdutoDuplicado.fromResponse(response);

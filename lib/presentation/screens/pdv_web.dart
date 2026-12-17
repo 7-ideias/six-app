@@ -201,6 +201,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
     final VendaNaoLiquidadaModel venda = vendaAtualizada;
     setState(() {
       _autorizada.encerrar();
+      _autorizada.retomar(venda.idOperacaoApp);
       _produtosSelecionados.clear();
       for (int index = 0; index < venda.itens.length; index++) {
         final VendaNaoLiquidadaItemModel item = venda.itens[index];
@@ -2520,7 +2521,10 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(context.t('pdv.start.title'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 16),
-        FrenteCaixaCards(totalVendasAReceber: _totalVendasAReceberPendentes, venda: acesso.podeRegistrarVendaPdv ? _escolherNovaVenda : null,
+        ConstrainedBox(constraints:const BoxConstraints(maxWidth:520),
+        child:BotaoAutorizacoes(card:true,venda:_autorizada,incluir:_adicionarProdutoSelecionado)),
+      const SizedBox(height:12),
+      FrenteCaixaCards(totalVendasAReceber: _totalVendasAReceberPendentes, venda: acesso.podeRegistrarVendaPdv ? _escolherNovaVenda : null,
           assistencia: acesso.podeLancarAssistenciaTecnica ? _abrirAssistenciaPdv : null,
           receberVenda: acesso.podeReceberVendaPdv ? _abrirVendasAReceberWeb : null,
           receberAssistencia: acesso.podeAcessarRecebiveisOs ? () => showSixWebAnimatedDialog<void>(
