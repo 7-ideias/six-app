@@ -157,10 +157,11 @@ Future<void> abrirAutorizacoes(BuildContext c,{String? pedido,VendaAutorizada? v
 }
 
 class BotaoAutorizacoes extends StatefulWidget {
-  const BotaoAutorizacoes({super.key,this.venda,this.incluir,this.card=false});
+  const BotaoAutorizacoes({super.key,this.venda,this.incluir,this.card=false,this.imagem});
   final VendaAutorizada? venda;
   final Future<void> Function(ProdutoModel)? incluir;
   final bool card;
+  final String? imagem;
   @override State<BotaoAutorizacoes> createState()=>_BotaoState();
 }
 
@@ -192,7 +193,8 @@ class _BotaoState extends State<BotaoAutorizacoes> {
   }
   @override Widget build(BuildContext context){
     final icone=Badge.count(count:total,isLabelVisible:total>0,child:const Icon(Icons.fact_check_outlined));
-    if(widget.card) return Card(child:ListTile(leading:icone,title:Text(context.t('six.requests')),
+    if(widget.card) return Card(child:ListTile(leading:widget.imagem==null?icone:Badge.count(count:total,isLabelVisible:total>0,
+      child:Image.network(widget.imagem!,width:48,height:48,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Icon(Icons.fact_check_outlined))),title:Text(context.t('six.requests')),
       trailing:const Icon(Icons.chevron_right),onTap:abrir));
     return IconButton(onPressed:abrir,tooltip:context.t('six.requests'),icon:icone);
   }
@@ -290,6 +292,8 @@ class _CentralState extends State<_Central> {
           if(lista.isEmpty&&!ocupado)Text(t('empty')),
           for(final d in lista) Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(
             crossAxisAlignment:CrossAxisAlignment.start,children:[
+              if(d['foto'] is String && Uri.tryParse(d['foto'])?.scheme=='https')
+                Image.network(d['foto'],width:80,height:80,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const SizedBox.shrink()),
               Text('${d["nome"]} × ${d["quantidade"]}',style:Theme.of(context).textTheme.titleMedium),
               Text('${t("company")} · ${d["empresa"]}'),
               Text([d['autor'],t(d['estado']),d['motivo'],d['resposta'],d['decisor'],

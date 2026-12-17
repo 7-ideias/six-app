@@ -348,7 +348,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 24),
         children: <Widget>[
-              const BotaoAutorizacoes(card:true),
+              BotaoAutorizacoes(card:true,imagem:_businessImageUrl(AtendimentoMobileAssetSlot.autorizacoes)),
           LayoutBuilder(
             builder: (context, constraints) {
               final width = (constraints.maxWidth - 12) / 2;

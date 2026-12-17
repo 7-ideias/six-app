@@ -1,6 +1,7 @@
 import 'produto_imagem_model.dart';
 
 class ProdutoModel {
+  bool conflitoRevisado=false;
   final int? versaoCatalogo;
   final bool precoPendente;
   final double? custoReferencia;
@@ -191,6 +192,7 @@ class ProdutoModel {
       'objAgrupamento': objAgrupamento?.toJson(),
       'objServico': objetoServico?.toJson(),
       'modeloProduto': modeloProduto,
+      if(conflitoRevisado)'conflitoRevisado':true,
       if (versaoCatalogo != null) 'versaoCatalogo': versaoCatalogo,
       if (limitesInformados) ...{
         'limitesInformados': true,

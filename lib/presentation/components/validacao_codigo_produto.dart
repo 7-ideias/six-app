@@ -81,6 +81,7 @@ mixin ValidacaoCodigoProduto<T extends StatefulWidget> on State<T> {
       consultandoCodigo = false;
       _conflito = resultado;
     });
+    if(resultado?.restaurarId!=null) await oferecerRestauracao(resultado);
     return resultado == null;
   }
 
@@ -94,6 +95,20 @@ mixin ValidacaoCodigoProduto<T extends StatefulWidget> on State<T> {
     } finally {
       _avancando = false;
     }
+  }
+
+  Future<void> oferecerRestauracao(CodigoProdutoDuplicado? erro) async {
+    final id=erro?.restaurarId;
+    if(id==null || !mounted)return;
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(ctx.t('six.trash')),content:Text(erro?.nomeProduto??ctx.t('productCode.duplicate')),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(ctx.t('six.cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(ctx.t('six.restore'))),
+      ]));
+    if(ok!=true||!mounted)return;
+    try {await servicoCodigo.catalogo('lixeira/$id/restaurar',metodo:'POST');}
+    catch(_){if(mounted)await mostrarConflito(context.t('six.retry'));}
   }
 
   Future<void> corrigirConflito(CodigoProdutoDuplicado conflito) async {

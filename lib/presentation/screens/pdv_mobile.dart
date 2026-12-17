@@ -12,7 +12,7 @@ import 'vendas_nao_liquidadas_mobile_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:sixpos/presentation/components/leitor_catalogo.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/di/operacao_module.dart';
@@ -414,7 +414,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
             ? await barcodeScannerLauncher()
             : await navigator.push<String>(
               MaterialPageRoute<String>(
-                builder: (_) => const _BarcodeScannerMobileScreen(),
+                builder: (_) => const LeitorCatalogo(),
               ),
             );
 
@@ -3024,87 +3024,3 @@ class _SessaoCaixaMobileView {
   final Color borderColor;
 }
 
-class _BarcodeScannerMobileScreen extends StatefulWidget {
-  const _BarcodeScannerMobileScreen();
-
-  @override
-  State<_BarcodeScannerMobileScreen> createState() =>
-      _BarcodeScannerMobileScreenState();
-}
-
-class _BarcodeScannerMobileScreenState
-    extends State<_BarcodeScannerMobileScreen> {
-  late final MobileScannerController _controller;
-  bool _codigoLido = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = MobileScannerController();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
-        title: Text('Ler código de barras'),
-      ),
-      body: Stack(
-        children: <Widget>[
-          MobileScanner(
-            controller: _controller,
-            onDetect: (capture) {
-              if (_codigoLido) return;
-              final barcodes = capture.barcodes;
-              if (barcodes.isEmpty) return;
-              final codigo = barcodes.first.rawValue;
-              if (codigo == null || codigo.trim().isEmpty) return;
-              _codigoLido = true;
-              Navigator.of(context).pop(codigo.trim());
-            },
-          ),
-          Align(
-            alignment: Alignment.center,
-            child: Container(
-              width: 260,
-              height: 160,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.white, width: 2),
-                borderRadius: BorderRadius.circular(20),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: 34,
-            child: Container(
-              padding: EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: _PdvMobileScreenState._withAlpha(Colors.black, 0.58),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Text(
-                'Aponte a câmera para o código do produto.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

@@ -1,3 +1,7 @@
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
+import 'package:sixpos/core/utils/catalogo_comercial.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/categoria_catalogo_model.dart';
@@ -201,6 +205,9 @@ class _CategoriasProdutosServicosMobileScreenState
   }
 
   Future<void> _alternarStatus(CategoriaCatalogoModel categoria) async {
+    if(categoria.ativo && categoria.itensVinculados>0 &&
+        !await confirmarCatalogo(context,'${categoria.nome} · ${context.t("six.impact")} · ${categoria.itensVinculados}')) return;
+    if(!mounted)return;
     final CategoriaCatalogoRequest request = CategoriaCatalogoRequest(
       nome: categoria.nome,
       descricao: categoria.descricao,
@@ -935,7 +942,7 @@ class _CategoriasProdutosServicosMobileScreenState
                   child: SafeArea(
                     minimum: EdgeInsets.only(bottom: 8),
                     child: FloatingActionButton.extended(
-                      onPressed: _loading ? null : () => _abrirFormulario(),
+                      onPressed: _loading || !permiteCatalogo(context,'CATEGORIA_CRIAR') ? null : () => _abrirFormulario(),
                       backgroundColor: _accentColor,
                       foregroundColor: SixMobilePalette.onAccent,
                       elevation: 5,
@@ -1246,7 +1253,7 @@ class _CategoriaCatalogoFormSheetState
                     contentPadding: EdgeInsets.zero,
                     value: _ativo,
                     activeThumbColor: SixMobilePalette.accent,
-                    onChanged: (bool value) => setState(() => _ativo = value),
+                    onChanged: permiteCatalogo(context,'CATEGORIA_INATIVAR')?(bool value) => setState(() => _ativo = value):null,
                     title: Text(
                       context.t(
                         'catalogCategories.form.active',
@@ -1383,13 +1390,13 @@ class _CategoryActionsSheet extends StatelessWidget {
             ),
           ),
           SizedBox(height: 12),
-          _SheetActionTile(
+          if(permiteCatalogo(context,'CATEGORIA_EDITAR')) _SheetActionTile(
             icon: Icons.edit_outlined,
             title: context.t('common.edit', fallback: 'Editar'),
             onTap: onEdit,
           ),
           SizedBox(height: 8),
-          _SheetActionTile(
+          if(permiteCatalogo(context,'CATEGORIA_INATIVAR')) _SheetActionTile(
             icon: active ? Icons.toggle_off_outlined : Icons.toggle_on_outlined,
             title:
                 active
@@ -1404,7 +1411,7 @@ class _CategoryActionsSheet extends StatelessWidget {
             onTap: onToggle,
           ),
           SizedBox(height: 8),
-          _SheetActionTile(
+          if(context.read<ColaboradorAutorizacoesProvider?>()?.ehAdministrador==true) _SheetActionTile(
             icon: Icons.delete_outline_rounded,
             title: context.t('common.delete', fallback: 'Excluir'),
             destructive: true,

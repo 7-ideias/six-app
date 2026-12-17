@@ -1,3 +1,11 @@
+import 'package:sixpos/presentation/components/concorrencia_catalogo.dart';
+import 'package:sixpos/presentation/components/leitor_catalogo.dart';
+import 'package:sixpos/core/services/http_client_factory.dart';
+import 'package:sixpos/data/models/imagem_sugestao_model.dart';
+import 'package:sixpos/data/services/imagem_sugestao/imagem_sugestao_api_client.dart';
+import 'package:sixpos/presentation/components/imagem_sugestoes_section.dart';
+import 'package:sixpos/data/models/atendimento_mobile_assets_model.dart';
+import 'package:sixpos/presentation/components/modo_catalogo.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart';
 import 'package:sixpos/presentation/components/validacao_codigo_produto.dart';
 import 'package:sixpos/presentation/components/produto_markup.dart';
@@ -234,10 +242,13 @@ class _CadastroProdutoMobileScreenState
   bool _herdar = true;
   bool _revisando = false;
   bool _saiu = false;
+  late final _artes = artesCadastro();
   bool _alterado = false;
   bool _avancado = false;
   bool _gerando = false;
   int? _versao;
+  bool _conflitoRevisado=false;
+  ProdutoModel? _recarregado;
   String? _rascunho;
   String? _erroSku;
   String? _nomeIgual;
@@ -299,6 +310,7 @@ class _CadastroProdutoMobileScreenState
       setState(() => _erroSku = erro == null ? null : erro.nomeProduto == null
           ? context.t('productCode.duplicate')
           : context.t('productCode.duplicateNamed').replaceAll('{nome}', erro.nomeProduto!));
+      if(erro?.restaurarId!=null) await oferecerRestauracao(erro);
       return erro == null;
     } on Exception { return true; }
   }
@@ -525,7 +537,7 @@ class _CadastroProdutoMobileScreenState
       }
       if (acao == 'again') {
         for (final campo in _campos.values) { campo.clear(); }
-        for (final slot in _imagemSlots) { slot.image = null; }
+        for (final slot in _imagemSlots) { slot.reset(); }
         codigoAlterado('');
         setState(() {
           _rascunho = null; _etapaAtual = 0; _entrada = false; _ativo = true;
@@ -618,6 +630,7 @@ class _CadastroProdutoMobileScreenState
       if (acesso.podeCadastrarProduto) _tipoSelecionado = 'PRODUTO';
     }
     _preencherCamposSeModoEdicao();
+    _nomeController.addListener((){if(mounted)setState(()=>_sugestoes=[]);});
     _iniciarCatalogo();
     carregarUnidades();
     _carregarCategoriasCatalogo();
@@ -665,7 +678,7 @@ class _CadastroProdutoMobileScreenState
   }
 
   void _preencherCamposSeModoEdicao() {
-    final produto = widget.produtoParaEdicao;
+    final produto = _recarregado ?? widget.produtoParaEdicao;
     if (produto == null) {
       return;
     }
@@ -746,6 +759,9 @@ class _CadastroProdutoMobileScreenState
 
       setState(() {
         _categoriasCatalogo = response.categorias;
+        if(!_isModoEdicao && _categoriasCatalogo.any((c)=>c.id==_categoriaSelecionadaId&&!c.ativo)){
+          _categoriaSelecionadaId=null;_categoriaSelecionadaNome=null;
+        }
         _carregandoCategorias = false;
         _validarCategoriaSelecionadaComTipoAtual();
         _sincronizarNomeCategoriaSelecionada();
@@ -812,7 +828,7 @@ class _CadastroProdutoMobileScreenState
     return _categoriasCatalogo
         .where(
           (CategoriaCatalogoModel categoria) =>
-              categoria.ativo || categoria.id == _categoriaSelecionadaId,
+              categoria.ativo || (_isModoEdicao && categoria.id == _categoriaSelecionadaId),
         )
         .where(_categoriaCompativelComTipoAtual)
         .toList(growable: false);
@@ -958,7 +974,7 @@ class _CadastroProdutoMobileScreenState
         throw StateError(context.t('pdv.empty.askAdmin'));
       }
       if (catalogo == null || erroUnidades) throw StateError(context.t('units.retry'));
-      final produto = _montarProduto();
+      final produto = _montarProduto()..conflitoRevisado=_conflitoRevisado;
       if (_isModoEdicao) {
         await _produtoService.atualizarProduto(produto);
       } else {
@@ -971,9 +987,26 @@ class _CadastroProdutoMobileScreenState
 
       await _sucesso(produto);
     } on ConflitoVersao {
-      _notificar('conflict');
+      if(!mounted || !_isModoEdicao) return;
+      try {
+        final escolha=await compararCatalogo(context,_produtoService,_recarregado??widget.produtoParaEdicao!,_montarProduto(),false);
+        if(!mounted||escolha==null)return;
+        setState((){
+          _recarregado=escolha.$1;
+          _conflitoRevisado=escolha.$2;
+          _versao=escolha.$1.versaoCatalogo;
+          _herdar=escolha.$1.herdarRegras;
+          for(final s in _imagemSlots){s.reset();}
+          _preencherCamposSeModoEdicao();
+          _etapaAtual=0;
+          _alterado=escolha.$2;
+        });
+      } catch(_){if(mounted)_notificar('retry');}
     } on CodigoProdutoDuplicado catch (conflito) {
-      await corrigirConflito(conflito);
+      if(!mounted)return;
+      if(!await _verificarSku()){
+        if(mounted){setState(()=>_etapaAtual=0);_focoSku.requestFocus();}
+      }else{await corrigirConflito(conflito);}
     } catch (e) {
       if (!mounted) return;
 
@@ -1768,6 +1801,38 @@ class _CadastroProdutoMobileScreenState
     );
   }
 
+  List<ImagemSugestao> _sugestoes = [];
+  bool _buscandoArte=false;
+  Future<void> _buscarArte() async {
+    final nome=_nomeController.text.trim();
+    if(nome.isEmpty||_buscandoArte)return;
+    final client=createHttpClient();
+    setState(()=>_buscandoArte=true);
+    try{
+      final r=await HttpImagemSugestaoApiClient().buscarSugestoes(ImagemSugestaoRequest(
+        titulo:nome,descricao:_modeloController.text.trim(),categoria:_categoriaSelecionadaNome??_grupoController.text.trim(),
+        tipo:_servicoAtual?'servico':'produto',quantidade:6),httpClient:client);
+      if(mounted&&nome==_nomeController.text.trim())setState(()=>_sugestoes=r.imagens);
+    }catch(_){if(mounted)_notificar('retry');}
+    finally{client.close();if(mounted)setState(()=>_buscandoArte=false);}
+  }
+
+  Widget _sugestoesCard()=>ImagemSugestoesSection(
+    isLoading:_buscandoArte,hasSearched:_sugestoes.isNotEmpty,
+    canGenerate:!_isLoading&&_nomeController.text.trim().isNotEmpty,
+    sugestoes:_sugestoes,errorMessage:null,usedSuggestionIds:_imagemSlots.map((s)=>s.image?.sugestaoId).whereType<int>().toSet(),
+    onGerarSugestoes:_buscarArte,onSelecionarSugestao:(s){
+      final i=_imagemSlots.indexWhere((slot)=>slot.image==null);
+      if(i<0){_notificar('invalid');return;}
+      setState((){
+        _slotSelecionadoIndex=i;
+        _alterado=true;
+        _imagemSlots[i].reset();
+        _imagemSlots[i].image=ProdutoImagemModel(origem:'SUGESTAO',nomeArquivo:_nomeController.text,
+          url:s.urlAlta,urlMiniatura:s.urlMiniatura,sugestaoId:s.id);
+      });
+    });
+
   Widget _buildImagemAtiva(_ProdutoImagemSlot slot) {
     final bool hasImage = slot.image != null;
 
@@ -2025,6 +2090,13 @@ class _CadastroProdutoMobileScreenState
             label: _rotulo('gtin'),
             hintText: '7891234567895',
           ),
+          if (!_servicoAtual) TextButton.icon(icon:const Icon(Icons.qr_code_scanner),label:Text(_rotulo('scan')),
+            onPressed:()async{
+              final codigo=await Navigator.of(context).push<String>(MaterialPageRoute(builder:(_)=>const LeitorCatalogo()));
+              if(!mounted||codigo==null)return;
+              setState((){campoCodigo.text=codigo;_alterado=true;});
+              codigoAlterado(codigo);
+            }),
           if (!_servicoAtual && campoCodigo.text.isNotEmpty && !gtinValido(campoCodigo.text.trim()) && _codigoInternoController.text.isEmpty) _moverCodigo(),
           if (_nomeIgual != null) Text('${_rotulo("similar")}\n$_nomeIgual'),
           SizedBox(height: 12),
@@ -2214,6 +2286,7 @@ class _CadastroProdutoMobileScreenState
       child: Column(
         children: <Widget>[
           _CadastroModeOptionMobile(
+            artes:_artes,
             icon: Icons.bolt_outlined,
             title: _t('produto.journey.summaryTitle', 'Cadastro resumido'),
             subtitle: _t(
@@ -2225,6 +2298,7 @@ class _CadastroProdutoMobileScreenState
           ),
           SizedBox(height: 10),
           _CadastroModeOptionMobile(
+            artes:_artes,
             icon: Icons.fact_check_outlined,
             title: _t('produto.journey.completeTitle', 'Cadastro completo'),
             subtitle: _t(
@@ -2888,6 +2962,7 @@ class _CadastroProdutoMobileScreenState
       return <Widget>[
         _buildFotoCard(), const SizedBox(height: 16),
         _buildDadosPrincipaisCard(),
+        if(_nomeController.text.trim().isNotEmpty)_sugestoesCard(),
         if (_cadastroCompleto) ...<Widget>[
           SizedBox(height: 16),
           _buildDetalhesComplementaresCard(),
@@ -2991,7 +3066,7 @@ class _CadastroProdutoMobileScreenState
               top: false,
               child: Form(
                 key: _formKey,
-          onChanged: () => _alterado = true,
+          onChanged: () { if(!_alterado) setState(()=>_alterado=true); },
                 child: ListView(
                   controller: scrollController,
                   physics: AlwaysScrollableScrollPhysics(),
@@ -3111,7 +3186,8 @@ class _CadastroProdutoMobileScreenState
 }
 
 class _CadastroModeOptionMobile extends StatelessWidget {
-  const _CadastroModeOptionMobile({
+  final Future<AtendimentoMobileAssetsModel?> artes;
+  const _CadastroModeOptionMobile({required this.artes,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -3160,7 +3236,7 @@ class _CadastroModeOptionMobile extends StatelessWidget {
                     color: SixMobilePalette.iconSurface,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(icon, color: SixMobilePalette.accent),
+                  child: ArteCadastro(artes:artes,icon:icon,color:SixMobilePalette.accent),
                 ),
                 SizedBox(width: 12),
                 Expanded(
@@ -3187,12 +3263,8 @@ class _CadastroModeOptionMobile extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: 8),
-                Icon(
-                  selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                  color: selected
-                      ? SixMobilePalette.accent
-                      : SixMobilePalette.mutedText,
-                ),
+                if(selected) const Icon(Icons.check_circle_rounded)
+                    else IconButton(onPressed:onTap,tooltip:context.t('six.start'),icon:const Icon(Icons.arrow_forward_rounded)),
               ],
             ),
           ),

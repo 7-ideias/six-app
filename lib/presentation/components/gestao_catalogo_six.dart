@@ -53,6 +53,33 @@ List<String> pendencias(ProdutoModel p, bool custos) => [
   if (custos && p.margemReduzida) 'reduced',
 ];
 
+Future<void> regrasDoCatalogo(BuildContext context) async {
+  final api=ProdutoService();
+  String t(String chave)=>context.t('six.$chave');
+  try{
+      final r = Map<String,dynamic>.from(await api.catalogo('regras'));
+      if (!context.mounted) return;
+      final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+        builder: (ctx, atualizar) => AlertDialog(scrollable: true,title: Text(t('settings')),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final e in {'estoque':'track','limites':'limits','negativo':'negative','fracionada':'fraction'}.entries)
+              SwitchListTile(title: Text(t(e.value)), value: r[e.key] == true,
+                onChanged: (v) => atualizar(() => r[e.key] = v)),
+          ]), actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx),child: Text(t('cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx,true),child: Text(t('done'))),
+          ])));
+      if (ok == true) await api.catalogo('regras', metodo: 'PUT', dados: r);
+  }catch(_){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t('retry'))));}
+}
+
+class ConfigurarCatalogo extends StatelessWidget {
+  const ConfigurarCatalogo({super.key});
+  @override Widget build(BuildContext context)=>Card(child:ListTile(
+    title:Text(context.t('six.settings')),subtitle:Text(context.t('six.limits')),
+    leading:const Icon(Icons.inventory_2_outlined),trailing:const Icon(Icons.chevron_right),
+    onTap:()=>regrasDoCatalogo(context)));
+}
 Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<ProdutoModel> itens,
     Future<void> Function() recarregar, Future<void> Function(ProdutoModel) duplicar) async {
   final acesso = context.read<ColaboradorAutorizacoesProvider?>();
@@ -88,6 +115,7 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
                 itemBuilder: (_) => [
                   for (final k in [
                     if (pode) ...['review', if (ver && p.margemReduzida) 'keep', 'duplicate', 'history'],
+              if(acesso?.ehAdministrador==true)'audit',
                     if (permiteCatalogo(ctx,'PRODUTO_EXCLUIR')) 'delete',
                   ]) PopupMenuItem(value: k, child: Text(t(k))),
                 ]));
@@ -106,25 +134,13 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
   final p = escolha.$2;
   try {
     if (acao == 'settings') {
-      final r = Map<String,dynamic>.from(await api.catalogo('regras'));
-      if (!context.mounted) return;
-      final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
-        builder: (ctx, atualizar) => AlertDialog(scrollable: true,title: Text(t('settings')),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            for (final e in {'estoque':'track','limites':'limits','negativo':'negative','fracionada':'fraction'}.entries)
-              SwitchListTile(title: Text(t(e.value)), value: r[e.key] == true,
-                onChanged: (v) => atualizar(() => r[e.key] = v)),
-          ]), actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx),child: Text(t('cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx,true),child: Text(t('done'))),
-          ])));
-      if (ok == true) await api.catalogo('regras', metodo: 'PUT', dados: r);
+      await regrasDoCatalogo(context);
     } else if (acao == 'duplicate' && p != null) {
       final fotos = p.imagens?.isNotEmpty == true && await confirmarCatalogo(context,t('copyPhotos'));
       if (!context.mounted) return;
       final copia = ProdutoModel.fromJson({...p.toJson(), 'id': null,'codigoDeBarras':'',
         'detalhes': {...?p.detalhes?.toJson(),'codigoInterno':''}, 'objEntradaSaidaProduto': [],
-        'objCategoria': null, 'imagens': fotos ? p.imagens!.map((i) => i.toJson()).toList() : [],
+        'imagens': fotos ? p.imagens!.map((i) => i.toJson()).toList() : [],
         'custoReferencia': ver && permiteCatalogo(context,'CUSTO_EDITAR') ? p.custoReferencia : null,
         'estoqueMinimo': p.limiteMinimo, 'estoqueMaximo': p.limiteMaximo});
       await duplicar(copia);
@@ -136,6 +152,21 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
         'id': p.id, 'versaoCatalogo': p.versaoCatalogo, 'revisarMargem': true,
         if (acao == 'review') 'precoVenda': preco,
       });
+    } else if(acao=='audit'&&p!=null){
+      final url='custos/${p.id}';
+      final d=await api.catalogo(url,metodo:'POST');
+      if(!context.mounted)return;
+      final aplicar=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        scrollable:true,title:Text(p.nomeProduto),content:Text([
+          '${t("cost")} · ${d["custo"]??"—"}','${t("missing")} · ${d["ausentes"]}',
+          '${t("ten")} · ${d["conferirDez"]}','${t("eligible")} · ${d["elegiveis"]}'
+        ].join('\n')), actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(t('done'))),
+          if(d['elegiveis']>0)FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(t('apply'))),
+        ]));
+      if(aplicar==true && context.mounted && await confirmarCatalogo(context,t('backfill'))){
+        await api.catalogo(url,metodo:'POST',consulta:{'aplicar':'true','versao':d['versao'].toString()});
+      }
     } else if (acao == 'delete') {
       if (p == null || !await confirmarCatalogo(context,'${t("delete")} · ${p.nomeProduto}?')) return;
       await api.catalogo('lixeira/${p.id}/excluir', metodo: 'POST');

@@ -16,9 +16,10 @@ class ConflitoVersao implements Exception {
 }
 
 class CodigoProdutoDuplicado implements Exception {
-  const CodigoProdutoDuplicado([this.nomeProduto]);
+  const CodigoProdutoDuplicado([this.nomeProduto,this.restaurarId]);
 
   final String? nomeProduto;
+  final String? restaurarId;
 
   factory CodigoProdutoDuplicado.fromResponse(http.Response response) {
     // Servidores anteriores retornam 409 sem corpo.
@@ -26,9 +27,7 @@ class CodigoProdutoDuplicado implements Exception {
       final body = jsonDecode(utf8.decode(response.bodyBytes));
       if (body is Map) {
         final nome = body['nomeProduto'];
-        if (nome is String && nome.trim().isNotEmpty) {
-          return CodigoProdutoDuplicado(nome.trim());
-        }
+        return CodigoProdutoDuplicado(nome is String ? nome.trim() : null, body['restaurarId'] as String?);
       }
     } on FormatException {
       // Um corpo inválido não altera o conflito indicado pelo status.

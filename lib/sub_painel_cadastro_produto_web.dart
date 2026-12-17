@@ -1,3 +1,6 @@
+import 'package:sixpos/presentation/components/concorrencia_catalogo.dart';
+import 'package:sixpos/data/models/atendimento_mobile_assets_model.dart';
+import 'package:sixpos/presentation/components/modo_catalogo.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart';
 import 'package:sixpos/presentation/components/validacao_codigo_produto.dart';
 import 'package:sixpos/presentation/components/web/six_web_animated_dialog.dart';
@@ -382,10 +385,13 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   bool _herdar = true;
   bool _revisando = false;
   bool _saiu = false;
+  late final _artes = artesCadastro();
   bool _alterado = false;
   bool _avancado = false;
   bool _gerando = false;
   int? _versao;
+  bool _conflitoRevisado=false;
+  ProdutoModel? _recarregado;
   String? _rascunho;
   String? _erroSku;
   String? _nomeIgual;
@@ -447,6 +453,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       setState(() => _erroSku = erro == null ? null : erro.nomeProduto == null
           ? context.t('productCode.duplicate')
           : context.t('productCode.duplicateNamed').replaceAll('{nome}', erro.nomeProduto!));
+      if(erro?.restaurarId!=null) await oferecerRestauracao(erro);
       return erro == null;
     } on Exception { return true; }
   }
@@ -673,7 +680,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       }
       if (acao == 'again') {
         for (final campo in _campos.values) { campo.clear(); }
-        for (final slot in _imagemSlots) { slot.image = null; }
+        for (final slot in _imagemSlots) { slot.reset(); }
         codigoAlterado('');
         setState(() {
           _rascunho = null; _etapaAtual = 0; _entrada = false; _ativo = true;
@@ -1057,7 +1064,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       return;
     }
 
-    final ProdutoModel produto = widget.produtoParaEdicao!;
+    final ProdutoModel produto = _recarregado ?? widget.produtoParaEdicao!;
     _produtoEmEdicaoId = _isModoEdicao ? produto.id : null;
     _codigoBarrasController.text = produto.codigoDeBarras;
     _nomeProdutoController.text = produto.nomeProduto;
@@ -1149,6 +1156,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
 
       setState(() {
         _categoriasCatalogo = response.categorias;
+        if(!_isModoEdicao && _categoriasCatalogo.any((c)=>c.id==_categoriaSelecionadaId&&!c.ativo)){
+          _categoriaSelecionadaId=null;_categoriaSelecionadaNome=null;
+        }
         _carregandoCategorias = false;
         _validarCategoriaSelecionadaComTipoAtual();
         _sincronizarNomeCategoriaSelecionada();
@@ -1191,7 +1201,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     return _categoriasCatalogo
         .where(
           (CategoriaCatalogoModel categoria) =>
-              categoria.ativo || categoria.id == _categoriaSelecionadaId,
+              categoria.ativo || (_isModoEdicao && categoria.id == _categoriaSelecionadaId),
         )
         .where(_categoriaCompativelComTipoAtual)
         .toList(growable: false);
@@ -1470,7 +1480,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         throw StateError(context.t('pdv.empty.askAdmin'));
       }
       if (catalogo == null || erroUnidades) throw StateError(context.t('units.retry'));
-      final produto = _montarProduto();
+      final produto = _montarProduto()..conflitoRevisado=_conflitoRevisado;
       if (_isModoEdicao) {
         await _produtoService.atualizarProduto(produto);
       } else {
@@ -1483,9 +1493,26 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
 
       await _sucesso(produto);
     } on ConflitoVersao {
-      _notificar('conflict');
+      if(!mounted || !_isModoEdicao) return;
+      try {
+        final escolha=await compararCatalogo(context,_produtoService,_recarregado??widget.produtoParaEdicao!,_montarProduto(),true);
+        if(!mounted||escolha==null)return;
+        setState((){
+          _recarregado=escolha.$1;
+          _conflitoRevisado=escolha.$2;
+          _versao=escolha.$1.versaoCatalogo;
+          _herdar=escolha.$1.herdarRegras;
+          for(final s in _imagemSlots){s.reset();}
+          _preencherCamposSeModoEdicao();
+          _etapaAtual=0;
+          _alterado=escolha.$2;
+        });
+      } catch(_){if(mounted)_notificar('retry');}
     } on CodigoProdutoDuplicado catch (conflito) {
-      await corrigirConflito(conflito);
+      if(!mounted)return;
+      if(!await _verificarSku()){
+        if(mounted){setState(()=>_etapaAtual=0);_focoSku.requestFocus();}
+      }else{await corrigirConflito(conflito);}
     } catch (e) {
       if (!mounted) return;
 
@@ -2588,6 +2615,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         builder: (BuildContext context, BoxConstraints constraints) {
           final bool compacto = constraints.maxWidth < 720;
           final Widget resumido = _CadastroModeOptionWeb(
+            artes:_artes,
             icon: Icons.bolt_outlined,
             title: _t('produto.journey.summaryTitle', 'Cadastro resumido'),
             subtitle: _t(
@@ -2598,6 +2626,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
             onTap: () => _selecionarTipoCadastro('RESUMIDO'),
           );
           final Widget completo = _CadastroModeOptionWeb(
+            artes:_artes,
             icon: Icons.fact_check_outlined,
             title: _t('produto.journey.completeTitle', 'Cadastro completo'),
             subtitle: _t(
@@ -3628,7 +3657,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
 
         return Form(
           key: _formKey,
-          onChanged: () => _alterado = true,
+          onChanged: () { if(!_alterado) setState(()=>_alterado=true); },
           child: Column(
             children: <Widget>[
               _buildHeader(context),
@@ -3690,7 +3719,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
 }
 
 class _CadastroModeOptionWeb extends StatelessWidget {
-  const _CadastroModeOptionWeb({
+  final Future<AtendimentoMobileAssetsModel?> artes;
+  const _CadastroModeOptionWeb({required this.artes,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -3757,7 +3787,7 @@ class _CadastroModeOptionWeb extends StatelessWidget {
                     color: iconSurface,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(icon, color: iconColor),
+                  child: ArteCadastro(artes:artes,icon:icon,color:iconColor),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -3786,10 +3816,8 @@ class _CadastroModeOptionWeb extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Icon(
-                  selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                  color: selected ? tokens.info : colorScheme.onSurfaceVariant,
-                ),
+                if(selected) const Icon(Icons.check_circle_rounded)
+                    else IconButton(onPressed:onTap,tooltip:context.t('six.start'),icon:const Icon(Icons.arrow_forward_rounded)),
               ],
             ),
           ),
