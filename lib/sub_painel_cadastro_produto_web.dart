@@ -827,6 +827,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     _carregarCategoriasCatalogo();
     _nomeProdutoController.addListener(_onCamposSugestoesAlterados);
     _grupoProdutoController.addListener(_onCamposSugestoesAlterados);
+    _modeloProdutoController.addListener(_onCamposSugestoesAlterados);
     _tempoGarantiaController.addListener(_onCamposSugestoesAlterados);
     if (_camposMinimosParaSugestao) {
       _onCamposSugestoesAlterados();
@@ -841,6 +842,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     _focoNome.dispose();
     _nomeProdutoController.removeListener(_onCamposSugestoesAlterados);
     _grupoProdutoController.removeListener(_onCamposSugestoesAlterados);
+    _modeloProdutoController.removeListener(_onCamposSugestoesAlterados);
     _tempoGarantiaController.removeListener(_onCamposSugestoesAlterados);
     _codigoBarrasController.dispose();
     _nomeProdutoController.dispose();
@@ -975,7 +977,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   void _onCamposSugestoesAlterados() {
     _debounceSugestoesTimer?.cancel();
 
-    if (!_camposMinimosParaSugestao) {
+    if (mounted && (_isSugestoesLoading || _jaBuscouSugestoes || _imagensSugeridas.isNotEmpty)) {
       _sugestoesRequestId++;
       _sugestoesHttpClient?.close();
       _sugestoesHttpClient = null;
@@ -1467,12 +1469,12 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     );
   }
 
-  Future<void> _selecionarFotoParaSlot(int slotIndex) async {
+  Future<void> _selecionarFotoParaSlot(int slotIndex, {ImageSource origem = ImageSource.gallery}) async {
     if (_isLoading || _lendoFoto || slotIndex < 0 || slotIndex >= _maxImageSlots) return;
     final slot = _imagemSlots[slotIndex];
     setState(() => slot.isLoading = true);
     try {
-      final arquivo = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1600);
+      final arquivo = await ImagePicker().pickImage(source: origem, imageQuality: 82, maxWidth: 1600);
       if (arquivo == null || !mounted) return;
       final bytes = await arquivo.readAsBytes();
       if (!mounted) return;
@@ -2091,6 +2093,12 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                 ),
               ),
               OutlinedButton.icon(
+                  onPressed: _isLoading || _lendoFoto ? null : () =>
+                      _selecionarFotoParaSlot(_slotSelecionadoIndex, origem: ImageSource.camera),
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  label: Text(context.t('procedimentos.previewTakePhoto')),
+                ),
+                OutlinedButton.icon(
                 onPressed:
                     _isLoading || _lendoFoto || slotAtivo.image == null
                         ? null
