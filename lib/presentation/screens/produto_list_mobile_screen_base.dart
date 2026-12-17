@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/pdv_categoria_button.dart';
 import 'package:sixpos/core/utils/catalogo_selecao_pdv.dart';
@@ -614,6 +615,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
     final ProdutoDetalhesModel? detalhes = produto.detalhes;
     final List<String> camposPesquisaveis = <String>[
       produto.nomeProduto,
+      produto.sku,
       produto.codigoDeBarras,
       produto.modeloProduto,
       produto.objCategoria?.nomeCategoria ?? '',
@@ -952,6 +954,10 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                         bottomPadding,
                       ),
                       children: <Widget>[
+        if (!isSelecao) Align(alignment: Alignment.centerRight,
+          child: TextButton.icon(icon: const Icon(Icons.manage_search), label: Text(context.t('six.pending')),
+            onPressed: () => gestaoCatalogo(context,_produtoService,todosProdutos,_recarregar,
+              (copia) => _abrirCadastro(produto: copia,tipoInicial: copia.tipoProduto)))) ,
                         if (isSelecao)
                           SixStaggeredEntry(
                             delay: Duration(milliseconds: 70),

@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:sixpos/core/services/produto_service.dart';
+import 'package:sixpos/core/utils/catalogo_comercial.dart';
+import 'package:sixpos/core/utils/produto_cadastro_form_utils.dart';
+import 'package:sixpos/data/models/produto_model.dart';
+import 'package:sixpos/providers/locale_settings_provider.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
+import 'package:sixpos/l10n/six_i18n.dart';
+import 'produto_markup.dart';
+
+Future<double?> precoRapido(BuildContext context, ProdutoModel item) async {
+  final locale = context.read<LocaleSettingsProvider>();
+  final formato = ProdutoCadastroNumberFormat(decimalSeparator: locale.decimalSeparator,
+      thousandSeparator: locale.thousandSeparator);
+  final preco = TextEditingController(text: item.precoPendente ? '' :
+      numeroCatalogo(item.precoVenda, formato, moeda: true));
+  final custo = TextEditingController(text: numeroCatalogo(item.custoReferencia, formato, moeda: true));
+  final ver = permiteCatalogo(context,'CUSTO_VER');
+  return showDialog<double>(context: context, builder: (ctx) => AlertDialog(
+    scrollable: true, title: Text(item.nomeProduto),
+    content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text([item.sku,item.codigoDeBarras].where((s) => s.isNotEmpty).join(' · ')),
+      if (ver && custo.text.isNotEmpty) Text('${ctx.t("six.cost")} ${custo.text}'),
+      TextField(controller: preco, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [EntradaMonetaria(formato)], decoration: InputDecoration(labelText: ctx.t('six.price'))),
+      if (ver) ...[
+        ProdutoMarkup(custo: custo, venda: preco, formato: formato),
+        TextButton(onPressed: () => calcularPreco(ctx,custo,preco,formato), child: Text(ctx.t('six.calc'))),
+      ],
+    ]),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.t('six.cancel'))),
+      FilledButton(onPressed: () {
+        final valor = ProdutoCadastroFormUtils.tryParseDecimal(preco.text, numberFormat: formato);
+        if (valor != null && valor > 0) Navigator.pop(ctx,valor);
+      }, child: Text(ctx.t('six.apply'))),
+    ],
+  ));
+}
+
+Future<bool> confirmarCatalogo(BuildContext context, String descricao) async =>
+    await showDialog<bool>(context: context,builder: (ctx) => AlertDialog(
+      title: Text(descricao), actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.t('six.cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx,true), child: Text(ctx.t('six.done'))),
+      ])) ?? false;
+
+List<String> pendencias(ProdutoModel p, bool custos) => [
+  if (p.precoPendente) 'noPrice',
+  if (custos && p.custoReferencia == null) 'noCost',
+  if (custos && p.abaixoDoCusto) 'below',
+  if (custos && p.margemReduzida) 'reduced',
+];
+
+Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<ProdutoModel> itens,
+    Future<void> Function() recarregar, Future<void> Function(ProdutoModel) duplicar) async {
+  final acesso = context.read<ColaboradorAutorizacoesProvider?>();
+  final ver = permiteCatalogo(context, 'CUSTO_VER');
+  final filtros = <String>{};
+  var termo = '';
+  String t(String chave) => context.t('six.$chave');
+  final escolha = await showDialog<(String, ProdutoModel?)>(context: context, builder: (ctx) =>
+    StatefulBuilder(builder: (ctx, atualizar) {
+      final lista = itens.where((p) =>
+        [p.nomeProduto,p.sku,p.codigoDeBarras].any((c) => c.toLowerCase().contains(termo)) &&
+        (filtros.isEmpty || pendencias(p,ver).any(filtros.contains))).toList();
+      return AlertDialog(
+        title: Text(t('pending')),
+        content: SizedBox(width: 620, height: MediaQuery.sizeOf(ctx).height * .62,
+          child: ListView.builder(itemCount: lista.length + 1, itemBuilder: (_,i) {
+            if (i == 0) return Column(children: [
+              TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search)),
+                onChanged: (s) => atualizar(() => termo = s.trim().toLowerCase())),
+              Wrap(spacing: 6, children: [
+                for (final k in ['noPrice', if (ver) ...['noCost','below','reduced']])
+                  FilterChip(label: Text(t(k)), selected: filtros.contains(k),
+                    onSelected: (v) => atualizar(() { if (v) { filtros.add(k); } else { filtros.remove(k); } })),
+                if (lista.isEmpty) Text(t('empty')),
+              ]),
+            ]);
+            final p = lista[i-1];
+            final pode = acesso?.podeCadastrarTipo(p.tipoProduto) == true || acesso?.ehAdministrador == true;
+            return ListTile(title: Text(p.nomeProduto), subtitle: Text([p.sku, ...pendencias(p,ver).map(t)]
+                .where((s) => s.isNotEmpty).join(' · ')),
+              trailing: PopupMenuButton<String>(
+                onSelected: (s) => Navigator.pop(ctx,(s,p)),
+                itemBuilder: (_) => [
+                  for (final k in [
+                    if (pode) ...['review', if (ver && p.margemReduzida) 'keep', 'duplicate', 'history'],
+                    if (permiteCatalogo(ctx,'PRODUTO_EXCLUIR')) 'delete',
+                  ]) PopupMenuItem(value: k, child: Text(t(k))),
+                ]));
+          })),
+        actions: [
+          if (acesso?.ehAdministrador == true) IconButton(tooltip: t('settings'), icon: const Icon(Icons.settings_outlined),
+              onPressed: () => Navigator.pop(ctx,('settings',null))),
+          if (permiteCatalogo(ctx,'PRODUTO_RESTAURAR')) TextButton(onPressed: () => Navigator.pop(ctx,('trash',null)),
+              child: Text(t('trash'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('done'))),
+        ],
+      );
+    }));
+  if (!context.mounted || escolha == null) return;
+  final acao = escolha.$1;
+  final p = escolha.$2;
+  try {
+    if (acao == 'settings') {
+      final r = Map<String,dynamic>.from(await api.catalogo('regras'));
+      if (!context.mounted) return;
+      final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+        builder: (ctx, atualizar) => AlertDialog(scrollable: true,title: Text(t('settings')),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final e in {'estoque':'track','limites':'limits','negativo':'negative','fracionada':'fraction'}.entries)
+              SwitchListTile(title: Text(t(e.value)), value: r[e.key] == true,
+                onChanged: (v) => atualizar(() => r[e.key] = v)),
+          ]), actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx),child: Text(t('cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx,true),child: Text(t('done'))),
+          ])));
+      if (ok == true) await api.catalogo('regras', metodo: 'PUT', dados: r);
+    } else if (acao == 'duplicate' && p != null) {
+      final fotos = p.imagens?.isNotEmpty == true && await confirmarCatalogo(context,t('copyPhotos'));
+      if (!context.mounted) return;
+      final copia = ProdutoModel.fromJson({...p.toJson(), 'id': null,'codigoDeBarras':'',
+        'detalhes': {...?p.detalhes?.toJson(),'codigoInterno':''}, 'objEntradaSaidaProduto': [],
+        'objCategoria': null, 'imagens': fotos ? p.imagens!.map((i) => i.toJson()).toList() : [],
+        'custoReferencia': ver && permiteCatalogo(context,'CUSTO_EDITAR') ? p.custoReferencia : null,
+        'estoqueMinimo': p.limiteMinimo, 'estoqueMaximo': p.limiteMaximo});
+      await duplicar(copia);
+    } else if (acao == 'review' || acao == 'keep') {
+      if (p == null) return;
+      final preco = acao == 'review' ? await precoRapido(context,p) : p.precoVenda;
+      if (preco == null) return;
+      await api.catalogo('atualizacao', metodo: 'PUT', dados: {
+        'id': p.id, 'versaoCatalogo': p.versaoCatalogo, 'revisarMargem': true,
+        if (acao == 'review') 'precoVenda': preco,
+      });
+    } else if (acao == 'delete') {
+      if (p == null || !await confirmarCatalogo(context,'${t("delete")} · ${p.nomeProduto}?')) return;
+      await api.catalogo('lixeira/${p.id}/excluir', metodo: 'POST');
+    } else {
+      final lixo = acao == 'trash';
+      final lista = await api.catalogo(lixo ? 'lixeira' : 'historico/${p!.id}') as List;
+      if (!context.mounted) return;
+      final op = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+        title: Text(t(acao)), scrollable: true, content: SizedBox(width: 530,child: Column(children: [
+          if (lista.isEmpty) Text(t('empty')),
+          for (final x in lista.reversed)
+            if (lixo) ListTile(title: Text(x['nomeProduto']), subtitle: Text(x['excluidoEm'] ?? ''),
+              trailing: Wrap(children: [
+                IconButton(icon: const Icon(Icons.restore),tooltip:t('restore'),
+                    onPressed: () => Navigator.pop(ctx,'${x["_id"]}/restaurar')),
+                if (acesso?.ehAdministrador == true) IconButton(icon: const Icon(Icons.delete_forever), tooltip:t('delete'),
+                    onPressed: () => Navigator.pop(ctx,'${x["_id"]}/permanente')),
+              ]))
+            else ListTile(title: Text('${x["campo"]} · ${x["antes"]} → ${x["depois"]}'),
+              subtitle: Text('${x["data"]} · ${x["usuario"]} · ${x["origem"]}')),
+        ])), actions:[TextButton(onPressed: () => Navigator.pop(ctx),child: Text(t('done')))]));
+      if (!context.mounted || op == null) return;
+      if (op.endsWith('permanente') && !await confirmarCatalogo(context,t('forever'))) return;
+      await api.catalogo('lixeira/$op',metodo:'POST');
+    }
+    if (context.mounted) await recarregar();
+  } on Exception {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('retry'))));
+  }
+}

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/catalogo_comercial.dart';
 import 'package:sixpos/presentation/components/validacao_codigo_produto.dart';
 import 'package:sixpos/presentation/components/produto_markup.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
@@ -132,13 +133,12 @@ class _CadastroProdutoMobileScreenState
   );
   final _grupoController = TextEditingController();
   final _precoVendaController = TextEditingController();
-  final _estoqueMinController = TextEditingController(text: '1');
-  final _estoqueMaxController = TextEditingController(text: '1000');
   final _tempoGarantiaController = TextEditingController();
-  final _valorComissaoController = TextEditingController(text: '0');
-  final _quantidadeEntradaController = TextEditingController(text: '1');
-  final _valorCustoController = TextEditingController(text: '0');
-  final _valorVendaEntradaController = TextEditingController(text: '0');
+  final _estoqueMaxController = TextEditingController();
+  final _estoqueMinController = TextEditingController();
+  final _valorComissaoController = TextEditingController();
+  final _quantidadeEntradaController = TextEditingController();
+  final _valorCustoController = TextEditingController();
   final _descricaoController = TextEditingController();
   final _codigoInternoController = TextEditingController();
   final _marcaController = TextEditingController();
@@ -187,7 +187,7 @@ class _CadastroProdutoMobileScreenState
 
   int _slotSelecionadoIndex = 0;
 
-  bool get _isModoEdicao => widget.produtoParaEdicao != null;
+  bool get _isModoEdicao => widget.produtoParaEdicao?.id != null;
 
   String _t(String key, String fallback) => context.t(key, fallback: fallback);
 
@@ -229,6 +229,362 @@ class _CadastroProdutoMobileScreenState
       .take(_maxImageSlots)
       .toList(growable: false);
 
+  bool _entrada = false;
+  bool _limites = false;
+  bool _herdar = true;
+  bool _revisando = false;
+  bool _saiu = false;
+  bool _alterado = false;
+  bool _avancado = false;
+  bool _gerando = false;
+  int? _versao;
+  String? _rascunho;
+  String? _erroSku;
+  String? _nomeIgual;
+  final _focoSku = FocusNode();
+  final _focoNome = FocusNode();
+  bool get _servicoAtual => _tipoSelecionado == 'SERVICO';
+  bool _pode(String acao) => permiteCatalogo(context, acao);
+  bool get _custoEditavel => _pode('CUSTO_VER') && _pode('CUSTO_EDITAR');
+  String _rotulo(String chave) => context.t('six.$chave');
+
+  void _notificar(String chave) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_rotulo(chave))));
+  }
+
+  Future<void> _iniciarCatalogo() async {
+    _jornadaIniciada = widget.produtoParaEdicao != null;
+    _seletorTipoCadastroExpandido = !_jornadaIniciada;
+    _avancado = _cadastroCompleto;
+    _versao = _isModoEdicao ? widget.produtoParaEdicao?.versaoCatalogo ?? 0 : null;
+    _herdar = widget.produtoParaEdicao?.herdarRegras ?? true;
+    _focoSku.addListener(() {
+      if (!_focoSku.hasFocus) _verificarSku();
+    });
+    _focoNome.addListener(() async {
+      final nome = _nomeController.text.trim();
+      if (_focoNome.hasFocus || nome.isEmpty) return;
+      try {
+        final itens = await _produtoService.catalogo('nomes', consulta: {'nome': nome, 'tipo': _tipoSelecionado}) as List;
+        if (!mounted || nome != _nomeController.text.trim()) return;
+        final outros = itens.where((p) => p['_id'] != _produtoEmEdicaoId);
+        setState(() => _nomeIgual = outros.isEmpty ? null :
+            outros.map((p) => [p['nomeProduto'],p['detalhes']?['codigoInterno'],p['codigoDeBarras']]
+            .where((v) => v != null && v != '').join(' · ')).join('\n'));
+      } on Exception { /* O aviso de nome é opcional. */ }
+    });
+    try {
+      final regras = await _produtoService.catalogo('regras');
+      if (!mounted) return;
+      setState(() {
+        _limites = regras['limites'] == true;
+        if (_herdar) {
+          _controlaEstoque = regras['estoque'] == true;
+          _permiteVendaFracionada = regras['fracionada'] == true;
+          _permiteEstoqueNegativo = regras['negativo'] == true;
+        }
+      });
+    } on Exception {
+      if (mounted) _notificar('retry');
+    }
+  }
+
+  Future<bool> _verificarSku() async {
+    final sku = _codigoInternoController.text.trim();
+    if (sku.isEmpty || sku == widget.produtoParaEdicao?.sku) return true;
+    try {
+      final erro = await _produtoService.consultarCodigo(sku, _tipoSelecionado)
+          .timeout(const Duration(seconds: 4));
+      if (!mounted || sku != _codigoInternoController.text.trim()) return false;
+      setState(() => _erroSku = erro == null ? null : erro.nomeProduto == null
+          ? context.t('productCode.duplicate')
+          : context.t('productCode.duplicateNamed').replaceAll('{nome}', erro.nomeProduto!));
+      return erro == null;
+    } on Exception { return true; }
+  }
+
+  Future<void> _gerarSku() async {
+    setState(() => _gerando = true);
+    final tipo = _tipoSelecionado;
+    try {
+      final data = await _produtoService.catalogo('sku', metodo: 'POST', consulta: {'tipo': tipo});
+      if (mounted && tipo == _tipoSelecionado) setState(() {
+        _codigoInternoController.text = data['sku'];
+        _erroSku = null;
+        _alterado = true;
+      });
+    } on Exception { _notificar('retry'); }
+    finally { if (mounted) setState(() => _gerando = false); }
+  }
+
+  Widget _campoSku() => TextFormField(
+    controller: _codigoInternoController, focusNode: _focoSku,
+    enabled: !_gerando,
+    decoration: InputDecoration(labelText: _rotulo('sku'), errorText: _erroSku, errorMaxLines: 4,
+      suffixIcon: IconButton(tooltip: _rotulo('generate'), onPressed: _gerando ? null : _gerarSku,
+        icon: const Icon(Icons.auto_awesome_outlined))),
+    validator: (s) => CodigoProduto.excedeLimite(s) ? context.t('productCode.tooLong') : null,
+    onChanged: (_) => setState(() => _erroSku = null),
+  );
+
+  Widget _moverCodigo() => TextButton.icon(
+    icon: const Icon(Icons.arrow_forward), label: Text(_rotulo('move')),
+    onPressed: () => setState(() {
+      _codigoInternoController.text = campoCodigo.text.trim();
+      campoCodigo.clear();
+      codigoAlterado('');
+      _erroSku = null;
+      _alterado = true;
+      _focoSku.requestFocus();
+    }),
+  );
+
+  double? _numero(TextEditingController c) =>
+      ProdutoCadastroFormUtils.tryParseDecimal(c.text, numberFormat: _numberFormat());
+
+  Widget _valor(TextEditingController c, String chave, {bool dinheiro = true, bool habilitado = true}) {
+    return TextFormField(
+      controller: c, enabled: habilitado, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: dinheiro ? [EntradaMonetaria(_numberFormat())] : null,
+      decoration: InputDecoration(labelText: _rotulo(chave), hintText: dinheiro ? _decimalInputHint() : null),
+      validator: (s) {
+        final n = _numero(c);
+        if ((s ?? '').trim().isEmpty && chave != 'qty') return null;
+        if (n == null || !n.isFinite || n < 0 || (chave == 'qty' && n == 0) ||
+            (!dinheiro && !_permiteVendaFracionada && n != n.truncate()) ||
+            (chave == 'max' && n < (_numero(_estoqueMinController) ?? 0))) return _rotulo('invalid');
+        return null;
+      });
+  }
+
+  Widget _revisarEtapas() => Column(children: [
+    if (!_cadastroCompleto && _avancado) Text(_rotulo('advanced')),
+    if (_precoVendaController.text.isEmpty) Text(_rotulo('noPrice')),
+    if (_pode('CUSTO_VER') && _valorCustoController.text.isEmpty) Text(_rotulo('noCost')),
+    if (_pode('CUSTO_VER') && (_numero(_precoVendaController) ?? double.infinity) < (_numero(_valorCustoController) ?? 0))
+      Text(_rotulo('below')),
+    for (int etapa = 0; etapa < _totalEtapas - 1; etapa++)
+      Card(child: ListTile(
+        title: Text(_rotulosEtapas[etapa]),
+        subtitle: etapa == 0 ? Text(_nomeController.text) : etapa == 1 ? Text(_precoVendaController.text) : null,
+        trailing: IconButton(tooltip: _rotulo('edit'), icon: const Icon(Icons.edit_outlined),
+            onPressed: () => setState(() { _revisando = true; _etapaAtual = etapa; })),
+      )),
+  ]);
+
+  Widget _expansivel(String chave, Widget conteudo) => Card(child: ExpansionTile(
+      key: PageStorageKey<String>(chave), maintainState: true,
+      title: Text(context.t(chave)), children: [conteudo]));
+
+  Widget _regrasDoItem(Widget card) => Column(children: [
+    SwitchListTile(title: Text(_rotulo('inherited')), value: _herdar,
+        onChanged: !_pode('REGRAS_PRODUTO') ? null : (v) => setState(() => _herdar = v)),
+    if (!_herdar) AbsorbPointer(absorbing: !_pode('REGRAS_PRODUTO'), child: card),
+    SwitchListTile(title: Text(context.t('produto.web.specialCommissionTitle')),
+        value: _produtoTemComissaoEspecial,
+        onChanged: (v) => setState(() => _produtoTemComissaoEspecial = v)),
+    if (_produtoTemComissaoEspecial) _valor(_valorComissaoController, 'commission'),
+  ]);
+
+  Future<bool> _confirmarInativacao() async {
+    final anterior = widget.produtoParaEdicao;
+    if (anterior == null || _ativo || !anterior.ativo) return true;
+    final saldo = anterior.objEntradaSaidaProduto?.fold<double>(0, (s, m) => s + m.quantidade) ?? 0;
+    if (saldo == 0) return true;
+    return await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(_rotulo('inactivate')), content: Text(numeroCatalogo(saldo, _numberFormat())),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_rotulo('cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_rotulo('applyStatus'))),
+      ])) ?? false;
+  }
+
+  Map<String, TextEditingController> get _campos => {
+    'nome': _nomeController, 'codigo': campoCodigo, 'sku': _codigoInternoController,
+    'modelo': _modeloController, 'grupo': _grupoController, 'garantia': _tempoGarantiaController,
+    'unidade': _unidadeMedidaController, 'min': _estoqueMinController, 'max': _estoqueMaxController,
+    'preco': _precoVendaController, 'quantidade': _quantidadeEntradaController,
+    if (_custoEditavel) 'custo': _valorCustoController,
+    'comissao': _valorComissaoController, 'descricao': _descricaoController,
+    'marca': _marcaController, 'fabricante': _fabricanteController,
+    'minVenda': _quantidadeMinimaVendaController, 'ncm': _ncmController,
+    'cest': _cestController, 'cfop': _cfopController, 'origem': _origemMercadoriaController,
+    'icms': _cstIcmsController, 'csosn': _csosnController, 'pis': _cstPisController,
+    'cofins': _cstCofinsController,
+  };
+
+  Future<void> _guardar() async {
+    if (_nomeController.text.trim().isEmpty) {
+      setState(() => _etapaAtual = 0);
+      _focoNome.requestFocus();
+      _notificar('nameRequired');
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      final dados = {
+        'campos': _campos.map((k,v) => MapEntry(k,v.text)),
+        'ativo': _ativo, 'favorito': _favorito, 'catalogo': _disponivelParaCatalogo,
+        'modo': _tipoCadastro, 'categoria': _categoriaSelecionadaId,
+        'categoriaNome': _categoriaSelecionadaNome, 'unidade': _categoriaUnidadeMedida,
+        'entrada': _entrada, 'herdar': _herdar, 'comissao': _produtoTemComissaoEspecial,
+        'estoque': _controlaEstoque, 'fracao': _permiteVendaFracionada,
+        'negativo': _permiteEstoqueNegativo, 'alterar': _podeAlterarValorNaHora,
+        'imagens': _imagensParaEnvio.map((i) => i.toJson()).toList(),
+      };
+      await _produtoService.catalogo('rascunhos', metodo: 'POST', dados: {
+        'id': _rascunho, 'tipo': _tipoSelecionado, 'etapa': _etapaAtual,
+        'nome': _nomeController.text.trim(), 'dados': jsonEncode(dados),
+        'restrito': _custoEditavel && _valorCustoController.text.isNotEmpty,
+      });
+      if (mounted) { _saiu = true; Navigator.of(context).pop(false); }
+    } on Exception { _notificar('retry'); }
+    finally { if (mounted) setState(() => _isLoading = false); }
+  }
+
+  Future<void> _abrirRascunhos() async {
+    try {
+      final lista = await _produtoService.catalogo('rascunhos') as List;
+      if (!mounted) return;
+      final id = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+        title: Text(_rotulo('drafts')), scrollable: true,
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (lista.isEmpty) Text(_rotulo('empty')),
+          for (final r in lista) ListTile(title: Text(r['nome']), subtitle: Text(r['data']),
+              onTap: () => Navigator.pop(ctx, r['_id'])),
+        ]), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('cancel')))]));
+      if (id == null || !mounted) return;
+      final r = await _produtoService.catalogo('rascunhos/$id');
+      if (!mounted) return;
+      final d = jsonDecode(r['dados']);
+      final campos = _campos;
+      for (final entry in campos.entries) { entry.value.text = d['campos'][entry.key] ?? ''; }
+      setState(() {
+        _rascunho = id;
+        _tipoSelecionado = r['tipo'];
+        _tipoCadastro = d['modo'];
+        _avancado = _cadastroCompleto;
+        _etapaAtual = r['etapa'];
+        _jornadaIniciada = true;
+        _seletorTipoCadastroExpandido = false;
+        _ativo = d['ativo']; _favorito = d['favorito']; _disponivelParaCatalogo = d['catalogo'];
+        _entrada = d['entrada'] && _pode('ESTOQUE_INICIAL');
+        _herdar = d['herdar'] || !_pode('REGRAS_PRODUTO');
+        _controlaEstoque = d['estoque']; _permiteVendaFracionada = d['fracao'];
+        _permiteEstoqueNegativo = d['negativo']; _podeAlterarValorNaHora = d['alterar'];
+        _produtoTemComissaoEspecial = d['comissao'];
+        _categoriaUnidadeMedida = d['unidade'];
+        _categoriaSelecionadaId = d['categoria']; _categoriaSelecionadaNome = d['categoriaNome'];
+        final fotos = d['imagens'] as List;
+        for (int i = 0; i < _imagemSlots.length; i++) {
+          _imagemSlots[i].image = i < fotos.length ? ProdutoImagemModel.fromJson(fotos[i]) : null;
+        }
+        _alterado = true;
+      });
+      _carregarCategoriasCatalogo();
+    } on Exception { _notificar('retry'); }
+  }
+
+  Future<void> _sair() async {
+    if (_isLoading || _saiu) return;
+    if (_alterado || (!_isModoEdicao && (_nomeController.text.isNotEmpty || _imagensParaEnvio.isNotEmpty))) {
+      final acao = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+        title: Text(_rotulo('leave')), content: Text(_nomeController.text),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('resume'))),
+          TextButton(onPressed: () => Navigator.pop(ctx,'discard'), child: Text(_rotulo('discard'))),
+          if (!_isModoEdicao) FilledButton(onPressed: () => Navigator.pop(ctx,'draft'), child: Text(_rotulo('draft'))),
+        ]));
+      if (!mounted || acao == null) return;
+      if (acao == 'draft') { await _guardar(); return; }
+    }
+    if (mounted) { _saiu = true; Navigator.of(context).pop(false); }
+  }
+
+  Future<void> _sucesso(ProdutoModel produto) async {
+    if (_rascunho != null) {
+      try { await _produtoService.catalogo('rascunhos/$_rascunho', metodo: 'DELETE'); }
+      on Exception { _notificar('retry'); }
+    }
+    if (!mounted) return;
+    if (widget.onCriado == null && !_isModoEdicao) {
+      final acao = await showDialog<String>(context: context, barrierDismissible: false,
+          builder: (ctx) => AlertDialog(scrollable: true, icon: const Icon(Icons.check_circle_outline),
+            title: Text(_rotulo('saved')), content: Text(produto.nomeProduto), actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx,'again'), child: Text(_rotulo('again'))),
+              TextButton(onPressed: () => Navigator.pop(ctx,'view'), child: Text(_rotulo('view'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx,'done'), child: Text(_rotulo('done'))),
+            ]));
+      if (!mounted) return;
+      if (acao == 'view') {
+        await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+          scrollable: true, title: Text(produto.nomeProduto),
+          content: Text([produto.sku, produto.codigoDeBarras, _unidadeMedidaController.text,
+              _precoVendaController.text, _quantidadeEntradaController.text].where((s) => s.isNotEmpty).join('\n')),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('done')))]));
+      }
+      if (acao == 'again') {
+        for (final campo in _campos.values) { campo.clear(); }
+        for (final slot in _imagemSlots) { slot.image = null; }
+        codigoAlterado('');
+        setState(() {
+          _rascunho = null; _etapaAtual = 0; _entrada = false; _ativo = true;
+          _favorito = false; _disponivelParaCatalogo = false; _produtoTemComissaoEspecial = false;
+          _categoriaSelecionadaId = null; _categoriaSelecionadaNome = null;
+          _nomeIgual = null; _erroSku = null; _herdar = true; _revisando = false;
+          _alterado = false; _avancado = _cadastroCompleto;
+        });
+        return;
+      }
+    }
+    if (mounted) { _saiu = true; Navigator.of(context).pop(true); }
+  }
+
+  Widget _comercialCatalogo() {
+    final ver = _pode('CUSTO_VER');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _buildSectionCard(
+        title: _rotulo('pricing'), subtitle: _rotulo('commercial'), icon: Icons.sell_outlined,
+        child: Wrap(runSpacing: 14, spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          SizedBox(width: double.infinity, child: _valor(_precoVendaController, _servicoAtual ? 'servicePrice' : 'price')),
+          if (ver) SizedBox(width: double.infinity, child: _valor(_valorCustoController,
+              _servicoAtual ? 'serviceCost' : 'cost', habilitado: _custoEditavel)),
+          if (ver) OutlinedButton.icon(onPressed: () =>
+              calcularPreco(context, _valorCustoController, _precoVendaController, _numberFormat()),
+              icon: const Icon(Icons.calculate_outlined), label: Text(_rotulo('calc'))),
+          if (ver) ProdutoMarkup(custo: _valorCustoController, venda: _precoVendaController, formato: _numberFormat()),
+          if (ver && widget.produtoParaEdicao?.margemReduzida == true)
+            Chip(label: Text(_rotulo('reduced'))),
+        ])),
+      if (!_servicoAtual && _controlaEstoque && (_limites || (!_isModoEdicao && _pode('ESTOQUE_INICIAL')))) ...[
+        const SizedBox(height: 16),
+        _buildSectionCard(
+          title: _rotulo('stock'), subtitle: _rotulo('reference'), icon: Icons.inventory_2_outlined,
+          child: Column(children: [
+            if (!_isModoEdicao && _pode('ESTOQUE_INICIAL')) ...[
+              SwitchListTile.adaptive(contentPadding: EdgeInsets.zero, value: _entrada,
+                  title: Text(_rotulo('initial')), onChanged: (v) => setState(() => _entrada = v)),
+              if (_entrada) _valor(_quantidadeEntradaController,'qty',dinheiro: false),
+            ],
+            if (_limites) Wrap(spacing: 14, runSpacing: 14, children: [
+              SizedBox(width: double.infinity, child: _valor(_estoqueMinController,'min',dinheiro: false)),
+              SizedBox(width: double.infinity, child: _valor(_estoqueMaxController,'max',dinheiro: false)),
+            ]),
+          ])),
+      ],
+      const SizedBox(height: 16),
+      _buildSectionCard(
+        title: _rotulo('availability'), subtitle: _tipoLabel(_tipoSelecionado), icon: Icons.visibility_outlined,
+        child: Column(children: [
+          SwitchListTile.adaptive(value: _ativo, title: Text(_rotulo(_servicoAtual ? 'enabledService' : 'enabled')),
+              onChanged: (v) => setState(() => _ativo = v)),
+          SwitchListTile.adaptive(value: _podeAlterarValorNaHora, title: Text(_rotulo('changeAtSale')),
+              onChanged: (v) => setState(() => _podeAlterarValorNaHora = v)),
+          _buildTextField( controller: _tempoGarantiaController, label: _rotulo('warranty')),
+        ])),
+    ]);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -262,6 +618,7 @@ class _CadastroProdutoMobileScreenState
       if (acesso.podeCadastrarProduto) _tipoSelecionado = 'PRODUTO';
     }
     _preencherCamposSeModoEdicao();
+    _iniciarCatalogo();
     carregarUnidades();
     _carregarCategoriasCatalogo();
 
@@ -272,6 +629,8 @@ class _CadastroProdutoMobileScreenState
 
   @override
   void dispose() {
+    _focoSku.dispose();
+    _focoNome.dispose();
     _slotsScrollController.dispose();
     _nomeController.dispose();
     _codigoController.dispose();
@@ -284,7 +643,6 @@ class _CadastroProdutoMobileScreenState
     _valorComissaoController.dispose();
     _quantidadeEntradaController.dispose();
     _valorCustoController.dispose();
-    _valorVendaEntradaController.dispose();
     _descricaoController.dispose();
     _codigoInternoController.dispose();
     _marcaController.dispose();
@@ -312,7 +670,7 @@ class _CadastroProdutoMobileScreenState
       return;
     }
 
-    _produtoEmEdicaoId = produto.id;
+    _produtoEmEdicaoId = _isModoEdicao ? produto.id : null;
     _ativo = produto.ativo;
     _favorito = produto.favorito;
     _disponivelParaCatalogo = produto.disponivelParaCatalogo;
@@ -328,13 +686,10 @@ class _CadastroProdutoMobileScreenState
         ? ProdutoCadastroFormUtils.modeloPadrao
         : produto.modeloProduto;
     _grupoController.text = produto.objAgrupamento?.grupoDoProduto ?? '';
-    _estoqueMaxController.text = produto.estoqueMaximo.toString();
-    _estoqueMinController.text = produto.estoqueMinimo.toString();
-    _precoVendaController.text = produto.precoVenda.toString().replaceAll('.', _numberFormat().decimalSeparator);
-    _valorComissaoController.text = produto
-        .objComissao
-        .valorFixoDeComissaoParaEsseProduto
-        .toString();
+    _estoqueMinController.text = numeroCatalogo(produto.limiteMinimo, _numberFormat());
+    _estoqueMaxController.text = numeroCatalogo(produto.limiteMaximo, _numberFormat());
+    _precoVendaController.text = produto.precoPendente ? '' : numeroCatalogo(produto.precoVenda, _numberFormat(), moeda: true);
+    _valorComissaoController.text = numeroCatalogo(produto.objComissao.valorFixoDeComissaoParaEsseProduto, _numberFormat(), moeda: true);
     _produtoTemComissaoEspecial =
         produto.objComissao.produtoTemComissaoEspecial;
 
@@ -343,13 +698,7 @@ class _CadastroProdutoMobileScreenState
       _podeAlterarValorNaHora = produto.objetoServico!.podeAlterarOValorNaHora;
     }
 
-    if (produto.objEntradaSaidaProduto != null &&
-        produto.objEntradaSaidaProduto!.isNotEmpty) {
-      final entrada = produto.objEntradaSaidaProduto!.first;
-      _quantidadeEntradaController.text = entrada.quantidade.toString();
-      _valorCustoController.text = entrada.valorCusto.toString().replaceAll('.', _numberFormat().decimalSeparator);
-      _valorVendaEntradaController.text = entrada.valorDaVenda.toString().replaceAll('.', _numberFormat().decimalSeparator);
-    }
+    _valorCustoController.text = numeroCatalogo(produto.custoReferencia, _numberFormat(), moeda: true);
 
     final ProdutoDetalhesModel? detalhes = produto.detalhes;
     _descricaoController.text = detalhes?.descricao ?? '';
@@ -539,10 +888,13 @@ class _CadastroProdutoMobileScreenState
     return ProdutoCadastroFormUtils.montarProduto(
       ProdutoCadastroFormData(
         id: _produtoEmEdicaoId,
+        versaoCatalogo: _versao,
+        herdarRegras: _herdar,
+        limitesInformados: !_servicoAtual && _limites,
         ativo: _ativo,
         favorito: _favorito,
         disponivelParaCatalogo: _disponivelParaCatalogo,
-        codigoDeBarras: _codigoController.text,
+        codigoDeBarras: _servicoAtual ? '' : campoCodigo.text,
         nomeProduto: _nomeController.text,
         tipoProduto: _tipoSelecionado,
         categoriaSelecionadaId: _categoriaSelecionadaId,
@@ -557,9 +909,9 @@ class _CadastroProdutoMobileScreenState
         precoVenda: _precoVendaController.text,
         produtoTemComissaoEspecial: _produtoTemComissaoEspecial,
         valorComissao: _valorComissaoController.text,
-        quantidadeEntrada: _quantidadeEntradaController.text,
-        valorCusto: _valorCustoController.text,
-        valorVendaEntrada: _valorVendaEntradaController.text,
+        quantidadeEntrada: _entrada && !_servicoAtual && _controlaEstoque && _pode('ESTOQUE_INICIAL') ? _quantidadeEntradaController.text : '',
+        valorCusto: _custoEditavel ? _valorCustoController.text : '',
+        valorVendaEntrada: _precoVendaController.text,
         imagens: _imagensParaEnvio,
         numberFormat: _numberFormat(),
         tipoCadastro: _tipoCadastro,
@@ -587,6 +939,7 @@ class _CadastroProdutoMobileScreenState
   }
 
   Future<void> _salvar() async {
+    if (!await _confirmarInativacao() || !mounted) return;
     if (!_formKey.currentState!.validate() || !_validarUnidade()) {
       return;
     }
@@ -616,23 +969,9 @@ class _CadastroProdutoMobileScreenState
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isModoEdicao
-                ? _t(
-                    'produto.mobile.updateSuccess',
-                    'Produto atualizado com sucesso!',
-                  )
-                : _t(
-                    'produto.mobile.createSuccess',
-                    'Produto cadastrado com sucesso!',
-                  ),
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      Navigator.of(context).pop(true);
+      await _sucesso(produto);
+    } on ConflitoVersao {
+      _notificar('conflict');
     } on CodigoProdutoDuplicado catch (conflito) {
       await corrigirConflito(conflito);
     } catch (e) {
@@ -942,8 +1281,8 @@ class _CadastroProdutoMobileScreenState
         fontSize: 14.5,
         fontWeight: FontWeight.w600,
       ),
-      focusNode: codigoProduto ? focoCodigo : null,
-      onChanged: codigoProduto ? codigoAlterado : null,
+      focusNode: codigoProduto ? focoCodigo : controller == _nomeController ? _focoNome : null,
+      onChanged: codigoProduto ? (s) { codigoAlterado(s); setState(() {}); } : null,
       decoration: _inputDecoration(label, hintText: hintText)
           .copyWith(
             errorText: codigoProduto ? erroCodigo : null,
@@ -960,6 +1299,8 @@ class _CadastroProdutoMobileScreenState
           ),
       autovalidateMode: codigoProduto ? AutovalidateMode.onUserInteraction : null,
       validator: (value) {
+        if (codigoProduto && (value ?? '').trim().isNotEmpty &&
+            value != codigoOriginal && !gtinValido(value!.trim())) return _rotulo('badCode');
         if (codigoProduto && CodigoProduto.excedeLimite(
           value, original: widget.produtoParaEdicao?.codigoDeBarras,
         )) {
@@ -1168,7 +1509,7 @@ class _CadastroProdutoMobileScreenState
             return _MobileBottomSheetFrame(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 16),
               child: _CategoriaSelectorSheet(
-                permitirCriacao: _isModoEdicao,
+              permitirCriacao: _pode('CATEGORIA_CRIAR'),
                 title: _t(
                   'produto.mobile.categorySheetTitle',
                   'Selecionar categoria',
@@ -1668,7 +2009,7 @@ class _CadastroProdutoMobileScreenState
         children: [
           _buildTextField(
             controller: _nomeController,
-            label: _t('produto.mobile.productNameLabel', 'Nome do produto'),
+            label: _servicoAtual ? _rotulo('serviceName') : _t('produto.mobile.productNameLabel', 'Nome do produto'),
             hintText: _t(
               'produto.mobile.productNameHint',
               'Ex.: Tela iPhone 13',
@@ -1676,12 +2017,16 @@ class _CadastroProdutoMobileScreenState
             requiredField: true,
           ),
           SizedBox(height: 12),
+          _campoSku(), const SizedBox(height: 12),
+          if (!_servicoAtual)
           _buildTextField(
             controller: _codigoController,
             codigoProduto: true,
-            label: context.t('productCode.label'),
-            hintText: '000123 / TELA-A15-001',
+            label: _rotulo('gtin'),
+            hintText: '7891234567895',
           ),
+          if (!_servicoAtual && campoCodigo.text.isNotEmpty && !gtinValido(campoCodigo.text.trim()) && _codigoInternoController.text.isEmpty) _moverCodigo(),
+          if (_nomeIgual != null) Text('${_rotulo("similar")}\n$_nomeIgual'),
           SizedBox(height: 12),
           _buildTipoField(),
           SizedBox(height: 12),
@@ -1689,6 +2034,7 @@ class _CadastroProdutoMobileScreenState
           const SizedBox(height:12),
           _campoUnidadeObrigatorio(),
           SizedBox(height: 12),
+          if (!_servicoAtual)
           _buildTextField(
             controller: _modeloController,
             label: _t('produto.mobile.modelLabel', 'Modelo'),
@@ -1708,145 +2054,6 @@ class _CadastroProdutoMobileScreenState
     );
   }
 
-  Widget _buildEstoquePrecoCard() {
-    return _buildSectionCard(
-      title: _t('produto.mobile.priceStockTitle', 'Preço e estoque'),
-      subtitle: _t(
-        'produto.mobile.priceStockSubtitle',
-        'Valores comerciais e limites de controle.',
-      ),
-      icon: Icons.sell_outlined,
-      child: Column(
-        children: [
-          _buildTextField(
-            controller: _precoVendaController,
-            label: _t('produto.mobile.salePriceLabel', 'Preço de venda'),
-            hintText: _decimalInputHint(),
-            keyboardType: TextInputType.numberWithOptions(decimal: true),
-          ),
-          SizedBox(height: 12),
-          _buildFieldPair(
-            first: _buildTextField(
-              controller: _estoqueMinController,
-              label: _t('produto.mobile.minStockLabel', 'Estoque mín.'),
-              keyboardType: TextInputType.number,
-            ),
-            second: _buildTextField(
-              controller: _estoqueMaxController,
-              label: _t('produto.mobile.maxStockLabel', 'Estoque máx.'),
-              keyboardType: TextInputType.number,
-            ),
-          ),
-          SizedBox(height: 12),
-          _buildFieldPair(
-            first: _buildTextField(
-              controller: _quantidadeEntradaController,
-              label: _t('produto.mobile.entryQtyLabel', 'Entrada'),
-              keyboardType: TextInputType.numberWithOptions(decimal: true),
-            ),
-            second: _buildTextField(
-              controller: _valorCustoController,
-              label: _t('produto.mobile.costLabel', 'Custo'),
-              keyboardType: TextInputType.numberWithOptions(decimal: true),
-            ),
-          ),
-          SizedBox(height: 12),
-          _buildTextField(
-            controller: _valorVendaEntradaController,
-            label: _t(
-              'produto.mobile.entrySaleValueLabel',
-              'Valor da venda na movimentação',
-            ),
-            hintText: _t(
-              'produto.mobile.entrySaleValueHint',
-              'Usa o preço de venda se ficar vazio',
-            ),
-            keyboardType: TextInputType.numberWithOptions(decimal: true),
-          ),
-          const SizedBox(height: 12),
-          ProdutoMarkup(
-            custo: _valorCustoController,
-            venda: _valorVendaEntradaController,
-            vendaPadrao: _precoVendaController,
-            formato: _numberFormat(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRegrasCard() {
-    return _buildSectionCard(
-      title: _t('produto.mobile.rulesTitle', 'Regras e status'),
-      subtitle: _t(
-        'produto.mobile.rulesSubtitle',
-        'Configurações rápidas para operação no balcão.',
-      ),
-      icon: Icons.settings_suggest_outlined,
-      child: Column(
-        children: [
-          _buildTextField(
-            controller: _tempoGarantiaController,
-            label: _t('produto.mobile.warrantyLabel', 'Tempo da garantia'),
-            hintText: _t('produto.mobile.warrantyHint', 'Ex.: 90 dias'),
-          ),
-          SizedBox(height: 12),
-          _buildTextField(
-            controller: _valorComissaoController,
-            label: _t(
-              'produto.mobile.commissionValueLabel',
-              'Valor fixo da comissão',
-            ),
-            hintText: _decimalInputHint(),
-            keyboardType: TextInputType.numberWithOptions(decimal: true),
-          ),
-          SizedBox(height: 12),
-          _SwitchCard(
-            title: _t('produto.mobile.activeProductTitle', 'Produto ativo'),
-            subtitle: _t(
-              'produto.mobile.activeProductSubtitle',
-              'Disponível para venda e listagens.',
-            ),
-            value: _ativo,
-            onChanged: _isLoading
-                ? null
-                : (value) => setState(() => _ativo = value),
-          ),
-          SizedBox(height: 10),
-          _SwitchCard(
-            title: _t(
-              'produto.mobile.changePriceAtSaleTitle',
-              'Alterar valor na hora',
-            ),
-            subtitle: _t(
-              'produto.mobile.changePriceAtSaleSubtitle',
-              'Permite ajustar o valor durante o atendimento.',
-            ),
-            value: _podeAlterarValorNaHora,
-            onChanged: _isLoading
-                ? null
-                : (value) => setState(() => _podeAlterarValorNaHora = value),
-          ),
-          SizedBox(height: 10),
-          _SwitchCard(
-            title: _t(
-              'produto.mobile.specialCommissionTitle',
-              'Comissão especial',
-            ),
-            subtitle: _t(
-              'produto.mobile.specialCommissionSubtitle',
-              'Aplica comissão específica para este item.',
-            ),
-            value: _produtoTemComissaoEspecial,
-            onChanged: _isLoading
-                ? null
-                : (value) =>
-                      setState(() => _produtoTemComissaoEspecial = value),
-          ),
-        ],
-      ),
-    );
-  }
 
   bool get _cadastroCompleto => _tipoCadastro == 'COMPLETO';
 
@@ -1970,17 +2177,12 @@ class _CadastroProdutoMobileScreenState
 
   void _selecionarTipoCadastro(String tipo) {
     if (_isLoading) return;
-    final bool tipoAlterado = tipo != _tipoCadastro;
-    if (!tipoAlterado && !_jornadaIniciada) return;
-
     setState(() {
-      if (tipoAlterado) {
-        _tipoCadastro = tipo;
-        _etapaAtual = 0;
-      }
-      if (_jornadaIniciada) {
-        _seletorTipoCadastroExpandido = false;
-      }
+      if (tipo != _tipoCadastro) _etapaAtual = 0;
+      _tipoCadastro = tipo;
+      _avancado = _avancado || _cadastroCompleto;
+      _jornadaIniciada = true;
+      _seletorTipoCadastroExpandido = false;
     });
   }
 
@@ -2018,7 +2220,7 @@ class _CadastroProdutoMobileScreenState
               'produto.journey.summarySubtitle',
               'Para colocar o item em operação rapidamente.',
             ),
-            selected: !_cadastroCompleto,
+            selected: _jornadaIniciada && !_cadastroCompleto,
             onTap: () => _selecionarTipoCadastro('RESUMIDO'),
           ),
           SizedBox(height: 10),
@@ -2029,7 +2231,7 @@ class _CadastroProdutoMobileScreenState
               'produto.journey.completeSubtitle',
               'Inclui regras operacionais e dados fiscais opcionais.',
             ),
-            selected: _cadastroCompleto,
+            selected: _jornadaIniciada && _cadastroCompleto,
             onTap: () => _selecionarTipoCadastro('COMPLETO'),
           ),
         ],
@@ -2368,11 +2570,6 @@ class _CadastroProdutoMobileScreenState
             maxLines: 3,
           ),
           SizedBox(height: 12),
-          _buildTextField(
-            controller: _codigoInternoController,
-            label: _t('produto.fields.internalCode', 'Código interno'),
-          ),
-          SizedBox(height: 12),
           _buildFieldPair(
             first: _buildTextField(
               controller: _marcaController,
@@ -2536,6 +2733,7 @@ class _CadastroProdutoMobileScreenState
               keyboardType: TextInputType.numberWithOptions(decimal: true),
           ),
           SizedBox(height: 12),
+          if (!_servicoAtual)
           _SwitchCard(
             title: _t('produto.fields.trackStock', 'Controlar estoque'),
             subtitle: _t(
@@ -2564,6 +2762,7 @@ class _CadastroProdutoMobileScreenState
                       setState(() => _permiteVendaFracionada = value),
           ),
           SizedBox(height: 10),
+          if (!_servicoAtual)
           _SwitchCard(
             title: _t(
               'produto.fields.allowNegativeStock',
@@ -2687,6 +2886,7 @@ class _CadastroProdutoMobileScreenState
   List<Widget> _conteudoDaEtapa() {
     if (_etapaAtual == 0) {
       return <Widget>[
+        _buildFotoCard(), const SizedBox(height: 16),
         _buildDadosPrincipaisCard(),
         if (_cadastroCompleto) ...<Widget>[
           SizedBox(height: 16),
@@ -2695,32 +2895,32 @@ class _CadastroProdutoMobileScreenState
       ];
     }
     if (_etapaAtual == 1) {
-      return <Widget>[
-        _buildEstoquePrecoCard(),
-        SizedBox(height: 16),
-        _buildRegrasCard(),
-      ];
+      return [_comercialCatalogo()];
     }
     if (_cadastroCompleto && _etapaAtual == 2) {
-      return <Widget>[_buildRegrasOperacionaisCard()];
+      return [_regrasDoItem(_expansivel('produto.journey.operationalRulesTitle', _buildRegrasOperacionaisCard()))];
     }
     if (_cadastroCompleto && _etapaAtual == 3) {
-      return <Widget>[_buildDadosFiscaisCard()];
+      return [_expansivel('produto.journey.fiscalTitle', _buildDadosFiscaisCard())];
     }
-    return <Widget>[_buildReviewCard(), SizedBox(height: 16), _buildFotoCard()];
+    return [_revisarEtapas(), _buildReviewCard(), const SizedBox(height: 16), _buildFotoCard()];
   }
 
   Future<void> _avancarEtapa() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (_etapaAtual == 0 && !_validarUnidade()) return;
-    if (_etapaAtual == 0 && !await validarAntesDeAvancar()) return;
+    if (_etapaAtual == 0) {
+      if (!_servicoAtual && !await validarAntesDeAvancar()) return;
+      if (!mounted || !await _verificarSku()) return;
+    }
     if (!mounted) return;
     FocusScope.of(context).unfocus();
     if (_etapaAtual < _totalEtapas - 1) {
       setState(() {
         _jornadaIniciada = true;
         _seletorTipoCadastroExpandido = false;
-        _etapaAtual++;
+        _etapaAtual = _revisando ? _totalEtapas - 1 : _etapaAtual + 1;
+        _revisando = false;
       });
     }
   }
@@ -2730,14 +2930,17 @@ class _CadastroProdutoMobileScreenState
     if (_etapaAtual > 0) {
       setState(() => _etapaAtual--);
     } else {
-      Navigator.of(context).pop(false);
+      _sair();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     registrarAcessoVisivel(context, _isModoEdicao ? null : _tipoSelecionado == 'SERVICO' ? PermissaoColaborador.servicos : PermissaoColaborador.produtos);
-    return SixMobilePageShell(
+    return PopScope(
+      canPop: _saiu || (!_alterado && _nomeController.text.isEmpty && _imagensParaEnvio.isEmpty),
+      onPopInvokedWithResult: (didPop, result) { if (!didPop) _sair(); },
+      child: SixMobilePageShell(
       title: _isModoEdicao
           ? _t('produto.mobile.editProductTitle', 'Editar produto')
           : _t('produto.mobile.createProductTitle', 'Cadastrar produto'),
@@ -2788,6 +2991,7 @@ class _CadastroProdutoMobileScreenState
               top: false,
               child: Form(
                 key: _formKey,
+          onChanged: () => _alterado = true,
                 child: ListView(
                   controller: scrollController,
                   physics: AlwaysScrollableScrollPhysics(),
@@ -2795,6 +2999,7 @@ class _CadastroProdutoMobileScreenState
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 112),
                   children: [
+                      if (_jornadaIniciada)
                     _buildStaggeredEntry(
                       delay: Duration(milliseconds: 60),
                       child: AnimatedBuilder(
@@ -2809,6 +3014,11 @@ class _CadastroProdutoMobileScreenState
                       child: _buildTipoCadastroControl(),
                     ),
                     SizedBox(height: 16),
+                      if (!_jornadaIniciada)
+                        TextButton.icon(onPressed: _abrirRascunhos, icon: const Icon(Icons.drafts_outlined), label: Text(_rotulo('drafts'))),
+                      if (_jornadaIniciada && !_isModoEdicao)
+                        TextButton.icon(onPressed: _isLoading ? null : _guardar, icon: const Icon(Icons.save_outlined), label: Text(_rotulo('draft'))),
+                      if (_jornadaIniciada)
                     AnimatedSwitcher(
                       duration: Duration(milliseconds: 220),
                       child: Column(
@@ -2821,8 +3031,8 @@ class _CadastroProdutoMobileScreenState
               ),
             );
           },
-      bottomNavigationBar: _buildBottomActionBar(),
-    );
+      bottomNavigationBar: _jornadaIniciada ? _buildBottomActionBar() : null,
+    ));
   }
 
   Widget _buildBottomActionBar() {

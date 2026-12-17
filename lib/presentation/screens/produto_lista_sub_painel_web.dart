@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/controllers/pdv_selecao_imagens_controller.dart';
@@ -1439,6 +1440,11 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
             _limparSelecaoMultipla,
           ),
         if (!widget.isSelecao) ...<Widget>[
+        _headerButton(context, Icons.manage_search, context.t('six.pending'),
+          () => gestaoCatalogo(context,_produtoService,todosProdutos,_recarregar,(copia) async {
+            await showSubPainelCadastroProduto(context, context.t('six.duplicate'),
+                produtoParaEdicao: copia, tipoInicial: copia.tipoProduto);
+          })),
           if (context
                   .watch<ColaboradorAutorizacoesProvider?>()
                   ?.podeCadastrarTipo(tipoSelecionado) ==
@@ -2155,6 +2161,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
 
   bool _matchesBusca(ProdutoModel produto, String termoNormalizado) {
     return produto.nomeProduto.toLowerCase().contains(termoNormalizado) ||
+          produto.sku.toLowerCase().contains(termoNormalizado) ||
         produto.codigoDeBarras.toLowerCase().contains(termoNormalizado);
   }
 

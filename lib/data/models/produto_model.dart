@@ -1,6 +1,18 @@
 import 'produto_imagem_model.dart';
 
 class ProdutoModel {
+  final int? versaoCatalogo;
+  final bool precoPendente;
+  final double? custoReferencia;
+  final bool margemReduzida;
+  final bool herdarRegras;
+  final bool limitesInformados;
+  final double? limiteMinimo;
+  final double? limiteMaximo;
+  String get sku => detalhes?.codigoInterno.trim() ?? '';
+  bool correspondeCodigo(String valor) => valor.trim().isNotEmpty &&
+      [codigoDeBarras, sku].any((s) => s.trim().toLowerCase() == valor.trim().toLowerCase());
+  bool get abaixoDoCusto => !precoPendente && custoReferencia != null && precoVenda < custoReferencia!;
   final String? id;
   final bool ativo;
   final bool favorito;
@@ -24,6 +36,14 @@ class ProdutoModel {
   final ProdutoDadosFiscaisModel? dadosFiscais;
 
   ProdutoModel({
+    this.versaoCatalogo,
+    this.precoPendente = false,
+    this.custoReferencia,
+    this.margemReduzida = false,
+    this.herdarRegras = true,
+    this.limitesInformados = false,
+    this.limiteMinimo,
+    this.limiteMaximo,
     this.id,
     required this.ativo,
     this.favorito = false,
@@ -52,6 +72,13 @@ class ProdutoModel {
         json['objetoServico'] ?? json['objServico'];
 
     return ProdutoModel(
+      versaoCatalogo: (json['versaoCatalogo'] as num?)?.toInt() ?? 0,
+      precoPendente: json['precoPendente'] == true || json['precoVenda'] == null,
+      custoReferencia: double.tryParse('${json['custoReferencia']}'),
+      margemReduzida: json['margemReduzida'] == true,
+      herdarRegras: json['herdarRegras'] != false,
+      limiteMinimo: double.tryParse('${json['estoqueMinimo']}'),
+      limiteMaximo: double.tryParse('${json['estoqueMaximo']}'),
       id: json['id']?.toString(),
       ativo: json['ativo'] ?? true,
       favorito: json['favorito'] == true,
@@ -164,12 +191,20 @@ class ProdutoModel {
       'objAgrupamento': objAgrupamento?.toJson(),
       'objServico': objetoServico?.toJson(),
       'modeloProduto': modeloProduto,
-      'estoqueMaximo': estoqueMaximo,
-      'estoqueMinimo': estoqueMinimo,
-      'precoVenda': precoVenda,
+      if (versaoCatalogo != null) 'versaoCatalogo': versaoCatalogo,
+      if (limitesInformados) ...{
+        'limitesInformados': true,
+        'estoqueMaximo': limiteMaximo,
+        'estoqueMinimo': limiteMinimo,
+      },
+      'herdarRegras': herdarRegras,
+      'precoPendente': precoPendente,
+      'precoVenda': precoPendente ? null : precoVenda,
+      if (custoReferencia != null) 'custoReferencia': custoReferencia,
       'objComissao': objComissao.toJson(),
-      'objEntradaSaidaProduto': objEntradaSaidaProduto
-          ?.map((e) => e.toJson())
+      if (id == null) 'objEntradaSaidaProduto': objEntradaSaidaProduto
+          ?.where((e) => e.quantidade > 0)
+          .map((e) => {...e.toJson(), 'valorCusto': custoReferencia, 'valorDaVenda': precoPendente ? null : precoVenda})
           .toList(),
       'imagens': imagens?.take(5).map((e) => e.toJson()).toList(),
       'tipoCadastro': tipoCadastro,
@@ -203,6 +238,14 @@ class ProdutoModel {
     ProdutoDadosFiscaisModel? dadosFiscais,
   }) {
     return ProdutoModel(
+      versaoCatalogo: versaoCatalogo,
+      precoPendente: precoVenda == null && precoPendente,
+      custoReferencia: custoReferencia,
+      margemReduzida: margemReduzida,
+      herdarRegras: herdarRegras,
+      limitesInformados: limitesInformados,
+      limiteMinimo: limiteMinimo,
+      limiteMaximo: limiteMaximo,
       id: id ?? this.id,
       ativo: ativo ?? this.ativo,
       favorito: favorito ?? this.favorito,

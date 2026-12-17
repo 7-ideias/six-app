@@ -11,6 +11,10 @@ import '../config/app_config.dart';
 import 'auth_service.dart';
 import 'http_client_factory.dart';
 
+class ConflitoVersao implements Exception {
+  const ConflitoVersao();
+}
+
 class CodigoProdutoDuplicado implements Exception {
   const CodigoProdutoDuplicado([this.nomeProduto]);
 
@@ -55,6 +59,26 @@ class ProdutoService {
       '${AppConfig.baseUrl}/private/api/produto/relatorio/listagem/pdf';
 
   final http.Client client;
+
+  Future<dynamic> catalogo(String caminho, {String metodo = 'GET',
+      Map<String, String>? consulta, Map<String, dynamic>? dados, String? empresa}) async {
+    final auth = AuthService();
+    final headers = {
+      'Authorization': 'Bearer ${await auth.getAccessToken()}',
+      'idUnicoDaEmpresa': empresa ?? await auth.getEmpresaId() ?? '',
+      'Content-Type': 'application/json',
+    };
+    final url = Uri.parse('${AppConfig.baseUrl}/private/api/produto/$caminho')
+        .replace(queryParameters: consulta);
+    final req = http.Request(metodo, url)..headers.addAll(headers);
+    if (dados != null) req.body = jsonEncode(dados);
+    final res = await http.Response.fromStream(await client.send(req));
+    if (res.statusCode == 412) throw const ConflitoVersao();
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw http.ClientException('catalogo.${res.statusCode}');
+    }
+    return res.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
+  }
 
   Future<ProdutoResponseModel> produtosList(
     Map<String, String>? headers,
@@ -415,6 +439,7 @@ class ProdutoService {
 
       print('✅ STATUS: ${response.statusCode}');
 
+      if (response.statusCode == 412) throw const ConflitoVersao();
       if (response.statusCode == 409) {
         throw CodigoProdutoDuplicado.fromResponse(response);
       }
