@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -109,6 +110,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   late final VendaNaoLiquidadaApiClient _vendaNaoLiquidadaApiClient;
   late final OperationalProcedureFlowCoordinator _procedureCoordinator;
   late final OperationalProcedureService _operationalProcedureService;
+  final _autorizada = VendaAutorizada();
   final List<_VendaItemMobile> _itens = <_VendaItemMobile>[];
 
   bool _enviando = false;
@@ -435,7 +437,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       final codigoNormalizado = codigo.toLowerCase();
       ProdutoModel? encontrado;
       for (final produto in produtos) {
-        if (produto.codigoDeBarras.trim().toLowerCase() == codigoNormalizado) {
+        if (produto.correspondeCodigo(codigoNormalizado)) {
           encontrado = produto;
           break;
         }
@@ -474,17 +476,18 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     return produtos;
   }
 
-  void _adicionarProdutoSelecionado(ProdutoModel produto) {
-    setState(() => _adicionarProdutoNaListaSemSetState(produto));
+  Future<void> _adicionarProdutoSelecionado(ProdutoModel produto) async {
+    final atual=_itens.indexWhere((i)=>i.idProduto==produto.id);
+    final p=await _autorizada.preparar(context,produto,atual<0?1:_itens[atual].quantidade+1);
+    if(!mounted || p==null) return;
+    setState(()=>_adicionarProdutoNaListaSemSetState(p));
   }
 
-  void _adicionarProdutosSelecionados(List<ProdutoModel> produtos) {
-    if (produtos.isEmpty) return;
-    setState(() {
-      for (final produto in produtos) {
-        _adicionarProdutoNaListaSemSetState(produto);
-      }
-    });
+  Future<void> _adicionarProdutosSelecionados(List<ProdutoModel> produtos) async {
+    for(final p in produtos){
+      if(!mounted) return;
+      await _adicionarProdutoSelecionado(p);
+    }
   }
 
   void _adicionarProdutoNaListaSemSetState(ProdutoModel produto) {
@@ -497,6 +500,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
     if (index >= 0) {
       _itens[index] = _itens[index].copyWith(
+        preco: _autorizada.especiais.containsKey(idProduto)?produto.precoVenda:null,
         quantidade: _itens[index].quantidade + 1,
         imagemProduto: _itens[index].imagemProduto ?? imagemProduto,
       );
@@ -745,6 +749,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           currentUserNameProvider?.call() ?? _nomeColaboradorAtual();
       final dataOperacao = nowProvider?.call() ?? DateTime.now();
       final input = OperacaoVendaInput(
+      vendaLocal: _autorizada.id,
         // Recebimento parcial, futuro e data não fazem parte do nome da venda.
         descricao: VendaDescricaoPadrao.valor,
         idColaborador: idColaborador,
@@ -863,6 +868,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     setState(() {
       _procedimentoInicialConcluido = false;
       _vendaEscolhida = false;
+      _autorizada.encerrar();
       _itens.clear();
     });
   }
@@ -997,6 +1003,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       scrollEffectOffset: 24,
       scrolledSurfaceOpacity: 0.66,
       actions: escolha || (!skeleton && _aguardandoCaixaParaVenda) ? const <Widget>[] : <Widget>[
+        BotaoAutorizacoes(venda:_autorizada,incluir:_adicionarProdutoSelecionado),
         IconButton(
           tooltip: context.t('pdv.addProductOrService'),
           onPressed:
@@ -1950,6 +1957,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+            if(_autorizada.especiais.containsKey(item.idProduto)) Text(_autorizada.etiqueta(context,item.idProduto)),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -2245,6 +2253,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   }
 
   void _definirQuantidade(_VendaItemMobile item, int quantidade) {
+    if(!_autorizada.cabe(context,item.idProduto,quantidade))return;
     setState(() {
       final index = _itens.indexWhere(
         (element) => element.idProduto == item.idProduto,
@@ -2969,11 +2978,11 @@ class _VendaItemMobile {
 
   double get subtotal => valorUnitario * quantidade;
 
-  _VendaItemMobile copyWith({int? quantidade, String? imagemProduto}) {
+  _VendaItemMobile copyWith({int? quantidade, String? imagemProduto, double? preco}) {
     return _VendaItemMobile(
       idProduto: idProduto,
       nome: nome,
-      valorUnitario: valorUnitario,
+      valorUnitario: preco ?? valorUnitario,
       quantidade: quantidade ?? this.quantidade,
       ehServico: ehServico,
       imagemProduto: imagemProduto ?? this.imagemProduto,

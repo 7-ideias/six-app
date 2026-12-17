@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import 'presentation/components/web/web_commerce_switch_dialog.dart';
 import 'core/utils/browser_location.dart';
 import 'core/services/billing_http_client.dart';
@@ -239,6 +240,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   ModuloCentralPDV? _moduloRetornoOperacoesCaixa;
   bool _abrindoCaixaParaVenda = false;
 
+  final _autorizada = VendaAutorizada();
   final List<Map<String, dynamic>> _produtosSelecionados =
       <Map<String, dynamic>>[];
   List<FormaPagamentoSelecionada> _formasPagamentoConfirmadas =
@@ -1653,7 +1655,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       final produtos = await catalogo.consultar(await ProdutoHelper.headersListagem('PRODUTO', true));
       if (!mounted || _moduloAtual != ModuloCentralPDV.vendas || !_pdvPodeEditarVenda) return;
       for (final produto in produtos) {
-        if (produto.codigoDeBarras.trim().toLowerCase() == codigo.toLowerCase()) {
+        if (produto.correspondeCodigo(codigo)) {
           await _adicionarProdutoSelecionado(produto);
           if (mounted) _codigoBarrasController.clear();
           return;
@@ -2356,6 +2358,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   void _limparDadosTemporariosVenda({required ModuloCentralPDV moduloDestino}) {
     setState(() {
       _vendaEscolhida = false;
+      _autorizada.encerrar();
       _produtosSelecionados.clear();
       _formasPagamentoConfirmadas = <FormaPagamentoSelecionada>[];
       _descricoesFormaPagamentoPorCodigo = <String, String>{};
@@ -2484,6 +2487,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         !_vendaNaoLiquidadaPermiteEdicaoItens) {
       return;
     }
+    final atual = _produtosSelecionados.indexWhere((item)=>_mesmoProduto(item,produto));
+    final autorizado = await _autorizada.preparar(context,produto,atual<0?1:(_produtosSelecionados[atual]['quantidade'] as int)+1);
+    if(!mounted || autorizado==null) return;
+    produto=autorizado;
     final bool deveExecutarProcedimento =
         _deveExecutarProcedimentoNaPrimeiraInclusaoNoCarrinho;
     late final _PdvItemMutationResult mutation;
@@ -2516,34 +2523,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       return;
     }
 
-    final bool deveExecutarProcedimento =
-        _deveExecutarProcedimentoNaPrimeiraInclusaoNoCarrinho;
-    final List<_PdvItemMutationResult> mutations = <_PdvItemMutationResult>[];
-    setState(() {
-      for (final ProdutoModel produto in produtos) {
-        final _PdvItemMutationResult mutation =
-            _adicionarProdutoNaListaSemSetState(produto);
-        mutations.add(mutation);
-        _registerItemFeedbackWithoutSetState(
-          mutation.itemKey,
-          mutation.isNewItem
-              ? _PdvItemVisualFeedback.itemAdded
-              : _PdvItemVisualFeedback.quantityIncreased,
-        );
-      }
-
-      _atualizarCamposDerivados();
-    });
-
-    for (final _PdvItemMutationResult mutation in mutations) {
-      if (mutation.isNewItem) {
-        _scrollToItemIfNeeded(mutation.itemKey);
-      }
+    for(final p in produtos){
+      if(!mounted) return;
+      await _adicionarProdutoSelecionado(p);
     }
-
-    await _executarProcedimentoAposPrimeiroItemSeNecessario(
-      deveExecutarProcedimento,
-    );
   }
 
   Future<void> _executarProcedimentoAposPrimeiroItemSeNecessario(
@@ -2570,6 +2553,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     }
 
     setState(() {
+      _autorizada.encerrar();
       _produtosSelecionados.clear();
       _formasPagamentoConfirmadas = <FormaPagamentoSelecionada>[];
       _descricoesFormaPagamentoPorCodigo = <String, String>{};
@@ -2619,6 +2603,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     if (indexExistente >= 0) {
       final int quantidadeAtual =
           (_produtosSelecionados[indexExistente]['quantidade'] ?? 1) as int;
+      if(_autorizada.especiais.containsKey(produto.id)) _produtosSelecionados[indexExistente]['preco']=produto.precoVenda;
       _produtosSelecionados[indexExistente]['quantidade'] = quantidadeAtual + 1;
       return _PdvItemMutationResult(
         itemKey: _itemVisualKey(_produtosSelecionados[indexExistente]),
@@ -2730,6 +2715,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       return;
     }
 
+    if(!_autorizada.cabe(context,produto['id'].toString(),novaQuantidade)) return;
     final int quantidadeAtual = (produto['quantidade'] ?? 1) as int;
     if (quantidadeAtual == novaQuantidade) {
       _restaurarFocoLeituraRapidaSeCabivel();
@@ -3075,6 +3061,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       final String idColaborador = await AuthService().getUserId() ?? '';
 
       final OperacaoVendaInput input = OperacaoVendaInput(
+      vendaLocal: _autorizada.id,
         descricao:
             'Venda web para receber depois ${dataOperacao.toIso8601String()}',
         idColaborador: idColaborador,
@@ -3256,6 +3243,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       final double precoUnitario = ((produto['preco'] ?? 0) as num).toDouble();
 
       return <String, dynamic>{
+        'vendaLocal':_autorizada.id,
         'id': produto['id'],
         'codigo': produto['codigo'],
         'nome': produto['nome'] ?? '',

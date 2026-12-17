@@ -1001,6 +1001,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
       final DateTime dataOperacao =
           context.read<LocaleSettingsProvider>().calendarNow;
       final OperacaoVendaInput input = OperacaoVendaInput(
+        vendaLocal: _itensResumo.isEmpty ? null : _itensResumo.first['vendaLocal'] as String?,
         // O estado da venda e seu código são informações separadas da descrição.
         descricao: VendaDescricaoPadrao.valor,
         idColaborador: widget.idColaborador,

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import '../components/mobile/six_mobile_action_card.dart';
 import '../navigation/mobile_navigation_controller.dart';
 import 'package:provider/provider.dart';
@@ -347,6 +348,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 24),
         children: <Widget>[
+              const BotaoAutorizacoes(card:true),
           LayoutBuilder(
             builder: (context, constraints) {
               final width = (constraints.maxWidth - 12) / 2;

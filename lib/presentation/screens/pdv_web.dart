@@ -200,6 +200,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
 
     final VendaNaoLiquidadaModel venda = vendaAtualizada;
     setState(() {
+      _autorizada.encerrar();
       _produtosSelecionados.clear();
       for (int index = 0; index < venda.itens.length; index++) {
         final VendaNaoLiquidadaItemModel item = venda.itens[index];
@@ -646,6 +647,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                         color: _pdvTheme.primaryText,
                       ),
                     ),
+                      BotaoAutorizacoes(venda:_autorizada,incluir:_adicionarProdutoSelecionado),
                     if (_podeReceberPdv) _buildSessaoCaixaPdvChip(l10n),
                     if (_podeReceberPdv && _sessaoCaixaPdv != null)
                       _buildTempoAtivoSessaoCaixaPdvChip(_sessaoCaixaPdv!),
@@ -1454,6 +1456,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                             color: _pdvTheme.primaryText,
                           ),
                         ),
+                  if(_autorizada.especiais.containsKey(produto['id']))Text(_autorizada.etiqueta(context,produto['id'].toString())),
                         const SizedBox(height: 2),
                         Text(
                           '${ehServico ? (l10n?.pdvWebItemTypeService ?? 'Serviço') : (l10n?.pdvWebItemTypeProduct ?? 'Produto')} • ${l10n?.pdvWebCodeLabel ?? 'Código'}: ${produto['codigo']?.toString().isNotEmpty == true ? produto['codigo'] : '-'}',

@@ -2,6 +2,7 @@ import 'recebimento_forma_input.dart';
 
 class OperacaoInserirRequest {
   OperacaoInserirRequest({
+    this.vendaLocal,
     required this.descricao,
     required this.dataOperacao,
     required this.tipoDeOperacaoEnum,
@@ -15,6 +16,7 @@ class OperacaoInserirRequest {
     this.recebimentosFinanceiros,
   });
 
+  final String? vendaLocal;
   final String descricao;
   final String dataOperacao;
   final String tipoDeOperacaoEnum;
@@ -29,6 +31,7 @@ class OperacaoInserirRequest {
 
   Map<String, dynamic> toJson() {
     return {
+      if(vendaLocal!=null) 'vendaLocal': vendaLocal,
       'descricao': descricao,
       if (recebimentosFinanceiros != null)
         'recebimentosFinanceiros':
@@ -247,6 +250,7 @@ class ItemVendaAtual {
 
 class OperacaoVendaInput {
   OperacaoVendaInput({
+    this.vendaLocal,
     required this.descricao,
     required this.idColaborador,
     required this.nomeColaborador,
@@ -256,6 +260,7 @@ class OperacaoVendaInput {
     this.receberDepois = false,
   });
 
+  final String? vendaLocal;
   final String descricao;
   final String idColaborador;
   final String nomeColaborador;
