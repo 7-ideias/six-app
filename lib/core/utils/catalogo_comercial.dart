@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/catalog_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -65,13 +66,14 @@ Future<void> calcularPreco(BuildContext context, TextEditingController custo,
   }
   var margem = true;
   double? taxa;
-  final resultado = await showDialog<double>(
+  final resultado = await showCatalogDialog<double>(
     context: context,
     builder: (ctx) => StatefulBuilder(builder: (ctx, atualizar) {
       final t = taxa;
       final preco = t == null || t < 0 || (margem && t >= 100)
           ? null : margem ? base / (1 - t / 100) : base * (1 + t / 100);
-      return AlertDialog(
+      return catalogDialog(
+        icon: const Icon(Icons.calculate_outlined),
         scrollable: true,
         title: Text(ctx.t('six.calc')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -83,11 +85,13 @@ Future<void> calcularPreco(BuildContext context, TextEditingController custo,
             selected: {margem},
             onSelectionChanged: (v) => atualizar(() => margem = v.first),
           ),
-          TextField(keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          const SizedBox(height: 16),
+        TextField(keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(suffixText: '%'),
             onChanged: (s) => atualizar(() => taxa =
                 ProdutoCadastroFormUtils.tryParseDecimal(s, numberFormat: formato))),
-          if (preco != null && preco.isFinite)
+          const SizedBox(height: 12),
+        if (preco != null && preco.isFinite)
             Text(numeroCatalogo(preco, formato, moeda: true), style: Theme.of(ctx).textTheme.headlineSmall),
         ]),
         actions: [

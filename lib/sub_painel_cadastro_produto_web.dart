@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/six_cached_network_image.dart';
+import 'package:sixpos/presentation/components/web/six_web_catalog_dialog.dart';
 import 'package:sixpos/presentation/components/concorrencia_catalogo.dart';
 import 'package:sixpos/data/models/atendimento_mobile_assets_model.dart';
 import 'package:sixpos/presentation/components/modo_catalogo.dart';
@@ -222,7 +224,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       context: context,
       barrierDismissible: false,
       barrierLabel: context.t('productCode.correct'),
-      builder: (dialog) => AlertDialog(
+      builder: (dialog) => SixWebCatalogDialog(
         scrollable: true,
         icon: const Icon(Icons.info_outline),
         title: Text(dialog.t('productCode.duplicateTitle')),
@@ -519,8 +521,10 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   }
 
   Future<bool> _confirmarFoto(String url) async=>await showSixWebAnimatedDialog<bool>(context:context,
-    builder:(ctx)=>AlertDialog(scrollable:true,title:Text(_rotulo('confirmPhoto')),
-      content:Image.network(url,height:230,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Icon(Icons.broken_image_outlined)),
+    builder:(ctx)=>SixWebCatalogDialog(
+        icon: const Icon(Icons.image_outlined),
+        scrollable:true,title:Text(_rotulo('confirmPhoto')),
+      content:SixCachedNetworkImage(imageUrl: url,height:230,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Icon(Icons.broken_image_outlined)),
       actions:[
         TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(_rotulo('cancel'))),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_rotulo('apply')))]))??false;
@@ -549,9 +553,15 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     if (_pode('CUSTO_VER') && (_numero(_precoVendaController) ?? double.infinity) < (_numero(_valorCustoController) ?? 0))
       Text(_rotulo('below')),
     for (int etapa = 0; etapa < _totalEtapas - 1; etapa++)
-      Card(child: ListTile(
+      SixWebCatalogCard(child: ListTile(
+          leading: Icon(switch (etapa) {
+            0 => Icons.inventory_2_outlined,
+            1 => Icons.sell_outlined,
+            2 => Icons.tune,
+            _ => Icons.receipt_long_outlined,
+          }, color: WebThemeTokens.of(context).info),
         title: Text(_rotulosEtapas[etapa]),
-        subtitle: etapa == 0 ? Text(_nomeProdutoController.text) : etapa == 1 ? Text(_precoVendaController.text) : null,
+        subtitle: etapa == 0 ? Text(_nomeProdutoController.text) : etapa == 1 ? Text(_precoVendaController.text.isEmpty ? _rotulo('noPrice') : _precoVendaController.text) : null,
         trailing: IconButton(tooltip: _rotulo('edit'), icon: const Icon(Icons.edit_outlined),
             onPressed: () => setState(() { _revisando = true; _etapaAtual = etapa; })),
       )),
@@ -559,7 +569,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
 
   final _abertos = <String>{};
   int _revisaoErro = 0;
-  Widget _expansivel(String chave, Widget conteudo) => Card(child: ExpansionTile(
+  Widget _expansivel(String chave, Widget conteudo) => SixWebCatalogCard(child: ExpansionTile(
+    shape: const Border(),
+    collapsedShape: const Border(),
     key: ValueKey((chave, _revisaoErro)), maintainState: true,
     initiallyExpanded: _abertos.contains(chave),
     onExpansionChanged: (aberto) {
@@ -595,7 +607,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     if (anterior == null || _ativo || !anterior.ativo) return true;
     final saldo = anterior.objEntradaSaidaProduto?.fold<double>(0, (s, m) => s + m.quantidade) ?? 0;
     if (saldo == 0) return true;
-    return await showSixWebAnimatedDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    return await showSixWebAnimatedDialog<bool>(context: context, builder: (ctx) => SixWebCatalogDialog(
+        icon: const Icon(Icons.pause_circle_outline),
       title: Text(_rotulo('inactivate')), content: Text(numeroCatalogo(saldo, _numberFormat())),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_rotulo('cancel'))),
@@ -650,7 +663,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     try {
       final lista = await _produtoService.catalogo('rascunhos') as List;
       if (!mounted) return;
-      final id = await showSixWebAnimatedDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      final id = await showSixWebAnimatedDialog<String>(context: context, builder: (ctx) => SixWebCatalogDialog(
+        icon: const Icon(Icons.drafts_outlined),
         title: Text(_rotulo('drafts')), scrollable: true,
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           if (lista.isEmpty) Text(_rotulo('empty')),
@@ -692,7 +706,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   Future<void> _sair() async {
     if (_isLoading || _saiu) return;
     if (_alterado || (!_isModoEdicao && (_nomeProdutoController.text.isNotEmpty || _imagensParaEnvio.isNotEmpty))) {
-      final acao = await showSixWebAnimatedDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      final acao = await showSixWebAnimatedDialog<String>(context: context, builder: (ctx) => SixWebCatalogDialog(
+        icon: const Icon(Icons.exit_to_app),
         title: Text(_rotulo('leave')), content: Text(_nomeProdutoController.text),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('resume'))),
@@ -713,7 +728,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     if (!mounted) return;
     if (widget.onCriado == null && !_isModoEdicao) {
       final acao = await showSixWebAnimatedDialog<String>(context: context, barrierDismissible: false,
-          builder: (ctx) => AlertDialog(scrollable: true, icon: const Icon(Icons.check_circle_outline),
+          builder: (ctx) => SixWebCatalogDialog(accent: WebThemeTokens.of(ctx).success, scrollable: true, icon: const Icon(Icons.check_circle_outline),
             title: Text(_rotulo('saved')), content: Text(produto.nomeProduto), actions: [
               TextButton(onPressed: () => Navigator.pop(ctx,'again'), child: Text(_rotulo('again'))),
               TextButton(onPressed: () => Navigator.pop(ctx,'view'), child: Text(_rotulo('view'))),
@@ -721,7 +736,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
             ]));
       if (!mounted) return;
       if (acao == 'view') {
-        await showSixWebAnimatedDialog<void>(context: context, builder: (ctx) => AlertDialog(
+        await showSixWebAnimatedDialog<void>(context: context, builder: (ctx) => SixWebCatalogDialog(
+        icon: const Icon(Icons.inventory_2_outlined),
           scrollable: true, title: Text(produto.nomeProduto),
           content: Text([produto.sku, produto.codigoDeBarras, _unidadeMedidaController.text,
               _precoVendaController.text, _quantidadeEntradaController.text].where((s) => s.isNotEmpty).join('\n')),
@@ -1565,7 +1581,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       await _sucesso(produto);
     } on ProdutoVinculado {
       if(!mounted)return;
-      final duplicar=await showSixWebAnimatedDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      final duplicar=await showSixWebAnimatedDialog<bool>(context:context,builder:(ctx)=>SixWebCatalogDialog(
+        icon: const Icon(Icons.content_copy),
         title:Text(_rotulo('blockedType')),actions:[
           TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(_rotulo('cancel'))),
           FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_rotulo('duplicate')))]));
@@ -3850,18 +3867,17 @@ class _CadastroModeOptionWeb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme colorScheme = theme.colorScheme;
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final Color backgroundColor =
-        selected ? tokens.selectedBackground : colorScheme.surface;
+        selected ? tokens.selectedBackground : tokens.cardBackground;
     final Color borderColor =
-        selected ? tokens.selectedBorder : colorScheme.outlineVariant;
+        selected ? tokens.selectedBorder : tokens.cardBorder;
     final Color iconSurface =
         selected
             ? tokens.info.withValues(alpha: 0.14)
-            : colorScheme.surfaceContainerHighest;
+            : tokens.surfaceMuted;
     final Color iconColor =
-        selected ? tokens.info : colorScheme.onSurfaceVariant;
+        selected ? tokens.info : tokens.secondaryText;
 
     return Semantics(
       button: true,
@@ -3872,9 +3888,11 @@ class _CadastroModeOptionWeb extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: onTap,
+          hoverColor: tokens.hoverBackground,
+          focusColor: tokens.selectedBackground,
           borderRadius: BorderRadius.circular(18),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: backgroundColor,
@@ -3921,7 +3939,7 @@ class _CadastroModeOptionWeb extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                          color: tokens.secondaryText,
                           height: 1.35,
                         ),
                       ),
@@ -3929,7 +3947,7 @@ class _CadastroModeOptionWeb extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                if(selected) const Icon(Icons.check_circle_rounded)
+                if (selected) Icon(Icons.check_circle_rounded, color: tokens.info)
                     else IconButton(onPressed:onTap,tooltip:context.t('six.start'),icon:const Icon(Icons.arrow_forward_rounded)),
               ],
             ),

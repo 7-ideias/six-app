@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/catalog_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/produto_service.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
@@ -100,7 +101,8 @@ mixin ValidacaoCodigoProduto<T extends StatefulWidget> on State<T> {
   Future<void> oferecerRestauracao(CodigoProdutoDuplicado? erro) async {
     final id=erro?.restaurarId;
     if(id==null || !mounted)return;
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final ok=await showCatalogDialog<bool>(context:context,builder:(ctx)=>catalogDialog(
+        icon: const Icon(Icons.restore_from_trash_outlined),
       title:Text(ctx.t('six.trash')),content:Text(erro?.nomeProduto??ctx.t('productCode.duplicate')),
       actions:[
         TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(ctx.t('six.cancel'))),

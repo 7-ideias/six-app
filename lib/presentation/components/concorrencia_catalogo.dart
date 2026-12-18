@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/catalog_dialog.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/produto_service.dart';
@@ -17,7 +18,8 @@ Future<(ProdutoModel,bool)?> compararCatalogo(BuildContext c, ProdutoService api
   final meus=chaves.where((k)=>jsonEncode(b[k])!=jsonEncode(a[k])).toSet();
   String t(String k)=>c.t('six.$k');
   String valor(dynamic v)=>v is List ? '${v.length}' : v?.toString()??'—';
-  Widget dialogo(BuildContext ctx)=>StatefulBuilder(builder:(ctx,atualizar)=>AlertDialog(
+  Widget dialogo(BuildContext ctx)=>StatefulBuilder(builder:(ctx,atualizar)=>catalogDialog(
+        icon: const Icon(Icons.compare_arrows), width: 660,
     scrollable:true,title:Text(t('conflict')),content:SizedBox(width:560,child:Column(mainAxisSize:MainAxisSize.min,children:[
       Text(t('reviewEach')),
       for(final k in chaves) CheckboxListTile(value:meus.contains(k),

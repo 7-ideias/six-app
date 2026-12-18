@@ -1,3 +1,6 @@
+import 'package:sixpos/presentation/components/six_cached_network_image.dart';
+import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
+import 'package:sixpos/presentation/components/catalog_dialog.dart';
 import 'package:sixpos/presentation/components/concorrencia_catalogo.dart';
 import 'package:sixpos/presentation/components/leitor_catalogo.dart';
 import 'package:sixpos/core/services/http_client_factory.dart';
@@ -97,7 +100,7 @@ class _CadastroProdutoMobileScreenState
       context: context,
       barrierDismissible: false,
       barrierLabel: context.t('productCode.correct'),
-      builder: (dialog) => AlertDialog(
+      builder: (dialog) => catalogDialog(
         scrollable: true,
         icon: const Icon(Icons.info_outline),
         title: Text(dialog.t('productCode.duplicateTitle')),
@@ -376,8 +379,10 @@ class _CadastroProdutoMobileScreenState
   }
 
   Future<bool> _confirmarFoto(String url) async=>await showDialog<bool>(context:context,
-    builder:(ctx)=>AlertDialog(scrollable:true,title:Text(_rotulo('confirmPhoto')),
-      content:Image.network(url,height:230,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Icon(Icons.broken_image_outlined)),
+    builder:(ctx)=>catalogDialog(
+        icon: const Icon(Icons.image_outlined),
+        scrollable:true,title:Text(_rotulo('confirmPhoto')),
+      content:SixCachedNetworkImage(imageUrl: url,height:230,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Icon(Icons.broken_image_outlined)),
       actions:[
         TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(_rotulo('cancel'))),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_rotulo('apply')))]))??false;
@@ -406,17 +411,40 @@ class _CadastroProdutoMobileScreenState
     if (_pode('CUSTO_VER') && (_numero(_precoVendaController) ?? double.infinity) < (_numero(_valorCustoController) ?? 0))
       Text(_rotulo('below')),
     for (int etapa = 0; etapa < _totalEtapas - 1; etapa++)
-      Card(child: ListTile(
+      _catalogCard(child: ListTile(
+          leading: Icon(switch (etapa) {
+            0 => Icons.inventory_2_outlined,
+            1 => Icons.sell_outlined,
+            2 => Icons.tune,
+            _ => Icons.receipt_long_outlined,
+          }, color: context.sixMobileColors.primary),
         title: Text(_rotulosEtapas[etapa]),
-        subtitle: etapa == 0 ? Text(_nomeController.text) : etapa == 1 ? Text(_precoVendaController.text) : null,
+        subtitle: etapa == 0 ? Text(_nomeController.text) : etapa == 1 ? Text(_precoVendaController.text.isEmpty ? _rotulo('noPrice') : _precoVendaController.text) : null,
         trailing: IconButton(tooltip: _rotulo('edit'), icon: const Icon(Icons.edit_outlined),
             onPressed: () => setState(() { _revisando = true; _etapaAtual = etapa; })),
       )),
   ]);
 
+  Widget _catalogCard({required Widget child}) {
+    final colors = context.sixMobileColors;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      color: colors.surface,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: colors.border),
+      ),
+      child: child,
+    );
+  }
+
   final _abertos = <String>{};
   int _revisaoErro = 0;
-  Widget _expansivel(String chave, Widget conteudo) => Card(child: ExpansionTile(
+  Widget _expansivel(String chave, Widget conteudo) => _catalogCard(child: ExpansionTile(
+    shape: const Border(),
+    collapsedShape: const Border(),
     key: ValueKey((chave, _revisaoErro)), maintainState: true,
     initiallyExpanded: _abertos.contains(chave),
     onExpansionChanged: (aberto) {
@@ -452,7 +480,8 @@ class _CadastroProdutoMobileScreenState
     if (anterior == null || _ativo || !anterior.ativo) return true;
     final saldo = anterior.objEntradaSaidaProduto?.fold<double>(0, (s, m) => s + m.quantidade) ?? 0;
     if (saldo == 0) return true;
-    return await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    return await showDialog<bool>(context: context, builder: (ctx) => catalogDialog(
+        icon: const Icon(Icons.pause_circle_outline),
       title: Text(_rotulo('inactivate')), content: Text(numeroCatalogo(saldo, _numberFormat())),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_rotulo('cancel'))),
@@ -507,7 +536,8 @@ class _CadastroProdutoMobileScreenState
     try {
       final lista = await _produtoService.catalogo('rascunhos') as List;
       if (!mounted) return;
-      final id = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      final id = await showDialog<String>(context: context, builder: (ctx) => catalogDialog(
+        icon: const Icon(Icons.drafts_outlined),
         title: Text(_rotulo('drafts')), scrollable: true,
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           if (lista.isEmpty) Text(_rotulo('empty')),
@@ -549,7 +579,8 @@ class _CadastroProdutoMobileScreenState
   Future<void> _sair() async {
     if (_isLoading || _saiu) return;
     if (_alterado || (!_isModoEdicao && (_nomeController.text.isNotEmpty || _imagensParaEnvio.isNotEmpty))) {
-      final acao = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      final acao = await showDialog<String>(context: context, builder: (ctx) => catalogDialog(
+        icon: const Icon(Icons.exit_to_app),
         title: Text(_rotulo('leave')), content: Text(_nomeController.text),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('resume'))),
@@ -570,7 +601,7 @@ class _CadastroProdutoMobileScreenState
     if (!mounted) return;
     if (widget.onCriado == null && !_isModoEdicao) {
       final acao = await showDialog<String>(context: context, barrierDismissible: false,
-          builder: (ctx) => AlertDialog(scrollable: true, icon: const Icon(Icons.check_circle_outline),
+          builder: (ctx) => catalogDialog(scrollable: true, icon: const Icon(Icons.check_circle_outline),
             title: Text(_rotulo('saved')), content: Text(produto.nomeProduto), actions: [
               TextButton(onPressed: () => Navigator.pop(ctx,'again'), child: Text(_rotulo('again'))),
               TextButton(onPressed: () => Navigator.pop(ctx,'view'), child: Text(_rotulo('view'))),
@@ -578,7 +609,8 @@ class _CadastroProdutoMobileScreenState
             ]));
       if (!mounted) return;
       if (acao == 'view') {
-        await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+        await showDialog<void>(context: context, builder: (ctx) => catalogDialog(
+        icon: const Icon(Icons.inventory_2_outlined),
           scrollable: true, title: Text(produto.nomeProduto),
           content: Text([produto.sku, produto.codigoDeBarras, _unidadeMedidaController.text,
               _precoVendaController.text, _quantidadeEntradaController.text].where((s) => s.isNotEmpty).join('\n')),
@@ -1053,7 +1085,8 @@ class _CadastroProdutoMobileScreenState
       await _sucesso(produto);
     } on ProdutoVinculado {
       if(!mounted)return;
-      final duplicar=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      final duplicar=await showDialog<bool>(context:context,builder:(ctx)=>catalogDialog(
+        icon: const Icon(Icons.content_copy),
         title:Text(_rotulo('blockedType')),actions:[
           TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(_rotulo('cancel'))),
           FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_rotulo('duplicate')))]));
@@ -3305,27 +3338,28 @@ class _CadastroModeOptionMobile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.sixMobileColors;
     return Semantics(
       button: true,
       selected: selected,
       label: title,
       child: Material(
         color: selected
-            ? SixMobilePalette.softAccentSurface
-            : SixMobilePalette.surface,
+            ? colors.softAccentSurface
+            : colors.surface,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(18),
           child: AnimatedContainer(
-            duration: Duration(milliseconds: 180),
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
             padding: EdgeInsets.all(14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
                 color: selected
-                    ? SixMobilePalette.highlightedBorder
-                    : SixMobilePalette.border,
+                    ? colors.strongBorder
+                    : colors.border,
                 width: selected ? 1.4 : 1,
               ),
             ),
@@ -3335,10 +3369,10 @@ class _CadastroModeOptionMobile extends StatelessWidget {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: SixMobilePalette.iconSurface,
+                    color: colors.iconSurface,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: ArteCadastro(artes:artes,icon:icon,color:SixMobilePalette.accent),
+                  child: ArteCadastro(artes:artes,icon:icon,color:colors.accent),
                 ),
                 SizedBox(width: 12),
                 Expanded(
@@ -3348,7 +3382,7 @@ class _CadastroModeOptionMobile extends StatelessWidget {
                       Text(
                         title,
                         style: TextStyle(
-                          color: SixMobilePalette.titleText,
+                          color: colors.titleText,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
@@ -3356,7 +3390,7 @@ class _CadastroModeOptionMobile extends StatelessWidget {
                       Text(
                         subtitle,
                         style: TextStyle(
-                          color: SixMobilePalette.mutedText,
+                          color: colors.mutedText,
                           fontSize: 12,
                           height: 1.3,
                         ),
@@ -3365,7 +3399,7 @@ class _CadastroModeOptionMobile extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: 8),
-                if(selected) const Icon(Icons.check_circle_rounded)
+                if (selected) Icon(Icons.check_circle_rounded, color: colors.primary)
                     else IconButton(onPressed:onTap,tooltip:context.t('six.start'),icon:const Icon(Icons.arrow_forward_rounded)),
               ],
             ),

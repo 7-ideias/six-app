@@ -1,3 +1,4 @@
+import 'six_cached_network_image.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/perfil_negocio_service.dart';
@@ -19,7 +20,16 @@ class ArteCadastro extends StatelessWidget {
     future:artes,builder:(_,snapshot){
       final url=snapshot.data?.asset(icon==Icons.bolt_outlined?AtendimentoMobileAssetSlot.resumido:AtendimentoMobileAssetSlot.completo)?.imagemUrl;
       final padrao=Icon(icon,color:color);
-      return url==null?padrao:Image.network(url,fit:BoxFit.contain,errorBuilder:(_,__,___)=>padrao);
+      if (url == null || url.isEmpty) return padrao;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: SixCachedNetworkImage(
+          imageUrl: url,
+          fit: BoxFit.contain,
+          placeholder: padrao,
+          errorBuilder: (_, __, ___) => padrao,
+        ),
+      );
     });
 }
 

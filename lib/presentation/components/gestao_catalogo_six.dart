@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/catalog_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/produto_service.dart';
@@ -9,7 +10,7 @@ import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'produto_markup.dart';
 
-Future<double?> precoRapido(BuildContext context, ProdutoModel item) async {
+Future<double?> precoRapido(BuildContext context, ProdutoModel item, {String? acao}) async {
   final locale = context.read<LocaleSettingsProvider>();
   final formato = ProdutoCadastroNumberFormat(decimalSeparator: locale.decimalSeparator,
       thousandSeparator: locale.thousandSeparator);
@@ -17,16 +18,21 @@ Future<double?> precoRapido(BuildContext context, ProdutoModel item) async {
       numeroCatalogo(item.precoVenda, formato, moeda: true));
   final custo = TextEditingController(text: numeroCatalogo(item.custoReferencia, formato, moeda: true));
   final ver = permiteCatalogo(context,'CUSTO_VER');
-  return showDialog<double>(context: context, builder: (ctx) => AlertDialog(
-    scrollable: true, title: Text(item.nomeProduto),
+  return showCatalogDialog<double>(context: context, builder: (ctx) => catalogDialog(
+        icon: const Icon(Icons.sell_outlined),
+    scrollable: true, title: Text(ctx.t('six.${acao ?? "review"}')),
     content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text([item.sku,item.codigoDeBarras].where((s) => s.isNotEmpty).join(' · ')),
+      Text(item.nomeProduto, style: Theme.of(ctx).textTheme.titleMedium),
+      if (item.sku.isNotEmpty || item.codigoDeBarras.isNotEmpty)
+        Text([item.sku,item.codigoDeBarras].where((s) => s.isNotEmpty).join(' · ')),
       if (ver && custo.text.isNotEmpty) Text('${ctx.t("six.cost")} ${custo.text}'),
-      TextField(controller: preco, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      const SizedBox(height: 16),
+      TextField(autofocus: true, controller: preco, keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [EntradaMonetaria(formato)], decoration: InputDecoration(labelText: ctx.t('six.price'))),
       if (ver) ...[
+        const SizedBox(height: 12),
         ProdutoMarkup(custo: custo, venda: preco, formato: formato),
-        TextButton(onPressed: () => calcularPreco(ctx,custo,preco,formato), child: Text(ctx.t('six.calc'))),
+        TextButton.icon(icon: const Icon(Icons.calculate_outlined), onPressed: () => calcularPreco(ctx,custo,preco,formato), label: Text(ctx.t('six.calc'))),
       ],
     ]),
     actions: [
@@ -39,12 +45,27 @@ Future<double?> precoRapido(BuildContext context, ProdutoModel item) async {
   ));
 }
 
-Future<bool> confirmarCatalogo(BuildContext context, String descricao) async =>
-    await showDialog<bool>(context: context,builder: (ctx) => AlertDialog(
-      title: Text(descricao), actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.t('six.cancel'))),
-        FilledButton(onPressed: () => Navigator.pop(ctx,true), child: Text(ctx.t('six.done'))),
-      ])) ?? false;
+Future<bool> confirmarCatalogo(BuildContext context, String descricao, {bool excluir = false}) async =>
+    await showCatalogDialog<bool>(
+      context: context,
+      builder: (ctx) => catalogDialog(
+        destructive: excluir,
+        icon: Icon(excluir ? Icons.delete_outline : Icons.help_outline),
+        title: Text(ctx.t(excluir ? 'six.delete' : 'common.confirm')),
+        content: Text(descricao),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.t('six.cancel'))),
+          FilledButton(
+            style: excluir ? FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ) : null,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.t(excluir ? 'six.delete' : 'common.continue')),
+          ),
+        ],
+      ),
+    ) ?? false;
 
 List<String> pendencias(ProdutoModel p, bool custos) => [
   if (p.precoPendente) 'noPrice',
@@ -59,8 +80,10 @@ Future<void> regrasDoCatalogo(BuildContext context) async {
   try{
       final r = Map<String,dynamic>.from(await api.catalogo('regras'));
       if (!context.mounted) return;
-      final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
-        builder: (ctx, atualizar) => AlertDialog(scrollable: true,title: Text(t('settings')),
+      final ok = await showCatalogDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+        builder: (ctx, atualizar) => catalogDialog(
+        icon: const Icon(Icons.settings_outlined),
+        scrollable: true,title: Text(t('settings')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             for (final e in {'estoque':'track','limites':'limits','negativo':'negative','fracionada':'fraction'}.entries)
               SwitchListTile(title: Text(t(e.value)), value: r[e.key] == true,
@@ -87,12 +110,13 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
   final filtros = <String>{};
   var termo = '';
   String t(String chave) => context.t('six.$chave');
-  final escolha = await showDialog<(String, ProdutoModel?)>(context: context, builder: (ctx) =>
+  final escolha = await showCatalogDialog<(String, ProdutoModel?)>(context: context, builder: (ctx) =>
     StatefulBuilder(builder: (ctx, atualizar) {
       final lista = itens.where((p) =>
         [p.nomeProduto,p.sku,p.codigoDeBarras].any((c) => c.toLowerCase().contains(termo)) &&
         (filtros.isEmpty || pendencias(p,ver).any(filtros.contains))).toList();
-      return AlertDialog(
+      return catalogDialog(
+        icon: const Icon(Icons.fact_check_outlined), scrollable: false, width: 680,
         title: Text(t('pending')),
         content: SizedBox(width: 620, height: MediaQuery.sizeOf(ctx).height * .62,
           child: ListView.builder(itemCount: lista.length + 1, itemBuilder: (_,i) {
@@ -165,7 +189,8 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
       final url='custos/${p.id}';
       final d=await api.catalogo(url,metodo:'POST');
       if(!context.mounted)return;
-      final aplicar=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      final aplicar=await showCatalogDialog<bool>(context:context,builder:(ctx)=>catalogDialog(
+        icon: const Icon(Icons.analytics_outlined),
         scrollable:true,title:Text(p.nomeProduto),content:Text([
           '${t("cost")} · ${d["custo"]??"—"}','${t("missing")} · ${d["ausentes"]}',
           '${t("ten")} · ${d["conferirDez"]}','${t("eligible")} · ${d["elegiveis"]}'
@@ -177,14 +202,15 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
         await api.catalogo(url,metodo:'POST',consulta:{'aplicar':'true','versao':d['versao'].toString()});
       }
     } else if (acao == 'delete') {
-      if (p == null || !await confirmarCatalogo(context,'${t("delete")} · ${p.nomeProduto}?')) return;
+      if (p == null || !await confirmarCatalogo(context,'${t("delete")} · ${p.nomeProduto}?', excluir: true)) return;
       await api.catalogo('lixeira/${p.id}/excluir', metodo: 'POST');
     } else {
       final lixo = acao == 'trash';
       var filtroHistorico='';
       final lista = await api.catalogo(lixo ? 'lixeira' : 'historico/${p!.id}') as List;
       if (!context.mounted) return;
-      final op = await showDialog<String>(context: context, builder: (ctx) => StatefulBuilder(builder:(ctx,atualizar)=>AlertDialog(
+      final op = await showCatalogDialog<String>(context: context, builder: (ctx) => StatefulBuilder(builder:(ctx,atualizar)=>catalogDialog(
+        icon: const Icon(Icons.history), width: 640,
         title: Text(t(acao)), scrollable: true, content: SizedBox(width: 530,child: Column(children: [
           if (lista.isEmpty) Text(t('empty')),
           if(!lixo) TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search)),
@@ -201,7 +227,7 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
               subtitle: Text('${x["data"]} · ${x["usuario"]} · ${x["origem"]}')),
         ])), actions:[TextButton(onPressed: () => Navigator.pop(ctx),child: Text(t('done')))])));
       if (!context.mounted || op == null) return;
-      if (op.endsWith('permanente') && !await confirmarCatalogo(context,t('forever'))) return;
+      if (op.endsWith('permanente') && !await confirmarCatalogo(context,t('forever'), excluir: true)) return;
       await api.catalogo('lixeira/$op',metodo:'POST');
     }
     if (context.mounted) await recarregar();
@@ -271,11 +297,14 @@ Future<bool?> qualidadeDoItem(BuildContext context, ProdutoService api, ProdutoM
           f?.cstIcms,f?.csosn,f?.cstPis,f?.cstCofins].any(tem),
     ),
   );
-  return showDialog<bool>(context: context,builder: (ctx) => AlertDialog(
+  return showCatalogDialog<bool>(context: context,builder: (ctx) => catalogDialog(
+        icon: const Icon(Icons.checklist_outlined),
     scrollable: true, title: Text(p.nomeProduto),
     content: Column(mainAxisSize: MainAxisSize.min, children: [
       Text('${ctx.t("produto.quality.title")} · ${qualidade.percentual}%'),
-      LinearProgressIndicator(value: qualidade.percentual / 100),
+      const SizedBox(height: 10),
+      LinearProgressIndicator(value: qualidade.percentual / 100, minHeight: 7, borderRadius: BorderRadius.circular(6)),
+      const SizedBox(height: 12),
       for (final sugestao in qualidade.melhorias)
         ListTile(title: Text(_melhoriaItem(ctx,sugestao.criterio)),
           trailing: editar ? const Icon(Icons.edit_outlined) : null,

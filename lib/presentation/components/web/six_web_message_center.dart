@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/six_cached_network_image.dart';
+import 'six_web_catalog_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/notificacao_service.dart';
@@ -175,24 +177,30 @@ class _CentralWebState extends State<_CentralWeb> with EstadoCentral<_CentralWeb
   }
 
   Widget _pedido(PedidoPreco d) {
-    final cores = Theme.of(context).colorScheme;
+    final cores = WebThemeTokens.of(context);
     final foto = d['foto']?.toString();
-    return Card(margin: const EdgeInsets.only(bottom: 12), child: Padding(
+    return SixWebCatalogCard(child: Padding(
       padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           if (foto != null && Uri.tryParse(foto)?.scheme == 'https') ...[
-            Image.network(foto, width: 54, height: 54, fit: BoxFit.contain,
+            SixCachedNetworkImage(imageUrl: foto, width: 54, height: 54, fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const Icon(Icons.inventory_2_outlined)),
             const SizedBox(width: 12),
           ],
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${d["nome"]} × ${d["quantidade"]}', style: Theme.of(context).textTheme.titleMedium),
-            Text([d['loja'] ?? d['empresa'], d['sku'], d['gtin']].where((s) => s != null && s != '').join(' · ')),
+            Text([d['loja'] ?? context.t('six.company'), d['sku'], d['gtin']].where((s) => s != null && s != '').join(' · ')),
           ])),
         ]),
         const SizedBox(height: 10),
-        Text(situacao(d), style: TextStyle(color: cores.primary, fontWeight: FontWeight.w700)),
-        Text(detalhesPedido(d)),
+        Container(
+          decoration: BoxDecoration(color: cores.selectedBackground, borderRadius: BorderRadius.circular(12)),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Text(situacao(d), style: TextStyle(color: cores.info, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(height: 8),
+        Text(detalhesPedido(d), style: TextStyle(color: cores.secondaryText)),
+        const SizedBox(height: 10),
         Wrap(spacing: 6, runSpacing: 4, children: [
           if (d['editar'] == true) TextButton(onPressed: ocupado ? null : () => cadastro(d),
             child: Text(context.t('six.viewFull'))),

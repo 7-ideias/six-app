@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import '../components/central_autorizacoes.dart';
 import '../components/mobile/six_mobile_selection_sheet.dart';
 import 'package:provider/provider.dart';
@@ -166,7 +167,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen>
             const SizedBox(height: 8),
             Row(children: [
               if (d['foto'] is String && Uri.tryParse(d['foto'])?.scheme == 'https') ...[
-                Image.network(d['foto'], width: 48, height: 48, fit: BoxFit.contain,
+                SixCachedNetworkImage(imageUrl: d['foto'], width: 48, height: 48, fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Icon(Icons.inventory_2_outlined)),
                 const SizedBox(width: 10),
               ],
@@ -176,8 +177,14 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen>
             if ([d['sku'],d['gtin']].any((s) => s != null && s != ''))
               Text([d['sku'],d['gtin']].where((s) => s != null && s != '').join(' · ')),
             const SizedBox(height: 8),
-            Text(situacao(d), style: TextStyle(color: cores.titleText, fontWeight: FontWeight.w700)),
-            Text(detalhesPedido(d)),
+            Container(
+          decoration: BoxDecoration(color: cores.softAccentSurface, borderRadius: BorderRadius.circular(12)),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Text(situacao(d), style: TextStyle(color: cores.titleText, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(height: 8),
+        Text(detalhesPedido(d), style: TextStyle(color: cores.mutedText)),
+        const SizedBox(height: 10),
             Wrap(spacing: 6, runSpacing: 4, children: [
               if (d['editar'] == true)
                 TextButton(onPressed: ocupado ? null : () => cadastro(d), child: Text(context.t('six.viewFull'))),

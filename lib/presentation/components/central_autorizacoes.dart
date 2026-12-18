@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/catalog_dialog.dart';
+import 'catalog_price_choice.dart';
 import 'package:sixpos/presentation/screens/notificacoes_mobile_screen.dart';
 import 'web/six_web_message_center.dart';
 import 'package:sixpos/core/services/notificacao_service.dart';
@@ -39,27 +41,38 @@ Future<List<PedidoPreco>> _pedidos() async {
   }
 }
 
-Future<(String,int,double?)?> _detalhes(BuildContext c, {bool recusa=false, int qt=1}) async {
+Future<(String,int,double?)?> _detalhes(BuildContext c, {required String nome, bool recusa=false, int qt=1}) async {
   final locale = c.read<LocaleSettingsProvider>();
   final formato = ProdutoCadastroNumberFormat(decimalSeparator: locale.decimalSeparator,
       thousandSeparator: locale.thousandSeparator);
   final motivo = TextEditingController();
   final quantidade = TextEditingController(text: qt.toString());
   final valor = TextEditingController();
-  return showDialog<(String,int,double?)>(context:c, builder:(ctx) => AlertDialog(
+  return showCatalogDialog<(String,int,double?)>(context:c, builder:(ctx) => catalogDialog(
+    destructive: recusa,
+    icon: Icon(recusa ? Icons.block : Icons.fact_check_outlined),
     scrollable:true, title:Text(ctx.t(recusa?'six.reject':'six.request')),
     content:Column(mainAxisSize:MainAxisSize.min,children:[
+      if (nome.isNotEmpty) ...[
+        Align(alignment: AlignmentDirectional.centerStart, child: Text(nome, style: Theme.of(ctx).textTheme.titleMedium)),
+        const SizedBox(height: 18),
+      ],
       if (!recusa) ...[
         TextField(controller:quantidade, keyboardType:TextInputType.number,
           decoration:InputDecoration(labelText:ctx.t('six.quantity'))),
+        const SizedBox(height: 16),
         TextField(controller:valor, inputFormatters:[EntradaMonetaria(formato)],
           keyboardType:const TextInputType.numberWithOptions(decimal:true),
           decoration:InputDecoration(labelText:ctx.t('six.hintPrice'))),
       ],
-      TextField(controller:motivo,maxLength:500,decoration:InputDecoration(labelText:ctx.t('six.reason'))),
+      if (!recusa) const SizedBox(height: 16),
+      TextField(controller:motivo,minLines:2,maxLines:4,maxLength:500,decoration:InputDecoration(labelText:ctx.t('six.reason'))),
     ]),actions:[
       TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(ctx.t('six.cancel'))),
-      FilledButton(onPressed:(){
+      FilledButton(style: recusa ? FilledButton.styleFrom(
+        backgroundColor: Theme.of(ctx).colorScheme.error,
+        foregroundColor: Theme.of(ctx).colorScheme.onError,
+      ) : null, onPressed:(){
         final n=int.tryParse(quantidade.text)??0;
         if(n>=qt) Navigator.pop(ctx,(motivo.text,n,ProdutoCadastroFormUtils.tryParseDecimal(valor.text,numberFormat:formato)));
       },child:Text(ctx.t(recusa?'six.reject':'six.request'))),
@@ -127,21 +140,23 @@ class VendaAutorizada {
           if(acesso?.podeCadastrarTipo(p.tipoProduto)==true) 'permanent',
           'request',
         ];
-        final acao=await showDialog<String>(context:c,builder:(ctx)=>SimpleDialog(
-          title:Text('${p.nomeProduto} · ${ctx.t("six.noPrice")}'),
-          children:[for(final opcao in opcoes) SimpleDialogOption(
-            onPressed:()=>Navigator.pop(ctx,opcao),child:Text(ctx.t('six.$opcao'))),
-            SimpleDialogOption(onPressed:()=>Navigator.pop(ctx),child:Text(ctx.t('six.cancel')))]));
+        final acao = await escolherPreco(
+          c,
+          nome: p.nomeProduto,
+          codigo: p.sku.isNotEmpty ? p.sku : p.codigoDeBarras,
+          quantidade: qt,
+          opcoes: opcoes,
+        );
         if(acao==null || !c.mounted) return null;
         String motivo='';
         double? valor;
         int quantidade=qt;
         if(acao=='request'){
-          final dados=await _detalhes(c,qt:qt);
+          final dados=await _detalhes(c,nome:p.nomeProduto,qt:qt);
           if(dados==null) return null;
           (motivo,quantidade,valor)=dados;
         } else {
-          valor=acao=='free'?0.0:await precoRapido(c,p);
+          valor=acao=='free'?0.0:await precoRapido(c,p,acao:acao);
           if(valor==null) return null;
           if(!c.mounted || (p.custoReferencia!=null && valor<p.custoReferencia! &&
             !await confirmarCatalogo(c,c.t('six.confirmBelow')))) return null;
@@ -443,14 +458,14 @@ mixin EstadoCentral<T extends StatefulWidget> on State<T> {
       double? valor;
       bool demais=false;
       if(acao=='reject'){
-        final resposta=await _detalhes(context,recusa:true);
+        final resposta=await _detalhes(context,nome:d['nome']?.toString() ?? '',recusa:true);
         if(resposta==null)return;
         motivo=resposta.$1;
       }else if(acao=='permanent'||acao=='saleOnly'){
         final p=ProdutoModel.fromJson({'id':d['produto'],'nomeProduto':d['nome'],
           'precoVenda':double.tryParse('${d["sugestao"]}'),'codigoDeBarras':d['gtin'],
           'detalhes':{'codigoInterno':d['sku']},'custoReferencia':d['custo']});
-        valor=await precoRapido(context,p);
+        valor=await precoRapido(context,p,acao:acao);
         if(!mounted||valor==null)return;
         if(acao=='permanent' && dados.any((x)=>x['empresa']==d['empresa']&&x['produto']==d['produto']&&
             x['estado']=='wait'&&x['meu']==false&&x['pedido']!=d['pedido'])){
