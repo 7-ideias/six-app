@@ -1,3 +1,6 @@
+import 'package:sixpos/data/models/recebimento_forma_input.dart';
+import 'package:sixpos/core/services/operator_lock.dart';
+import 'package:sixpos/presentation/components/operator_lock_gate.dart';
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart' show confirmarCatalogo;
 import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import 'presentation/components/web/web_commerce_switch_dialog.dart';
@@ -387,6 +390,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   @override
   void initState() {
     super.initState();
+    OperatorLock.instance.capture = _capturarVenda;
+    OperatorLock.instance.restore = _restaurarVenda;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) OperatorLock.instance.restoreIfReady();
+    });
     unawaited(_loadMemberships());
     NotificacaoService().addListener(_atualizarCentral);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -470,6 +478,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   @override
   void dispose() {
+    if (OperatorLock.instance.capture == _capturarVenda) {
+      OperatorLock.instance.capture = null;
+      OperatorLock.instance.restore = null;
+    }
     NotificacaoService().removeListener(_atualizarCentral);
     final shellRoute = _browserShellRoute;
     if (shellRoute != null) _browserRouter?.unregisterShell(shellRoute);
@@ -934,6 +946,74 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         ),
       ),
     );
+  }
+
+  LockData? _capturarVenda() {
+    if (!_possuiVendaEmAndamentoParaRetomar || _registrandoReceberDepois || _recebendoVendaNaoLiquidada) return null;
+    final cliente = _clienteIdentificado;
+    final aberta = _vendaNaoLiquidadaEmConsulta;
+    return {
+      'venda': _autorizada.snapshotBloqueio(),
+      'itens': [for (final item in _produtosSelecionados)
+        Map<String, dynamic>.of(item)..remove('imagem')..remove('produtoOriginal')],
+      if (cliente != null) 'cliente': {
+        ...cliente.toRequest().toJson(), 'id': cliente.id, 'idUsuario': cliente.idUsuario,
+        'idUnicoDaEmpresa': cliente.idUnicoDaEmpresa, 'ativo': cliente.ativo,
+        'saldoFiado': cliente.saldoFiado, 'bloqueadoFiado': cliente.bloqueadoFiado,
+      },
+      'nome': _clienteIdentificadoController.text,
+      'parcial': _pagamentoParcialConfirmado,
+      'descricoes': _descricoesFormaPagamentoPorCodigo,
+      'pagamentos': [for (final f in _formasPagamentoConfirmadas) {
+        'codigo': f.codigo, 'valor': f.valor, 'financeiro': f.financeiro?.toJson(),
+      }],
+      if (aberta != null) 'aberta': {
+        'idRecebimento': aberta.idRecebimento, 'idOperacaoApp': aberta.idOperacaoApp,
+        'idOperacaoFinanceira': aberta.idOperacaoFinanceira, 'codigoOperacao': aberta.codigoOperacao,
+        'descricao': aberta.descricao, 'status': aberta.status, 'permiteRevisao': aberta.permiteRevisao,
+        'valorOriginal': aberta.valorOriginal, 'valorAberto': aberta.valorAberto,
+        'idCliente': aberta.idCliente, 'nomeCliente': aberta.nomeCliente,
+        'codigoTipoRecebimento': aberta.codigoTipoRecebimento,
+        'formaPagamentoRealizada': aberta.formaPagamentoRealizada,
+        'nomeColaboradorCriacao': aberta.nomeColaboradorCriacao,
+        'idColaboradorCriacao': aberta.idColaboradorCriacao,
+        'itens': aberta.itens.map((i) => i.toJson()).toList(),
+        'recebimentos': [for (final r in aberta.recebimentos) {
+          'id': r.id, 'valorLiquidado': r.valorLiquidado, 'tipoLiquidacao': r.tipoLiquidacao,
+          'valorRestanteAntes': r.valorRestanteAntes, 'valorRestanteDepois': r.valorRestanteDepois,
+          'codigoTipoRecebimento': r.codigoTipoRecebimento, 'formaPagamentoRealizada': r.formaPagamentoRealizada,
+          'descricaoTipoRecebimento': r.descricaoTipoRecebimento,
+        }],
+      },
+    };
+  }
+
+  void _restaurarVenda(LockData draft) {
+    if (!mounted || _possuiVendaEmAndamentoParaRetomar) return;
+    setState(() {
+      _autorizada.restaurarBloqueio(draft['venda'] as LockData);
+      _produtosSelecionados.addAll((draft['itens'] as List).cast<LockData>());
+      _clienteIdentificadoController.text = draft['nome'] as String;
+      if (draft['cliente'] != null) _clienteIdentificado = ClienteUsuario.fromJson(draft['cliente']);
+      if (draft['aberta'] != null) _vendaNaoLiquidadaEmConsulta = VendaNaoLiquidadaModel.fromJson(draft['aberta']);
+      _pagamentoParcialConfirmado = draft['parcial'] == true;
+      _descricoesFormaPagamentoPorCodigo = Map<String, String>.from(draft['descricoes']);
+      for (final item in draft['pagamentos'] as List) {
+        final f = item['financeiro'];
+        _formasPagamentoConfirmadas.add(FormaPagamentoSelecionada(
+          codigo: item['codigo'], valor: (item['valor'] as num).toDouble(),
+          financeiro: f == null ? null : RecebimentoFormaInput(
+            codigo: f['codigo'], valor: (f['valor'] as num).toDouble(), descricao: f['descricao'],
+            contaFinanceiraId: f['contaFinanceiraId'], maquininhaId: f['maquininhaId'],
+            dataPrevista: f['dataPrevista'], contaCaixa: f['contaCaixa'] == true,
+            taxa: (f['taxa'] as num).toDouble(), recebimentoFuturo: f['recebimentoFuturo'] == true,
+          ),
+        ));
+      }
+      _vendaEscolhida = true;
+      _procedimentoVendaWebJaAvaliado = _produtosSelecionados.isNotEmpty;
+      _atualizarCamposDerivados();
+    });
   }
 
   bool get _possuiVendaEmAndamentoParaRetomar {
@@ -2727,6 +2807,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   KeyEventResult _handleAtalhoPdv(FocusNode node, KeyEvent event) {
+    if (OperatorLock.instance.blocked) return KeyEventResult.handled;
     const ignorar = KeyEventResult.ignored;
     const tratar = KeyEventResult.handled;
     if (event is! KeyDownEvent || _moduloAtual != ModuloCentralPDV.vendas ||

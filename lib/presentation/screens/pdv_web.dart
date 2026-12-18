@@ -779,10 +779,9 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                   ),
                 ),
               ),
-              Tooltip(
-                message:
-                    expandido
-                        ? (l10n?.pdvWebExitExpandedModeAction ??
+              const LockCashButton(),
+          Tooltip(
+            message: expandido ? (l10n?.pdvWebExitExpandedModeAction ??
                             'Sair do modo expandido')
                         : (l10n?.pdvWebExpandModeAction ??
                             'Expandir frente de caixa'),
@@ -885,6 +884,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
           title: Text(t('title')),
           content: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             secao('sale'),
+            linha('Ctrl + Shift + L', ctx.t('lock.action')),
             if (editar) ...[
               linha('F2', l10n.pdvWebSearchItemAction),
               linha('Shift + F2', t('reader')),

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import 'dart:async';
 
@@ -81,7 +82,10 @@ class PushNavigationService {
     _dispatching = false;
   }
 
+  void resumeAfterUnlock() => unawaited(_dispatchPendingIfPossible());
+
   Future<void> _dispatchPendingIfPossible() async {
+    if (OperatorLock.instance.blocked) return;
     if (_dispatching) {
       return;
     }

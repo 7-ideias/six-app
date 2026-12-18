@@ -86,6 +86,21 @@ class VendaAutorizada {
   // Vincula o incremento lido ao pedido, sem confundir quantidade e teto aprovado.
   final Map<String, int> _lotesPendentes = {};
 
+  Map<String, dynamic> snapshotBloqueio() => {
+    'id': id, 'aberta': aberta, 'especiais': especiais, 'lotes': _lotesPendentes,
+  };
+
+  void restaurarBloqueio(Map<String, dynamic> dados) {
+    id = dados['id'] as String;
+    aberta = dados['aberta'] as String?;
+    especiais
+      ..clear()
+      ..addAll(Map<String, PedidoPreco>.from(dados['especiais'] as Map));
+    _lotesPendentes
+      ..clear()
+      ..addAll(Map<String, int>.from(dados['lotes'] as Map));
+  }
+
   int loteAprovado(ProdutoModel produto) {
     final pedido = especiais[produto.id ?? produto.codigoDeBarras]?['pedido'];
     return _lotesPendentes[pedido?.toString()] ?? 1;

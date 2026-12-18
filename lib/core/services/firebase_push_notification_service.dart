@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -308,6 +309,7 @@ class FirebasePushNotificationService {
         },
         body: jsonEncode(<String, String>{
           'token': tokenNormalizado,
+        'dispositivo': await OperatorLock.deviceId(),
           'plataforma': _plataformaAtual(),
           'appVersion': '1.0.0',
         }),

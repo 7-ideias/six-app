@@ -1,3 +1,5 @@
+import 'package:sixpos/core/services/operator_lock.dart';
+import 'package:sixpos/presentation/components/operator_lock_gate.dart';
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart' show confirmarCatalogo;
 import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
@@ -168,6 +170,31 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       );
     }
     _carregarSessaoCaixa();
+    OperatorLock.instance.capture = _capturarVenda;
+    OperatorLock.instance.restore = _restaurarVenda;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) OperatorLock.instance.restoreIfReady();
+    });
+  }
+
+  LockData? _capturarVenda() {
+    if (_itens.isEmpty || _enviando || _editandoVendaNaoLiquidada) return null;
+    return {
+      'venda': _autorizada.snapshotBloqueio(),
+      'itens': _itens.map((item) => item.toVendaNaoLiquidadaItem().toJson()).toList(),
+    };
+  }
+
+  void _restaurarVenda(LockData draft) {
+    if (!mounted || _itens.isNotEmpty || _editandoVendaNaoLiquidada) return;
+    setState(() {
+      _autorizada.restaurarBloqueio(draft['venda'] as LockData);
+      for (final item in draft['itens'] as List) {
+        _itens.add(_VendaItemMobile.fromVendaNaoLiquidadaItem(VendaNaoLiquidadaItemModel.fromJson(item)));
+      }
+      _vendaEscolhida = true;
+      _procedimentoInicialConcluido = true;
+    });
   }
 
   int? _totalVendasAReceber;
@@ -212,6 +239,10 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   @override
   void dispose() {
+    if (OperatorLock.instance.capture == _capturarVenda) {
+      OperatorLock.instance.capture = null;
+      OperatorLock.instance.restore = null;
+    }
     _timerContador?.cancel();
     super.dispose();
   }
@@ -1017,7 +1048,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       initialContentSpacing: 4,
       scrollEffectOffset: 24,
       scrolledSurfaceOpacity: 0.66,
-      actions: escolha || (!skeleton && _aguardandoCaixaParaVenda) ? const <Widget>[] : <Widget>[
+      actions: escolha || (!skeleton && _aguardandoCaixaParaVenda) ? const <Widget>[LockCashButton()] : <Widget>[
+        const LockCashButton(),
         BotaoAutorizacoes(venda:_autorizada,incluir:_adicionarProdutoSelecionado),
         IconButton(
           tooltip: context.t('pdv.addProductOrService'),

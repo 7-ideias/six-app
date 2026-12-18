@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/operator_lock.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -59,6 +60,7 @@ Future<void> showNotification(
   String body, {
   String? payload,
 }) async {
+  if (OperatorLock.instance.blocked) return;
   const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
     'six_push_channel',
     'Six Push',
