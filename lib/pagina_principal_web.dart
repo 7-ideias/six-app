@@ -1599,9 +1599,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       return;
     }
 
-    final dynamic result = await showProdutoListaSelecaoWebDialog<dynamic>(
+    final result = await showProdutoListaSelecaoWebDialog<List<LoteProdutoPdvWeb>>(
       context: context,
       permitirSelecaoMultipla: true,
+      retornarLotesPdv: true,
       tipoInicial: tipoInicial,
       apenasAtivosNoBackend: true,
       widthFactor: 1,
@@ -1614,18 +1615,13 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       return;
     }
 
-    if (result is ProdutoModel) {
-      await _adicionarProdutoSelecionado(result);
-    } else if (result is List) {
-      final List<ProdutoModel> produtos = result
-          .whereType<ProdutoModel>()
-          .toList(growable: false);
-
-      if (produtos.isNotEmpty) {
-        await _adicionarProdutosSelecionados(produtos);
+    if (result != null) {
+      for (final item in result) {
+        if (!mounted) return;
+        await _adicionarProdutoSelecionado(item.produto, lote: item.quantidade);
       }
     }
-
+    if (!mounted) return;
     _restaurarFocoLeituraRapidaSeCabivel();
   }
 
@@ -2449,21 +2445,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     await _executarProcedimentoAposPrimeiroItemSeNecessario(
       deveExecutarProcedimento,
     );
-  }
-
-  Future<void> _adicionarProdutosSelecionados(
-    List<ProdutoModel> produtos,
-  ) async {
-    if ((_vendaNaoLiquidadaEmConsulta != null &&
-            !_vendaNaoLiquidadaPermiteEdicaoItens) ||
-        produtos.isEmpty) {
-      return;
-    }
-
-    for(final p in produtos){
-      if(!mounted) return;
-      await _adicionarProdutoSelecionado(p);
-    }
   }
 
   Future<void> _executarProcedimentoAposPrimeiroItemSeNecessario(
