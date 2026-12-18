@@ -1766,6 +1766,11 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
         runSpacing: 10,
         children: <Widget>[
           _buildCancelar(),
+          if (!_exibirResumo && widget.embedded)
+            Tooltip(
+              message: context.t('pdv.keys.review'),
+              child: const Text('Ctrl + Enter'),
+            ),
           if (_exibirResumo)
             OutlinedButton.icon(
               onPressed: _salvandoOperacao || _preparandoResumo
@@ -1945,6 +1950,17 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
               () => _escolherTipo(false),
           const SingleActivator(LogicalKeyboardKey.f9, includeRepeats: false):
               () => _escolherTipo(true),
+          for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter])
+            SingleActivator(key, control: true, includeRepeats: false): () {
+              // Nunca chamar a confirmação financeira a partir do resumo.
+              if (!_podeEscolherTipo || _carregandoFormas || !_distribuicaoValida() ||
+                  ModalRoute.isCurrentOf(context) == false) return;
+              if (widget.somenteSelecao) {
+                setState(() => _revisandoRecebimento = true);
+              } else {
+                _confirmarOperacao();
+              }
+            },
         },
         child: FocusScope(autofocus: true, child: painel),
       );

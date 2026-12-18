@@ -83,6 +83,14 @@ class VendaAutorizada {
   String id = _idVenda();
   final Map<String,PedidoPreco> especiais = {};
   final Map<String,ProdutoModel> produtos = {};
+  // Vincula o incremento lido ao pedido, sem confundir quantidade e teto aprovado.
+  final Map<String, int> _lotesPendentes = {};
+
+  int loteAprovado(ProdutoModel produto) {
+    final pedido = especiais[produto.id ?? produto.codigoDeBarras]?['pedido'];
+    return _lotesPendentes[pedido?.toString()] ?? 1;
+  }
+
   bool _ocupado=false;
 
   String? aberta;
@@ -97,6 +105,7 @@ class VendaAutorizada {
     final anterior=id;
     id=_idVenda();
     especiais.clear();
+    _lotesPendentes.clear();
     if(!manter && aberta==null && produtos.isNotEmpty) unawaited(_expirar(anterior));
     aberta=null;
     produtos.clear();
@@ -121,7 +130,7 @@ class VendaAutorizada {
     return [c.t('six.approved'),d['decisor'],if(hora!=null) TimeOfDay.fromDateTime(hora).format(c)].join(' · ');
   }
 
-  Future<ProdutoModel?> preparar(BuildContext c,ProdutoModel p,int qt) async {
+  Future<ProdutoModel?> preparar(BuildContext c, ProdutoModel p, int qt, {int lote = 1}) async {
     if(_ocupado) return null;
     _ocupado=true;
     final venda=id;
@@ -167,7 +176,14 @@ class VendaAutorizada {
         }) as Map);
         if(!c.mounted || venda!=id) return null;
         produtos[k]=p;
-        if(d['estado']!='approved'){ _aviso(c,'wait');return null; }
+        if (d['estado'] != 'approved') {
+          if (lote > 1 && d['pedido'] != null && d['quantidade'] == quantidade) {
+            final pedido = d['pedido'].toString();
+            _lotesPendentes.putIfAbsent(pedido, () => lote);
+          }
+          _aviso(c, 'wait');
+          return null;
+        }
         especiais[k]=d;
         if(d['alerta']==true && p.custoReferencia==null && !await confirmarCatalogo(c,c.t('six.confirmBelow')))return null;
         return p.copyWith(precoVenda:double.parse(d['valor'].toString()));

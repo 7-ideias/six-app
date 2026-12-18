@@ -17,6 +17,7 @@ import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
+import 'presentation/components/web/six_web_catalog_dialog.dart';
 import 'presentation/components/web/six_web_animated_dialog.dart';
 import 'package:sixpos/presentation/components/web/six_web_sale_processing.dart';
 import 'package:flutter/foundation.dart';
@@ -275,6 +276,9 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       TextEditingController();
 
   final FocusNode _atalhosFocusNode = FocusNode(debugLabel: 'pdv-shortcuts');
+  final _focoCarrinho = FocusNode(debugLabel: 'pdv-items', skipTraversal: true);
+  String? _linhaPdv;
+  static const _maxQuantidadePdv = 2147483647;
   final FocusNode _codigoBarrasFocusNode = FocusNode(
     debugLabel: 'barcode-field',
   );
@@ -481,6 +485,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     _vendasAReceberPollingTimer?.cancel();
     disconnectStomp();
     _bellAnimationController.dispose();
+    _focoCarrinho.dispose();
     _atalhosFocusNode.dispose();
     _codigoBarrasFocusNode.dispose();
     _barcodeInteractionFocusScopeNode
@@ -1365,7 +1370,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   void _abrirPainelNotificacoes({String? pedido}) {
     abrirAutorizacoes(context, pedido: pedido, mensagens: pedido == null,
-        venda: _autorizada, incluir: _adicionarProdutoSelecionado);
+        venda: _autorizada, incluir: _incluirProdutoAutorizado);
   }
 
   Widget _buildNotificationBellButton() {
@@ -1444,10 +1449,27 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _lerCodigoProduto(String entrada) async {
-    final codigo = entrada.trim();
+    var codigo = entrada.trim();
+    var lote = 1;
     if (codigo.isEmpty || !_pdvPodeEditarVenda || _consultandoCodigoProduto) return;
     void avisar(String chave) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t(chave))));
+    }
+    final separador = codigo.indexOf('*');
+    if (separador >= 0) {
+      final prefixo = codigo.substring(0, separador).trim();
+      final quantidade = RegExp(r'^[0-9]+$').hasMatch(prefixo) ? int.tryParse(prefixo) : null;
+      codigo = codigo.substring(separador + 1).trim();
+      if (quantidade == null || quantidade < 1 || quantidade > _maxQuantidadePdv ||
+          codigo.isEmpty || codigo.contains('*')) {
+        avisar('pdv.keys.invalid');
+        _codigoBarrasController.selection = TextSelection(
+          baseOffset: 0, extentOffset: _codigoBarrasController.text.length,
+        );
+        _restaurarFocoLeituraRapidaSeCabivel();
+        return;
+      }
+      lote = quantidade;
     }
     if (CodigoProduto.excedeLimite(codigo)) {
       avisar('productCode.tooLong');
@@ -1460,16 +1482,16 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       if (!mounted || _moduloAtual != ModuloCentralPDV.vendas || !_pdvPodeEditarVenda) return;
       for (final produto in produtos) {
         if (produto.correspondeCodigo(codigo)) {
-          await _adicionarProdutoSelecionado(produto);
+          await _adicionarProdutoSelecionado(produto, lote: lote);
           if (mounted) _codigoBarrasController.clear();
           return;
         }
       }
       final servicos=await catalogo.consultar(await ProdutoHelper.headersListagem('SERVICO',true));
-      if(!mounted||!_pdvPodeEditarVenda)return;
+      if (!mounted || _moduloAtual != ModuloCentralPDV.vendas || !_pdvPodeEditarVenda) return;
       for(final s in servicos){
         if(s.correspondeCodigo(codigo)){
-          await _adicionarProdutoSelecionado(s);
+          await _adicionarProdutoSelecionado(s, lote: lote);
           if(mounted)_codigoBarrasController.clear();
           return;
         }
@@ -2062,6 +2084,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   void _clearAllItemVisualState() {
+    _linhaPdv = null;
     for (final Timer timer in _itemVisualFeedbackTimersByItemKey.values) {
       timer.cancel();
     }
@@ -2071,6 +2094,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   void _clearItemVisualStateForKey(String itemKey) {
+    if (_linhaPdv == itemKey) _linhaPdv = null;
     _itemVisualFeedbackTimersByItemKey.remove(itemKey)?.cancel();
     _itemVisualFeedbackByItemKey.remove(itemKey);
     _itemRowKeysByItemKey.remove(itemKey);
@@ -2119,6 +2143,14 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       final GlobalKey? rowKey = _itemRowKeysByItemKey[itemKey];
       final BuildContext? rowContext = rowKey?.currentContext;
       if (rowContext == null) {
+        // A lista é virtualizada. Materializa o trecho que contém a linha.
+        final index = _produtosSelecionados.indexWhere(
+          (item) => _itemVisualKey(item) == itemKey,
+        );
+        if (index >= 0 && _produtosSelecionados.length > 1) {
+          final max = _gradeItensScrollController.position.maxScrollExtent;
+          _gradeItensScrollController.jumpTo(max * index / (_produtosSelecionados.length - 1));
+        }
         return;
       }
 
@@ -2295,20 +2327,34 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     });
   }
 
-  Future<void> _adicionarProdutoSelecionado(ProdutoModel produto) async {
+  Future<void> _incluirProdutoAutorizado(ProdutoModel produto) =>
+      _adicionarProdutoSelecionado(produto, lote: _autorizada.loteAprovado(produto));
+
+  Future<void> _adicionarProdutoSelecionado(ProdutoModel produto, {int lote = 1}) async {
     if (_vendaNaoLiquidadaEmConsulta != null &&
         !_vendaNaoLiquidadaPermiteEdicaoItens) {
       return;
     }
     final atual = _produtosSelecionados.indexWhere((item)=>_mesmoProduto(item,produto));
-    final autorizado = await _autorizada.preparar(context,produto,atual<0?1:(_produtosSelecionados[atual]['quantidade'] as int)+1);
-    if(!mounted || autorizado==null) return;
+    final anterior = atual < 0 ? 0 : (_produtosSelecionados[atual]['quantidade'] as int);
+    final total = anterior + lote;
+    if (lote <= 0 || total > _maxQuantidadePdv) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('pdv.keys.invalid'))));
+      return;
+    }
+    final venda = _autorizada.id;
+    final autorizado = await _autorizada.preparar(context, produto, total, lote: lote);
+    if (!mounted || autorizado == null || venda != _autorizada.id ||
+        !_autorizada.cabe(context, produto.id ?? produto.codigoDeBarras, total)) return;
+    final indice = _produtosSelecionados.indexWhere((item) => _mesmoProduto(item, produto));
+    if ((indice < 0 ? 0 : _produtosSelecionados[indice]['quantidade']) != anterior) return;
     produto=autorizado;
     final bool deveExecutarProcedimento =
         _deveExecutarProcedimentoNaPrimeiraInclusaoNoCarrinho;
     late final _PdvItemMutationResult mutation;
     setState(() {
-      mutation = _adicionarProdutoNaListaSemSetState(produto);
+      mutation = _adicionarProdutoNaListaSemSetState(produto, total);
+      _linhaPdv = mutation.itemKey;
       _atualizarCamposDerivados();
       _registerItemFeedbackWithoutSetState(
         mutation.itemKey,
@@ -2318,9 +2364,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       );
     });
 
-    if (mutation.isNewItem) {
-      _scrollToItemIfNeeded(mutation.itemKey);
-    }
+    _scrollToItemIfNeeded(mutation.itemKey);
 
     await _executarProcedimentoAposPrimeiroItemSeNecessario(
       deveExecutarProcedimento,
@@ -2403,6 +2447,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   _PdvItemMutationResult _adicionarProdutoNaListaSemSetState(
     ProdutoModel produto,
+    int quantidadeTotal,
   ) {
     final String tipoNormalizado = _normalizarTipoProdutoWeb(
       produto.tipoProduto,
@@ -2414,10 +2459,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     );
 
     if (indexExistente >= 0) {
-      final int quantidadeAtual =
-          (_produtosSelecionados[indexExistente]['quantidade'] ?? 1) as int;
       if(_autorizada.especiais.containsKey(produto.id)) _produtosSelecionados[indexExistente]['preco']=produto.precoVenda;
-      _produtosSelecionados[indexExistente]['quantidade'] = quantidadeAtual + 1;
+      _produtosSelecionados[indexExistente]['quantidade'] = quantidadeTotal;
       return _PdvItemMutationResult(
         itemKey: _itemVisualKey(_produtosSelecionados[indexExistente]),
         isNewItem: false,
@@ -2430,7 +2473,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       'codigo': produto.codigoDeBarras,
       'nome': produto.nomeProduto,
       'preco': produto.precoVenda,
-      'quantidade': 1,
+      'quantidade': quantidadeTotal,
       'tipoProduto': tipoNormalizado,
       'ehServico': _ehServicoTipoWeb(tipoNormalizado),
       'chaveItem': chaveProduto,
@@ -2528,6 +2571,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       return;
     }
 
+    if (novaQuantidade > _maxQuantidadePdv) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('pdv.keys.invalid'))));
+      return;
+    }
     if(!_autorizada.cabe(context,produto['id'].toString(),novaQuantidade)) return;
     final int quantidadeAtual = (produto['quantidade'] ?? 1) as int;
     if (quantidadeAtual == novaQuantidade) {
@@ -2553,7 +2600,9 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       _atualizarCamposDerivados();
     });
 
-    _restaurarFocoLeituraRapidaSeCabivel();
+    if (!_focoCarrinho.hasPrimaryFocus || novaQuantidade <= 0) {
+      _restaurarFocoLeituraRapidaSeCabivel();
+    }
   }
 
   void _removerProduto(Map<String, dynamic> produto) {
@@ -2665,64 +2714,118 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     _restaurarFocoLeituraRapidaSeCabivel();
   }
 
+  int get _indiceDoCarrinho =>
+      _produtosSelecionados.indexWhere((item) => _itemVisualKey(item) == _linhaPdv);
+
+  void _selecionarLinhaPdv(int index) {
+    if (!_pdvPodeEditarVenda || _produtosSelecionados.isEmpty) return;
+    final pos = index.clamp(0, _produtosSelecionados.length - 1).toInt();
+    final key = _itemVisualKey(_produtosSelecionados[pos]);
+    setState(() => _linhaPdv = key);
+    _focoCarrinho.requestFocus();
+    _scrollToItemIfNeeded(key);
+  }
+
   KeyEventResult _handleAtalhoPdv(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) {
-      return KeyEventResult.ignored;
-    }
+    const ignorar = KeyEventResult.ignored;
+    const tratar = KeyEventResult.handled;
+    if (event is! KeyDownEvent || _moduloAtual != ModuloCentralPDV.vendas ||
+        ModalRoute.isCurrentOf(context) == false || _overlayRecebimentoAberto ||
+        _aguardandoCaixaParaVenda || _consultandoCodigoProduto ||
+        _registrandoReceberDepois || _recebendoVendaNaoLiquidada) return ignorar;
 
-    if (_aguardandoCaixaParaVenda || _overlayRecebimentoAberto) {
-      return KeyEventResult.handled;
-    }
+    final kb = HardwareKeyboard.instance;
+    final key = event.logicalKey;
+    final leitor = _codigoBarrasFocusNode.hasFocus;
+    final editando = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<EditableText>() != null;
+    if (kb.isAltPressed || kb.isMetaPressed || (editando && !leitor)) return ignorar;
+    final digitando = leitor && _codigoBarrasController.text.isNotEmpty;
+    final grade = _focoCarrinho.hasPrimaryFocus;
 
-    if (_moduloAtual != ModuloCentralPDV.vendas) {
-      return KeyEventResult.ignored;
-    }
-
-    if (_vendaNaoLiquidadaEmConsulta != null) {
-      if (_podeReceberPdv && event.logicalKey == LogicalKeyboardKey.f8) {
-        _acionarRecebimentoPrincipal();
-        return KeyEventResult.handled;
-      }
-      if (event.logicalKey == LogicalKeyboardKey.escape) {
-        _confirmarSairDaConsultaVendaNaoLiquidada();
-        return KeyEventResult.handled;
-      }
-      if (!_vendaNaoLiquidadaPermiteEdicaoItens) {
-        return KeyEventResult.ignored;
-      }
-      if (event.logicalKey == LogicalKeyboardKey.f2) {
-        _abrirSelecaoProdutoWeb();
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.ignored;
-    }
-
-    if (!_atalhosContextuaisDisponiveis) {
-      return KeyEventResult.ignored;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.f2) {
-      _abrirSelecaoProdutoWeb();
-      return KeyEventResult.handled;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.f4) {
-      _abrirDialogClienteRapido();
-      return KeyEventResult.handled;
-    }
-
-    if (_podeReceberPdv && event.logicalKey == LogicalKeyboardKey.f8 &&
-        _produtosSelecionados.isNotEmpty) {
-      _acionarRecebimentoPrincipal();
-      return KeyEventResult.handled;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.escape) {
+    if (kb.isControlPressed) { // Preserva Ctrl+Del durante a edição do código.
+      if (key != LogicalKeyboardKey.delete || kb.isShiftPressed || digitando ||
+          _consultandoVendaNaoLiquidada || !_pdvPodeEditarVenda) return ignorar;
       _confirmarLimparVendaAtual();
-      return KeyEventResult.handled;
+      return tratar;
+    }
+    if (kb.isShiftPressed) {
+      if (key == LogicalKeyboardKey.f2 && _pdvPodeEditarVenda) {
+        _focarCodigoBarras();
+        return tratar;
+      }
+      if (key == LogicalKeyboardKey.f8) {
+        if (_pdvPodeEditarVenda && (_vendaPossuiItens || _consultandoVendaNaoLiquidada)) {
+          if (_consultandoVendaNaoLiquidada) {
+            _continuarVendaDepois();
+          } else {
+            _pausarVenda();
+          }
+        }
+        return tratar;
+      }
+      if (key == LogicalKeyboardKey.f9 && _podeReceberPdv) {
+        _abrirVendasAReceberWeb();
+        return tratar;
+      }
+      if (!grade || event.character != '+') return ignorar;
     }
 
-    return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.escape) {
+      if (grade) {
+        _focarCodigoBarras();
+      } else if (digitando) {
+        _codigoBarrasController.clear();
+        _focarCodigoBarras();
+      } else if (_consultandoVendaNaoLiquidada) {
+        _confirmarSairDaConsultaVendaNaoLiquidada();
+      } else if (!_vendaTemDadosTemporariosPreenchidos()) {
+        _cancelarNovaVenda();
+      } else {
+        _focarCodigoBarras();
+      }
+      return tratar;
+    }
+    if (key == LogicalKeyboardKey.f8 && _podeReceberPdv &&
+        (_consultandoVendaNaoLiquidada || _pdvPodeLancarVenda) &&
+        (_vendaPossuiItens || (_consultandoVendaNaoLiquidada && !_vendaNaoLiquidadaPermiteEdicaoItens))) {
+      _acionarRecebimentoPrincipal();
+      return tratar;
+    }
+    if (!_pdvPodeEditarVenda) return ignorar;
+    if (key == LogicalKeyboardKey.f2) {
+      _abrirSelecaoProdutoWeb();
+      return tratar;
+    }
+    if (key == LogicalKeyboardKey.f4 && _pdvPodeEditarCliente) {
+      _abrirDialogClienteRapido();
+      return tratar;
+    }
+    if (!_vendaPossuiItens || digitando) return ignorar;
+    final index = _indiceDoCarrinho;
+    if ((grade || leitor) &&
+        (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown)) {
+      final up = key == LogicalKeyboardKey.arrowUp;
+      _selecionarLinhaPdv(grade && index >= 0
+          ? index + (up ? -1 : 1)
+          : (index >= 0 ? index : (up ? _produtosSelecionados.length - 1 : 0)));
+      return tratar;
+    }
+    if (!grade || index < 0) return ignorar;
+    final item = _produtosSelecionados[index];
+    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+      _abrirEditorQuantidadeProduto(item);
+    } else if (key == LogicalKeyboardKey.delete) {
+      _removerProduto(item);
+    } else if (key == LogicalKeyboardKey.numpadAdd || key == LogicalKeyboardKey.plus ||
+        event.character == '+') {
+      _alterarQuantidade(item, 1);
+    } else if (key == LogicalKeyboardKey.minus || key == LogicalKeyboardKey.numpadSubtract) {
+      _alterarQuantidade(item, -1);
+    } else {
+      return ignorar;
+    }
+    return tratar;
   }
 
   Future<void> _continuarVendaDepois() async {
@@ -3350,7 +3453,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     return WebNavigationRegistry.activeItemsForPermissions(
       permissions,
       onApprovals: () {
-        if (mounted) abrirAutorizacoes(context, venda: _autorizada, incluir: _adicionarProdutoSelecionado);
+        if (mounted) abrirAutorizacoes(context, venda: _autorizada, incluir: _incluirProdutoAutorizado);
       },
       includeUnresolved: WebNavigationPermissionAdapter.includeUnresolvedFor(
         autorizacoesProvider,
