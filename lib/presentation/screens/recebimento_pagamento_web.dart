@@ -201,6 +201,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
   final CaixaApiClient _caixaApiClient = HttpCaixaApiClient();
   final Map<String, TextEditingController> _valorControllers =
       <String, TextEditingController>{};
+  final FocusNode _primeiroValorFocus = FocusNode(debugLabel: 'recebimento-valor');
 
   late List<_FormaPagamentoWeb> _formasPagamento;
   bool _salvandoOperacao = false;
@@ -343,6 +344,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
     for (final TextEditingController controller in _valorControllers.values) {
       controller.dispose();
     }
+    _primeiroValorFocus.dispose();
     super.dispose();
   }
 
@@ -569,6 +571,30 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
     return (totalDistribuido - widget.valorTotalVenda).abs() <= 0.009;
   }
 
+  bool get _podeEscolherTipo =>
+      !_salvandoOperacao && !_preparandoResumo && !_operacaoConcluida &&
+      !_revisandoRecebimento;
+
+  void _escolherTipo(bool parcial) {
+    if (!_podeEscolherTipo || ModalRoute.isCurrentOf(context) == false) return;
+    if (_tipoRecebimentoEscolhido && parcial == _recebimentoParcial) {
+      // Repetir o atalho não deve sobrescrever valores já digitados.
+      if (parcial) _focarValorParcial();
+      return;
+    }
+    _alterarTipoRecebimento(parcial);
+  }
+
+  void _focarValorParcial() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_recebimentoParcial || !_podeEscolherTipo ||
+          ModalRoute.isCurrentOf(context) == false ||
+          _primeiroValorFocus.context == null) return;
+      _primeiroValorFocus.requestFocus();
+    });
+  }
+
+
   void _alterarTipoRecebimento(bool parcial, {bool inicializar = false}) {
     if (_salvandoOperacao) return;
     if (_carregandoFormas) {
@@ -601,7 +627,10 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
     });
 
     if (_formasPagamento.isEmpty) return;
-    final _FormaPagamentoWeb primeiraForma = _formasPagamento.first;
+    final _FormaPagamentoWeb primeiraForma = _formasPagamento.firstWhere(
+      (forma) => forma.selecionado,
+      orElse: () => _formasPagamento.first,
+    );
     final TextEditingController controller = _controllerFor(primeiraForma);
     if (parcial) {
       if (primeiraEscolha ||
@@ -609,6 +638,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
         controller.clear();
         _alterarValorForma(primeiraForma, '');
       }
+      _focarValorParcial();
     } else {
       controller.text = _formatarValorDigitavel(widget.valorTotalVenda);
       _alterarValorForma(primeiraForma, controller.text);
@@ -1310,13 +1340,14 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
       final label = parcial
           ? _txt('recebimento.parcial', 'Parcial')
           : _txt('recebimento.total', 'Total');
+      final ink = destaque ? foreground : tokens.primaryText;
       return Semantics(
         selected: selected,
         child: FilledButton(
-          onPressed: _salvandoOperacao ? null : () => _alterarTipoRecebimento(parcial),
+          onPressed: _podeEscolherTipo ? () => _escolherTipo(parcial) : null,
           style: FilledButton.styleFrom(
             backgroundColor: destaque ? color : tokens.surfaceMuted,
-            foregroundColor: destaque ? foreground : tokens.primaryText,
+            foregroundColor: ink,
             side: BorderSide(color: destaque ? color : tokens.cardBorder),
             minimumSize: Size(0, inicial ? 80 : 56),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -1333,6 +1364,24 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
               ),
               const SizedBox(width: 10),
               Flexible(child: Text(label, textAlign: TextAlign.center)),
+              if (widget.embedded) ...[
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: ink.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: ink.withValues(alpha: 0.4)),
+                  ),
+                  child: Text(
+                    parcial ? 'F9' : 'F8',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: ink,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -1353,7 +1402,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
           ),
           const SizedBox(height: 14),
           LayoutBuilder(builder: (context, constraints) {
-            if (constraints.maxWidth < 340) {
+            if (constraints.maxWidth < 460) {
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 opcao(false),
                 const SizedBox(height: 10),
@@ -1436,7 +1485,10 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
     );
   }
 
-  Widget _buildPainelFormaPagamento(_FormaPagamentoWeb forma) {
+  Widget _buildPainelFormaPagamento(
+    _FormaPagamentoWeb forma, {
+    required bool primeira,
+  }) {
     final AppLocalizations? l10n = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
@@ -1462,6 +1514,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             children: <Widget>[
               Expanded(
                 child: TextField(
+                  focusNode: primeira ? _primeiroValorFocus : null,
                   controller: controller,
                   enabled: !_salvandoOperacao,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -1631,7 +1684,10 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
               ...formasVisiveis.map(
                 (_FormaPagamentoWeb forma) => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: _buildPainelFormaPagamento(forma),
+                  child: _buildPainelFormaPagamento(
+                    forma,
+                    primeira: forma == formasVisiveis.first,
+                  ),
                 ),
               ),
             if (!_carregandoFormas)
@@ -1882,7 +1938,16 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
       },
     );
     if (widget.embedded) {
-      return painel;
+      return CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          // F8 também abre o recebimento no PDV. Exigir uma nova pressão.
+          const SingleActivator(LogicalKeyboardKey.f8, includeRepeats: false):
+              () => _escolherTipo(false),
+          const SingleActivator(LogicalKeyboardKey.f9, includeRepeats: false):
+              () => _escolherTipo(true),
+        },
+        child: FocusScope(autofocus: true, child: painel),
+      );
     }
 
     return Scaffold(
@@ -1922,7 +1987,7 @@ class _RecebimentoPagamentoRouteSurface extends StatelessWidget {
         },
       },
       child: Focus(
-        autofocus: true,
+        skipTraversal: true,
         child: AnimatedBuilder(
           animation: animation,
           builder: (BuildContext context, Widget? animatedChild) {
