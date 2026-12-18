@@ -2898,8 +2898,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       _abrirEditorQuantidadeProduto(item);
     } else if (key == LogicalKeyboardKey.delete) {
       _removerProduto(item);
-    } else if (key == LogicalKeyboardKey.numpadAdd || key == LogicalKeyboardKey.plus ||
-        event.character == '+') {
+    } else if (key == LogicalKeyboardKey.numpadAdd || event.character == '+') {
       _alterarQuantidade(item, 1);
     } else if (key == LogicalKeyboardKey.minus || key == LogicalKeyboardKey.numpadSubtract) {
       _alterarQuantidade(item, -1);
