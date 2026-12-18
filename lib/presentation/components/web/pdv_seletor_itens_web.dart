@@ -453,7 +453,6 @@ class PdvBuscaWeb extends StatelessWidget {
 class PdvItemSelecaoWeb extends StatelessWidget {
   const PdvItemSelecaoWeb({
     super.key,
-    this.destacado = false,
     required this.grade,
     required this.nome,
     required this.codigo,
@@ -465,7 +464,7 @@ class PdvItemSelecaoWeb extends StatelessWidget {
     required this.onEditar,
     required this.onQuantidade,
   });
-  final bool grade, destacado;
+  final bool grade;
   final String nome, codigo, preco;
   final ProdutoImagemModel? imagem;
   final IconData icone;
@@ -525,12 +524,7 @@ class PdvItemSelecaoWeb extends StatelessWidget {
     final qtd = _acoes(context);
     return Material(
       color: selecionado ? tokens.selectedBackground : tokens.cardBackground,
-      shape: destacado
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(grade ? 12 : 6),
-              side: BorderSide(color: tokens.info, width: 2),
-            )
-          : grade
+      shape: grade
               ? RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
                 side: BorderSide(

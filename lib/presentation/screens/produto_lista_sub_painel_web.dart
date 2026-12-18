@@ -14,6 +14,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/produto_service.dart';
@@ -363,6 +364,9 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       unawaited(_salvarPreferenciasEstoqueWeb());
     }
     _resultadosPdv.removeListener(_mudouFocoPdv);
+    for (final linha in _linhasPdv.values) {
+      linha.dispose();
+    }
     _buscaPdv.dispose();
     _resultadosPdv.dispose();
     _scrollPdv.dispose();
@@ -1278,15 +1282,24 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   }
 
   void _mudouFocoPdv() {
-    if (mounted && _atalhosPdv) setState(() {});
+    if (!mounted || !_atalhosPdv) return;
+    _linhasPdv[_indicePdv]?.value = _resultadosPdv.hasPrimaryFocus;
   }
 
   final _buscaPdv = FocusNode();
   final _resultadosPdv = FocusNode(skipTraversal: true);
   final _scrollPdv = ScrollController();
   int _colunasPdv = 1;
-  int _indicePdv = -1;
-  GlobalKey _alvoPdv = GlobalKey();
+  final _linhasPdv = <int, _DestaqueLinhaPdv>{};
+  int _posicaoPdv = -1;
+  int get _indicePdv => _posicaoPdv;
+
+  set _indicePdv(int indice) {
+    if (_posicaoPdv == indice) return;
+    _linhasPdv[_posicaoPdv]?.value = false;
+    _posicaoPdv = indice;
+    _linhasPdv[indice]?.value = _resultadosPdv.hasPrimaryFocus;
+  }
 
   bool get _atalhosPdv =>
       _selecaoPdv && widget.retornarLotesPdv && widget.permitirSelecaoMultipla;
@@ -1363,30 +1376,40 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   }
 
   void _moverPdv(int indice) {
-    _resultadosPdv.requestFocus();
-    final alvo = GlobalKey();
-    setState(() {
-      _indicePdv = indice;
-      _alvoPdv = alvo;
-    });
-    void revelar(int tentativa) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || alvo != _alvoPdv || _scrollPdv.positions.length != 1 ||
-            !_resultadosPdv.hasPrimaryFocus) return;
-        final item = alvo.currentContext;
-        if (item != null) {
-          Scrollable.ensureVisible(item, alignment: 0.5);
-        } else if (tentativa < 2) {
-          // O sliver ainda pode não ter construído a linha fora da janela.
-          final pos = _scrollPdv.position;
-          final n = _revisandoPdv ? _produtosSelecionados.length : produtosFiltrados.length;
-          if (n < 2 || !pos.hasContentDimensions) return;
-          _scrollPdv.jumpTo(pos.maxScrollExtent * indice / (n - 1));
-          revelar(tentativa + 1);
+    if (_resultadosPdv.hasPrimaryFocus && indice == _indicePdv) return;
+    if (!_resultadosPdv.hasPrimaryFocus) _resultadosPdv.requestFocus();
+    _indicePdv = indice;
+    _revelarLinhaPdv(indice);
+  }
+
+  void _revelarLinhaPdv(int indice, [int tentativa = 0]) {
+    if (!mounted || indice != _indicePdv || tentativa > 3) return;
+    if (_scrollPdv.positions.length == 1) {
+      final pos = _scrollPdv.position;
+      final alvo = _linhasPdv[indice]?.chave.currentContext?.findRenderObject();
+      if (pos.hasContentDimensions && alvo is RenderBox &&
+          alvo.attached && alvo.hasSize) {
+        // Só role a distância necessária para mostrar a linha inteira.
+        final janela = RenderAbstractViewport.maybeOf(alvo);
+        if (janela != null) {
+          final inicio = janela.getOffsetToReveal(alvo, 0).offset;
+          final fim = inicio + alvo.size.height - pos.viewportDimension;
+          final destino = inicio < pos.pixels ? inicio : math.max(pos.pixels, fim);
+          final offset = destino.clamp(pos.minScrollExtent, pos.maxScrollExtent).toDouble();
+          if ((offset - pos.pixels).abs() > 0.5) pos.jumpTo(offset);
+          return;
         }
-      });
+      }
+      if (tentativa == 1 && alvo == null && pos.hasContentDimensions) {
+        // Fora do cache do sliver, aproxime e refine após o layout.
+        final n = _revisandoPdv ? _produtosSelecionados.length : produtosFiltrados.length;
+        if (n > 1) pos.jumpTo(pos.maxScrollExtent * indice / (n - 1));
+      }
     }
-    revelar(0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _revelarLinhaPdv(indice, tentativa + 1);
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   void _revisarPdv() {
@@ -1556,10 +1579,8 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         final produto = itens[index];
         final quantidade =
             _produtosSelecionados[_chaveProduto(produto)]?.quantidade ?? 0;
-        final foco = _atalhosPdv && _resultadosPdv.hasPrimaryFocus && index == _indicePdv;
-        return PdvItemSelecaoWeb(
-          key: foco ? _alvoPdv : ValueKey(_chaveProduto(produto)),
-          destacado: foco,
+        final item = PdvItemSelecaoWeb(
+          key: ValueKey(_chaveProduto(produto)),
           grade: _usarGrade && !_revisandoPdv,
           nome:
               produto.nomeProduto.trim().isEmpty
@@ -1574,6 +1595,29 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
           onEditar: () => _abrirEditorQuantidadeSelecionada(produto),
           onQuantidade:
               (delta) => _alterarQuantidadeSelecionada(produto, delta),
+        );
+        if (!_atalhosPdv) return item;
+        final destaque = _linhasPdv.putIfAbsent(
+          index,
+          () => _DestaqueLinhaPdv(
+            _resultadosPdv.hasPrimaryFocus && index == _indicePdv,
+          ),
+        );
+        final raio = _usarGrade && !_revisandoPdv ? 12.0 : 6.0;
+        return ValueListenableBuilder<bool>(
+          key: destaque.chave,
+          valueListenable: destaque,
+          child: item,
+          builder: (context, ativo, child) => DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(raio),
+              border: ativo
+                  ? Border.all(color: WebThemeTokens.of(context).info, width: 2)
+                  : null,
+            ),
+            child: child,
+          ),
         );
       },
     );
@@ -4944,6 +4988,12 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   String _precoFormatado(double valor) {
     return context.read<LocaleSettingsProvider>().formatCurrency(valor);
   }
+}
+
+class _DestaqueLinhaPdv extends ValueNotifier<bool> {
+  _DestaqueLinhaPdv(bool ativo) : super(ativo);
+
+  final chave = GlobalKey();
 }
 
 class LoteProdutoPdvWeb {
