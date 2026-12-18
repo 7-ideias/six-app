@@ -36,6 +36,85 @@ void main() {
     UsuarioProvider().clear();
   });
 
+  testWidgets('PDV lista livres primeiro e exige escolha entre vários', (tester) async {
+    for (final tema in _themeCases) {
+      final info = Completer<InformacoesBasicasCaixaResponse>()
+        ..complete(InformacoesBasicasCaixaResponse(
+          idsGuichesOcupados: {'caixa-1'},
+          possuiSessaoAberta: true, tiposRecebimento: [], caixas: [], formas: [],
+          caixaOuGuiche: [
+            _cashDesk(nome: 'Caixa 1'),
+            _cashDesk(id: '2', nome: 'Caixa 2'),
+            _cashDesk(id: '3', nome: 'Caixa 3'),
+          ],
+        ));
+      final api = _FakeCaixaApiClient(infoCompleter: info, startClosed: true);
+      await _pumpCash(tester, themeCase: tema, fake: api, admin: true,
+          paraVenda: true, size: const Size(390, 1200));
+      expect(find.text('Abertura de caixa'), findsOneWidget);
+      expect(find.byIcon(Icons.settings_outlined), findsNothing);
+      expect(find.text('Filtrar caixas'), findsNothing);
+      expect(find.text('Caixa livre'), findsNWidgets(2));
+      final ocupado = find.byKey(const ValueKey('pdv-caixa-caixa-1'));
+      final livre = find.byKey(const ValueKey('pdv-caixa-2'));
+      expect(tester.widget<ListTile>(ocupado).enabled, isFalse);
+      expect(tester.getTopLeft(livre).dy, lessThan(tester.getTopLeft(ocupado).dy));
+      final abrir = find.widgetWithText(FilledButton, 'Abrir caixa e continuar');
+      expect(tester.widget<FilledButton>(abrir).onPressed, isNull);
+      await tester.tap(livre);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ListTile>(livre).selected, isTrue);
+      expect(tester.widget<FilledButton>(abrir).onPressed, isNotNull);
+      expect(api.movimentosCalls, 0);
+      expect(api.resumoCalls, 0);
+    }
+  });
+
+  testWidgets('PDV sem caixa livre não oferece abertura', (tester) async {
+    final info = Completer<InformacoesBasicasCaixaResponse>()
+      ..complete(InformacoesBasicasCaixaResponse(
+        idsGuichesOcupados: {'caixa-1'},
+        possuiSessaoAberta: true, tiposRecebimento: [], caixas: [], formas: [],
+        caixaOuGuiche: [_cashDesk(nome: 'Caixa 1')],
+      ));
+    final api = _FakeCaixaApiClient(infoCompleter: info, startClosed: true);
+    await _pumpCash(tester, themeCase: _darkTheme, fake: api, paraVenda: true);
+    expect(find.text('Todos os guichês estão ocupados'), findsOneWidget);
+    expect(find.text('Abrir caixa e continuar'), findsNothing);
+    expect(find.byTooltip('Atualizar'), findsOneWidget);
+  });
+
+  testWidgets('PDV seleciona o único livre e retorna após confirmar', (tester) async {
+    final api = _FakeCaixaApiClient(startClosed: true);
+    await _pumpMobile(tester, brightness: Brightness.dark, child: Builder(
+      builder: (context) => TextButton(
+        onPressed: () => Navigator.push<void>(context, MaterialPageRoute<void>(
+          builder: (_) => ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
+            create: (_) => _PermissoesCaixa(true),
+            child: OperacoesCaixaMobileScreen(
+              aberturaParaVenda: true,
+              caixaService: CaixaService(apiClient: api),
+              usuarioAtualLoader: () async {},
+              collaboratorNameProvider: () => _operatorName,
+            ),
+          ),
+        )),
+        child: const Text('PDV'),
+      ),
+    ));
+    await tester.tap(find.text('PDV'));
+    await tester.pumpAndSettle();
+    await _tapText(tester, 'Abrir caixa e continuar');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Abrir caixa').last);
+    await tester.pumpAndSettle();
+    expect(api.openCalls, 1);
+    expect(api.lastOpenRequest?.idCaixaOuGuiche, 'caixa-1');
+    expect(api.lastOpenRequest?.idResponsavel, isNull);
+    expect(find.text('PDV'), findsOneWidget);
+    expect(find.byType(OperacoesCaixaMobileScreen), findsNothing);
+  });
+
   testWidgets('admin seleciona responsável e abre exatamente o caixa livre', (tester) async {
     for (final tema in _themeCases) {
       final minha = _openSession(nomeCaixa: 'Caixa 1');
@@ -680,6 +759,7 @@ Future<void> _pumpCash(
   required _ThemeCase themeCase,
   required _FakeCaixaApiClient fake,
   String? idCaixaInicial,
+  bool paraVenda = false,
   bool admin = false,
   Size size = const Size(390, 900),
   double textScale = 1,
@@ -695,6 +775,7 @@ Future<void> _pumpCash(
     settle: settle,
     admin: admin,
     child: OperacoesCaixaMobileScreen(
+      aberturaParaVenda: paraVenda,
       idCaixaInicial: idCaixaInicial,
       caixaService: CaixaService(apiClient: fake),
       usuarioAtualLoader: () async {},

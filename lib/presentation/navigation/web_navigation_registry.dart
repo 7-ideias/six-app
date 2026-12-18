@@ -347,13 +347,31 @@ abstract final class WebNavigationRegistry {
     destination: WebNavigationDestination.operationsReturns,
   );
 
+  static WebNavigationItem _withApprovals(WebNavigationItem item, VoidCallback? open) {
+    if (open == null || item.id != WebNavigationIds.operations) return item;
+    return WebNavigationItem(
+      id: item.id, labelKey: item.labelKey, labelFallback: item.labelFallback,
+      icon: item.icon, visibility: item.visibility, destination: item.destination,
+      children: [
+        ...item.children,
+        WebNavigationItem(
+          id: 'operations.approvals', labelKey: 'six.requests', labelFallback: 'Autorizações',
+          icon: Icons.fact_check_outlined,
+          visibility: const WebNavigationVisibilityRule.authenticated(),
+          onActivate: open,
+        ),
+      ],
+    );
+  }
+
   static List<WebNavigationItem> activeItemsForPermissions(
     Set<WebNavigationPermission> grantedPermissions, {
     bool includeUnresolved = true,
+    VoidCallback? onApprovals,
   }) {
     final List<WebNavigationItem> visible = <WebNavigationItem>[
       for (final WebNavigationItem item in activeItems)
-        if (item.visibleForPermissions(
+        if (_withApprovals(item, onApprovals).visibleForPermissions(
               grantedPermissions,
               includeUnresolved: includeUnresolved,
             )

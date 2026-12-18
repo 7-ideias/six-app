@@ -11,6 +11,7 @@ import '../controllers/mobile_card_order_preference_controller.dart';
 import '../controllers/pdv_selecao_imagens_controller.dart';
 import 'mobile/six_mobile_reorderable_card.dart';
 import 'six_cached_network_image.dart';
+import 'six_visual_asset_shimmer.dart';
 
 class FrenteCaixaCards extends StatefulWidget {
   const FrenteCaixaCards({
@@ -189,6 +190,7 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                       };
                       Widget card() {
                         final url = imagens.url(id.codigo);
+                        const shimmer = SixVisualAssetShimmer(borderRadius: 0);
                         Widget fallback() => Image.asset(
                           'assets/images/$asset.webp',
                           fit: BoxFit.contain,
@@ -207,12 +209,18 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                                     child: SizedBox.expand(
                                       child:
                                           url == null
-                                              ? fallback()
+                                              ? (imagens.carregando
+                                                  ? shimmer
+                                                  : fallback())
                                               : SixCachedNetworkImage(
                                                 imageUrl: url,
+                                                placeholder: shimmer,
                                                 fit: BoxFit.cover,
                                                 errorBuilder:
-                                                    (_, __, ___) => fallback(),
+                                                    (_, __, ___) =>
+                                                        imagens.carregando
+                                                            ? shimmer
+                                                            : fallback(),
                                               ),
                                     ),
                                   ),

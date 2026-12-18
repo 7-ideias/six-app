@@ -40,6 +40,13 @@ class AuthRefreshException implements Exception {
 }
 
 class AuthService {
+  static final operatorScope = ValueNotifier<(String, String)?>(null);
+
+  static void _publishScope(String? user, String? company) {
+    operatorScope.value = user == null || user.isEmpty || company == null || company.isEmpty
+        ? null : (user, company);
+  }
+
   static const String _accessTokenKey = 'accessToken';
   static const String _refreshTokenKey = 'refreshToken';
   static const String _userDataKey = 'userData';
@@ -323,6 +330,7 @@ class AuthService {
 
     if (kIsWeb) _webSessionConfirmed = true;
     final selected = prefs.getString(_empresaIdKey);
+    _publishScope(currentSubject, selected);
     if (selected != null) {
       await NotificacaoService().selectInbox(currentSubject, selected);
     }
@@ -458,6 +466,7 @@ class AuthService {
   }
 
   Future<void> _clearLocalAuthData() async {
+    operatorScope.value = null;
     UsuarioProvider().clear();
     await NotificacaoService().selectInbox(null, null);
     _webSessionConfirmed = false;
@@ -486,12 +495,18 @@ class AuthService {
   /// Only a selection completed by the picker can be resumed automatically.
   Future<void> prepareLoginCompany({required bool newEntry}) async {
     final prefs = await SharedPreferences.getInstance();
+    final user = _extrairSubjectDoJwt(prefs.getString(_accessTokenKey));
+    final company = prefs.getString(_empresaIdKey);
+    if (user != null && company != null && prefs.getBool('pdv.lock.$user.$company') == true) {
+      return;
+    }
     if (newEntry || prefs.getBool(_confirmedCompanyKey) != true) {
       await beginLoginCompanySelection();
     }
   }
 
   Future<void> beginLoginCompanySelection() async {
+    operatorScope.value = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_confirmedCompanyKey);
     await prefs.remove(_empresaIdKey);
@@ -527,6 +542,7 @@ class AuthService {
       await prefs.setBool(_confirmedCompanyKey, true);
     }
     if (clearBillingBlock) paymentRequiredCompany.value = null;
+    _publishScope(subject, normalized);
     await notifications.selectInbox(subject, normalized);
   }
 
@@ -537,6 +553,7 @@ class AuthService {
     final subject = company == null
         ? null
         : _extrairSubjectDoJwt(prefs.getString(_accessTokenKey));
+    _publishScope(subject, company);
     await NotificacaoService().selectInbox(subject, company);
   }
 

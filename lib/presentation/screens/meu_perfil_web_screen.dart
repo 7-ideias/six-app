@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/operator_lock_gate.dart';
 import 'meus_comercios_web.dart';
 import '../../l10n/comercios_conta_texts.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
@@ -802,8 +803,9 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showDialog<void>(context: context, builder: (_) => const MeusComerciosWeb()),
           ),
-          ListTile(
-            leading: const Icon(Icons.lock_outline),
+          const ChangeOperatorPin(),
+              ListTile(
+                leading: const Icon(Icons.lock_outline),
             title: Text(passwordRecoveryText(context, 'change')),
             subtitle: Text(
               passwordRecoveryText(

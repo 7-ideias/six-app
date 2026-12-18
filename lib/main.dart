@@ -1,3 +1,5 @@
+import 'package:sixpos/core/services/operator_lock.dart';
+import 'package:sixpos/presentation/components/operator_lock_gate.dart';
 import 'presentation/components/connection_gate.dart';
 import 'presentation/screens/admin_push_campaigns_web_page.dart';
 import 'dart:async';
@@ -94,6 +96,7 @@ void main() async {
     await FirebasePushNotificationService.initializeBeforeRunApp();
   }
 
+  OperatorLock.instance.bind();
   runApp(
     MultiProvider(
       providers: [
@@ -146,7 +149,7 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
-  Future<bool> didPopRoute() async => ConnectionGate.locked;
+  Future<bool> didPopRoute() async => OperatorLock.instance.blocked || ConnectionGate.locked;
 
   late final WebAppRouter _webRouter = WebAppRouter(
     navigatorKey: PushNavigationService.navigatorKey,
@@ -665,7 +668,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             ))),
           ]);
         }
-        return ConnectionGate(child: ValueListenableBuilder<String?>(
+        return OperatorLockGate(
+          exit: () async {
+            await AuthService().logout();
+            await _returnToLogin();
+          },
+          child: ConnectionGate(child: ValueListenableBuilder<String?>(
           valueListenable: paymentRequiredCompany,
           builder: (context, requiredCompany, _) {
             final company =
@@ -706,7 +714,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               ],
             );
           },
-        ));
+        )));
       },
       locale: localeProvider.currentLocale,
       supportedLocales: LocaleSettingsProvider.supportedLocales,

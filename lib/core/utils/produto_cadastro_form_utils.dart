@@ -15,6 +15,9 @@ class ProdutoCadastroNumberFormat {
 class ProdutoCadastroFormData {
   const ProdutoCadastroFormData({
     required this.id,
+    this.versaoCatalogo,
+    this.herdarRegras = true,
+    this.limitesInformados = false,
     required this.ativo,
     required this.favorito,
     required this.disponivelParaCatalogo,
@@ -64,6 +67,9 @@ class ProdutoCadastroFormData {
   final bool ativo;
   final bool favorito;
   final bool disponivelParaCatalogo;
+  final int? versaoCatalogo;
+  final bool herdarRegras;
+  final bool limitesInformados;
   final String codigoDeBarras;
   final String nomeProduto;
   final String tipoProduto;
@@ -317,14 +323,16 @@ class ProdutoCadastroFormUtils {
       data.precoVenda,
       numberFormat: data.numberFormat,
     );
-    final String valorVendaEntradaText = data.valorVendaEntrada.trim();
-    final double valorVendaEntrada =
-        valorVendaEntradaText.isEmpty &&
-            data.usarPrecoVendaComoValorEntradaQuandoVazio
-        ? precoVenda
-        : parseDecimal(valorVendaEntradaText, numberFormat: data.numberFormat);
+    final valorVendaEntrada = precoVenda;
 
     return ProdutoModel(
+      versaoCatalogo: data.versaoCatalogo,
+      herdarRegras: data.herdarRegras,
+      limitesInformados: data.limitesInformados,
+      limiteMinimo: tryParseDecimal(data.estoqueMinimo, numberFormat: data.numberFormat),
+      limiteMaximo: tryParseDecimal(data.estoqueMaximo, numberFormat: data.numberFormat),
+      precoPendente: data.precoVenda.trim().isEmpty,
+      custoReferencia: tryParseDecimal(data.valorCusto, numberFormat: data.numberFormat),
       id: data.id,
       ativo: data.ativo,
       favorito: data.favorito,
@@ -368,7 +376,9 @@ class ProdutoCadastroFormUtils {
         ),
       ),
       objEntradaSaidaProduto: <ObjEntradaSaidaProduto>[
-        ObjEntradaSaidaProduto(
+        if (data.id == null && normalizarTipo(data.tipoProduto) != tipoServico &&
+            parseDecimal(data.quantidadeEntrada, numberFormat: data.numberFormat) > 0)
+          ObjEntradaSaidaProduto(
           quantidade: parseDecimal(
             data.quantidadeEntrada,
             numberFormat: data.numberFormat,
@@ -439,17 +449,7 @@ class ProdutoCadastroFormUtils {
       normalized = normalized.replaceAll(decimalSeparator, '.');
     }
 
-    normalized = normalized.replaceAll(RegExp(r'[^0-9.\-]'), '');
-    if (normalized.isEmpty || normalized == '-' || normalized == '.') {
-      return null;
-    }
-
-    final int firstDot = normalized.indexOf('.');
-    if (firstDot != -1) {
-      normalized =
-          normalized.substring(0, firstDot + 1) +
-          normalized.substring(firstDot + 1).replaceAll('.', '');
-    }
+    if (!RegExp(r'^-?[0-9]+(?:\.[0-9]+)?$').hasMatch(normalized)) return null;
 
     return double.tryParse(normalized);
   }

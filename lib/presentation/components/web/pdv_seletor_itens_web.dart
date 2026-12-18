@@ -12,9 +12,49 @@ import '../six_cached_network_image.dart';
 
 const double _larguraAcoesLista = 148;
 
+class PdvTeclaWeb extends StatelessWidget {
+  const PdvTeclaWeb(this.tecla, {super.key});
+  final String tecla;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = WebThemeTokens.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      decoration: BoxDecoration(
+        color: tokens.surfaceMuted,
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: tokens.cardBorder),
+      ),
+      child: Text(
+        tecla,
+        maxLines: 1,
+        style: TextStyle(
+          color: tokens.primaryText,
+          fontSize: 11,
+          height: 1.2,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+Widget _comTecla(String label, String tecla, bool exibir) {
+  if (!exibir) return Text(label);
+  return Wrap(
+    spacing: 7,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [Text(label), PdvTeclaWeb(tecla)],
+  );
+}
+
 class PdvSeletorItensWeb extends StatelessWidget {
   const PdvSeletorItensWeb({
     super.key,
+    this.atalhos = false,
+    this.scroll,
+    this.onColunas,
     required this.tipo,
     required this.onTipo,
     required this.onAtualizar,
@@ -32,6 +72,9 @@ class PdvSeletorItensWeb extends StatelessWidget {
     required this.itemBuilder,
   });
 
+  final bool atalhos;
+  final ScrollController? scroll;
+  final ValueChanged<int>? onColunas;
   final String tipo, subtotal;
   final ValueChanged<String> onTipo;
   final VoidCallback onAtualizar, onRevisar, onLimpar, onConfirmar;
@@ -97,7 +140,9 @@ class PdvSeletorItensWeb extends StatelessWidget {
                         icon: const Icon(Icons.refresh_rounded),
                       ),
                     IconButton(
-                      tooltip: context.t('common.close'),
+                      tooltip: atalhos
+                            ? "${context.t('common.close')} (Esc)"
+                            : context.t('common.close'),
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -105,7 +150,14 @@ class PdvSeletorItensWeb extends StatelessWidget {
                 ),
                 if (!revisando) ...[
                   const SizedBox(height: 6),
-                  _AbasCategoria(tipo: tipo, onTipo: onTipo),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      children: [
+                        _AbasCategoria(tipo: tipo, onTipo: onTipo),
+                        if (atalhos) const PdvTeclaWeb('F4'),
+                      ],
+                    ),
                   if (controles != null) ...[
                     const SizedBox(height: 12),
                     controles!,
@@ -123,7 +175,9 @@ class PdvSeletorItensWeb extends StatelessWidget {
             1,
             ((largura + 12) / (225 * math.max(1.0, scale) + 12)).floor(),
           );
+          onColunas?.call(colunas);
           final resultados = CustomScrollView(
+            controller: scroll,
             key: ValueKey((tipo, revisando, grade)),
             primary: false,
             shrinkWrap: true,
@@ -201,7 +255,7 @@ class PdvSeletorItensWeb extends StatelessWidget {
     final resumo = TextButton.icon(
       onPressed: selecionados ? onRevisar : null,
       icon: Icon(revisando ? Icons.expand_less : Icons.expand_more, size: 18),
-      label: Text(context.pdvSelectedItems(quantidade)),
+      label: _comTecla(context.pdvSelectedItems(quantidade), 'F9', atalhos),
     );
     final valor = Text(
       '${context.t('pdv.selection.subtotal')}  $subtotal',
@@ -209,7 +263,7 @@ class PdvSeletorItensWeb extends StatelessWidget {
     );
     final confirmar = FilledButton(
       onPressed: selecionados ? onConfirmar : null,
-      child: Text(context.t('pdv.selection.addToSale')),
+      child: _comTecla(context.t('pdv.selection.addToSale'), 'F8', atalhos),
     );
     final dados = Wrap(
       spacing: 10,
@@ -333,6 +387,7 @@ class _AbasCategoria extends StatelessWidget {
 class PdvBuscaWeb extends StatelessWidget {
   const PdvBuscaWeb({
     super.key,
+    this.atalhos = false,
     required this.busca,
     required this.modos,
     required this.filtros,
@@ -341,7 +396,7 @@ class PdvBuscaWeb extends StatelessWidget {
     required this.onFiltros,
   });
   final Widget busca, modos, filtros;
-  final bool abertos;
+  final bool abertos, atalhos;
   final int ativos;
   final VoidCallback onFiltros;
 
@@ -351,18 +406,23 @@ class PdvBuscaWeb extends StatelessWidget {
     final botao = OutlinedButton.icon(
       onPressed: onFiltros,
       icon: Icon(abertos ? Icons.expand_less : Icons.tune_rounded, size: 18),
-      label: Text(ativos == 0 ? label : '$label ($ativos)'),
+      label: _comTecla(ativos == 0 ? label : '$label ($ativos)', 'Shift+F2', atalhos),
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        final modo = SizedBox(
-          width: math.min(constraints.maxWidth, 196),
-          child: modos,
+        final modo = Wrap(
+          spacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(width: math.min(constraints.maxWidth, 196), child: modos),
+            if (atalhos) const PdvTeclaWeb('Shift+F4'),
+          ],
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (constraints.maxWidth >= 660)
+            if (constraints.maxWidth >= (atalhos ? 840 : 660) *
+                math.max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14))
               Row(
                 children: [
                   Expanded(child: busca),
@@ -464,8 +524,7 @@ class PdvItemSelecaoWeb extends StatelessWidget {
     final qtd = _acoes(context);
     return Material(
       color: selecionado ? tokens.selectedBackground : tokens.cardBackground,
-      shape:
-          grade
+      shape: grade
               ? RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
                 side: BorderSide(

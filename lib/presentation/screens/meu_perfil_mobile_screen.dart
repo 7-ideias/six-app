@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/operator_lock_gate.dart';
 import 'meus_comercios_mobile.dart';
 import '../../l10n/comercios_conta_texts.dart';
 import 'esqueceu_senha_mobile.dart';
@@ -675,8 +676,9 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MeusComerciosMobile())),
           ),
-          ListTile(
-            leading: const Icon(Icons.lock_outline),
+          const ChangeOperatorPin(),
+              ListTile(
+                leading: const Icon(Icons.lock_outline),
             title: Text(passwordRecoveryText(context, 'change')),
             subtitle: Text(
               passwordRecoveryText(

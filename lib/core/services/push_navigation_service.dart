@@ -1,3 +1,5 @@
+import 'package:sixpos/core/services/operator_lock.dart';
+import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -80,7 +82,10 @@ class PushNavigationService {
     _dispatching = false;
   }
 
+  void resumeAfterUnlock() => unawaited(_dispatchPendingIfPossible());
+
   Future<void> _dispatchPendingIfPossible() async {
+    if (OperatorLock.instance.blocked) return;
     if (_dispatching) {
       return;
     }
@@ -99,8 +104,15 @@ class PushNavigationService {
     _dispatching = true;
     bool handledWithSuccess = false;
     try {
-      final ResolvedPushNavigation navigation = _resolver.resolve(intent);
-      await Future<void>.sync(() => executor(navigation));
+      if(intent.payload['tipoDeEvento']=='AUTORIZACAO_PRECO'){
+        await WidgetsBinding.instance.endOfFrame;
+        final ctx=navigatorKey.currentState?.overlay?.context;
+        if(ctx==null || !ctx.mounted) return;
+        await abrirAutorizacoes(ctx,pedido:intent.payload['pedido']?.toString());
+      }else{
+        final ResolvedPushNavigation navigation = _resolver.resolve(intent);
+        await Future<void>.sync(() => executor(navigation));
+      }
       if (_pendingIntent?.dedupKey == intent.dedupKey) {
         _pendingIntent = null;
       }

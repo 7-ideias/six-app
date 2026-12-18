@@ -172,12 +172,21 @@ void main() {
     await tester.tap(consulta);
     await tester.pump();
 
+    final autorizacoes = find.byKey(
+      const ValueKey<String>('atendimento-action-approvals'),
+    );
+    await tester.ensureVisible(autorizacoes);
+    await tester.pumpAndSettle();
+    await tester.tap(autorizacoes);
+    await tester.pump();
+
     expect(navigations, <String>[
       'PdvMobileScreen',
       'AtendimentosTecnicosMobileScreen',
       'OperacoesCaixaMobileScreen',
       'DevolucoesProdutosMobileScreen',
       'ConsultaVendasMobileScreen',
+      'NotificacoesMobileScreen',
     ]);
     expect(find.text('Em breve'), findsNothing);
   });
@@ -505,7 +514,7 @@ void _expectActionCardHierarchy(WidgetTester tester) {
   );
   final reference = size('new-sale');
   expect(reference.height, greaterThan(reference.width));
-  for (final id in ['new-service', 'consult-sales', 'cash', 'return', 'purchases']) {
+  for (final id in ['new-service', 'consult-sales', 'cash', 'return', 'purchases', 'approvals']) {
     expect(size(id), reference, reason: id);
   }
 }

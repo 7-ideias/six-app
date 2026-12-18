@@ -1,3 +1,7 @@
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
+import 'package:sixpos/core/utils/catalogo_comercial.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -245,6 +249,9 @@ class _CategoriasProdutosServicosWebPageState
   }
 
   Future<void> _alternarStatus(CategoriaCatalogoModel categoria) async {
+    if(categoria.ativo && categoria.itensVinculados>0 &&
+        !await confirmarCatalogo(context,'${categoria.nome} · ${context.t("six.impact")} · ${categoria.itensVinculados}')) return;
+    if(!mounted)return;
     final CategoriaCatalogoRequest request = CategoriaCatalogoRequest(
       nome: categoria.nome,
       descricao: categoria.descricao,
@@ -338,7 +345,7 @@ class _CategoriasProdutosServicosWebPageState
   }
 
   Widget _novaCategoria() => FilledButton.icon(
-    onPressed: _loading ? null : () => _abrirFormulario(),
+    onPressed: _loading || !permiteCatalogo(context,'CATEGORIA_CRIAR') ? null : () => _abrirFormulario(),
     icon: const Icon(Icons.add_rounded),
     label: Text(context.t('agenda.category.create')),
     style: SixWebActionStyles.primary(context),
@@ -710,7 +717,7 @@ class _CategoriasProdutosServicosWebPageState
       alignment: WrapAlignment.end,
       children: <Widget>[
         OutlinedButton.icon(
-          onPressed: _loading ? null : () => _alternarStatus(categoria),
+          onPressed: _loading || !permiteCatalogo(context,'CATEGORIA_INATIVAR') ? null : () => _alternarStatus(categoria),
           icon: Icon(
             categoria.ativo
                 ? Icons.visibility_off_outlined
@@ -721,13 +728,13 @@ class _CategoriasProdutosServicosWebPageState
         ),
         OutlinedButton.icon(
           onPressed:
-              _loading ? null : () => _abrirFormulario(categoria: categoria),
+              _loading || !permiteCatalogo(context,'CATEGORIA_EDITAR') ? null : () => _abrirFormulario(categoria: categoria),
           icon: const Icon(Icons.edit_outlined),
           label: const Text('Editar'),
           style: SixWebActionStyles.secondary(context),
         ),
         IconButton.outlined(
-          onPressed: _loading ? null : () => _confirmarExclusao(categoria),
+          onPressed: _loading || context.read<ColaboradorAutorizacoesProvider?>()?.ehAdministrador!=true ? null : () => _confirmarExclusao(categoria),
           tooltip: 'Excluir',
           icon: const Icon(Icons.delete_outline_rounded),
           style: _iconDangerStyle(),
@@ -1103,7 +1110,7 @@ class _CategoriaCatalogoDialogState extends State<_CategoriaCatalogoDialog> {
                 subtitle: const Text(
                   'Categorias inativas podem continuar visíveis para histórico.',
                 ),
-                onChanged: (bool value) => setState(() => _ativo = value),
+                onChanged: permiteCatalogo(context,'CATEGORIA_INATIVAR')?(bool value) => setState(() => _ativo = value):null,
               ),
             ],
           ),

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/operator_lock_settings.dart';
 import 'regras_assistencia_mobile.dart';
 import '../components/mobile/six_mobile_action_card.dart';
 import '../controllers/mobile_card_order_preference_controller.dart';
@@ -711,6 +712,14 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
           fallback: 'Operação',
         ),
         items: <ManagementSettingsItemData>[
+          if (context.watch<ColaboradorAutorizacoesProvider>().ehAdministrador)
+            ManagementSettingsItemData(
+              title: context.t('lock.title'),
+              subtitle: context.t('lock.timeout'),
+              icon: Icons.lock_outline,
+              maturity: ManagementSettingsMaturity.functional,
+              onTap: () => _navigateTo(context, const OperatorLockSettings(mobile: true)),
+            ),
           if (context.watch<ColaboradorAutorizacoesProvider>().ehAdministrador)
             ManagementSettingsItemData(
               title: context.t('os.rule.title'),

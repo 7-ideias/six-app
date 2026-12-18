@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/catalogo_comercial.dart' show permiteCatalogo;
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/pdv_categoria_button.dart';
 import 'package:sixpos/core/utils/catalogo_selecao_pdv.dart';
@@ -135,6 +137,14 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
   bool get _selecaoPdv => widget.isSelecao && widget.apenasAtivosNoBackend;
   CatalogoSelecaoPdv? _catalogoPdv;
   int _consultaPdv = 0;
+
+  String _precoComercial(ProdutoModel p){
+    final ver=permiteCatalogo(context,'CUSTO_VER');
+    return [if(p.precoPendente||p.precoVenda==0)context.t('six.noPrice') else _formatCurrency(p.precoVenda),
+      if(ver&&p.margemReduzida)context.t('six.reduced'),
+      if(ver&&p.abaixoDoCusto)context.t('six.below'),
+      if(ver&&p.custoReferencia==null)context.t('six.noCost')].join(' · ');
+  }
 
   List<ProdutoModel> todosProdutos = <ProdutoModel>[];
   List<ProdutoModel> produtosFiltrados = <ProdutoModel>[];
@@ -614,6 +624,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
     final ProdutoDetalhesModel? detalhes = produto.detalhes;
     final List<String> camposPesquisaveis = <String>[
       produto.nomeProduto,
+      produto.sku,
       produto.codigoDeBarras,
       produto.modeloProduto,
       produto.objCategoria?.nomeCategoria ?? '',
@@ -622,7 +633,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
       detalhes?.descricao ?? '',
       detalhes?.marca ?? '',
       detalhes?.fabricante ?? '',
-      _formatCurrency(produto.precoVenda),
+      _precoComercial(produto),
       produto.precoVenda.toStringAsFixed(2),
       produto.precoVenda.toString(),
     ];
@@ -952,6 +963,10 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                         bottomPadding,
                       ),
                       children: <Widget>[
+        if (!isSelecao) Align(alignment: Alignment.centerRight,
+          child: TextButton.icon(icon: const Icon(Icons.manage_search), label: Text(context.t('six.pending')),
+            onPressed: () => gestaoCatalogo(context,_produtoService,todosProdutos,_recarregar,
+              (copia) => _abrirCadastro(produto: copia,tipoInicial: copia.tipoProduto)))) ,
                         if (isSelecao)
                           SixStaggeredEntry(
                             delay: Duration(milliseconds: 70),
@@ -1910,7 +1925,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
         produto.nomeProduto.isEmpty
             ? _t('produto.webList.itemWithoutName', 'Item sem nome')
             : produto.nomeProduto;
-    final String preco = _formatCurrency(produto.precoVenda);
+    final String preco = _precoComercial(produto);
     final String codigo = produto.codigoDeBarras.trim();
 
     return Padding(
@@ -2218,7 +2233,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                           ],
                         ),
                         child: Text(
-                          _formatCurrency(produto.precoVenda),
+                          _precoComercial(produto),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -2602,7 +2617,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                             ),
                             SizedBox(width: 10),
                             Text(
-                              _formatCurrency(produto.precoVenda),
+                              _precoComercial(produto),
                               style: TextStyle(
                                 color: _titleTextColor,
                                 fontSize: 13,
@@ -2870,7 +2885,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                         borderRadius: BorderRadius.circular(15),
                       ),
                       child: Text(
-                        _formatCurrency(produto.precoVenda),
+                        _precoComercial(produto),
                         style: TextStyle(
                           color: _titleTextColor,
                           fontSize: 15,
@@ -3523,7 +3538,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                 : produto.nomeProduto;
         final bool ativo = produto.ativo == true;
         final bool isProduto = _matchesTipoSelecionado(produto, 'PRODUTO');
-        final String preco = _formatCurrency(produto.precoVenda);
+        final String preco = _precoComercial(produto);
         final String codigo = produto.codigoDeBarras.trim();
         final String categoria = _categoriaProdutoLabel(produto);
         final String grupo = _grupoProdutoLabel(produto);

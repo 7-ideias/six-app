@@ -11,6 +11,33 @@ import '../config/app_config.dart';
 import 'auth_service.dart';
 import 'http_client_factory.dart';
 
+class ProdutoVinculado implements Exception {}
+
+class ConflitoVersao implements Exception {
+  const ConflitoVersao();
+}
+
+class CodigoProdutoDuplicado implements Exception {
+  const CodigoProdutoDuplicado([this.nomeProduto,this.restaurarId]);
+
+  final String? nomeProduto;
+  final String? restaurarId;
+
+  factory CodigoProdutoDuplicado.fromResponse(http.Response response) {
+    // Servidores anteriores retornam 409 sem corpo.
+    try {
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
+      if (body is Map) {
+        final nome = body['nomeProduto'];
+        return CodigoProdutoDuplicado(nome is String ? nome.trim() : null, body['restaurarId'] as String?);
+      }
+    } on FormatException {
+      // Um corpo inválido não altera o conflito indicado pelo status.
+    }
+    return const CodigoProdutoDuplicado();
+  }
+}
+
 class ProdutoService {
   ProdutoService({http.Client? httpClient})
     : client = httpClient ?? createHttpClient();
@@ -33,6 +60,26 @@ class ProdutoService {
       '${AppConfig.baseUrl}/private/api/produto/relatorio/listagem/pdf';
 
   final http.Client client;
+
+  Future<dynamic> catalogo(String caminho, {String metodo = 'GET',
+      Map<String, String>? consulta, Map<String, dynamic>? dados, String? empresa}) async {
+    final auth = AuthService();
+    final headers = {
+      'Authorization': 'Bearer ${await auth.getAccessToken()}',
+      'idUnicoDaEmpresa': empresa ?? await auth.getEmpresaId() ?? '',
+      'Content-Type': 'application/json',
+    };
+    final url = Uri.parse('${AppConfig.baseUrl}/private/api/produto/$caminho')
+        .replace(queryParameters: consulta);
+    final req = http.Request(metodo, url)..headers.addAll(headers);
+    if (dados != null) req.body = jsonEncode(dados);
+    final res = await http.Response.fromStream(await client.send(req));
+    if (res.statusCode == 412) throw const ConflitoVersao();
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw http.ClientException('catalogo.${res.statusCode}');
+    }
+    return res.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
+  }
 
   Future<ProdutoResponseModel> produtosList(
     Map<String, String>? headers,
@@ -256,6 +303,23 @@ class ProdutoService {
     }
   }
 
+  Future<CodigoProdutoDuplicado?> consultarCodigo(String codigo, String tipo) async {
+    final auth = AuthService();
+    final token = await auth.getAccessToken();
+    final empresa = await auth.getEmpresaId();
+    final url = Uri.parse('${AppConfig.baseUrl}/private/api/produto/validar-codigo')
+        .replace(queryParameters: {'codigo': codigo.trim(), 'tipo': tipo});
+    final response = await client.get(url, headers: {
+      'idUnicoDaEmpresa': empresa ?? '',
+      'Authorization': 'Bearer $token',
+    });
+    if (response.statusCode == 409) {
+      return CodigoProdutoDuplicado.fromResponse(response);
+    }
+    if (response.statusCode != 204) throw http.ClientException('productCode.lookupError');
+    return null;
+  }
+
   Future<String?> cadastrarProduto(ProdutoModel produto) async {
     final url = Uri.parse(endpointCadastro);
     final authService = AuthService();
@@ -277,6 +341,9 @@ class ProdutoService {
 
       print('✅ STATUS: ${response.statusCode}');
 
+      if (response.statusCode == 409) {
+        throw CodigoProdutoDuplicado.fromResponse(response);
+      }
       if (response.statusCode != 200 && response.statusCode != 201) {
         throw Exception('Erro ao cadastrar produto: ${response.statusCode}');
       }
@@ -373,6 +440,11 @@ class ProdutoService {
 
       print('✅ STATUS: ${response.statusCode}');
 
+      if (response.statusCode == 423) throw ProdutoVinculado();
+      if (response.statusCode == 412) throw const ConflitoVersao();
+      if (response.statusCode == 409) {
+        throw CodigoProdutoDuplicado.fromResponse(response);
+      }
       if (response.statusCode != 200 && response.statusCode != 201) {
         throw Exception('Erro ao atualizar produto: ${response.statusCode}');
       }

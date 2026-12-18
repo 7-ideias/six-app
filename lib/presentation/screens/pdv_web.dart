@@ -200,6 +200,8 @@ extension _PdvWeb on _PaginaPrincipalWebState {
 
     final VendaNaoLiquidadaModel venda = vendaAtualizada;
     setState(() {
+      _autorizada.encerrar();
+      _autorizada.retomar(venda.idOperacaoApp);
       _produtosSelecionados.clear();
       for (int index = 0; index < venda.itens.length; index++) {
         final VendaNaoLiquidadaItemModel item = venda.itens[index];
@@ -646,6 +648,11 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                         color: _pdvTheme.primaryText,
                       ),
                     ),
+                    if (!escolha)
+                      BotaoAutorizacoes(
+                        venda: _autorizada,
+                incluir: _incluirProdutoAutorizado,
+                      ),
                     if (_podeReceberPdv) _buildSessaoCaixaPdvChip(l10n),
                     if (_podeReceberPdv && _sessaoCaixaPdv != null)
                       _buildTempoAtivoSessaoCaixaPdvChip(_sessaoCaixaPdv!),
@@ -772,10 +779,9 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                   ),
                 ),
               ),
-              Tooltip(
-                message:
-                    expandido
-                        ? (l10n?.pdvWebExitExpandedModeAction ??
+              const LockCashButton(),
+          Tooltip(
+            message: expandido ? (l10n?.pdvWebExitExpandedModeAction ??
                             'Sair do modo expandido')
                         : (l10n?.pdvWebExpandModeAction ??
                             'Expandir frente de caixa'),
@@ -826,6 +832,100 @@ extension _PdvWeb on _PaginaPrincipalWebState {
     );
   }
 
+  Widget _teclaPdv(String tecla) => Builder(builder: (ctx) {
+    final cor = DefaultTextStyle.of(ctx).style.color ?? WebThemeTokens.of(ctx).primaryText;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        color: cor.withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: cor.withValues(alpha: .32)),
+      ),
+      child: Text(tecla, style: TextStyle(color: cor, fontSize: 11, fontWeight: FontWeight.w800)),
+    );
+  });
+
+  Widget _rotuloAtalho(String label, String tecla) => Wrap(
+    spacing: 8,
+    runSpacing: 4,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [Text(label), _teclaPdv(tecla)],
+  );
+
+  Future<void> _abrirCentralAtalhos() async {
+    final l10n = AppLocalizations.of(context)!;
+    final editar = _pdvPodeEditarVenda;
+    final cliente = _pdvPodeEditarCliente;
+    final receber = _podeReceberPdv;
+    final consulta = _consultandoVendaNaoLiquidada;
+    await showSixWebAnimatedDialog<void>(
+      context: context,
+      barrierLabel: context.t('common.close'),
+      builder: (ctx) {
+        final tokens = WebThemeTokens.of(ctx);
+        String t(String key) => ctx.t('pdv.keys.$key');
+        Widget secao(String key) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Text(t(key), style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+            color: tokens.info, fontWeight: FontWeight.w800,
+          )),
+        );
+        Widget linha(String tecla, String texto) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Expanded(child: Text(texto, style: TextStyle(color: tokens.primaryText))),
+            const SizedBox(width: 12),
+            _teclaPdv(tecla),
+          ]),
+        );
+        return SixWebCatalogDialog(
+          width: 610,
+          icon: const Icon(Icons.keyboard_alt_outlined),
+          title: Text(t('title')),
+          content: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            secao('sale'),
+            linha('Ctrl + Shift + L', ctx.t('lock.action')),
+            if (editar) ...[
+              linha('F2', l10n.pdvWebSearchItemAction),
+              linha('Shift + F2', t('reader')),
+              if (cliente) linha('F4', l10n.pdvWebIdentifyCustomerAction),
+              linha('Shift + F8', ctx.t('sale.resume.later')),
+              if (!consulta) linha('Ctrl + Del', l10n.pdvWebClearSaleAction),
+            ],
+            if (receber) ...[
+              linha('F8', l10n.pdvWebReceiveAction),
+              linha('Shift + F9', ctx.t('atendimento.mobile.salesToReceiveTitle')),
+            ],
+            linha('Esc', t('escape')),
+            if (editar) ...[
+              Divider(color: tokens.divider),
+              secao('cart'),
+              Container(
+                decoration: BoxDecoration(color: tokens.surfaceMuted, borderRadius: BorderRadius.circular(12)),
+                padding: const EdgeInsets.all(12),
+                child: Text(t('example'), style: TextStyle(color: tokens.primaryText)),
+              ),
+              linha('↑  ↓', t('navigate')),
+              linha('+  −', t('change')),
+              linha('Enter', t('edit')),
+              linha('Del', l10n.pdvWebRemoveItemAction),
+            ],
+            if (receber && !consulta) ...[
+              Divider(color: tokens.divider),
+              secao('payment'),
+              linha('F8', ctx.t('recebimento.total')),
+              linha('F9', ctx.t('recebimento.parcial')),
+              linha('Tab / Shift + Tab', t('fields')),
+              linha('Ctrl + Enter', t('review')),
+              linha('Esc', t('back')),
+            ],
+          ]),
+        );
+      },
+    );
+    if (mounted) _restaurarFocoLeituraRapidaSeCabivel();
+  }
+
   Widget _buildAtalhosContextuaisCabecalho(AppLocalizations? l10n) {
     return Wrap(
       key: const ValueKey<String>('on'),
@@ -840,7 +940,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
           icon: Icons.search_rounded,
           label: 'F2 ${l10n?.pdvWebSearchItemAction ?? 'Buscar item'}',
         ),
-        _buildAtalhoPdvChip(
+        if (_pdvPodeEditarCliente) _buildAtalhoPdvChip(
           icon: Icons.person_search_rounded,
           label:
               'F4 ${l10n?.pdvWebIdentifyCustomerAction ?? 'Identificar cliente'}',
@@ -849,9 +949,9 @@ extension _PdvWeb on _PaginaPrincipalWebState {
           icon: Icons.payments_outlined,
           label: 'F8 ${l10n?.pdvWebReceiveAction ?? 'Receber'}',
         ),
-        _buildAtalhoPdvChip(
+        if (!_consultandoVendaNaoLiquidada) _buildAtalhoPdvChip(
           icon: Icons.delete_sweep_outlined,
-          label: 'ESC ${l10n?.pdvWebClearSaleAction ?? 'Limpar venda'}',
+          label: 'Ctrl + Del ${l10n?.pdvWebClearSaleAction ?? 'Limpar venda'}',
         ),
       ],
     );
@@ -1308,8 +1408,8 @@ extension _PdvWeb on _PaginaPrincipalWebState {
         labelText: context.t('productCode.label'),
         prefixIcon: const Icon(Icons.qr_code_scanner_rounded),
         suffixIcon: IconButton(
-          tooltip: l10n?.pdvWebFocusBarcodeFieldAction ?? 'Focar leitura',
-          onPressed: _pdvPodeEditarVenda ? _focarCodigoBarras : null,
+        tooltip: context.t('pdv.keys.title'),
+        onPressed: _abrirCentralAtalhos,
           icon: const Icon(Icons.keyboard_alt_outlined),
         ),
         filled: true,
@@ -1400,6 +1500,8 @@ extension _PdvWeb on _PaginaPrincipalWebState {
         _prefereReducaoDeMovimento
             ? Duration.zero
             : const Duration(milliseconds: 180);
+    final selecionado = _linhaPdv == itemKey;
+    final ativo = selecionado && _focoCarrinho.hasPrimaryFocus;
 
     return ZebraListItem(
       index: index,
@@ -1411,8 +1513,11 @@ extension _PdvWeb on _PaginaPrincipalWebState {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _pdvTheme.cardBorder),
-          color: rowColor,
+        border: Border.all(
+          color: ativo ? tokens.info : selecionado ? tokens.selectedBorder : _pdvTheme.cardBorder,
+          width: ativo ? 2 : 1,
+        ),
+        color: ativo ? tokens.selectedBackground : rowColor,
         ),
         child: Row(
           children: <Widget>[
@@ -1429,7 +1534,10 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: ProdutoWebImage(
-                      image: produto['imagem'] as ProdutoImagemModel?,
+                      // Evita camadas HTML fora do desfoque do recebimento.
+                      image: _overlayRecebimentoAberto
+                          ? null
+                          : produto['imagem'] as ProdutoImagemModel?,
                       preferThumbnail: true,
                       loadingSize: 16,
                       fallback: Icon(
@@ -1454,6 +1562,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                             color: _pdvTheme.primaryText,
                           ),
                         ),
+                  if(_autorizada.especiais.containsKey(produto['id']))Text(_autorizada.etiqueta(context,produto['id'].toString())),
                         const SizedBox(height: 2),
                         Text(
                           '${ehServico ? (l10n?.pdvWebItemTypeService ?? 'Serviço') : (l10n?.pdvWebItemTypeProduct ?? 'Produto')} • ${l10n?.pdvWebCodeLabel ?? 'Código'}: ${produto['codigo']?.toString().isNotEmpty == true ? produto['codigo'] : '-'}',
@@ -1730,16 +1839,22 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                         _buildHeaderTabelaItens(),
                         const SizedBox(height: 2),
                         Expanded(
-                          child: ListView.builder(
-                            controller: _gradeItensScrollController,
-                            primary: false,
-                            itemCount: _produtosSelecionados.length,
-                            itemBuilder: (BuildContext context, int index) {
-                              return _buildLinhaTabelaItem(
-                                _produtosSelecionados[index],
-                                index,
-                              );
+                          child: Focus(
+                            focusNode: _focoCarrinho,
+                            onFocusChange: (_) {
+                              if (mounted) setState(() {});
                             },
+                            child: ListView.builder(
+                              controller: _gradeItensScrollController,
+                              primary: false,
+                              itemCount: _produtosSelecionados.length,
+                              itemBuilder: (BuildContext context, int index) {
+                                return _buildLinhaTabelaItem(
+                                  _produtosSelecionados[index],
+                                  index,
+                                );
+                              },
+                            ),
                           ),
                         ),
                       ],
@@ -1877,9 +1992,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
               OutlinedButton.icon(
                 onPressed: _abrirDialogClienteRapido,
                 icon: const Icon(Icons.person_add_alt_1_outlined),
-                label: Text(
-                  l10n?.pdvWebIdentifyCustomerAction ?? 'Identificar cliente',
-                ),
+              label: _rotuloAtalho(l10n?.pdvWebIdentifyCustomerAction ?? 'Identificar cliente', 'F4'),
                 style: _pdvOutlinedCtaStyle(),
               ),
             const SizedBox(height: 10),
@@ -2399,7 +2512,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                         ? Icons.close_rounded
                         : Icons.delete_sweep_outlined,
                   ),
-                  label: Text(
+                  label: _rotuloAtalho(
                     _consultandoVendaNaoLiquidada
                         ? context.t(
                           _vendaNaoLiquidadaPossuiAlteracoesNosItens
@@ -2411,6 +2524,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                                   : 'Sair da consulta',
                         )
                         : (l10n?.pdvWebClearSaleAction ?? 'Limpar venda'),
+                    _consultandoVendaNaoLiquidada ? 'Esc' : 'Ctrl + Del',
                   ),
                   style:
                       _consultandoVendaNaoLiquidada
@@ -2433,10 +2547,11 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                             child: CircularProgressIndicator(strokeWidth: 2,),
                           )
                           : const Icon(Icons.schedule_send_outlined),
-                  label: Text(
+                  label: _rotuloAtalho(
                     _registrandoReceberDepois
                         ? (l10n?.pdvWebRegisteringAction ?? 'Registrando...')
                         : context.t('sale.resume.later'),
+                    'Shift + F8',
                   ),
                   style: _pdvOutlinedCtaStyle(),
                 ),
@@ -2460,7 +2575,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                         : Icon(prontoParaConfirmar
                             ? Icons.check_circle_rounded
                             : Icons.payments_rounded,),
-                label: Text(labelAcaoPrincipal, maxLines: 2, textAlign: TextAlign.center,),
+              label: _rotuloAtalho(labelAcaoPrincipal, 'F8'),
                 style: _pdvFilledCtaStyle().copyWith(
                   minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
                 ),
@@ -2506,6 +2621,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
         Text(title),
+      _teclaPdv('Shift + F9'),
         if (pendentes != null) _PdvSalesToReceiveBadge(count: pendentes, tokens: tokens),
       ],
     );
@@ -2517,7 +2633,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(context.t('pdv.start.title'), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 16),
-        FrenteCaixaCards(totalVendasAReceber: _totalVendasAReceberPendentes, venda: acesso.podeRegistrarVendaPdv ? _escolherNovaVenda : null,
+      FrenteCaixaCards(totalVendasAReceber: _totalVendasAReceberPendentes, venda: acesso.podeRegistrarVendaPdv ? _escolherNovaVenda : null,
           assistencia: acesso.podeLancarAssistenciaTecnica ? _abrirAssistenciaPdv : null,
           receberVenda: acesso.podeReceberVendaPdv ? _abrirVendasAReceberWeb : null,
           receberAssistencia: acesso.podeAcessarRecebiveisOs ? () => showSixWebAnimatedDialog<void>(

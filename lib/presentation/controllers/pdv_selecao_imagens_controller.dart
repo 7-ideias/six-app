@@ -27,6 +27,8 @@ class PdvSelecaoImagensController extends ChangeNotifier {
   final bool frenteCaixa;
   String get _kind => frenteCaixa ? 'pdv_frente_${kIsWeb ? 'web' : 'mobile'}' : 'pdv_selecao_mobile';
   Map<String, String> _urls = const {};
+  bool _carregando = true;
+  bool get carregando => _carregando;
   String? _company;
   String? _environment;
   EmpresaModel? _empresa;
@@ -55,7 +57,7 @@ class PdvSelecaoImagensController extends ChangeNotifier {
     _empresa = empresa;
     ++_generation;
     _company = null;
-    _setUrls(const {});
+    _setUrls(const {}, carregando: empresa != null);
     if (empresa != null) unawaited(_load());
   }
 
@@ -70,7 +72,9 @@ class PdvSelecaoImagensController extends ChangeNotifier {
       if (!current()) return;
       final env = _sync.environment;
       final version = _sync.version;
-      if (_company != company || _environment != env) _setUrls(const {});
+      if (_company != company || _environment != env) {
+        _setUrls(const {}, carregando: true);
+      }
       _company = company;
       _environment = env;
       if (!_syncStarted) {
@@ -86,7 +90,14 @@ class PdvSelecaoImagensController extends ChangeNotifier {
             assetsVersion: version,
           );
           if (!current()) return;
-          if (saved != null) _setUrls(frenteCaixa ? pdvSelecaoUrls(saved, keys: frenteCaixaImageKeys) : pdvSelecaoUrls(saved));
+          if (saved != null) {
+            _setUrls(
+              frenteCaixa
+                  ? pdvSelecaoUrls(saved, keys: frenteCaixaImageKeys)
+                  : pdvSelecaoUrls(saved),
+              carregando: true,
+            );
+          }
         } catch (error) {
           debugPrint('[PDV] Cache de imagens indisponível: $error');
         }
@@ -108,13 +119,15 @@ class PdvSelecaoImagensController extends ChangeNotifier {
       }
     } catch (error) {
       if (current()) {
+        _setUrls(_urls);
         debugPrint('[PDV] Falha ao carregar imagens do seletor: $error');
       }
     }
   }
 
-  void _setUrls(Map<String, String> urls) {
-    if (mapEquals(_urls, urls)) return;
+  void _setUrls(Map<String, String> urls, {bool carregando = false}) {
+    if (_carregando == carregando && mapEquals(_urls, urls)) return;
+    _carregando = carregando;
     _urls = urls;
     notifyListeners();
   }

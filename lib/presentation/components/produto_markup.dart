@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:sixpos/core/utils/catalogo_comercial.dart';
 import 'package:sixpos/core/utils/produto_cadastro_form_utils.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 
@@ -29,17 +30,16 @@ class ProdutoMarkup extends StatelessWidget {
           venda.text.trim().isEmpty ? vendaPadrao?.text ?? '' : venda.text,
           numberFormat: formato,
         );
-        String resultado = '—';
-        if (custoAtual != null && custoAtual > 0 && vendaAtual != null) {
-          final markup = (vendaAtual - custoAtual) / custoAtual;
-          if (markup.isFinite) {
-            final percentual = NumberFormat.percentPattern(
-              Localizations.localeOf(context).toString(),
-            )..maximumFractionDigits = 2;
-            resultado = percentual.format(markup);
-          }
-        }
-        return Text('${context.t('produto.catalogo.markup')}: $resultado');
+        if (custoAtual == null || vendaAtual == null) return const SizedBox.shrink();
+        final lucro = vendaAtual - custoAtual;
+        final percent = NumberFormat.percentPattern(Localizations.localeOf(context).toString())
+          ..maximumFractionDigits = 2;
+        return Wrap(spacing: 16, runSpacing: 6, children: [
+          Text('${context.t("six.profit")} ${numeroCatalogo(lucro, formato, moeda: true)}'),
+          if (vendaAtual > 0) Text('${context.t("six.margin")} ${percent.format(lucro / vendaAtual)}'),
+          if (custoAtual > 0) Text('Markup ${percent.format(lucro / custoAtual)}'),
+          if (lucro < 0) Text(context.t('six.below'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ]);
       },
     );
   }

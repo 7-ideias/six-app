@@ -1,3 +1,8 @@
+import 'package:sixpos/data/models/recebimento_forma_input.dart';
+import 'package:sixpos/core/services/operator_lock.dart';
+import 'package:sixpos/presentation/components/operator_lock_gate.dart';
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart' show confirmarCatalogo;
+import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import 'presentation/components/web/web_commerce_switch_dialog.dart';
 import 'core/utils/browser_location.dart';
 import 'core/services/billing_http_client.dart';
@@ -15,6 +20,7 @@ import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
+import 'presentation/components/web/six_web_catalog_dialog.dart';
 import 'presentation/components/web/six_web_animated_dialog.dart';
 import 'package:sixpos/presentation/components/web/six_web_sale_processing.dart';
 import 'package:flutter/foundation.dart';
@@ -141,8 +147,6 @@ class _PdvItemMutationResult {
 
 class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     with TickerProviderStateMixin {
-  final List<Map<String, dynamic>> _notificacoes = <Map<String, dynamic>>[];
-  int _quantidadeNotificacoesNaoLidas = 0;
   StatusComunicacaoBackend _statusComunicacaoBackend =
       StatusComunicacaoBackend.conectando;
   Timer? _monitoramentoComunicacaoTimer;
@@ -239,6 +243,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   ModuloCentralPDV? _moduloRetornoOperacoesCaixa;
   bool _abrindoCaixaParaVenda = false;
 
+  final _autorizada = VendaAutorizada();
   final List<Map<String, dynamic>> _produtosSelecionados =
       <Map<String, dynamic>>[];
   List<FormaPagamentoSelecionada> _formasPagamentoConfirmadas =
@@ -274,6 +279,9 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       TextEditingController();
 
   final FocusNode _atalhosFocusNode = FocusNode(debugLabel: 'pdv-shortcuts');
+  final _focoCarrinho = FocusNode(debugLabel: 'pdv-items', skipTraversal: true);
+  String? _linhaPdv;
+  static const _maxQuantidadePdv = 2147483647;
   final FocusNode _codigoBarrasFocusNode = FocusNode(
     debugLabel: 'barcode-field',
   );
@@ -288,7 +296,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       <String, Timer>{};
   final Map<String, GlobalKey> _itemRowKeysByItemKey = <String, GlobalKey>{};
 
-  final ScrollController _notificacoesScrollController = ScrollController();
   final ScrollController _gradeItensScrollController = ScrollController();
   final ScrollController _resumoVendaScrollController = ScrollController();
   final ScrollController _areaVendaScrollController = ScrollController();
@@ -364,10 +371,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   // }
 
   late final PushNavigationExecutor _campaignPushExecutor = (navigation) async {
-    if (!mounted ||
-        navigation.destination != PushNavigationDestination.subscription) {
+    if (!mounted) return;
+    if (navigation.destination == PushNavigationDestination.notificationsInbox) {
+      _abrirPainelNotificacoes();
       return;
     }
+    if (navigation.destination != PushNavigationDestination.subscription) return;
     final campaignId = navigation.payload['campaignId']?.toString();
     if (campaignId == null || campaignId.isEmpty) return;
     await Navigator.of(context).pushNamed(
@@ -381,6 +390,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   @override
   void initState() {
     super.initState();
+    OperatorLock.instance.capture = _capturarVenda;
+    OperatorLock.instance.restore = _restaurarVenda;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) OperatorLock.instance.restoreIfReady();
+    });
     unawaited(_loadMemberships());
     NotificacaoService().addListener(_atualizarCentral);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -464,6 +478,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   @override
   void dispose() {
+    if (OperatorLock.instance.capture == _capturarVenda) {
+      OperatorLock.instance.capture = null;
+      OperatorLock.instance.restore = null;
+    }
     NotificacaoService().removeListener(_atualizarCentral);
     final shellRoute = _browserShellRoute;
     if (shellRoute != null) _browserRouter?.unregisterShell(shellRoute);
@@ -479,6 +497,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     _vendasAReceberPollingTimer?.cancel();
     disconnectStomp();
     _bellAnimationController.dispose();
+    _focoCarrinho.dispose();
     _atalhosFocusNode.dispose();
     _codigoBarrasFocusNode.dispose();
     _barcodeInteractionFocusScopeNode
@@ -488,7 +507,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     _codigoBarrasController.dispose();
     _itensTotalController.dispose();
     _clienteIdentificadoController.dispose();
-    _notificacoesScrollController.dispose();
     _gradeItensScrollController.dispose();
     _resumoVendaScrollController.dispose();
     _areaVendaScrollController.dispose();
@@ -567,8 +585,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       if (!mounted || ehAvisoPermissoes(json)) return;
 
       setState(() {
-        _notificacoes.insert(0, Map<String, dynamic>.of(json));
-        _quantidadeNotificacoesNaoLidas = (_quantidadeNotificacoesNaoLidas + 1).clamp(0, 9);
         _statusComunicacaoBackend = StatusComunicacaoBackend.conectado;
       });
 
@@ -594,7 +610,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                   .replaceAll('{name}', nome)
               : mensagem),
           behavior: SnackBarBehavior.floating,
-          action: conversaId == null ? null : SnackBarAction(
+        action: pedidoDoAviso(json) != null
+            ? SnackBarAction(
+                label: context.t('inbox.open'),
+                onPressed: () => _abrirPainelNotificacoes(pedido: pedidoDoAviso(json)),
+              )
+            : conversaId == null ? null : SnackBarAction(
             label: context.t('chatSupport.openChat', fallback: 'Abrir conversa'),
             onPressed: () => _abrirConversaDoAviso(json),
           ),
@@ -925,6 +946,74 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         ),
       ),
     );
+  }
+
+  LockData? _capturarVenda() {
+    if (!_possuiVendaEmAndamentoParaRetomar || _registrandoReceberDepois || _recebendoVendaNaoLiquidada) return null;
+    final cliente = _clienteIdentificado;
+    final aberta = _vendaNaoLiquidadaEmConsulta;
+    return {
+      'venda': _autorizada.snapshotBloqueio(),
+      'itens': [for (final item in _produtosSelecionados)
+        Map<String, dynamic>.of(item)..remove('imagem')..remove('produtoOriginal')],
+      if (cliente != null) 'cliente': {
+        ...cliente.toRequest().toJson(), 'id': cliente.id, 'idUsuario': cliente.idUsuario,
+        'idUnicoDaEmpresa': cliente.idUnicoDaEmpresa, 'ativo': cliente.ativo,
+        'saldoFiado': cliente.saldoFiado, 'bloqueadoFiado': cliente.bloqueadoFiado,
+      },
+      'nome': _clienteIdentificadoController.text,
+      'parcial': _pagamentoParcialConfirmado,
+      'descricoes': _descricoesFormaPagamentoPorCodigo,
+      'pagamentos': [for (final f in _formasPagamentoConfirmadas) {
+        'codigo': f.codigo, 'valor': f.valor, 'financeiro': f.financeiro?.toJson(),
+      }],
+      if (aberta != null) 'aberta': {
+        'idRecebimento': aberta.idRecebimento, 'idOperacaoApp': aberta.idOperacaoApp,
+        'idOperacaoFinanceira': aberta.idOperacaoFinanceira, 'codigoOperacao': aberta.codigoOperacao,
+        'descricao': aberta.descricao, 'status': aberta.status, 'permiteRevisao': aberta.permiteRevisao,
+        'valorOriginal': aberta.valorOriginal, 'valorAberto': aberta.valorAberto,
+        'idCliente': aberta.idCliente, 'nomeCliente': aberta.nomeCliente,
+        'codigoTipoRecebimento': aberta.codigoTipoRecebimento,
+        'formaPagamentoRealizada': aberta.formaPagamentoRealizada,
+        'nomeColaboradorCriacao': aberta.nomeColaboradorCriacao,
+        'idColaboradorCriacao': aberta.idColaboradorCriacao,
+        'itens': aberta.itens.map((i) => i.toJson()).toList(),
+        'recebimentos': [for (final r in aberta.recebimentos) {
+          'id': r.id, 'valorLiquidado': r.valorLiquidado, 'tipoLiquidacao': r.tipoLiquidacao,
+          'valorRestanteAntes': r.valorRestanteAntes, 'valorRestanteDepois': r.valorRestanteDepois,
+          'codigoTipoRecebimento': r.codigoTipoRecebimento, 'formaPagamentoRealizada': r.formaPagamentoRealizada,
+          'descricaoTipoRecebimento': r.descricaoTipoRecebimento,
+        }],
+      },
+    };
+  }
+
+  void _restaurarVenda(LockData draft) {
+    if (!mounted || _possuiVendaEmAndamentoParaRetomar) return;
+    setState(() {
+      _autorizada.restaurarBloqueio(draft['venda'] as LockData);
+      _produtosSelecionados.addAll((draft['itens'] as List).cast<LockData>());
+      _clienteIdentificadoController.text = draft['nome'] as String;
+      if (draft['cliente'] != null) _clienteIdentificado = ClienteUsuario.fromJson(draft['cliente']);
+      if (draft['aberta'] != null) _vendaNaoLiquidadaEmConsulta = VendaNaoLiquidadaModel.fromJson(draft['aberta']);
+      _pagamentoParcialConfirmado = draft['parcial'] == true;
+      _descricoesFormaPagamentoPorCodigo = Map<String, String>.from(draft['descricoes']);
+      for (final item in draft['pagamentos'] as List) {
+        final f = item['financeiro'];
+        _formasPagamentoConfirmadas.add(FormaPagamentoSelecionada(
+          codigo: item['codigo'], valor: (item['valor'] as num).toDouble(),
+          financeiro: f == null ? null : RecebimentoFormaInput(
+            codigo: f['codigo'], valor: (f['valor'] as num).toDouble(), descricao: f['descricao'],
+            contaFinanceiraId: f['contaFinanceiraId'], maquininhaId: f['maquininhaId'],
+            dataPrevista: f['dataPrevista'], contaCaixa: f['contaCaixa'] == true,
+            taxa: (f['taxa'] as num).toDouble(), recebimentoFuturo: f['recebimentoFuturo'] == true,
+          ),
+        ));
+      }
+      _vendaEscolhida = true;
+      _procedimentoVendaWebJaAvaliado = _produtosSelecionados.isNotEmpty;
+      _atualizarCamposDerivados();
+    });
   }
 
   bool get _possuiVendaEmAndamentoParaRetomar {
@@ -1337,10 +1426,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     if (mounted) setState(() {});
   }
 
-  Iterable<SixNotificationEvent> get _avisos =>
-      NotificacaoService().notificacoes.where((e) => ehAvisoPermissoes(e.payload));
-
-  int get _totalNaoLidas => _quantidadeNotificacoesNaoLidas + _avisos.where((e) => e.isUnread).length;
+  int get _totalNaoLidas => NotificacaoService().naoLidas;
 
   String _badgeNotificacaoTexto() {
     if (_totalNaoLidas <= 0) {
@@ -1362,204 +1448,9 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     );
   }
 
-  void _abrirPainelNotificacoes() {
-    final grupos = agruparAvisosDeChat<Map<String, dynamic>>(
-      [for (final aviso in _avisos) aviso.payload, ..._notificacoes],
-      (item) => item,
-    );
-    final itens = grupos.keys.toList(growable: false);
-    showSixWebDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (BuildContext context) {
-        final regionalizacao = context.watch<LocaleSettingsProvider>();
-        final ThemeData theme = Theme.of(context);
-
-        return Dialog(
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 24,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Container(
-            width: 560,
-            constraints: const BoxConstraints(maxHeight: 640),
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Icon(
-                      Icons.notifications_active_rounded,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Notificações',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        setState(() {
-                          NotificacaoService().limparAvisosPermissoes();
-                          _notificacoes.clear();
-                          _quantidadeNotificacoesNaoLidas = 0;
-                        });
-                        Navigator.of(context).pop();
-                      },
-                      child: const Text('Limpar'),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Expanded(
-                  child:
-                      itens.isEmpty
-                          ? Center(
-                            child: Text(
-                              'Nenhuma notificação recebida.',
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          )
-                          : ListView.separated(
-                            controller: _notificacoesScrollController,
-                            primary: false,
-                            itemCount: itens.length,
-                            separatorBuilder:
-                                (_, __) => const SizedBox(height: 12),
-                            itemBuilder: (BuildContext context, int index) {
-                              final Map<String, dynamic> item =
-                                  itens[index];
-                              final String ordemId =
-                                  item['ordemId']?.toString() ?? '-';
-                              final String status =
-                                  item['status']?.toString() ?? '-';
-                              final String mensagem =
-                                  item['mensagem']?.toString() ??
-                                  'Sem mensagem';
-                              final instante = DateTime.tryParse((item['recebidoEmIso'] ?? item['recebidoEm'] ?? '').toString());
-                              final recebidoEm = instante == null ? '' : regionalizacao.formatDateTime(instante);
-
-                              final conversaId = idConversaDoAviso(item);
-                              final remetente = item['nomeRemetente']?.toString();
-                              final card = Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.surface,
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(
-                                    color: theme.colorScheme.outlineVariant,
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
-                                    Row(
-                                      children: <Widget>[
-                                        Container(
-                                          width: 42,
-                                          height: 42,
-                                          decoration: BoxDecoration(
-                                            color: theme.colorScheme.primary
-                                                .withValues(alpha: 0.10),
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                          ),
-                                          child: Icon(
-                                            Icons.campaign_rounded,
-                                            color: theme.colorScheme.primary,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            conversaId != null && remetente != null
-                                                ? context.t('chatSupport.newMessageFrom',
-                                                    fallback: 'Nova mensagem de {name}')
-                                                    .replaceAll('{name}', remetente)
-                                                : mensagem,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    if ((grupos[item] ?? 0) > 1)
-                                      Badge(label: Text('${grupos[item]}')),
-                                    if (conversaId != null)
-                                      Text(
-                                        context.t('chatSupport.openChat', fallback: 'Abrir conversa'),
-                                        style: TextStyle(color: theme.colorScheme.primary),
-                                      )
-                                    else if (ehAvisoPermissoes(item))
-                                      Text(item['titulo'] as String)
-                                    else ...[
-                                      Text('Ordem: $ordemId'),
-                                      const SizedBox(height: 4),
-                                      Text('Status: $status'),
-                                    ],
-                                    if (recebidoEm.isNotEmpty) ...<Widget>[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Recebido em: $recebidoEm',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color:
-                                              theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              );
-                              if (conversaId == null) return card;
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(18),
-                                onTap: () => Navigator.of(context).pop(item),
-                                child: card,
-                              );
-                            },
-                          ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    ).then((item) {
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _quantidadeNotificacoesNaoLidas = 0;
-      });
-      NotificacaoService().marcarAvisosPermissoesComoLidos();
-      if (item != null) {
-        _abrirConversaDoAviso(item);
-      }
-    });
+  void _abrirPainelNotificacoes({String? pedido}) {
+    abrirAutorizacoes(context, pedido: pedido, mensagens: pedido == null,
+        venda: _autorizada, incluir: _incluirProdutoAutorizado);
   }
 
   Widget _buildNotificationBellButton() {
@@ -1638,10 +1529,27 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _lerCodigoProduto(String entrada) async {
-    final codigo = entrada.trim();
+    var codigo = entrada.trim();
+    var lote = 1;
     if (codigo.isEmpty || !_pdvPodeEditarVenda || _consultandoCodigoProduto) return;
     void avisar(String chave) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t(chave))));
+    }
+    final separador = codigo.indexOf('*');
+    if (separador >= 0) {
+      final prefixo = codigo.substring(0, separador).trim();
+      final quantidade = RegExp(r'^[0-9]+$').hasMatch(prefixo) ? int.tryParse(prefixo) : null;
+      codigo = codigo.substring(separador + 1).trim();
+      if (quantidade == null || quantidade < 1 || quantidade > _maxQuantidadePdv ||
+          codigo.isEmpty || codigo.contains('*')) {
+        avisar('pdv.keys.invalid');
+        _codigoBarrasController.selection = TextSelection(
+          baseOffset: 0, extentOffset: _codigoBarrasController.text.length,
+        );
+        _restaurarFocoLeituraRapidaSeCabivel();
+        return;
+      }
+      lote = quantidade;
     }
     if (CodigoProduto.excedeLimite(codigo)) {
       avisar('productCode.tooLong');
@@ -1653,9 +1561,18 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       final produtos = await catalogo.consultar(await ProdutoHelper.headersListagem('PRODUTO', true));
       if (!mounted || _moduloAtual != ModuloCentralPDV.vendas || !_pdvPodeEditarVenda) return;
       for (final produto in produtos) {
-        if (produto.codigoDeBarras.trim().toLowerCase() == codigo.toLowerCase()) {
-          await _adicionarProdutoSelecionado(produto);
+        if (produto.correspondeCodigo(codigo)) {
+          await _adicionarProdutoSelecionado(produto, lote: lote);
           if (mounted) _codigoBarrasController.clear();
+          return;
+        }
+      }
+      final servicos=await catalogo.consultar(await ProdutoHelper.headersListagem('SERVICO',true));
+      if (!mounted || _moduloAtual != ModuloCentralPDV.vendas || !_pdvPodeEditarVenda) return;
+      for(final s in servicos){
+        if(s.correspondeCodigo(codigo)){
+          await _adicionarProdutoSelecionado(s, lote: lote);
+          if(mounted)_codigoBarrasController.clear();
           return;
         }
       }
@@ -1682,9 +1599,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       return;
     }
 
-    final dynamic result = await showProdutoListaSelecaoWebDialog<dynamic>(
+    final result = await showProdutoListaSelecaoWebDialog<List<LoteProdutoPdvWeb>>(
       context: context,
       permitirSelecaoMultipla: true,
+      retornarLotesPdv: true,
       tipoInicial: tipoInicial,
       apenasAtivosNoBackend: true,
       widthFactor: 1,
@@ -1697,18 +1615,13 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       return;
     }
 
-    if (result is ProdutoModel) {
-      await _adicionarProdutoSelecionado(result);
-    } else if (result is List) {
-      final List<ProdutoModel> produtos = result
-          .whereType<ProdutoModel>()
-          .toList(growable: false);
-
-      if (produtos.isNotEmpty) {
-        await _adicionarProdutosSelecionados(produtos);
+    if (result != null) {
+      for (final item in result) {
+        if (!mounted) return;
+        await _adicionarProdutoSelecionado(item.produto, lote: item.quantidade);
       }
     }
-
+    if (!mounted) return;
     _restaurarFocoLeituraRapidaSeCabivel();
   }
 
@@ -2247,6 +2160,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   void _clearAllItemVisualState() {
+    _linhaPdv = null;
     for (final Timer timer in _itemVisualFeedbackTimersByItemKey.values) {
       timer.cancel();
     }
@@ -2256,6 +2170,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   void _clearItemVisualStateForKey(String itemKey) {
+    if (_linhaPdv == itemKey) _linhaPdv = null;
     _itemVisualFeedbackTimersByItemKey.remove(itemKey)?.cancel();
     _itemVisualFeedbackByItemKey.remove(itemKey);
     _itemRowKeysByItemKey.remove(itemKey);
@@ -2304,6 +2219,14 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       final GlobalKey? rowKey = _itemRowKeysByItemKey[itemKey];
       final BuildContext? rowContext = rowKey?.currentContext;
       if (rowContext == null) {
+        // A lista é virtualizada. Materializa o trecho que contém a linha.
+        final index = _produtosSelecionados.indexWhere(
+          (item) => _itemVisualKey(item) == itemKey,
+        );
+        if (index >= 0 && _produtosSelecionados.length > 1) {
+          final max = _gradeItensScrollController.position.maxScrollExtent;
+          _gradeItensScrollController.jumpTo(max * index / (_produtosSelecionados.length - 1));
+        }
         return;
       }
 
@@ -2356,6 +2279,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   void _limparDadosTemporariosVenda({required ModuloCentralPDV moduloDestino}) {
     setState(() {
       _vendaEscolhida = false;
+      _autorizada.encerrar();
       _produtosSelecionados.clear();
       _formasPagamentoConfirmadas = <FormaPagamentoSelecionada>[];
       _descricoesFormaPagamentoPorCodigo = <String, String>{};
@@ -2479,16 +2403,34 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     });
   }
 
-  Future<void> _adicionarProdutoSelecionado(ProdutoModel produto) async {
+  Future<void> _incluirProdutoAutorizado(ProdutoModel produto) =>
+      _adicionarProdutoSelecionado(produto, lote: _autorizada.loteAprovado(produto));
+
+  Future<void> _adicionarProdutoSelecionado(ProdutoModel produto, {int lote = 1}) async {
     if (_vendaNaoLiquidadaEmConsulta != null &&
         !_vendaNaoLiquidadaPermiteEdicaoItens) {
       return;
     }
+    final atual = _produtosSelecionados.indexWhere((item)=>_mesmoProduto(item,produto));
+    final anterior = atual < 0 ? 0 : (_produtosSelecionados[atual]['quantidade'] as int);
+    final total = anterior + lote;
+    if (lote <= 0 || total > _maxQuantidadePdv) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('pdv.keys.invalid'))));
+      return;
+    }
+    final venda = _autorizada.id;
+    final autorizado = await _autorizada.preparar(context, produto, total, lote: lote);
+    if (!mounted || autorizado == null || venda != _autorizada.id ||
+        !_autorizada.cabe(context, produto.id ?? produto.codigoDeBarras, total)) return;
+    final indice = _produtosSelecionados.indexWhere((item) => _mesmoProduto(item, produto));
+    if ((indice < 0 ? 0 : _produtosSelecionados[indice]['quantidade']) != anterior) return;
+    produto=autorizado;
     final bool deveExecutarProcedimento =
         _deveExecutarProcedimentoNaPrimeiraInclusaoNoCarrinho;
     late final _PdvItemMutationResult mutation;
     setState(() {
-      mutation = _adicionarProdutoNaListaSemSetState(produto);
+      mutation = _adicionarProdutoNaListaSemSetState(produto, total);
+      _linhaPdv = mutation.itemKey;
       _atualizarCamposDerivados();
       _registerItemFeedbackWithoutSetState(
         mutation.itemKey,
@@ -2498,48 +2440,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       );
     });
 
-    if (mutation.isNewItem) {
-      _scrollToItemIfNeeded(mutation.itemKey);
-    }
-
-    await _executarProcedimentoAposPrimeiroItemSeNecessario(
-      deveExecutarProcedimento,
-    );
-  }
-
-  Future<void> _adicionarProdutosSelecionados(
-    List<ProdutoModel> produtos,
-  ) async {
-    if ((_vendaNaoLiquidadaEmConsulta != null &&
-            !_vendaNaoLiquidadaPermiteEdicaoItens) ||
-        produtos.isEmpty) {
-      return;
-    }
-
-    final bool deveExecutarProcedimento =
-        _deveExecutarProcedimentoNaPrimeiraInclusaoNoCarrinho;
-    final List<_PdvItemMutationResult> mutations = <_PdvItemMutationResult>[];
-    setState(() {
-      for (final ProdutoModel produto in produtos) {
-        final _PdvItemMutationResult mutation =
-            _adicionarProdutoNaListaSemSetState(produto);
-        mutations.add(mutation);
-        _registerItemFeedbackWithoutSetState(
-          mutation.itemKey,
-          mutation.isNewItem
-              ? _PdvItemVisualFeedback.itemAdded
-              : _PdvItemVisualFeedback.quantityIncreased,
-        );
-      }
-
-      _atualizarCamposDerivados();
-    });
-
-    for (final _PdvItemMutationResult mutation in mutations) {
-      if (mutation.isNewItem) {
-        _scrollToItemIfNeeded(mutation.itemKey);
-      }
-    }
+    _scrollToItemIfNeeded(mutation.itemKey);
 
     await _executarProcedimentoAposPrimeiroItemSeNecessario(
       deveExecutarProcedimento,
@@ -2570,6 +2471,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     }
 
     setState(() {
+      _autorizada.encerrar();
       _produtosSelecionados.clear();
       _formasPagamentoConfirmadas = <FormaPagamentoSelecionada>[];
       _descricoesFormaPagamentoPorCodigo = <String, String>{};
@@ -2606,6 +2508,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   _PdvItemMutationResult _adicionarProdutoNaListaSemSetState(
     ProdutoModel produto,
+    int quantidadeTotal,
   ) {
     final String tipoNormalizado = _normalizarTipoProdutoWeb(
       produto.tipoProduto,
@@ -2617,9 +2520,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     );
 
     if (indexExistente >= 0) {
-      final int quantidadeAtual =
-          (_produtosSelecionados[indexExistente]['quantidade'] ?? 1) as int;
-      _produtosSelecionados[indexExistente]['quantidade'] = quantidadeAtual + 1;
+      if(_autorizada.especiais.containsKey(produto.id)) _produtosSelecionados[indexExistente]['preco']=produto.precoVenda;
+      _produtosSelecionados[indexExistente]['quantidade'] = quantidadeTotal;
       return _PdvItemMutationResult(
         itemKey: _itemVisualKey(_produtosSelecionados[indexExistente]),
         isNewItem: false,
@@ -2632,7 +2534,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       'codigo': produto.codigoDeBarras,
       'nome': produto.nomeProduto,
       'preco': produto.precoVenda,
-      'quantidade': 1,
+      'quantidade': quantidadeTotal,
       'tipoProduto': tipoNormalizado,
       'ehServico': _ehServicoTipoWeb(tipoNormalizado),
       'chaveItem': chaveProduto,
@@ -2730,6 +2632,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       return;
     }
 
+    if (novaQuantidade > _maxQuantidadePdv) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('pdv.keys.invalid'))));
+      return;
+    }
+    if(!_autorizada.cabe(context,produto['id'].toString(),novaQuantidade)) return;
     final int quantidadeAtual = (produto['quantidade'] ?? 1) as int;
     if (quantidadeAtual == novaQuantidade) {
       _restaurarFocoLeituraRapidaSeCabivel();
@@ -2754,7 +2661,9 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       _atualizarCamposDerivados();
     });
 
-    _restaurarFocoLeituraRapidaSeCabivel();
+    if (!_focoCarrinho.hasPrimaryFocus || novaQuantidade <= 0) {
+      _restaurarFocoLeituraRapidaSeCabivel();
+    }
   }
 
   void _removerProduto(Map<String, dynamic> produto) {
@@ -2866,64 +2775,118 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     _restaurarFocoLeituraRapidaSeCabivel();
   }
 
+  int get _indiceDoCarrinho =>
+      _produtosSelecionados.indexWhere((item) => _itemVisualKey(item) == _linhaPdv);
+
+  void _selecionarLinhaPdv(int index) {
+    if (!_pdvPodeEditarVenda || _produtosSelecionados.isEmpty) return;
+    final pos = index.clamp(0, _produtosSelecionados.length - 1).toInt();
+    final key = _itemVisualKey(_produtosSelecionados[pos]);
+    setState(() => _linhaPdv = key);
+    _focoCarrinho.requestFocus();
+    _scrollToItemIfNeeded(key);
+  }
+
   KeyEventResult _handleAtalhoPdv(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) {
-      return KeyEventResult.ignored;
-    }
+    if (OperatorLock.instance.blocked) return KeyEventResult.handled;
+    const ignorar = KeyEventResult.ignored;
+    const tratar = KeyEventResult.handled;
+    if (event is! KeyDownEvent || _moduloAtual != ModuloCentralPDV.vendas ||
+        ModalRoute.isCurrentOf(context) == false || _overlayRecebimentoAberto ||
+        _aguardandoCaixaParaVenda || _consultandoCodigoProduto ||
+        _registrandoReceberDepois || _recebendoVendaNaoLiquidada) return ignorar;
 
-    if (_aguardandoCaixaParaVenda || _overlayRecebimentoAberto) {
-      return KeyEventResult.handled;
-    }
+    final kb = HardwareKeyboard.instance;
+    final key = event.logicalKey;
+    final leitor = _codigoBarrasFocusNode.hasFocus;
+    final editando = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<EditableText>() != null;
+    if (kb.isAltPressed || kb.isMetaPressed || (editando && !leitor)) return ignorar;
+    final digitando = leitor && _codigoBarrasController.text.isNotEmpty;
+    final grade = _focoCarrinho.hasPrimaryFocus;
 
-    if (_moduloAtual != ModuloCentralPDV.vendas) {
-      return KeyEventResult.ignored;
-    }
-
-    if (_vendaNaoLiquidadaEmConsulta != null) {
-      if (_podeReceberPdv && event.logicalKey == LogicalKeyboardKey.f8) {
-        _acionarRecebimentoPrincipal();
-        return KeyEventResult.handled;
-      }
-      if (event.logicalKey == LogicalKeyboardKey.escape) {
-        _confirmarSairDaConsultaVendaNaoLiquidada();
-        return KeyEventResult.handled;
-      }
-      if (!_vendaNaoLiquidadaPermiteEdicaoItens) {
-        return KeyEventResult.ignored;
-      }
-      if (event.logicalKey == LogicalKeyboardKey.f2) {
-        _abrirSelecaoProdutoWeb();
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.ignored;
-    }
-
-    if (!_atalhosContextuaisDisponiveis) {
-      return KeyEventResult.ignored;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.f2) {
-      _abrirSelecaoProdutoWeb();
-      return KeyEventResult.handled;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.f4) {
-      _abrirDialogClienteRapido();
-      return KeyEventResult.handled;
-    }
-
-    if (_podeReceberPdv && event.logicalKey == LogicalKeyboardKey.f8 &&
-        _produtosSelecionados.isNotEmpty) {
-      _acionarRecebimentoPrincipal();
-      return KeyEventResult.handled;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.escape) {
+    if (kb.isControlPressed) { // Preserva Ctrl+Del durante a edição do código.
+      if (key != LogicalKeyboardKey.delete || kb.isShiftPressed || digitando ||
+          _consultandoVendaNaoLiquidada || !_pdvPodeEditarVenda) return ignorar;
       _confirmarLimparVendaAtual();
-      return KeyEventResult.handled;
+      return tratar;
+    }
+    if (kb.isShiftPressed) {
+      if (key == LogicalKeyboardKey.f2 && _pdvPodeEditarVenda) {
+        _focarCodigoBarras();
+        return tratar;
+      }
+      if (key == LogicalKeyboardKey.f8) {
+        if (_pdvPodeEditarVenda && (_vendaPossuiItens || _consultandoVendaNaoLiquidada)) {
+          if (_consultandoVendaNaoLiquidada) {
+            _continuarVendaDepois();
+          } else {
+            _pausarVenda();
+          }
+        }
+        return tratar;
+      }
+      if (key == LogicalKeyboardKey.f9 && _podeReceberPdv) {
+        _abrirVendasAReceberWeb();
+        return tratar;
+      }
+      if (!grade || event.character != '+') return ignorar;
     }
 
-    return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.escape) {
+      if (grade) {
+        _focarCodigoBarras();
+      } else if (digitando) {
+        _codigoBarrasController.clear();
+        _focarCodigoBarras();
+      } else if (_consultandoVendaNaoLiquidada) {
+        _confirmarSairDaConsultaVendaNaoLiquidada();
+      } else if (!_vendaTemDadosTemporariosPreenchidos()) {
+        _cancelarNovaVenda();
+      } else {
+        _focarCodigoBarras();
+      }
+      return tratar;
+    }
+    if (key == LogicalKeyboardKey.f8 && _podeReceberPdv &&
+        (_consultandoVendaNaoLiquidada || _pdvPodeLancarVenda) &&
+        (_vendaPossuiItens || (_consultandoVendaNaoLiquidada && !_vendaNaoLiquidadaPermiteEdicaoItens))) {
+      _acionarRecebimentoPrincipal();
+      return tratar;
+    }
+    if (!_pdvPodeEditarVenda) return ignorar;
+    if (key == LogicalKeyboardKey.f2) {
+      _abrirSelecaoProdutoWeb();
+      return tratar;
+    }
+    if (key == LogicalKeyboardKey.f4 && _pdvPodeEditarCliente) {
+      _abrirDialogClienteRapido();
+      return tratar;
+    }
+    if (!_vendaPossuiItens || digitando) return ignorar;
+    final index = _indiceDoCarrinho;
+    if ((grade || leitor) &&
+        (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown)) {
+      final up = key == LogicalKeyboardKey.arrowUp;
+      _selecionarLinhaPdv(grade && index >= 0
+          ? index + (up ? -1 : 1)
+          : (index >= 0 ? index : (up ? _produtosSelecionados.length - 1 : 0)));
+      return tratar;
+    }
+    if (!grade || index < 0) return ignorar;
+    final item = _produtosSelecionados[index];
+    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+      _abrirEditorQuantidadeProduto(item);
+    } else if (key == LogicalKeyboardKey.delete) {
+      _removerProduto(item);
+    } else if (key == LogicalKeyboardKey.numpadAdd || event.character == '+') {
+      _alterarQuantidade(item, 1);
+    } else if (key == LogicalKeyboardKey.minus || key == LogicalKeyboardKey.numpadSubtract) {
+      _alterarQuantidade(item, -1);
+    } else {
+      return ignorar;
+    }
+    return tratar;
   }
 
   Future<void> _continuarVendaDepois() async {
@@ -3075,6 +3038,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       final String idColaborador = await AuthService().getUserId() ?? '';
 
       final OperacaoVendaInput input = OperacaoVendaInput(
+      vendaLocal: _autorizada.id,
         descricao:
             'Venda web para receber depois ${dataOperacao.toIso8601String()}',
         idColaborador: idColaborador,
@@ -3086,6 +3050,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       );
 
       await _operacaoService.finalizarVenda(input);
+      _autorizada.encerrar(manter:true);
 
       if (!mounted) {
         return;
@@ -3169,6 +3134,21 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         !await _garantirSessaoCaixaParaRecebimento()) return;
     if (!mounted) return;
 
+    if(!somenteSelecao && _calcularTotal()==0 && _vendaNaoLiquidadaEmConsulta==null){
+      if(!await confirmarCatalogo(context,context.t('six.freeSale'))||!mounted)return;
+      setState(()=>_overlayRecebimentoAberto=true);
+      try{
+        final usuario=await AuthService().getUserId()??'';
+        if(!mounted)return;
+        await _operacaoService.finalizarVenda(OperacaoVendaInput(vendaLocal:_autorizada.id,
+          descricao:'Venda',idColaborador:usuario,nomeColaborador:_nomeVendedorPdv,
+          itens:_montarItensDaVendaParaOperacao(),formasPagamento:const <FormaPagamentoSelecionada>[],
+          dataOperacao:DateTime.now().toUtc()));
+        if(mounted)_limparVendaAposSucessoRecebimento();
+      } catch(_){if(mounted)_mostrarDialogMensagem(context.t('six.free'),context.t('six.retry'));}
+      finally{if(mounted)setState(()=>_overlayRecebimentoAberto=false);}
+      return;
+    }
     setState(() {
       _overlayRecebimentoAberto = true;
     });
@@ -3256,6 +3236,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       final double precoUnitario = ((produto['preco'] ?? 0) as num).toDouble();
 
       return <String, dynamic>{
+        'vendaLocal':_autorizada.id,
         'id': produto['id'],
         'codigo': produto['codigo'],
         'nome': produto['nome'] ?? '',
@@ -3532,6 +3513,9 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
     return WebNavigationRegistry.activeItemsForPermissions(
       permissions,
+      onApprovals: () {
+        if (mounted) abrirAutorizacoes(context, venda: _autorizada, incluir: _incluirProdutoAutorizado);
+      },
       includeUnresolved: WebNavigationPermissionAdapter.includeUnresolvedFor(
         autorizacoesProvider,
       ),

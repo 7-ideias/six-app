@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/operator_lock_settings.dart';
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
 import '../components/web/card_regra_operacional.dart';
 import '../../l10n/six_i18n.dart';
 import 'package:provider/provider.dart';
@@ -230,6 +232,8 @@ class _RegrasOperacionaisConfiguracaoContentState
                 children: <Widget>[
                   _buildIntroCard(theme),
                   if (context.watch<ColaboradorAutorizacoesProvider?>()?.ehAdministrador == true) ...[
+          const OperatorLockSettings(),
+              const ConfigurarCatalogo(),
                     const SizedBox(height: 12),
                     CardRegraOperacional(
                       title: context.t('os.rule.flow'),

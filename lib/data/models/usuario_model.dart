@@ -822,6 +822,7 @@ enum AtendimentoMobileCardPreferencia {
   operacoesCaixa,
   devolucao,
   compras,
+  autorizacoes,
 }
 
 extension AtendimentoMobileCardPreferenciaApi
@@ -840,6 +841,8 @@ extension AtendimentoMobileCardPreferenciaApi
         return 'OPERACOES_CAIXA';
       case AtendimentoMobileCardPreferencia.compras:
         return 'COMPRAS';
+      case AtendimentoMobileCardPreferencia.autorizacoes:
+        return 'AUTORIZACOES';
       case AtendimentoMobileCardPreferencia.devolucao:
         return 'DEVOLUCAO';
     }
@@ -861,6 +864,8 @@ extension AtendimentoMobileCardPreferenciaApi
         return AtendimentoMobileCardPreferencia.operacoesCaixa;
       case 'COMPRAS':
         return AtendimentoMobileCardPreferencia.compras;
+      case 'AUTORIZACOES':
+        return AtendimentoMobileCardPreferencia.autorizacoes;
       case 'DEVOLUCAO':
       case 'DEVOLUCOES':
         return AtendimentoMobileCardPreferencia.devolucao;
@@ -880,7 +885,7 @@ extension AtendimentoMobileCardPreferenciaApi
             : item,
   ];
 
-  // A API de preferências ainda valida os sete códigos históricos.
+  // RECEBER mantém a posição visível de Compras nas preferências anteriores.
   static List<String> codigosParaApi(List<AtendimentoMobileCardPreferencia> ordem) => [
     for (final item in ordem)
       item == AtendimentoMobileCardPreferencia.compras
@@ -893,11 +898,12 @@ extension AtendimentoMobileCardPreferenciaApi
     dynamic value,
   ) {
     final ordemPadrao = AtendimentoMobileCardPreferencia.values;
-    final ordem = value is List && (value.length == 5 || value.length == 6)
+    final ordem = value is List && value.length >= 5 && value.length <= 7
         ? [
             ...value,
             if (value.length == 5) AtendimentoMobileCardPreferencia.consultarVendas,
-            AtendimentoMobileCardPreferencia.compras,
+            if (value.length < 7) AtendimentoMobileCardPreferencia.compras,
+            AtendimentoMobileCardPreferencia.autorizacoes,
           ]
         : value;
     return _normalizarOrdemDeCards<AtendimentoMobileCardPreferencia>(

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
 import 'package:flutter/material.dart';
 import '../../design_system/themes/six_mobile_palette.dart';
 import '../../l10n/six_i18n.dart';
@@ -15,6 +16,7 @@ class RegrasAssistenciaMobile extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+          const ConfigurarCatalogo(),
             Text(
               context.t('os.rule.section'),
               style: Theme.of(context).textTheme.titleMedium,

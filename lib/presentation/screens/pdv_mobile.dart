@@ -1,3 +1,7 @@
+import 'package:sixpos/core/services/operator_lock.dart';
+import 'package:sixpos/presentation/components/operator_lock_gate.dart';
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart' show confirmarCatalogo;
+import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -11,7 +15,7 @@ import 'vendas_nao_liquidadas_mobile_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:sixpos/presentation/components/leitor_catalogo.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/di/operacao_module.dart';
@@ -109,6 +113,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   late final VendaNaoLiquidadaApiClient _vendaNaoLiquidadaApiClient;
   late final OperationalProcedureFlowCoordinator _procedureCoordinator;
   late final OperationalProcedureService _operationalProcedureService;
+  final _autorizada = VendaAutorizada();
   final List<_VendaItemMobile> _itens = <_VendaItemMobile>[];
 
   bool _enviando = false;
@@ -159,11 +164,37 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
         widget.operationalProcedureService ?? OperationalProcedureService();
     final venda = widget.vendaNaoLiquidada;
     if (venda != null) {
+      _autorizada.retomar(venda.idOperacaoApp);
       _itens.addAll(
         venda.itens.map(_VendaItemMobile.fromVendaNaoLiquidadaItem),
       );
     }
     _carregarSessaoCaixa();
+    OperatorLock.instance.capture = _capturarVenda;
+    OperatorLock.instance.restore = _restaurarVenda;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) OperatorLock.instance.restoreIfReady();
+    });
+  }
+
+  LockData? _capturarVenda() {
+    if (_itens.isEmpty || _enviando || _editandoVendaNaoLiquidada) return null;
+    return {
+      'venda': _autorizada.snapshotBloqueio(),
+      'itens': _itens.map((item) => item.toVendaNaoLiquidadaItem().toJson()).toList(),
+    };
+  }
+
+  void _restaurarVenda(LockData draft) {
+    if (!mounted || _itens.isNotEmpty || _editandoVendaNaoLiquidada) return;
+    setState(() {
+      _autorizada.restaurarBloqueio(draft['venda'] as LockData);
+      for (final item in draft['itens'] as List) {
+        _itens.add(_VendaItemMobile.fromVendaNaoLiquidadaItem(VendaNaoLiquidadaItemModel.fromJson(item)));
+      }
+      _vendaEscolhida = true;
+      _procedimentoInicialConcluido = true;
+    });
   }
 
   int? _totalVendasAReceber;
@@ -208,6 +239,10 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   @override
   void dispose() {
+    if (OperatorLock.instance.capture == _capturarVenda) {
+      OperatorLock.instance.capture = null;
+      OperatorLock.instance.restore = null;
+    }
     _timerContador?.cancel();
     super.dispose();
   }
@@ -280,11 +315,11 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       return false;
     }
 
-    await _abrirOperacoesCaixaMobile();
+    await _abrirOperacoesCaixaMobile(paraVenda: true);
     return mounted && _podeReceber && _caixaAbertoParaVenda;
   }
 
-  Future<void> _abrirOperacoesCaixaMobile() async {
+  Future<void> _abrirOperacoesCaixaMobile({bool paraVenda = false}) async {
     final PdvMobileCashOperationsLauncher? cashOperationsLauncher =
         widget.cashOperationsLauncher;
     if (cashOperationsLauncher != null) {
@@ -292,7 +327,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     } else {
       await Navigator.push<void>(
         context,
-        MaterialPageRoute<void>(builder: (_) => OperacoesCaixaMobileScreen()),
+        MaterialPageRoute<void>(
+          builder: (_) => OperacoesCaixaMobileScreen(aberturaParaVenda: paraVenda),
+        ),
       );
     }
 
@@ -412,7 +449,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
             ? await barcodeScannerLauncher()
             : await navigator.push<String>(
               MaterialPageRoute<String>(
-                builder: (_) => const _BarcodeScannerMobileScreen(),
+                builder: (_) => const LeitorCatalogo(),
               ),
             );
 
@@ -435,19 +472,24 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       final codigoNormalizado = codigo.toLowerCase();
       ProdutoModel? encontrado;
       for (final produto in produtos) {
-        if (produto.codigoDeBarras.trim().toLowerCase() == codigoNormalizado) {
+        if (produto.correspondeCodigo(codigoNormalizado)) {
           encontrado = produto;
           break;
         }
       }
 
       if (!mounted) return;
+      if(encontrado==null && widget.barcodeProductLoader==null){
+        final servicos=await _carregarProdutosParaCodigoBarras('SERVICO');
+        if(!mounted)return;
+        for(final s in servicos){if(s.correspondeCodigo(codigoNormalizado)){encontrado=s;break;}}
+      }
       if (encontrado == null) {
         _mostrarSnack('Produto não encontrado para o código $codigo.');
         return;
       }
 
-      _adicionarProdutoSelecionado(encontrado);
+      await _adicionarProdutoSelecionado(encontrado);
     } catch (_) {
       if (mounted) {
         _mostrarSnack('Não foi possível buscar o produto pelo código.');
@@ -457,7 +499,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     }
   }
 
-  Future<List<ProdutoModel>> _carregarProdutosParaCodigoBarras() async {
+  Future<List<ProdutoModel>> _carregarProdutosParaCodigoBarras([String tipo='PRODUTO']) async {
     final PdvMobileBarcodeProductLoader? barcodeProductLoader =
         widget.barcodeProductLoader;
     if (barcodeProductLoader != null) {
@@ -467,24 +509,25 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     List<ProdutoModel> produtos = <ProdutoModel>[];
     await ProdutoHelper.retornarProdutosList(
       context,
-      tipo: 'PRODUTO',
+      tipo: tipo,
       produtosAtivos: true,
       onSucesso: (lista) => produtos = lista,
     );
     return produtos;
   }
 
-  void _adicionarProdutoSelecionado(ProdutoModel produto) {
-    setState(() => _adicionarProdutoNaListaSemSetState(produto));
+  Future<void> _adicionarProdutoSelecionado(ProdutoModel produto) async {
+    final atual=_itens.indexWhere((i)=>i.idProduto==produto.id);
+    final p=await _autorizada.preparar(context,produto,atual<0?1:_itens[atual].quantidade+1);
+    if(!mounted || p==null) return;
+    setState(()=>_adicionarProdutoNaListaSemSetState(p));
   }
 
-  void _adicionarProdutosSelecionados(List<ProdutoModel> produtos) {
-    if (produtos.isEmpty) return;
-    setState(() {
-      for (final produto in produtos) {
-        _adicionarProdutoNaListaSemSetState(produto);
-      }
-    });
+  Future<void> _adicionarProdutosSelecionados(List<ProdutoModel> produtos) async {
+    for(final p in produtos){
+      if(!mounted) return;
+      await _adicionarProdutoSelecionado(p);
+    }
   }
 
   void _adicionarProdutoNaListaSemSetState(ProdutoModel produto) {
@@ -497,6 +540,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
     if (index >= 0) {
       _itens[index] = _itens[index].copyWith(
+        preco: _autorizada.especiais.containsKey(idProduto)?produto.precoVenda:null,
         quantidade: _itens[index].quantidade + 1,
         imagemProduto: _itens[index].imagemProduto ?? imagemProduto,
       );
@@ -536,6 +580,12 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       return;
     }
 
+    if(_total==0 && !_editandoVendaNaoLiquidada && _podeVender){
+      if(!await confirmarCatalogo(context,context.t('six.freeSale')) || !mounted) return;
+      if(!await _garantirCaixaAbertoParaVenda() || !mounted || !await _executarProcedimentoAntesDeFinalizarVenda() || !mounted)return;
+      await _enviarVenda(receberDepois:false,formasPagamento:const <FormaPagamentoSelecionada>[]);
+      return;
+    }
     final SixMobileRecebimentoResultado? resultado =
         await _abrirRecebimentoBottomSheet();
     if (resultado == null || !mounted || !_podeReceber) return;
@@ -745,6 +795,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           currentUserNameProvider?.call() ?? _nomeColaboradorAtual();
       final dataOperacao = nowProvider?.call() ?? DateTime.now();
       final input = OperacaoVendaInput(
+      vendaLocal: _autorizada.id,
         // Recebimento parcial, futuro e data não fazem parte do nome da venda.
         descricao: VendaDescricaoPadrao.valor,
         idColaborador: idColaborador,
@@ -863,6 +914,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     setState(() {
       _procedimentoInicialConcluido = false;
       _vendaEscolhida = false;
+      _autorizada.encerrar();
       _itens.clear();
     });
   }
@@ -996,7 +1048,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       initialContentSpacing: 4,
       scrollEffectOffset: 24,
       scrolledSurfaceOpacity: 0.66,
-      actions: escolha || (!skeleton && _aguardandoCaixaParaVenda) ? const <Widget>[] : <Widget>[
+      actions: escolha || (!skeleton && _aguardandoCaixaParaVenda) ? const <Widget>[LockCashButton()] : <Widget>[
+        const LockCashButton(),
+        BotaoAutorizacoes(venda:_autorizada,incluir:_adicionarProdutoSelecionado),
         IconButton(
           tooltip: context.t('pdv.addProductOrService'),
           onPressed:
@@ -1141,7 +1195,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
               'pdv.cashSessionUnavailableTitle',
               'Não foi possível validar o caixa',
             )
-            : context.t('homeToday.cashClosed');
+            : context.t('cashDesk.sale.closed');
     final String message = _erroSessaoCaixa
             ? _txt(
               'pdv.cashSessionUnavailableMessage',
@@ -1217,7 +1271,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
               Expanded(
                 child: FilledButton.icon(
                   onPressed:
-                      _busyOrLoadingSession ? null : _abrirOperacoesCaixaMobile,
+                      _busyOrLoadingSession
+                        ? null
+                        : () => _abrirOperacoesCaixaMobile(paraVenda: true),
                   icon: Icon(Icons.point_of_sale_rounded),
                   label: Text(
                     context.t('homeToday.openCash'),
@@ -1950,6 +2006,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+            if(_autorizada.especiais.containsKey(item.idProduto)) Text(_autorizada.etiqueta(context,item.idProduto)),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -2245,6 +2302,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   }
 
   void _definirQuantidade(_VendaItemMobile item, int quantidade) {
+    if(!_autorizada.cabe(context,item.idProduto,quantidade))return;
     setState(() {
       final index = _itens.indexWhere(
         (element) => element.idProduto == item.idProduto,
@@ -2969,11 +3027,11 @@ class _VendaItemMobile {
 
   double get subtotal => valorUnitario * quantidade;
 
-  _VendaItemMobile copyWith({int? quantidade, String? imagemProduto}) {
+  _VendaItemMobile copyWith({int? quantidade, String? imagemProduto, double? preco}) {
     return _VendaItemMobile(
       idProduto: idProduto,
       nome: nome,
-      valorUnitario: valorUnitario,
+      valorUnitario: preco ?? valorUnitario,
       quantidade: quantidade ?? this.quantidade,
       ehServico: ehServico,
       imagemProduto: imagemProduto ?? this.imagemProduto,
@@ -3015,87 +3073,3 @@ class _SessaoCaixaMobileView {
   final Color borderColor;
 }
 
-class _BarcodeScannerMobileScreen extends StatefulWidget {
-  const _BarcodeScannerMobileScreen();
-
-  @override
-  State<_BarcodeScannerMobileScreen> createState() =>
-      _BarcodeScannerMobileScreenState();
-}
-
-class _BarcodeScannerMobileScreenState
-    extends State<_BarcodeScannerMobileScreen> {
-  late final MobileScannerController _controller;
-  bool _codigoLido = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = MobileScannerController();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
-        title: Text('Ler código de barras'),
-      ),
-      body: Stack(
-        children: <Widget>[
-          MobileScanner(
-            controller: _controller,
-            onDetect: (capture) {
-              if (_codigoLido) return;
-              final barcodes = capture.barcodes;
-              if (barcodes.isEmpty) return;
-              final codigo = barcodes.first.rawValue;
-              if (codigo == null || codigo.trim().isEmpty) return;
-              _codigoLido = true;
-              Navigator.of(context).pop(codigo.trim());
-            },
-          ),
-          Align(
-            alignment: Alignment.center,
-            child: Container(
-              width: 260,
-              height: 160,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.white, width: 2),
-                borderRadius: BorderRadius.circular(20),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: 34,
-            child: Container(
-              padding: EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: _PdvMobileScreenState._withAlpha(Colors.black, 0.58),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Text(
-                'Aponte a câmera para o código do produto.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/catalogo_comercial.dart' show permiteCatalogo;
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/controllers/pdv_selecao_imagens_controller.dart';
@@ -11,6 +13,9 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/produto_service.dart';
 import 'package:sixpos/core/utils/pdf_download.dart';
@@ -97,6 +102,7 @@ class _ProdutoFiltroMenuOpcao<T> {
 Future<T?> showProdutoListaSelecaoWebDialog<T>({
   required BuildContext context,
   bool permitirSelecaoMultipla = false,
+  bool retornarLotesPdv = false,
   bool permitirCadastroNaSelecao = false,
   String tipoInicial = 'PRODUTO',
   bool apenasAtivosNoBackend = false,
@@ -165,6 +171,7 @@ Future<T?> showProdutoListaSelecaoWebDialog<T>({
                 isSelecao: true,
                 permitirCadastroNaSelecao: permitirCadastroNaSelecao,
                 permitirSelecaoMultipla: permitirSelecaoMultipla,
+                retornarLotesPdv: retornarLotesPdv,
                 tipoInicial: tipoInicial,
                 apenasAtivosNoBackend: apenasAtivosNoBackend,
               ),
@@ -183,6 +190,7 @@ class SubPainelWebProdutoLista extends StatelessWidget {
     this.permitirCadastroNaSelecao = false,
     this.modoEdicao = false,
     this.permitirSelecaoMultipla = false,
+    this.retornarLotesPdv = false,
     this.tipoInicial = 'PRODUTO',
     this.apenasAtivosNoBackend = false,
     this.exibirInformacoesEstoque = false,
@@ -192,6 +200,7 @@ class SubPainelWebProdutoLista extends StatelessWidget {
   final bool permitirCadastroNaSelecao;
   final bool modoEdicao;
   final bool permitirSelecaoMultipla;
+  final bool retornarLotesPdv;
   final String tipoInicial;
   final bool apenasAtivosNoBackend;
   final bool exibirInformacoesEstoque;
@@ -202,6 +211,7 @@ class SubPainelWebProdutoLista extends StatelessWidget {
       isSelecao: isSelecao,
       permitirCadastroNaSelecao: permitirCadastroNaSelecao,
       modoEdicao: modoEdicao,
+      retornarLotesPdv: retornarLotesPdv,
       permitirSelecaoMultipla: permitirSelecaoMultipla,
       tipoInicial: tipoInicial,
       apenasAtivosNoBackend: apenasAtivosNoBackend,
@@ -222,6 +232,7 @@ class ProdutoListaBody extends StatefulWidget {
     this.permitirCadastroNaSelecao = false,
     this.modoEdicao = false,
     this.permitirSelecaoMultipla = false,
+    this.retornarLotesPdv = false,
     this.tipoInicial = 'PRODUTO',
     this.apenasAtivosNoBackend = false,
     this.exibirInformacoesEstoque = false,
@@ -231,6 +242,7 @@ class ProdutoListaBody extends StatefulWidget {
   final bool permitirCadastroNaSelecao;
   final bool modoEdicao;
   final bool permitirSelecaoMultipla;
+  final bool retornarLotesPdv;
   final String tipoInicial;
   final bool apenasAtivosNoBackend;
   final bool exibirInformacoesEstoque;
@@ -253,10 +265,18 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   CatalogoSelecaoPdv? _catalogoPdv;
   int _consultaPdv = 0;
 
+  String _precoComercial(ProdutoModel p){
+    final ver=permiteCatalogo(context,'CUSTO_VER');
+    return [if(p.precoPendente||p.precoVenda==0)context.t('six.noPrice') else _precoFormatado(p.precoVenda),
+      if(ver&&p.margemReduzida)context.t('six.reduced'),
+      if(ver&&p.abaixoDoCusto)context.t('six.below'),
+      if(ver&&p.custoReferencia==null)context.t('six.noCost')].join(' · ');
+  }
+
   List<ProdutoModel> todosProdutos = <ProdutoModel>[];
   List<ProdutoModel> produtosFiltrados = <ProdutoModel>[];
-  final Map<String, _ProdutoSelecionadoWeb> _produtosSelecionados =
-      <String, _ProdutoSelecionadoWeb>{};
+  final Map<String, LoteProdutoPdvWeb> _produtosSelecionados =
+      <String, LoteProdutoPdvWeb>{};
 
   String termoBusca = '';
   String ordenacao = 'nomeAsc';
@@ -315,12 +335,12 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
 
   int get _quantidadeSelecionadaTotal => _produtosSelecionados.values.fold<int>(
     0,
-    (int total, _ProdutoSelecionadoWeb item) => total + item.quantidade,
+    (int total, LoteProdutoPdvWeb item) => total + item.quantidade,
   );
 
   double get _totalSelecionado => _produtosSelecionados.values.fold<double>(
     0,
-    (double total, _ProdutoSelecionadoWeb item) => total + item.total,
+    (double total, LoteProdutoPdvWeb item) => total + item.total,
   );
 
   @override
@@ -331,6 +351,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         tipoSelecionado == 'SERVICO'
             ? _ProdutoResumoRapidoFiltro.servicos
             : _ProdutoResumoRapidoFiltro.produtos;
+    _resultadosPdv.addListener(_mudouFocoPdv);
     Future.microtask(_inicializarTela);
   }
 
@@ -342,6 +363,13 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
     if (temSalvamentoPendente) {
       unawaited(_salvarPreferenciasEstoqueWeb());
     }
+    _resultadosPdv.removeListener(_mudouFocoPdv);
+    for (final linha in _linhasPdv.values) {
+      linha.dispose();
+    }
+    _buscaPdv.dispose();
+    _resultadosPdv.dispose();
+    _scrollPdv.dispose();
     _controllerBusca.dispose();
     _verticalScrollController.dispose();
     _horizontalScrollController.dispose();
@@ -662,6 +690,9 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       if (!mounted || consulta != _consultaPdv) return;
       _catalogoPdv = catalogo;
       atualizarListaComProvider(catalogo.ativos(tipoSelecionado));
+      if (_atalhosPdv && !_revisandoPdv && todosProdutos.isNotEmpty) {
+        _pesquisarPdv();
+      }
       return;
     }
 
@@ -779,6 +810,13 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   }
 
   void _aplicarFiltroOrdenacaoSemSetState() {
+    if (_atalhosPdv) {
+      _indicePdv = -1;
+      if (_scrollPdv.hasClients && _scrollPdv.positions.length == 1 &&
+          _scrollPdv.position.hasContentDimensions && _scrollPdv.offset > 0) {
+        _scrollPdv.jumpTo(0);
+      }
+    }
     final List<ProdutoModel> listaFiltrada =
         ProdutoHelper.filtrarEOrdenarProdutos(
           produtos: todosProdutos,
@@ -893,7 +931,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       if (_produtosSelecionados.containsKey(chave)) {
         _produtosSelecionados.remove(chave);
       } else {
-        _produtosSelecionados[chave] = _ProdutoSelecionadoWeb(
+        _produtosSelecionados[chave] = LoteProdutoPdvWeb(
           produto: produto,
           quantidade: 1,
         );
@@ -902,14 +940,30 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   }
 
   void _alterarQuantidadeSelecionada(ProdutoModel produto, int delta) {
+    if (_atalhosPdv && delta > 0 && !_revisandoPdv) {
+      _incluirPdv(produto);
+      return;
+    }
     final String chave = _chaveProduto(produto);
-    final _ProdutoSelecionadoWeb? selecionado = _produtosSelecionados[chave];
+    final LoteProdutoPdvWeb? selecionado = _produtosSelecionados[chave];
     if (selecionado == null) return;
+    if (_atalhosPdv && selecionado.quantidade + delta > _limitePdv) {
+      _quantidadeInvalidaPdv();
+      return;
+    }
 
     setState(() {
       final int novaQuantidade = selecionado.quantidade + delta;
       if (novaQuantidade <= 0) {
         _produtosSelecionados.remove(chave);
+        if (_revisandoPdv && _atalhosPdv) {
+          if (_produtosSelecionados.isEmpty) {
+            _indicePdv = -1;
+            _pesquisarPdv();
+          } else {
+            _indicePdv = math.min(_indicePdv, _produtosSelecionados.length - 1);
+          }
+        }
         if (_produtosSelecionados.isEmpty) _revisandoPdv = false;
         return;
       }
@@ -922,7 +976,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
 
   Future<void> _abrirEditorQuantidadeSelecionada(ProdutoModel produto) async {
     final String chave = _chaveProduto(produto);
-    final _ProdutoSelecionadoWeb? selecionado = _produtosSelecionados[chave];
+    final LoteProdutoPdvWeb? selecionado = _produtosSelecionados[chave];
     if (selecionado == null) return;
 
     await showSixWebPdvQuantityDialog(
@@ -949,8 +1003,13 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       return;
     }
 
+    if (widget.retornarLotesPdv) {
+      Navigator.of(context).pop(_produtosSelecionados.values.toList(growable: false));
+      return;
+    }
+
     final List<ProdutoModel> produtosSelecionados = <ProdutoModel>[];
-    for (final _ProdutoSelecionadoWeb item in _produtosSelecionados.values) {
+    for (final LoteProdutoPdvWeb item in _produtosSelecionados.values) {
       produtosSelecionados.addAll(
         List<ProdutoModel>.filled(item.quantidade, item.produto),
       );
@@ -963,8 +1022,10 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
     if (_produtosSelecionados.isEmpty) return;
     setState(() {
       _produtosSelecionados.clear();
+      _indicePdv = -1;
       _revisandoPdv = false;
     });
+    if (_atalhosPdv) _pesquisarPdv();
   }
 
   Future<void> _abrirCadastroParaEdicao(ProdutoModel produto) async {
@@ -1220,20 +1281,283 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
     );
   }
 
+  void _mudouFocoPdv() {
+    if (!mounted || !_atalhosPdv) return;
+    _linhasPdv[_indicePdv]?.value = _resultadosPdv.hasPrimaryFocus;
+  }
+
+  final _buscaPdv = FocusNode();
+  final _resultadosPdv = FocusNode(skipTraversal: true);
+  final _scrollPdv = ScrollController();
+  int _colunasPdv = 1;
+  final _linhasPdv = <int, _DestaqueLinhaPdv>{};
+  int _posicaoPdv = -1;
+  int get _indicePdv => _posicaoPdv;
+
+  set _indicePdv(int indice) {
+    if (_posicaoPdv == indice) return;
+    _linhasPdv[_posicaoPdv]?.value = false;
+    _posicaoPdv = indice;
+    _linhasPdv[indice]?.value = _resultadosPdv.hasPrimaryFocus;
+  }
+
+  bool get _atalhosPdv =>
+      _selecaoPdv && widget.retornarLotesPdv && widget.permitirSelecaoMultipla;
+
+  static const _limitePdv = 2147483647;
+
+  ({int quantidade, String termo})? get _entradaPdv {
+    final texto = _controllerBusca.text.trim();
+    final separador = texto.indexOf('*');
+    if (separador < 0) return (quantidade: 1, termo: texto);
+    final prefixo = texto.substring(0, separador).trim();
+    final termo = texto.substring(separador + 1).trim();
+    final valor = int.tryParse(prefixo);
+    if (!RegExp(r'^[0-9]+$').hasMatch(prefixo) ||
+        valor == null || valor < 1 || valor > _limitePdv ||
+        termo.isEmpty || termo.contains('*')) {
+      return null;
+    }
+    return (quantidade: valor, termo: termo);
+  }
+
+  void _pesquisarPdv() {
+    if (_revisandoPdv) {
+      setState(() {
+        _revisandoPdv = false;
+        _indicePdv = -1;
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || OperatorLock.instance.blocked || _buscaPdv.context == null ||
+          ModalRoute.of(context)?.isCurrent != true) return;
+      _buscaPdv.requestFocus();
+      _controllerBusca.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _controllerBusca.text.length,
+      );
+      Scrollable.ensureVisible(_buscaPdv.context!);
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void _quantidadeInvalidaPdv() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.t('pdv.keys.invalid'))),
+    );
+    _pesquisarPdv();
+  }
+
+  void _incluirPdv(ProdutoModel produto) {
+    final entrada = _entradaPdv;
+    if (entrada == null) {
+      _quantidadeInvalidaPdv();
+      return;
+    }
+    final chave = _chaveProduto(produto);
+    final total = (_produtosSelecionados[chave]?.quantidade ?? 0) +
+        entrada.quantidade;
+    if (total > _limitePdv) {
+      _quantidadeInvalidaPdv();
+      return;
+    }
+    setState(() {
+      _produtosSelecionados[chave] = LoteProdutoPdvWeb(
+        produto: produto,
+        quantidade: total,
+      );
+      if (_controllerBusca.text.contains('*')) {
+        _controllerBusca.clear();
+        termoBusca = '';
+        _aplicarFiltroOrdenacaoSemSetState();
+      }
+    });
+    if (_buscaPdv.hasFocus || _indicePdv < 0) _pesquisarPdv();
+  }
+
+  void _moverPdv(int indice) {
+    if (_resultadosPdv.hasPrimaryFocus && indice == _indicePdv) return;
+    if (!_resultadosPdv.hasPrimaryFocus) _resultadosPdv.requestFocus();
+    _indicePdv = indice;
+    _revelarLinhaPdv(indice);
+  }
+
+  void _revelarLinhaPdv(int indice, [int tentativa = 0]) {
+    if (!mounted || indice != _indicePdv || tentativa > 3) return;
+    if (_scrollPdv.positions.length == 1) {
+      final pos = _scrollPdv.position;
+      final alvo = _linhasPdv[indice]?.chave.currentContext?.findRenderObject();
+      if (pos.hasContentDimensions && alvo is RenderBox &&
+          alvo.attached && alvo.hasSize) {
+        // Só role a distância necessária para mostrar a linha inteira.
+        final janela = RenderAbstractViewport.maybeOf(alvo);
+        if (janela != null) {
+          final inicio = janela.getOffsetToReveal(alvo, 0).offset;
+          final fim = inicio + alvo.size.height - pos.viewportDimension;
+          final destino = inicio < pos.pixels ? inicio : math.max(pos.pixels, fim);
+          final offset = destino.clamp(pos.minScrollExtent, pos.maxScrollExtent).toDouble();
+          if ((offset - pos.pixels).abs() > 0.5) pos.jumpTo(offset);
+          return;
+        }
+      }
+      if (tentativa == 1 && alvo == null && pos.hasContentDimensions) {
+        // Fora do cache do sliver, aproxime e refine após o layout.
+        final n = _revisandoPdv ? _produtosSelecionados.length : produtosFiltrados.length;
+        if (n > 1) pos.jumpTo(pos.maxScrollExtent * indice / (n - 1));
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _revelarLinhaPdv(indice, tentativa + 1);
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void _revisarPdv() {
+    if (_produtosSelecionados.isEmpty) return;
+    setState(() {
+      _indicePdv = -1;
+      _revisandoPdv = !_revisandoPdv;
+    });
+    if (!_atalhosPdv) return;
+    if (_revisandoPdv) {
+      _moverPdv(0);
+    } else {
+      _pesquisarPdv();
+    }
+  }
+
+  KeyEventResult _teclaPdv(KeyEvent event, List<ProdutoModel> itens) {
+    const ignorar = KeyEventResult.ignored;
+    const tratar = KeyEventResult.handled;
+    if (event is KeyUpEvent || ModalRoute.of(context)?.isCurrent != true) {
+      return ignorar;
+    }
+    if (OperatorLock.instance.blocked) return tratar;
+    final kb = HardwareKeyboard.instance;
+    if (kb.isAltPressed || kb.isControlPressed || kb.isMetaPressed) return ignorar;
+    final key = event.logicalKey;
+    final shift = kb.isShiftPressed;
+    final soma = key == LogicalKeyboardKey.numpadAdd || event.character == '+';
+    final controles = !_revisandoPdv && _catalogoPdv != null && todosProdutos.isNotEmpty;
+    if (event is KeyRepeatEvent &&
+        (key == LogicalKeyboardKey.f2 || key == LogicalKeyboardKey.f4 ||
+         key == LogicalKeyboardKey.f8 || key == LogicalKeyboardKey.f9 ||
+         key == LogicalKeyboardKey.escape)) return tratar;
+    if (event is KeyDownEvent) {
+      if (key == LogicalKeyboardKey.f2) {
+        if (!shift) {
+          _pesquisarPdv();
+        } else if (controles) {
+          setState(() => _filtrosPdvAbertos = !_filtrosPdvAbertos);
+        }
+        return tratar;
+      }
+      if (key == LogicalKeyboardKey.f4) {
+        if (!shift && !_revisandoPdv) {
+          _selectTipo(_isProdutoSelecionado ? 'SERVICO' : 'PRODUTO');
+          _pesquisarPdv();
+        } else if (shift && controles) {
+          _alterarModoExibicaoProdutos(
+            _usarGrade ? ModoDeExibicaoUsuario.lista : ModoDeExibicaoUsuario.grade,
+          );
+        }
+        return tratar;
+      }
+      if (!shift && key == LogicalKeyboardKey.f8) {
+        if (_produtosSelecionados.isNotEmpty) _confirmarSelecaoMultipla();
+        return tratar;
+      }
+      if (!shift && key == LogicalKeyboardKey.f9) {
+        _revisarPdv();
+        return tratar;
+      }
+      if (!shift && key == LogicalKeyboardKey.escape) {
+        Navigator.of(context).pop();
+        return tratar;
+      }
+    }
+    if (shift && !soma) return ignorar;
+    final busca = _buscaPdv.hasPrimaryFocus;
+    final navegando = _resultadosPdv.hasPrimaryFocus;
+    final enter = key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter;
+    if (busca && _controllerBusca.value.composing.isValid) return ignorar;
+    if (busca && enter && _entradaPdv == null) {
+      if (event is KeyDownEvent) _quantidadeInvalidaPdv();
+      return tratar;
+    }
+    if ((!_revisandoPdv && _catalogoPdv == null) || itens.isEmpty) {
+      return busca && enter ? tratar : ignorar;
+    }
+    final ativo = navegando && _indicePdv >= 0 && _indicePdv < itens.length;
+    final grade = _usarGrade && !_revisandoPdv;
+    final baixo = key == LogicalKeyboardKey.arrowDown;
+    final cima = key == LogicalKeyboardKey.arrowUp;
+    final direita = key == LogicalKeyboardKey.arrowRight;
+    final esquerda = key == LogicalKeyboardKey.arrowLeft;
+    if (baixo || cima || (grade && navegando && (direita || esquerda))) {
+      final passo = grade && (baixo || cima) ? _colunasPdv : 1;
+      final avancar = baixo || direita;
+      final proximo = ativo
+          ? _indicePdv + (avancar ? passo : -passo)
+          : (avancar ? 0 : itens.length - 1);
+      _moverPdv(proximo.clamp(0, itens.length - 1).toInt());
+      return tratar;
+    }
+    if (busca && enter) {
+      if (event is KeyDownEvent) {
+        final termo = termoBusca.trim().toLowerCase();
+        final exatos = itens.where((p) => p.correspondeCodigo(termo));
+        if (itens.length == 1) {
+          _incluirPdv(itens.first);
+        } else if (termo.isNotEmpty && exatos.length == 1) {
+          _incluirPdv(exatos.first);
+        } else {
+          _moverPdv(0);
+        }
+      }
+      return tratar;
+    }
+    if (!ativo) return ignorar;
+    final item = itens[_indicePdv];
+    final qtd = _produtosSelecionados[_chaveProduto(item)]?.quantidade ?? 0;
+    if (enter || soma) {
+      if (event is KeyDownEvent) {
+        if (_revisandoPdv) {
+          _alterarQuantidadeSelecionada(item, 1);
+        } else {
+          _incluirPdv(item);
+        }
+      }
+      return tratar;
+    }
+    final remover = key == LogicalKeyboardKey.delete;
+    if (remover || key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract) {
+      if (event is KeyDownEvent && qtd > 0) {
+        _alterarQuantidadeSelecionada(item, remover ? -qtd : -1);
+      }
+      return tratar;
+    }
+    return ignorar;
+  }
+
   Widget _buildSeletorPdv(BuildContext context) {
     final itens =
         _revisandoPdv
             ? [for (final item in _produtosSelecionados.values) item.produto]
             : produtosFiltrados;
     final locale = context.watch<LocaleSettingsProvider>();
-    return PdvSeletorItensWeb(
+    final seletor = PdvSeletorItensWeb(
+      atalhos: _atalhosPdv,
+      scroll: _atalhosPdv ? _scrollPdv : null,
+      onColunas: (valor) => _colunasPdv = valor,
       tipo: tipoSelecionado,
       onTipo: _selectTipo,
       onAtualizar: _recarregar,
       multipla: widget.permitirSelecaoMultipla,
       revisando: _revisandoPdv,
       grade: _usarGrade && !_revisandoPdv,
-      onRevisar: () => setState(() => _revisandoPdv = !_revisandoPdv),
+      onRevisar: _revisarPdv,
       onLimpar: _limparSelecaoMultipla,
       onConfirmar: _confirmarSelecaoMultipla,
       quantidade: _quantidadeSelecionadaTotal,
@@ -1255,7 +1579,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         final produto = itens[index];
         final quantidade =
             _produtosSelecionados[_chaveProduto(produto)]?.quantidade ?? 0;
-        return PdvItemSelecaoWeb(
+        final item = PdvItemSelecaoWeb(
           key: ValueKey(_chaveProduto(produto)),
           grade: _usarGrade && !_revisandoPdv,
           nome:
@@ -1263,16 +1587,46 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                   ? context.t('produto.webList.itemWithoutName')
                   : produto.nomeProduto,
           codigo: _codigoLabel(produto),
-          preco: locale.formatCurrency(produto.precoVenda),
+          preco: _precoComercial(produto),
           imagem: _primeiraImagem(produto),
           icone: _iconePorTipo(produto),
           quantidade: quantidade,
-          onSelecionar: () => _selecionarProduto(produto),
+          onSelecionar: () => _atalhosPdv ? _incluirPdv(produto) : _selecionarProduto(produto),
           onEditar: () => _abrirEditorQuantidadeSelecionada(produto),
           onQuantidade:
               (delta) => _alterarQuantidadeSelecionada(produto, delta),
         );
+        if (!_atalhosPdv) return item;
+        final destaque = _linhasPdv.putIfAbsent(
+          index,
+          () => _DestaqueLinhaPdv(
+            _resultadosPdv.hasPrimaryFocus && index == _indicePdv,
+          ),
+        );
+        final raio = _usarGrade && !_revisandoPdv ? 12.0 : 6.0;
+        return ValueListenableBuilder<bool>(
+          key: destaque.chave,
+          valueListenable: destaque,
+          child: item,
+          builder: (context, ativo, child) => DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(raio),
+              border: ativo
+                  ? Border.all(color: WebThemeTokens.of(context).info, width: 2)
+                  : null,
+            ),
+            child: child,
+          ),
+        );
       },
+    );
+    if (!_atalhosPdv) return seletor;
+    return Focus(
+      focusNode: _resultadosPdv,
+      autofocus: _revisandoPdv || todosProdutos.isEmpty,
+      onKeyEvent: (_, event) => _teclaPdv(event, itens),
+      child: seletor,
     );
   }
 
@@ -1439,6 +1793,12 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
             _limparSelecaoMultipla,
           ),
         if (!widget.isSelecao) ...<Widget>[
+        _headerButton(context, Icons.manage_search, context.t('six.pending'),
+          () => gestaoCatalogo(context,_produtoService,todosProdutos,_recarregar,(copia) async {
+            if (copia.id != null) return _abrirCadastroParaEdicao(copia);
+                  await showSubPainelCadastroProduto(context, context.t('six.duplicate'),
+                produtoParaEdicao: copia, tipoInicial: copia.tipoProduto);
+          })),
           if (context
                   .watch<ColaboradorAutorizacoesProvider?>()
                   ?.podeCadastrarTipo(tipoSelecionado) ==
@@ -1706,6 +2066,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
 
     final search = TextField(
       autofocus: _selecaoPdv,
+      focusNode: _atalhosPdv ? _buscaPdv : null,
       controller: _controllerBusca,
       style: TextStyle(color: tokens.primaryText),
       decoration: InputDecoration(
@@ -1713,7 +2074,9 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         hintStyle: TextStyle(color: tokens.mutedText),
         prefixIcon: Icon(Icons.search_rounded, color: accent),
         suffixIcon:
-            termoBusca.isEmpty
+            _atalhosPdv && _controllerBusca.text.isEmpty
+                ? const Center(widthFactor: 1, child: PdvTeclaWeb('F2'))
+                : _controllerBusca.text.isEmpty
                 ? null
                 : IconButton(
                   icon: const Icon(Icons.clear_rounded),
@@ -1739,7 +2102,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         ),
       ),
       onChanged: (value) {
-        termoBusca = value;
+        termoBusca = _atalhosPdv ? (_entradaPdv?.termo ?? value) : value;
         aplicarFiltroOrdenacao();
       },
     );
@@ -1817,6 +2180,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
           (_marcacaoFiltro != _ProdutoMarcacaoFiltro.todos ? 1 : 0) +
           (ordenacao != 'nomeAsc' ? 1 : 0);
       return PdvBuscaWeb(
+        atalhos: _atalhosPdv,
         busca: search,
         modos: _buildModoExibicaoSelector(context, expand: false),
         filtros: filters,
@@ -2155,6 +2519,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
 
   bool _matchesBusca(ProdutoModel produto, String termoNormalizado) {
     return produto.nomeProduto.toLowerCase().contains(termoNormalizado) ||
+          produto.sku.toLowerCase().contains(termoNormalizado) ||
         produto.codigoDeBarras.toLowerCase().contains(termoNormalizado);
   }
 
@@ -2872,7 +3237,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      _precoFormatado(produto.precoVenda),
+                      _precoComercial(produto),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -3126,7 +3491,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
             Expanded(
               flex: 2,
               child: Text(
-                _precoFormatado(produto.precoVenda),
+                _precoComercial(produto),
                 textAlign: TextAlign.end,
                 style: TextStyle(
                   color: tokens.primaryText,
@@ -4099,7 +4464,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   ) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final Color accent = tokens.info;
-    final _ProdutoSelecionadoWeb? itemSelecionado =
+    final LoteProdutoPdvWeb? itemSelecionado =
         _produtosSelecionados[_chaveProduto(produto)];
     final int quantidade = itemSelecionado?.quantidade ?? 0;
     final String editarQuantidadeTooltip = context.t(
@@ -4164,7 +4529,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                         ),
                       ),
                       Text(
-                        _precoFormatado(produto.precoVenda),
+                        _precoComercial(produto),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w900,
@@ -4323,7 +4688,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                   _pill(
                     context,
                     Icons.sell_outlined,
-                    _precoFormatado(produto.precoVenda),
+                    _precoComercial(produto),
                     strong: true,
                   ),
                   if (_exibirInformacoesEstoque) ...<Widget>[
@@ -4392,7 +4757,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                   _pill(
                     context,
                     Icons.sell_outlined,
-                    _precoFormatado(produto.precoVenda),
+                    _precoComercial(produto),
                     strong: true,
                   ),
                 ],
@@ -4602,7 +4967,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   }
 
   String _codigoLabel(ProdutoModel produto) {
-    final codigo = produto.codigoDeBarras.trim();
+    final codigo = [produto.sku,produto.codigoDeBarras.trim()].where((x)=>x.isNotEmpty).join(' · ');
     return codigo.isEmpty
         ? context.t('produto.webList.codeUnavailable', fallback: 'Sem código')
         : codigo;
@@ -4625,8 +4990,14 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   }
 }
 
-class _ProdutoSelecionadoWeb {
-  const _ProdutoSelecionadoWeb({
+class _DestaqueLinhaPdv extends ValueNotifier<bool> {
+  _DestaqueLinhaPdv(bool ativo) : super(ativo);
+
+  final chave = GlobalKey();
+}
+
+class LoteProdutoPdvWeb {
+  const LoteProdutoPdvWeb({
     required this.produto,
     required this.quantidade,
   });
@@ -4636,8 +5007,8 @@ class _ProdutoSelecionadoWeb {
 
   double get total => produto.precoVenda * quantidade;
 
-  _ProdutoSelecionadoWeb copyWith({int? quantidade}) {
-    return _ProdutoSelecionadoWeb(
+  LoteProdutoPdvWeb copyWith({int? quantidade}) {
+    return LoteProdutoPdvWeb(
       produto: produto,
       quantidade: quantidade ?? this.quantidade,
     );

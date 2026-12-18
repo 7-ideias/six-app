@@ -9,6 +9,7 @@ class WebNavigationItem {
     required this.icon,
     required this.visibility,
     this.destination,
+    this.onActivate,
     this.children = const <WebNavigationItem>[],
   });
 
@@ -17,6 +18,8 @@ class WebNavigationItem {
   final String labelFallback;
   final IconData icon;
   final WebNavigationDestination? destination;
+  // Ações modais preservam a rota e o conteúdo em edição.
+  final VoidCallback? onActivate;
   final WebNavigationVisibilityRule visibility;
   final List<WebNavigationItem> children;
 
@@ -68,6 +71,7 @@ class WebNavigationItem {
       icon: icon,
       visibility: visibility,
       destination: destination,
+      onActivate: onActivate,
       children: visibleChildren,
     );
   }
