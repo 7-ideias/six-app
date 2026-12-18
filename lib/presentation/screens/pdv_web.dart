@@ -1436,7 +1436,10 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: ProdutoWebImage(
-                      image: produto['imagem'] as ProdutoImagemModel?,
+                      // Evita camadas HTML fora do desfoque do recebimento.
+                      image: _overlayRecebimentoAberto
+                          ? null
+                          : produto['imagem'] as ProdutoImagemModel?,
                       preferThumbnail: true,
                       loadingSize: 16,
                       fallback: Icon(

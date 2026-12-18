@@ -217,9 +217,6 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
   late bool _tipoRecebimentoEscolhido;
   late final AnimationController _iconController;
 
-  static const Color _totalReceiptColor = Color(0xFF16A34A);
-  static const Color _partialReceiptColor = Color(0xFFF59E0B);
-
   static const List<_FormaPagamentoWeb> _formasPagamentoFallback =
       <_FormaPagamentoWeb>[
         _FormaPagamentoWeb(
@@ -425,12 +422,10 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
 
     if (widget.formasPagamentoIniciais.isEmpty &&
         widget.descricoesFormasIniciais.isEmpty) {
-      setState(() {
-        _tipoRecebimentoEscolhido = false;
-        _formasPagamento = _formasPagamento
-            .map((forma) => forma.copyWith(selecionado: false, valor: 0))
-            .toList(growable: false);
-      });
+      // A escolha pode chegar antes da resposta com as formas do caixa.
+      if (_tipoRecebimentoEscolhido) {
+        _alterarTipoRecebimento(_recebimentoParcial, inicializar: true);
+      }
       return;
     }
 
@@ -574,10 +569,17 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
     return (totalDistribuido - widget.valorTotalVenda).abs() <= 0.009;
   }
 
-  void _alterarTipoRecebimento(bool parcial) {
+  void _alterarTipoRecebimento(bool parcial, {bool inicializar = false}) {
     if (_salvandoOperacao) return;
+    if (_carregandoFormas) {
+      setState(() {
+        _tipoRecebimentoEscolhido = true;
+        _recebimentoParcial = parcial;
+      });
+      return;
+    }
 
-    final bool primeiraEscolha = !_tipoRecebimentoEscolhido;
+    final bool primeiraEscolha = inicializar || !_tipoRecebimentoEscolhido;
     setState(() {
       _tipoRecebimentoEscolhido = true;
       _recebimentoParcial = parcial;
@@ -1296,68 +1298,42 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
   }
 
   Widget _buildTipoRecebimentoSelector() {
-    final ThemeData theme = Theme.of(context);
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
+    final theme = Theme.of(context);
+    final tokens = WebThemeTokens.of(context);
+    final inicial = !_tipoRecebimentoEscolhido;
 
-    Widget opcao({
-      required bool parcial,
-      required String label,
-      required IconData icon,
-      required Color color,
-    }) {
-      final bool selected =
-          _tipoRecebimentoEscolhido && _recebimentoParcial == parcial;
-      return Expanded(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          height: 48,
-          decoration: BoxDecoration(
-            color:
-                selected
-                    ? Color.alphaBlend(
-                      color.withValues(alpha: 0.12),
-                      tokens.surfaceElevated,
-                    )
-                    : tokens.surfaceElevated,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected ? color : tokens.cardBorder,
-              width: selected ? 1.5 : 1,
-            ),
-            boxShadow:
-                selected
-                    ? <BoxShadow>[
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.10),
-                        blurRadius: 18,
-                      ),
-                    ]
-                    : null,
+    Widget opcao(bool parcial) {
+      final selected = !inicial && _recebimentoParcial == parcial;
+      final destaque = inicial || selected;
+      final color = parcial ? tokens.info : tokens.success;
+      final foreground = parcial ? tokens.onInfo : tokens.onSuccess;
+      final label = parcial
+          ? _txt('recebimento.parcial', 'Parcial')
+          : _txt('recebimento.total', 'Total');
+      return Semantics(
+        selected: selected,
+        child: FilledButton(
+          onPressed: _salvandoOperacao ? null : () => _alterarTipoRecebimento(parcial),
+          style: FilledButton.styleFrom(
+            backgroundColor: destaque ? color : tokens.surfaceMuted,
+            foregroundColor: destaque ? foreground : tokens.primaryText,
+            side: BorderSide(color: destaque ? color : tokens.cardBorder),
+            minimumSize: Size(0, inicial ? 80 : 56),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            textStyle: (inicial ? theme.textTheme.titleLarge : theme.textTheme.titleMedium)
+                ?.copyWith(fontWeight: FontWeight.w800),
           ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap:
-                _salvandoOperacao
-                    ? null
-                    : () => _alterarTipoRecebimento(parcial),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Icon(
-                  icon,
-                  size: 18,
-                  color: selected ? color : tokens.primaryText,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: selected ? color : tokens.primaryText,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                parcial ? Icons.call_split_rounded : Icons.done_all_rounded,
+                size: inicial ? 28 : 22,
+              ),
+              const SizedBox(width: 10),
+              Flexible(child: Text(label, textAlign: TextAlign.center)),
+            ],
           ),
         ),
       );
@@ -1366,37 +1342,70 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
     return Semantics(
       label: _txt('pdv.receipt.type', 'Tipo de recebimento'),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Text(
             _txt('recebimento.escolhaTipo', 'Como deseja receber esta venda?'),
-            style: theme.textTheme.titleSmall?.copyWith(
+            style: theme.textTheme.titleMedium?.copyWith(
               color: tokens.primaryText,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              opcao(
-                parcial: false,
-                label: _txt('recebimento.total', 'Total'),
-                icon: Icons.done_all_rounded,
-                color: _totalReceiptColor,
-              ),
-              const SizedBox(width: 10),
-              opcao(
-                parcial: true,
-                label: _txt('recebimento.parcial', 'Parcial'),
-                icon: Icons.call_split_rounded,
-                color: _partialReceiptColor,
-              ),
-            ],
-          ),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (context, constraints) {
+            if (constraints.maxWidth < 340) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                opcao(false),
+                const SizedBox(height: 10),
+                opcao(true),
+              ]);
+            }
+            return Row(children: [
+              Expanded(child: opcao(false)),
+              const SizedBox(width: 14),
+              Expanded(child: opcao(true)),
+            ]);
+          }),
         ],
       ),
     );
   }
+
+  Widget _buildEscolhaInicial(WebThemeTokens tokens) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(height: 3, color: tokens.info),
+        _buildCabecalhoCompacto(),
+        Divider(height: 1, color: tokens.divider),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildTipoRecebimentoSelector(),
+                const SizedBox(height: 12),
+                Align(alignment: AlignmentDirectional.centerEnd, child: _buildCancelar()),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCancelar() => TextButton(
+    style: TextButton.styleFrom(
+      foregroundColor: WebThemeTokens.of(context).secondaryText,
+      backgroundColor: Colors.transparent,
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    ),
+    onPressed: _salvandoOperacao || _preparandoResumo ? null : _fecharTela,
+    child: Text(_txt('common.cancel', 'Cancelar')),
+  );
 
   Widget _buildResumoItem(String label, String value, Color valueColor) {
     final ThemeData theme = Theme.of(context);
@@ -1685,23 +1694,8 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
 
   Widget _buildBarraAcoes() {
     final AppLocalizations? l10n = AppLocalizations.of(context);
-    final ThemeData theme = Theme.of(context);
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final bool distribuicaoValida = _distribuicaoValida();
-    final ButtonStyle cancelActionStyle = TextButton.styleFrom(
-      foregroundColor:
-          theme.brightness == Brightness.dark
-              ? tokens.primaryText
-              : theme.colorScheme.primary,
-      backgroundColor:
-          theme.brightness == Brightness.dark
-              ? tokens.surfaceMuted.withValues(alpha: 0.92)
-              : theme.colorScheme.primary.withValues(alpha: 0.08),
-      disabledForegroundColor: tokens.disabledForeground,
-      disabledBackgroundColor: tokens.disabledBackground,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    );
 
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
@@ -1715,11 +1709,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
         spacing: 10,
         runSpacing: 10,
         children: <Widget>[
-          TextButton(
-            style: cancelActionStyle,
-            onPressed: _salvandoOperacao || _preparandoResumo ? null : _fecharTela,
-            child: Text(_txt('common.cancel', 'Cancelar')),
-          ),
+          _buildCancelar(),
           if (_exibirResumo)
             OutlinedButton.icon(
               onPressed: _salvandoOperacao || _preparandoResumo
@@ -1814,23 +1804,12 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
       child: Semantics(
         namesRoute: true,
         label: routeLabel,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: const Color(0xFF020617).withValues(alpha: 0.30),
-                blurRadius: 42,
-                offset: const Offset(0, 22),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Material(
-              color: tokens.surfaceElevated,
-              surfaceTintColor: Colors.transparent,
-              child: SixWebSaleProcessing(
+        child: Material(
+          color: tokens.surfaceElevated,
+          surfaceTintColor: Colors.transparent,
+          child: !_tipoRecebimentoEscolhido
+              ? _buildEscolhaInicial(tokens)
+              : SixWebSaleProcessing(
                 processing: _salvandoOperacao,
                 label: AppLocalizations.of(context)?.pdvWebProcessingReceiveAction ??
                     'Processando recebimento',
@@ -1856,36 +1835,51 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
                       right: 0,
                       child: Container(
                         height: 3,
-                        color:
-                            !_tipoRecebimentoEscolhido
-                                ? Theme.of(context).colorScheme.primary
-                                : (_recebimentoParcial
-                                    ? _partialReceiptColor
-                                    : _totalReceiptColor),
+                        color: _recebimentoParcial ? tokens.info : tokens.success,
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-          ),
-        ),
       ),
     );
 
     final Widget painel = LayoutBuilder(
-      builder: (context, constraints) => Align(
-        alignment: Alignment.center,
-        child: SizedBox(
-          width: double.infinity,
-          height: _exibirResumo
-              ? (280.0 + _formasPagamentoVisiveis().length * 48 +
-                      (_recebimentoParcial ? 40 : 0))
-                  .clamp(0.0, constraints.maxHeight).toDouble()
-              : constraints.maxHeight,
-          child: conteudo,
-        ),
-      ),
+      builder: (context, constraints) {
+        final double? height = !_tipoRecebimentoEscolhido
+            ? null
+            : _exibirResumo
+                ? (280.0 + _formasPagamentoVisiveis().length * 48 +
+                        (_recebimentoParcial ? 40 : 0))
+                    .clamp(0.0, constraints.maxHeight).toDouble()
+                : constraints.maxHeight;
+        return Center(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: const Color(0xFF020617).withValues(alpha: 0.30),
+                  blurRadius: 42,
+                  offset: const Offset(0, 22),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: AnimatedSize(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                clipBehavior: Clip.none,
+                child: SizedBox(width: double.infinity, height: height, child: conteudo),
+              ),
+            ),
+          ),
+        );
+      },
     );
     if (widget.embedded) {
       return painel;
@@ -1939,17 +1933,17 @@ class _RecebimentoPagamentoRouteSurface extends StatelessWidget {
             return Stack(
               fit: StackFit.expand,
               children: <Widget>[
-                BackdropFilter(
+              ClipRect(
+                child: BackdropFilter(
                   filter: ui.ImageFilter.blur(
                     sigmaX: 12 * progress,
                     sigmaY: 12 * progress,
                   ),
                   child: ColoredBox(
-                    color: const Color(
-                      0xFF0F172A,
-                    ).withValues(alpha: 0.58 * progress),
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.58 * progress),
                   ),
                 ),
+              ),
                 SafeArea(
                   child: Center(
                     child: Padding(
