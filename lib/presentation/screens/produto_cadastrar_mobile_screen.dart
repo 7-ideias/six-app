@@ -2496,9 +2496,10 @@ class _CadastroProdutoMobileScreenState
     return reduzirMovimento ? Duration.zero : duration;
   }
 
-  Widget _buildTipoCadastroSelector() {
+  Widget _buildTipoCadastroSelector({double? alturaDisponivelMobile}) {
     return EscolhaCadastroProduto(
       web: false,
+      alturaDisponivelMobile: alturaDisponivelMobile,
       selecionado: _jornadaIniciada ? _tipoCadastro : null,
       escolher: _selecionarTipoCadastro,
       listar: () async => await _produtoService.catalogo('rascunhos') as List,
@@ -3269,6 +3270,26 @@ class _CadastroProdutoMobileScreenState
             ScrollController scrollController,
             double topInset,
           ) {
+            if (!_jornadaIniciada) {
+              return SafeArea(
+                top: false,
+                child: LayoutBuilder(builder: (context, viewport) {
+                  final margem = EdgeInsets.fromLTRB(16, topInset + 16, 16, 16);
+                  final altura = math.max(0.0, viewport.maxHeight - margem.vertical);
+                  return SingleChildScrollView(
+                    controller: scrollController,
+                    padding: margem,
+                    child: _buildStaggeredEntry(
+                      delay: const Duration(milliseconds: 110),
+                      child: KeyedSubtree(
+                        key: const ValueKey('produto-tipo-cadastro-expandido-mobile'),
+                        child: _buildTipoCadastroSelector(alturaDisponivelMobile: altura),
+                      ),
+                    ),
+                  );
+                }),
+              );
+            }
             return SafeArea(
               top: false,
               child: Form(

@@ -16,9 +16,13 @@ class EscolhaCadastroProduto extends StatefulWidget {
     required this.listar,
     required this.abrir,
     this.imagens,
+    this.alturaDisponivelMobile,
   });
 
   final bool web;
+
+  /// Somente na escolha inicial, já descontadas a barra e as margens.
+  final double? alturaDisponivelMobile;
   final String? selecionado;
   final ValueChanged<String> escolher;
   final Future<List<dynamic>> Function() listar;
@@ -102,9 +106,67 @@ class _EscolhaCadastroProdutoState extends State<EscolhaCadastroProduto> {
     return LayoutBuilder(builder: (context, constraints) {
       final largo = widget.web && constraints.maxWidth >= 620;
       final estreito = constraints.maxWidth < 320;
+      final altura = widget.alturaDisponivelMobile ?? 0.0;
+      final expandir = !widget.web &&
+          widget.selecionado == null &&
+          widget.alturaDisponivelMobile != null;
 
       Widget opcao(String modo, String nome, String detalhe) {
         final ativo = widget.selecionado == modo;
+        if (expandir) {
+          final tamanho = (altura * (altura < 670 ? 0.17 : 0.20))
+              .clamp(96.0, 172.0)
+              .toDouble();
+          return _AcaoCadastro(
+            key: ValueKey('produto-$modo'),
+            fundo: fundo,
+            borda: borda,
+            destaque: destaque,
+            executar: () => widget.escolher(modo),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: estreito ? 12 : 20,
+                    vertical: 14,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _arte(modo, tamanho),
+                      const SizedBox(height: 6),
+                      Text(
+                        context.t('produto.journey.$nome'),
+                        textAlign: TextAlign.center,
+                        style: fontes.titleLarge?.copyWith(
+                          fontSize: estreito ? 19 : 21,
+                          fontWeight: FontWeight.w800,
+                          color: titulo,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        context.t('produto.journey.$detalhe'),
+                        textAlign: TextAlign.center,
+                        style: fontes.bodyMedium?.copyWith(
+                          color: texto,
+                          fontSize: 15,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PositionedDirectional(
+                  top: 16,
+                  end: 16,
+                  child: Icon(Icons.arrow_forward_rounded, color: destaque),
+                ),
+              ],
+            ),
+          );
+        }
         final arte = _arte(modo, largo ? 96 : estreito ? 52 : 76);
         final seta = Icon(
           ativo ? Icons.check_circle_rounded : Icons.arrow_forward_rounded,
@@ -158,7 +220,7 @@ class _EscolhaCadastroProdutoState extends State<EscolhaCadastroProduto> {
 
       final resumido = opcao('RESUMIDO', 'summaryTitle', 'quickHint');
       final completo = opcao('COMPLETO', 'completeTitle', 'fullHint');
-      return Column(
+      final conteudo = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -172,7 +234,11 @@ class _EscolhaCadastroProdutoState extends State<EscolhaCadastroProduto> {
                 )),
           ),
           const SizedBox(height: 20),
-          if (largo)
+          if (expandir) ...[
+            Expanded(child: resumido),
+            const SizedBox(height: 14),
+            Expanded(child: completo),
+          ] else if (largo)
             IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -237,6 +303,14 @@ class _EscolhaCadastroProdutoState extends State<EscolhaCadastroProduto> {
               },
             ),
         ],
+      );
+      if (!expandir) return conteudo;
+
+      // Se a fonte ou o conteúdo exigir mais altura, os dois cards crescem
+      // por igual e a tela permite rolar até os rascunhos.
+      return ConstrainedBox(
+        constraints: BoxConstraints(minHeight: altura),
+        child: IntrinsicHeight(child: conteudo),
       );
     });
   }
