@@ -1,4 +1,8 @@
+import 'package:sixpos/core/utils/sale_amounts.dart';
+import 'package:sixpos/l10n/company_material_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:sixpos/core/services/notificacao_service.dart';
+import 'package:sixpos/presentation/components/central_autorizacoes.dart' show mensagemCentral;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -64,7 +68,84 @@ LocaleSettingsProvider _providerFor(_Api api) => LocaleSettingsProvider(
 );
 
 void main() {
+  test('PDV soma preços decimais e fecha em centavos', () {
+    const perItem = SaleAmounts(true);
+    const atClose = SaleAmounts(false);
+    const items = [(0.005, 1), (0.005, 1)];
+    expect(perItem.total(items), 0.02);
+    expect(atClose.total(items), 0.01);
+    expect(atClose.total([(1.005, 1)]), 1.01);
+    expect(atClose.total([(1e-7, 50000)]), 0.01);
+    expect(atClose.total([(10, 2), (0.0025, 2)]), 20.01);
+    expect(atClose.subtotal(0.005, 1), 0.005);
+    expect(perItem.subtotal(0.005, 1), 0.01);
+  });
+
+  testWidgets('aviso de venda usa a moeda da empresa na leitura', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final provider = _providerFor(_Api());
+    addTearDown(provider.dispose);
+    await provider.carregarRegionalizacaoDaEmpresa();
+    final event = SixNotificationEvent.fromPayload({
+      'tipoDeEvento': 'NOVA_VENDA',
+      'numeroOperacao': '1234',
+      'valorTotal': 1234.56,
+      'operacaoLiquidada': true,
+    });
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: provider,
+      child: MaterialApp(home: Builder(builder: (context) => Text(mensagemCentral(context, event)))),
+    ));
+    expect(find.textContaining('1 234.560 zł'), findsOneWidget);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('valores de API, digitação e precisão não confundem os separadores', () async {
+    final api = _Api();
+    final provider = _providerFor(api);
+    addTearDown(provider.dispose);
+    for (final example in AppRegionalFormatting.numberFormats.keys) {
+      final f = provider.currentFormatting.withNumberExample(example);
+      await provider.atualizarConfiguracaoDaEmpresa(provider.companyConfig.copyWith(formatting: f));
+      expect(provider.tryParseAmount(example), 1234.56);
+      expect(provider.tryParseAmount(provider.formatCurrency(1234.56)), 1234.56);
+      expect(provider.tryParseAmount('12x34'), isNull);
+      expect(provider.parseApiNumber('1234.56'), 1234.56);
+      expect(provider.tryParseAmount(provider.editableNumber(1.234567)), 1.234567);
+    }
+    await provider.carregarRegionalizacaoDaEmpresa();
+    expect(provider.currencyPrefix, isNull);
+    expect(provider.currencySuffix, ' zł');
+    expect(provider.tryParseAmount('1 234.560 zł'), 1234.56);
+    expect(provider.validAdjustment('12.567'), isFalse);
+    expect(provider.validAdjustment('12.560'), isTrue);
+    await provider.atualizarConfiguracaoDaEmpresa(provider.companyConfig.copyWith(
+      formatting: provider.currentFormatting.copyWith(decimalPlaces: 0),
+    ));
+    expect(provider.formatCurrency(15.75), '15.75 zł');
+    expect(provider.formatCurrency(15), '15 zł');
+    expect(provider.formatCurrency(15.5678), '15.5678 zł');
+    expect(provider.formatCurrency(123456.78), '123 456.78 zł');
+    expect(provider.formatQuantity(1234.56789), '1 234.56789');
+    expect(provider.formatQuantity(2000), '2 000');
+    expect(provider.tryParseAmount('1PLN23'), isNull);
+    expect(provider.tryParseAmount('USD 12.50'), isNull);
+    expect(provider.validAdjustment('1 23.50'), isFalse);
+    expect(provider.validAdjustment(''), isTrue);
+  });
+
+  test('calendários usam o início semanal e o formato da empresa', () async {
+    for (final language in ['pt', 'es', 'en']) {
+      for (final first in [0, 1, 6]) {
+        final calendar = await CompanyMaterialDelegate(first, 'yyyy-MM-dd', '12h')
+            .load(Locale(language));
+        expect(calendar.firstDayOfWeekIndex, first);
+        expect(calendar.formatCompactDate(DateTime(2026, 12, 23)), '2026-12-23');
+        expect(calendar.parseCompactDate('2026-12-23'), DateTime(2026, 12, 23));
+      }
+    }
+  });
 
   test('PUT e nova leitura preservam os 14 campos e o idioma individual', () async {
     SharedPreferences.setMockInitialValues({});

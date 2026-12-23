@@ -1,8 +1,9 @@
+import 'package:provider/provider.dart';
+import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:sixpos/core/services/produto_service.dart';
 import 'package:sixpos/data/models/servico_dashboard_model.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -29,11 +30,6 @@ class ServicoDashboardWebPage extends StatefulWidget {
 class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
   final ProdutoService _produtoService = ProdutoService();
   late Future<ServicoDashboardModel> _future;
-  final NumberFormat _money = NumberFormat.currency(
-    locale: 'pt_BR',
-    symbol: r'R$',
-  );
-  final NumberFormat _number = NumberFormat.decimalPattern('pt_BR');
 
   @override
   void initState() {
@@ -43,8 +39,8 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
 
   void _reload() =>
       setState(() => _future = _produtoService.buscarDashboardServicos());
-  String _currency(double value) => _money.format(value);
-  String _whole(double value) => _number.format(value.round());
+  String _currency(double value) => context.read<LocaleSettingsProvider>().formatCurrency(value);
+  String _whole(double value) => context.read<LocaleSettingsProvider>().formatInteger(value.round());
 
 
   @override

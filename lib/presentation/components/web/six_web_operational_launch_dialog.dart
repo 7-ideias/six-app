@@ -1,3 +1,5 @@
+import 'package:provider/provider.dart';
+import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
 
@@ -180,16 +182,8 @@ class _SixWebOperationalLaunchDialogState
   String _txt(String key, String fallback) =>
       context.t(key, fallback: fallback);
 
-  double _parseCurrency(String text) {
-    final cleaned =
-        text
-            .replaceAll(RegExp(r'[^0-9,.\-]'), '')
-            .replaceAll('.', '')
-            .replaceAll(' ', '')
-            .replaceAll(',', '.')
-            .trim();
-    return double.tryParse(cleaned) ?? 0;
-  }
+  double _parseCurrency(String text) =>
+      context.read<LocaleSettingsProvider>().tryParseAmount(text) ?? 0;
 
   SixWebOperationalLaunchSubmission? _buildSubmission() {
     if (_selectedOperationType == null) {
@@ -451,7 +445,7 @@ class _SixWebOperationalLaunchDialogState
                       'caixa.operacoes.launchDialogAmountLabel',
                       'Valor',
                     ),
-                    hint: '0,00',
+                    hint: context.read<LocaleSettingsProvider>().formatDecimal(0),
                     prefixText:
                         widget.currencySymbol.trim().isEmpty
                             ? null
@@ -1068,7 +1062,8 @@ class _SixWebOperationalLaunchDialogState
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixText: prefixText,
+      prefixText: prefixText == null ? null : context.read<LocaleSettingsProvider>().currencyPrefix,
+      suffixText: prefixText == null ? null : context.read<LocaleSettingsProvider>().currencySuffix,
       filled: true,
       fillColor: tokens.inputBackground,
       labelStyle: TextStyle(

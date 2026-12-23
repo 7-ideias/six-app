@@ -3,6 +3,44 @@ on:
   push:
     branches: ['feature/20261222-melhorias-de-hoje']
     paths:
+      - 'lib/pagina_principal_web.dart'
+      - 'lib/presentation/screens/pdv_mobile.dart'
+      - 'lib/core/utils/sale_amounts.dart'
+      - 'lib/presentation/screens/consulta_vendas_mobile_screen.dart'
+      - 'lib/presentation/screens/consulta_vendas_web_page.dart'
+      - 'lib/presentation/components/web/six_web_message_center.dart'
+      - 'lib/presentation/screens/mobile_main_shell.dart'
+      - 'lib/presentation/screens/notificacoes_mobile_screen.dart'
+      - 'lib/presentation/screens/ordem_servico_publica_page.dart'
+      - 'lib/main.dart'
+      - 'lib/presentation/components/central_autorizacoes.dart'
+      - 'lib/presentation/components/date_selector_mobile_bottom_sheet.dart'
+      - 'lib/presentation/components/mobile/operational_procedures/operational_procedure_i18n.dart'
+      - 'lib/presentation/components/mobile/six_mobile_recebimento_bottom_sheet.dart'
+      - 'lib/presentation/components/rascunhos_atendimento_lista.dart'
+      - 'lib/presentation/components/web/compra_cartao_web_editor.dart'
+      - 'lib/presentation/components/web/six_web_operational_launch_dialog.dart'
+      - 'lib/presentation/components/web/six_web_recebimento_dialog.dart'
+      - 'lib/presentation/screens/agenda_financeira_lancamento_mobile_create_screen.dart'
+      - 'lib/presentation/screens/agenda_financeira_lancamento_mobile_edit_screen.dart'
+      - 'lib/presentation/screens/agenda_financeira_mobile_screen.dart'
+      - 'lib/presentation/screens/agenda_financeira_web.dart'
+      - 'lib/presentation/screens/atendimento_tecnico_receber_dialog.dart'
+      - 'lib/presentation/screens/compras/compras_mobile_screen.dart'
+      - 'lib/presentation/screens/compras/compras_web_editor.dart'
+      - 'lib/presentation/screens/compras/compras_web_page.dart'
+      - 'lib/presentation/screens/desempenho_colaborador_page.dart'
+      - 'lib/presentation/screens/desempenho_colaborador_web_page.dart'
+      - 'lib/presentation/screens/estoque_dashboard_web_page.dart'
+      - 'lib/presentation/screens/operacoes_caixa_mobile_screen.dart'
+      - 'lib/presentation/screens/operacoes_caixa_web_page.dart'
+      - 'lib/presentation/screens/pdv_page_web_orcamento.dart'
+      - 'lib/presentation/screens/recebimento_pagamento_web.dart'
+      - 'lib/presentation/screens/regras_operacionais_configuracao_content.dart'
+      - 'lib/presentation/screens/servico_dashboard_web_page.dart'
+      - 'lib/sub_painel_cadastro_cliente.dart'
+      - 'lib/sub_painel_lancamento_agenda_financeira_web.dart'
+      - 'lib/l10n/company_material_localizations.dart'
       - '.github/workflows/regionalizacao-validation.yml'
       - 'lib/presentation/screens/configuracoes_six_web_page.dart'
       - 'lib/presentation/screens/regionalizacao_mobile_screen.dart'
@@ -31,12 +69,54 @@ jobs:
       - run: flutter pub get
       - run: >-
           flutter test
+          test/presentation/screens/pdv_web_expanded_test.dart
+          test/presentation/screens/pdv_mobile_dark_mode_test.dart
+          test/presentation/screens/consulta_vendas_filtros_web_test.dart
+          test/presentation/components/web/six_web_recebimento_dialog_test.dart
           test/regionalizacao_round_trip_test.dart
           test/presentation/screens/regionalizacao_timezone_permission_test.dart
           test/presentation/screens/configuracoes_dark_web_theme_test.dart
       - if: always()
         run: >-
           dart analyze
+          lib/pagina_principal_web.dart
+          lib/presentation/screens/pdv_mobile.dart
+          lib/core/utils/sale_amounts.dart
+          lib/presentation/screens/consulta_vendas_mobile_screen.dart
+          lib/presentation/screens/consulta_vendas_web_page.dart
+          lib/presentation/components/web/six_web_message_center.dart
+          lib/presentation/screens/mobile_main_shell.dart
+          lib/presentation/screens/notificacoes_mobile_screen.dart
+          lib/presentation/screens/ordem_servico_publica_page.dart
+          lib/main.dart
+          lib/presentation/components/central_autorizacoes.dart
+          lib/presentation/components/date_selector_mobile_bottom_sheet.dart
+          lib/presentation/components/mobile/operational_procedures/operational_procedure_i18n.dart
+          lib/presentation/components/mobile/six_mobile_recebimento_bottom_sheet.dart
+          lib/presentation/components/rascunhos_atendimento_lista.dart
+          lib/presentation/components/web/compra_cartao_web_editor.dart
+          lib/presentation/components/web/six_web_operational_launch_dialog.dart
+          lib/presentation/components/web/six_web_recebimento_dialog.dart
+          lib/presentation/screens/agenda_financeira_lancamento_mobile_create_screen.dart
+          lib/presentation/screens/agenda_financeira_lancamento_mobile_edit_screen.dart
+          lib/presentation/screens/agenda_financeira_mobile_screen.dart
+          lib/presentation/screens/agenda_financeira_web.dart
+          lib/presentation/screens/atendimento_tecnico_receber_dialog.dart
+          lib/presentation/screens/compras/compras_mobile_screen.dart
+          lib/presentation/screens/compras/compras_web_editor.dart
+          lib/presentation/screens/compras/compras_web_page.dart
+          lib/presentation/screens/desempenho_colaborador_page.dart
+          lib/presentation/screens/desempenho_colaborador_web_page.dart
+          lib/presentation/screens/estoque_dashboard_web_page.dart
+          lib/presentation/screens/operacoes_caixa_mobile_screen.dart
+          lib/presentation/screens/operacoes_caixa_web_page.dart
+          lib/presentation/screens/pdv_page_web_orcamento.dart
+          lib/presentation/screens/recebimento_pagamento_web.dart
+          lib/presentation/screens/regras_operacionais_configuracao_content.dart
+          lib/presentation/screens/servico_dashboard_web_page.dart
+          lib/sub_painel_cadastro_cliente.dart
+          lib/sub_painel_lancamento_agenda_financeira_web.dart
+          lib/l10n/company_material_localizations.dart
           lib/presentation/screens/configuracoes_six_web_page.dart
           lib/presentation/screens/regionalizacao_mobile_screen.dart
           lib/presentation/screens/regionalizacao_configuracao_content.dart

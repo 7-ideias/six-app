@@ -1151,7 +1151,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                     child: _buildTextField(
                       context: context,
                       controller: _limiteCreditoController,
-                      label: 'Limite de crédito (R\$)',
+                      label: 'Limite de crédito (${context.read<LocaleSettingsProvider>().currencyCode})',
                       icon: Icons.credit_score_outlined,
                       keyboardType: TextInputType.number,
                       requiredField: true,

@@ -1,3 +1,5 @@
+import 'package:provider/provider.dart';
+import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:sixpos/l10n/app_localizations.dart';
@@ -311,7 +313,8 @@ class OperationalProcedureI18n {
   }
 
   static String formatDate(BuildContext context, DateTime value) {
-    return DateFormat.yMd(_localeName(context)).format(value);
+    return context.read<LocaleSettingsProvider?>()?.formatDate(value) ??
+        DateFormat.yMd(_localeName(context)).format(value);
   }
 
   static String formatNumber(BuildContext context, num value) {

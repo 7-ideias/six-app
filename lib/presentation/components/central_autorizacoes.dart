@@ -141,8 +141,8 @@ class VendaAutorizada {
   String etiqueta(BuildContext c,String produto){
     final d=especiais[produto];
     if(d==null) return '';
-    final hora=DateTime.tryParse(d['decidido']??'')?.toLocal();
-    return [c.t('six.approved'),d['decisor'],if(hora!=null) TimeOfDay.fromDateTime(hora).format(c)].join(' · ');
+    final hora=DateTime.tryParse(d['decidido']??'');
+    return [c.t('six.approved'),d['decisor'],if(hora!=null) c.read<LocaleSettingsProvider>().formatTime(hora)].join(' · ');
   }
 
   Future<ProdutoModel?> preparar(BuildContext c, ProdutoModel p, int qt, {int lote = 1}) async {
@@ -307,8 +307,22 @@ class _BotaoState extends State<BotaoAutorizacoes> {
   }
 }
 
+String tituloCentral(BuildContext context, SixNotificationEvent aviso) =>
+    aviso.payload['tipoDeEvento'] == 'NOVA_VENDA'
+        ? context.t('saleNotice.title', fallback: aviso.title)
+        : aviso.title;
+
 String mensagemCentral(BuildContext context, SixNotificationEvent aviso) {
   final p = aviso.payload;
+  final total = p['valorTotal'];
+  if (p['tipoDeEvento'] == 'NOVA_VENDA' && total is num) {
+    final paid = p['operacaoLiquidada'] == true;
+    final template = context.t(
+      paid ? 'saleNotice.paid' : 'saleNotice.open',
+      fallback: paid ? 'Venda de {amount}. Liquidada.' : 'Venda de {amount}. Não liquidada.',
+    );
+    return template.replaceAll('{amount}', context.read<LocaleSettingsProvider>().formatCurrency(total));
+  }
   final nome = p['nomeItem'];
   if (pedidoDoAviso(p) == null || nome == null) return aviso.description;
   final chave = switch (p['estadoPedido']) {

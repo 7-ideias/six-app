@@ -716,16 +716,8 @@ class _LancamentoAgendaFinanceiraWebBodyState
     return context.read<LocaleSettingsProvider>().formatDecimal(numero);
   }
 
-  double _toDouble(String text) {
-    final regional = context.read<LocaleSettingsProvider>();
-    final limpo = regional
-        .stripCurrencyMarkers(text)
-        .replaceAll(regional.thousandSeparator, '')
-        .replaceAll(regional.decimalSeparator, '.')
-        .trim();
-    final valor = double.tryParse(limpo);
-    return valor != null && valor.isFinite ? valor : 0;
-  }
+  double _toDouble(String text) =>
+      context.read<LocaleSettingsProvider>().tryParseAmount(text) ?? 0;
 
   double _toDoubleDynamic(dynamic value) {
     if (value is num) return value.toDouble();

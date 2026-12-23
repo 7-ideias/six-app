@@ -595,7 +595,7 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
       await _salvarCadastro();
       return;
     }
-    final double valorTotal = _toDouble(_valorController.text);
+    final double valorTotal = context.read<LocaleSettingsProvider>().tryParseAmount(_valorController.text) ?? 0;
     if (valorTotal <= 0) {
       _mostrarSnack('Informe um valor maior que zero.');
       return;
@@ -955,7 +955,7 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          validator: (String? value) => _toDouble(value) <= 0
+                          validator: (String? value) => (context.read<LocaleSettingsProvider>().tryParseAmount(value ?? '') ?? 0) <= 0
                               ? 'Informe um valor maior que zero.'
                               : null,
                         ),
@@ -1642,41 +1642,12 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
   String _formatarDataBr(DateTime data) =>
       context.read<LocaleSettingsProvider>().formatDate(data);
 
-  String _formatarValorParaCampo(dynamic valor) {
-    if (valor is num) return valor.toStringAsFixed(2).replaceAll('.', ',');
-    final String texto = valor?.toString().trim() ?? '';
-    final double numero = _toDouble(texto);
-    if (numero > 0) return numero.toStringAsFixed(2).replaceAll('.', ',');
-    return texto;
-  }
+  String _formatarValorParaCampo(dynamic valor) =>
+      valor == null ? '' : context.read<LocaleSettingsProvider>().formatDecimal(_toDouble(valor));
 
-  String _formatarMoeda(double valor) {
-    final bool negativo = valor < 0;
-    final double absoluto = valor.abs();
-    final List<String> partes = absoluto.toStringAsFixed(2).split('.');
-    final String inteiro = partes[0];
-    final String decimal = partes[1];
-    final StringBuffer buffer = StringBuffer();
-    for (int i = 0; i < inteiro.length; i++) {
-      final int indexInvertido = inteiro.length - i;
-      buffer.write(inteiro[i]);
-      if (indexInvertido > 1 && indexInvertido % 3 == 1) buffer.write('.');
-    }
-    final String prefixo = negativo ? r'-R$ ' : r'R$ ';
-    return '$prefixo${buffer.toString()},$decimal';
-  }
+  String _formatarMoeda(double valor) => context.read<LocaleSettingsProvider>().formatCurrency(valor);
 
-  double _toDouble(dynamic value) {
-    if (value is num) return value.toDouble();
-    if (value is String) {
-      final String normalizado =
-          value.trim().contains(',') && value.trim().contains('.')
-          ? value.trim().replaceAll('.', '').replaceAll(',', '.')
-          : value.trim().replaceAll(',', '.');
-      return double.tryParse(normalizado) ?? 0;
-    }
-    return 0;
-  }
+  double _toDouble(dynamic value) => context.read<LocaleSettingsProvider>().parseApiNumber(value);
 
   String _texto(dynamic value, {String fallback = ''}) {
     final String texto = value?.toString().trim() ?? '';

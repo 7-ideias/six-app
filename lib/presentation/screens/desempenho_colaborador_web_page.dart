@@ -36,10 +36,7 @@ class _DesempenhoColaboradorWebPageState
     extends State<DesempenhoColaboradorWebPage> {
   late final DesempenhoColaboradorApiClient _api =
       widget.apiClient ?? HttpDesempenhoColaboradorApiClient();
-  final NumberFormat _currencyFormat = NumberFormat.currency(
-    locale: 'pt_BR',
-    symbol: r'R$',
-  );
+
 
   late DateTime _inicio;
   late DateTime _fim;
@@ -444,7 +441,7 @@ class _DesempenhoColaboradorWebPageState
       ),
       _KpiData(
         'Vendas',
-        _currencyFormat.format(_resumo.valorTotalVendido),
+        context.read<LocaleSettingsProvider>().formatCurrency(_resumo.valorTotalVendido),
         '${_resumo.quantidadeVendas} operações no período',
         Icons.point_of_sale_rounded,
       ),
@@ -783,7 +780,7 @@ class _DesempenhoColaboradorWebPageState
   }
 
   String _formatValue(double value, DesempenhoIndicadorOption indicador) {
-    if (indicador.valorMonetario) return _currencyFormat.format(value);
+    if (indicador.valorMonetario) return context.read<LocaleSettingsProvider>().formatCurrency(value);
     return value.toStringAsFixed(value.truncateToDouble() == value ? 0 : 1);
   }
 
@@ -998,7 +995,7 @@ class _GoalFormState extends State<_GoalForm> {
                       controller: _inicioController,
                       decoration: _inputDecoration(
                         labelText: 'Início',
-                        hintText: 'dd/mm/aaaa',
+                        hintText: context.read<LocaleSettingsProvider>().dateFormat,
                       ),
                       validator: _validateDate,
                     ),
@@ -1009,7 +1006,7 @@ class _GoalFormState extends State<_GoalForm> {
                       controller: _fimController,
                       decoration: _inputDecoration(
                         labelText: 'Fim',
-                        hintText: 'dd/mm/aaaa',
+                        hintText: context.read<LocaleSettingsProvider>().dateFormat,
                       ),
                       validator: _validateDate,
                     ),
@@ -1167,39 +1164,21 @@ class _GoalFormState extends State<_GoalForm> {
   }
 
   String? _validateDate(String? value) {
-    if (_parseDate(value ?? '') == null) return 'Use dd/mm/aaaa';
+    if (_parseDate(value ?? '') == null) return 'Use ${context.read<LocaleSettingsProvider>().dateFormat}';
     return null;
   }
 
-  DateTime? _parseDate(String value) {
-    final parts = value.trim().split('/');
-    if (parts.length != 3) return null;
-    final int? day = int.tryParse(parts[0]);
-    final int? month = int.tryParse(parts[1]);
-    final int? year = int.tryParse(parts[2]);
-    if (day == null || month == null || year == null) return null;
-    final date = DateTime(year, month, day);
-    if (date.day != day || date.month != month || date.year != year) {
-      return null;
-    }
-    return date;
-  }
+  DateTime? _parseDate(String value) =>
+      DateFormat(context.read<LocaleSettingsProvider>().dateFormat).tryParseStrict(value.trim());
 
-  double _parseNumber(String value) {
-    String normalized = value.trim().replaceAll(' ', '');
-    if (normalized.contains(',') && normalized.contains('.')) {
-      normalized = normalized.replaceAll('.', '').replaceAll(',', '.');
-    } else if (normalized.contains(',')) {
-      normalized = normalized.replaceAll(',', '.');
-    }
-    return double.tryParse(normalized) ?? 0;
-  }
+  double _parseNumber(String value) =>
+      context.read<LocaleSettingsProvider>().tryParseAmount(value) ?? 0;
 
   String _decimalToPt(double value) =>
-      value.toStringAsFixed(2).replaceAll('.', ',');
+      context.read<LocaleSettingsProvider>().editableNumber(value);
 
   String _formatDate(DateTime value) =>
-      '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+      context.read<LocaleSettingsProvider>().formatDate(value);
 
   String _formatApiDate(DateTime value) =>
       '${value.year}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';

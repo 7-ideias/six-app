@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/sale_amounts.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
 import 'package:sixpos/data/models/recebimento_forma_input.dart';
@@ -291,7 +292,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   bool _sincronizandoTotalVendasAReceber = false;
   bool _modoExpandidoFrenteCaixa = false;
   bool _carregandoSessaoCaixaPdv = false;
-  bool _atualizandoVisaoPdv = false;
 
   bool _erroSessaoCaixaPdv = false;
   CaixaSessao? _sessaoCaixaPdv;
@@ -1898,52 +1898,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     }
   }
 
-  Future<void> _atualizarVisaoPdv() async {
-    if (_atualizandoVisaoPdv) {
-      return;
-    }
-
-    setState(() {
-      _atualizandoVisaoPdv = true;
-    });
-
-    try {
-      await Future.wait<void>(<Future<void>>[
-        _carregarSessaoCaixaPdv(),
-        _sincronizarTotalVendasAReceber(),
-      ]);
-      if (!mounted) {
-        return;
-      }
-
-      final VendaNaoLiquidadaModel? vendaEmConsulta =
-          _vendaNaoLiquidadaEmConsulta;
-      final bool podeRecarregarVendaEmConsulta =
-          vendaEmConsulta != null &&
-          !_recebendoVendaNaoLiquidada &&
-          !_vendaNaoLiquidadaPossuiAlteracoesNosItens;
-
-      if (podeRecarregarVendaEmConsulta) {
-        await _carregarVendaNaoLiquidadaNoPdv(vendaEmConsulta);
-        if (!mounted) {
-          return;
-        }
-      } else {
-        setState(() {
-          _atualizarCamposDerivados();
-        });
-      }
-
-      _restaurarFocoLeituraRapidaSeCabivel();
-    } finally {
-      if (mounted) {
-        setState(() {
-          _atualizandoVisaoPdv = false;
-        });
-      }
-    }
-  }
-
   bool _sessaoCaixaPdvAberta(CaixaSessao sessao) {
     final String status = sessao.status.trim().toLowerCase();
     return status == 'aberta' ||
@@ -2164,7 +2118,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
     final String nome = item['nome']?.toString().trim().toLowerCase() ?? '';
     final double preco = ((item['preco'] ?? 0) as num).toDouble();
-    return '$tipo:nome:$nome|preco:${preco.toStringAsFixed(4)}';
+    return '$tipo:nome:$nome|preco:${preco.toString()}';
   }
 
   GlobalKey _itemRowKey(String itemKey) {
@@ -2658,7 +2612,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     }
 
     final String nome = produto.nomeProduto.trim().toLowerCase();
-    return '$tipo:nome:$nome|preco:${produto.precoVenda.toStringAsFixed(4)}';
+    return '$tipo:nome:$nome|preco:${produto.precoVenda.toString()}';
   }
 
   void _alterarQuantidade(Map<String, dynamic> produto, int delta) {
@@ -2728,16 +2682,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     _itensTotalController.text = _calcularQuantidadeItens().toString();
   }
 
-  double _calcularTotal() {
-    return _produtosSelecionados.fold<double>(0, (
-      double soma,
-      Map<String, dynamic> item,
-    ) {
-      return soma +
-          (((item['preco'] ?? 0) as num).toDouble() *
-              ((item['quantidade'] ?? 1) as int));
-    });
-  }
+  SaleAmounts get _saleAmounts =>
+      SaleAmounts(context.read<LocaleSettingsProvider?>()?.applyFinancialRounding ?? true);
+
+  double _calcularTotal() => _saleAmounts.total(_produtosSelecionados.map(
+    (item) => ((item['preco'] ?? 0) as num, (item['quantidade'] ?? 1) as int),
+  ));
 
   int _calcularQuantidadeItens() {
     return _produtosSelecionados.fold<int>(
@@ -2750,7 +2700,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   double _calcularSubtotal(Map<String, dynamic> produto) {
     final double preco = ((produto['preco'] ?? 0) as num).toDouble();
     final int quantidade = (produto['quantidade'] ?? 1) as int;
-    return preco * quantidade;
+    return _saleAmounts.subtotal(preco, quantidade);
   }
 
   void _mostrarDialogMensagem(String titulo, String mensagem) {

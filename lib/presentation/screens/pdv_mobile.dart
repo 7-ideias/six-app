@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/sale_amounts.dart';
 import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:sixpos/presentation/components/operator_lock_gate.dart';
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart' show confirmarCatalogo;
@@ -131,7 +132,12 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
   }
 
   bool get _editandoVendaNaoLiquidada => widget.vendaNaoLiquidada != null;
-  double get _total => _itens.fold<double>(0, (s, item) => s + item.subtotal);
+  SaleAmounts get _saleAmounts =>
+      SaleAmounts(context.read<LocaleSettingsProvider?>()?.applyFinancialRounding ?? true);
+
+  double get _total => _saleAmounts.total(
+    _itens.map((item) => (item.valorUnitario, item.quantidade)),
+  );
   int get _quantidadeItens =>
       _itens.fold<int>(0, (s, item) => s + item.quantidade);
   bool get _busyOrLoadingSession =>
@@ -1967,7 +1973,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   Widget _buildAnimatedCurrencyText(double value, {TextStyle? style}) {
     return TweenAnimationBuilder<double>(
-      key: ValueKey<String>('pdv-currency-${value.toStringAsFixed(2)}'),
+      key: ValueKey<String>('pdv-currency-${value.toString()}'),
       tween: Tween<double>(begin: 0, end: value),
       duration: Duration(milliseconds: 620),
       curve: Curves.easeOutCubic,
@@ -2147,7 +2153,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   children: <Widget>[
                     Expanded(
                       child: _buildStaticCurrencyText(
-                        item.subtotal,
+                        _saleAmounts.subtotal(item.valorUnitario, item.quantidade),
                         style: TextStyle(
                           color: SixMobilePalette.titleText,
                           fontSize: 15,
@@ -3113,7 +3119,6 @@ class _VendaItemMobile {
   final bool ehServico;
   final String? imagemProduto;
 
-  double get subtotal => valorUnitario * quantidade;
 
   _VendaItemMobile copyWith({int? quantidade, String? imagemProduto, double? preco}) {
     return _VendaItemMobile(

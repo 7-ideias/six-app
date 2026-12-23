@@ -60,6 +60,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'l10n/company_material_localizations.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -718,7 +719,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       },
       locale: localeProvider.currentLocale,
       supportedLocales: LocaleSettingsProvider.supportedLocales,
-      localizationsDelegates: const [
+      localizationsDelegates: [
+                CompanyMaterialDelegate(localeProvider.weekStartIndex,
+                    localeProvider.dateFormat, localeProvider.timeFormat),
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,

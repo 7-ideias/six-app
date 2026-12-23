@@ -1,3 +1,5 @@
+import 'package:provider/provider.dart';
+import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/screens/produto_lista_sub_painel_web.dart';
@@ -846,7 +848,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                       SizedBox(
                         width: 120,
                         child: Text(
-                          'R\$ ${(valor * quantidade).toStringAsFixed(2)}',
+                          context.read<LocaleSettingsProvider>().formatCurrency((valor * quantidade)),
                           textAlign: TextAlign.end,
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
@@ -1058,7 +1060,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                                   ),
                                 ),
                                 Text(
-                                  'R\$ ${(valor * quantidade).toStringAsFixed(2)}',
+                                  context.read<LocaleSettingsProvider>().formatCurrency((valor * quantidade)),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -1143,7 +1145,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
           ),
           const Spacer(),
           Text(
-            'R\$ ${value.toStringAsFixed(2)}',
+            context.read<LocaleSettingsProvider>().formatCurrency(value),
             style: TextStyle(
               fontSize: strong ? 18 : 14,
               fontWeight: strong ? FontWeight.w900 : FontWeight.w700,

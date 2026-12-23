@@ -25,6 +25,7 @@ import 'atendimentos_tecnicos_mobile_screen.dart';
 import 'clientes_usuario_mobile_screen.dart';
 import 'chat_suporte_mobile_screen.dart';
 import '../components/nav_bar_mobile.dart';
+import '../components/central_autorizacoes.dart' show mensagemCentral;
 import 'notificacoes_mobile_screen.dart';
 import 'vendas_nao_liquidadas_mobile_screen.dart';
 
@@ -256,7 +257,7 @@ class _MobileMainShellState extends State<MobileMainShell>
 
     final SixNotificationEvent? notificacaoAtual =
         _notificacaoService.ultimaNotificacao;
-    final String? mensagem = notificacaoAtual?.description.trim();
+    final String? mensagem = notificacaoAtual == null ? null : mensagemCentral(context, notificacaoAtual).trim();
     if (notificacaoAtual == null ||
         mensagem == null ||
         mensagem.isEmpty ||

@@ -350,13 +350,9 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                   decoration: _inputDecoration(tokens),
                   items: <String>{
                         context.read<LocaleSettingsProvider>().currencyCode,
-                        'BRL',
-                        'USD',
-                        'EUR',
-                        'ARS',
-                        'MXN',
-                        'COP',
-                        'CLP',
+                      compra.moeda,
+                      if (context.watch<LocaleSettingsProvider>().allowMultipleCurrencies)
+                        ...const ['BRL', 'USD', 'EUR', 'ARS', 'MXN', 'COP', 'CLP', 'PLN'],
                       }
                       .map(
                         (String value) => DropdownMenuItem<String>(
@@ -984,7 +980,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                 const SizedBox(height: 8),
                 TextFormField(
                   key: ValueKey('cotacao-${compra.id}-${compra.moeda}'),
-                  initialValue: compra.cotacaoInformada ? compra.cotacao.toString() : '',
+                  initialValue: compra.cotacaoInformada ? _numeroEditavel(compra.cotacao) : '',
                   enabled: editavel,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
@@ -1933,7 +1929,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
         ? await _salvarRascunho(compra)
         : compra;
     if (salva == null || !mounted) return;
-    setState(() => _executando = true);
+    _definirExecucao(true);
     try {
       final dados = await _comprasApi.confirmar(salva.id);
       if (!mounted) return;
@@ -1945,7 +1941,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
     } catch (e) {
       if (mounted) _mostrarMensagem(e.toString(), erro: true);
     } finally {
-      if (mounted) setState(() => _executando = false);
+      _definirExecucao(false);
     }
   }
 
@@ -2053,7 +2049,8 @@ extension _ComprasWebEditor on _ComprasWebPageState {
         FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
       ],
       decoration: _inputDecoration(tokens).copyWith(
-        prefixText: '${context.read<LocaleSettingsProvider>().currencySymbol} ',
+        prefixText: context.read<LocaleSettingsProvider>().currencyPrefix,
+                  suffixText: context.read<LocaleSettingsProvider>().currencySuffix,
       ),
       onChanged: (String text) => onChanged(_parseNumero(text)),
     );
@@ -2550,166 +2547,6 @@ extension _ComprasWebEditor on _ComprasWebPageState {
     }
   }
 
-  Future<_ProdutoCompraDemo?> _cadastrarProdutoRapido(
-    BuildContext parentDialogContext,
-    String moeda,
-  ) async {
-    final GlobalKey<FormState> formKey = GlobalKey<FormState>();
-    final TextEditingController nome = TextEditingController();
-    final TextEditingController codigo = TextEditingController();
-    final TextEditingController custo = TextEditingController();
-    String unidade = 'UN';
-    try {
-      return await showSixWebDialog<_ProdutoCompraDemo>(
-        context: parentDialogContext,
-        builder: (BuildContext dialogContext) {
-          return StatefulBuilder(
-            builder: (
-              BuildContext context,
-              void Function(VoidCallback fn) setDialogState,
-            ) {
-              return AlertDialog(
-                title: SixWebAlertTitle(
-                  onClose: () => Navigator.of(dialogContext).pop(),
-                  child: Text(context.comprasT('compras.product.quickAdd.title')),
-                ),
-                content: SizedBox(
-                  width: 560,
-                  child: Form(
-                    key: formKey,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        TextFormField(
-                          controller: nome,
-                          autofocus: true,
-                          decoration: InputDecoration(
-                            labelText: context.comprasT('compras.product.name'),
-                            prefixIcon: const Icon(Icons.inventory_2_outlined),
-                          ),
-                          validator:
-                              (String? value) =>
-                                  value == null || value.trim().isEmpty
-                                      ? context.comprasT('common.required')
-                                      : null,
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              flex: 2,
-                              child: TextFormField(
-                                controller: codigo,
-                                decoration: InputDecoration(
-                                  labelText: context.comprasT(
-                                    'compras.product.code',
-                                  ),
-                                  prefixIcon: const Icon(
-                                    Icons.qr_code_2_outlined,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: DropdownButtonFormField<String>(
-                                initialValue: unidade,
-                                decoration: InputDecoration(
-                                  labelText: context.comprasT(
-                                    'compras.field.unit',
-                                  ),
-                                ),
-                                items: const <String>[
-                                      'UN',
-                                      'CX',
-                                      'PCT',
-                                      'KG',
-                                      'LT',
-                                      'MT',
-                                    ]
-                                    .map(
-                                      (String value) =>
-                                          DropdownMenuItem<String>(
-                                            value: value,
-                                            child: Text(value),
-                                          ),
-                                    )
-                                    .toList(growable: false),
-                                onChanged: (String? value) {
-                                  if (value != null) {
-                                    setDialogState(() => unidade = value);
-                                  }
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: custo,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          inputFormatters: <TextInputFormatter>[
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9.,]'),
-                            ),
-                          ],
-                          decoration: InputDecoration(
-                            labelText: context.comprasT(
-                              'compras.field.unitCost',
-                            ),
-                            prefixText: '$moeda ',
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          context.comprasT(
-                            'compras.product.quickAdd.demoNotice',
-                          ),
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.copyWith(
-                            color: WebThemeTokens.of(context).secondaryText,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                actions: <Widget>[
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    child: Text(context.comprasT('common.cancel')),
-                  ),
-                  FilledButton(
-                    onPressed: () {
-                      if (formKey.currentState?.validate() != true) {
-                        return;
-                      }
-                      final _ProdutoCompraDemo produto = _store.criarProduto(
-                        nome: nome.text.trim(),
-                        codigo: codigo.text.trim(),
-                        unidade: unidade,
-                        custo: _parseNumero(custo.text),
-                      );
-                      Navigator.of(dialogContext).pop(produto);
-                    },
-                    child: Text(context.comprasT('common.save')),
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      );
-    } finally {
-      nome.dispose();
-      codigo.dispose();
-      custo.dispose();
-    }
-  }
-
   Future<void> _adicionarItemLivre(_CompraDemo compra) async {
     final GlobalKey<FormState> formKey = GlobalKey<FormState>();
     final TextEditingController descricao = TextEditingController();
@@ -2835,7 +2672,8 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                                   labelText: context.comprasT(
                                     'compras.field.unitCost',
                                   ),
-                                  prefixText: '${compra.moeda} ',
+                                  prefixText: context.read<LocaleSettingsProvider>().symbolAfter ? null : '${compra.moeda} ',
+                    suffixText: context.read<LocaleSettingsProvider>().symbolAfter ? ' ${compra.moeda}' : null,
                                 ),
                               ),
                             ),
@@ -2904,141 +2742,6 @@ extension _ComprasWebEditor on _ComprasWebPageState {
       codigo.dispose();
       quantidade.dispose();
       valor.dispose();
-    }
-  }
-
-  Future<void> _adicionarAnexoSimulado(_CompraDemo compra) async {
-    final TextEditingController nome = TextEditingController();
-    String tipo = 'PDF';
-    try {
-      final _CompraDemoAnexo? anexo = await showSixWebDialog<_CompraDemoAnexo>(
-        context: context,
-        builder: (BuildContext dialogContext) {
-          return StatefulBuilder(
-            builder: (
-              BuildContext context,
-              void Function(VoidCallback fn) setDialogState,
-            ) {
-              return AlertDialog(
-                title: SixWebAlertTitle(
-                  onClose: () => Navigator.of(dialogContext).pop(),
-                  child: Text(
-                  context.comprasT('compras.attachments.dialog.title'),
-                ),
-                ),
-                content: SizedBox(
-                  width: 500,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      DropdownButtonFormField<String>(
-                        initialValue: tipo,
-                        decoration: InputDecoration(
-                          labelText: context.comprasT(
-                            'compras.attachments.type',
-                          ),
-                          prefixIcon: const Icon(Icons.file_present_outlined),
-                        ),
-                        items: const <String>['PDF', 'XML', 'Imagem', 'Outro']
-                            .map(
-                              (String value) => DropdownMenuItem<String>(
-                                value: value,
-                                child: Text(value),
-                              ),
-                            )
-                            .toList(growable: false),
-                        onChanged: (String? value) {
-                          if (value != null) {
-                            setDialogState(() => tipo = value);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: nome,
-                        autofocus: true,
-                        decoration: InputDecoration(
-                          labelText: context.comprasT(
-                            'compras.attachments.fileName',
-                          ),
-                          hintText: switch (tipo) {
-                            'PDF' => 'documento-compra.pdf',
-                            'XML' => 'documento-compra.xml',
-                            'Imagem' => 'foto-documento.jpg',
-                            _ => 'arquivo-compra.dat',
-                          },
-                          prefixIcon: const Icon(
-                            Icons.drive_file_rename_outline,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: WebThemeTokens.of(context).surfaceMuted,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          context.comprasT(
-                            'compras.attachments.dialog.demoNotice',
-                          ),
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.copyWith(
-                            color: WebThemeTokens.of(context).secondaryText,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                actions: <Widget>[
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    child: Text(context.comprasT('common.cancel')),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () {
-                      final String extension = switch (tipo) {
-                        'PDF' => '.pdf',
-                        'XML' => '.xml',
-                        'Imagem' => '.jpg',
-                        _ => '.dat',
-                      };
-                      final String typedName = nome.text.trim();
-                      Navigator.of(dialogContext).pop(
-                        _CompraDemoAnexo(
-                          id: _store.novoId('anexo'),
-                          nome:
-                              typedName.isEmpty
-                                  ? 'documento-${DateTime.now().millisecondsSinceEpoch}$extension'
-                                  : typedName,
-                          tipo: tipo,
-                          tamanho: '${12 + math.Random().nextInt(280)} KB',
-                          adicionadoEm: DateTime.now(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.add_rounded),
-                    label: Text(context.comprasT('compras.attachments.add')),
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      );
-      if (anexo == null || !mounted) {
-        return;
-      }
-      _rebuild(() {
-        compra.anexos.add(anexo);
-        _store.salvar(compra);
-      });
-    } finally {
-      nome.dispose();
     }
   }
 
@@ -3118,7 +2821,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
         return;
       }
       if (_executando) return;
-      setState(() => _executando = true);
+      _definirExecucao(true);
       try {
         final dados = await _comprasApi.cancelar(compra.id, motivoConfirmado);
         if (!mounted) return;
@@ -3128,7 +2831,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
       } catch (e) {
         if (mounted) _mostrarMensagem(e.toString(), erro: true);
       } finally {
-        if (mounted) setState(() => _executando = false);
+        _definirExecucao(false);
       }
     } finally {
       motivo.dispose();

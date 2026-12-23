@@ -1386,8 +1386,8 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                   decoration: InputDecoration(
                     labelText:
                         '${context.t('recebimento.valorForma', fallback: 'Valor da forma')} ${index + 1}',
-                    prefixText:
-                        '${context.read<LocaleSettingsProvider>().currencySymbol} ',
+                    prefixText: context.read<LocaleSettingsProvider>().currencyPrefix,
+                  suffixText: context.read<LocaleSettingsProvider>().currencySuffix,
                     filled: true,
                     fillColor: tokens.surfaceElevated,
                     border: OutlineInputBorder(
@@ -1638,13 +1638,8 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     );
   }
 
-  bool _ajusteValido(String text) {
-    if (text.trim().isEmpty) return true;
-    final value = _parseValor(text);
-    return RegExp(r'^\d+([.,]\d{1,2})?$').hasMatch(text.trim()) &&
-        value.isFinite &&
-        value >= 0;
-  }
+  bool _ajusteValido(String text) =>
+      context.read<LocaleSettingsProvider>().validAdjustment(text);
 
   Widget _ajustesSection() {
     final tokens = WebThemeTokens.of(context);
@@ -1659,7 +1654,8 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
         labelText: context.t('agenda.adjustments.$key'),
-        prefixText: '${context.read<LocaleSettingsProvider>().currencySymbol} ',
+        prefixText: context.read<LocaleSettingsProvider>().currencyPrefix,
+                  suffixText: context.read<LocaleSettingsProvider>().currencySuffix,
       ),
       onChanged: (_) => setState(() {
         _erroValor = null;
@@ -1706,20 +1702,11 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
 
   String _formatarMoeda(double valor) =>
       context.read<LocaleSettingsProvider>().formatCurrency(valor);
-  String _formatarValorDigitavel(double valor) => valor
-      .toStringAsFixed(2)
-      .replaceAll('.', context.read<LocaleSettingsProvider>().decimalSeparator);
+  String _formatarValorDigitavel(double valor) =>
+      context.read<LocaleSettingsProvider>().formatDecimal(valor);
 
-  double _parseValor(String value) {
-    final LocaleSettingsProvider regionalizacao = context
-        .read<LocaleSettingsProvider>();
-    final String texto = regionalizacao.stripCurrencyMarkers(value);
-    final String normalizado = texto.contains(',') && texto.contains('.')
-        ? texto.replaceAll('.', '').replaceAll(',', '.')
-        : texto.replaceAll(',', '.');
-    final parsed = double.tryParse(normalizado);
-    return parsed != null && parsed.isFinite ? parsed : 0;
-  }
+  double _parseValor(String value) =>
+      context.read<LocaleSettingsProvider>().tryParseAmount(value) ?? 0;
 
   String? _formaPagamentoBackendPorCodigo(String codigoTipo) {
     switch (codigoTipo.trim().toLowerCase()) {

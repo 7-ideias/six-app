@@ -120,7 +120,9 @@ class _ComprasMobileScreenState extends State<ComprasMobileScreen> {
                             trailing: Column(mainAxisSize: MainAxisSize.min,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text('${compra['moeda'] ?? 'BRL'} ${compra['totalCompra'] ?? 0}',
+                                Text(context.read<LocaleSettingsProvider>().formatMoneyFor(
+              context.read<LocaleSettingsProvider>().parseApiNumber(compra['totalCompra']),
+              compra['moeda']?.toString() ?? context.read<LocaleSettingsProvider>().currencyCode),
                                   style: theme.textTheme.labelLarge,),
                                 const Icon(Icons.chevron_right_rounded, size: 18),
                               ],),
@@ -175,10 +177,12 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
     gerarContaPagar = c['gerarContaPagar'] != false;
     documento = TextEditingController(text: c['numeroDocumento']?.toString() ?? '',);
     observacoes = TextEditingController(text: c['observacoes']?.toString() ?? '',);
-    frete = TextEditingController(text: c['frete']?.toString() ?? '0');
-    desconto = TextEditingController(text: c['descontoGeral']?.toString() ?? '0',);
-    acrescimos = TextEditingController(text: c['outrosAcrescimos']?.toString() ?? '0',);
-    cotacao = TextEditingController(text: c['cotacao']?.toString() ?? '1');
+    final region = context.read<LocaleSettingsProvider>();
+    String input(dynamic v) => region.editableNumber(region.parseApiNumber(v));
+    frete = TextEditingController(text: input(c['frete'] ?? 0));
+    desconto = TextEditingController(text: input(c['descontoGeral'] ?? 0),);
+    acrescimos = TextEditingController(text: input(c['outrosAcrescimos'] ?? 0),);
+    cotacao = TextEditingController(text: input(c['cotacao'] ?? 1));
     parcelas = TextEditingController(text: c['quantidadeParcelas']?.toString() ?? '1',);
     vencimento = TextEditingController(text: c['primeiroVencimento']?.toString() ??
           context.read<LocaleSettingsProvider>()
@@ -224,7 +228,8 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
     super.dispose();
   }
 
-  double number(String value) => double.tryParse(value.replaceAll(',', '.')) ?? 0;
+  double number(String value) =>
+      context.read<LocaleSettingsProvider>().tryParseAmount(value) ?? 0;
 
   Map<String, dynamic> _payload() => {
     'versao': widget.inicial?['versao'],
@@ -464,7 +469,9 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
           DropdownButtonFormField<String>(
             value: moeda,
             decoration: const InputDecoration(labelText: 'Moeda da compra',),
-            items: [moeda, moedaContabil, 'BRL', 'USD', 'EUR']
+            items: [moeda, moedaContabil,
+                if (context.watch<LocaleSettingsProvider>().allowMultipleCurrencies)
+                  ...const ['BRL', 'USD', 'EUR', 'PLN', 'ARS', 'MXN', 'COP', 'CLP']]
                 .toSet().map((c) => DropdownMenuItem(value: c, child: Text(c)),).toList(),
             onChanged: readOnly ? null : (v) => setState(() {
               moeda = v ?? moeda;
