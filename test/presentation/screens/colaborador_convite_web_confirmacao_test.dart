@@ -5,7 +5,7 @@ import 'package:sixpos/presentation/components/user_profile_avatar_image.dart';
 import 'package:sixpos/data/models/colaborador_usuario_model.dart';
 import 'package:sixpos/data/services/colaborador_usuario/colaborador_usuario_api_client.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
-import 'package:sixpos/presentation/components/web_dashboard_widgets.dart';
+
 import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dart';
 import 'package:sixpos/presentation/screens/colaborador_convite_web_body.dart';
 import 'package:sixpos/presentation/screens/colaboradores_usuario_web_page.dart';
@@ -58,6 +58,7 @@ void main() {
     testWidgets('seção de convites visível, cenário $status', (tester) async {
       await tester.binding.setSurfaceSize(const Size(1440, 1000));
       addTearDown(() => tester.binding.setSurfaceSize(null));
+      final api = _Directory(status);
       await tester.pumpWidget(
         ChangeNotifierProvider(
           create:
@@ -65,68 +66,55 @@ void main() {
                 regionalizacaoService: _RegionalizacaoService(),
               ),
           child: MaterialApp(
-            home: ColaboradoresUsuarioListPage(apiClient: _Directory(status)),
+            home: ColaboradoresUsuarioListPage(
+              apiClient: api,
+              consulta: (q) async {
+                final invites = await api.listarConvitesPendentes();
+                final items =
+                    q['status'] == 'invites'
+                        ? [
+                          for (final i in invites)
+                            {'id': i.id, 'nome': i.nome, 'email': i.email},
+                        ]
+                        : [
+                          for (final c in await api.listarColaboradores())
+                            {'nome': c.nome, 'foto': c.foto},
+                        ];
+                return {
+                  'page': 1,
+                  'total': items.length,
+                  'items': items,
+                  'counts': {'invites': invites.length},
+                };
+              },
+            ),
           ),
         ),
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       final ctx = tester.element(find.byType(ColaboradoresUsuarioListPage));
-      if (status == 204) {
-        expect(find.text(ctx.t('colaboradores.firstCollaboratorTitle')), findsOneWidget);
-        expect(find.byIcon(Icons.search_rounded), findsNothing);
-        return;
-      }
-      expect(
-        find.text(ctx.t('colaborador.invite.awaitingAcceptance')),
-        findsOneWidget,
-      );
-      expect(find.byIcon(Icons.search_rounded), findsNothing);
-      final cards = find.byType(SixWebKpiCard);
-      expect(cards, findsNWidgets(5));
-      expect(tester.getTopLeft(cards.first).dy, tester.getTopLeft(cards.last).dy);
-      final pendingCard = tester.widget<SixWebKpiCard>(cards.last);
-      expect(pendingCard.highlight, status == 200);
-      expect(pendingCard.formatter(pendingCard.value), switch (status) {
-        200 => '1',
-        204 => '0',
-        _ => '—',
-      });
-      final expected = switch (status) {
-        200 => 'ana@example.com',
-        403 => ctx.t('colaborador.invite.pendingForbidden'),
-        500 => ctx.t('colaborador.invite.pendingLoadError'),
-        _ => ctx.t('colaborador.invite.nonePending'),
-      };
-      expect(find.text(expected), findsNothing);
-      await tester.tap(find.text(ctx.t('colaborador.invite.awaitingAcceptance')));
-      await tester.pumpAndSettle();
-      expect(find.byType(Dialog), findsOneWidget);
-      expect(find.text(expected), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.close_rounded).last);
-      await tester.pumpAndSettle();
-      expect(find.byType(Dialog), findsNothing);
-      if (status == 200) {
-        final avatar = find.byType(UserProfileAvatarImage);
-        await tester.scrollUntilVisible(
-          avatar,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(
-          tester.widget<UserProfileAvatarImage>(avatar).imageValue,
-          'https://example.com/profile.png',
-        );
+      if (status == 403 || status == 500) {
+        expect(find.text('Try again'), findsOneWidget);
+      } else if (status == 204) {
+        expect(find.text('No records found.'), findsOneWidget);
+      } else {
         expect(find.text('RS'), findsOneWidget);
-        await tester.ensureVisible(find.text(ctx.t('colaborador.invite.awaitingAcceptance')));
-        await tester.tap(find.text(ctx.t('colaborador.invite.awaitingAcceptance')));
+        expect(find.byType(UserProfileAvatarImage), findsOneWidget);
+        expect(find.text('Ana'), findsNothing);
+        await tester.tap(find.byKey(const Key('metric-invites')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+        expect(find.text('Ana'), findsOneWidget);
+        expect(find.text('RS'), findsNothing);
+        await tester.tap(find.byIcon(Icons.delete_outline));
         await tester.pumpAndSettle();
-        expect(find.textContaining('ana@example.com'), findsOneWidget);
-        await tester.tap(find.widgetWithText(FilledButton, ctx.t('colaborador.invite.delete')));
+        expect(find.textContaining('ana@example.com'), findsWidgets);
+        await tester.tap(
+          find.widgetWithText(FilledButton, ctx.t('colaborador.invite.delete')),
+        );
         await tester.pumpAndSettle();
-        expect(tester.widget<SixWebKpiCard>(cards.last).value, 0);
+        expect(api.excluido, isTrue);
+        expect(find.text('Ana'), findsNothing);
       }
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 2));

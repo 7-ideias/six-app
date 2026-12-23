@@ -109,7 +109,23 @@ void main() {
             body:
                 mobile
                     ? FornecedoresMobileScreen(apiClient: api)
-                    : FornecedoresWebPage(apiClient: api),
+                    : FornecedoresWebPage(
+                      apiClient: api,
+                      consulta:
+                          (_) async => {
+                            'page': 1,
+                            'total': 1,
+                            'items': [
+                              {
+                                'nome': api.item.nome,
+                                'id': api.item.id,
+                                'ativo': true,
+                                'cidade': api.item.cidade,
+                                'documento': api.item.documento,
+                              },
+                            ],
+                          },
+                    ),
           ),
         ),
       );
@@ -149,7 +165,23 @@ void main() {
               body:
                   mobile
                       ? FornecedoresMobileScreen(apiClient: api)
-                      : FornecedoresWebPage(apiClient: api),
+                      : FornecedoresWebPage(
+                        apiClient: api,
+                        consulta:
+                            (_) async => {
+                              'page': 1,
+                              'total': 1,
+                              'items': [
+                                {
+                                  'nome': api.item.nome,
+                                  'id': api.item.id,
+                                  'ativo': true,
+                                  'cidade': api.item.cidade,
+                                  'documento': api.item.documento,
+                                },
+                              ],
+                            },
+                      ),
             ),
           ),
         );
@@ -221,7 +253,7 @@ void main() {
         if (!mobile) expect(find.text('40%'), findsOneWidget);
         if (!dark) {
           if (mobile) await tap(key('tipo'));
-          await tap(find.text('Pessoa física'));
+          await tap(find.text('Pessoa física').hitTestable());
           expect(key('campo-contatoResponsavel'), findsNothing);
           await tap(key('salvar'));
           expect(api.recebido?.tipoPessoa, 'PF');
