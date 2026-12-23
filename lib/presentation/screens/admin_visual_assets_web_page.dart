@@ -20,6 +20,7 @@ import '../admin/admin_portal_components.dart';
 import '../admin/admin_portal_texts.dart';
 import '../admin/admin_visual_assets_catalog.dart';
 import '../admin/front_desk_image_guide.dart';
+import '../admin/visual_asset_search_web.dart';
 import '../layouts/six_web_page_shell.dart';
 import '../admin/admin_web_hero_appearance_card.dart';
 import '../admin/admin_visual_asset_settings_texts.dart';
@@ -550,57 +551,76 @@ class _AdminVisualAssetsWebPageState extends State<AdminVisualAssetsWebPage> {
             subtitle: texts.noCompaniesSubtitle,
           )
         else if (panel != null) ...<Widget>[
-          AdminWebHeroAppearanceCard(
-            key: ValueKey(panel.environment),
-            service: _service,
-            imageUrl: panel.slots
-                .where((slot) => slot.platform == 'WEB' &&
-                    !slot.slot.startsWith('PDV_') &&
-                    (slot.current ?? slot.fallback) != null,)
-                .map((slot) => (slot.current ?? slot.fallback)!.imageUrl)
-                .firstOrNull,
+          VisualAssetSearchWeb(
+            slots: panel.slots.where(_isVisibleImage).toList(growable: false),
+            title: (slot) => texts.slotTitle(context, slot),
+            header: AdminWebHeroAppearanceCard(
+              key: ValueKey(panel.environment),
+              service: _service,
+              imageUrl: panel.slots
+                  .where((slot) => slot.platform == 'WEB' &&
+                      !slot.slot.startsWith('PDV_') &&
+                      (slot.current ?? slot.fallback) != null,)
+                  .map((slot) => (slot.current ?? slot.fallback)!.imageUrl)
+                  .firstOrNull,
+            ),
+            results: (visible) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final group in ['WEB', 'MOBILE', 'SHARED', 'PDV'])
+                  if (visible.any((slot) => _inImageGroup(slot, group))) ...[
+                    SixWebPageShell.sectionGap,
+                    _PlatformSection(
+                      title: switch (group) {
+                        'WEB' => 'Web',
+                        'MOBILE' => 'Mobile',
+                        'SHARED' => 'Web + Mobile',
+                        _ => context.t('pdv.selection.imagesGroup'),
+                      },
+                      icon: switch (group) {
+                        'WEB' => Icons.language_rounded,
+                        'MOBILE' => Icons.phone_iphone_rounded,
+                        'SHARED' => Icons.devices_rounded,
+                        _ => Icons.point_of_sale_outlined,
+                      },
+                      slots: visible
+                          .where((slot) => _inImageGroup(slot, group))
+                          .toList(growable: false),
+                      companyScope: _scope == 'EMPRESA',
+                      texts: texts,
+                      onUpload: _upload,
+                      onHistory: _showHistory,
+                      onDelete: _deleteImage,
+                      onDeleteScheduled:
+                          (slot) => _deleteImage(slot, scheduled: true),
+                      environment: panel.environment,
+                    ),
+                  ],
+              ],
+            ),
           ),
-          for (final group in ['WEB', 'MOBILE', 'PDV'])
-            if (panel.slots.any((slot) => _inImageGroup(slot, group))) ...[
-              SixWebPageShell.sectionGap,
-              _PlatformSection(
-                title: switch (group) {
-                  'WEB' => 'Web',
-                  'MOBILE' => 'Mobile',
-                  _ => context.t('pdv.selection.imagesGroup'),
-                },
-                icon: switch (group) {
-                  'WEB' => Icons.language_rounded,
-                  'MOBILE' => Icons.phone_iphone_rounded,
-                  _ => Icons.point_of_sale_outlined,
-                },
-                slots: panel.slots
-                    .where((slot) => _inImageGroup(slot, group))
-                    .toList(growable: false),
-                companyScope: _scope == 'EMPRESA',
-                texts: texts,
-                onUpload: _upload,
-                onHistory: _showHistory,
-                onDelete: _deleteImage,
-                onDeleteScheduled:
-                    (slot) => _deleteImage(slot, scheduled: true),
-                environment: panel.environment,
-              ),
-            ],
         ],
       ],
     );
   }
 }
 
-bool _inImageGroup(AdminVisualAssetSlotPanel slot, String group) {
+bool _isVisibleImage(AdminVisualAssetSlotPanel slot) {
   if (slot.platform == 'MOBILE' && const {
     'ATENDIMENTO_RECEBER',
     'GESTAO_CATALOGO',
     'GESTAO_PESSOAS',
     'GESTAO_FINANCEIRO',
     'GESTAO_CONFIGURACOES',
-  }.contains(slot.slot)) return false;
+  }.contains(slot.slot)) {
+    return false;
+  }
+  return slot.isSharedImage || slot.slot.startsWith('PDV_') ||
+      slot.platform == 'WEB' || slot.platform == 'MOBILE';
+}
+
+bool _inImageGroup(AdminVisualAssetSlotPanel slot, String group) {
+  if (slot.isSharedImage) return group == 'SHARED';
   if (slot.slot.startsWith('PDV_')) return group == 'PDV';
   return slot.platform == group;
 }
@@ -3058,7 +3078,7 @@ class _VisualAssetsTexts {
   String slotTitle(BuildContext context, AdminVisualAssetSlotPanel slot) {
     if (slot.slot == 'CONNECTION_WEB') return context.t('link.artWeb');
     if (slot.slot == 'CONNECTION_MOBILE') return context.t('link.artMobile');
-    if (slot.slot == 'ATENDIMENTO_RESUMIDO' || slot.slot == 'ATENDIMENTO_COMPLETO') {
+    if (slot.isSharedImage) {
       final key = slot.slot == 'ATENDIMENTO_RESUMIDO'
           ? 'produto.journey.summaryTitle'
           : 'produto.journey.completeTitle';
