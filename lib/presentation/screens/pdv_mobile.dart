@@ -1973,7 +1973,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   Widget _buildAnimatedCurrencyText(double value, {TextStyle? style}) {
     return TweenAnimationBuilder<double>(
-      key: ValueKey<String>('pdv-currency-${value.toStringAsFixed(2)}'),
+      key: ValueKey<String>('pdv-currency-${value.toString()}'),
       tween: Tween<double>(begin: 0, end: value),
       duration: Duration(milliseconds: 620),
       curve: Curves.easeOutCubic,

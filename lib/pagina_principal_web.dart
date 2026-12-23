@@ -292,7 +292,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   bool _sincronizandoTotalVendasAReceber = false;
   bool _modoExpandidoFrenteCaixa = false;
   bool _carregandoSessaoCaixaPdv = false;
-  bool _atualizandoVisaoPdv = false;
 
   bool _erroSessaoCaixaPdv = false;
   CaixaSessao? _sessaoCaixaPdv;
@@ -1899,52 +1898,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     }
   }
 
-  Future<void> _atualizarVisaoPdv() async {
-    if (_atualizandoVisaoPdv) {
-      return;
-    }
-
-    setState(() {
-      _atualizandoVisaoPdv = true;
-    });
-
-    try {
-      await Future.wait<void>(<Future<void>>[
-        _carregarSessaoCaixaPdv(),
-        _sincronizarTotalVendasAReceber(),
-      ]);
-      if (!mounted) {
-        return;
-      }
-
-      final VendaNaoLiquidadaModel? vendaEmConsulta =
-          _vendaNaoLiquidadaEmConsulta;
-      final bool podeRecarregarVendaEmConsulta =
-          vendaEmConsulta != null &&
-          !_recebendoVendaNaoLiquidada &&
-          !_vendaNaoLiquidadaPossuiAlteracoesNosItens;
-
-      if (podeRecarregarVendaEmConsulta) {
-        await _carregarVendaNaoLiquidadaNoPdv(vendaEmConsulta);
-        if (!mounted) {
-          return;
-        }
-      } else {
-        setState(() {
-          _atualizarCamposDerivados();
-        });
-      }
-
-      _restaurarFocoLeituraRapidaSeCabivel();
-    } finally {
-      if (mounted) {
-        setState(() {
-          _atualizandoVisaoPdv = false;
-        });
-      }
-    }
-  }
-
   bool _sessaoCaixaPdvAberta(CaixaSessao sessao) {
     final String status = sessao.status.trim().toLowerCase();
     return status == 'aberta' ||
@@ -2165,7 +2118,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
     final String nome = item['nome']?.toString().trim().toLowerCase() ?? '';
     final double preco = ((item['preco'] ?? 0) as num).toDouble();
-    return '$tipo:nome:$nome|preco:${preco.toStringAsFixed(4)}';
+    return '$tipo:nome:$nome|preco:${preco.toString()}';
   }
 
   GlobalKey _itemRowKey(String itemKey) {
@@ -2659,7 +2612,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     }
 
     final String nome = produto.nomeProduto.trim().toLowerCase();
-    return '$tipo:nome:$nome|preco:${produto.precoVenda.toStringAsFixed(4)}';
+    return '$tipo:nome:$nome|preco:${produto.precoVenda.toString()}';
   }
 
   void _alterarQuantidade(Map<String, dynamic> produto, int delta) {

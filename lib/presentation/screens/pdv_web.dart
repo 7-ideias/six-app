@@ -210,7 +210,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
         final String chaveBase =
             idProduto.isNotEmpty
                 ? '$tipoProduto:id:$idProduto'
-                : '$tipoProduto:nome:${item.nome.trim().toLowerCase()}|preco:${item.valorUnitario.toStringAsFixed(4)}';
+                : '$tipoProduto:nome:${item.nome.trim().toLowerCase()}|preco:${item.valorUnitario.toString()}';
         final String chaveItem = '$chaveBase|venda-aberta:$index';
         _produtosSelecionados.add(<String, dynamic>{
           'id': item.idProduto,
