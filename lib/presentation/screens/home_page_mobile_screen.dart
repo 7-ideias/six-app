@@ -662,7 +662,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
                   child: BusinessContextHomeCarouselMobile(
                     onConfigure: _abrirPerfilNegocio,
                     actions: {
-                      if (ehAdmin || autorizacoes.podeVerQuantoVendeu)
+                      if (autorizacoes.podeAcessarFinanceiro)
                         'FINANCEIRO': () =>
                             _openTodaySection(WorkspaceHomeSection.financial),
                       if (autorizacoes.podeConsultarVendas)

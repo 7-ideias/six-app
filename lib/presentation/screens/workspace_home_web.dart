@@ -1844,8 +1844,7 @@ class _QuickActions extends StatelessWidget {
           onPressed: onNewTechnicalService,
         ),
       if (permissions.contains(WebNavigationPermission.podeEstornarRecebimentos) ||
-          permissions.contains(WebNavigationPermission.podeReceberNoCaixa) ||
-          permissions.contains(WebNavigationPermission.podeAcessarFinanceiro))
+          permissions.contains(WebNavigationPermission.podeReceberNoCaixa))
         _QuickActionEntry(
           keySuffix: 'cash',
           icon: Icons.payments_outlined,

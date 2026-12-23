@@ -206,20 +206,16 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
        !autorizacoes.permissoesAdicionais.contains('AGENDA_PESSOAL_DESABILITADA'));
 
   List<String> get espacosFinanceiros => [
-    if (ehAdministrador || podeAcessarFinanceiro) 'EMPRESA',
-    if (podeAcessarAgendaPessoal) 'PESSOAL',
-  ];
-
-  List<String> get espacosFinanceirosWeb => [
     if (podeAcessarFinanceiro) 'EMPRESA',
     if (podeAcessarAgendaPessoal) 'PESSOAL',
   ];
 
+  List<String> get espacosFinanceirosWeb => espacosFinanceiros;
+
   bool get podeAcessarFinanceiro =>
       ehAdministrador || autorizacoes.permissoesAdicionais.contains('FINANCEIRO_EMPRESA') ||
       (autorizacoes.objLancamentosFinanceirosPode.podeReceberNoCaixa &&
-          !autorizacoes.permissoesAdicionais.contains('CAIXA_RECEBER')) ||
-      podeVerQuantoVendeu;
+          !autorizacoes.permissoesAdicionais.contains('CAIXA_RECEBER'));
 
   Future<void> carregarAutorizacoesDoUsuarioLogado({bool force = false}) async {
     final carga = ++_cargaDePermissoes;
