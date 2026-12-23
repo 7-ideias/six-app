@@ -45,7 +45,7 @@ void main() {
           await tester.binding.setSurfaceSize(Size(mobile ? 390 : 1200, 900));
           addTearDown(() => tester.binding.setSurfaceSize(null));
           await tester.pumpWidget(
-            ChangeNotifierProvider.value(
+            ChangeNotifierProvider<LocaleSettingsProvider>.value(
               value: provider,
               child: MaterialApp(
                 home:
