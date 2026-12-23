@@ -292,8 +292,8 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
       idsColaboradores: _idsVendedoresOrdenados(),
       statusFinanceiro: _statusFinanceiro,
       statusDevolucao: _statusDevolucao,
-      valorMinimo: _parseNumero(_valorMinimoController.text),
-      valorMaximo: _parseNumero(_valorMaximoController.text),
+      valorMinimo: context.read<LocaleSettingsProvider>().tryParseAmount(_valorMinimoController.text),
+      valorMaximo: context.read<LocaleSettingsProvider>().tryParseAmount(_valorMaximoController.text),
       ordenacao: _ordenacao,
       pagina: pagina,
       tamanho: _tamanhoPagina,
@@ -1958,7 +1958,7 @@ class _VendaWideRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${venda.quantidadeLinhas} ${_t(context, 'linhas', 'lines', 'líneas')} · ${_formatQuantity(venda.quantidadeItens)} ${_t(context, 'itens', 'items', 'artículos')}',
+                      '${venda.quantidadeLinhas} ${_t(context, 'linhas', 'lines', 'líneas')} · ${regionalizacao.formatQuantity(venda.quantidadeItens)} ${_t(context, 'itens', 'items', 'artículos')}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -3312,7 +3312,7 @@ class _ItensDetalheTab extends StatelessWidget {
           children: <Widget>[
             _DetailMiniMetric(
               label: _t(context, 'Quantidade', 'Quantity', 'Cantidad'),
-              value: '${_formatQuantity(item.quantidade)} ${item.unidadeMedida}'.trim(),
+              value: '${regionalizacao.formatQuantity(item.quantidade)} ${item.unidadeMedida}'.trim(),
             ),
             _DetailMiniMetric(
               label: _t(
@@ -3330,7 +3330,7 @@ class _ItensDetalheTab extends StatelessWidget {
                 'Already returned',
                 'Ya devuelta',
               ),
-              value: '${_formatQuantity(item.quantidadeDevolvida)} ${item.unidadeMedida}'.trim(),
+              value: '${regionalizacao.formatQuantity(item.quantidadeDevolvida)} ${item.unidadeMedida}'.trim(),
             ),
             _DetailMiniMetric(
               label: _t(
@@ -3339,7 +3339,7 @@ class _ItensDetalheTab extends StatelessWidget {
                 'Still returnable',
                 'Aún devolvible',
               ),
-              value: '${_formatQuantity(item.quantidadeDisponivel)} ${item.unidadeMedida}'.trim(),
+              value: '${regionalizacao.formatQuantity(item.quantidadeDisponivel)} ${item.unidadeMedida}'.trim(),
             ),
           ],
         );
@@ -3547,7 +3547,7 @@ class _DevolucoesDetalheTab extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
                     child: Text(
-                      '• ${item.nomeProduto} · ${_formatQuantity(item.quantidade)} ${item.unidadeMedida} · ${item.condicao}${item.retornouAoEstoque ? ' · ${_t(context, 'retornou ao estoque', 'returned to stock', 'volvió al stock')}' : ''}',
+                      '• ${item.nomeProduto} · ${regionalizacao.formatQuantity(item.quantidade)} ${item.unidadeMedida} · ${item.condicao}${item.retornouAoEstoque ? ' · ${_t(context, 'retornou ao estoque', 'returned to stock', 'volvió al stock')}' : ''}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: tokens.secondaryText,
                       ),
@@ -3573,7 +3573,7 @@ class _DevolucoesDetalheTab extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
                     child: Text(
-                      '• ${item.nomeProduto} · ${_formatQuantity(item.quantidade)} ${item.unidadeMedida} · ${regionalizacao.formatCurrency(item.valorTotal)}',
+                      '• ${item.nomeProduto} · ${regionalizacao.formatQuantity(item.quantidade)} ${item.unidadeMedida} · ${regionalizacao.formatCurrency(item.valorTotal)}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: tokens.secondaryText,
                       ),
@@ -4083,29 +4083,8 @@ String _formatDateTime(LocaleSettingsProvider regionalizacao, DateTime? value) {
   return '${regionalizacao.formatDate(value)} ${regionalizacao.formatTime(value)}';
 }
 
-String _formatQuantity(double value) {
-  if ((value - value.roundToDouble()).abs() < 0.000001) {
-    return value.toInt().toString();
-  }
-  return value
-      .toStringAsFixed(2)
-      .replaceAll(RegExp(r'0+$'), '')
-      .replaceAll(RegExp(r'\.$'), '');
-}
-
 String _fallback(String value, String fallback) {
   return value.trim().isEmpty ? fallback : value.trim();
-}
-
-double? _parseNumero(String value) {
-  String normalized = value.trim();
-  if (normalized.isEmpty) return null;
-  if (normalized.contains(',') && normalized.contains('.')) {
-    normalized = normalized.replaceAll('.', '').replaceAll(',', '.');
-  } else {
-    normalized = normalized.replaceAll(',', '.');
-  }
-  return double.tryParse(normalized);
 }
 
 String _mensagemErro(Object error) {

@@ -258,8 +258,8 @@ class _ConsultaVendasMobileScreenState
       idsColaboradores: _idsVendedoresOrdenados(),
       statusFinanceiro: _statusFinanceiroSelecionado,
       statusDevolucao: _statusDevolucaoSelecionado,
-      valorMinimo: _parseNumero(_valorMinimoTexto),
-      valorMaximo: _parseNumero(_valorMaximoTexto),
+      valorMinimo: context.read<LocaleSettingsProvider>().tryParseAmount(_valorMinimoTexto),
+      valorMaximo: context.read<LocaleSettingsProvider>().tryParseAmount(_valorMaximoTexto),
       ordenacao: _ordenacaoSelecionada,
       pagina: pagina,
       tamanho: _tamanhoPagina,
@@ -1818,7 +1818,7 @@ class _VendaResumoMobileCard extends StatelessWidget {
                   _CardMetaChip(
                     icon: Icons.shopping_bag_outlined,
                     label:
-                        '${venda.quantidadeLinhas} ${_triple(context, 'sales.query.mobile.lines', 'linhas', 'lines', 'líneas')} · ${_formatQuantity(venda.quantidadeItens)} ${_triple(context, 'sales.query.mobile.items', 'itens', 'items', 'artículos')}',
+                        '${venda.quantidadeLinhas} ${_triple(context, 'sales.query.mobile.lines', 'linhas', 'lines', 'líneas')} · ${regionalizacao.formatQuantity(venda.quantidadeItens)} ${_triple(context, 'sales.query.mobile.items', 'itens', 'items', 'artículos')}',
                   ),
                   _StatusPill(
                     label: _financialStatusLabel(
@@ -3587,7 +3587,7 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> {
                   content: <Widget>[
                     _DetailBadge(
                       label:
-                          '${_triple(context, 'sales.query.mobile.quantity', 'Quantidade', 'Quantity', 'Cantidad')}: ${_formatQuantity(item.quantidade)} ${item.unidadeMedida}'.trim(),
+                          '${_triple(context, 'sales.query.mobile.quantity', 'Quantidade', 'Quantity', 'Cantidad')}: ${regionalizacao.formatQuantity(item.quantidade)} ${item.unidadeMedida}'.trim(),
                     ),
                     _DetailBadge(
                       label:
@@ -3595,11 +3595,11 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> {
                     ),
                     _DetailBadge(
                       label:
-                          '${_triple(context, 'sales.query.mobile.returnedQuantity', 'Já devolvida', 'Already returned', 'Ya devuelta')}: ${_formatQuantity(item.quantidadeDevolvida)} ${item.unidadeMedida}'.trim(),
+                          '${_triple(context, 'sales.query.mobile.returnedQuantity', 'Já devolvida', 'Already returned', 'Ya devuelta')}: ${regionalizacao.formatQuantity(item.quantidadeDevolvida)} ${item.unidadeMedida}'.trim(),
                     ),
                     _DetailBadge(
                       label:
-                          '${_triple(context, 'sales.query.mobile.availableQuantity', 'Ainda devolvível', 'Still returnable', 'Aún devolvible')}: ${_formatQuantity(item.quantidadeDisponivel)} ${item.unidadeMedida}'.trim(),
+                          '${_triple(context, 'sales.query.mobile.availableQuantity', 'Ainda devolvível', 'Still returnable', 'Aún devolvible')}: ${regionalizacao.formatQuantity(item.quantidadeDisponivel)} ${item.unidadeMedida}'.trim(),
                     ),
                   ],
                 ),
@@ -4074,24 +4074,7 @@ String _formatDateTime(LocaleSettingsProvider regionalizacao, DateTime? value) {
   return '$date $time';
 }
 
-String _formatQuantity(double value) {
-  if ((value - value.round()).abs() < 0.0001) {
-    return value.round().toString();
-  }
-  return value.toStringAsFixed(2).replaceAll('.', ',');
-}
 
-double? _parseNumero(String text) {
-  final String normalized = text.trim();
-  if (normalized.isEmpty) return null;
-  if (normalized.contains(',') && normalized.contains('.')) {
-    return double.tryParse(normalized.replaceAll('.', '').replaceAll(',', '.'));
-  }
-  if (normalized.contains(',')) {
-    return double.tryParse(normalized.replaceAll(',', '.'));
-  }
-  return double.tryParse(normalized);
-}
 
 String _mensagemErro(Object error) {
   if (error is ConsultaVendasApiException) return error.mensagem;

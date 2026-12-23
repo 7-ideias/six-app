@@ -356,6 +356,14 @@ class LocaleSettingsProvider extends ChangeNotifier {
     return '${negativo ? '-' : ''}$inteiro$decimal';
   }
 
+  String formatQuantity(num value) {
+    final raw = editableNumber(value.abs(), precision: 6);
+    final parts = raw.split(decimalSeparator);
+    final integer = _aplicarSeparadorDeMilhar(parts.first);
+    final fraction = parts.length == 1 ? '' : '$decimalSeparator${parts.last}';
+    return "${value < 0 ? '-' : ''}$integer$fraction";
+  }
+
   String formatInteger(num value) {
     final String normalized = value.round().toString();
     final bool negative = normalized.startsWith('-');
