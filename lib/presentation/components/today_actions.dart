@@ -14,7 +14,14 @@ class TodayMetricAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (onOpen == null || (metric.value ?? 0) <= 0) return child;
+    if (onOpen == null) return child;
+    const arrowSize = 18.0;
+    if ((metric.value ?? 0) <= 0) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: arrowSize),
+        child: child,
+      );
+    }
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
@@ -23,7 +30,7 @@ class TodayMetricAction extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: child),
-            const Icon(Icons.chevron_right_rounded, size: 18),
+            const Icon(Icons.chevron_right_rounded, size: arrowSize),
           ],
         ),
       ),

@@ -121,6 +121,25 @@ void main() {
             for (final width in widths) {
               tester.view.physicalSize = Size(width, 1100);
               await tester.pumpAndSettle();
+              Rect valueRect(String key) =>
+                  tester.getRect(find.byKey(ValueKey(key)));
+
+              // Zero rows reserve the arrow slot without creating a tap target.
+              if (mobile) {
+                expect(
+                  valueRect('negative').right,
+                  valueRect('withoutStock').right,
+                );
+              } else {
+                expect(
+                  valueRect('negative').left,
+                  valueRect('withoutStock').left,
+                );
+                expect(
+                  valueRect('overduePayable').left,
+                  valueRect('payableToday').left,
+                );
+              }
               final reference = tester.getSize(
                 find.byKey(const ValueKey(WorkspaceHomeSection.financial)),
               );
