@@ -910,13 +910,18 @@ class _GestaoHubActionCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      data.title,
-                      style: const TextStyle(
-                        color: SixMobilePalette.onPrimary,
-                        fontSize: 18,
-                        height: 1.12,
-                        fontWeight: FontWeight.w700,
+                    NovoAcesso.grupo(
+                      data.preferencia == GestaoMobileCardPreferencia.financeiro
+                          ? const [PermissaoColaborador.agendaPessoal, PermissaoColaborador.financeiroEmpresa]
+                          : const [],
+                      child: Text(
+                        data.title,
+                        style: const TextStyle(
+                          color: SixMobilePalette.onPrimary,
+                          fontSize: 18,
+                          height: 1.12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 6),

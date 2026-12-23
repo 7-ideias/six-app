@@ -1,3 +1,4 @@
+import '../components/novo_acesso.dart' show registrarEspacoFinanceiroVisivel;
 import '../../core/utils/numero_publico.dart';
 import '../../data/models/agenda_financeira_origem.dart';
 import 'consulta_vendas_web_page.dart' show showVendaDetalheWebDialog;
@@ -320,6 +321,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   PreferenciasIndividuaisDoUsuarioModel? _preferenciasAgendaRestauradas;
   Future<void> _salvamentoPreferencias = Future<void>.value();
   DateTime? _ultimaConsultaEm;
+  String? _espacoConsultado;
 
   List<Map<String, dynamic>> get _itensAgenda => _gruposAgenda
       .expand((grupo) => (grupo['itens'] as List).cast<Map<String, dynamic>>(),)
@@ -642,6 +644,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       _aplicarAgenda(resultado.agenda);
       _aplicarConfirmados(resultado.valoresConfirmados);
       _sincronizarValoresConfirmadosNosLancamentos();
+      _espacoConsultado = _service.espacoFinanceiro;
       _ultimaConsultaEm = DateTime.now().toUtc();
       if (!resultado.valoresConfirmadosDisponiveis) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1942,6 +1945,9 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
     final bool podeFecharTela = widget.onBack != null || !widget.embedded;
     if (widget.embedded && widget.onBack != null && !_estaDentroDeDialog()) {
       return const SizedBox.shrink();
+    }
+    if (!_carregando && _espacoConsultado == _service.espacoFinanceiro) {
+      registrarEspacoFinanceiroVisivel(context, _service.espacoFinanceiro);
     }
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final ThemeData agendaTheme = _agendaWebTheme(Theme.of(context), tokens);

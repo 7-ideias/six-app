@@ -1,3 +1,4 @@
+import '../components/novo_acesso.dart' show registrarEspacoFinanceiroVisivel;
 import '../../core/utils/numero_publico.dart';
 import '../../data/models/agenda_financeira_origem.dart';
 import 'consulta_vendas_mobile_screen.dart' show showVendaDetalheMobileSheet;
@@ -330,6 +331,7 @@ class _AgendaFinanceiraMobileScreenState
   bool _usuarioAlterouFiltros = false;
   String? _erroConsulta;
   DateTime? _ultimaConsultaEm;
+  String? _espacoConsultado;
 
   final List<Map<String, dynamic>> _gruposAgenda = <Map<String, dynamic>>[];
   final List<Map<String, dynamic>> _itensConfirmados = <Map<String, dynamic>>[];
@@ -600,6 +602,7 @@ class _AgendaFinanceiraMobileScreenState
       _aplicarAgenda(resultado.agenda);
       _aplicarConfirmados(resultado.valoresConfirmados);
       _sincronizarValoresConfirmadosNosLancamentos();
+      _espacoConsultado = _service.espacoFinanceiro;
       _ultimaConsultaEm = DateTime.now().toUtc();
       _erroConsulta = null;
       if (!resultado.valoresConfirmadosDisponiveis) {
@@ -1567,6 +1570,9 @@ class _AgendaFinanceiraMobileScreenState
     final acesso = context.watch<ColaboradorAutorizacoesProvider?>();
     if (acesso != null && !acesso.espacosFinanceiros.contains(_service.espacoFinanceiro)) {
       return Scaffold(appBar: AppBar(), body: Center(child: Text(context.t('finance.accessUnavailable'))));
+    }
+    if (!_carregando && _espacoConsultado == _service.espacoFinanceiro) {
+      registrarEspacoFinanceiroVisivel(context, _service.espacoFinanceiro);
     }
     final title = context.t(
       _visaoContas

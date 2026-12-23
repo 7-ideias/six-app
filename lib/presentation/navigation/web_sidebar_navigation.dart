@@ -931,6 +931,8 @@ List<PermissaoColaborador> _permissoesDoItem(WebNavigationItem item) {
     WebNavigationDestination.operationsSales => const [
       PermissaoColaborador.resumo,
     ],
+    WebNavigationDestination.financialAgenda => const [PermissaoColaborador.financeiroEmpresa],
+    WebNavigationDestination.personalAgenda => const [PermissaoColaborador.agendaPessoal],
     WebNavigationDestination.cash => const [PermissaoColaborador.receber, PermissaoColaborador.estornar],
     WebNavigationDestination.reports => const [PermissaoColaborador.relatorios],
     WebNavigationDestination.operationsPointOfSale => const [

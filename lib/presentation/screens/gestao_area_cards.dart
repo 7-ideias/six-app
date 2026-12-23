@@ -167,13 +167,12 @@ class _AreaCardsState extends State<_AreaCards> {
                                     title: cards[slot]!.$1,
                                     onTap: cards[slot]!.$2,
                                     url: assets.assets?.asset(slot)?.imagemUrl,
-                                    permissao:
-                                        slot ==
-                                                GestaoMobileAssetSlot
-                                                    .fornecedores
-                                            ? PermissaoColaborador
-                                                .fornecedoresRead
-                                            : null,
+                                    permissao: switch (slot) {
+                                      GestaoMobileAssetSlot.empresa => PermissaoColaborador.financeiroEmpresa,
+                                      GestaoMobileAssetSlot.pessoal => PermissaoColaborador.agendaPessoal,
+                                      GestaoMobileAssetSlot.fornecedores => PermissaoColaborador.fornecedoresRead,
+                                      _ => null,
+                                    },
                                   ),
                             ),
                           ),

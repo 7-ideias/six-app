@@ -26,6 +26,48 @@ void main() {
     await NotificacaoService().selectInbox('pessoa', 'loja');
   });
   for (final brightness in Brightness.values) {
+    testWidgets('cada agenda mantém seu selo até a abertura em ${brightness.name}', (tester) async {
+      final pendentes = {'AGENDA_PESSOAL': 'p', 'FINANCEIRO_EMPRESA': 'e'};
+      final service = NovosAcessosService(
+        auth: _Auth(),
+        client: MockClient((request) async {
+          if (request.method == 'POST') {
+            final query = request.url.queryParameters;
+            expect(query['evento'], pendentes[query['codigo']]);
+            pendentes.remove(query['codigo']);
+            return http.Response('', 204);
+          }
+          return http.Response(jsonEncode(pendentes), 200);
+        }),
+      );
+      await service.atualizar();
+      Future<void> render(String? espaco) async {
+        await tester.pumpWidget(ChangeNotifierProvider.value(
+          value: service,
+          child: MaterialApp(
+            theme: ThemeData(brightness: brightness),
+            home: Scaffold(body: Builder(builder: (context) {
+              if (espaco != null) registrarEspacoFinanceiroVisivel(context, espaco);
+              return const Column(children: [
+                NovoAcesso(PermissaoColaborador.agendaPessoal, child: Text('Pessoal')),
+                NovoAcesso(PermissaoColaborador.financeiroEmpresa, child: Text('Empresa')),
+              ]);
+            })),
+          ),
+        ));
+        await tester.pumpAndSettle();
+      }
+
+      await render(null);
+      expect(find.text('New'), findsNWidgets(2));
+      await render('PESSOAL');
+      expect(find.text('New'), findsOneWidget);
+      expect(pendentes, {'FINANCEIRO_EMPRESA': 'e'});
+      await render('EMPRESA');
+      expect(find.text('New'), findsNothing);
+      expect(pendentes, isEmpty);
+    });
+
     testWidgets('menu sinaliza edição de fornecedor em ${brightness.name}', (
       tester,
     ) async {

@@ -1,3 +1,4 @@
+import '../components/novo_acesso.dart' show registrarEspacoFinanceiroVisivel;
 import '../components/mobile/six_mobile_app_bar_profile_action.dart';
 import '../components/mobile/finance_context_mobile.dart';
 import 'cartoes_credito_mobile_screen.dart';
@@ -459,6 +460,9 @@ class _FinanceiroResumoMobileScreenState
     final acesso = context.watch<ColaboradorAutorizacoesProvider?>();
     if (acesso != null && !acesso.espacosFinanceiros.contains(_espaco)) {
       return Scaffold(appBar: AppBar(), body: Center(child: Text(context.t('finance.accessUnavailable'))));
+    }
+    if (!_loading && !_error && _data != null) {
+      registrarEspacoFinanceiroVisivel(context, _espaco);
     }
     final topColor = financeContextTopColor(context, _espaco);
     final title = context.t(
