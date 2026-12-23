@@ -185,7 +185,9 @@ Future<T?> showProdutoListaSelecaoWebDialog<T>({
 }
 
 class SubPainelWebProdutoLista extends StatelessWidget {
+  final TodayQuery? today;
   const SubPainelWebProdutoLista({
+    this.today,
     super.key,
     this.isSelecao = false,
     this.permitirCadastroNaSelecao = false,
@@ -209,6 +211,7 @@ class SubPainelWebProdutoLista extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final body = ProdutoListaBody(
+      today: today,
       isSelecao: isSelecao,
       permitirCadastroNaSelecao: permitirCadastroNaSelecao,
       modoEdicao: modoEdicao,
@@ -218,6 +221,15 @@ class SubPainelWebProdutoLista extends StatelessWidget {
       apenasAtivosNoBackend: apenasAtivosNoBackend,
       exibirInformacoesEstoque: exibirInformacoesEstoque,
     );
+    final query = today;
+    if (query != null) {
+      return ChangeNotifierProvider<ProdutosListProvider<ProdutoModel>>(
+        create: (_) => ProdutosListProvider<ProdutoModel>(
+          fetchFunction: (headers) => ProdutoService().produtosListDoDia(headers, query.indicator),
+        ),
+        child: body,
+      );
+    }
     if (!isSelecao || !apenasAtivosNoBackend) return body;
     return ChangeNotifierProvider(
       create: (_) => PdvSelecaoImagensController()..initialize(),
@@ -351,6 +363,10 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   void initState() {
     super.initState();
     widget.today?.reload = _recarregar;
+    final stockFilter = widget.today?.stockFilter;
+    if (stockFilter != null) {
+      _estoqueFiltro = _ProdutoEstoqueFiltro.values.byName(stockFilter);
+    }
     tipoSelecionado = _normalizarTipoProduto(widget.tipoInicial);
     _resumoRapidoSelecionado =
         tipoSelecionado == 'SERVICO'
@@ -2454,7 +2470,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         resultado = resultado.where((ProdutoModel produto) => !produto.ativo);
     }
 
-    if (_exibirInformacoesEstoque) {
+    if (_exibirInformacoesEstoque && widget.today?.indicator == null) {
       switch (_estoqueFiltro) {
         case _ProdutoEstoqueFiltro.todos:
           break;
@@ -2952,6 +2968,9 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                         if (filtro == _ProdutoResumoRapidoFiltro.servicos ||
                             filtro == _ProdutoResumoRapidoFiltro.estoqueBaixo) {
                           widget.today?.refineStock(filtro.name);
+                          if (widget.today != null && widget.today!.indicator == null) {
+                            _estoqueFiltro = _ProdutoEstoqueFiltro.todos;
+                          }
                         }
                       }),
                   child: Container(
@@ -4271,6 +4290,8 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       case AcaoCatalogo.recarregar:
         await _recarregar();
       case AcaoCatalogo.limpar:
+        widget.today?.remove();
+        _estoqueFiltro = _ProdutoEstoqueFiltro.todos;
         termoBusca = '';
         _controllerBusca.clear();
         _marcacaoFiltro = _ProdutoMarcacaoFiltro.todos;

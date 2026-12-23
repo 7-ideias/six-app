@@ -287,6 +287,10 @@ class _AtendimentosTecnicosMobileScreenState
   void initState() {
     super.initState();
     widget.today?.reload = _recarregar;
+    final today = widget.today;
+    if (today != null) {
+      _consulta = _consulta.copyWith(statusKeys: today.initialStatuses);
+    }
     _service = widget.service ?? AtendimentoTecnicoService();
     _pdfShareService =
         widget.pdfShareService ??
@@ -540,10 +544,14 @@ class _AtendimentosTecnicosMobileScreenState
     bool salvarPreferencias = true,
   }) {
     _aplicarBuscaDebounce?.cancel();
-    setState(() => _consulta = consulta.copyWith(page: 0));
-    widget.today?.refinePayment(
+    final statuses = widget.today?.selectStatuses(
+      consulta.statusKeys,
       settled: consulta.statusPagamento == AtendimentosCriadosStatusPagamentoFiltro.liquidado,
     );
+    setState(() => _consulta = consulta.copyWith(
+      page: 0,
+      statusKeys: statuses ?? consulta.statusKeys,
+    ));
     if (salvarPreferencias && _permitePreferenciasAtendimentosCriados) {
       _usuarioAlterouFiltros = true;
       _salvarPreferenciasAtendimentosCriadosMobile();
@@ -3354,6 +3362,7 @@ class _AtendimentosTecnicosMobileScreenState
             return false;
           }
           if (statusKeys.isNotEmpty &&
+              !statusKeys.contains(TodayQuery.priorityKey) &&
               !statusKeys.contains(_statusFiltroKeyAtendimento(atendimento))) {
             return false;
           }
@@ -3591,6 +3600,14 @@ class _AtendimentosTecnicosMobileScreenState
   ) {
     final Map<String, _StatusFiltroOption> options =
         <String, _StatusFiltroOption>{};
+    final priority = widget.today?.indicator;
+    if (priority != null) {
+      options[TodayQuery.priorityKey] = _StatusFiltroOption(
+        key: TodayQuery.priorityKey,
+        label: context.t('homeToday.$priority'),
+        count: atendimentos.length,
+      );
+    }
     for (final AtendimentoTecnicoModel atendimento in atendimentos) {
       final String key = _statusFiltroKeyAtendimento(atendimento);
       final String label = _statusLabel(atendimento, statusDisponiveis);

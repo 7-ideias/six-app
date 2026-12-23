@@ -48,6 +48,8 @@ class AtendimentosTecnicosListaWebPage extends StatefulWidget {
   final TodayQuery? today;
   const AtendimentosTecnicosListaWebPage({
     this.today,
+    this.service,
+    this.colaboradorApiClient,
     super.key,
     this.modoCaixa = false,
     this.embedded = false,
@@ -56,6 +58,8 @@ class AtendimentosTecnicosListaWebPage extends StatefulWidget {
     this.criado,
   });
 
+  final AtendimentoTecnicoService? service;
+  final ColaboradorUsuarioApiClient? colaboradorApiClient;
   final AtendimentoCriadoWeb? criado;
   final bool modoCaixa;
   final bool embedded;
@@ -79,9 +83,9 @@ class _AtendimentosTecnicosListaWebPageState
 
   static const String _semTecnicoKey = '__sem_tecnico__';
 
-  final AtendimentoTecnicoService _service = AtendimentoTecnicoService();
-  final ColaboradorUsuarioApiClient _colaboradorApiClient =
-      HttpColaboradorUsuarioApiClient();
+  late final AtendimentoTecnicoService _service = widget.service ?? AtendimentoTecnicoService();
+  late final ColaboradorUsuarioApiClient _colaboradorApiClient =
+      widget.colaboradorApiClient ?? HttpColaboradorUsuarioApiClient();
   final UsuarioService _usuarioService = UsuarioService();
   final UsuarioProvider _usuarioProvider = UsuarioProvider();
   final TextEditingController _buscaController = TextEditingController();
@@ -110,6 +114,10 @@ class _AtendimentosTecnicosListaWebPageState
   void initState() {
     super.initState();
     widget.today?.reload = _recarregar;
+    final today = widget.today;
+    if (today != null) {
+      _statusFiltroKeys = today.initialStatuses;
+    }
     _procedureCoordinator =
         widget.procedureCoordinator ?? OperationalProcedureFlowCoordinator();
     final criado = widget.criado;
@@ -356,6 +364,7 @@ class _AtendimentosTecnicosListaWebPageState
         _salvarBuscaDebounce?.cancel();
         _usuarioAlterouFiltros = true;
         _aplicandoPreferencias = true;
+        widget.today?.remove(refresh: false);
         _buscaController.text = criado.numero;
         _aplicandoPreferencias = false;
         _criacaoInicio = null;
@@ -413,6 +422,7 @@ class _AtendimentosTecnicosListaWebPageState
             return false;
           }
           if (statusKeys.isNotEmpty &&
+              !statusKeys.contains(TodayQuery.priorityKey) &&
               !statusKeys.contains(_statusFiltroKeyAtendimento(atendimento))) {
             return false;
           }
@@ -649,6 +659,14 @@ class _AtendimentosTecnicosListaWebPageState
   ) {
     final Map<String, _StatusFiltroOption> options =
         <String, _StatusFiltroOption>{};
+    final priority = widget.today?.indicator;
+    if (priority != null) {
+      options[TodayQuery.priorityKey] = _StatusFiltroOption(
+        key: TodayQuery.priorityKey,
+        label: context.t('homeToday.$priority'),
+        count: atendimentos.length,
+      );
+    }
     for (final atendimento in atendimentos) {
       final key = _statusFiltroKeyAtendimento(atendimento);
       final label = _statusLabel(atendimento, statusOptions);
@@ -2078,7 +2096,10 @@ class _AtendimentosTecnicosListaWebPageState
           .toList(growable: false),
       onChanged: (value) {
         setState(() {
-          _statusFiltroKeys = Set<String>.from(value);
+          _statusFiltroKeys = widget.today?.selectStatuses(
+            value,
+            settled: _statusPagamentoFiltro == AtendimentosCriadosStatusPagamentoFiltro.liquidado,
+          ) ?? Set<String>.from(value);
         });
         _usuarioAlterouFiltros = true;
         _salvarPreferenciasAtendimentosCriados();
@@ -2121,9 +2142,10 @@ class _AtendimentosTecnicosListaWebPageState
                 AtendimentosCriadosStatusPagamentoFiltro.todos,
               );
         });
-        widget.today?.refinePayment(
+        _statusFiltroKeys = widget.today?.selectStatuses(
+          _statusFiltroKeys,
           settled: _statusPagamentoFiltro == AtendimentosCriadosStatusPagamentoFiltro.liquidado,
-        );
+        ) ?? _statusFiltroKeys;
         _usuarioAlterouFiltros = true;
         _salvarPreferenciasAtendimentosCriados();
       },

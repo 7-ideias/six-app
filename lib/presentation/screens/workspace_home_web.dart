@@ -1,5 +1,3 @@
-import 'package:sixpos/data/models/today_query.dart';
-import 'package:sixpos/presentation/screens/today_web_route.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:async';
 
@@ -40,11 +38,13 @@ class WorkspaceHomeWeb extends StatelessWidget {
     required this.compact,
     required this.resolver,
     required this.onNovoAtendimentoTecnico,
+    this.onMetric,
     this.service,
     this.desempenhoProvider,
     this.operacionalProvider,
   });
 
+  final Future<void> Function(WorkspaceHomeSection, String)? onMetric;
   final bool compact;
   final WebNavigationDestinationResolver resolver;
   final VoidCallback onNovoAtendimentoTecnico;
@@ -96,6 +96,7 @@ class WorkspaceHomeWeb extends StatelessWidget {
         ),
       ],
       child: _WorkspaceHomeContent(
+        onMetric: onMetric,
         compact: compact,
         resolver: resolver,
         onNovoAtendimentoTecnico: onNovoAtendimentoTecnico,
@@ -108,11 +109,13 @@ enum _WorkspaceHomeView { operational, performance }
 
 class _WorkspaceHomeContent extends StatefulWidget {
   const _WorkspaceHomeContent({
+    required this.onMetric,
     required this.compact,
     required this.resolver,
     required this.onNovoAtendimentoTecnico,
   });
 
+  final Future<void> Function(WorkspaceHomeSection, String)? onMetric;
   final bool compact;
   final WebNavigationDestinationResolver resolver;
   final VoidCallback onNovoAtendimentoTecnico;
@@ -235,6 +238,7 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                 decoration: BoxDecoration(color: tokens.workspaceBackground),
                 child: SixWebPageShell.scrollable(
                   child: SixWebPageScrollArea(child: SingleChildScrollView(
+                    key: PageStorageKey(('workspace-home', autorizacoes.empresaIdCarregada)),
                     padding: SixWebPageShell.scrollPadding,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -339,12 +343,12 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                             _selectedView ==
                                 _WorkspaceHomeView.operational) ...<Widget>[
                           WorkspaceTodayWeb(
-                            onMetric: (section, key) async {
-                              final query = TodayQuery(section, key);
-                              await Navigator.of(context).push<void>(
-                                MaterialPageRoute<void>(builder: (_) => TodayWebRoute(query: query)),
-                              );
-                              if (context.mounted) await provider.load(sections: query.affected);
+                            onMetric: widget.onMetric == null ? null : (section, key) async {
+                              await widget.onMetric!(section, key);
+                              // The standard stock list is a dialog over the existing home.
+                              if (section == WorkspaceHomeSection.stock && context.mounted) {
+                                await provider.load(sections: {section});
+                              }
                             },
                             provider: provider,
                             companyName: _resolveCompanyName(context, empresa),

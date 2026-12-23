@@ -13,6 +13,52 @@ import 'package:sixpos/data/services/atendimento_tecnico/atendimento_tecnico_api
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'situação de estoque é preenchida e Todos refaz a consulta sem indicador',
+    () {
+      for (final entry
+          in {
+            'negative': 'estoqueNegativo',
+            'withoutStock': 'semEstoque',
+            'belowMinimum': 'estoqueBaixo',
+          }.entries) {
+        final query = TodayQuery(WorkspaceHomeSection.stock, entry.key);
+        addTearDown(query.dispose);
+        var reloads = 0;
+        query.reload = () => reloads++;
+        expect(query.stockFilter, entry.value);
+        query.refineStock('todos');
+        expect(query.indicator, isNull);
+        expect(reloads, 1);
+      }
+    },
+  );
+
+  test('substituir a prioridade pelo status normal preserva a escolha', () {
+    final query = TodayQuery(WorkspaceHomeSection.technicalServices, 'active');
+    addTearDown(query.dispose);
+    final selected = query.selectStatuses({
+      ...query.initialStatuses,
+      'id:2',
+    }, settled: false);
+    expect(selected, {'id:2'});
+    expect(query.indicator, isNull);
+  });
+
+  test('tipo e vencimento preenchem os campos existentes da agenda', () {
+    for (final key in [
+      'receivableToday',
+      'payableToday',
+      'overdueReceivable',
+      'overduePayable',
+    ]) {
+      final query = TodayQuery(WorkspaceHomeSection.financial, key);
+      addTearDown(query.dispose);
+      expect(query.receivable, key.toLowerCase().contains('receivable'));
+      expect(query.dueStatus, key.endsWith('Today') ? 'Vence hoje' : 'Vencido');
+    }
+  });
+
   test('períodos compatíveis refinam vencimentos sem perder o indicador', () {
     final query = TodayQuery(WorkspaceHomeSection.financial, 'overduePayable');
     addTearDown(query.dispose);
@@ -35,14 +81,14 @@ void main() {
       );
       addTearDown(stock.dispose);
       addTearDown(services.dispose);
-      stock.refineStock('todos');
+      expect(stock.stockFilter, 'estoqueNegativo');
       stock.refineStock('estoqueNegativo');
       expect(stock.indicator, 'negative');
       stock.refineStock('semEstoque');
       expect(stock.indicator, isNull);
-      services.refinePayment(settled: false);
+      services.selectStatuses(services.initialStatuses, settled: false);
       expect(services.indicator, 'late');
-      services.refinePayment(settled: true);
+      services.selectStatuses(services.initialStatuses, settled: true);
       expect(services.indicator, isNull);
     },
   );

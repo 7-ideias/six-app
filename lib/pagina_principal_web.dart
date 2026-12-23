@@ -1,3 +1,5 @@
+import 'package:sixpos/data/models/today_query.dart';
+import 'package:sixpos/data/models/workspace_home_model.dart';
 import 'package:sixpos/data/models/recebimento_forma_input.dart';
 import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:sixpos/presentation/components/operator_lock_gate.dart';
@@ -239,7 +241,40 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   bool _vendaEscolhida = false;
   bool _abrindoAssistenciaPdv = false;
-  ModuloCentralPDV _moduloAtual = ModuloCentralPDV.seletor;
+  TodayQuery? _today;
+  ModuloCentralPDV _currentModule = ModuloCentralPDV.seletor;
+  ModuloCentralPDV get _moduloAtual => _currentModule;
+  set _moduloAtual(ModuloCentralPDV value) {
+    _today?.dispose();
+    _today = null;
+    _currentModule = value;
+  }
+
+  Future<void> _openMetric(WorkspaceHomeSection section, String key) async {
+    final query = TodayQuery(section, key);
+    if (section == WorkspaceHomeSection.stock) {
+      try {
+        await _abrirListaProdutosParaEdicao(exibirInformacoesEstoque: true, today: query);
+      } finally {
+        query.dispose();
+      }
+      return;
+    }
+    final destination = switch (section) {
+      WorkspaceHomeSection.financial => WebNavigationDestination.financialAgenda,
+      WorkspaceHomeSection.technicalServices => WebNavigationDestination.operationsTechnicalServices,
+      WorkspaceHomeSection.reservations => WebNavigationDestination.operationsReservations,
+      _ => null,
+    };
+    if (destination == null || !_webNavigationResolver.resolve(destination).handled ||
+        _moduloAtual != webModuleForDestination(destination)) {
+      query.dispose();
+      return;
+    }
+    // The menu resolver has selected the module and scheduled the shell rebuild.
+    _today = query;
+  }
+
   ModuloCentralPDV? _moduloRetornoOperacoesCaixa;
   bool _abrindoCaixaParaVenda = false;
 
@@ -478,6 +513,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   @override
   void dispose() {
+    _today?.dispose();
     if (OperatorLock.instance.capture == _capturarVenda) {
       OperatorLock.instance.capture = null;
       OperatorLock.instance.restore = null;
@@ -1626,6 +1662,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _abrirListaProdutosParaEdicao({
+    TodayQuery? today,
     String tipoInicial = 'PRODUTO',
     bool exibirInformacoesEstoque = false,
   }) async {
@@ -1637,6 +1674,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
             width: MediaQuery.of(context).size.width * 0.92,
             height: MediaQuery.of(context).size.height * 0.9,
             child: SubPainelWebProdutoLista(
+              today: today,
               isSelecao: false,
               modoEdicao: true,
               tipoInicial: tipoInicial,
@@ -3383,7 +3421,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       case ModuloCentralPDV.agendaFinanceira:
         return Expanded(
           child: AgendaFinanceiraWeb(
-            key: ValueKey((_moduloAtual, context.read<ColaboradorAutorizacoesProvider>().empresaIdCarregada)),
+            today: _today,
+            key: ValueKey((_moduloAtual, _today, context.read<ColaboradorAutorizacoesProvider>().empresaIdCarregada)),
             espacoInicial: _moduloAtual == ModuloCentralPDV.agendaFinanceiraPessoal ? 'PESSOAL' : 'EMPRESA',
             embedded: true,
             onEspacoChanged: (espaco) => _abrirModuloCentralPelaNavegacaoWeb(
@@ -3395,6 +3434,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       case ModuloCentralPDV.atendimentoTecnico:
         return Expanded(
           child: AtendimentosTecnicosListaWebPage(
+            key: ObjectKey(_today),
+            today: _today,
             embedded: true,
             onBack: voltarParaInicio,
             procedureCoordinator: _procedureCoordinator,
@@ -3405,7 +3446,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         return Expanded(child: ComprasWebPage(onBack: voltarParaInicio));
 
       case ModuloCentralPDV.reservas:
-        return const Expanded(child: CatalogoReservasWebPage());
+        return Expanded(child: CatalogoReservasWebPage(key: ObjectKey(_today), today: _today));
 
       case ModuloCentralPDV.catalogoPublico:
         return const Expanded(child: CatalogoPublicoPersonalizacaoWebPage());
@@ -3767,6 +3808,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
             child: SixWebPageInsets(
               horizontal: padding.left,
               child: WorkspaceHomeWeb(
+                onMetric: _openMetric,
                 compact: compact,
                 resolver: _webNavigationResolver,
                 onNovoAtendimentoTecnico: _abrirNovoAtendimentoTecnico,

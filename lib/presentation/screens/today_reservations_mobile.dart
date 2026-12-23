@@ -79,6 +79,17 @@ class _TodayReservationsMobileState extends State<TodayReservationsMobile> {
   Widget build(BuildContext context) {
     final locale = context.watch<LocaleSettingsProvider>();
     final colors = context.sixMobileColors;
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t('homeToday.reservations'))),
+      body: SafeArea(child: _list(context, locale, colors)),
+    );
+  }
+
+  Widget _list(
+    BuildContext context,
+    LocaleSettingsProvider locale,
+    SixMobileColorScheme colors,
+  ) {
     return Column(
       children: [
         SingleChildScrollView(

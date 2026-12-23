@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'workspace_home_model.dart';
 
-/// Owned by one pushed route. Never stored in the user's filter preferences.
+/// Owned by one module visit. Never stored in the user's filter preferences.
 class TodayQuery extends ChangeNotifier {
   TodayQuery(this.section, this.indicator);
 
@@ -33,18 +33,34 @@ class TodayQuery extends ChangeNotifier {
     return !start.isAfter(today) && !end.isBefore(today);
   }
 
+  String get stockFilter => switch (indicator) {
+    'negative' => 'estoqueNegativo',
+    'withoutStock' => 'semEstoque',
+    'belowMinimum' => 'estoqueBaixo',
+    _ => 'todos',
+  };
+
   void refineStock(String filter) {
-    if (filter == 'todos' || indicator == null) return;
-    const matches = {
-      'negative': 'estoqueNegativo',
-      'withoutStock': 'semEstoque',
-      'belowMinimum': 'estoqueBaixo',
-    };
-    if (matches[indicator] != filter) remove();
+    if (stockFilter != filter) remove();
   }
 
-  void refinePayment({required bool settled}) {
-    if (settled && indicator == 'late') remove();
+  String get dueStatus => overdue ? 'Vencido' : 'Vence hoje';
+
+  // A priority can span multiple workflow statuses. The server has already
+  // applied it, so only real status keys should be matched against each row.
+  static const priorityKey = 'today:priority';
+  Set<String> get initialStatuses => indicator == null ? {} : {priorityKey};
+
+  Set<String> selectStatuses(Set<String> keys, {required bool settled}) {
+    final selected = {...keys};
+    if (indicator != null &&
+        (selected.length != 1 ||
+            !selected.contains(priorityKey) ||
+            (settled && indicator == 'late'))) {
+      selected.remove(priorityKey);
+      remove();
+    }
+    return selected;
   }
 
   void report(int value) {

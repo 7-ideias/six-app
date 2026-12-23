@@ -319,7 +319,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
         _tipoSelecionado != (today.receivable ? 'Receber' : 'Pagar') ||
         (_periodoSelecionado != _allDates &&
             !today.acceptsPeriod(period.dataInicio, period.dataFim, _hojeNormalizado())) ||
-        !{'Todos', 'Parcial', 'Pendente', today.overdue ? 'Vencido' : 'Vence hoje'}
+        !{'Parcial', 'Pendente', today.dueStatus}
             .contains(_statusSelecionado);
     if (incompatible) today.remove(refresh: false);
   }
@@ -369,22 +369,24 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   @override
   void initState() {
     super.initState();
-     final today = widget.today;
-     if (today != null) {
-       today.reload = () {
-         if (!mounted) return;
-         setState(() {
-           _tipoSelecionado = 'Todos';
-           if (_periodoSelecionado == 'Hoje') _periodoSelecionado = _allDates;
-           _gruposAgenda.clear();
-         });
-         _consultar();
-       };
-       _periodoSelecionado = today.indicator != null && !today.overdue ? 'Hoje' : _allDates;
-       if (today.indicator != null) {
-         _tipoSelecionado = today.receivable ? 'Receber' : 'Pagar';
-       }
-     }
+    final today = widget.today;
+    if (today != null) {
+      today.reload = () {
+        if (!mounted) return;
+        setState(() {
+          _tipoSelecionado = 'Todos';
+          _statusSelecionado = 'Todos';
+          if (_periodoSelecionado == 'Hoje') _periodoSelecionado = _allDates;
+          _gruposAgenda.clear();
+        });
+        _consultar();
+      };
+      _periodoSelecionado = today.indicator != null && !today.overdue ? 'Hoje' : _allDates;
+      if (today.indicator != null) {
+        _tipoSelecionado = today.receivable ? 'Receber' : 'Pagar';
+        _statusSelecionado = today.dueStatus;
+      }
+    }
     _service.espacoFinanceiro = _acoesService.espacoFinanceiro = widget.espacoInicial ?? 'EMPRESA';
     final hoje = _hojeNormalizado();
     _dataInicioPersonalizada = DateTime(hoje.year, hoje.month, 1);
@@ -647,7 +649,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
         (_tipoSelecionado == 'Receber' && item['tipo'] == 'receber') ||
         (_tipoSelecionado == 'Pagar' && item['tipo'] == 'pagar');
     final statusOk =
-        _statusSelecionado == 'Todos' || item['status'] == _statusSelecionado;
+        _usingDueStatus || _statusSelecionado == 'Todos' || item['status'] == _statusSelecionado;
     final formaOk =
         _formasPagamentoSelecionadas.isEmpty ||
         _codigosTipoRecebimentoFiltro().contains(
@@ -1109,7 +1111,12 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
     await _consultar();
   }
 
+  // The due-date aggregate also includes partially settled entries.
+  bool get _usingDueStatus => widget.today?.indicator != null &&
+      _statusSelecionado == widget.today!.dueStatus;
+
   List<String> _statusFiltro() {
+    if (_usingDueStatus) return const [];
     switch (_statusSelecionado) {
       case 'Previsto':
         return <String>['PREVISTO'];

@@ -229,6 +229,10 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
   void initState() {
     super.initState();
     widget.today?.reload = _recarregar;
+    final stockFilter = widget.today?.stockFilter;
+    if (stockFilter != null) {
+      _estoqueFiltro = _ProdutoEstoqueFiltroMobile.values.byName(stockFilter);
+    }
     _exibirCampoBusca = widget.isSelecao;
     tipoSelecionado = _normalizarTipoProduto(widget.tipoInicial);
     _scrollController.addListener(_atualizarHeaderListaFixo);
@@ -590,7 +594,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
         resultado = resultado.where((ProdutoModel produto) => !produto.ativo);
     }
 
-    if (_exibirInformacoesEstoque) {
+    if (_exibirInformacoesEstoque && widget.today?.indicator == null) {
       switch (_estoqueFiltro) {
         case _ProdutoEstoqueFiltroMobile.todos:
           break;
@@ -1101,6 +1105,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
       case AcaoCatalogo.recarregar:
         await _recarregar();
       case AcaoCatalogo.limpar:
+        widget.today?.remove();
         termoBusca = '';
         _controllerBusca.clear();
         _categoriaSelecionadaId = null;

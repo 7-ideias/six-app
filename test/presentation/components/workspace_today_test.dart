@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/presentation/components/today_actions.dart';
 
 import 'package:flutter/material.dart';
@@ -17,38 +16,6 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/workspace_home_provider.dart';
 
 void main() {
-  testWidgets('chip mostra a quantidade e diferencia remover de limpar tudo', (
-    tester,
-  ) async {
-    final locale = LocaleSettingsProvider(
-      regionalizacaoService: RegionalizacaoService(
-        apiClient: HttpRegionalizacaoApiClient(),
-      ),
-    );
-    final query = TodayQuery(WorkspaceHomeSection.technicalServices, 'late');
-    addTearDown(locale.dispose);
-    addTearDown(query.dispose);
-    var cleared = false;
-    await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: locale,
-        child: MaterialApp(
-          home: Scaffold(
-            body: TodayFilterBar(query: query, clear: () => cleared = true),
-          ),
-        ),
-      ),
-    );
-    query.report(3);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('· 3'), findsOneWidget);
-    tester.widget<InputChip>(find.byType(InputChip)).onDeleted!();
-    await tester.pumpAndSettle();
-    expect(find.byType(InputChip), findsNothing);
-    expect(cleared, isFalse);
-    await tester.tap(find.byIcon(Icons.filter_alt_off_outlined));
-    expect(cleared, isTrue);
-  });
   for (final mobile in [true, false]) {
     for (final brightness in Brightness.values) {
       for (final scale in [1.0, 2.0]) {
