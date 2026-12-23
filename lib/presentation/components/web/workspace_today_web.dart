@@ -1,5 +1,6 @@
 import '../../screens/operational_procedures_web_content.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/operational_procedure_persistence_models.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
@@ -65,38 +66,30 @@ class WorkspaceTodayWeb extends StatelessWidget {
                         : constraints.maxWidth >= 650
                         ? 2
                         : 1;
-                final width =
-                    (constraints.maxWidth - (columns - 1) * 16) / columns;
                 final summary = provider.procedureSummary(
                   Localizations.localeOf(context).toLanguageTag(),
                 );
-                return Wrap(
-                  spacing: 16,
-                  runSpacing: 16,
+                return _TodayGrid(
+                  columns: columns,
                   children: [
                     for (final section in WorkspaceHomeSection.values)
                       if (provider.block(section).data == null ||
                           provider.block(section).available(section))
-                        SizedBox(
-                          width: width,
-                          child: _TodayCard(
-                            key: ValueKey(section),
-                            section: section,
-                            state: provider.block(section),
-                            onRetry:
-                                provider.loading
-                                    ? null
-                                    : () => provider.reloadSection(section),
-                            onOpen: () => onOpen(section),
-                          ),
+                        _TodayCard(
+                          key: ValueKey(section),
+                          section: section,
+                          state: provider.block(section),
+                          onRetry:
+                              provider.loading
+                                  ? null
+                                  : () => provider.reloadSection(section),
+                          onOpen: () => onOpen(section),
                         ),
                     if (summary != null)
-                      SizedBox(
-                        width: width,
-                        child: _ProcedureSummaryCard(
-                          summary: summary,
-                          onReload: provider.reloadProcedureSummary,
-                        ),
+                      _ProcedureSummaryCard(
+                        key: const ValueKey('today-procedures'),
+                        summary: summary,
+                        onReload: provider.reloadProcedureSummary,
                       ),
                   ],
                 );
@@ -105,6 +98,87 @@ class WorkspaceTodayWeb extends StatelessWidget {
           ],
         ),
   );
+}
+
+class _TodayGrid extends MultiChildRenderObjectWidget {
+  const _TodayGrid({required this.columns, required super.children});
+
+  final int columns;
+
+  @override
+  _RenderTodayGrid createRenderObject(BuildContext context) =>
+      _RenderTodayGrid(columns);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderTodayGrid renderObject) {
+    renderObject.columns = columns;
+  }
+}
+
+class _RenderTodayGrid extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, ContainerBoxParentData<RenderBox>>,
+        RenderBoxContainerDefaultsMixin<RenderBox, ContainerBoxParentData<RenderBox>> {
+  _RenderTodayGrid(this._columns);
+
+  int _columns;
+  set columns(int value) {
+    if (_columns == value) return;
+    _columns = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! ContainerBoxParentData<RenderBox>) {
+      child.parentData = ContainerBoxParentData<RenderBox>();
+    }
+  }
+
+  @override
+  void performLayout() {
+    const gap = 16.0;
+    final width = (constraints.maxWidth - gap * (_columns - 1)) / _columns;
+    final measure = BoxConstraints.tightFor(width: width);
+    final cards = getChildrenAsList();
+    // Measure actual content, including wrapped translations and loading states.
+    var height = 0.0;
+    for (final card in cards) {
+      card.layout(measure, parentUsesSize: true);
+      if (card.size.height > height) height = card.size.height;
+    }
+    // Keep height loose so asynchronous content can invalidate the whole grid.
+    final cell = measure.copyWith(maxHeight: height);
+    for (var i = 0; i < cards.length; i++) {
+      final card = cards[i];
+      card.layout(cell, parentUsesSize: true);
+      final data = card.parentData! as ContainerBoxParentData<RenderBox>;
+      data.offset = Offset(
+        (i % _columns) * (width + gap),
+        (i ~/ _columns) * (height + gap),
+      );
+    }
+    final rows = (cards.length + _columns - 1) ~/ _columns;
+    size = constraints.constrain(
+      Size(constraints.maxWidth, rows == 0 ? 0 : rows * (height + gap) - gap),
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}
+
+// Takes no space during measurement and fills spare height in the final pass.
+class _CardGap extends StatelessWidget {
+  const _CardGap();
+
+  @override
+  Widget build(BuildContext context) => const Flexible(child: Align());
 }
 
 class _TodayCard extends StatefulWidget {
@@ -160,6 +234,7 @@ class _TodayCardState extends State<_TodayCard> {
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -272,6 +347,7 @@ class _TodayCardState extends State<_TodayCard> {
                     style: TextStyle(color: tokens.mutedText),
                   ),
                 ),
+              const _CardGap(),
               if (state.updatedAt != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -298,7 +374,11 @@ class _TodayCardState extends State<_TodayCard> {
 }
 
 class _ProcedureSummaryCard extends StatelessWidget {
-  const _ProcedureSummaryCard({required this.summary, required this.onReload});
+  const _ProcedureSummaryCard({
+    super.key,
+    required this.summary,
+    required this.onReload,
+  });
   final VoidCallback onReload;
   final Future<OperationalProcedureAnalytics> summary;
 
@@ -307,73 +387,129 @@ class _ProcedureSummaryCard extends StatelessWidget {
     final colors = WebThemeTokens.of(context);
     final locale = context.watch<LocaleSettingsProvider>();
     final theme = Theme.of(context).textTheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        border: Border.all(color: colors.cardBorder),
+    return Card(
+      margin: EdgeInsets.zero,
+      color: colors.cardBackground,
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.cardBorder),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.t('procedimentos.title'),
-            style: theme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          Text(
-            context.t('caixa.operacoes.historyPeriodLast30Days'),
-            style: theme.bodySmall?.copyWith(color: colors.mutedText),
-          ),
-          const SizedBox(height: 16),
-          ProcedureSummaryBody(
-            summary: summary,
-            onReload: onReload,
-            onOpen:
-                () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder:
-                        (_) => const OperationalProcedureAnalyticsWebScreen(),
-                  ),
-                ),
-            builder: (data) {
-              final ring = ProcedureCompletionRing(
-                rate: data.completionRate,
-                color: colors.info,
-                track: colors.cardBorder,
-              );
-              return Row(
-                children: [
-                  ring,
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.t('procedimentos.analyticsCompletion'),
-                          style: theme.titleSmall,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${context.t('procedimentos.analyticsExecutions')} · ${locale.formatInteger(data.totalExecutions)}',
-                        ),
-                        Text(
-                          '${context.t('procedimentos.analyticsNegative')} · ${locale.formatInteger(data.negativeResponses)}',
-                        ),
-                        Text(
-                          '${context.t('procedimentos.analyticsAverageTime')} · ${locale.formatInteger(data.averageDurationSeconds)} s',
-                        ),
-                      ],
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: FutureBuilder<OperationalProcedureAnalytics>(
+          key: ObjectKey(summary),
+          future: summary,
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            final done = snapshot.connectionState == ConnectionState.done;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            context.t('procedimentos.title'),
+                            style: theme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            context.t('caixa.operacoes.historyPeriodLast30Days'),
+                            style: theme.bodySmall?.copyWith(
+                              color: colors.mutedText,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ],
+                    IconButton(
+                      tooltip: context.t('homeToday.refresh'),
+                      onPressed: done ? onReload : null,
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
+                  ],
+                ),
+                const _CardGap(),
+                const SizedBox(height: 16),
+                if (!done)
+                  SixBackendLoading(
+                    title: context.t('homeToday.loading'),
+                    subtitle: context.t('homeToday.loadingHint'),
+                    compact: true,
+                    animation: SixBackendLoadingAnimation.skeletonPulse,
+                  )
+                else if (snapshot.hasError || data == null)
+                  Text(context.t('homeToday.error'))
+                else if (data.totalExecutions == 0)
+                  Text(context.t('procedimentos.analyticsEmpty'))
+                else
+                  _metrics(context, data, colors, locale, theme),
+                const _CardGap(),
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  onPressed:
+                      () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => const OperationalProcedureAnalyticsWebScreen(),
+                        ),
+                      ),
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                  label: Text(context.t('procedimentos.analyticsTitle')),
+                ),
+              ],
+            );
+          },
+        ),
       ),
+    );
+  }
+
+  Widget _metrics(
+    BuildContext context,
+    OperationalProcedureAnalytics data,
+    WebThemeTokens colors,
+    LocaleSettingsProvider locale,
+    TextTheme theme,
+  ) {
+    final ring = ProcedureCompletionRing(
+      rate: data.completionRate,
+      color: colors.info,
+      track: colors.cardBorder,
+    );
+    return Row(
+      children: [
+        ring,
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.t('procedimentos.analyticsCompletion'),
+                style: theme.titleSmall,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${context.t('procedimentos.analyticsExecutions')} · ${locale.formatInteger(data.totalExecutions)}',
+              ),
+              Text(
+                '${context.t('procedimentos.analyticsNegative')} · ${locale.formatInteger(data.negativeResponses)}',
+              ),
+              Text(
+                '${context.t('procedimentos.analyticsAverageTime')} · ${locale.formatInteger(data.averageDurationSeconds)} s',
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

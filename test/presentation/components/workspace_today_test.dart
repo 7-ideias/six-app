@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:sixpos/data/models/operational_procedure_persistence_models.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
 import 'package:sixpos/data/services/regionalizacao/regionalizacao_api_client.dart';
 import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dart';
@@ -22,7 +23,10 @@ void main() {
             tester.view.devicePixelRatio = 1;
             addTearDown(tester.view.resetPhysicalSize);
             addTearDown(tester.view.resetDevicePixelRatio);
-            final provider = WorkspaceHomeProvider(service: _HomeService());
+            final provider =
+                mobile
+                    ? WorkspaceHomeProvider(service: _HomeService())
+                    : _TodayProvider();
             final locale = LocaleSettingsProvider(
               regionalizacaoService: RegionalizacaoService(
                 apiClient: HttpRegionalizacaoApiClient(),
@@ -78,11 +82,62 @@ void main() {
             expect(find.text('A receber hoje'), findsOneWidget);
             expect(find.text('Recebimentos atrasados'), findsOneWidget);
             expect(find.text('Caixa aberto'), findsOneWidget);
+            if (!mobile) {
+              final procedures = find.byKey(const ValueKey('today-procedures'));
+              final reload = find.descendant(
+                of: procedures,
+                matching: find.byIcon(Icons.refresh_rounded),
+              );
+              for (final width in [1280.0, 800.0, 400.0]) {
+                tester.view.physicalSize = Size(width, 1100);
+                await tester.pumpAndSettle();
+                final reference = tester.getSize(
+                  find.byKey(const ValueKey(WorkspaceHomeSection.financial)),
+                );
+                for (final card in [
+                  for (final section in WorkspaceHomeSection.values)
+                    find.byKey(ValueKey(section)),
+                  procedures,
+                ]) {
+                  final size = tester.getSize(card);
+                  expect(size.width, closeTo(reference.width, 0.01));
+                  expect(size.height, closeTo(reference.height, 0.01));
+                }
+                final rect = tester.getRect(procedures);
+                final center = tester.getCenter(reload);
+                expect(rect.right - center.dx, inInclusiveRange(20, 60));
+                expect(center.dy - rect.top, inInclusiveRange(20, 60));
+                expect(tester.takeException(), isNull);
+              }
+              await tester.ensureVisible(reload);
+              await tester.pumpAndSettle();
+              await tester.tap(reload);
+              await tester.pumpAndSettle();
+              expect((provider as _TodayProvider).summaryReloads, 1);
+            }
             expect(tester.takeException(), isNull);
           },
         );
       }
     }
+  }
+}
+
+class _TodayProvider extends WorkspaceHomeProvider {
+  _TodayProvider() : super(service: _HomeService());
+
+  int summaryReloads = 0;
+  final _summary = Future.value(
+    OperationalProcedureAnalytics.fromJson({'totalExecucoes': 38}),
+  );
+
+  @override
+  Future<OperationalProcedureAnalytics> procedureSummary(String locale) =>
+      _summary;
+
+  @override
+  void reloadProcedureSummary() {
+    summaryReloads++;
   }
 }
 
