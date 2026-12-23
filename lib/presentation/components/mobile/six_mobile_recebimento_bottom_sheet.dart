@@ -450,8 +450,9 @@ class _SixMobileRecebimentoBottomSheetState
 
   Future<void> _confirmar() async {
     if (_salvando) return;
-    if (_parseValor(_desconto.text) < 0 ||
-        _parseValor(_acrescimo.text) < 0 ||
+    final region = context.read<LocaleSettingsProvider>();
+    if (!region.validAdjustment(_desconto.text) ||
+        !region.validAdjustment(_acrescimo.text) ||
         _parseValor(_desconto.text) > widget.valorAberto ||
         _totalAjustado <= 0) {
       setState(() => _erroValor = context.t('agenda.adjustments.invalid'));
@@ -1507,7 +1508,8 @@ class _SixMobileRecebimentoBottomSheetState
                         '${context.t('recebimento.valorForma', fallback: 'Valor da forma')} ${index + 1}',
                     filled: true,
                     fillColor: colors.surface,
-                    prefixText: formatter.currencySymbol + ' ',
+                    prefixText: context.read<LocaleSettingsProvider>().currencyPrefix,
+                  suffixText: context.read<LocaleSettingsProvider>().currencySuffix,
                     prefixStyle: TextStyle(
                       color: colors.titleText,
                       fontWeight: FontWeight.w800,
@@ -1734,18 +1736,8 @@ class _SixMobileRecebimentoBottomSheetState
     );
   }
 
-  double _parseValor(String value) {
-    final LocaleSettingsProvider formatter = context
-        .read<LocaleSettingsProvider>();
-    String texto = formatter.stripCurrencyMarkers(value).trim();
-    if (formatter.thousandSeparator.isNotEmpty) {
-      texto = texto.replaceAll(formatter.thousandSeparator, '');
-    }
-    if (formatter.decimalSeparator != '.') {
-      texto = texto.replaceAll(formatter.decimalSeparator, '.');
-    }
-    return double.tryParse(texto) ?? 0;
-  }
+  double _parseValor(String value) =>
+      context.read<LocaleSettingsProvider>().tryParseAmount(value) ?? 0;
 
   String? _formaPagamentoBackendPorCodigo(String codigoTipo) {
     switch (codigoTipo.trim().toLowerCase()) {

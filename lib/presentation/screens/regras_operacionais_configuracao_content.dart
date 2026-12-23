@@ -1,3 +1,4 @@
+import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/components/operator_lock_settings.dart';
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
 import '../components/web/card_regra_operacional.dart';
@@ -892,7 +893,7 @@ class _RegrasOperacionaisConfiguracaoContentState
           _buildSliderBox(
             theme: theme,
             title:
-                'Limite de crédito padrão: R\$ ${_limiteCreditoPadrao.toStringAsFixed(0)}',
+                'Limite de crédito padrão: ${context.read<LocaleSettingsProvider>().formatCurrency(_limiteCreditoPadrao)}',
             subtitle:
                 'Valor inicial sugerido para clientes que ainda não possuem análise individual de crédito.',
             value: _limiteCreditoPadrao,

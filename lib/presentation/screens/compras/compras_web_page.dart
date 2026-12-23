@@ -233,8 +233,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
     final LocaleSettingsProvider regionalizacao =
         context.read<LocaleSettingsProvider>();
     final String codigo = codigoMoeda ?? regionalizacao.currencyCode;
-    final String simbolo = LocaleSettingsProvider.currencySymbolForCode(codigo);
-    return '$simbolo ${regionalizacao.formatCurrency(valor, showCurrencySymbol: false)}';
+    return regionalizacao.formatMoneyFor(valor, codigo);
   }
 
   String _formatarData(DateTime data) {
@@ -247,24 +246,11 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
     return '${regionalizacao.formatDate(data)} • ${regionalizacao.formatTime(data)}';
   }
 
-  double _parseNumero(String value) {
-    final String normalized = value
-        .trim()
-        .replaceAll(' ', '')
-        .replaceAll(',', '.');
-    return double.tryParse(normalized) ?? 0;
-  }
+  double _parseNumero(String value) =>
+      context.read<LocaleSettingsProvider>().tryParseAmount(value) ?? 0;
 
-  String _numeroEditavel(num value) {
-    final double decimal = value.toDouble();
-    if (decimal == decimal.roundToDouble()) {
-      return decimal.toInt().toString();
-    }
-    return decimal
-        .toStringAsFixed(2)
-        .replaceAll(RegExp(r'0+$'), '')
-        .replaceAll(RegExp(r'\.$'), '');
-  }
+  String _numeroEditavel(num value) =>
+      context.read<LocaleSettingsProvider>().editableNumber(value);
 
   List<_CompraDemo> get _comprasFiltradas {
     final String query = _buscaController.text.trim().toLowerCase();

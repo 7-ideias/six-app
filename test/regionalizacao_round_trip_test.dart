@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/company_material_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -65,6 +66,45 @@ LocaleSettingsProvider _providerFor(_Api api) => LocaleSettingsProvider(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('valores de API, digitação e precisão não confundem os separadores', () async {
+    final api = _Api();
+    final provider = _providerFor(api);
+    addTearDown(provider.dispose);
+    for (final example in AppRegionalFormatting.numberFormats.keys) {
+      final f = provider.currentFormatting.withNumberExample(example);
+      await provider.atualizarConfiguracaoDaEmpresa(provider.companyConfig.copyWith(formatting: f));
+      expect(provider.tryParseAmount(example), 1234.56);
+      expect(provider.tryParseAmount(provider.formatCurrency(1234.56)), 1234.56);
+      expect(provider.tryParseAmount('12x34'), isNull);
+      expect(provider.parseApiNumber('1234.56'), 1234.56);
+      expect(provider.tryParseAmount(provider.editableNumber(1.234567)), 1.234567);
+    }
+    await provider.carregarRegionalizacaoDaEmpresa();
+    expect(provider.currencyPrefix, isNull);
+    expect(provider.currencySuffix, ' zł');
+    expect(provider.tryParseAmount('1 234.560 zł'), 1234.56);
+    expect(provider.validAdjustment('12.567'), isFalse);
+    expect(provider.validAdjustment('12.560'), isTrue);
+    await provider.atualizarConfiguracaoDaEmpresa(provider.companyConfig.copyWith(
+      formatting: provider.currentFormatting.copyWith(decimalPlaces: 0),
+    ));
+    expect(provider.formatCurrency(15.75), '15.75 zł');
+    expect(provider.formatCurrency(15), '15 zł');
+    expect(provider.formatCurrency(15.5678), '15.5678 zł');
+  });
+
+  test('calendários usam o início semanal e o formato da empresa', () async {
+    for (final language in ['pt', 'es', 'en']) {
+      for (final first in [0, 1, 6]) {
+        final calendar = await CompanyMaterialDelegate(first, 'yyyy-MM-dd', '12h')
+            .load(Locale(language));
+        expect(calendar.firstDayOfWeekIndex, first);
+        expect(calendar.formatCompactDate(DateTime(2026, 12, 23)), '2026-12-23');
+        expect(calendar.parseCompactDate('2026-12-23'), DateTime(2026, 12, 23));
+      }
+    }
+  });
 
   test('PUT e nova leitura preservam os 14 campos e o idioma individual', () async {
     SharedPreferences.setMockInitialValues({});

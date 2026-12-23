@@ -379,7 +379,8 @@ class CompraCartaoWebEditorState extends State<CompraCartaoWebEditor> {
                         : 'invoices.value',
                   ),
                   floatingLabelBehavior: FloatingLabelBehavior.always,
-                  prefixText: '${r.currencySymbol} ',
+                  prefixText: r.currencyPrefix,
+                suffixText: r.currencySuffix,
                   hintText: '0${r.decimalSeparator}00',
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,

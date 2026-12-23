@@ -462,7 +462,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
         _valorControllers.remove(forma.codigo)?.dispose();
         continue;
       }
-      _controllerFor(forma).text = forma.valor.toStringAsFixed(2);
+      _controllerFor(forma).text = _formatarValorDigitavel(forma.valor);
     }
     if (!_distribuicaoValida()) {
       setState(() => _revisandoRecebimento = false);
@@ -536,7 +536,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
     return _valorControllers.putIfAbsent(
       forma.codigo,
       () => TextEditingController(
-        text: forma.valor > 0 ? forma.valor.toStringAsFixed(2) : '',
+        text: forma.valor > 0 ? _formatarValorDigitavel(forma.valor) : '',
       ),
     );
   }
@@ -758,7 +758,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
           })
           .toList(growable: false);
     });
-    _controllerFor(forma).text = novoValor.toStringAsFixed(2);
+    _controllerFor(forma).text = _formatarValorDigitavel(novoValor);
   }
 
   void _adicionarForma() {
@@ -785,7 +785,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
           .toList(growable: false);
     });
     _controllerFor(formaAdicionada).text =
-        valorInicial > 0 ? valorInicial.toStringAsFixed(2) : '';
+        valorInicial > 0 ? _formatarValorDigitavel(valorInicial) : '';
   }
 
   void _removerForma(_FormaPagamentoWeb forma) {
@@ -822,7 +822,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
 
     _valorControllers[formaAtual.codigo]?.clear();
     _controllerFor(formaSubstituta).text =
-        valorAtual > 0 ? valorAtual.toStringAsFixed(2) : '';
+        valorAtual > 0 ? _formatarValorDigitavel(valorAtual) : '';
   }
 
   Future<void> _mostrarDialogMensagem({
@@ -1522,7 +1522,8 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
                   ),
                   decoration: InputDecoration(
                     labelText: _txt('recebimento.valorForma', 'Valor da forma'),
-                    prefixText: '${_currencySymbol()} ',
+                    prefixText: context.read<LocaleSettingsProvider>().currencyPrefix,
+                  suffixText: context.read<LocaleSettingsProvider>().currencySuffix,
                     suffixIcon: IconButton(
                       tooltip:
                           l10n?.pdvWebCompleteRemainingAction ??
@@ -1828,8 +1829,6 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
   String _formatarValor(double valor) =>
       context.read<LocaleSettingsProvider>().formatCurrency(valor);
 
-  String _currencySymbol() =>
-      context.read<LocaleSettingsProvider>().currencySymbol;
 
   String _formatarValorDigitavel(double valor) {
     final LocaleSettingsProvider regionalizacao =
@@ -1841,18 +1840,8 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
     );
   }
 
-  double _parseValor(String value) {
-    final LocaleSettingsProvider regionalizacao =
-        context.read<LocaleSettingsProvider>();
-    String texto = regionalizacao.stripCurrencyMarkers(value).trim();
-    if (regionalizacao.thousandSeparator.isNotEmpty) {
-      texto = texto.replaceAll(regionalizacao.thousandSeparator, '');
-    }
-    if (regionalizacao.decimalSeparator != '.') {
-      texto = texto.replaceAll(regionalizacao.decimalSeparator, '.');
-    }
-    return double.tryParse(texto) ?? 0;
-  }
+  double _parseValor(String value) =>
+      context.read<LocaleSettingsProvider>().tryParseAmount(value) ?? 0;
 
   @override
   Widget build(BuildContext context) {

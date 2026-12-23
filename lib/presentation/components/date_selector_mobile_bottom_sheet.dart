@@ -363,7 +363,9 @@ class _DateSelectorMobileBottomSheetState
   }
 
   Widget _weekdayHeader() {
-    final weekdays = MaterialLocalizations.of(context).narrowWeekdays;
+    final names = MaterialLocalizations.of(context).narrowWeekdays;
+    final start = context.watch<LocaleSettingsProvider>().weekStartIndex;
+    final weekdays = List.generate(7, (i) => names[(start + i) % 7]);
     return Row(
       children: weekdays
           .map((String day) {
@@ -385,7 +387,7 @@ class _DateSelectorMobileBottomSheetState
 
   Widget _monthGrid() {
     final DateTime firstDay = DateTime(_visibleMonth.year, _visibleMonth.month);
-    final int leadingEmptyCells = firstDay.weekday % DateTime.daysPerWeek;
+    final int leadingEmptyCells = (firstDay.weekday - context.watch<LocaleSettingsProvider>().weekStartIndex) % DateTime.daysPerWeek;
     final int daysInMonth =
         DateTime(_visibleMonth.year, _visibleMonth.month + 1, 0).day;
     final int totalCells = leadingEmptyCells + daysInMonth;
@@ -511,7 +513,7 @@ class _DateSelectorMobileBottomSheetState
   }
 
   String _formatDate(DateTime value) =>
-      MaterialLocalizations.of(context).formatCompactDate(value);
+      context.read<LocaleSettingsProvider>().formatDate(value);
 
   String _weekdayName(DateTime value) => DateFormat.EEEE(
     Localizations.localeOf(context).toLanguageTag(),

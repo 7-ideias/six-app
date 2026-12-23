@@ -2113,7 +2113,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     final tokens = WebThemeTokens.of(context);
     return InputDecoration(
       hintText: hint,
-      prefixText: prefixText,
+      prefixText: prefixText == null ? null : context.read<LocaleSettingsProvider>().currencyPrefix,
+      suffixText: prefixText == null ? null : context.read<LocaleSettingsProvider>().currencySuffix,
       filled: true,
       fillColor: tokens.inputBackground,
       hintStyle: TextStyle(color: tokens.mutedText),
@@ -3285,16 +3286,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     }
   }
 
-  double _parseCurrency(String text) {
-    final cleaned =
-        text
-            .replaceAll(RegExp(r'[^0-9,.\-]'), '')
-            .replaceAll('.', '')
-            .replaceAll(' ', '')
-            .replaceAll(',', '.')
-            .trim();
-    return double.tryParse(cleaned) ?? 0;
-  }
+  double _parseCurrency(String text) =>
+      context.read<LocaleSettingsProvider>().tryParseAmount(text) ?? 0;
 
   String _mensagemConfirmacaoAbertura({
     required CaixaOuGuiche caixa,

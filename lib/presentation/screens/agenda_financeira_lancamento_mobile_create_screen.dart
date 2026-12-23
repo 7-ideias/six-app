@@ -132,8 +132,8 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
       _contaFinanceiraId = copia['contaFinanceiraId']?.toString();
       _responsavelController.text = copia['responsavel']?.toString() ?? '';
       _observacoesController.text = copia['observacoes']?.toString() ?? '';
-      _valorController.text = (num.parse('${copia['valorOriginal']}')).toStringAsFixed(2)
-          .replaceAll('.', context.read<LocaleSettingsProvider>().decimalSeparator);
+      _valorController.text = context.read<LocaleSettingsProvider>().formatDecimal(
+        num.parse('${copia['valorOriginal']}'));
       _codigoTipoRecebimentoSelecionado = copia['codigoTipoRecebimento']?.toString() ?? '';
       _pagamentoDireto = true;
       _etapa = 2;
@@ -1261,17 +1261,8 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
   String _formatarDataBr(DateTime data) =>
       context.read<LocaleSettingsProvider>().formatDate(data);
 
-  double _toDouble(dynamic value) {
-    if (value is num) return value.toDouble();
-    if (value is String) {
-      final String texto = value.trim();
-      final String normalizado = texto.contains(',') && texto.contains('.')
-          ? texto.replaceAll('.', '').replaceAll(',', '.')
-          : texto.replaceAll(',', '.');
-      return double.tryParse(normalizado) ?? 0;
-    }
-    return 0;
-  }
+  double _toDouble(dynamic value) =>
+      context.read<LocaleSettingsProvider>().tryParseAmount(value?.toString() ?? '') ?? 0;
 
   void _mostrarSnack(String mensagem) {
     ScaffoldMessenger.of(context).showSnackBar(

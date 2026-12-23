@@ -1,3 +1,5 @@
+import 'package:provider/provider.dart';
+import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:flutter/material.dart';
 
@@ -48,14 +50,12 @@ class _AtendimentoTecnicoReceberDialogState extends State<AtendimentoTecnicoRece
     super.dispose();
   }
 
-  double _parseValor(String value) {
-    final normalized = value.trim().replaceAll('.', '').replaceAll(',', '.');
-    return double.tryParse(normalized) ?? 0;
-  }
+  double _parseValor(String value) =>
+      context.read<LocaleSettingsProvider>().tryParseAmount(value) ?? 0;
 
-  String _formatarNumero(double value) => value.toStringAsFixed(2).replaceAll('.', ',');
+  String _formatarNumero(double value) => context.read<LocaleSettingsProvider>().formatDecimal(value);
 
-  String _formatarMoeda(double value) => 'R\$ ${value.toStringAsFixed(2).replaceAll('.', ',')}';
+  String _formatarMoeda(double value) => context.read<LocaleSettingsProvider>().formatCurrency(value);
 
   Future<void> _salvar() async {
     if (_salvando) return;

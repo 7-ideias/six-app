@@ -2837,17 +2837,8 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
     return _formatarDataIsoParaBr(text);
   }
 
-  double _toDouble(dynamic value) {
-    if (value is num) return value.toDouble();
-    if (value is String) {
-      final texto = value.trim();
-      final normalizado = texto.contains(',') && texto.contains('.')
-          ? texto.replaceAll('.', '').replaceAll(',', '.')
-          : texto.replaceAll(',', '.');
-      return double.tryParse(normalizado) ?? 0;
-    }
-    return 0;
-  }
+  double _toDouble(dynamic value) =>
+      context.read<LocaleSettingsProvider>().parseApiNumber(value);
 
   String _formatarMoeda(double valor) =>
       context.read<LocaleSettingsProvider>().formatCurrency(valor);

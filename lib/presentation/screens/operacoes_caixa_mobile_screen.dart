@@ -1421,8 +1421,8 @@ class _OperacoesCaixaMobileScreenState
               controller: _trocoInicialController,
               hint: _formatarDecimalDigitavel(0),
               keyboardType: TextInputType.numberWithOptions(decimal: true),
-              prefixText:
-                  '${context.read<LocaleSettingsProvider>().currencySymbol} ',
+              prefixText: context.read<LocaleSettingsProvider>().currencyPrefix,
+                  suffixText: context.read<LocaleSettingsProvider>().currencySuffix,
             ),
             SizedBox(height: 12),
             if (_usuarioEhAdministrador && !widget.aberturaParaVenda)
@@ -1603,8 +1603,8 @@ class _OperacoesCaixaMobileScreenState
           controller: _valorController,
           hint: _formatarDecimalDigitavel(0),
           keyboardType: TextInputType.numberWithOptions(decimal: true),
-          prefixText:
-              '${context.read<LocaleSettingsProvider>().currencySymbol} ',
+          prefixText: context.read<LocaleSettingsProvider>().currencyPrefix,
+                  suffixText: context.read<LocaleSettingsProvider>().currencySuffix,
         ),
         SizedBox(height: 12),
         _selectorField(
@@ -2118,7 +2118,8 @@ class _OperacoesCaixaMobileScreenState
       controller: controller,
       hint: _formatarDecimalDigitavel(expectedValue),
       keyboardType: TextInputType.numberWithOptions(decimal: true),
-      prefixText: '${context.read<LocaleSettingsProvider>().currencySymbol} ',
+      prefixText: context.read<LocaleSettingsProvider>().currencyPrefix,
+                  suffixText: context.read<LocaleSettingsProvider>().currencySuffix,
     );
   }
 
@@ -2796,6 +2797,7 @@ class _OperacoesCaixaMobileScreenState
     required String hint,
     required TextInputType keyboardType,
     String? prefixText,
+    String? suffixText,
     int maxLines = 1,
   }) {
     return TextField(
@@ -2807,6 +2809,7 @@ class _OperacoesCaixaMobileScreenState
         labelText: label,
         hintText: hint,
         prefixText: prefixText,
+        suffixText: suffixText,
         filled: true,
         fillColor: SixMobilePalette.softNeutralSurface,
         contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 16),
@@ -4642,25 +4645,8 @@ class _OperacoesCaixaMobileScreenState
         .replaceAll('{amount}', _formatarValor(valorAbertura));
   }
 
-  double _parseCurrency(String text) {
-    final LocaleSettingsProvider localeSettings =
-        context.read<LocaleSettingsProvider>();
-    String cleaned =
-        localeSettings
-            .stripCurrencyMarkers(text)
-            .replaceAll(RegExp(r'\s'), '')
-            .replaceAll(localeSettings.thousandSeparator, '')
-            .replaceAll(localeSettings.decimalSeparator, '.')
-            .replaceAll(RegExp(r'[^0-9.\-]'), '')
-            .trim();
-    if (cleaned.indexOf('.') != cleaned.lastIndexOf('.')) {
-      final int lastSeparator = cleaned.lastIndexOf('.');
-      cleaned =
-          cleaned.substring(0, lastSeparator).replaceAll('.', '') +
-          cleaned.substring(lastSeparator);
-    }
-    return double.tryParse(cleaned) ?? 0;
-  }
+  double _parseCurrency(String text) =>
+      context.read<LocaleSettingsProvider>().tryParseAmount(text) ?? 0;
 
   String _formatarDataHora(String? value) {
     if (value == null || value.isEmpty) return '--';

@@ -350,13 +350,9 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                   decoration: _inputDecoration(tokens),
                   items: <String>{
                         context.read<LocaleSettingsProvider>().currencyCode,
-                        'BRL',
-                        'USD',
-                        'EUR',
-                        'ARS',
-                        'MXN',
-                        'COP',
-                        'CLP',
+                      compra.moeda,
+                      if (context.watch<LocaleSettingsProvider>().allowMultipleCurrencies)
+                        ...const ['BRL', 'USD', 'EUR', 'ARS', 'MXN', 'COP', 'CLP', 'PLN'],
                       }
                       .map(
                         (String value) => DropdownMenuItem<String>(
@@ -984,7 +980,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                 const SizedBox(height: 8),
                 TextFormField(
                   key: ValueKey('cotacao-${compra.id}-${compra.moeda}'),
-                  initialValue: compra.cotacaoInformada ? compra.cotacao.toString() : '',
+                  initialValue: compra.cotacaoInformada ? _numeroEditavel(compra.cotacao) : '',
                   enabled: editavel,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
@@ -2053,7 +2049,8 @@ extension _ComprasWebEditor on _ComprasWebPageState {
         FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
       ],
       decoration: _inputDecoration(tokens).copyWith(
-        prefixText: '${context.read<LocaleSettingsProvider>().currencySymbol} ',
+        prefixText: context.read<LocaleSettingsProvider>().currencyPrefix,
+                  suffixText: context.read<LocaleSettingsProvider>().currencySuffix,
       ),
       onChanged: (String text) => onChanged(_parseNumero(text)),
     );
@@ -2659,7 +2656,8 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                             labelText: context.comprasT(
                               'compras.field.unitCost',
                             ),
-                            prefixText: '$moeda ',
+                            prefixText: context.read<LocaleSettingsProvider>().symbolAfter ? null : '$moeda ',
+                    suffixText: context.read<LocaleSettingsProvider>().symbolAfter ? ' $moeda' : null,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -2835,7 +2833,8 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                                   labelText: context.comprasT(
                                     'compras.field.unitCost',
                                   ),
-                                  prefixText: '${compra.moeda} ',
+                                  prefixText: context.read<LocaleSettingsProvider>().symbolAfter ? null : '${compra.moeda} ',
+                    suffixText: context.read<LocaleSettingsProvider>().symbolAfter ? ' ${compra.moeda}' : null,
                                 ),
                               ),
                             ),

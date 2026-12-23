@@ -271,8 +271,64 @@ class LocaleSettingsProvider extends ChangeNotifier {
   Future<void> reloadTranslations() =>
       _loadTranslations(currentLocale, force: true);
 
+  int get weekStartIndex => switch (firstDayOfWeek) {
+    'SUNDAY' => 0,
+    'SATURDAY' => 6,
+    _ => 1,
+  };
+
+  bool get symbolAfter => currentFormatting.currencySymbolPosition == 'AFTER';
+  String? get currencyPrefix => symbolAfter ? null : '$currencySymbol ';
+  String? get currencySuffix => symbolAfter ? ' $currencySymbol' : null;
+
+  /// Parse user input using the company's grouping and decimal conventions.
+  /// Reject malformed groups instead of silently joining unrelated digits.
+  double? tryParseAmount(String input) {
+    var text = stripCurrencyMarkers(input).replaceAll(RegExp(r'[\u00a0\u202f]'), ' ').trim();
+    final negative = text.startsWith('-');
+    if (negative) text = text.substring(1);
+    final parts = text.split(decimalSeparator);
+    if (parts.length > 2 || parts.first.isEmpty) return null;
+    final groups = parts.first.split(thousandSeparator);
+    final digits = RegExp(r'^\d+$');
+    if (!digits.hasMatch(groups.first)) return null;
+    if (groups.length > 1 &&
+        (groups.first.length > 3 || groups.skip(1).any((g) => g.length != 3 || !digits.hasMatch(g)))) {
+      return null;
+    }
+    if (parts.length == 2 && !digits.hasMatch(parts.last)) return null;
+    final value = double.tryParse(groups.join() + (parts.length == 2 ? '.${parts.last}' : ''));
+    return value == null || !value.isFinite ? null : (negative ? -value : value);
+  }
+
+  // API numbers are independent of the locale used to type an amount.
+  bool validAdjustment(String raw) {
+    if (raw.trim().isEmpty) return true;
+    final amount = tryParseAmount(raw);
+    return amount != null && amount >= 0 && (amount * 100 - (amount * 100).round()).abs() < 1e-7;
+  }
+
+  double parseApiNumber(dynamic value) {
+    if (value is num) return value.toDouble();
+    final raw = value?.toString().trim() ?? '';
+    return double.tryParse(raw) ?? tryParseAmount(raw) ?? 0;
+  }
+
+  String editableNumber(num value, {int precision = 10}) {
+    final raw = value.toStringAsFixed(precision);
+    final trimmed = raw.contains('.') ? raw.replaceFirst(RegExp(r'\.?0+$'), '') : raw;
+    return trimmed.replaceAll('.', decimalSeparator);
+  }
+
+  String formatMoneyFor(num value, String code) =>
+      currentFormatting.withCurrencySymbol(formatDecimal(value), currencySymbolForCode(code));
+
   String formatDecimal(num value) {
-    final int casasDecimais = decimalPlaces.clamp(0, 6).toInt();
+    final minimum = decimalPlaces.clamp(0, 6).toInt();
+    final maxDigits = applyFinancialRounding ? 2 : 12;
+    final raw = value.abs().toStringAsFixed(maxDigits);
+    final significant = raw.contains('.') ? raw.split('.').last.replaceFirst(RegExp(r'0+$'), '').length : 0;
+    final casasDecimais = significant > minimum ? significant : minimum;
     final String normalizado = value.toStringAsFixed(casasDecimais);
     final bool negativo = normalizado.startsWith('-');
     final List<String> partes = normalizado.replaceFirst('-', '').split('.');
@@ -364,9 +420,9 @@ class LocaleSettingsProvider extends ChangeNotifier {
       'zł',
     };
 
-    for (final String marker in markers.where(
-      (String item) => item.isNotEmpty,
-    )) {
+    final ordered = markers.where((m) => m.isNotEmpty).toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    for (final String marker in ordered) {
       cleaned = cleaned.replaceAll(
         RegExp(RegExp.escape(marker), caseSensitive: false),
         '',

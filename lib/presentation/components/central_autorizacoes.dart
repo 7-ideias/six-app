@@ -141,8 +141,8 @@ class VendaAutorizada {
   String etiqueta(BuildContext c,String produto){
     final d=especiais[produto];
     if(d==null) return '';
-    final hora=DateTime.tryParse(d['decidido']??'')?.toLocal();
-    return [c.t('six.approved'),d['decisor'],if(hora!=null) TimeOfDay.fromDateTime(hora).format(c)].join(' · ');
+    final hora=DateTime.tryParse(d['decidido']??'');
+    return [c.t('six.approved'),d['decisor'],if(hora!=null) c.read<LocaleSettingsProvider>().formatTime(hora)].join(' · ');
   }
 
   Future<ProdutoModel?> preparar(BuildContext c, ProdutoModel p, int qt, {int lote = 1}) async {
