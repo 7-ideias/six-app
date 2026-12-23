@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../design_system/themes/six_mobile_color_scheme.dart';
 import '../../domain/services/atendimento_tecnico/atendimento_tecnico_service.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:flutter/material.dart';
@@ -12,11 +13,16 @@ import '../controllers/pdv_selecao_imagens_controller.dart';
 import 'mobile/six_mobile_reorderable_card.dart';
 import 'six_cached_network_image.dart';
 import 'six_visual_asset_shimmer.dart';
+import '../theme/web_theme_tokens.dart';
+
+part 'mobile/frente_caixa_cards_mobile.dart';
+part 'web/frente_caixa_cards_web.dart';
 
 class FrenteCaixaCards extends StatefulWidget {
   const FrenteCaixaCards({
     super.key,
     this.mobile = false,
+    this.mobileAvailableHeight,
     this.venda,
     this.assistencia,
     this.receberVenda,
@@ -25,6 +31,7 @@ class FrenteCaixaCards extends StatefulWidget {
     this.servicoTecnico,
   });
   final bool mobile;
+  final double? mobileAvailableHeight;
   final int? totalVendasAReceber;
   final VoidCallback? venda, assistencia, receberVenda;
   final Future<void> Function()? receberAssistencia;
@@ -160,143 +167,98 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
         widget.receberAssistencia == null ? null : _abrirServicos,
       ),
     };
+    int? totalPara(VendasMobileCardPreferencia id) => switch (id) {
+      VendasMobileCardPreferencia.vendasAReceber => widget.totalVendasAReceber,
+      VendasMobileCardPreferencia.assistenciasAReceber => _totalServicos,
+      _ => null,
+    };
+
+    Widget imagem(VendasMobileCardPreferencia id, String asset) {
+      final url = imagens.url(id.codigo);
+      const shimmer = SixVisualAssetShimmer(borderRadius: 0);
+      Widget fallback() => Image.asset(
+        'assets/images/$asset.webp',
+        fit: BoxFit.contain,
+      );
+      if (url == null) return imagens.carregando ? shimmer : fallback();
+      return SixCachedNetworkImage(
+        imageUrl: url,
+        placeholder: shimmer,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => imagens.carregando ? shimmer : fallback(),
+      );
+    }
+
+    if (!widget.mobile) {
+      return _EscolhaAtendimentoWeb(
+        cards: [
+          for (final entry in cards.entries)
+            if (entry.value.$3 != null)
+              _AcaoCaixaWeb(
+                key: ValueKey(entry.key),
+                id: entry.key,
+                label: context.t(entry.value.$1),
+                image: imagem(entry.key, entry.value.$2),
+                total: totalPara(entry.key),
+                onTap: entry.value.$3!,
+              ),
+        ],
+      );
+    }
+
+    final visible = [
+      for (final id in ordem?.ordem ?? cards.keys)
+        if (cards[id]?.$3 != null) id,
+    ];
+    if (visible.isEmpty) return const SizedBox.shrink();
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 740),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final width =
-              constraints.maxWidth < 300
-                  ? constraints.maxWidth
-                  : (constraints.maxWidth - 12) / 2;
-          final height =
-              (widget.mobile ? 136.0 : 156.0) +
-              (MediaQuery.textScalerOf(context).scale(16) - 16).clamp(0, 48) *
-                  2;
-          return Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final id in ordem?.ordem ?? cards.keys)
-                if (cards[id]?.$3 != null)
-                  Builder(
-                    builder: (context) {
-                      final (title, asset, onTap) = cards[id]!;
-                      final total = switch (id) {
-                        VendasMobileCardPreferencia.vendasAReceber =>
-                          widget.totalVendasAReceber,
-                        VendasMobileCardPreferencia.assistenciasAReceber =>
-                          _totalServicos,
-                        _ => null,
-                      };
-                      Widget card() {
-                        final url = imagens.url(id.codigo);
-                        const shimmer = SixVisualAssetShimmer(borderRadius: 0);
-                        Widget fallback() => Image.asset(
-                          'assets/images/$asset.webp',
-                          fit: BoxFit.contain,
-                        );
-                        return SizedBox(
-                          width: width,
-                          height: height,
-                          child: Card.outlined(
-                            margin: EdgeInsets.zero,
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: onTap,
-                              child: Column(
-                                children: [
-                                  Expanded(
-                                    child: SizedBox.expand(
-                                      child:
-                                          url == null
-                                              ? (imagens.carregando
-                                                  ? shimmer
-                                                  : fallback())
-                                              : SixCachedNetworkImage(
-                                                imageUrl: url,
-                                                placeholder: shimmer,
-                                                fit: BoxFit.cover,
-                                                errorBuilder:
-                                                    (_, __, ___) =>
-                                                        imagens.carregando
-                                                            ? shimmer
-                                                            : fallback(),
-                                              ),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.all(8),
-                                    child: Wrap(
-                                      alignment: WrapAlignment.center,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      spacing: 6,
-                                      runSpacing: 2,
-                                      children: [
-                                        Text(
-                                          context.t(title),
-                                          textAlign: TextAlign.center,
-                                          style:
-                                              Theme.of(
-                                                context,
-                                              ).textTheme.titleSmall,
-                                        ),
-                                        if (total != null)
-                                          _ContadorPendencias(total: total),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }
+          const gap = 12.0;
+          final fontSize = MediaQuery.textScalerOf(context).scale(16);
+          final columns = visible.length == 1 ||
+                  constraints.maxWidth < 288 ||
+                  fontSize > 22
+              ? 1
+              : 2;
+          final rows = (visible.length / columns).ceil();
+          final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+          final available = widget.mobileAvailableHeight ?? constraints.maxHeight;
+          final minHeight = 104 + fontSize * 3;
+          final height = ((available - gap * (rows - 1)) / rows)
+              .clamp(minHeight, minHeight + width * .9)
+              .toDouble();
 
-                      if (!widget.mobile) return card();
-                      return SizedBox(
-                        width: width,
-                        child: SixMobileReorderableCard(
-                          value: id,
-                          feedbackWidth: width,
-                          feedbackHeight: height,
-                          handleColor: Theme.of(context).colorScheme.primary,
-                          cardBuilder: card,
-                          onReorder: ordem!.reordenar,
-                        ),
-                      );
-                    },
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final id in visible)
+                SizedBox(
+                  key: ValueKey(id),
+                  width: width,
+                  child: SixMobileReorderableCard(
+                    value: id,
+                    feedbackWidth: width,
+                    feedbackHeight: height,
+                    handleOnLeft: true,
+                    handleColor: context.sixMobileColors.accent,
+                    onReorder: ordem!.reordenar,
+                    cardBuilder: () => _AcaoCaixaMobile(
+                      id: id,
+                      height: height,
+                      label: context.t(cards[id]!.$1),
+                      image: imagem(id, cards[id]!.$2),
+                      total: totalPara(id),
+                      onTap: cards[id]!.$3!,
+                    ),
                   ),
+                ),
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-class _ContadorPendencias extends StatelessWidget {
-  const _ContadorPendencias({required this.total});
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
-    return Container(
-      constraints: const BoxConstraints(minWidth: 24),
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: ShapeDecoration(
-        shape: const StadiumBorder(),
-        color:
-            total > 0 ? cores.primaryContainer : cores.surfaceContainerHighest,
-      ),
-      child: Text(
-        context.watch<LocaleSettingsProvider>().formatInteger(total),
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: total > 0 ? cores.onPrimaryContainer : cores.onSurfaceVariant,
-        ),
       ),
     );
   }

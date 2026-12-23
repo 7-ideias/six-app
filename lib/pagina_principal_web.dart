@@ -1,3 +1,5 @@
+import 'package:sixpos/data/models/today_query.dart';
+import 'package:sixpos/data/models/workspace_home_model.dart';
 import 'package:sixpos/data/models/recebimento_forma_input.dart';
 import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:sixpos/presentation/components/operator_lock_gate.dart';
@@ -107,6 +109,7 @@ import 'core/di/caixa_module.dart';
 import 'core/di/operacao_module.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/websocket_service.dart';
+import 'core/services/pdv_pending_refresh.dart';
 import 'design_system/themes/zebra_list_item.dart';
 import 'domain/services/caixa/caixa_service.dart';
 import 'domain/services/operacao/operacao_service.dart';
@@ -181,15 +184,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final acesso = Provider.of<ColaboradorAutorizacoesProvider>(context);
-    final escopo = (acesso.empresaIdCarregada, acesso.idUnicoDoUsuarioCarregado, acesso.podeReceberVendaPdv);
+    final escopo = (acesso.empresaIdCarregada, acesso.idUnicoDoUsuarioCarregado, acesso.podeReceberVendaPdv, acesso.recebeTodas);
     if (_escopoContador != escopo) {
       _escopoContador = escopo;
       _totalVendasAReceberPendentes = null;
-      _geracaoContador++;
-      _sincronizandoTotalVendasAReceber = false;
-      if (acesso.podeReceberVendaPdv) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _sincronizarTotalVendasAReceber());
-      }
+      _configurarContadorPdv();
     }
     final router = WebAppRouter.maybeOf(context);
     final route = ModalRoute.of(context);
@@ -239,7 +238,42 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   bool _vendaEscolhida = false;
   bool _abrindoAssistenciaPdv = false;
-  ModuloCentralPDV _moduloAtual = ModuloCentralPDV.seletor;
+  TodayQuery? _today;
+  ModuloCentralPDV _currentModule = ModuloCentralPDV.seletor;
+  ModuloCentralPDV get _moduloAtual => _currentModule;
+  set _moduloAtual(ModuloCentralPDV value) {
+    _today?.dispose();
+    _today = null;
+    final estavaNoPdv = _contadorVisivel;
+    _currentModule = value;
+    if (estavaNoPdv != _contadorVisivel) _configurarContadorPdv();
+  }
+
+  Future<void> _openMetric(WorkspaceHomeSection section, String key) async {
+    final query = TodayQuery(section, key);
+    if (section == WorkspaceHomeSection.stock) {
+      try {
+        await _abrirListaProdutosParaEdicao(exibirInformacoesEstoque: true, today: query);
+      } finally {
+        query.dispose();
+      }
+      return;
+    }
+    final destination = switch (section) {
+      WorkspaceHomeSection.financial => WebNavigationDestination.financialAgenda,
+      WorkspaceHomeSection.technicalServices => WebNavigationDestination.operationsTechnicalServices,
+      WorkspaceHomeSection.reservations => WebNavigationDestination.operationsReservations,
+      _ => null,
+    };
+    if (destination == null || !_webNavigationResolver.resolve(destination).handled ||
+        _moduloAtual != webModuleForDestination(destination)) {
+      query.dispose();
+      return;
+    }
+    // The menu resolver has selected the module and scheduled the shell rebuild.
+    _today = query;
+  }
+
   ModuloCentralPDV? _moduloRetornoOperacoesCaixa;
   bool _abrindoCaixaParaVenda = false;
 
@@ -262,12 +296,16 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   bool _erroSessaoCaixaPdv = false;
   CaixaSessao? _sessaoCaixaPdv;
   Timer? _sessaoCaixaPdvTempoAtivoTimer;
-  Timer? _vendasAReceberPollingTimer;
+  late final _contadorPdv = PdvPendingRefresh(
+    _sincronizarTotalVendasAReceber,
+    stompMessages,
+    () => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+  );
   DateTime _referenciaTempoSessaoCaixaPdv = DateTime.now().toUtc();
   ClienteUsuario? _clienteIdentificado;
   VendaNaoLiquidadaModel? _vendaNaoLiquidadaEmConsulta;
   int? _totalVendasAReceberPendentes;
-  (String?, String?, bool)? _escopoContador;
+  (String?, String?, bool, bool)? _escopoContador;
   int _geracaoContador = 0;
 
   bool _consultandoCodigoProduto = false;
@@ -470,7 +508,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     );
 
     _configurarWebSocket();
-    _iniciarPollingTotalVendasAReceber();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _registrarOfensivaWeb();
     });
@@ -478,6 +515,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   @override
   void dispose() {
+    _today?.dispose();
     if (OperatorLock.instance.capture == _capturarVenda) {
       OperatorLock.instance.capture = null;
       OperatorLock.instance.restore = null;
@@ -494,7 +532,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     onStompErro = null;
     _monitoramentoComunicacaoTimer?.cancel();
     _sessaoCaixaPdvTempoAtivoTimer?.cancel();
-    _vendasAReceberPollingTimer?.cancel();
+    _pararContadorPdv();
     disconnectStomp();
     _bellAnimationController.dispose();
     _focoCarrinho.dispose();
@@ -513,20 +551,23 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     super.dispose();
   }
 
-  void _iniciarPollingTotalVendasAReceber() {
-    _vendasAReceberPollingTimer?.cancel();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _sincronizarTotalVendasAReceber();
-    });
-    _vendasAReceberPollingTimer = Timer.periodic(const Duration(seconds: 20), (
-      _,
-    ) {
-      _sincronizarTotalVendasAReceber();
-    });
+  bool get _contadorVisivel => _moduloAtual == ModuloCentralPDV.vendas ||
+      _moduloAtual == ModuloCentralPDV.recebimento;
+
+  void _pararContadorPdv() {
+    _contadorPdv.stop();
+    _geracaoContador++;
+    _sincronizandoTotalVendasAReceber = false;
+  }
+
+  void _configurarContadorPdv() {
+    _pararContadorPdv();
+    if (!_contadorVisivel || !_podeReceberPdv) return;
+    _contadorPdv.start();
   }
 
   Future<void> _sincronizarTotalVendasAReceber() async {
-    if (!mounted || !_podeReceberPdv || _sincronizandoTotalVendasAReceber) {
+    if (!mounted || !_contadorVisivel || !_podeReceberPdv || _sincronizandoTotalVendasAReceber) {
       return;
     }
 
@@ -1626,6 +1667,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _abrirListaProdutosParaEdicao({
+    TodayQuery? today,
     String tipoInicial = 'PRODUTO',
     bool exibirInformacoesEstoque = false,
   }) async {
@@ -1637,6 +1679,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
             width: MediaQuery.of(context).size.width * 0.92,
             height: MediaQuery.of(context).size.height * 0.9,
             child: SubPainelWebProdutoLista(
+              today: today,
               isSelecao: false,
               modoEdicao: true,
               tipoInicial: tipoInicial,
@@ -3383,7 +3426,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       case ModuloCentralPDV.agendaFinanceira:
         return Expanded(
           child: AgendaFinanceiraWeb(
-            key: ValueKey((_moduloAtual, context.read<ColaboradorAutorizacoesProvider>().empresaIdCarregada)),
+            today: _today,
+            key: ValueKey((_moduloAtual, _today, context.read<ColaboradorAutorizacoesProvider>().empresaIdCarregada)),
             espacoInicial: _moduloAtual == ModuloCentralPDV.agendaFinanceiraPessoal ? 'PESSOAL' : 'EMPRESA',
             embedded: true,
             onEspacoChanged: (espaco) => _abrirModuloCentralPelaNavegacaoWeb(
@@ -3395,6 +3439,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       case ModuloCentralPDV.atendimentoTecnico:
         return Expanded(
           child: AtendimentosTecnicosListaWebPage(
+            key: ObjectKey(_today),
+            today: _today,
             embedded: true,
             onBack: voltarParaInicio,
             procedureCoordinator: _procedureCoordinator,
@@ -3405,7 +3451,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         return Expanded(child: ComprasWebPage(onBack: voltarParaInicio));
 
       case ModuloCentralPDV.reservas:
-        return const Expanded(child: CatalogoReservasWebPage());
+        return Expanded(child: CatalogoReservasWebPage(key: ObjectKey(_today), today: _today));
 
       case ModuloCentralPDV.catalogoPublico:
         return const Expanded(child: CatalogoPublicoPersonalizacaoWebPage());
@@ -3767,6 +3813,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
             child: SixWebPageInsets(
               horizontal: padding.left,
               child: WorkspaceHomeWeb(
+                onMetric: _openMetric,
                 compact: compact,
                 resolver: _webNavigationResolver,
                 onNovoAtendimentoTecnico: _abrirNovoAtendimentoTecnico,

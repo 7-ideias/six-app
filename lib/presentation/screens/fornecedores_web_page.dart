@@ -1,8 +1,9 @@
+import '../components/web/pessoas_tabela_web.dart';
+import '../../l10n/pessoas_web.dart';
 import '../components/web/six_web_cadastro_size.dart';
 import '../../providers/fornecedor_cadastro_controller.dart';
 import '../components/fornecedor_campo.dart';
 import '../components/web/six_web_animated_dialog.dart';
-import '../components/user_profile_avatar_image.dart';
 import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -14,13 +15,9 @@ import 'package:sixpos/data/services/fornecedor_usuario/fornecedor_usuario_api_c
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/providers/empresa_provider.dart';
 
-import '../../data/models/web_header_assets_model.dart';
 import '../../l10n/six_i18n.dart';
 import '../../providers/locale_settings_provider.dart';
-import '../components/web/six_managed_web_hero.dart';
 import '../components/web_dashboard_widgets.dart';
-import '../layouts/six_web_page_shell.dart';
-import '../theme/six_web_action_styles.dart';
 import '../theme/web_theme_tokens.dart';
 import 'fornecedores_permissoes_page.dart';
 
@@ -31,7 +28,9 @@ class FornecedoresWebPage extends StatefulWidget {
     this.embedded = false,
     this.onBack,
     this.apiClient,
+    this.consulta,
   });
+  final ConsultaPessoas? consulta;
   final bool embedded;
   final VoidCallback? onBack;
   final FornecedorUsuarioApiClient? apiClient;
@@ -45,10 +44,13 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
   late final EmpresaProvider _empresaProvider;
   EmpresaModel? _empresaAnterior;
   int _versaoConsulta = 0;
-  final _busca = TextEditingController();
+  final _table = GlobalKey<PessoasTabelaState>();
+  Future<void> _reload() async {
+    await _table.currentState?.reload();
+  }
+
   List<FornecedorUsuario> _fornecedores = <FornecedorUsuario>[];
   FornecedorAcesso _acesso = FornecedorAcesso.negado;
-  String _filtro = 'Todos';
   bool _carregando = true;
   String? _erro;
 
@@ -59,12 +61,8 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
     _empresaProvider = EmpresaProvider();
     _empresaAnterior = _empresaProvider.empresa;
     _empresaProvider.addListener(_empresaMudou);
-    _busca.addListener(_atualizarBusca);
-    _recarregar();
-  }
 
-  void _atualizarBusca() {
-    if (mounted) setState(() {});
+    _recarregar();
   }
 
   void _empresaMudou() {
@@ -77,8 +75,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
   @override
   void dispose() {
     _empresaProvider.removeListener(_empresaMudou);
-    _busca.removeListener(_atualizarBusca);
-    _busca.dispose();
+
     super.dispose();
   }
 
@@ -104,11 +101,8 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
         });
         return;
       }
-      final itens = await _api.listar();
-      if (!mounted || versao != _versaoConsulta) return;
       setState(() {
         _acesso = acesso;
-        _fornecedores = itens;
         _carregando = false;
       });
     } catch (error) {
@@ -118,22 +112,6 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
         _carregando = false;
       });
     }
-  }
-
-  List<FornecedorUsuario> get _filtrados {
-    final query = _busca.text.trim().toLowerCase();
-    return _fornecedores.where((f) {
-      if (_filtro == 'Ativos' && !f.ativo) return false;
-      if (_filtro == 'Inativos' && f.ativo) return false;
-      if (query.isEmpty) return true;
-      return [
-        f.nome,
-        f.documento,
-        f.telefone,
-        f.email,
-        f.contatoResponsavel,
-      ].any((campo) => campo.toLowerCase().contains(query));
-    }).toList();
   }
 
   Future<void> _editar([FornecedorUsuario? atual]) async {
@@ -190,7 +168,7 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
           ),
         ),
       );
-      await _recarregar();
+      await _reload();
     }
   }
 
@@ -208,412 +186,56 @@ class _FornecedoresWebPageState extends State<FornecedoresWebPage> {
     } else {
       await showSixWebDialog<void>(
         context: context,
-        builder: (_) => Dialog(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 700, maxHeight: 650),
-            child: editor,
-          ),
-        ),
+        builder:
+            (_) => Dialog(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: 700,
+                  maxHeight: 650,
+                ),
+                child: editor,
+              ),
+            ),
       );
     }
   }
 
-  String _t(String key) => context.t('suppliers.web.$key');
-
-  String _count(num value) =>
-      context.read<LocaleSettingsProvider?>()?.formatInteger(value) ??
-      value.round().toString();
-
   @override
   Widget build(BuildContext context) {
-    registrarAcessoVisivel(context, _acesso.consultar ? PermissaoColaborador.fornecedoresRead : null);
-    context.watch<LocaleSettingsProvider?>();
-    final tokens = WebThemeTokens.of(context);
-    final filtrados = _filtrados;
-    final body = SixWebPageShell.scrollable(
-      child: LayoutBuilder(
-        builder: (context, constraints) => SixWebPageScrollArea(child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: SixManagedWebHero(
-                // Fornecedores compartilha a imagem comercial gerenciada de Compras.
-                page: WebHeaderAssetPage.compras,
-                icon: Icons.local_shipping_outlined,
-                title: _t('title'),
-                subtitle: _t('subtitle'),
-                onBack: widget.onBack,
-                actions: _carregando && _fornecedores.isEmpty ? const <Widget>[] : [
-                  OutlinedButton.icon(
-                    onPressed: _carregando ? null : _recarregar,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: Text(_t('refresh')),
-                    style: SixWebActionStyles.secondary(context),
-                  ),
-                  if (Provider.of<ColaboradorAutorizacoesProvider?>(context)
-                          ?.ehAdministrador ==
-                      true)
-                    OutlinedButton.icon(
-                      onPressed: _carregando ? null : _gerenciarPermissoes,
-                      icon: const Icon(Icons.admin_panel_settings_outlined),
-                      label: Text(_t('permissions')),
-                      style: SixWebActionStyles.secondary(context),
-                    ),
-                  if (_acesso.cadastrar)
-                    FilledButton.icon(
-                      key: const Key('fornecedor-novo'),
-                      onPressed: _carregando ? null : () => _editar(),
-                      icon: const Icon(Icons.add_rounded),
-                      label: NovoAcesso(PermissaoColaborador.fornecedoresCreate, child: Text(_t('new'))),
-                      style: SixWebActionStyles.primary(context),
-                    ),
-                ],
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: SixWebPageShell.bodyPadding,
-                child: _carregando
-                    ? const Column(
-                        children: [
-                          SixWebLoadingBlock(height: 118),
-                          SixWebPageShell.sectionGap,
-                          SixWebLoadingBlock(height: 160),
-                          SixWebPageShell.sectionGap,
-                          SixWebLoadingBlock(height: 120),
-                        ],
-                      )
-                    : _erro != null
-                    ? _errorState()
-                    : _fornecedores.isEmpty
-                    ? _emptyState()
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SixWebEntry(
-                            order: 0,
-                            child: _metrics(SixWebPageInsets.contentWidth(context, constraints)),
-                          ),
-                          SixWebPageShell.sectionGap,
-                          SixWebEntry(order: 1, child: _searchSection()),
-                          SixWebPageShell.sectionGap,
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  _t('found'),
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(
-                                        color: tokens.primaryText,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                ),
-                              ),
-                              Chip(label: Text(_count(filtrados.length))),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          if (filtrados.isEmpty) _emptyState(),
-                        ],
-                      ),
-              ),
-            ),
-            if (!_carregando && _erro == null)
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => _card(filtrados[index]),
-                  childCount: filtrados.length,
-                ),
-              ),
-            const SliverToBoxAdapter(child: SizedBox(height: 12)),
-          ],
-        )),
-      ),
+    registrarAcessoVisivel(
+      context,
+      _acesso.consultar ? PermissaoColaborador.fornecedoresRead : null,
     );
-    if (widget.embedded) {
-      return Material(color: tokens.workspaceBackground, child: body);
-    }
-    return Scaffold(
-      backgroundColor: tokens.workspaceBackground,
-      body: SafeArea(child: body),
-    );
-  }
-
-  Widget _metrics(double width) {
-    final active = _fornecedores.where((f) => f.ativo).length;
-    final metrics = [
-      (Icons.local_shipping_outlined, _t('registered'), _fornecedores.length),
-      (Icons.check_circle_outline_rounded, _t('activePlural'), active),
-      (
-        Icons.pause_circle_outline_rounded,
-        _t('inactivePlural'),
-        _fornecedores.length - active,
-      ),
-    ];
-    final columns = width < 600 ? 1 : 3;
-    return Wrap(
-      spacing: SixWebPageShell.sectionSpacing,
-      runSpacing: SixWebPageShell.sectionSpacing,
-      children: [
-        for (final metric in metrics)
-          SizedBox(
-            width:
-                (width - (columns - 1) * SixWebPageShell.sectionSpacing) /
-                columns,
-            height: 118,
-            child: SixWebKpiCard(
-              icon: metric.$1,
-              label: metric.$2,
-              value: metric.$3.toDouble(),
-              formatter: _count,
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _searchSection() {
-    final tokens = WebThemeTokens.of(context);
-    return SixWebSectionCard(
-      title: _t('searchTitle'),
-      subtitle: _t('searchHint'),
-      icon: Icons.search_rounded,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            key: const Key('fornecedor-busca'),
-            controller: _busca,
-            decoration: InputDecoration(
-              hintText: _t('searchHint'),
-              prefixIcon: Icon(Icons.search_rounded, color: tokens.info),
-              suffixIcon: _busca.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: _t('clear'),
-                      onPressed: _busca.clear,
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-              filled: true,
-              fillColor: tokens.inputBackground,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: tokens.cardBorder),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: tokens.cardBorder),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final status in [
-                ('Todos', 'all'),
-                ('Ativos', 'activePlural'),
-                ('Inativos', 'inactivePlural'),
-              ])
-                ChoiceChip(
-                  label: Text(_t(status.$2)),
-                  selected: _filtro == status.$1,
-                  selectedColor: tokens.selectedBackground,
-                  side: BorderSide(
-                    color: _filtro == status.$1
-                        ? tokens.selectedBorder
-                        : tokens.cardBorder,
-                  ),
-                  onSelected: (_) => setState(() => _filtro = status.$1),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _emptyState() {
-    final filtered = _busca.text.trim().isNotEmpty || _filtro != 'Todos';
-    return SixWebSectionCard(
-      title: _t(filtered ? 'emptySearch' : 'empty'),
-      subtitle: _t(filtered ? 'emptySearchHint' : 'emptyHint'),
-      icon: Icons.local_shipping_outlined,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: filtered
-            ? OutlinedButton.icon(
-                onPressed: () {
-                  _busca.clear();
-                  setState(() => _filtro = 'Todos');
-                },
-                icon: const Icon(Icons.filter_alt_off_outlined),
-                label: Text(_t('clearFilters')),
-              )
-            : const SizedBox.shrink(),
-      ),
-    );
-  }
-
-  Widget _errorState() => SixWebSectionCard(
-    title: _t('loadError'),
-    subtitle: _erro,
-    icon: Icons.error_outline_rounded,
-    child: Align(
-      alignment: Alignment.centerLeft,
-      child: OutlinedButton.icon(
-        onPressed: _recarregar,
-        icon: const Icon(Icons.refresh_rounded),
-        label: Text(_t('retry')),
-      ),
-    ),
-  );
-
-  Widget _metadata(IconData icon, String value) {
-    final tokens = WebThemeTokens.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: tokens.surfaceMuted,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: tokens.secondaryText),
-          const SizedBox(width: 8),
-          Flexible(
+    if (_carregando) return const Center(child: CircularProgressIndicator());
+    if (_erro != null) {
+      return Material(
+        child: Center(
+          child: TextButton(
+            onPressed: () => _recarregar(),
             child: Text(
-              value,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: tokens.secondaryText),
+              '${context.pessoas('error')} ${context.pessoas('retry')}',
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _card(FornecedorUsuario f) {
-    final tokens = WebThemeTokens.of(context);
-    final statusColor = f.ativo ? tokens.success : tokens.secondaryText;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: tokens.cardBackground,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final details = Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: tokens.info.withValues(alpha: .10),
-                child: UserProfileAvatarImage(
-                  imageValue: f.foto,
-                  size: 48,
-                  circle: true,
-                  fallbackIcon: Icons.local_shipping_outlined,
-                  fallbackIconSize: 24,
-                  fallbackColor: tokens.info,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      f.nome,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: tokens.primaryText,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (f.contatoResponsavel.trim().isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        f.contatoResponsavel,
-                        style: TextStyle(color: tokens.secondaryText),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        if (f.documento.trim().isNotEmpty)
-                          _metadata(Icons.badge_outlined, f.documento),
-                        if (f.telefone.trim().isNotEmpty)
-                          _metadata(Icons.phone_outlined, f.telefone),
-                        if (f.email.trim().isNotEmpty)
-                          _metadata(Icons.mail_outline_rounded, f.email),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-          final actions = Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: .10),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: statusColor.withValues(alpha: .25)),
-                ),
-                child: Text(
-                  _t(f.ativo ? 'active' : 'inactive'),
-                  style: TextStyle(
-                    color: statusColor,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (_acesso.consultar)
-                OutlinedButton.icon(
-                  onPressed: () => _editar(f),
-                  icon: Icon(
-                    _acesso.editar
-                        ? Icons.edit_outlined
-                        : Icons.visibility_outlined,
-                  ),
-                  label: NovoAcesso(_acesso.editar ? PermissaoColaborador.fornecedoresEdit : null, child: Text(_t(_acesso.editar ? 'edit' : 'view'))),
-                  style: SixWebActionStyles.secondary(context),
-                ),
-            ],
-          );
-          if (constraints.maxWidth < 900) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [details, const SizedBox(height: 16), actions],
-            );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: details),
-              const SizedBox(width: 16),
-              actions,
-            ],
-          );
-        },
-      ),
+        ),
+      );
+    }
+    return PessoasTabelaWeb(
+      key: _table,
+      consulta: widget.consulta,
+      lista: 'fornecedores',
+      embedded: widget.embedded,
+      onBack: widget.onBack,
+      manage:
+          context.watch<ColaboradorAutorizacoesProvider?>()?.ehAdministrador ==
+                  true
+              ? _gerenciarPermissoes
+              : null,
+      create: _acesso.cadastrar ? () => _editar() : null,
+      edit:
+          _acesso.editar ? (r) => _editar(FornecedorUsuario.fromJson(r)) : null,
+      onRows:
+          (rows) =>
+              _fornecedores = rows.map(FornecedorUsuario.fromJson).toList(),
     );
   }
 }

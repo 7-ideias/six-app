@@ -15,15 +15,34 @@ class CatalogoReservaService {
   String get _endpoint =>
       '${AppConfig.baseUrl}/private/api/catalogo-publico/reservas';
 
+  Future<Map<CatalogoReservaStatus, int>> resumoInicio() async {
+    final response = await _client.get(
+      Uri.parse('$_endpoint/resumo'),
+      headers: await _headersAutenticados(),
+    );
+    final data = _decodeResponse(response.statusCode, response.body);
+    return {
+      for (final status in const [
+        CatalogoReservaStatus.recebida,
+        CatalogoReservaStatus.emAnalise,
+        CatalogoReservaStatus.confirmada,
+        CatalogoReservaStatus.convertida,
+      ])
+        status: (data[status.apiValue] as num?)?.toInt() ?? 0,
+    };
+  }
+
   Future<CatalogoReservaPaginaModel> listar({
     CatalogoReservaStatus? status,
     int pagina = 0,
     int tamanho = 20,
+    bool antigasPrimeiro = false,
   }) async {
     final Map<String, String> headers = await _headersAutenticados();
     final Uri uri = Uri.parse(_endpoint).replace(
       queryParameters: <String, String>{
         'pagina': pagina.toString(),
+        if (antigasPrimeiro) 'antigasPrimeiro': 'true',
         'tamanho': tamanho.toString(),
         if (status != null) 'status': status.apiValue,
       },

@@ -26,6 +26,10 @@ class EdicaoPermissoesColaborador {
     }
   }
 
+  void confirmarEtiquetas(bool? valor) {
+    if (valor != null) _etiquetasOriginais = valor;
+  }
+
   bool? get novoAcessoEtiquetas {
     final marcado = marcadas.contains(PermissaoColaborador.etiquetas);
     return _etiquetasOriginais == null || marcado == _etiquetasOriginais

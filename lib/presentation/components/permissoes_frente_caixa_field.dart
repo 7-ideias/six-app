@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 
+import 'web/six_web_select_field.dart';
+
 typedef CaixaPermissionTile =
     Widget Function({
       required IconData icone,
@@ -44,6 +46,11 @@ class PermissoesFrenteCaixaField extends StatefulWidget {
       'staff.groups.atendimento',
       'staff.permission.vendas',
       for (final p in operacoes) p.titulo,
+      for (final alcance in PermissaoColaborador.alcances.values) alcance.titulo,
+      'staff.pos.ownSales',
+      'staff.pos.allSales',
+      'staff.pos.ownReceipts',
+      'staff.pos.allReceipts',
     ].any(
       (key) =>
           PermissaoColaborador.normalizarBusca(context.t(key)).contains(busca),
@@ -58,6 +65,65 @@ class PermissoesFrenteCaixaField extends StatefulWidget {
 class _PermissoesFrenteCaixaFieldState
     extends State<PermissoesFrenteCaixaField> {
   bool expandido = true;
+
+  Widget _alcance(PermissaoColaborador acao) {
+    final amplo = PermissaoColaborador.alcances[acao]!;
+    final disponivel = widget.marcadas.contains(acao) &&
+        widget.onChanged != null && !widget.indisponiveis.containsKey(acao);
+    final estorno = acao == PermissaoColaborador.estornar;
+    final opcoes = estorno ? ['ownReceipts', 'allReceipts'] : ['ownSales', 'allSales'];
+    final atual = widget.marcadas.contains(amplo) ? opcoes.last : opcoes.first;
+    String texto(String valor) => context.t('staff.pos.$valor');
+    void selecionar(String valor) => widget.onChanged?.call(amplo, valor == opcoes.last);
+    final titulo = context.t(amplo.titulo);
+    final campo = widget.ladoALado
+        ? SixWebSelectField(
+            label: titulo,
+            value: atual,
+            items: opcoes,
+            displayValue: texto(atual),
+            itemLabel: texto,
+            enabled: disponivel,
+            onSelected: selecionar,
+          )
+        : ListTile(
+            title: Text(titulo),
+            subtitle: Text(texto(atual)),
+            enabled: disponivel,
+            trailing: const Icon(Icons.expand_more),
+            onTap: !disponivel ? null : () async {
+              final valor = await showModalBottomSheet<String>(
+                context: context,
+                useSafeArea: true,
+                showDragHandle: true,
+                builder: (sheet) => SafeArea(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(titulo, style: Theme.of(sheet).textTheme.titleMedium),
+                    for (final item in opcoes)
+                      ListTile(
+                        selected: item == atual,
+                        title: Text(texto(item)),
+                        trailing: item == atual ? const Icon(Icons.check) : null,
+                        onTap: () => Navigator.pop(sheet, item),
+                      ),
+                  ]),
+                ),
+              );
+              if (mounted && valor != null) selecionar(valor);
+            },
+          );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        campo,
+        if (acao == PermissaoColaborador.receber && widget.marcadas.contains(acao))
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Text(context.t(amplo.descricao), style: Theme.of(context).textTheme.bodySmall),
+          ),
+      ]),
+    );
+  }
   @override
   Widget build(BuildContext context) {
     final marcadas = widget.marcadas;
@@ -94,6 +160,8 @@ class _PermissoesFrenteCaixaFieldState
                       for (final p
                           in operacoes.where(marcadas.contains).toList()) {
                         onChanged(p, false);
+                        final alcance = PermissaoColaborador.alcances[p];
+                        if (alcance != null) onChanged(alcance, false);
                         if (p == PermissaoColaborador.receber &&
                             marcadas.contains(PermissaoColaborador.receberOs))
                           onChanged(PermissaoColaborador.receberOs, false);
@@ -150,7 +218,11 @@ class _PermissoesFrenteCaixaFieldState
                         spacing: 10,
                         runSpacing: 6,
                         children: [
-                          for (final p in operacoes)
+                          SizedBox(width: width, child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(context.t('staff.os.actions'), style: Theme.of(context).textTheme.titleSmall),
+                              for (final p in operacoes)
                             SizedBox(
                               width: width,
                               child: tile(
@@ -167,6 +239,8 @@ class _PermissoesFrenteCaixaFieldState
                                         : (valor) {
                                           field.didChange(true);
                                           onChanged(p, valor);
+                                          final alcance = PermissaoColaborador.alcances[p];
+                                          if (!valor && alcance != null) onChanged(alcance, false);
                                           if (!valor &&
                                               p ==
                                                   PermissaoColaborador
@@ -182,6 +256,17 @@ class _PermissoesFrenteCaixaFieldState
                                         },
                               ),
                             ),
+                            ],
+                          )),
+                          SizedBox(width: width, child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(context.t('staff.pos.scope'), style: Theme.of(context).textTheme.titleSmall),
+                              const SizedBox(height: 8),
+                              for (final acao in PermissaoColaborador.alcances.keys)
+                                _alcance(acao),
+                            ],
+                          )),
                         ],
                       );
                     },

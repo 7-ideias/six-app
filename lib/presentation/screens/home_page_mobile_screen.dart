@@ -1,3 +1,9 @@
+import 'package:sixpos/data/models/today_query.dart';
+import 'package:sixpos/core/services/produto_service.dart';
+import 'package:sixpos/data/models/produto_model.dart';
+import 'package:sixpos/providers/produtos_list_provider.dart';
+import 'produto_list_mobile_screen_base.dart';
+import 'today_reservations_mobile.dart';
 import 'package:sixpos/presentation/components/mobile/mobile_commerce_switch.dart';
 import 'package:sixpos/providers/workspace_home_provider.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
@@ -95,7 +101,10 @@ class _HomePageMobileState extends State<HomePageMobile> {
     initialPeriod: DashboardPeriod.last30Days,
   );
   final HomeBannersProvider _homeBannersProvider = HomeBannersProvider();
-  final WorkspaceHomeProvider _todayProvider = WorkspaceHomeProvider();
+  late final WorkspaceHomeProvider _todayProvider = WorkspaceHomeProvider(
+    canLoad: () =>
+        mounted && context.read<ColaboradorAutorizacoesProvider>().podeVerMeuDia,
+  );
   final OperationalProcedureFlowCoordinator _todayProcedureCoordinator =
       OperationalProcedureFlowCoordinator();
   String? _todayScope;
@@ -145,8 +154,12 @@ class _HomePageMobileState extends State<HomePageMobile> {
     if (!kIsWeb) {
       _configurarWebSocketMobile();
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         _sincronizarPerfilInicial();
-        unawaited(_homeBannersProvider.carregar());
+        final access = context.read<ColaboradorAutorizacoesProvider>();
+        if (access.ehAdministrador || access.ehColaborador) {
+          unawaited(_homeBannersProvider.carregar());
+        }
       });
     }
   }
@@ -177,7 +190,6 @@ class _HomePageMobileState extends State<HomePageMobile> {
       onStompConectado = null;
       onStompDesconectado = null;
       onStompErro = null;
-      disconnectStomp();
     }
     super.dispose();
   }
@@ -196,9 +208,6 @@ class _HomePageMobileState extends State<HomePageMobile> {
         (autorizacoes.ehAdministrador || autorizacoes.ehColaborador) &&
         !_tentouCarregarDesempenho) {
       _schedulePerformanceLoad();
-    }
-    if (!kIsWeb) {
-      _scheduleOperationalLoad(autorizacoes);
     }
   }
 
@@ -321,6 +330,30 @@ class _HomePageMobileState extends State<HomePageMobile> {
     }
   }
 
+  Future<void> _openMetric(WorkspaceHomeSection section, String? key) async {
+    final query = TodayQuery(section, key);
+    try {
+      final page = switch (section) {
+        WorkspaceHomeSection.financial =>
+          AgendaFinanceiraMobileScreen(espacoInicial: 'EMPRESA', today: query),
+        WorkspaceHomeSection.technicalServices =>
+          AtendimentosTecnicosMobileScreen(today: query),
+        WorkspaceHomeSection.stock =>
+          ChangeNotifierProvider<ProdutosListProvider<ProdutoModel>>(
+            create: (_) => ProdutosListProvider<ProdutoModel>(
+              fetchFunction: (headers) => ProdutoService().produtosListDoDia(headers, query.indicator),
+            ),
+            child: ProdutolistMobileScreen(exibirInformacoesEstoque: true, today: query),
+          ),
+        WorkspaceHomeSection.reservations => TodayReservationsMobile(today: query),
+        WorkspaceHomeSection.cash => const OperacoesCaixaMobileScreen(),
+      };
+      await _openTodayPage(page, query.affected);
+    } finally {
+      query.dispose();
+    }
+  }
+
   void _openTodaySection(WorkspaceHomeSection section) {
     switch (section) {
       case WorkspaceHomeSection.financial:
@@ -348,12 +381,15 @@ class _HomePageMobileState extends State<HomePageMobile> {
           ),
         );
       case WorkspaceHomeSection.reservations:
+        unawaited(_openMetric(section, null));
         break;
     }
   }
 
   void _onEmpresaChanged() {
     if (!mounted) return;
+    final access = context.read<ColaboradorAutorizacoesProvider>();
+    if (!access.ehAdministrador && !access.ehColaborador) return;
     _homeBannersProvider.invalidar();
     unawaited(_homeBannersProvider.carregar(force: true));
     setState(() {});
@@ -376,7 +412,6 @@ class _HomePageMobileState extends State<HomePageMobile> {
       debugPrint('[HomePageMobile] Erro no WebSocket: $error');
     };
 
-    connectStomp();
   }
 
   Future<void> _onRefresh() async {
@@ -385,7 +420,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
 
     await Future.wait<void>(<Future<void>>[
       if (context.read<MobileMemberships?>() case final memberships?)
-        memberships.refresh(),
+        memberships.refresh(force: true),
       _atualizarDadosPessoaisNoRefresh(),
       autorizacoes.carregarAutorizacoesDoUsuarioLogado(force: true),
     ]);
@@ -416,10 +451,12 @@ class _HomePageMobileState extends State<HomePageMobile> {
       }
     }
     if (_dashboardView == _HomeDashboardView.operational &&
-        (autorizacoes.ehAdministrador || autorizacoes.ehSuperUsuario)) {
+        autorizacoes.podeVerMeuDia) {
       tasks.add(_todayProvider.reload());
     }
-    tasks.add(_homeBannersProvider.carregar(force: true));
+    if (autorizacoes.ehAdministrador || autorizacoes.ehColaborador) {
+      tasks.add(_homeBannersProvider.carregar(force: true));
+    }
     await Future.wait(tasks);
   }
 
@@ -452,7 +489,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
       _sincronizandoPerfilInicial = true;
     }
     try {
-      await _usuarioService.buscarDadosDoUsuario_atualizaProviders();
+      await _usuarioService.buscarDadosDoUsuario_atualizaProviders(reuse: true);
       final String foto = _usuarioProvider.usuario?.foto.trim() ?? '';
       if (mounted) {
         setState(() {
@@ -625,7 +662,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
         _operacionalProvider.clear();
         setState(() => _todayScope = todayScope);
         _scheduleOperationalLoad(autorizacoes);
-        if ((ehAdmin || ehSuper) && autorizacoes.empresaIdCarregada != null) {
+        if (autorizacoes.podeVerMeuDia && autorizacoes.empresaIdCarregada != null) {
           unawaited(_todayProvider.load());
         }
       });
@@ -662,7 +699,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
                   child: BusinessContextHomeCarouselMobile(
                     onConfigure: _abrirPerfilNegocio,
                     actions: {
-                      if (ehAdmin || autorizacoes.podeVerQuantoVendeu)
+                      if (autorizacoes.podeAcessarFinanceiro)
                         'FINANCEIRO': () =>
                             _openTodaySection(WorkspaceHomeSection.financial),
                       if (autorizacoes.podeConsultarVendas)
@@ -692,7 +729,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
                 child: _buildHomeViewSwitch(context),
               ),
             ],
-            if ((ehAdmin || ehSuper) &&
+            if (autorizacoes.podeVerMeuDia &&
                 _todayScope == todayScope &&
                 _dashboardView == _HomeDashboardView.operational) ...[
               const SizedBox(height: 16),
@@ -702,6 +739,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
                     _empresaProvider.empresa?.nomeFantasia.isNotEmpty == true
                         ? _empresaProvider.empresa!.nomeFantasia
                         : _empresaProvider.empresa?.nomeEmpresa ?? '',
+                onMetric: _openMetric,
                 onOpen: _openTodaySection,
                 onSale:
                     () => _openTodayPage(

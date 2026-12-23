@@ -68,7 +68,9 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
   bool _verPerdas = false;
   int _consulta = 0;
 
-  Widget _abas() => SegmentedButton<bool>(
+  Widget _abas() => context.watch<ColaboradorAutorizacoesProvider?>()?.podeGerenciarPerdas != true
+      ? const SizedBox.shrink()
+      : SegmentedButton<bool>(
     segments: [
       ButtonSegment(value: false, label: Text(context.t('receivables.open'))),
       ButtonSegment(value: true, label: Text(context.t('loss.view'))),
@@ -90,8 +92,8 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
     String acao,
   ) async {
     final permissoes = context.read<ColaboradorAutorizacoesProvider?>();
-    if (permissoes?.podeGerenciarPerdas != true ||
-        (acao == 'RECUPERAR_PERDA' && permissoes?.podeReceberVendaPdv != true))
+    if (permissoes?.podeGerenciarPerdaDe(venda.idColaboradorCriacao) != true ||
+        (acao == 'RECUPERAR_PERDA' && permissoes?.podeReceberDe(venda.idColaboradorCriacao) != true))
       return;
     final confirmou = await alterarPerdaWeb(
       context,
@@ -766,7 +768,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       Text(v.motivoPerda),
       Text(_formatarValor(v.saldoPerda)),
     ];
-    final acoes = permissoes?.podeGerenciarPerdas != true
+    final acoes = permissoes?.podeGerenciarPerdaDe(v.idColaboradorCriacao) != true
         ? const SizedBox.shrink()
         : MenuAnchor(
             builder: (context, controller, _) => IconButton(
@@ -776,7 +778,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
                   controller.isOpen ? controller.close() : controller.open(),
             ),
             menuChildren: [
-              if (permissoes?.podeReceberVendaPdv == true)
+              if (permissoes?.podeReceberDe(v.idColaboradorCriacao) == true)
                 MenuItemButton(
                   onPressed: () => _agirSobrePerda(v, 'RECUPERAR_PERDA'),
                   child: Text(context.t('loss.RECUPERAR_PERDA')),
@@ -842,10 +844,11 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       ),
       menuChildren: [
         MenuItemButton(
-          onPressed: () => _receberVenda(v),
+          onPressed: permissoes?.podeReceberDe(v.idColaboradorCriacao) == true
+              ? () => _receberVenda(v) : null,
           child: Text(context.t('vendasAReceber.receive', fallback: 'Receber')),
         ),
-        if (v.permitePerda && permissoes?.podeGerenciarPerdas == true)
+        if (v.permitePerda && permissoes?.podeGerenciarPerdaDe(v.idColaboradorCriacao) == true)
           MenuItemButton(
             onPressed: () => _registrarPerda(v),
             child: Text(context.t('loss.REGISTRAR_PERDA')),

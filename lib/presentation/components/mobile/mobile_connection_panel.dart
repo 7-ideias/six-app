@@ -9,16 +9,13 @@ class MobileConnectionPanel extends StatelessWidget {
     required this.title,
     required this.message,
     required this.icon,
-    required this.busy,
-    required this.action,
-    required this.onAction,
+    this.onDismiss,
     this.last,
   });
-  final String title, message, action;
+  final String title, message;
   final String? last;
   final IconData icon;
-  final bool busy;
-  final VoidCallback onAction;
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -81,22 +78,18 @@ class MobileConnectionPanel extends StatelessWidget {
                             style: TextStyle(color: c.mutedText),
                           ),
                         ),
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(48, 50),
-                          backgroundColor: c.accent,
-                          foregroundColor: c.onAccent,
+                      if (onDismiss != null) ...[
+                        const SizedBox(height: 24),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(48, 50),
+                            backgroundColor: c.accent,
+                            foregroundColor: c.onAccent,
+                          ),
+                          onPressed: onDismiss,
+                          child: Text(context.t('link.ok')),
                         ),
-                        onPressed: busy ? null : onAction,
-                        child: Text(
-                          busy
-                              ? (icon == Icons.receipt_long_rounded
-                                  ? context.t('link.wait')
-                                  : context.t('link.checking'))
-                              : action,
-                        ),
-                      ),
+                      ],
                     ],
                   ),
                 ),

@@ -4,6 +4,8 @@ import 'package:sixpos/presentation/navigation/web_navigation_permission_adapter
 import 'package:sixpos/presentation/navigation/web_navigation_registry.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 
+import 'package:sixpos/data/models/colaborador_autorizacoes_model.dart';
+
 void main() {
   group('WebNavigationPermissionAdapter', () {
     test(
@@ -302,7 +304,7 @@ void main() {
     });
 
     test(
-      'Consulta financeira libera a agenda e preserva a restrição de caixa',
+      'Consultar vendas não libera a agenda da empresa',
       () {
         final List<WebNavigationItem> visible = _visibleItemsFor(
           _FakeAutorizacoesProvider(podeVerQuantoVendeu: true),
@@ -311,12 +313,23 @@ void main() {
         expect(_topLevelIds(visible), <String>[
           WebNavigationIds.home,
           WebNavigationIds.operations,
-          WebNavigationIds.financial,
         ]);
+        expect(_findItem(visible, WebNavigationIds.financial), isNull);
         expect(
           _childIds(_requiredItem(visible, WebNavigationIds.operations)),
           <String>[WebNavigationIds.operationsSales],
         );
+      },
+    );
+
+    test(
+      'Financeiro da empresa independe de vendas e de caixa',
+      () {
+        final acesso = _FakeAutorizacoesProvider(empresa: true);
+        final visible = _visibleItemsFor(acesso);
+        expect(acesso.espacosFinanceiros, ['EMPRESA']);
+        expect(acesso.espacosFinanceirosWeb, ['EMPRESA']);
+        expect(_findItem(visible, WebNavigationIds.cash), isNull);
         expect(
           _childIds(_requiredItem(visible, WebNavigationIds.financial)),
           <String>[WebNavigationIds.financialAgenda],
@@ -407,7 +420,23 @@ class _FakeAutorizacoesProvider extends ColaboradorAutorizacoesProvider {
     this.podeGerarRelatorio = false,
     this.podeReceberNoCaixa = false,
     this.podeVerQuantoVendeu = false,
+    this.empresa = false,
   });
+
+  final bool empresa;
+
+  @override
+  ColaboradorAutorizacoesModel get autorizacoes =>
+      ColaboradorAutorizacoesModel.fromJson({
+        'permissoesAdicionais': [
+          if (empresa) 'FINANCEIRO_EMPRESA',
+          if (podeReceberNoCaixa) 'CAIXA_RECEBER',
+        ],
+        'objLancamentosFinanceirosPode': {
+          'podeVerQuantoVendeu': podeVerQuantoVendeu,
+          'podeReceberNoCaixa': podeReceberNoCaixa,
+        },
+      });
 
   final bool admin;
   final bool superUser;

@@ -19,6 +19,7 @@ import '../admin/admin_navigation_shell.dart';
 import '../admin/admin_portal_components.dart';
 import '../admin/admin_portal_texts.dart';
 import '../admin/admin_visual_assets_catalog.dart';
+import '../admin/front_desk_image_guide.dart';
 import '../layouts/six_web_page_shell.dart';
 import '../admin/admin_web_hero_appearance_card.dart';
 import '../admin/admin_visual_asset_settings_texts.dart';
@@ -1339,15 +1340,18 @@ class _SlotCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 5),
-            Text(
-              '${slot.recommendedWidth} × ${slot.recommendedHeight} · '
-              '${slot.displayMode}',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
+            if (slot.isFrontDeskImage)
+              FrontDeskImageGuide(slot: slot)
+            else
+              Text(
+                '${slot.recommendedWidth} × ${slot.recommendedHeight} · '
+                '${slot.displayMode}',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
             const SizedBox(height: 14),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1358,7 +1362,7 @@ class _SlotCard extends StatelessWidget {
                         ? '${texts.current} · ${texts.globalDefault}'
                         : texts.current,
                     asset: slot.current ?? slot.fallback,
-                    aspectRatio: slot.aspectRatio,
+                    slot: slot,
                     emptyText: companyScope
                         ? texts.noCompanyImage
                         : texts.noImage,
@@ -1369,7 +1373,7 @@ class _SlotCard extends StatelessWidget {
                   child: _AssetPreview(
                     label: texts.next,
                     asset: slot.next,
-                    aspectRatio: slot.aspectRatio,
+                    slot: slot,
                     emptyText: texts.noSchedule,
                   ),
                 ),
@@ -1441,13 +1445,13 @@ class _AssetPreview extends StatelessWidget {
   const _AssetPreview({
     required this.label,
     required this.asset,
-    required this.aspectRatio,
+    required this.slot,
     required this.emptyText,
   });
 
   final String label;
   final AdminVisualAssetItem? asset;
-  final double aspectRatio;
+  final AdminVisualAssetSlotPanel slot;
   final String emptyText;
 
   @override
@@ -1467,7 +1471,7 @@ class _AssetPreview extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         AspectRatio(
-          aspectRatio: aspectRatio,
+          aspectRatio: slot.aspectRatio,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: item == null || item.imageUrl.isEmpty
@@ -1488,10 +1492,9 @@ class _AssetPreview extends StatelessWidget {
                 : Image.network(
                     item.imageUrl,
                     fit: BoxFit.cover,
-                    alignment: Alignment(
-                      item.focalX * 2 - 1,
-                      item.focalY * 2 - 1,
-                    ),
+                    alignment: slot.isFrontDeskImage
+                        ? Alignment.center
+                        : Alignment(item.focalX * 2 - 1, item.focalY * 2 - 1),
                     errorBuilder: (_, __, ___) => Container(
                       color: Theme.of(context,).colorScheme.surfaceContainerHighest,
                       alignment: Alignment.center,
@@ -2459,12 +2462,15 @@ class _UploadAssetDialogState extends State<_UploadAssetDialog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(
-                '${widget.slot.recommendedWidth} × '
-                '${widget.slot.recommendedHeight} · '
-                '${widget.slot.platform}',
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant,),
-              ),
+              if (widget.slot.isFrontDeskImage)
+                FrontDeskImageGuide(slot: widget.slot)
+              else
+                Text(
+                  '${widget.slot.recommendedWidth} × '
+                  '${widget.slot.recommendedHeight} · '
+                  '${widget.slot.platform}',
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant,),
+                ),
               const SizedBox(height: 14),
               OutlinedButton.icon(
                 onPressed: _saving ? null : _pickImage,
@@ -3052,13 +3058,17 @@ class _VisualAssetsTexts {
   String slotTitle(BuildContext context, AdminVisualAssetSlotPanel slot) {
     if (slot.slot == 'CONNECTION_WEB') return context.t('link.artWeb');
     if (slot.slot == 'CONNECTION_MOBILE') return context.t('link.artMobile');
+    if (slot.slot == 'ATENDIMENTO_RESUMIDO' || slot.slot == 'ATENDIMENTO_COMPLETO') {
+      final key = slot.slot == 'ATENDIMENTO_RESUMIDO'
+          ? 'produto.journey.summaryTitle'
+          : 'produto.journey.completeTitle';
+      return 'Web + Mobile · ${context.t(key)}';
+    }
     const acoesAtendimento = {
       'ATENDIMENTO_VENDAS': 'web.navigation.operations.pos',
       'ATENDIMENTO_SERVICOS': 'web.navigation.operations.technicalService',
       'ATENDIMENTO_CONSULTAR_VENDAS': 'web.navigation.operations.sales',
       'ATENDIMENTO_AUTORIZACOES': 'six.requests',
-      'ATENDIMENTO_RESUMIDO': 'produto.journey.summaryTitle',
-      'ATENDIMENTO_COMPLETO': 'produto.journey.completeTitle',
       'ATENDIMENTO_COMPRAS': 'web.navigation.operations.purchases',
       'ATENDIMENTO_OPERACOES_CAIXA': 'web.navigation.operations.cash',
       'ATENDIMENTO_DEVOLUCAO': 'web.navigation.operations.returns',

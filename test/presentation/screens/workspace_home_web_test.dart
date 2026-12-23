@@ -1,7 +1,9 @@
+import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:sixpos/core/services/connection_monitor.dart';
 import 'package:sixpos/data/models/empresa_model.dart';
 import 'package:sixpos/data/models/regionalizacao_models.dart';
 import 'package:sixpos/data/models/usuario_model.dart';
@@ -59,9 +61,10 @@ void main() {
       testWidgets(
         'Meu dia respeita acesso ADMIN=${role.admin} SUPER=${role.superUser}',
         (tester) async {
+          final service = _CountingWorkspaceHomeService(_home());
           await _pumpHome(
             tester,
-            service: _FakeWorkspaceHomeService(_home()),
+            service: service,
             permissions: _FakeAutorizacoesProvider(
               admin: role.admin,
               superUser: role.superUser,
@@ -71,11 +74,16 @@ void main() {
             find.byType(WorkspaceTodayWeb),
             role.admin || role.superUser ? findsOneWidget : findsNothing,
           );
+          final allowed = role.admin || role.superUser;
+          expect(service.calls, allowed ? 1 : 0);
+          ConnectionMonitor.instance.recovered.value++;
+          await tester.pumpAndSettle();
+          expect(service.calls, allowed ? 2 : 0);
           expect(find.text('Bloco SUPER'), findsNothing);
-          expect(
-            find.text('Bloco ADMIN'),
-            role.admin ? findsOneWidget : findsNothing,
-          );
+          expect(find.text('Bloco ADMIN'), findsNothing);
+          expect(find.text('Situação de hoje'), findsNothing);
+          expect(find.text('Precisa da sua atenção'), findsNothing);
+          expect(find.text('Ações rápidas'), role.admin ? findsOneWidget : findsNothing);
           if (role.admin || role.superUser) {
             final panel = tester.widget<WorkspaceTodayWeb>(
               find.byType(WorkspaceTodayWeb),
@@ -103,13 +111,13 @@ void main() {
         expect(find.text('Assistência Cartaxo'), findsOneWidget);
         expect(find.text('Hoje: 10/08/2026'), findsOneWidget);
         expect(find.text('Caixa'), findsWidgets);
-        expect(find.text('Aberto'), findsOneWidget);
+        expect(find.text('Caixa aberto'), findsOneWidget);
         expect(find.text('desde 08:12'), findsOneWidget);
-        expect(find.text('Assistências'), findsWidgets);
-        expect(find.text('8 em andamento'), findsOneWidget);
+        expect(find.text('Serviços e prioridades'), findsWidgets);
+        expect(find.text('Serviços ativos'), findsOneWidget);
         expect(find.text('A receber hoje'), findsNothing);
         expect(find.text('A pagar hoje'), findsNothing);
-        expect(find.text('1 produto com estoque negativo'), findsOneWidget);
+        expect(find.text('Estoque negativo'), findsOneWidget);
       },
     );
 
@@ -128,7 +136,7 @@ void main() {
       expect(find.text('desde 14:31'), findsNothing);
     });
 
-    testWidgets('alertas acionáveis navegam pelo resolver existente', (
+    testWidgets('cards de Meu dia navegam pelo resolver existente', (
       WidgetTester tester,
     ) async {
       final _RecordingActions actions = _RecordingActions();
@@ -140,8 +148,8 @@ void main() {
         permissions: _FakeAutorizacoesProvider(admin: true),
       );
 
-      await tester.ensureVisible(find.text('Abrir assistências').first);
-      await tester.tap(find.text('Abrir assistências').first);
+      await tester.ensureVisible(find.text('Abrir serviços').first);
+      await tester.tap(find.text('Abrir serviços').first);
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('Abrir estoque').first);
@@ -165,16 +173,14 @@ void main() {
         service: _FakeWorkspaceHomeService(_home(financialAvailable: false)),
         actions: actions,
         permissions: _FakeAutorizacoesProvider(
+          admin: true,
           podeLancarAssistenciaTecnica: true,
         ),
         onNovoAtendimentoTecnico: () => novosAtendimentos += 1,
       );
 
-      await tester.ensureVisible(find.text('Ações rápidas'));
-      expect(find.text('Frente de caixa'), findsNothing);
+      await tester.ensureVisible(find.text('Assistências técnicas'));
       expect(find.text('Assistências técnicas'), findsOneWidget);
-      expect(find.text('Agenda financeira'), findsNothing);
-
       await tester.tap(find.text('Assistências técnicas'));
       await tester.pumpAndSettle();
 
@@ -237,7 +243,7 @@ void main() {
       }
     });
 
-    testWidgets('usa estado vazio quando não há alertas positivos', (
+    testWidgets('mantém apenas Meu dia mesmo sem alertas', (
       WidgetTester tester,
     ) async {
       await _pumpHome(
@@ -246,8 +252,8 @@ void main() {
         permissions: _FakeAutorizacoesProvider(admin: true),
       );
 
-      await tester.ensureVisible(find.text('Precisa da sua atenção'));
-      expect(find.text('Nenhuma pendência importante agora.'), findsOneWidget);
+      expect(find.text('Precisa da sua atenção'), findsNothing);
+      expect(find.byType(WorkspaceTodayWeb), findsOneWidget);
     });
 
     testWidgets('renderiza sem exceção nas larguras Web de referência', (
@@ -283,16 +289,9 @@ void main() {
           find.byType(BusinessContextHomeCarouselWeb),
         );
         expect(carousel.top - hero.bottom, closeTo(16, 0.1));
-        final Rect cash = tester.getRect(
-          find.byKey(const Key('workspace-home-situation-cash')),
-        );
-        final Rect services = tester.getRect(
-          find.byKey(const Key('workspace-home-situation-technical-services')),
-        );
-        expect(services.left - cash.right, closeTo(16, 0.1));
         expect(
           tester
-              .getRect(find.byKey(const Key('workspace-home-section-today')))
+              .getRect(find.byKey(const Key('workspace-home-section-quick-actions')))
               .width,
           closeTo(hero.width, 0.1),
         );
@@ -352,141 +351,18 @@ void main() {
         expect(
           _containerColor(
             tester,
-            const Key('workspace-home-section-today'),
+            const Key('workspace-home-section-quick-actions'),
           ),
           tokens.surface,
         );
-        expect(
-          _containerColor(
-            tester,
-            const Key('workspace-home-situation-receivable-today'),
-          ),
-          tokens.cardBackground,
-        );
-        expect(
-          _containerBorderColor(
-            tester,
-            const Key('workspace-home-situation-receivable-today'),
-          ),
-          tokens.cardBorder,
-        );
+        expect(find.byType(WorkspaceTodayWeb), findsOneWidget);
+        expect(find.text('Serviços atrasados'), findsOneWidget);
       }
-    });
-
-    testWidgets('alertas usam tokens semanticos no Dark sem fundo solido', (
-      WidgetTester tester,
-    ) async {
-      final ThemeData theme = ThemeData.dark(useMaterial3: true);
-      final WebThemeTokens tokens = WebThemeTokens.resolve(theme);
-
-      await _pumpHome(
-        tester,
-        service: _FakeWorkspaceHomeService(_home()),
-        permissions: _FakeAutorizacoesProvider(admin: true),
-        themeMode: ThemeMode.dark,
-      );
-
-      expect(
-        _containerColor(
-          tester,
-          const Key('workspace-home-attention-late-services'),
-        ),
-        tokens.cardBackground,
-      );
-      expect(
-        _containerBorderColor(
-          tester,
-          const Key('workspace-home-attention-late-services'),
-        ),
-        _expectedTint(
-          tokens.danger,
-          tokens.cardBorder,
-          Brightness.dark,
-          lightAlpha: 0.18,
-          darkAlpha: 0.26,
-        ),
-      );
-      final TextButton lateServicesAction = tester.widget<TextButton>(
-        find.byKey(const Key('workspace-home-attention-action-late-services')),
-      );
-      expect(
-        lateServicesAction.style?.foregroundColor?.resolve(<WidgetState>{}),
-        tokens.info,
-      );
-      expect(
-        _containerBorderColor(
-          tester,
-          const Key('workspace-home-attention-waiting-approval'),
-        ),
-        _expectedTint(
-          tokens.warning,
-          tokens.cardBorder,
-          Brightness.dark,
-          lightAlpha: 0.18,
-          darkAlpha: 0.26,
-        ),
-      );
-      expect(
-        _containerBorderColor(
-          tester,
-          const Key('workspace-home-attention-ready-for-pickup'),
-        ),
-        _expectedTint(
-          tokens.info,
-          tokens.cardBorder,
-          Brightness.dark,
-          lightAlpha: 0.18,
-          darkAlpha: 0.26,
-        ),
-      );
-      expect(
-        _containerBorderColor(
-          tester,
-          const Key('workspace-home-attention-overdue-receivable'),
-        ),
-        _expectedTint(
-          tokens.financialNegative,
-          tokens.cardBorder,
-          Brightness.dark,
-          lightAlpha: 0.18,
-          darkAlpha: 0.26,
-        ),
-      );
-      expect(
-        _containerBorderColor(
-          tester,
-          const Key('workspace-home-attention-stock-negative'),
-        ),
-        _expectedTint(
-          tokens.stockCritical,
-          tokens.cardBorder,
-          Brightness.dark,
-          lightAlpha: 0.18,
-          darkAlpha: 0.26,
-        ),
-      );
-      expect(
-        _containerBorderColor(
-          tester,
-          const Key('workspace-home-attention-stock-below'),
-        ),
-        _expectedTint(
-          tokens.stockWarning,
-          tokens.cardBorder,
-          Brightness.dark,
-          lightAlpha: 0.18,
-          darkAlpha: 0.26,
-        ),
-      );
     });
 
     testWidgets('quick actions usam tokens e mantem hierarquia no Dark', (
       WidgetTester tester,
     ) async {
-      final ThemeData theme = ThemeData.dark(useMaterial3: true);
-      final ColorScheme colorScheme = theme.colorScheme;
-      final WebThemeTokens tokens = WebThemeTokens.resolve(theme);
-
       await _pumpHome(
         tester,
         service: _FakeWorkspaceHomeService(_home()),
@@ -497,30 +373,21 @@ void main() {
       final FilledButton newSale = tester.widget<FilledButton>(
         find.byKey(const Key('workspace-home-quick-action-new-sale')),
       );
-      final FilledButton cash = tester.widget<FilledButton>(
+      final OutlinedButton cash = tester.widget<OutlinedButton>(
         find.byKey(const Key('workspace-home-quick-action-cash')),
       );
 
-      expect(
-        newSale.style?.backgroundColor?.resolve(<WidgetState>{}),
-        colorScheme.primary,
-      );
-      expect(
-        newSale.style?.foregroundColor?.resolve(<WidgetState>{}),
-        colorScheme.onPrimary,
-      );
-      expect(
-        cash.style?.backgroundColor?.resolve(<WidgetState>{}),
-        tokens.surfaceMuted,
-      );
-      expect(
-        cash.style?.foregroundColor?.resolve(<WidgetState>{}),
-        tokens.primaryText,
-      );
-      expect(
-        cash.style?.side?.resolve(<WidgetState>{})?.color,
-        tokens.cardBorder,
-      );
+      final context = tester.element(find.byWidget(newSale));
+      final primary = SixWebActionStyles.primary(context);
+      final secondary = SixWebActionStyles.secondary(context);
+      const states = <WidgetState>{};
+      expect(newSale.style?.backgroundColor?.resolve(states),
+          primary.backgroundColor?.resolve(states));
+      expect(cash.style?.backgroundColor?.resolve(states),
+          secondary.backgroundColor?.resolve(states));
+      expect(cash.style?.side?.resolve(states), secondary.side?.resolve(states));
+      expect(newSale.style?.backgroundColor?.resolve(states),
+          isNot(cash.style?.backgroundColor?.resolve(states)));
     });
 
     testWidgets('erro inicial usa tokens sem transformar a tela em falha', (

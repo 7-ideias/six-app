@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/today_actions.dart';
 import '../../screens/operational_procedure_analytics_mobile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -10,12 +11,14 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/workspace_home_provider.dart';
 import '../six_backend_loading.dart';
 import '../procedure_completion_ring.dart';
+import '../workspace_refresh_status.dart';
 
 class WorkspaceTodayMobile extends StatelessWidget {
   const WorkspaceTodayMobile({
     super.key,
     required this.provider,
     required this.companyName,
+    this.onMetric,
     required this.onOpen,
     required this.onSale,
     required this.onService,
@@ -23,6 +26,7 @@ class WorkspaceTodayMobile extends StatelessWidget {
   });
   final WorkspaceHomeProvider provider;
   final String companyName;
+  final void Function(WorkspaceHomeSection, String)? onMetric;
   final ValueChanged<WorkspaceHomeSection> onOpen;
   final VoidCallback onSale;
   final VoidCallback onService;
@@ -54,7 +58,7 @@ class WorkspaceTodayMobile extends StatelessWidget {
               IconButton(
                 onPressed: provider.loading ? null : provider.reload,
                 tooltip: context.t('homeToday.refresh'),
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(Icons.refresh_rounded),
               ),
             ],
           ),
@@ -92,20 +96,22 @@ class WorkspaceTodayMobile extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _MobileBlock(
                   key: ValueKey(section),
+                  onMetric:
+                      onMetric == null
+                          ? null
+                          : (key) => onMetric!(section, key),
                   section: section,
                   state: provider.block(section),
-                  onRetry:
+                  onReload:
                       provider.loading
                           ? null
                           : () => provider.reloadSection(section),
-                  onOpen:
-                      section == WorkspaceHomeSection.reservations
-                          ? null
-                          : () => onOpen(section),
+                  onOpen: () => onOpen(section),
                 ),
               ),
           if (summary != null)
             _ProcedureSummaryCard(
+              key: const ValueKey('today-procedures'),
               summary: summary,
               onReload: provider.reloadProcedureSummary,
             ),
@@ -115,17 +121,72 @@ class WorkspaceTodayMobile extends StatelessWidget {
   );
 }
 
+class _CardHeader extends StatelessWidget {
+  const _CardHeader({
+    required this.title,
+    required this.onReload,
+    this.subtitle,
+  });
+
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onReload;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sixMobileColors;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(top: subtitle == null ? 10 : 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: colors.titleText,
+                  ),
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: colors.mutedText),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: '${context.t('homeToday.refresh')} · $title',
+          onPressed: onReload,
+          color: colors.titleText,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+      ],
+    );
+  }
+}
+
 class _MobileBlock extends StatelessWidget {
   const _MobileBlock({
     super.key,
     required this.section,
     required this.state,
-    required this.onRetry,
+    required this.onMetric,
+    required this.onReload,
     this.onOpen,
   });
   final WorkspaceHomeSection section;
   final WorkspaceHomeBlock state;
-  final VoidCallback? onRetry;
+  final ValueChanged<String>? onMetric;
+  final VoidCallback? onReload;
   final VoidCallback? onOpen;
 
   @override
@@ -144,15 +205,11 @@ class _MobileBlock extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            context.t('homeToday.${section.jsonKey}'),
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: colors.titleText,
-            ),
+          _CardHeader(
+            title: context.t('homeToday.${section.jsonKey}'),
+            onReload: state.loading ? null : onReload,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 6),
           if (home == null && !state.failed)
             SixBackendLoading(
               title: context.t('homeToday.loading'),
@@ -200,46 +257,52 @@ class _MobileBlock extends StatelessWidget {
                             twoColumns
                                 ? (constraints.maxWidth - 12) / 2
                                 : constraints.maxWidth,
-                        child: Container(
-                          padding: EdgeInsets.all(financial ? 12 : 0),
-                          decoration:
-                              financial
-                                  ? BoxDecoration(
-                                    color: colors.softSurface,
-                                    borderRadius: BorderRadius.circular(14),
-                                  )
-                                  : null,
-                          child:
-                              financial
-                                  ? Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        context.t('homeToday.${metric.key}'),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: colors.mutedText,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      _value(context, metric, locale),
-                                    ],
-                                  )
-                                  : Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
+                        child: TodayMetricAction(
+                          metric: metric,
+                          onOpen: onMetric,
+                          child: Container(
+                            padding: EdgeInsets.all(financial ? 12 : 0),
+                            decoration:
+                                financial
+                                    ? BoxDecoration(
+                                      color: colors.softSurface,
+                                      borderRadius: BorderRadius.circular(14),
+                                    )
+                                    : null,
+                            child:
+                                financial
+                                    ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
                                           context.t('homeToday.${metric.key}'),
                                           style: TextStyle(
+                                            fontSize: 12,
                                             color: colors.mutedText,
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 16),
-                                      _value(context, metric, locale),
-                                    ],
-                                  ),
+                                        const SizedBox(height: 6),
+                                        _value(context, metric, locale),
+                                      ],
+                                    )
+                                    : Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            context.t(
+                                              'homeToday.${metric.key}',
+                                            ),
+                                            style: TextStyle(
+                                              color: colors.mutedText,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 16),
+                                        _value(context, metric, locale),
+                                      ],
+                                    ),
+                          ),
                         ),
                       ),
                   ],
@@ -259,24 +322,20 @@ class _MobileBlock extends StatelessWidget {
                 style: TextStyle(color: colors.mutedText),
               ),
             TextButton.icon(
-              onPressed: state.loading ? null : onRetry,
+              onPressed: state.loading ? null : onReload,
               icon: const Icon(Icons.refresh),
               label: Text(context.t('homeToday.retry')),
             ),
           ],
-          if (state.loading && home != null)
+          if (state.updatedAt != null || (state.loading && home != null))
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                context.t('homeToday.updating'),
-                style: TextStyle(color: colors.mutedText),
-              ),
-            ),
-          if (state.updatedAt != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                '${context.t('homeToday.updated')}: ${locale.formatTime(state.updatedAt!)}',
+              child: WorkspaceRefreshStatus(
+                loading: state.loading,
+                lastUpdate:
+                    state.updatedAt == null
+                        ? null
+                        : locale.formatTime(state.updatedAt!),
                 style: TextStyle(fontSize: 11, color: colors.mutedText),
               ),
             ),
@@ -334,7 +393,11 @@ class _MobileBlock extends StatelessWidget {
 }
 
 class _ProcedureSummaryCard extends StatelessWidget {
-  const _ProcedureSummaryCard({required this.summary, required this.onReload});
+  const _ProcedureSummaryCard({
+    super.key,
+    required this.summary,
+    required this.onReload,
+  });
   final VoidCallback onReload;
   final Future<OperationalProcedureAnalytics> summary;
 
@@ -351,65 +414,55 @@ class _ProcedureSummaryCard extends StatelessWidget {
         border: Border.all(color: colors.border),
         borderRadius: BorderRadius.circular(22),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.t('procedimentos.title'),
-            style: theme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          Text(
-            context.t('caixa.operacoes.historyPeriodLast30Days'),
-            style: theme.bodySmall?.copyWith(color: colors.mutedText),
-          ),
-          const SizedBox(height: 16),
-          ProcedureSummaryBody(
-            summary: summary,
-            onReload: onReload,
-            onOpen:
-                () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder:
-                        (_) =>
-                            const OperationalProcedureAnalyticsMobileScreen(),
-                  ),
-                ),
-            builder: (data) {
-              final ring = ProcedureCompletionRing(
-                rate: data.completionRate,
-                color: colors.primary,
-                track: colors.border,
-              );
-              return Row(
-                children: [
-                  ring,
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.t('procedimentos.analyticsCompletion'),
-                          style: theme.titleSmall,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${context.t('procedimentos.analyticsExecutions')} · ${locale.formatInteger(data.totalExecutions)}',
-                        ),
-                        Text(
-                          '${context.t('procedimentos.analyticsNegative')} · ${locale.formatInteger(data.negativeResponses)}',
-                        ),
-                        Text(
-                          '${context.t('procedimentos.analyticsAverageTime')} · ${locale.formatInteger(data.averageDurationSeconds)} s',
-                        ),
-                      ],
+      child: ProcedureSummaryBody(
+        summary: summary,
+        headerBuilder:
+            (done) => _CardHeader(
+              title: context.t('procedimentos.title'),
+              subtitle: context.t('caixa.operacoes.historyPeriodLast30Days'),
+              onReload: done ? onReload : null,
+            ),
+        onOpen:
+            () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder:
+                    (_) => const OperationalProcedureAnalyticsMobileScreen(),
+              ),
+            ),
+        builder: (data) {
+          final ring = ProcedureCompletionRing(
+            rate: data.completionRate,
+            color: colors.primary,
+            track: colors.border,
+          );
+          return Row(
+            children: [
+              ring,
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.t('procedimentos.analyticsCompletion'),
+                      style: theme.titleSmall,
                     ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ],
+                    const SizedBox(height: 6),
+                    Text(
+                      '${context.t('procedimentos.analyticsExecutions')} · ${locale.formatInteger(data.totalExecutions)}',
+                    ),
+                    Text(
+                      '${context.t('procedimentos.analyticsNegative')} · ${locale.formatInteger(data.negativeResponses)}',
+                    ),
+                    Text(
+                      '${context.t('procedimentos.analyticsAverageTime')} · ${locale.formatInteger(data.averageDurationSeconds)} s',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

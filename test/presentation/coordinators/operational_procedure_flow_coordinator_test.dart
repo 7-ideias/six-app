@@ -127,6 +127,16 @@ void main() {
       tester,
       runtimeScenario: OperationalProcedureRuntimeMockScenario.none,
       operationPoint: ProcedureOperationPoint.saleFinishBefore,
+      runner: (_, procedure, configuration) async {
+        expect(
+          configuration.operationPoint,
+          ProcedureOperationPoint.saleFinishBefore,
+        );
+        return ProcedureFlowResult.continueOperation(
+          completedProcedureIds: [procedure.id],
+          executionIds: ['exec-finish'],
+        );
+      },
       onResult: (ProcedureFlowResult value) => result = value,
     );
 
@@ -134,7 +144,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
 
     expect(result?.outcome, ProcedureFlowOutcome.continueOperation);
-    expect(store.pendingSaleExecutionIds, <String>['exec-start']);
+    expect(result?.completedProcedureIds, ['parking-validation']);
+    expect(store.pendingSaleExecutionIds, <String>[
+      'exec-start',
+      'exec-finish',
+    ]);
   });
 
   testWidgets('multiple procedures run sequentially and stop on cancellation', (

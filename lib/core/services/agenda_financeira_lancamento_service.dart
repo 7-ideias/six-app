@@ -148,6 +148,12 @@ class AgendaFinanceiraLancamentoService {
   Future<AgendaFinanceiraConsultaParalela> consultarAgendaEmParalelo(
     AgendaFinanceiraConsultaRequest request,
   ) async {
+    if (request.indicador != null) {
+      return AgendaFinanceiraConsultaParalela(
+        agenda: await consultarLancamentos(request),
+        valoresConfirmados: const {},
+      );
+    }
     final resultados = await Future.wait<_ResultadoConsultaAgenda>([
       _capturarConsulta(() => consultarLancamentos(request)),
       _capturarConsulta(() => consultarValoresConfirmados(request)),

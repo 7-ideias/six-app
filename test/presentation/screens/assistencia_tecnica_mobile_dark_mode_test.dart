@@ -1,3 +1,7 @@
+import 'package:sixpos/data/models/workspace_home_insights.dart';
+import 'package:sixpos/data/models/today_query.dart';
+import 'package:sixpos/data/models/workspace_home_model.dart';
+import 'package:sixpos/presentation/screens/atendimentos_tecnicos_lista_web_page.dart';
 import 'package:sixpos/presentation/screens/atendimentos_tecnicos_web_page.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'dart:async';
@@ -49,6 +53,52 @@ void main() {
   });
 
   for (final _ThemeCase themeCase in _themeCases) {
+    for (final web in [true, false]) {
+      testWidgets('Meu dia - status e limpeza na lista existente web=$web ${themeCase.description}', (tester) async {
+        final home = WorkspaceHomeModel.fromJson({
+          'date': '2026-12-23',
+          'technicalServices': {'available': true, 'late': 3},
+        });
+        final metric = workspaceHomeInsights(WorkspaceHomeSection.technicalServices, home)
+            .singleWhere((metric) => metric.key == 'late');
+        final query = TodayQuery(WorkspaceHomeSection.technicalServices, metric.key);
+        addTearDown(query.dispose);
+        final service = _FakeAtendimentoTecnicoService(atendimentos: _atendimentosTecnicos());
+        final technicians = _FakeColaboradorUsuarioApiClient([]);
+        await _pumpMobile(
+          tester,
+          brightness: themeCase.brightness,
+          size: Size(web ? 1500 : 390, 960),
+          child: web
+              ? Scaffold(body: AtendimentosTecnicosListaWebPage(
+                  embedded: true,
+                  today: query,
+                  service: service,
+                  colaboradorApiClient: technicians,
+                ))
+              : AtendimentosTecnicosMobileScreen(
+                  today: query,
+                  service: service,
+                  colaboradorApiClient: technicians,
+                ),
+        );
+        expect(service.lastIndicator, metric.key);
+        expect(query.count, metric.value);
+        expect(service.listCalls, 0);
+        expect(find.text('Serviços atrasados'), findsOneWidget);
+        expect(find.byType(AppBar).evaluate().length, lessThanOrEqualTo(web ? 0 : 1));
+        if (web) {
+          await tester.tap(find.text('Limpar filtros'));
+        } else {
+          tester.widget<InputChip>(find.widgetWithText(InputChip, 'Serviços atrasados')).onDeleted!();
+        }
+        await tester.pumpAndSettle();
+        expect(query.indicator, isNull);
+        expect(service.listCalls, 1);
+        expect(find.text('Serviços atrasados'), findsNothing);
+      });
+    }
+
     testWidgets(
       'service menu opens assistance screens in ${themeCase.description} mode',
       (WidgetTester tester) async {
@@ -2825,6 +2875,14 @@ class _FakeAtendimentoTecnicoService extends AtendimentoTecnicoService {
   final bool throwOnList;
   final bool throwOnCreate;
   final bool throwOnUpdate;
+
+  String? lastIndicator;
+
+  @override
+  Future<List<AtendimentoTecnicoModel>> listarDoDia(String indicador) async {
+    lastIndicator = indicador;
+    return atendimentos.take(3).toList();
+  }
 
   int listCalls = 0;
   int detailCalls = 0;

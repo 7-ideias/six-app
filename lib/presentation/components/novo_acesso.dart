@@ -8,6 +8,20 @@ import '../../l10n/six_i18n.dart';
 
 export '../../data/models/permissao_colaborador.dart' show PermissaoColaborador;
 
+extension _CodigoDoAviso on PermissaoColaborador {
+  // O cadastro armazena a negação. O aviso identifica o acesso concedido.
+  String get codigoDoAviso =>
+      this == PermissaoColaborador.agendaPessoal ? 'AGENDA_PESSOAL' : codigo;
+}
+
+void registrarEspacoFinanceiroVisivel(BuildContext context, String espaco) {
+  registrarAcessoVisivel(context, switch (espaco) {
+    'EMPRESA' => PermissaoColaborador.financeiroEmpresa,
+    'PESSOAL' => PermissaoColaborador.agendaPessoal,
+    _ => null,
+  });
+}
+
 class NovoAcesso extends StatelessWidget {
   const NovoAcesso(this.permissao, {super.key, required this.child})
     : permissoes = const [],
@@ -25,7 +39,7 @@ class NovoAcesso extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final codigo = permissao?.codigo;
+    final codigo = permissao?.codigoDoAviso;
     if (codigo == null && permissoes.isEmpty) return child;
     final service =
         context.read<NovosAcessosService?>() ?? NovosAcessosService.instance;
@@ -35,7 +49,7 @@ class NovoAcesso extends StatelessWidget {
         final pendente =
             codigo != null
                 ? service.evento(codigo) != null
-                : permissoes.any((p) => service.evento(p.codigo) != null);
+                : permissoes.any((p) => service.evento(p.codigoDoAviso) != null);
         if (!pendente) return child;
         final cores = Theme.of(context).colorScheme;
         if (compacto) {
@@ -85,19 +99,19 @@ void registrarAcessoAberto(
   if (permissao == null) return;
   final service =
       context.read<NovosAcessosService?>() ?? NovosAcessosService.instance;
-  final evento = service.evento(permissao.codigo);
+  final evento = service.evento(permissao.codigoDoAviso);
   if (evento == null) return;
   WidgetsBinding.instance.addPostFrameCallback((_) {
     if (context.mounted && ModalRoute.of(context)?.isCurrent != false) {
-      unawaited(service.descobrir(permissao.codigo, evento));
+      unawaited(service.descobrir(permissao.codigoDoAviso, evento));
     }
   });
 }
 
 void confirmarUsoDePermissao(PermissaoColaborador permissao) {
   final service = NovosAcessosService.instance;
-  final evento = service.evento(permissao.codigo);
-  if (evento != null) unawaited(service.descobrir(permissao.codigo, evento));
+  final evento = service.evento(permissao.codigoDoAviso);
+  if (evento != null) unawaited(service.descobrir(permissao.codigoDoAviso, evento));
 }
 
 void registrarAcessoVisivel(

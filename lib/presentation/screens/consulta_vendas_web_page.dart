@@ -2730,8 +2730,8 @@ class _VendaDetalheDialogState extends State<_VendaDetalheDialog> {
     }
     return Wrap(spacing:8,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
       Text("${context.t('loss.balance')} · $valor"),
-      if(detalhe.idRecebimento!=null && permissoes?.podeGerenciarPerdas==true)...[
-        if(permissoes?.podeReceberVendaPdv==true) FilledButton(onPressed:()=>agir('RECUPERAR_PERDA'),child:Text(context.t('loss.RECUPERAR_PERDA'))),
+      if(detalhe.idRecebimento!=null && permissoes?.podeGerenciarPerdaDe(detalhe.resumo.idColaborador) == true)...[
+        if(permissoes?.podeReceberDe(detalhe.resumo.idColaborador) == true) FilledButton(onPressed:()=>agir('RECUPERAR_PERDA'),child:Text(context.t('loss.RECUPERAR_PERDA'))),
         OutlinedButton(onPressed:()=>agir('REABRIR_COBRANCA'),child:Text(context.t('loss.REABRIR_COBRANCA'))),
       ]
     ]);
@@ -3385,7 +3385,7 @@ class _RecebimentosDetalheTab extends StatelessWidget {
           subtitle: _formatDateTime(regionalizacao, recebimento.dataHora),
           trailing: regionalizacao.formatCurrency(recebimento.valorRecebido),
           children: <Widget>[
-            if (recebimento.estornoDisponivel && context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)
+            if (recebimento.estornoDisponivel && context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarDe(recebimento.idColaborador) == true)
               TextButton.icon(icon: const Icon(Icons.undo_rounded), label: Text(context.t('receipt.reverse')),
                 onPressed: () async {
                   if (await revisarEstornoWeb(context, recebimento.idRecebimento, detalhe.resumo.codigoOperacao) && context.mounted) await recarregar();

@@ -1,5 +1,7 @@
+import 'package:sixpos/presentation/components/today_actions.dart';
 import '../../screens/operational_procedures_web_content.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/operational_procedure_persistence_models.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
@@ -10,16 +12,19 @@ import 'package:sixpos/providers/workspace_home_provider.dart';
 import '../../theme/web_theme_tokens.dart';
 import '../six_backend_loading.dart';
 import '../procedure_completion_ring.dart';
+import '../workspace_refresh_status.dart';
 
 class WorkspaceTodayWeb extends StatelessWidget {
   const WorkspaceTodayWeb({
     super.key,
     required this.provider,
     required this.companyName,
+    this.onMetric,
     required this.onOpen,
   });
   final WorkspaceHomeProvider provider;
   final String companyName;
+  final void Function(WorkspaceHomeSection, String)? onMetric;
   final ValueChanged<WorkspaceHomeSection> onOpen;
 
   @override
@@ -65,38 +70,34 @@ class WorkspaceTodayWeb extends StatelessWidget {
                         : constraints.maxWidth >= 650
                         ? 2
                         : 1;
-                final width =
-                    (constraints.maxWidth - (columns - 1) * 16) / columns;
                 final summary = provider.procedureSummary(
                   Localizations.localeOf(context).toLanguageTag(),
                 );
-                return Wrap(
-                  spacing: 16,
-                  runSpacing: 16,
+                return _TodayGrid(
+                  columns: columns,
                   children: [
                     for (final section in WorkspaceHomeSection.values)
                       if (provider.block(section).data == null ||
                           provider.block(section).available(section))
-                        SizedBox(
-                          width: width,
-                          child: _TodayCard(
-                            key: ValueKey(section),
-                            section: section,
-                            state: provider.block(section),
-                            onRetry:
-                                provider.loading
-                                    ? null
-                                    : () => provider.reloadSection(section),
-                            onOpen: () => onOpen(section),
-                          ),
+                        _TodayCard(
+                          key: ValueKey(section),
+                          onMetric:
+                              onMetric == null
+                                  ? null
+                                  : (key) => onMetric!(section, key),
+                          section: section,
+                          state: provider.block(section),
+                          onReload:
+                              provider.loading
+                                  ? null
+                                  : () => provider.reloadSection(section),
+                          onOpen: () => onOpen(section),
                         ),
                     if (summary != null)
-                      SizedBox(
-                        width: width,
-                        child: _ProcedureSummaryCard(
-                          summary: summary,
-                          onReload: provider.reloadProcedureSummary,
-                        ),
+                      _ProcedureSummaryCard(
+                        key: const ValueKey('today-procedures'),
+                        summary: summary,
+                        onReload: provider.reloadProcedureSummary,
                       ),
                   ],
                 );
@@ -107,23 +108,125 @@ class WorkspaceTodayWeb extends StatelessWidget {
   );
 }
 
+class _TodayGrid extends MultiChildRenderObjectWidget {
+  const _TodayGrid({required this.columns, required super.children});
+
+  final int columns;
+
+  @override
+  _RenderTodayGrid createRenderObject(BuildContext context) =>
+      _RenderTodayGrid(columns);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderTodayGrid renderObject) {
+    renderObject.columns = columns;
+  }
+}
+
+class _TodayParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderTodayGrid extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _TodayParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _TodayParentData> {
+  _RenderTodayGrid(this._columns);
+
+  int _columns;
+  set columns(int value) {
+    if (_columns == value) return;
+    _columns = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _TodayParentData) {
+      child.parentData = _TodayParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    const gap = 16.0;
+    final width = (constraints.maxWidth - gap * (_columns - 1)) / _columns;
+    final measure = BoxConstraints.tightFor(width: width);
+    final cards = getChildrenAsList();
+    // Measure actual content, including wrapped translations and loading states.
+    var height = 0.0;
+    for (final card in cards) {
+      card.layout(measure, parentUsesSize: true);
+      if (card.size.height > height) height = card.size.height;
+    }
+    // Keep height loose so asynchronous content can invalidate the whole grid.
+    final cell = measure.copyWith(maxHeight: height);
+    for (var i = 0; i < cards.length; i++) {
+      final card = cards[i];
+      card.layout(cell, parentUsesSize: true);
+      final data = card.parentData! as _TodayParentData;
+      data.offset = Offset(
+        (i % _columns) * (width + gap),
+        (i ~/ _columns) * (height + gap),
+      );
+    }
+    final rows = (cards.length + _columns - 1) ~/ _columns;
+    size = constraints.constrain(
+      Size(constraints.maxWidth, rows == 0 ? 0 : rows * (height + gap) - gap),
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}
+
+// Takes no space during measurement and fills spare height in the final pass.
+class _CardGap extends StatelessWidget {
+  const _CardGap();
+
+  @override
+  Widget build(BuildContext context) => const Flexible(child: Align());
+}
+
 class _TodayCard extends StatefulWidget {
   const _TodayCard({
     super.key,
     required this.section,
     required this.state,
-    required this.onRetry,
+    required this.onMetric,
+    required this.onReload,
     required this.onOpen,
   });
   final WorkspaceHomeSection section;
   final WorkspaceHomeBlock state;
-  final VoidCallback? onRetry;
+  final VoidCallback? onReload;
+  final ValueChanged<String>? onMetric;
   final VoidCallback onOpen;
   @override
   State<_TodayCard> createState() => _TodayCardState();
 }
 
 class _TodayCardState extends State<_TodayCard> {
+  String _openingTime(
+    BuildContext context,
+    LocaleSettingsProvider locale,
+    WorkspaceHomeModel home,
+  ) {
+    final opened = locale.dateTimeForDisplay(home.cash.openedAt!);
+    final sameDay = DateUtils.isSameDay(opened, home.date);
+    return context
+        .t(
+          sameDay
+              ? 'workspaceHome.cash.openedAt'
+              : 'workspaceHome.cash.openedAtWithDate',
+        )
+        .replaceAll('{date}', locale.formatDate(opened))
+        .replaceAll('{time}', locale.formatTime(opened));
+  }
+
   bool _hover = false;
   @override
   Widget build(BuildContext context) {
@@ -132,6 +235,7 @@ class _TodayCardState extends State<_TodayCard> {
     final state = widget.state;
     final section = widget.section;
     final home = state.data;
+    final title = context.t('homeToday.${section.jsonKey}');
     final icon = switch (section) {
       WorkspaceHomeSection.financial => Icons.account_balance_wallet_outlined,
       WorkspaceHomeSection.technicalServices => Icons.handyman_outlined,
@@ -160,23 +264,38 @@ class _TodayCardState extends State<_TodayCard> {
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icon, color: tokens.primaryText),
-                  const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      context.t('homeToday.${section.jsonKey}'),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(
+                        children: [
+                          Icon(icon, color: tokens.primaryText),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
+                  IconButton(
+                    tooltip: '${context.t('homeToday.refresh')} · $title',
+                    onPressed: state.loading ? null : widget.onReload,
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 6),
               if (home == null && !state.failed)
                 SixBackendLoading(
                   title: context.t('homeToday.loading'),
@@ -196,54 +315,76 @@ class _TodayCardState extends State<_TodayCard> {
                     ),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
+                if (section == WorkspaceHomeSection.cash &&
+                    home.cash.open == true) ...[
+                  if (home.cash.openedAt != null)
+                    Text(
+                      _openingTime(context, locale, home),
+                      style: TextStyle(color: tokens.secondaryText),
+                    ),
+                  if (home.cash.responsibleName?.trim().isNotEmpty == true)
+                    Text(
+                      context
+                          .t('workspaceHome.cash.responsible')
+                          .replaceAll(
+                            '{name}',
+                            home.cash.responsibleName!.trim(),
+                          ),
+                      style: TextStyle(color: tokens.secondaryText),
+                    ),
+                ],
                 for (final metric in workspaceHomeInsights(section, home))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            context.t('homeToday.${metric.key}'),
-                            style: TextStyle(color: tokens.secondaryText),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Flexible(
-                          child: TweenAnimationBuilder<double>(
-                            key: ValueKey(metric.key),
-                            tween: Tween<double>(
-                              begin: 0,
-                              end: metric.value?.toDouble() ?? 0,
+                  TodayMetricAction(
+                    metric: metric,
+                    onOpen: widget.onMetric,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              context.t('homeToday.${metric.key}'),
+                              style: TextStyle(color: tokens.secondaryText),
                             ),
-                            duration:
-                                MediaQuery.disableAnimationsOf(context) ||
-                                        MediaQuery.accessibleNavigationOf(
-                                          context,
-                                        )
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 350),
-                            builder:
-                                (context, value, _) => Text(
-                                  metric.value == null
-                                      ? '—'
-                                      : metric.money
-                                      ? locale.formatCurrency(value)
-                                      : locale.formatInteger(value.round()),
-                                  textAlign: TextAlign.end,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 17,
-                                    color:
-                                        metric.attention &&
-                                                (metric.value ?? 0) > 0
-                                            ? tokens.danger
-                                            : tokens.primaryText,
-                                  ),
-                                ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: TweenAnimationBuilder<double>(
+                              key: ValueKey(metric.key),
+                              tween: Tween<double>(
+                                begin: 0,
+                                end: metric.value?.toDouble() ?? 0,
+                              ),
+                              duration:
+                                  MediaQuery.disableAnimationsOf(context) ||
+                                          MediaQuery.accessibleNavigationOf(
+                                            context,
+                                          )
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 350),
+                              builder:
+                                  (context, value, _) => Text(
+                                    metric.value == null
+                                        ? '—'
+                                        : metric.money
+                                        ? locale.formatCurrency(value)
+                                        : locale.formatInteger(value.round()),
+                                    textAlign: TextAlign.end,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 17,
+                                      color:
+                                          metric.attention &&
+                                                  (metric.value ?? 0) > 0
+                                              ? tokens.danger
+                                              : tokens.primaryText,
+                                    ),
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -259,24 +400,21 @@ class _TodayCardState extends State<_TodayCard> {
                     style: TextStyle(color: tokens.secondaryText),
                   ),
                 TextButton.icon(
-                  onPressed: state.loading ? null : widget.onRetry,
+                  onPressed: state.loading ? null : widget.onReload,
                   icon: const Icon(Icons.refresh),
                   label: Text(context.t('homeToday.retry')),
                 ),
               ],
-              if (state.loading && home != null)
+              const _CardGap(),
+              if (state.updatedAt != null || (state.loading && home != null))
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    context.t('homeToday.updating'),
-                    style: TextStyle(color: tokens.mutedText),
-                  ),
-                ),
-              if (state.updatedAt != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    '${context.t('homeToday.updated')}: ${locale.formatDateTime(state.updatedAt!)}',
+                  child: WorkspaceRefreshStatus(
+                    loading: state.loading,
+                    lastUpdate:
+                        state.updatedAt == null
+                            ? null
+                            : locale.formatDateTime(state.updatedAt!),
                     style: Theme.of(
                       context,
                     ).textTheme.bodySmall?.copyWith(color: tokens.mutedText),
@@ -298,7 +436,11 @@ class _TodayCardState extends State<_TodayCard> {
 }
 
 class _ProcedureSummaryCard extends StatelessWidget {
-  const _ProcedureSummaryCard({required this.summary, required this.onReload});
+  const _ProcedureSummaryCard({
+    super.key,
+    required this.summary,
+    required this.onReload,
+  });
   final VoidCallback onReload;
   final Future<OperationalProcedureAnalytics> summary;
 
@@ -307,73 +449,132 @@ class _ProcedureSummaryCard extends StatelessWidget {
     final colors = WebThemeTokens.of(context);
     final locale = context.watch<LocaleSettingsProvider>();
     final theme = Theme.of(context).textTheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        border: Border.all(color: colors.cardBorder),
+    return Card(
+      margin: EdgeInsets.zero,
+      color: colors.cardBackground,
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.cardBorder),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.t('procedimentos.title'),
-            style: theme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          Text(
-            context.t('caixa.operacoes.historyPeriodLast30Days'),
-            style: theme.bodySmall?.copyWith(color: colors.mutedText),
-          ),
-          const SizedBox(height: 16),
-          ProcedureSummaryBody(
-            summary: summary,
-            onReload: onReload,
-            onOpen:
-                () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder:
-                        (_) => const OperationalProcedureAnalyticsWebScreen(),
-                  ),
-                ),
-            builder: (data) {
-              final ring = ProcedureCompletionRing(
-                rate: data.completionRate,
-                color: colors.info,
-                track: colors.cardBorder,
-              );
-              return Row(
-                children: [
-                  ring,
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.t('procedimentos.analyticsCompletion'),
-                          style: theme.titleSmall,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${context.t('procedimentos.analyticsExecutions')} · ${locale.formatInteger(data.totalExecutions)}',
-                        ),
-                        Text(
-                          '${context.t('procedimentos.analyticsNegative')} · ${locale.formatInteger(data.negativeResponses)}',
-                        ),
-                        Text(
-                          '${context.t('procedimentos.analyticsAverageTime')} · ${locale.formatInteger(data.averageDurationSeconds)} s',
-                        ),
-                      ],
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: FutureBuilder<OperationalProcedureAnalytics>(
+          key: ObjectKey(summary),
+          future: summary,
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            final done = snapshot.connectionState == ConnectionState.done;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            context.t('procedimentos.title'),
+                            style: theme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            context.t(
+                              'caixa.operacoes.historyPeriodLast30Days',
+                            ),
+                            style: theme.bodySmall?.copyWith(
+                              color: colors.mutedText,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ],
+                    IconButton(
+                      tooltip: context.t('homeToday.refresh'),
+                      onPressed: done ? onReload : null,
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
+                  ],
+                ),
+                const _CardGap(),
+                const SizedBox(height: 16),
+                if (!done)
+                  SixBackendLoading(
+                    title: context.t('homeToday.loading'),
+                    subtitle: context.t('homeToday.loadingHint'),
+                    compact: true,
+                    animation: SixBackendLoadingAnimation.skeletonPulse,
+                  )
+                else if (snapshot.hasError || data == null)
+                  Text(context.t('homeToday.error'))
+                else if (data.totalExecutions == 0)
+                  Text(context.t('procedimentos.analyticsEmpty'))
+                else
+                  _metrics(context, data, colors, locale, theme),
+                const _CardGap(),
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  onPressed:
+                      () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) =>
+                                  const OperationalProcedureAnalyticsWebScreen(),
+                        ),
+                      ),
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                  label: Text(context.t('procedimentos.analyticsTitle')),
+                ),
+              ],
+            );
+          },
+        ),
       ),
+    );
+  }
+
+  Widget _metrics(
+    BuildContext context,
+    OperationalProcedureAnalytics data,
+    WebThemeTokens colors,
+    LocaleSettingsProvider locale,
+    TextTheme theme,
+  ) {
+    final ring = ProcedureCompletionRing(
+      rate: data.completionRate,
+      color: colors.info,
+      track: colors.cardBorder,
+    );
+    return Row(
+      children: [
+        ring,
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.t('procedimentos.analyticsCompletion'),
+                style: theme.titleSmall,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${context.t('procedimentos.analyticsExecutions')} · ${locale.formatInteger(data.totalExecutions)}',
+              ),
+              Text(
+                '${context.t('procedimentos.analyticsNegative')} · ${locale.formatInteger(data.negativeResponses)}',
+              ),
+              Text(
+                '${context.t('procedimentos.analyticsAverageTime')} · ${locale.formatInteger(data.averageDurationSeconds)} s',
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

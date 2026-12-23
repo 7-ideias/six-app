@@ -78,11 +78,17 @@ void main() {
             'lib/presentation/screens/produto_lista_sub_painel_web.dart',
           ).readAsStringSync();
 
-      expect(paginaSource, contains('dialogTokens.surfaceElevated'));
-      expect(
-        paginaSource,
-        contains('barrierColor: tokens.workspaceBackground'),
-      );
+      expect(paginaSource, contains('showProdutoListaSelecaoWebDialog<'));
+      final dialog =
+          selectorSource
+              .split('Future<T?> showProdutoListaSelecaoWebDialog<T>')
+              .last
+              .split('class SubPainelWebProdutoLista')
+              .first;
+      expect(dialog, contains('showSixWebAnimatedDialog<T>'));
+      expect(dialog, isNot(contains('overlayColor:')));
+      expect(dialog, contains('color: tokens.surfaceElevated'));
+      expect(dialog, contains('color: tokens.cardBorder'));
       expect(selectorSource, contains('_usarTokensSelecaoWeb'));
       expect(selectorSource, contains('tokens.surfaceElevated'));
       expect(selectorSource, contains('tokens.selectedBackground'));

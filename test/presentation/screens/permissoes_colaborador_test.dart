@@ -123,7 +123,7 @@ void main() {
           await alternar('staff.pos.receive');
           expect(form.currentState!.validate(), isTrue);
           expect(selecao.contains(PermissaoColaborador.vendas), isFalse);
-          expect(PermissaoColaborador.codigosConvite(selecao), contains('FINANCEIRO_ACESSAR'));
+          expect(PermissaoColaborador.codigosConvite(selecao), containsAll(['CAIXA_RECEBER', 'CAIXA_RECEBER_PROPRIAS']));
           await alternar('staff.pos.sell');
           expect(selecao.containsAll([PermissaoColaborador.vendas, PermissaoColaborador.receber]), isTrue);
           await alternar(frente);

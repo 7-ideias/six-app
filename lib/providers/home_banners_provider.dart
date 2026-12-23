@@ -14,16 +14,17 @@ class HomeBannersProvider extends ChangeNotifier {
     VisualAssetSyncService? assetSyncService,
     VisualAssetManifestCacheService? manifestCacheService,
   }) : _service = service ?? PerfilNegocioService(),
-       _assetSyncService =
-           assetSyncService ?? VisualAssetSyncService.instance,
+       _assetSyncService = assetSyncService ?? VisualAssetSyncService.instance,
        _manifestCacheService =
            manifestCacheService ?? VisualAssetManifestCacheService.instance {
     _assetSubscription = _assetSyncService.changes.listen((_) {
-      if (_disposed) return;
-      unawaited(_reloadWithShimmer());
+      if (_disposed || _checkingVersion) return;
+      invalidar();
+      unawaited(carregar(force: true));
     });
-    _profileSubscription =
-        PerfilNegocioChangeService.instance.changes.listen((String companyId) {
+    _profileSubscription = PerfilNegocioChangeService.instance.changes.listen((
+      String companyId,
+    ) {
       if (_disposed) return;
       unawaited(_onProfileChanged(companyId));
     });
@@ -49,10 +50,8 @@ class HomeBannersProvider extends ChangeNotifier {
     final String current = await _service.empresaAtual();
     if (_disposed || current != companyId) return;
 
-    ++_geracao;
+    invalidar();
     _empresaId = companyId;
-    _dados = null;
-    _erro = null;
     _carregando = true;
     _notify();
     await _manifestCacheService.remove(
@@ -62,17 +61,29 @@ class HomeBannersProvider extends ChangeNotifier {
     await carregar(force: true);
   }
 
-  Future<void> _reloadWithShimmer() async {
-    if (_disposed) return;
-    final String companyId = await _service.empresaAtual();
-    _dados = null;
-    _erro = null;
-    _carregando = true;
-    _notify();
-    await carregar(force: true);
+  Future<void>? _pending;
+  Timer? _retry;
+  int _attempt = 0;
+  bool _checkingVersion = false;
+
+  Future<void> carregar({bool force = false}) {
+    if (_disposed) return Future.value();
+    if (force) _attempt = 0;
+    return _request(force: force);
   }
 
-  Future<void> carregar({bool force = false}) async {
+  Future<void> _request({required bool force}) {
+    _retry?.cancel();
+    final pending = _pending;
+    if (pending != null) return pending;
+    late final Future<void> request;
+    request = _load(force).whenComplete(() {
+      if (identical(request, _pending)) _pending = null;
+    });
+    return _pending = request;
+  }
+
+  Future<void> _load(bool force) async {
     final int geracao = ++_geracao;
     bool iniciouLoading = false;
 
@@ -80,16 +91,21 @@ class HomeBannersProvider extends ChangeNotifier {
       final String empresaId = await _service.empresaAtual();
       if (_disposed || geracao != _geracao) return;
 
+      if (_empresaId != null && _empresaId != empresaId) {
+        _dados = null;
+        _empresaId = null;
+        _notify();
+      }
       bool restored = false;
       if (!force && _dados == null) {
         await _assetSyncService.restoreLocalState();
         final String? environment = _assetSyncService.environment;
         if (environment != null) {
-          final Map<String, dynamic>? cached =
-              await _manifestCacheService.load(
+          final Map<String, dynamic>? cached = await _manifestCacheService.load(
             kind: 'home_mobile',
             companyId: empresaId,
             environment: environment,
+            assetsVersion: _assetSyncService.version,
           );
           if (cached != null && !_disposed && geracao == _geracao) {
             try {
@@ -104,11 +120,17 @@ class HomeBannersProvider extends ChangeNotifier {
         }
       }
 
+      if (_disposed || geracao != _geracao) return;
+      _checkingVersion = true;
       final bool versionChanged = await _assetSyncService.initialize();
+      if (_disposed || geracao != _geracao) return;
+      _checkingVersion = false;
       if (!force && restored && !versionChanged) {
         return;
       }
-      if (!force && _empresaId == empresaId && _dados != null &&
+      if (!force &&
+          _empresaId == empresaId &&
+          _dados != null &&
           !versionChanged) {
         return;
       }
@@ -129,6 +151,7 @@ class HomeBannersProvider extends ChangeNotifier {
         environment: environment,
         assetsVersion: version,
         payload: dados.toJson(),
+        stillCurrent: () => !_disposed && geracao == _geracao,
         imageUrls: dados.banners.expand(
           (BannerHomeModel item) => <String>[
             if (item.imagemUrl800 != null) item.imagemUrl800!,
@@ -141,13 +164,28 @@ class HomeBannersProvider extends ChangeNotifier {
 
       _empresaId = empresaId;
       _dados = dados;
+      _attempt = 0;
     } catch (error) {
       if (_disposed || geracao != _geracao) return;
       _erro = _erroKey(error);
-      if (force) _dados = null;
+      final status = error is PerfilNegocioException ? error.statusCode : null;
+      if (status == 401 || status == 403 || _erro == 'companyChanged') {
+        _dados = null;
+      }
+      if ((status == null || status == 0 || status >= 500) && _attempt < 3) {
+        final delay = Duration(seconds: 2 << _attempt++);
+        _retry = Timer(delay, () {
+          if (!_disposed && geracao == _geracao) {
+            unawaited(_request(force: true));
+          }
+        });
+      }
       _notify();
     } finally {
-      if (!_disposed && geracao == _geracao && iniciouLoading) {
+      if (!_disposed && geracao == _geracao) _checkingVersion = false;
+      if (!_disposed &&
+          geracao == _geracao &&
+          (iniciouLoading || _carregando)) {
         _carregando = false;
         _notify();
       }
@@ -155,6 +193,10 @@ class HomeBannersProvider extends ChangeNotifier {
   }
 
   void invalidar() {
+    _retry?.cancel();
+    _pending = null;
+    _attempt = 0;
+    _checkingVersion = false;
     ++_geracao;
     _empresaId = null;
     _dados = null;
@@ -178,6 +220,7 @@ class HomeBannersProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _retry?.cancel();
     ++_geracao;
     _assetSubscription?.cancel();
     _assetSubscription = null;

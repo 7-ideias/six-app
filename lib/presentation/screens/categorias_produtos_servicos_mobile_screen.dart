@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/entrada_produto.dart';
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -1197,6 +1199,8 @@ class _CategoriaCatalogoFormSheetState
                   SizedBox(height: 14),
                   TextFormField(
                     controller: _nomeController,
+                    maxLength: EntradaProduto.categoria.limite,
+                    buildCounter: EntradaPessoa.contador,
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(
                       labelText: context.t(

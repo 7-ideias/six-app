@@ -23,19 +23,26 @@ class WorkspaceHomeBlock {
 }
 
 class WorkspaceHomeProvider extends ChangeNotifier {
-  WorkspaceHomeProvider({WorkspaceHomeService? service, this.segmented = true})
+  WorkspaceHomeProvider({
+    WorkspaceHomeService? service,
+    this.segmented = true,
+    this.canLoad,
+  })
     : _service = service ?? DefaultWorkspaceHomeService() {
     ConnectionMonitor.instance.recovered.addListener(_recover);
   }
 
   Future<void> _recover() async {
+    final generation = _generation;
     await _pending;
-    if (_disposed) return;
+    if (_disposed || generation != _generation || !_allowed) return;
     _procedureSummary = null;
     await reload();
   }
   final WorkspaceHomeService _service;
   final bool segmented;
+  final bool Function()? canLoad;
+  bool get _allowed => canLoad?.call() ?? true;
   final Map<WorkspaceHomeSection, WorkspaceHomeBlock> _blocks = {};
   WorkspaceHomeModel? _home;
   bool _loading = false;
@@ -76,7 +83,7 @@ class WorkspaceHomeProvider extends ChangeNotifier {
     await checkScope();
     final result = await OperationalProcedureService(
       localeTag: locale,
-    ).fetchAnalytics().timeout(const Duration(seconds: 20));
+    ).fetchHomeSummary().timeout(const Duration(seconds: 20));
     await checkScope();
     return result;
   }
@@ -95,7 +102,7 @@ class WorkspaceHomeProvider extends ChangeNotifier {
       WorkspaceHomeBlock(data: _home, loading: _loading, failed: hasError);
 
   Future<void> load({Set<WorkspaceHomeSection>? sections}) {
-    if (_disposed) return Future.value();
+    if (_disposed || !_allowed) return Future.value();
     return _pending ??= _load(sections ?? WorkspaceHomeSection.values.toSet());
   }
 

@@ -42,6 +42,9 @@ class OperationalProcedureService
     });
   }
 
+  Future<OperationalProcedureAnalytics> fetchHomeSummary() =>
+      _apiClient.fetchAnalytics(idioma: localeTag, summary: true);
+
   Future<OperationalProcedureAnalytics> fetchAnalytics({int days = 30}) {
     return _apiClient.fetchAnalytics(idioma: localeTag, days: days);
   }

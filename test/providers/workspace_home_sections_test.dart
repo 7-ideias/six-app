@@ -1,10 +1,78 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sixpos/core/services/connection_monitor.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
 import 'package:sixpos/domain/services/workspace_home/workspace_home_service.dart';
 import 'package:sixpos/providers/workspace_home_provider.dart';
 
 void main() {
+  test(
+    'sem acesso, reconexão e retorno dos atalhos não consultam Meu dia',
+    () async {
+      final service = _Sections()..automatic = true;
+      var allowed = false;
+      final provider = WorkspaceHomeProvider(
+        service: service,
+        canLoad: () => allowed,
+      );
+      addTearDown(provider.dispose);
+
+      ConnectionMonitor.instance.recovered.value++;
+      await _tick();
+      await provider.load(
+        sections: {WorkspaceHomeSection.financial, WorkspaceHomeSection.cash},
+      );
+      await provider.reloadSection(WorkspaceHomeSection.stock);
+      await provider.reload();
+      expect(service.calls, isEmpty);
+      expect(provider.home, isNull);
+      expect(provider.loading, isFalse);
+
+      allowed = true;
+      await provider.load();
+      expect(service.calls, unorderedEquals(WorkspaceHomeSection.values));
+      service.calls.clear();
+      await provider.reloadSection(WorkspaceHomeSection.stock);
+      expect(service.calls, [WorkspaceHomeSection.stock]);
+      service.calls.clear();
+      await provider.reload();
+      expect(service.calls, unorderedEquals(WorkspaceHomeSection.values));
+      service.calls.clear();
+      ConnectionMonitor.instance.recovered.value++;
+      await _tick();
+      expect(service.calls, unorderedEquals(WorkspaceHomeSection.values));
+
+      service.calls.clear();
+      allowed = false;
+      await provider.load(
+        sections: {
+          WorkspaceHomeSection.technicalServices,
+          WorkspaceHomeSection.financial,
+        },
+      );
+      ConnectionMonitor.instance.recovered.value++;
+      await _tick();
+      expect(service.calls, isEmpty);
+    },
+  );
+
+  test('reconexão pendente não recarrega após troca de perfil', () async {
+    final service = _Sections();
+    final provider = WorkspaceHomeProvider(service: service);
+    addTearDown(provider.dispose);
+    final loading = provider.load();
+    await _tick();
+    ConnectionMonitor.instance.recovered.value++;
+    provider.clear();
+    for (final section in service.calls.toList()) {
+      service.finish(section);
+    }
+    await loading;
+    await _tick();
+    expect(service.calls, hasLength(3));
+    expect(provider.home, isNull);
+  });
+
   test(
     'renders a finished block while another is slow; at most three calls',
     () async {

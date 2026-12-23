@@ -1,3 +1,6 @@
+import 'package:sixpos/providers/locale_settings_provider.dart';
+import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dart';
+import 'package:sixpos/data/services/regionalizacao/regionalizacao_api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -312,6 +315,14 @@ Future<void> _pumpManagementSettings(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider<LocaleSettingsProvider>(
+          create:
+              (_) => LocaleSettingsProvider(
+                regionalizacaoService: RegionalizacaoService(
+                  apiClient: _RegionalizacaoFake(),
+                ),
+              ),
+        ),
         ChangeNotifierProvider<ColaboradorAutorizacoesProvider>.value(
           value: ColaboradorAutorizacoesProvider(),
         ),
@@ -491,3 +502,5 @@ class _TestColaboradorAutorizacoesProvider
   @override
   bool get ehAdministrador => isAdmin;
 }
+
+class _RegionalizacaoFake extends Fake implements RegionalizacaoApiClient {}

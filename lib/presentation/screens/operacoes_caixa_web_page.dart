@@ -1600,7 +1600,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     onPressed: () => _abrirDetalhesMovimento(movimento),
                     child: const Text('Detalhes'),
                   ),
-                  if (movimento.status.toLowerCase() != 'cancelada' && (movimento.estornoDisponivel ? context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true : !movimento.recebimentoVinculadoAoFinanceiro && !_somenteEstorno && (!movimento.ehRecebimento || context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)))
+                  if (movimento.status.toLowerCase() != 'cancelada' && (movimento.estornoDisponivel ? context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarDe(movimento.idColaborador) == true : !movimento.recebimentoVinculadoAoFinanceiro && !_somenteEstorno && (!movimento.ehRecebimento || context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarDe(movimento.idColaborador) == true)))
                     OutlinedButton(
                       onPressed: () => _cancelarMovimento(movimento),
                       child: Text(movimento.estornoDisponivel ? context.t('receipt.reverse') : context.t('common.cancel')),

@@ -1301,7 +1301,7 @@ class _SixMobileRecebimentoBottomSheetState
     final SixMobileColorScheme colors = _colors;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
-      height: 48,
+      constraints: const BoxConstraints(minHeight: 48),
       decoration: BoxDecoration(
         color: selecionado
             ? selectedColor.withValues(alpha: 0.16)
@@ -1333,11 +1333,14 @@ class _SixMobileRecebimentoBottomSheetState
               color: selecionado ? selectedColor : colors.accent,
             ),
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: selecionado ? selectedColor : colors.titleText,
-                fontWeight: FontWeight.w900,
+            Flexible(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: selecionado ? selectedColor : colors.titleText,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
           ],
@@ -1607,11 +1610,14 @@ class _SixMobileRecebimentoBottomSheetState
                 color: selecionado ? colors.onAccent : colors.accent,
               ),
               const SizedBox(width: 7),
-              Text(
-                opcao.descricao,
-                style: TextStyle(
-                  color: selecionado ? colors.onAccent : colors.titleText,
-                  fontWeight: FontWeight.w900,
+              Flexible(
+                child: Text(
+                  opcao.descricao,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: selecionado ? colors.onAccent : colors.titleText,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
             ],

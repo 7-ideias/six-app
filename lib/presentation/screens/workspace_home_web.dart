@@ -38,11 +38,13 @@ class WorkspaceHomeWeb extends StatelessWidget {
     required this.compact,
     required this.resolver,
     required this.onNovoAtendimentoTecnico,
+    this.onMetric,
     this.service,
     this.desempenhoProvider,
     this.operacionalProvider,
   });
 
+  final Future<void> Function(WorkspaceHomeSection, String)? onMetric;
   final bool compact;
   final WebNavigationDestinationResolver resolver;
   final VoidCallback onNovoAtendimentoTecnico;
@@ -53,7 +55,6 @@ class WorkspaceHomeWeb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final access = context.watch<ColaboradorAutorizacoesProvider>();
-    final bool isCollaborator = access.ehColaborador;
     return MultiProvider(
       key: ValueKey(
         '${access.idUnicoDoUsuarioCarregado}|${access.empresaIdCarregada}|${access.tipoPerfilUnificado}',
@@ -63,9 +64,9 @@ class WorkspaceHomeWeb extends StatelessWidget {
           create: (_) {
             final WorkspaceHomeProvider provider = WorkspaceHomeProvider(
               service: service,
-              segmented: access.ehAdministrador || access.ehSuperUsuario,
+              canLoad: () => access.podeVerMeuDia,
             );
-            if (!isCollaborator) provider.load();
+            if (access.podeVerMeuDia) provider.load();
             return provider;
           },
         ),
@@ -88,12 +89,15 @@ class WorkspaceHomeWeb extends StatelessWidget {
         ChangeNotifierProvider<HomeBannersProvider>(
           create: (_) {
             final HomeBannersProvider provider = HomeBannersProvider();
-            unawaited(provider.carregar());
+            if (access.ehAdministrador || access.ehColaborador) {
+              unawaited(provider.carregar());
+            }
             return provider;
           },
         ),
       ],
       child: _WorkspaceHomeContent(
+        onMetric: onMetric,
         compact: compact,
         resolver: resolver,
         onNovoAtendimentoTecnico: onNovoAtendimentoTecnico,
@@ -106,11 +110,13 @@ enum _WorkspaceHomeView { operational, performance }
 
 class _WorkspaceHomeContent extends StatefulWidget {
   const _WorkspaceHomeContent({
+    required this.onMetric,
     required this.compact,
     required this.resolver,
     required this.onNovoAtendimentoTecnico,
   });
 
+  final Future<void> Function(WorkspaceHomeSection, String)? onMetric;
   final bool compact;
   final WebNavigationDestinationResolver resolver;
   final VoidCallback onNovoAtendimentoTecnico;
@@ -162,8 +168,6 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
         context.watch<DesempenhoColaboradorHomeProvider>();
     final ColaboradorHomeOperacionalProvider operacional =
         context.watch<ColaboradorHomeOperacionalProvider>();
-    final HomeBannersProvider homeBanners =
-        context.watch<HomeBannersProvider>();
     final ThemeData webTheme = WebThemeTokens.applyTo(
       Theme.of(context),
       palette: WebThemeTokens.of(context),
@@ -184,14 +188,6 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
         }
       });
     }
-    if (!homeBanners.carregando) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted && !homeBanners.carregando) {
-          unawaited(homeBanners.carregar());
-        }
-      });
-    }
-
     if (hasOperationalAccess &&
         !operacional.loading &&
         operacional.needsLoad(
@@ -233,6 +229,7 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                 decoration: BoxDecoration(color: tokens.workspaceBackground),
                 child: SixWebPageShell.scrollable(
                   child: SixWebPageScrollArea(child: SingleChildScrollView(
+                    key: PageStorageKey(('workspace-home', autorizacoes.empresaIdCarregada)),
                     padding: SixWebPageShell.scrollPadding,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -333,10 +330,17 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                           ),
                           SixWebPageShell.sectionGap,
                         ],
-                        if ((isAdminUser || isSuperUser) &&
+                        if (autorizacoes.podeVerMeuDia &&
                             _selectedView ==
                                 _WorkspaceHomeView.operational) ...<Widget>[
                           WorkspaceTodayWeb(
+                            onMetric: widget.onMetric == null ? null : (section, key) async {
+                              await widget.onMetric!(section, key);
+                              // The standard stock list is a dialog over the existing home.
+                              if (section == WorkspaceHomeSection.stock && context.mounted) {
+                                await provider.load(sections: {section});
+                              }
+                            },
                             provider: provider,
                             companyName: _resolveCompanyName(context, empresa),
                             onOpen:
@@ -417,66 +421,8 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                           _WorkspaceHomeLoading(compact: narrow)
                         else if (initialError)
                           _WorkspaceHomeError(onRetry: provider.reload)
-                        else if (home != null) ...<Widget>[
+                        else if (home != null || !autorizacoes.podeVerMeuDia) ...<Widget>[
                           if (isAdminUser) ...<Widget>[
-                            _WorkspaceHomeRoleHeader(
-                              icon: Icons.dashboard_customize_outlined,
-                              title: _text(
-                                context,
-                                'workspaceHome.adminBlock.title',
-                                'Bloco ADMIN',
-                              ),
-                              subtitle: _text(
-                                context,
-                                'workspaceHome.adminBlock.subtitle',
-                                'Resumo operacional e ações do comércio atual.',
-                              ),
-                            ),
-                            SixWebPageShell.sectionGap,
-                            _WorkspaceHomeSection(
-                              id: 'today',
-                              title: _text(
-                                context,
-                                'workspaceHome.section.today',
-                                'Situação de hoje',
-                              ),
-                              icon: Icons.today_outlined,
-                              child: _TodaySituationGrid(
-                                home: home,
-                                regionalizacao: regionalizacao,
-                              ),
-                            ),
-                            SixWebPageShell.sectionGap,
-                            _WorkspaceHomeSection(
-                              id: 'attention',
-                              title: _text(
-                                context,
-                                'workspaceHome.section.attention',
-                                'Precisa da sua atenção',
-                              ),
-                              icon: Icons.priority_high_rounded,
-                              child: _AttentionList(
-                                home: home,
-                                regionalizacao: regionalizacao,
-                                onOpenTechnicalServices:
-                                    () => _resolve(
-                                      context,
-                                      WebNavigationDestination
-                                          .operationsTechnicalServices,
-                                    ),
-                                onOpenFinancial:
-                                    () => _resolve(
-                                      context,
-                                      WebNavigationDestination.financialAgenda,
-                                    ),
-                                onOpenStock:
-                                    () => _resolve(
-                                      context,
-                                      WebNavigationDestination.catalogStock,
-                                    ),
-                              ),
-                            ),
-                            SixWebPageShell.sectionGap,
                             _WorkspaceHomeSection(
                               id: 'quick-actions',
                               title: _text(
@@ -1051,13 +997,11 @@ class _WorkspaceHomeNoData extends StatelessWidget {
     required this.keySuffix,
     required this.text,
     this.height = 180,
-    this.tone = _HomeTone.statusNeutral,
   });
 
   final String keySuffix;
   final String text;
   final double height;
-  final _HomeTone tone;
 
   @override
   Widget build(BuildContext context) {
@@ -1066,7 +1010,7 @@ class _WorkspaceHomeNoData extends StatelessWidget {
     final _HomeToneStyle toneStyle = _homeToneStyle(
       context,
       tokens,
-      tone,
+      _HomeTone.statusNeutral,
       baseBackground: tokens.surfaceMuted,
     );
 
@@ -1086,9 +1030,7 @@ class _WorkspaceHomeNoData extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Icon(
-            tone == _HomeTone.success
-                ? Icons.check_circle_outline_rounded
-                : Icons.info_outline_rounded,
+            Icons.info_outline_rounded,
             size: 18,
             color: toneStyle.accent,
           ),
@@ -1106,704 +1048,6 @@ class _WorkspaceHomeNoData extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _TodaySituationGrid extends StatelessWidget {
-  const _TodaySituationGrid({required this.home, required this.regionalizacao});
-
-  final WorkspaceHomeModel home;
-  final LocaleSettingsProvider regionalizacao;
-
-  @override
-  Widget build(BuildContext context) {
-    final List<Widget> cards = <Widget>[
-      if (home.cash.available) _cashCard(context),
-      if (home.technicalServices.available) _technicalServicesCard(context),
-      if (home.financial.available && home.financial.receivableToday != null)
-        _financialCard(
-          context,
-          keySuffix: 'receivable-today',
-          icon: Icons.south_west_rounded,
-          title: _text(
-            context,
-            'workspaceHome.financial.receivableToday',
-            'A receber hoje',
-          ),
-          summary: home.financial.receivableToday!,
-        ),
-      if (home.financial.available && home.financial.payableToday != null)
-        _financialCard(
-          context,
-          keySuffix: 'payable-today',
-          icon: Icons.north_east_rounded,
-          title: _text(
-            context,
-            'workspaceHome.financial.payableToday',
-            'A pagar hoje',
-          ),
-          summary: home.financial.payableToday!,
-        ),
-      if (home.stock.available) _stockCard(context),
-    ];
-
-    if (cards.isEmpty) {
-      return _WorkspaceHomeNoData(
-        keySuffix: 'today',
-        height: 128,
-        text: _text(
-          context,
-          'workspaceHome.empty.today',
-          'Nenhum bloco do resumo está disponível para suas permissões.',
-        ),
-      );
-    }
-
-    return _ResponsiveCardGrid(children: cards);
-  }
-
-  Widget _cashCard(BuildContext context) {
-    final bool aberto = home.cash.open == true;
-    final List<String> details = <String>[];
-
-    if (aberto && home.cash.openedAt != null) {
-      details.add(_formatCashOpenedAt(context, home.cash.openedAt!));
-    }
-
-    final String responsavel = home.cash.responsibleName?.trim() ?? '';
-    if (aberto && responsavel.isNotEmpty) {
-      details.add(
-        _template(
-          context,
-          'workspaceHome.cash.responsible',
-          'Aberto por {name}',
-          <String, String>{'name': responsavel},
-        ),
-      );
-    }
-
-    return _SituationCard(
-      keySuffix: 'cash',
-      icon: Icons.payments_outlined,
-      title: _text(context, 'workspaceHome.cash.title', 'Caixa'),
-      value:
-          aberto
-              ? _text(context, 'workspaceHome.cash.open', 'Aberto')
-              : _text(context, 'workspaceHome.cash.closed', 'Fechado'),
-      details: details,
-      tone: aberto ? _HomeTone.success : _HomeTone.statusNeutral,
-    );
-  }
-
-  Widget _technicalServicesCard(BuildContext context) {
-    final int active = home.technicalServices.active ?? 0;
-    return _SituationCard(
-      keySuffix: 'technical-services',
-      icon: Icons.engineering_outlined,
-      title: _text(context, 'workspaceHome.technical.title', 'Assistências'),
-      value: _plural(
-        context,
-        count: active,
-        oneKey: 'workspaceHome.technical.active.one',
-        otherKey: 'workspaceHome.technical.active.other',
-        oneFallback: '1 em andamento',
-        otherFallback: '{count} em andamento',
-      ),
-    );
-  }
-
-  String _formatCashOpenedAt(BuildContext context, DateTime openedAt) {
-    final DateTime localOpenedAt = regionalizacao.dateTimeForDisplay(openedAt);
-    final bool sameOperationalDay =
-        localOpenedAt.year == home.date.year &&
-        localOpenedAt.month == home.date.month &&
-        localOpenedAt.day == home.date.day;
-    final String time = regionalizacao.formatTime(localOpenedAt);
-
-    if (sameOperationalDay) {
-      return _template(
-        context,
-        'workspaceHome.cash.openedAt',
-        'desde {time}',
-        <String, String>{'time': time},
-      );
-    }
-
-    return _template(
-      context,
-      'workspaceHome.cash.openedAtWithDate',
-      'desde {date} às {time}',
-      <String, String>{
-        'date': regionalizacao.formatDate(localOpenedAt),
-        'time': time,
-      },
-    );
-  }
-
-  Widget _financialCard(
-    BuildContext context, {
-    required String keySuffix,
-    required IconData icon,
-    required String title,
-    required WorkspaceHomeFinancialSummary summary,
-  }) {
-    return _SituationCard(
-      keySuffix: keySuffix,
-      icon: icon,
-      title: title,
-      value: regionalizacao.formatCurrency(summary.amount),
-      details: <String>[
-        _plural(
-          context,
-          count: summary.count,
-          oneKey: 'workspaceHome.financial.count.one',
-          otherKey: 'workspaceHome.financial.count.other',
-          oneFallback: '1 conta',
-          otherFallback: '{count} contas',
-        ),
-      ],
-    );
-  }
-
-  Widget _stockCard(BuildContext context) {
-    final int belowMinimum = home.stock.belowMinimum ?? 0;
-    final int withoutStock = home.stock.withoutStock ?? 0;
-    final int negative = home.stock.negative ?? 0;
-    final List<String> details = <String>[
-      if (withoutStock > 0)
-        _plural(
-          context,
-          count: withoutStock,
-          oneKey: 'workspaceHome.stock.withoutStock.one',
-          otherKey: 'workspaceHome.stock.withoutStock.other',
-          oneFallback: '1 sem estoque',
-          otherFallback: '{count} sem estoque',
-        ),
-      if (negative > 0)
-        _plural(
-          context,
-          count: negative,
-          oneKey: 'workspaceHome.stock.negative.one',
-          otherKey: 'workspaceHome.stock.negative.other',
-          oneFallback: '1 negativo',
-          otherFallback: '{count} negativos',
-        ),
-    ];
-
-    return _SituationCard(
-      keySuffix: 'stock',
-      icon: Icons.warehouse_outlined,
-      title: _text(context, 'workspaceHome.stock.title', 'Estoque'),
-      value:
-          belowMinimum > 0
-              ? _plural(
-                context,
-                count: belowMinimum,
-                oneKey: 'workspaceHome.stock.belowMinimum.one',
-                otherKey: 'workspaceHome.stock.belowMinimum.other',
-                oneFallback: '1 abaixo do mínimo',
-                otherFallback: '{count} abaixo do mínimo',
-              )
-              : _text(
-                context,
-                'workspaceHome.stock.noCritical',
-                'Sem alertas críticos',
-              ),
-      details: details,
-      tone: _stockSituationTone(
-        negative: negative,
-        withoutStock: withoutStock,
-        belowMinimum: belowMinimum,
-      ),
-    );
-  }
-}
-
-class _SituationCard extends StatelessWidget {
-  const _SituationCard({
-    required this.keySuffix,
-    required this.icon,
-    required this.title,
-    required this.value,
-    this.details = const <String>[],
-    this.tone = _HomeTone.neutral,
-  });
-
-  final String keySuffix;
-  final IconData icon;
-  final String title;
-  final String value;
-  final List<String> details;
-  final _HomeTone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final _HomeToneStyle toneStyle = _homeToneStyle(
-      context,
-      tokens,
-      tone,
-      neutralAccent: tokens.info,
-      baseBackground: tokens.cardBackground,
-    );
-
-    return Container(
-      key: Key('workspace-home-situation-$keySuffix'),
-      constraints: const BoxConstraints(minHeight: 112),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: tokens.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: toneStyle.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: toneStyle.iconBackground,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 17, color: toneStyle.accent),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: tokens.secondaryText,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: tokens.primaryText,
-              fontWeight: FontWeight.w900,
-              height: 1.12,
-            ),
-          ),
-          if (details.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: <Widget>[
-                for (final String detail in details)
-                  Text(
-                    detail,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: tokens.mutedText,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _AttentionList extends StatelessWidget {
-  const _AttentionList({
-    required this.home,
-    required this.regionalizacao,
-    required this.onOpenTechnicalServices,
-    required this.onOpenFinancial,
-    required this.onOpenStock,
-  });
-
-  final WorkspaceHomeModel home;
-  final LocaleSettingsProvider regionalizacao;
-  final VoidCallback onOpenTechnicalServices;
-  final VoidCallback onOpenFinancial;
-  final VoidCallback onOpenStock;
-
-  @override
-  Widget build(BuildContext context) {
-    final List<_AttentionEntry> entries = _entries(context);
-
-    if (entries.isEmpty) {
-      return _WorkspaceHomeNoData(
-        keySuffix: 'attention',
-        height: 132,
-        text: _text(
-          context,
-          'workspaceHome.empty.attention',
-          'Nenhuma pendência importante agora.',
-        ),
-        tone: _HomeTone.success,
-      );
-    }
-
-    return Column(
-      children: <Widget>[
-        for (int index = 0; index < entries.length; index++) ...<Widget>[
-          if (index > 0) const SizedBox(height: 10),
-          _AttentionCard(entry: entries[index]),
-        ],
-      ],
-    );
-  }
-
-  List<_AttentionEntry> _entries(BuildContext context) {
-    final List<_AttentionEntry> entries = <_AttentionEntry>[];
-
-    if (home.technicalServices.available) {
-      final int late = home.technicalServices.late ?? 0;
-      final int waitingApproval = home.technicalServices.waitingApproval ?? 0;
-      final int readyForPickup = home.technicalServices.readyForPickup ?? 0;
-
-      if (late > 0) {
-        entries.add(
-          _AttentionEntry(
-            keySuffix: 'late-services',
-            tone: _HomeTone.danger,
-            icon: Icons.warning_amber_rounded,
-            title: _plural(
-              context,
-              count: late,
-              oneKey: 'workspaceHome.attention.lateServices.one',
-              otherKey: 'workspaceHome.attention.lateServices.other',
-              oneFallback: '1 serviço atrasado',
-              otherFallback: '{count} serviços atrasados',
-            ),
-            actionLabel: _text(
-              context,
-              'workspaceHome.action.openTechnicalServices',
-              'Abrir assistências',
-            ),
-            onAction: onOpenTechnicalServices,
-          ),
-        );
-      }
-
-      if (waitingApproval > 0) {
-        entries.add(
-          _AttentionEntry(
-            keySuffix: 'waiting-approval',
-            tone: _HomeTone.warning,
-            icon: Icons.rate_review_outlined,
-            title: _plural(
-              context,
-              count: waitingApproval,
-              oneKey: 'workspaceHome.attention.waitingApproval.one',
-              otherKey: 'workspaceHome.attention.waitingApproval.other',
-              oneFallback: '1 orçamento aguardando aprovação',
-              otherFallback: '{count} orçamentos aguardando aprovação',
-            ),
-            actionLabel: _text(
-              context,
-              'workspaceHome.action.openTechnicalServices',
-              'Abrir assistências',
-            ),
-            onAction: onOpenTechnicalServices,
-          ),
-        );
-      }
-
-      if (readyForPickup > 0) {
-        entries.add(
-          _AttentionEntry(
-            keySuffix: 'ready-for-pickup',
-            tone: _HomeTone.info,
-            icon: Icons.inventory_outlined,
-            title: _plural(
-              context,
-              count: readyForPickup,
-              oneKey: 'workspaceHome.attention.readyForPickup.one',
-              otherKey: 'workspaceHome.attention.readyForPickup.other',
-              oneFallback: '1 equipamento pronto para retirada',
-              otherFallback: '{count} equipamentos prontos para retirada',
-            ),
-            actionLabel: _text(
-              context,
-              'workspaceHome.action.openTechnicalServices',
-              'Abrir assistências',
-            ),
-            onAction: onOpenTechnicalServices,
-          ),
-        );
-      }
-    }
-
-    if (home.financial.available) {
-      final WorkspaceHomeFinancialSummary? overdueReceivable =
-          home.financial.overdueReceivable;
-      final WorkspaceHomeFinancialSummary? overduePayable =
-          home.financial.overduePayable;
-
-      if (overdueReceivable != null && overdueReceivable.count > 0) {
-        entries.add(
-          _AttentionEntry(
-            keySuffix: 'overdue-receivable',
-            tone: _HomeTone.financialNegative,
-            icon: Icons.account_balance_wallet_outlined,
-            title: _plural(
-              context,
-              count: overdueReceivable.count,
-              oneKey: 'workspaceHome.attention.overdueReceivable.one',
-              otherKey: 'workspaceHome.attention.overdueReceivable.other',
-              oneFallback: '1 conta a receber vencida',
-              otherFallback: '{count} contas a receber vencidas',
-            ),
-            subtitle: regionalizacao.formatCurrency(overdueReceivable.amount),
-            actionLabel: _text(
-              context,
-              'workspaceHome.action.openFinancial',
-              'Abrir financeiro',
-            ),
-            onAction: onOpenFinancial,
-          ),
-        );
-      }
-
-      if (overduePayable != null && overduePayable.count > 0) {
-        entries.add(
-          _AttentionEntry(
-            keySuffix: 'overdue-payable',
-            tone: _HomeTone.financialNegative,
-            icon: Icons.request_quote_outlined,
-            title: _plural(
-              context,
-              count: overduePayable.count,
-              oneKey: 'workspaceHome.attention.overduePayable.one',
-              otherKey: 'workspaceHome.attention.overduePayable.other',
-              oneFallback: '1 conta a pagar vencida',
-              otherFallback: '{count} contas a pagar vencidas',
-            ),
-            subtitle: regionalizacao.formatCurrency(overduePayable.amount),
-            actionLabel: _text(
-              context,
-              'workspaceHome.action.openFinancial',
-              'Abrir financeiro',
-            ),
-            onAction: onOpenFinancial,
-          ),
-        );
-      }
-    }
-
-    if (home.stock.available) {
-      final int negative = home.stock.negative ?? 0;
-      final int withoutStock = home.stock.withoutStock ?? 0;
-      final int belowMinimum = home.stock.belowMinimum ?? 0;
-
-      if (negative > 0) {
-        entries.add(
-          _AttentionEntry(
-            keySuffix: 'stock-negative',
-            tone: _HomeTone.stockCritical,
-            icon: Icons.remove_circle_outline,
-            title: _plural(
-              context,
-              count: negative,
-              oneKey: 'workspaceHome.attention.stockNegative.one',
-              otherKey: 'workspaceHome.attention.stockNegative.other',
-              oneFallback: '1 produto com estoque negativo',
-              otherFallback: '{count} produtos com estoque negativo',
-            ),
-            actionLabel: _text(
-              context,
-              'workspaceHome.action.openStock',
-              'Abrir estoque',
-            ),
-            onAction: onOpenStock,
-          ),
-        );
-      }
-
-      if (withoutStock > 0) {
-        entries.add(
-          _AttentionEntry(
-            keySuffix: 'stock-without',
-            tone: _HomeTone.stockCritical,
-            icon: Icons.inventory_2_outlined,
-            title: _plural(
-              context,
-              count: withoutStock,
-              oneKey: 'workspaceHome.attention.stockWithout.one',
-              otherKey: 'workspaceHome.attention.stockWithout.other',
-              oneFallback: '1 produto sem estoque',
-              otherFallback: '{count} produtos sem estoque',
-            ),
-            actionLabel: _text(
-              context,
-              'workspaceHome.action.openStock',
-              'Abrir estoque',
-            ),
-            onAction: onOpenStock,
-          ),
-        );
-      }
-
-      if (belowMinimum > 0) {
-        entries.add(
-          _AttentionEntry(
-            keySuffix: 'stock-below',
-            tone: _HomeTone.stockWarning,
-            icon: Icons.low_priority_outlined,
-            title: _plural(
-              context,
-              count: belowMinimum,
-              oneKey: 'workspaceHome.attention.stockBelow.one',
-              otherKey: 'workspaceHome.attention.stockBelow.other',
-              oneFallback: '1 produto abaixo do estoque mínimo',
-              otherFallback: '{count} produtos abaixo do estoque mínimo',
-            ),
-            actionLabel: _text(
-              context,
-              'workspaceHome.action.openStock',
-              'Abrir estoque',
-            ),
-            onAction: onOpenStock,
-          ),
-        );
-      }
-    }
-
-    return entries;
-  }
-}
-
-class _AttentionEntry {
-  const _AttentionEntry({
-    required this.keySuffix,
-    required this.tone,
-    required this.icon,
-    required this.title,
-    required this.actionLabel,
-    required this.onAction,
-    this.subtitle,
-  });
-
-  final String keySuffix;
-  final _HomeTone tone;
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final String actionLabel;
-  final VoidCallback onAction;
-}
-
-class _AttentionCard extends StatelessWidget {
-  const _AttentionCard({required this.entry});
-
-  final _AttentionEntry entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final _HomeToneStyle tone = _homeToneStyle(
-      context,
-      tokens,
-      entry.tone,
-      baseBackground: tokens.cardBackground,
-    );
-
-    return Container(
-      key: Key('workspace-home-attention-${entry.keySuffix}'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: tokens.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: tone.border),
-      ),
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final bool stack = constraints.maxWidth < 620;
-          final Widget leading = Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: tone.iconBackground,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(entry.icon, color: tone.accent, size: 20),
-          );
-          final Widget text = Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  entry.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: tokens.primaryText,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                if (entry.subtitle != null) ...<Widget>[
-                  const SizedBox(height: 4),
-                  Text(
-                    entry.subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: tokens.secondaryText,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          );
-          final Widget action = Align(
-            alignment: stack ? Alignment.centerLeft : Alignment.centerRight,
-            child: TextButton.icon(
-              key: Key('workspace-home-attention-action-${entry.keySuffix}'),
-              style: _homeTextButtonStyle(context: context),
-              onPressed: entry.onAction,
-              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-              label: Text(entry.actionLabel),
-            ),
-          );
-
-          if (stack) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[leading, const SizedBox(width: 12), text],
-                ),
-                const SizedBox(height: 10),
-                action,
-              ],
-            );
-          }
-
-          return Row(
-            children: <Widget>[
-              leading,
-              const SizedBox(width: 12),
-              text,
-              const SizedBox(width: 12),
-              action,
-            ],
-          );
-        },
       ),
     );
   }
@@ -1844,8 +1088,7 @@ class _QuickActions extends StatelessWidget {
           onPressed: onNewTechnicalService,
         ),
       if (permissions.contains(WebNavigationPermission.podeEstornarRecebimentos) ||
-          permissions.contains(WebNavigationPermission.podeReceberNoCaixa) ||
-          permissions.contains(WebNavigationPermission.podeAcessarFinanceiro))
+          permissions.contains(WebNavigationPermission.podeReceberNoCaixa))
         _QuickActionEntry(
           keySuffix: 'cash',
           icon: Icons.payments_outlined,
@@ -1945,13 +1188,7 @@ class _QuickActionButton extends StatelessWidget {
 enum _HomeTone {
   neutral,
   statusNeutral,
-  success,
-  warning,
   danger,
-  info,
-  financialNegative,
-  stockCritical,
-  stockWarning,
 }
 
 @immutable
@@ -2030,20 +1267,8 @@ Color _homeAccentFor(
       return neutralAccent ?? Theme.of(context).colorScheme.primary;
     case _HomeTone.statusNeutral:
       return tokens.statusNeutral;
-    case _HomeTone.success:
-      return tokens.success;
-    case _HomeTone.warning:
-      return tokens.warning;
     case _HomeTone.danger:
       return tokens.danger;
-    case _HomeTone.info:
-      return tokens.info;
-    case _HomeTone.financialNegative:
-      return tokens.financialNegative;
-    case _HomeTone.stockCritical:
-      return tokens.stockCritical;
-    case _HomeTone.stockWarning:
-      return tokens.stockWarning;
   }
 }
 
@@ -2062,55 +1287,8 @@ Color _homeTint(
   );
 }
 
-_HomeTone _stockSituationTone({
-  required int negative,
-  required int withoutStock,
-  required int belowMinimum,
-}) {
-  if (negative > 0 || withoutStock > 0) {
-    return _HomeTone.stockCritical;
-  }
-
-  if (belowMinimum > 0) {
-    return _HomeTone.stockWarning;
-  }
-
-  return _HomeTone.success;
-}
-
 ButtonStyle _homeOutlinedButtonStyle({required BuildContext context}) =>
     SixWebActionStyles.secondary(context);
-
-ButtonStyle _homeTextButtonStyle({required BuildContext context}) =>
-    SixWebActionStyles.text(context);
-
-class _ResponsiveCardGrid extends StatelessWidget {
-  const _ResponsiveCardGrid({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final double maxWidth = constraints.maxWidth;
-        final int columns = (maxWidth / 220).floor().clamp(1, 5);
-        final double itemWidth =
-            (maxWidth - ((columns - 1) * SixWebPageShell.sectionSpacing)) /
-            columns;
-
-        return Wrap(
-          spacing: SixWebPageShell.sectionSpacing,
-          runSpacing: SixWebPageShell.sectionSpacing,
-          children: <Widget>[
-            for (final Widget child in children)
-              SizedBox(width: itemWidth, child: child),
-          ],
-        );
-      },
-    );
-  }
-}
 
 String _resolveUserName(BuildContext context) {
   final UsuarioModel? usuario = UsuarioProvider().usuario;
@@ -2151,20 +1329,4 @@ String _template(
     text = text.replaceAll('{${entry.key}}', entry.value);
   }
   return text;
-}
-
-String _plural(
-  BuildContext context, {
-  required int count,
-  required String oneKey,
-  required String otherKey,
-  required String oneFallback,
-  required String otherFallback,
-}) {
-  return _template(
-    context,
-    count == 1 ? oneKey : otherKey,
-    count == 1 ? oneFallback : otherFallback,
-    <String, String>{'count': count.toString()},
-  );
 }

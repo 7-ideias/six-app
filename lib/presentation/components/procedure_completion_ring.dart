@@ -11,11 +11,11 @@ class ProcedureSummaryBody extends StatelessWidget {
     super.key,
     required this.summary,
     required this.builder,
-    required this.onReload,
+    required this.headerBuilder,
     required this.onOpen,
   });
   final Future<OperationalProcedureAnalytics> summary;
-  final VoidCallback onReload;
+  final Widget Function(bool done) headerBuilder;
   final VoidCallback onOpen;
   final Widget Function(OperationalProcedureAnalytics) builder;
 
@@ -44,26 +44,14 @@ class ProcedureSummaryBody extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              headerBuilder(snapshot.connectionState == ConnectionState.done),
+              const SizedBox(height: 16),
               body,
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: context.t('homeToday.refresh'),
-                    onPressed:
-                        snapshot.connectionState == ConnectionState.done
-                            ? onReload
-                            : null,
-                    icon: const Icon(Icons.refresh_rounded),
-                  ),
-                  Flexible(
-                    child: TextButton.icon(
-                      onPressed: onOpen,
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                      label: Text(context.t('procedimentos.analyticsTitle')),
-                    ),
-                  ),
-                ],
+              TextButton.icon(
+                onPressed: onOpen,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                label: Text(context.t('procedimentos.analyticsTitle')),
               ),
             ],
           );

@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/today_query.dart';
 import '../../domain/services/atendimento_tecnico/ordenacao_assistencia.dart';
 import '../components/mobile/servicos_a_receber_mobile.dart';
 import '../components/assistencia_lista_item.dart';
@@ -204,7 +205,9 @@ class AtendimentosTecnicosMobileListContext {
 }
 
 class AtendimentosTecnicosMobileScreen extends StatefulWidget {
+  final TodayQuery? today;
   const AtendimentosTecnicosMobileScreen({
+    this.today,
     super.key,
     this.modoCaixa = false,
     this.service,
@@ -234,9 +237,13 @@ class AtendimentosTecnicosMobileScreen extends StatefulWidget {
 
 class _AtendimentosTecnicosMobileScreenState
     extends State<AtendimentosTecnicosMobileScreen> {
+  bool _manualOrder = false;
   final _ordem = OrdenacaoAssistencia();
 
-  void _ordenar(CampoAssistencia campo) => setState(() => _ordem.alternar(campo));
+  void _ordenar(CampoAssistencia campo) => setState(() {
+    _manualOrder = true;
+    _ordem.alternar(campo);
+  });
 
   static const String _semTecnicoKey = '__sem_tecnico__';
 
@@ -279,6 +286,11 @@ class _AtendimentosTecnicosMobileScreenState
   @override
   void initState() {
     super.initState();
+    widget.today?.reload = _recarregar;
+    final today = widget.today;
+    if (today != null) {
+      _consulta = _consulta.copyWith(statusKeys: today.initialStatuses);
+    }
     _service = widget.service ?? AtendimentoTecnicoService();
     _pdfShareService =
         widget.pdfShareService ??
@@ -342,7 +354,9 @@ class _AtendimentosTecnicosMobileScreenState
   Future<_AtendimentosTecnicosMobileState> _carregar() async {
     final List<dynamic> results = await Future.wait<dynamic>(<Future<dynamic>>[
       _service.buscarDominiosBase(),
-      _service.listar(status: widget.listContext.statusFilter),
+      widget.today?.indicator == null
+          ? _service.listar(status: widget.listContext.statusFilter)
+          : _service.listarDoDia(widget.today!.indicator!),
       widget.modoCaixa ? Future.value(<ColaboradorUsuarioResumo>[]) : _colaboradorApiClient.listarTecnicosAssistenciaTecnica(),
     ]);
     return _AtendimentosTecnicosMobileState(
@@ -505,6 +519,7 @@ class _AtendimentosTecnicosMobileScreenState
   }
 
   bool get _permitePreferenciasAtendimentosCriados =>
+      widget.today == null &&
       !widget.modoCaixa && widget.listContext.preferenciaFiltrosMobile != null;
 
   bool get _permiteFiltroStatusPagamento =>
@@ -529,7 +544,14 @@ class _AtendimentosTecnicosMobileScreenState
     bool salvarPreferencias = true,
   }) {
     _aplicarBuscaDebounce?.cancel();
-    setState(() => _consulta = consulta.copyWith(page: 0));
+    final statuses = widget.today?.selectStatuses(
+      consulta.statusKeys,
+      settled: consulta.statusPagamento == AtendimentosCriadosStatusPagamentoFiltro.liquidado,
+    );
+    setState(() => _consulta = consulta.copyWith(
+      page: 0,
+      statusKeys: statuses ?? consulta.statusKeys,
+    ));
     if (salvarPreferencias && _permitePreferenciasAtendimentosCriados) {
       _usuarioAlterouFiltros = true;
       _salvarPreferenciasAtendimentosCriadosMobile();
@@ -557,6 +579,7 @@ class _AtendimentosTecnicosMobileScreenState
   }
 
   void _limparConsultaCompleta() {
+    widget.today?.remove();
     _aplicarBuscaDebounce?.cancel();
     _aplicandoPreferencias = true;
     _searchController.clear();
@@ -684,7 +707,8 @@ class _AtendimentosTecnicosMobileScreenState
           statusDisponiveis,
         );
 
-        _ordem.ordenar(filtrados, status: (o) => _statusLabel(o, statusDisponiveis),
+        widget.today?.report(filtrados.length);
+        if (_manualOrder || widget.today?.indicator == null) _ordem.ordenar(filtrados, status: (o) => _statusLabel(o, statusDisponiveis),
             data: _dataReferenciaFiltro);
         return RefreshIndicator(
           onRefresh: _recarregar,
@@ -3338,6 +3362,7 @@ class _AtendimentosTecnicosMobileScreenState
             return false;
           }
           if (statusKeys.isNotEmpty &&
+              !statusKeys.contains(TodayQuery.priorityKey) &&
               !statusKeys.contains(_statusFiltroKeyAtendimento(atendimento))) {
             return false;
           }
@@ -3575,6 +3600,14 @@ class _AtendimentosTecnicosMobileScreenState
   ) {
     final Map<String, _StatusFiltroOption> options =
         <String, _StatusFiltroOption>{};
+    final priority = widget.today?.indicator;
+    if (priority != null) {
+      options[TodayQuery.priorityKey] = _StatusFiltroOption(
+        key: TodayQuery.priorityKey,
+        label: context.t('homeToday.$priority'),
+        count: atendimentos.length,
+      );
+    }
     for (final AtendimentoTecnicoModel atendimento in atendimentos) {
       final String key = _statusFiltroKeyAtendimento(atendimento);
       final String label = _statusLabel(atendimento, statusDisponiveis);

@@ -1,3 +1,6 @@
+import 'package:sixpos/presentation/components/saida_cadastro_produto.dart';
+import 'package:sixpos/core/utils/entrada_produto.dart';
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/presentation/components/catalog_dialog.dart';
@@ -7,9 +10,9 @@ import 'package:sixpos/core/services/http_client_factory.dart';
 import 'package:sixpos/data/models/imagem_sugestao_model.dart';
 import 'package:sixpos/data/services/imagem_sugestao/imagem_sugestao_api_client.dart';
 import 'package:sixpos/presentation/components/imagem_sugestoes_section.dart';
-import 'package:sixpos/data/models/atendimento_mobile_assets_model.dart';
 import 'package:sixpos/presentation/components/modo_catalogo.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart';
+import 'package:sixpos/presentation/components/rascunhos_produto_dialog.dart';
 import 'package:sixpos/presentation/components/validacao_codigo_produto.dart';
 import 'package:sixpos/presentation/components/produto_markup.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
@@ -245,7 +248,6 @@ class _CadastroProdutoMobileScreenState
   bool _herdar = true;
   bool _revisando = false;
   bool _saiu = false;
-  late final _artes = artesCadastro();
   bool _alterado = false;
   bool _estoquePadrao=true,_fracaoPadrao=false,_negativoPadrao=false;
   bool _avancado = false;
@@ -319,7 +321,7 @@ class _CadastroProdutoMobileScreenState
       setState(() => _erroSku = erro == null ? null : erro.nomeProduto == null
           ? context.t('productCode.duplicate')
           : context.t('productCode.duplicateNamed').replaceAll('{nome}', erro.nomeProduto!));
-      if(erro?.restaurarId!=null) await oferecerRestauracao(erro);
+      if (!_confirmandoSaida && erro?.restaurarId != null) await oferecerRestauracao(erro);
       return erro == null;
     } on Exception { return true; }
   }
@@ -340,6 +342,9 @@ class _CadastroProdutoMobileScreenState
 
   Widget _campoSku() => TextFormField(
     controller: _codigoInternoController, focusNode: _focoSku,
+    maxLength: EntradaProduto.sku.limite,
+    buildCounter: EntradaProduto.sku.contador(_codigoInternoController),
+    inputFormatters: [EntradaProduto.sku.filtro(context)],
     enabled: !_gerando,
     decoration: InputDecoration(labelText: _rotulo('sku'), errorText: _erroSku, errorMaxLines: 4,
       suffixIcon: IconButton(tooltip: _rotulo('generate'), onPressed: _gerando ? null : _gerarSku,
@@ -364,11 +369,19 @@ class _CadastroProdutoMobileScreenState
       ProdutoCadastroFormUtils.tryParseDecimal(c.text, numberFormat: _numberFormat());
 
   Widget _valor(TextEditingController c, String chave, {bool dinheiro = true, bool habilitado = true}) {
+    final entrada = dinheiro ? EntradaProduto.moeda : EntradaProduto.quantidade;
     return TextFormField(
+      maxLength: dinheiro ? null : entrada.limite,
+      // A máscara monetária já limita os dígitos, sem contar separadores.
+      buildCounter: entrada.contador(c),
       controller: c, enabled: habilitado, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: dinheiro ? [EntradaMonetaria(_numberFormat())] : null,
+      inputFormatters: dinheiro
+          ? [EntradaMonetaria(_numberFormat(), aoExceder: (n) => entrada.avisar(context, n))]
+          : [entrada.filtro(context)],
       decoration: InputDecoration(labelText: _rotulo(chave), hintText: dinheiro ? _decimalInputHint() : null),
       validator: (s) {
+        final excesso = entrada.erro(context, c.text);
+        if (excesso != null) return excesso;
         final n = _numero(c);
         if ((s ?? '').trim().isEmpty && chave != 'qty') return null;
         if (n == null || !n.isFinite || n < 0 || (chave == 'qty' && n == 0) ||
@@ -503,47 +516,107 @@ class _CadastroProdutoMobileScreenState
     'cofins': _cstCofinsController,
   };
 
-  Future<void> _guardar() async {
-    if (_nomeController.text.trim().isEmpty) {
-      setState(() => _etapaAtual = 0);
-      _focoNome.requestFocus();
-      _notificar('nameRequired');
-      return;
-    }
-    setState(() => _isLoading = true);
-    try {
-      final dados = {
-        'campos': _campos.map((k,v) => MapEntry(k,v.text)),
-        'ativo': _ativo, 'favorito': _favorito, 'catalogo': _disponivelParaCatalogo,
-        'modo': _tipoCadastro, 'avancado':_avancado, 'categoria': _categoriaSelecionadaId,
-        'categoriaNome': _categoriaSelecionadaNome, 'unidade': _categoriaUnidadeMedida,
-        'entrada': _entrada, 'herdar': _herdar, 'comissao': _produtoTemComissaoEspecial,
-        'estoque': _controlaEstoque, 'fracao': _permiteVendaFracionada,
-        'negativo': _permiteEstoqueNegativo, 'alterar': _podeAlterarValorNaHora,
-        'imagens': _imagensParaEnvio.map((i) => i.toJson()).toList(),
-      };
-      await _produtoService.catalogo('rascunhos', metodo: 'POST', dados: {
-        'id': _rascunho, 'tipo': _tipoSelecionado, 'etapa': _etapaAtual,
-        'nome': _nomeController.text.trim(), 'dados': jsonEncode(dados),
-        'restrito': _custoEditavel && _valorCustoController.text.isNotEmpty,
-      });
-      if (mounted) { _saiu = true; Navigator.of(context).pop(false); }
-    } on Exception { _notificar('retry'); }
-    finally { if (mounted) setState(() => _isLoading = false); }
+  // Rascunhos, leitura e valores calculados podem ignorar os formatadores.
+  bool _validarTamanhos() {
+    final erro = EntradaProduto.excesso(_campos, servico: _servicoAtual);
+    if (erro == null) return true;
+    setState(() {
+      if (erro.completo) {
+        _tipoCadastro = 'COMPLETO';
+        _avancado = true;
+      }
+      _etapaAtual = erro.etapa;
+      if (_etapaAtual >= 2) {
+        _abertos.add(_etapaAtual == 2
+            ? 'produto.journey.operationalRulesTitle'
+            : 'produto.journey.fiscalTitle');
+        _revisaoErro++;
+      }
+    });
+    erro.regra.avisar(context, erro.total);
+    return false;
   }
 
-  Future<void> _abrirRascunhos() async {
+  bool _confirmandoSaida = false;
+  late String _estadoInicial;
+  late List<ProdutoImagemModel> _fotosIniciais;
+
+  bool get _ocupadoNaSaida => _isLoading || _gerando ||
+      _imagemSlots.any((slot) => slot.isLoading);
+
+  Map<String, dynamic> _dadosCadastro() => {
+      'campos': _campos.map<String, String>((k, v) => MapEntry(k, v.text)),
+      'ativo': _ativo, 'favorito': _favorito, 'catalogo': _disponivelParaCatalogo,
+      'modo': _tipoCadastro, 'avancado':_avancado, 'categoria': _categoriaSelecionadaId,
+      'categoriaNome': _categoriaSelecionadaNome, 'unidade': _categoriaUnidadeMedida,
+      'entrada': _entrada, 'herdar': _herdar, 'comissao': _produtoTemComissaoEspecial,
+      'estoque': _controlaEstoque, 'fracao': _permiteVendaFracionada,
+      'negativo': _permiteEstoqueNegativo, 'alterar': _podeAlterarValorNaHora,
+  };
+
+  // Trocar de etapa ou receber as regras padrão do comércio não é uma edição.
+  String _estadoAtual() {
+    final dados = _dadosCadastro()
+      ..remove('categoriaNome')
+      ..remove('avancado')
+      ..['tipo'] = _tipoSelecionado;
+    final campos = dados['campos'] as Map<String, String>;
+    campos.updateAll((_, valor) => valor.trim());
+    if (!_isModoEdicao && _rascunho == null) dados.remove('modo');
+    if (_herdar) {
+      dados.removeWhere((k, _) => const {'estoque', 'fracao', 'negativo'}.contains(k));
+    }
+    return jsonEncode(dados);
+  }
+
+  void _marcarInicio() {
+    _estadoInicial = _estadoAtual();
+    _fotosIniciais = _imagensParaEnvio;
+  }
+
+  bool get _temMudancas {
+    // Um produto duplicado já começa preenchido e ainda não foi persistido.
+    if (_conflitoRevisado || (!_isModoEdicao && _rascunho == null &&
+        widget.produtoParaEdicao != null && _campos['nome']!.text.trim().isNotEmpty)) {
+      return true;
+    }
+    if (_estadoInicial != _estadoAtual()) return true;
+    final fotos = _imagensParaEnvio;
+    if (fotos.length != _fotosIniciais.length) return true;
+    for (var i = 0; i < fotos.length; i++) {
+      if (!identical(fotos[i], _fotosIniciais[i])) return true;
+    }
+    return false;
+  }
+
+  Future<void> _guardar(String nome) async {
+    if (!mounted || _isModoEdicao || _ocupadoNaSaida || nome.isEmpty) {
+      throw StateError('draft.unavailable');
+    }
+    if (_nomeController.text.trim() != nome) _nomeController.text = nome;
+    if (!_validarTamanhos()) throw StateError('draft.invalid');
+    final dados = _dadosCadastro()
+      ..['imagens'] = _imagensParaEnvio.map((i) => i.toJson()).toList();
+    final resposta = await _produtoService.catalogo('rascunhos', metodo: 'POST', dados: {
+      'id': _rascunho, 'tipo': _tipoSelecionado, 'etapa': _etapaAtual,
+      'nome': nome, 'dados': jsonEncode(dados),
+      'restrito': _custoEditavel && _valorCustoController.text.isNotEmpty,
+    });
+    final id = resposta['id'];
+    if (id is! String || id.isEmpty) throw StateError('draft.missingId');
+    _rascunho = id;
+  }
+
+  Future<void> _abrirRascunhos(List<dynamic> lista) async {
     try {
-      final lista = await _produtoService.catalogo('rascunhos') as List;
       if (!mounted) return;
-      final id = await showDialog<String>(context: context, builder: (ctx) => catalogDialog(
-        icon: const Icon(Icons.drafts_outlined),
-        title: Text(_rotulo('drafts')), scrollable: true,
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (lista.isEmpty) Text(_rotulo('empty')),
-          for (final r in lista) ListTile(title: Text(r['nome']), subtitle: Text(r['data']),
-              onTap: () => Navigator.pop(ctx, r['_id'])),
-        ]), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('cancel')))]));
+      final id = await mostrarRascunhosProduto(
+        context: context,
+        lista: lista,
+        excluir: (id) async {
+          await _produtoService.catalogo('rascunhos/$id', metodo: 'DELETE');
+        },
+      );
       if (id == null || !mounted) return;
       final r = await _produtoService.catalogo('rascunhos/$id');
       if (!mounted) return;
@@ -570,27 +643,38 @@ class _CadastroProdutoMobileScreenState
         for (int i = 0; i < _imagemSlots.length; i++) {
           _imagemSlots[i].image = i < fotos.length ? ProdutoImagemModel.fromJson(fotos[i]) : null;
         }
-        _alterado = true;
+        _alterado = false;
       });
+      _marcarInicio();
       _carregarCategoriasCatalogo();
     } on Exception { _notificar('retry'); }
   }
 
-  Future<void> _sair() async {
-    if (_isLoading || _saiu) return;
-    if (_alterado || (!_isModoEdicao && (_nomeController.text.isNotEmpty || _imagensParaEnvio.isNotEmpty))) {
-      final acao = await showDialog<String>(context: context, builder: (ctx) => catalogDialog(
-        icon: const Icon(Icons.exit_to_app),
-        title: Text(_rotulo('leave')), content: Text(_nomeController.text),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('resume'))),
-          TextButton(onPressed: () => Navigator.pop(ctx,'discard'), child: Text(_rotulo('discard'))),
-          if (!_isModoEdicao) FilledButton(onPressed: () => Navigator.pop(ctx,'draft'), child: Text(_rotulo('draft'))),
-        ]));
-      if (!mounted || acao == null) return;
-      if (acao == 'draft') { await _guardar(); return; }
+  Future<void> _sair({bool direto = false}) async {
+    if (_saiu || _confirmandoSaida || _ocupadoNaSaida) return;
+    if (direto && !_validarTamanhos()) return;
+    _confirmandoSaida = true;
+    try {
+      if (direto || _temMudancas) {
+        FocusScope.of(context).unfocus();
+        final sair = await confirmarSaidaProduto(
+          context: context,
+          web: false,
+          nome: _nomeController.text,
+          etapa: _rotulosEtapas[_etapaAtual],
+          rotuloNome: _servicoAtual ? _rotulo('serviceName') : context.t('six.exit.name'),
+          direto: direto,
+          salvar: _isModoEdicao ? null : _guardar,
+        );
+        if (!mounted || !sair) return;
+      }
+      if (mounted) {
+        _saiu = true;
+        Navigator.of(context).pop(false);
+      }
+    } finally {
+      _confirmandoSaida = false;
     }
-    if (mounted) { _saiu = true; Navigator.of(context).pop(false); }
   }
 
   Future<void> _sucesso(ProdutoModel produto) async {
@@ -627,6 +711,7 @@ class _CadastroProdutoMobileScreenState
           _nomeIgual = null; _erroSku = null; _herdar = true; _revisando = false;
           _alterado = false; _avancado = _cadastroCompleto;
         });
+        _marcarInicio();
         return;
       }
     }
@@ -713,6 +798,7 @@ class _CadastroProdutoMobileScreenState
     _preencherCamposSeModoEdicao();
     _nomeController.addListener((){if(mounted)setState(()=>_sugestoes=[]);});
     _iniciarCatalogo();
+    _marcarInicio();
     carregarUnidades();
     _carregarCategoriasCatalogo();
 
@@ -1036,6 +1122,7 @@ class _CadastroProdutoMobileScreenState
   }
 
   Future<void> _salvar() async {
+    if (!_validarTamanhos()) return;
     if (_nomeController.text.trim().isEmpty ||
         (!_servicoAtual && campoCodigo.text.trim().isNotEmpty && campoCodigo.text.trim()!=codigoOriginal && !gtinValido(campoCodigo.text.trim()))) {
       setState(()=>_etapaAtual=0);_notificar('invalid');return;
@@ -1109,6 +1196,7 @@ class _CadastroProdutoMobileScreenState
           _herdar=escolha.$1.herdarRegras;
           for(final s in _imagemSlots){s.reset();}
           _preencherCamposSeModoEdicao();
+          _marcarInicio();
           _etapaAtual=0;
           _alterado=escolha.$2;
         });
@@ -1417,8 +1505,12 @@ class _CadastroProdutoMobileScreenState
     bool codigoProduto = false,
     int maxLines = 1,
   }) {
+    final entrada = EntradaProduto.doCampo(_campos, controller);
     return TextFormField(
       controller: controller,
+      maxLength: entrada.limite,
+      buildCounter: EntradaPessoa.contador,
+      inputFormatters: entrada.integral ? [entrada.filtro(context)] : null,
       keyboardType: keyboardType,
       maxLines: maxLines,
       cursorColor: _accentColor,
@@ -1445,6 +1537,8 @@ class _CadastroProdutoMobileScreenState
           ),
       autovalidateMode: codigoProduto ? AutovalidateMode.onUserInteraction : null,
       validator: (value) {
+        final excesso = entrada.erro(context, value ?? '');
+        if (excesso != null) return excesso;
         if (codigoProduto && (value ?? '').trim().isNotEmpty &&
             value != codigoOriginal && !gtinValido(value!.trim())) return _rotulo('badCode');
         if (codigoProduto && CodigoProduto.excedeLimite(
@@ -2216,6 +2310,11 @@ class _CadastroProdutoMobileScreenState
             onPressed:()async{
               final codigo=await Navigator.of(context).push<String>(MaterialPageRoute(builder:(_)=>const LeitorCatalogo()));
               if(!mounted||codigo==null)return;
+              final tamanho = EntradaProduto.codigo.contar(codigo);
+              if (tamanho > EntradaProduto.codigo.limite) {
+                EntradaProduto.codigo.avisar(context, tamanho);
+                return;
+              }
               setState((){campoCodigo.text=codigo;_alterado=true;});
               codigoAlterado(codigo);
             }),
@@ -2397,41 +2496,14 @@ class _CadastroProdutoMobileScreenState
     return reduzirMovimento ? Duration.zero : duration;
   }
 
-  Widget _buildTipoCadastroSelector() {
-    return _buildSectionCard(
-      title: _t('produto.journey.modeTitle', 'Escolha o nível do cadastro'),
-      subtitle: _t(
-        'produto.journey.modeSubtitle',
-        'Você pode começar simples e completar as informações depois.',
-      ),
-      icon: Icons.route_outlined,
-      child: Column(
-        children: <Widget>[
-          _CadastroModeOptionMobile(
-            artes:_artes,
-            icon: Icons.bolt_outlined,
-            title: _t('produto.journey.summaryTitle', 'Cadastro resumido'),
-            subtitle: _t(
-              'produto.journey.summarySubtitle',
-              'Para colocar o item em operação rapidamente.',
-            ),
-            selected: _jornadaIniciada && !_cadastroCompleto,
-            onTap: () => _selecionarTipoCadastro('RESUMIDO'),
-          ),
-          SizedBox(height: 10),
-          _CadastroModeOptionMobile(
-            artes:_artes,
-            icon: Icons.fact_check_outlined,
-            title: _t('produto.journey.completeTitle', 'Cadastro completo'),
-            subtitle: _t(
-              'produto.journey.completeSubtitle',
-              'Inclui regras operacionais e dados fiscais opcionais.',
-            ),
-            selected: _jornadaIniciada && _cadastroCompleto,
-            onTap: () => _selecionarTipoCadastro('COMPLETO'),
-          ),
-        ],
-      ),
+  Widget _buildTipoCadastroSelector({double? alturaDisponivelMobile}) {
+    return EscolhaCadastroProduto(
+      web: false,
+      alturaDisponivelMobile: alturaDisponivelMobile,
+      selecionado: _jornadaIniciada ? _tipoCadastro : null,
+      escolher: _selecionarTipoCadastro,
+      listar: () async => await _produtoService.catalogo('rascunhos') as List,
+      abrir: _abrirRascunhos,
     );
   }
 
@@ -3148,12 +3220,13 @@ class _CadastroProdutoMobileScreenState
   Widget build(BuildContext context) {
     registrarAcessoVisivel(context, _isModoEdicao ? null : _tipoSelecionado == 'SERVICO' ? PermissaoColaborador.servicos : PermissaoColaborador.produtos);
     return PopScope(
-      canPop: _saiu || (!_alterado && _nomeController.text.isEmpty && _imagensParaEnvio.isEmpty),
+      canPop: _saiu,
       onPopInvokedWithResult: (didPop, result) { if (!didPop) _sair(); },
       child: SixMobilePageShell(
+      leading: BackButton(onPressed: () => _sair(), color: _titleTextColor),
       title: _isModoEdicao
           ? _t('produto.mobile.editProductTitle', 'Editar produto')
-          : _t('produto.mobile.createProductTitle', 'Cadastrar produto'),
+          : context.t('produto.journey.create'),
       backgroundColor: _backgroundColor,
       primaryColor: _primaryColor,
       secondaryColor: _secondaryColor,
@@ -3197,6 +3270,26 @@ class _CadastroProdutoMobileScreenState
             ScrollController scrollController,
             double topInset,
           ) {
+            if (!_jornadaIniciada) {
+              return SafeArea(
+                top: false,
+                child: LayoutBuilder(builder: (context, viewport) {
+                  final margem = EdgeInsets.fromLTRB(16, topInset + 16, 16, 16);
+                  final altura = math.max(0.0, viewport.maxHeight - margem.vertical);
+                  return SingleChildScrollView(
+                    controller: scrollController,
+                    padding: margem,
+                    child: _buildStaggeredEntry(
+                      delay: const Duration(milliseconds: 110),
+                      child: KeyedSubtree(
+                        key: const ValueKey('produto-tipo-cadastro-expandido-mobile'),
+                        child: _buildTipoCadastroSelector(alturaDisponivelMobile: altura),
+                      ),
+                    ),
+                  );
+                }),
+              );
+            }
             return SafeArea(
               top: false,
               child: Form(
@@ -3224,10 +3317,6 @@ class _CadastroProdutoMobileScreenState
                       child: _buildTipoCadastroControl(),
                     ),
                     SizedBox(height: 16),
-                      if (!_jornadaIniciada)
-                        TextButton.icon(onPressed: _abrirRascunhos, icon: const Icon(Icons.drafts_outlined), label: Text(_rotulo('drafts'))),
-                      if (_jornadaIniciada && !_isModoEdicao)
-                        TextButton.icon(onPressed: _isLoading ? null : _guardar, icon: const Icon(Icons.save_outlined), label: Text(_rotulo('draft'))),
                       if (_jornadaIniciada)
                     AnimatedSwitcher(
                       duration: Duration(milliseconds: 220),
@@ -3246,10 +3335,11 @@ class _CadastroProdutoMobileScreenState
   }
 
   Widget _buildBottomActionBar() {
+    final teclado = MediaQuery.viewInsetsOf(context).bottom > 0;
     return SafeArea(
       top: false,
       child: Container(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 14),
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: teclado ? 2 : 10),
         decoration: BoxDecoration(
           color: _surfaceColor,
           border: Border(top: BorderSide(color: _borderColor)),
@@ -3261,149 +3351,77 @@ class _CadastroProdutoMobileScreenState
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: _isLoading ? null : _voltarEtapa,
-                child: Text(
-                  _etapaAtual == 0
-                      ? _t('common.cancel', 'Cancelar')
-                      : _t('common.back', 'Voltar'),
+            if (!_isModoEdicao) ...[
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  visualDensity: teclado ? VisualDensity.compact : VisualDensity.standard,
+                  minimumSize: Size(0, teclado ? 36 : 44),
                 ),
+                onPressed: _ocupadoNaSaida ? null : () => _sair(direto: true),
+                icon: const Icon(Icons.save_outlined, size: 18),
+                label: Text(_rotulo('draft'), textAlign: TextAlign.center),
               ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: FilledButton.icon(
-                onPressed: _isLoading
-                    ? null
-                    : (_etapaAtual == _totalEtapas - 1
-                          ? _salvar
-                          : _avancarEtapa),
-                icon: _isLoading
-                    ? SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: SixMobilePalette.onPrimary,
-                        ),
-                      )
-                    : Icon(
-                        _etapaAtual == _totalEtapas - 1
-                            ? Icons.save_outlined
-                            : Icons.arrow_forward_rounded,
-                      ),
-                label: Text(
-                  _isLoading
-                      ? _t('common.saving', 'Salvando...')
-                      : (_etapaAtual < _totalEtapas - 1
-                            ? _t('common.continue', 'Continuar')
-                            : (_isModoEdicao
-                                  ? _t(
-                                      'produto.mobile.saveEdit',
-                                      'Salvar edição',
-                                    )
-                                  : _t(
-                                      'produto.mobile.saveProduct',
-                                      'Salvar produto',
-                                    ))),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CadastroModeOptionMobile extends StatelessWidget {
-  final Future<AtendimentoMobileAssetsModel?> artes;
-  const _CadastroModeOptionMobile({required this.artes,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.sixMobileColors;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: title,
-      child: Material(
-        color: selected
-            ? colors.softAccentSurface
-            : colors.surface,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
-            padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: selected
-                    ? colors.strongBorder
-                    : colors.border,
-                width: selected ? 1.4 : 1,
-              ),
-            ),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: colors.iconSurface,
-                    borderRadius: BorderRadius.circular(14),
+              SizedBox(height: teclado ? 0 : 8),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _isLoading ? null : _voltarEtapa,
+                    child: Text(
+                      _etapaAtual == 0
+                          ? _t('common.cancel', 'Cancelar')
+                          : _t('common.back', 'Voltar'),
+                    ),
                   ),
-                  child: ArteCadastro(artes:artes,icon:icon,color:colors.accent),
                 ),
                 SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        title,
-                        style: TextStyle(
-                          color: colors.titleText,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          color: colors.mutedText,
-                          fontSize: 12,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
+                  flex: 2,
+                  child: FilledButton.icon(
+                    onPressed: _isLoading
+                        ? null
+                        : (_etapaAtual == _totalEtapas - 1
+                              ? _salvar
+                              : _avancarEtapa),
+                    icon: _isLoading
+                        ? SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: SixMobilePalette.onPrimary,
+                            ),
+                          )
+                        : Icon(
+                            _etapaAtual == _totalEtapas - 1
+                                ? Icons.save_outlined
+                                : Icons.arrow_forward_rounded,
+                          ),
+                    label: Text(
+                      _isLoading
+                          ? _t('common.saving', 'Salvando...')
+                          : (_etapaAtual < _totalEtapas - 1
+                                ? _t('common.continue', 'Continuar')
+                                : (_isModoEdicao
+                                      ? _t(
+                                          'produto.mobile.saveEdit',
+                                          'Salvar edição',
+                                        )
+                                      : _t(
+                                          'produto.mobile.saveProduct',
+                                          'Salvar produto',
+                                        ))),
+                    ),
                   ),
                 ),
-                SizedBox(width: 8),
-                if (selected) Icon(Icons.check_circle_rounded, color: colors.primary)
-                    else IconButton(onPressed:onTap,tooltip:context.t('six.start'),icon:const Icon(Icons.arrow_forward_rounded)),
               ],
             ),
-          ),
+          ],
         ),
       ),
     );

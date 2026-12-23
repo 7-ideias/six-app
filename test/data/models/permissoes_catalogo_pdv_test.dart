@@ -5,6 +5,28 @@ import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/data/models/produto_model.dart';
 
 void main() {
+  test('convite restrito, edição independente e leitura de acesso legado', () {
+    final selecao = {
+      PermissaoColaborador.receber,
+      PermissaoColaborador.estornar,
+      PermissaoColaborador.perdas,
+    };
+    final convite = PermissaoColaborador.codigosConvite(selecao);
+    expect(convite, containsAll(['CAIXA_RECEBER', 'CAIXA_RECEBER_PROPRIAS',
+      'CAIXA_ESTORNAR_PROPRIOS', 'VENDAS_PERDAS_PROPRIAS']));
+    expect(convite, isNot(contains('FINANCEIRO_ACESSAR')));
+    final dados = <String, dynamic>{
+      'objLancamentosFinanceirosPode': {'podeReceberNoCaixa': true},
+    };
+    expect(PermissaoColaborador.ler(dados), containsAll([
+      PermissaoColaborador.financeiroEmpresa, PermissaoColaborador.receberTodas,
+    ]));
+    selecao.add(PermissaoColaborador.estornarTodos);
+    PermissaoColaborador.aplicar(dados, selecao);
+    expect(PermissaoColaborador.ler(dados), selecao);
+    expect(dados['permissoesAdicionais'], isNot(contains('CAIXA_ESTORNAR_PROPRIOS')));
+  });
+
   test(
     'cadastro por código independe de editar produtos e receber no caixa',
     () {
@@ -28,7 +50,12 @@ void main() {
       };
 
       for (final p in PermissaoColaborador.values.where((p) => p.usaAutorizacoesDoCadastro)) {
-        final selecao = {p, if (p.operacaoAssistencia) PermissaoColaborador.assistencia};
+        final selecao = {
+          p,
+          if (p.operacaoAssistencia) PermissaoColaborador.assistencia,
+          for (final entry in PermissaoColaborador.alcances.entries)
+            if (entry.value == p) entry.key,
+        };
         PermissaoColaborador.aplicar(dados, selecao);
         expect(PermissaoColaborador.ler(dados), selecao);
         expect(dados['objVendasPode']['comissaoDeVendas'], 4);

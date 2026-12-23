@@ -1,3 +1,6 @@
+import '../components/novo_acesso.dart' show registrarEspacoFinanceiroVisivel;
+import 'package:sixpos/presentation/components/today_page_items.dart';
+import 'package:sixpos/data/models/today_query.dart';
 import '../../core/utils/numero_publico.dart';
 import '../../data/models/agenda_financeira_origem.dart';
 import 'consulta_vendas_mobile_screen.dart' show showVendaDetalheMobileSheet;
@@ -54,7 +57,9 @@ import 'agenda_financeira_lancamento_mobile_edit_screen.dart';
 enum AgendaContasMobile { receber, pagar }
 
 class AgendaFinanceiraMobileScreen extends StatefulWidget {
+  final TodayQuery? today;
   const AgendaFinanceiraMobileScreen({
+    this.today,
     super.key,
     this.lancamentoService,
     this.acoesFinanceiras,
@@ -157,6 +162,7 @@ class _AgendaFinanceiraMobileScreenState
         _service.espacoFinanceiro == espaco)
       return;
     setState(() {
+      widget.today?.remove(refresh: false);
       _trocandoEspaco = true;
       _gruposAgenda.clear();
       _itensConfirmados.clear();
@@ -314,6 +320,22 @@ class _AgendaFinanceiraMobileScreenState
   List<String> _formasPagamentoFiltro = <String>['Todos'];
   List<CentroCustoModel> _centrosCusto = <CentroCustoModel>[];
 
+  static const _allDates = 'ALL_DATES';
+  bool _pendingToday = false;
+
+  void _checkTodayFilters() {
+    final today = widget.today;
+    if (today == null || today.indicator == null) return;
+    final period = _periodoRequest();
+    final incompatible =
+        _tipoSelecionado != (today.receivable ? 'Receber' : 'Pagar') ||
+        (_periodoSelecionado != _allDates &&
+            !today.acceptsPeriod(period.dataInicio, period.dataFim, _hojeNormalizado())) ||
+        !{'Parcial', 'Pendente', today.dueStatus}
+            .contains(_statusSelecionado);
+    if (incompatible) today.remove(refresh: false);
+  }
+
   int _abaSelecionada = 0;
   final Set<String> _diasCalendarioExpandidos = <String>{};
   String _periodoSelecionado = 'Próximos 7 dias';
@@ -330,6 +352,7 @@ class _AgendaFinanceiraMobileScreenState
   bool _usuarioAlterouFiltros = false;
   String? _erroConsulta;
   DateTime? _ultimaConsultaEm;
+  String? _espacoConsultado;
 
   final List<Map<String, dynamic>> _gruposAgenda = <Map<String, dynamic>>[];
   final List<Map<String, dynamic>> _itensConfirmados = <Map<String, dynamic>>[];
@@ -337,6 +360,25 @@ class _AgendaFinanceiraMobileScreenState
   @override
   void initState() {
     super.initState();
+    final today = widget.today;
+    if (today != null) {
+      _periodos.add(_allDates);
+      today.reload = () {
+        if (!mounted) return;
+        setState(() {
+          _tipoSelecionado = 'Todos';
+          _statusSelecionado = 'Todos';
+          if (_periodoSelecionado == 'Hoje') _periodoSelecionado = _allDates;
+          _gruposAgenda.clear();
+        });
+        _consultar();
+      };
+      _periodoSelecionado = today.indicator != null && !today.overdue ? 'Hoje' : _allDates;
+      if (today.indicator != null) {
+        _tipoSelecionado = today.receivable ? 'Receber' : 'Pagar';
+        _statusSelecionado = today.dueStatus;
+      }
+    }
     final DateTime hoje = _hojeNormalizado();
     _dataInicioPersonalizada = DateTime(hoje.year, hoje.month, 1);
     _dataFimPersonalizada = hoje;
@@ -367,6 +409,7 @@ class _AgendaFinanceiraMobileScreenState
   }
 
   Future<void> _restaurarPreferenciasAgendaFinanceiraMobile() async {
+    if (widget.today != null) return;
     final PreferenciasIndividuaisDoUsuarioModel? preferencias =
         await _usuarioService.carregarPreferenciasIndividuaisDoCache();
     if (!mounted || preferencias == null || _usuarioAlterouFiltros) return;
@@ -376,6 +419,7 @@ class _AgendaFinanceiraMobileScreenState
   }
 
   Future<void> _restaurarPreferenciasAgendaFinanceiraMobileBackend() async {
+    if (widget.today != null) return;
     try {
       if (_usuarioProvider.usuario == null) {
         await _usuarioService.buscarDadosDoUsuario_atualizaProviders();
@@ -466,6 +510,7 @@ class _AgendaFinanceiraMobileScreenState
   }
 
   void _salvarPreferenciasAgendaFinanceiraMobile() {
+    if (widget.today != null) return;
     if (_aplicandoPreferencias) return;
     _usuarioAlterouFiltros = true;
     if (_visaoContas ||
@@ -569,7 +614,7 @@ class _AgendaFinanceiraMobileScreenState
         (_tipoSelecionado == 'Receber' && item['tipo'] == 'receber') ||
         (_tipoSelecionado == 'Pagar' && item['tipo'] == 'pagar');
     final statusOk =
-        _statusSelecionado == 'Todos' || item['status'] == _statusSelecionado;
+        _usingDueStatus || _statusSelecionado == 'Todos' || item['status'] == _statusSelecionado;
     final formaOk =
         _formasPagamentoSelecionadas.isEmpty ||
         _codigosTipoRecebimentoFiltro().contains(
@@ -584,7 +629,12 @@ class _AgendaFinanceiraMobileScreenState
   }
 
   Future<void> _consultar({bool mostrarFeedback = false}) async {
-    if (_carregando) return;
+    if (_carregando) {
+      if (widget.today != null) _pendingToday = true;
+      return;
+    }
+    _checkTodayFilters();
+    final version = widget.today?.revision;
     final String? erroPeriodo = _validarPeriodoSelecionado();
     if (erroPeriodo != null) {
       ScaffoldMessenger.of(
@@ -597,9 +647,12 @@ class _AgendaFinanceiraMobileScreenState
       final request = _buildRequest();
       final resultado = await _service.consultarAgendaEmParalelo(request);
       if (!mounted) return;
+      if (version != widget.today?.revision) return;
       _aplicarAgenda(resultado.agenda);
       _aplicarConfirmados(resultado.valoresConfirmados);
       _sincronizarValoresConfirmadosNosLancamentos();
+      _espacoConsultado = _service.espacoFinanceiro;
+      widget.today?.report(_itensAgenda.length);
       _ultimaConsultaEm = DateTime.now().toUtc();
       _erroConsulta = null;
       if (!resultado.valoresConfirmadosDisponiveis) {
@@ -638,12 +691,17 @@ class _AgendaFinanceiraMobileScreenState
         ),
       );
     } finally {
+      if (mounted && _pendingToday) {
+        _pendingToday = false;
+        Future.microtask(() { if (mounted) _consultar(); });
+      }
       if (mounted) setState(() => _carregando = false);
     }
   }
 
   AgendaFinanceiraConsultaRequest _buildRequest() {
     return AgendaFinanceiraConsultaRequest(
+      indicador: widget.today?.indicator,
       periodo: _periodoRequest(),
       filtros: AgendaFinanceiraFiltrosRequest(
         tipo: _tipoSelecionado == 'Todos'
@@ -747,6 +805,12 @@ class _AgendaFinanceiraMobileScreenState
   AgendaFinanceiraPeriodoRequest _periodoRequest() {
     final hoje = _hojeNormalizado();
     switch (_periodoSelecionado) {
+      case _allDates:
+        return AgendaFinanceiraPeriodoRequest(
+          modo: 'TODOS_VENCIMENTOS',
+          dataInicio: _hojeNormalizado(),
+          dataFim: _hojeNormalizado(),
+        );
       case 'Hoje':
         return AgendaFinanceiraPeriodoRequest(
           modo: 'HOJE',
@@ -949,7 +1013,12 @@ class _AgendaFinanceiraMobileScreenState
     return _descricaoPorCodigoTipoFormaPagamento[normalizado];
   }
 
+  // The due-date aggregate also includes partially settled entries.
+  bool get _usingDueStatus => widget.today?.indicator != null &&
+      _statusSelecionado == widget.today!.dueStatus;
+
   List<String> _statusFiltro() {
+    if (_usingDueStatus) return const [];
     switch (_statusSelecionado) {
       case 'Previsto':
         return <String>['PREVISTO'];
@@ -1568,6 +1637,9 @@ class _AgendaFinanceiraMobileScreenState
     if (acesso != null && !acesso.espacosFinanceiros.contains(_service.espacoFinanceiro)) {
       return Scaffold(appBar: AppBar(), body: Center(child: Text(context.t('finance.accessUnavailable'))));
     }
+    if (!_carregando && _espacoConsultado == _service.espacoFinanceiro) {
+      registrarEspacoFinanceiroVisivel(context, _service.espacoFinanceiro);
+    }
     final title = context.t(
       _visaoContas
           ? (widget.contas == AgendaContasMobile.receber
@@ -1684,7 +1756,8 @@ class _AgendaFinanceiraMobileScreenState
     if (_mostrarCancelados) context.t('agenda.list.showCanceled'),
   ];
 
-  String _periodoExibicao(String periodo) => context.t(
+  String _periodoExibicao(String periodo) =>
+      periodo == _allDates ? context.t('homeToday.allDates') : context.t(
     'agenda.mobile.period.${_periodos.indexOf(periodo)}',
     fallback: periodo,
   );
@@ -2700,6 +2773,7 @@ class _AgendaFinanceiraMobileScreenState
             selected: selected,
             label: Text(aba),
             onSelected: (_) {
+              if (index == 3) widget.today?.remove();
               setState(() => _abaSelecionada = index);
               _salvarPreferenciasAgendaFinanceiraMobile();
             },
@@ -2766,6 +2840,9 @@ class _AgendaFinanceiraMobileScreenState
         subtitle:
             'Ajuste os filtros ou cadastre um novo lançamento financeiro.',
       );
+    }
+    if (widget.today != null) {
+      return TodayPageItems(items: _itensAgenda, builder: _buildLancamentoCard);
     }
     return Column(children: _itensAgenda.map(_buildLancamentoCard).toList());
   }

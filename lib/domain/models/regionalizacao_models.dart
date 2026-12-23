@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 class AppRegionalFormatting {
   const AppRegionalFormatting({
     required this.currencyCode,
+    this.currencySymbolPosition = 'BEFORE',
     required this.timeZone,
     required this.dateFormat,
     required this.timeFormat,
@@ -16,6 +17,7 @@ class AppRegionalFormatting {
   });
 
   final String currencyCode;
+  final String currencySymbolPosition;
   final String timeZone;
   final String dateFormat;
   final String timeFormat;
@@ -43,29 +45,69 @@ class AppRegionalFormatting {
     );
   }
 
+  String withCurrencySymbol(String amount, String symbol) =>
+      currencySymbolPosition == 'AFTER' ? '$amount $symbol' : '$symbol $amount';
+
+  static String patternFor(String decimal, String thousand, int places) {
+    final fraction = places == 0 ? '' : decimal + '0' * places;
+    return '#$thousand##0$fraction';
+  }
+
+  // Fixed examples identify the conventions even with zero decimal places.
+  static const numberFormats = <String, (String, String)>{
+    '1.234,56': (',', '.'),
+    '1,234.56': ('.', ','),
+    '1 234,56': (',', ' '),
+    '1 234.56': ('.', ' '),
+  };
+
+  String get numberExample => numberFormats.entries.firstWhere(
+    (e) => e.value == (decimalSeparator, thousandSeparator),
+    orElse: () => numberFormats.entries.first,
+  ).key;
+
+  AppRegionalFormatting withNumberExample(String example) {
+    final (decimal, thousand) = numberFormats[example]!;
+    return copyWith(decimalSeparator: decimal, thousandSeparator: thousand);
+  }
+
   AppRegionalFormatting copyWith({
     String? currencyCode,
+    String? currencySymbolPosition,
     String? timeZone,
     String? dateFormat,
     String? timeFormat,
     String? decimalSeparator,
     String? thousandSeparator,
     String? firstDayOfWeek,
-    String? numberPattern,
     int? decimalPlaces,
     bool? allowMultipleCurrencies,
     bool? applyFinancialRounding,
   }) {
+    var decimal = decimalSeparator ?? this.decimalSeparator;
+    var thousand = thousandSeparator ?? this.thousandSeparator;
+    if (decimal != '.' && decimal != ',') decimal = ',';
+    if (!const {'.', ',', ' '}.contains(thousand)) thousand = decimal;
+    if (decimal == thousand) {
+      // Keep the user's last choice and swap the conflicting separator.
+      if (thousandSeparator != null && decimalSeparator == null) {
+        decimal = thousand == '.' ? ',' : '.';
+      } else {
+        thousand = decimal == '.' ? ',' : '.';
+      }
+    }
+    final places = (decimalPlaces ?? this.decimalPlaces).clamp(0, 6).toInt();
     return AppRegionalFormatting(
+      currencySymbolPosition: currencySymbolPosition ?? this.currencySymbolPosition,
       currencyCode: currencyCode ?? this.currencyCode,
       timeZone: timeZone ?? this.timeZone,
       dateFormat: dateFormat ?? this.dateFormat,
       timeFormat: timeFormat ?? this.timeFormat,
-      decimalSeparator: decimalSeparator ?? this.decimalSeparator,
-      thousandSeparator: thousandSeparator ?? this.thousandSeparator,
+      decimalSeparator: decimal,
+      thousandSeparator: thousand,
       firstDayOfWeek: firstDayOfWeek ?? this.firstDayOfWeek,
-      numberPattern: numberPattern ?? this.numberPattern,
-      decimalPlaces: decimalPlaces ?? this.decimalPlaces,
+      numberPattern: patternFor(decimal, thousand, places),
+      decimalPlaces: places,
       allowMultipleCurrencies:
           allowMultipleCurrencies ?? this.allowMultipleCurrencies,
       applyFinancialRounding:

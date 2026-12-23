@@ -112,6 +112,7 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
 
   bool get ehAdministrador => _ehAdministrador;
   bool get ehSuperUsuario => _ehSuperUsuario;
+  bool get podeVerMeuDia => ehAdministrador || ehSuperUsuario;
   // Use the authenticated profile, independent of legacy UI permission defaults.
   bool get podeConsultarPlanoEConsumo => ehAdministrador || ehSuperUsuario;
   bool get ehColaborador => _tipoUsuario == TipoUsuarioEnum.COLABORADOR;
@@ -130,6 +131,18 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
   bool get podeReceberCompras => _ehAdministrador || _compraAcesso.receber;
 
   bool get podeConsultarVendas => ehAdministrador || podeVerQuantoVendeu;
+  bool _inclui(String restricao, String? autor) => ehAdministrador ||
+      !autorizacoes.permissoesAdicionais.contains(restricao) ||
+      (autor != null && autor.isNotEmpty && autor == idUnicoDoUsuarioCarregado);
+
+  bool podeEstornarDe(String? operador) =>
+      podeEstornarRecebimentos && _inclui('CAIXA_ESTORNAR_PROPRIOS', operador);
+  bool podeGerenciarPerdaDe(String? vendedor) =>
+      podeGerenciarPerdas && _inclui('VENDAS_PERDAS_PROPRIAS', vendedor);
+  bool podeReceberDe(String? vendedor) =>
+      podeReceberVendaPdv && _inclui('CAIXA_RECEBER_PROPRIAS', vendedor);
+  bool get recebeTodas => podeReceberDe(null);
+
   bool get podeGerenciarPerdas => ehAdministrador || autorizacoes.permissoesAdicionais.contains('VENDAS_GERENCIAR_PERDAS');
   bool get podeEstornarRecebimentos => ehAdministrador || autorizacoes.permissoesAdicionais.contains('CAIXA_ESTORNAR_RECEBIMENTOS');
   bool get podeAcessarFrenteCaixa => podeRegistrarVendaPdv || podeReceberVendaPdv || podeLancarAssistenciaTecnica || podeAcessarRecebiveisOs;
@@ -194,18 +207,16 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
        !autorizacoes.permissoesAdicionais.contains('AGENDA_PESSOAL_DESABILITADA'));
 
   List<String> get espacosFinanceiros => [
-    if (ehAdministrador || podeAcessarFinanceiro) 'EMPRESA',
+    if (podeAcessarFinanceiro) 'EMPRESA',
     if (podeAcessarAgendaPessoal) 'PESSOAL',
   ];
 
-  List<String> get espacosFinanceirosWeb => [
-    if (ehAdministrador || podeVerQuantoVendeu) 'EMPRESA',
-    if (podeAcessarAgendaPessoal) 'PESSOAL',
-  ];
+  List<String> get espacosFinanceirosWeb => espacosFinanceiros;
 
   bool get podeAcessarFinanceiro =>
-      autorizacoes.objLancamentosFinanceirosPode.podeReceberNoCaixa ||
-      autorizacoes.objLancamentosFinanceirosPode.podeVerQuantoVendeu;
+      ehAdministrador || autorizacoes.permissoesAdicionais.contains('FINANCEIRO_EMPRESA') ||
+      (autorizacoes.objLancamentosFinanceirosPode.podeReceberNoCaixa &&
+          !autorizacoes.permissoesAdicionais.contains('CAIXA_RECEBER'));
 
   Future<void> carregarAutorizacoesDoUsuarioLogado({bool force = false}) async {
     final carga = ++_cargaDePermissoes;
@@ -288,41 +299,26 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
           consultar: true, criar: true, editar: true,
           confirmar: true, cancelar: true, receber: true);
       } else {
-        try {
-          final fornecedor = await _fornecedorApiClient.consultarAcesso()
-              .timeout(const Duration(seconds: 4));
-          if (carga != _cargaDePermissoes) return;
-          _fornecedorAcesso = fornecedor;
-        } catch (_) {
-          if (carga != _cargaDePermissoes) return;
-          _fornecedorAcesso = FornecedorAcesso.negado;
+        Future<T> grantedOrDenied<T>(Future<T> Function() read, T denied) async {
+          try {
+            return await read().timeout(const Duration(seconds: 4));
+          } catch (_) {
+            return denied;
+          }
         }
-        try {
-          final compras = await _compraApiClient.consultarAcesso()
-              .timeout(const Duration(seconds: 4));
-          if (carga != _cargaDePermissoes) return;
-          _compraAcesso = compras;
-        } catch (_) {
-          if (carga != _cargaDePermissoes) return;
-          _compraAcesso = CompraAcesso.negado;
-        }
-      }
-      _podeFazerDevolucao = _ehAdministrador || carregadas.podeFazerDevolucao;
 
-      if (!kIsWeb) {
-        _podeAcessarEtiquetas = false;
-      } else if (_ehAdministrador) {
-        _podeAcessarEtiquetas = true;
-      } else {
-        try {
-          final etiquetas = await _etiquetaService.buscarAcesso();
-          if (carga != _cargaDePermissoes) return;
-          _podeAcessarEtiquetas = etiquetas;
-        } catch (_) {
-          if (carga != _cargaDePermissoes) return;
-          _podeAcessarEtiquetas = false;
-        }
+        final (fornecedor, compras, etiquetas) = await (
+          grantedOrDenied(() => _fornecedorApiClient.consultarAcesso(), FornecedorAcesso.negado),
+          grantedOrDenied(() => _compraApiClient.consultarAcesso(), CompraAcesso.negado),
+          kIsWeb ? grantedOrDenied(() => _etiquetaService.buscarAcesso(), false) : Future.value(false),
+        ).wait;
+        if (carga != _cargaDePermissoes) return;
+        _fornecedorAcesso = fornecedor;
+        _compraAcesso = compras;
+        _podeAcessarEtiquetas = etiquetas;
       }
+      if (_ehAdministrador) _podeAcessarEtiquetas = kIsWeb;
+      _podeFazerDevolucao = _ehAdministrador || carregadas.podeFazerDevolucao;
       _autorizacoesCarregadasComSucesso = true;
     } catch (e) {
       if (carga != _cargaDePermissoes) return;

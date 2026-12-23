@@ -1,9 +1,12 @@
+import 'package:sixpos/presentation/components/saida_cadastro_produto.dart';
+import 'package:sixpos/core/utils/entrada_produto.dart';
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import 'package:sixpos/presentation/components/web/six_web_catalog_dialog.dart';
 import 'package:sixpos/presentation/components/concorrencia_catalogo.dart';
-import 'package:sixpos/data/models/atendimento_mobile_assets_model.dart';
 import 'package:sixpos/presentation/components/modo_catalogo.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart';
+import 'package:sixpos/presentation/components/rascunhos_produto_dialog.dart';
 import 'package:sixpos/presentation/components/validacao_codigo_produto.dart';
 import 'package:sixpos/presentation/components/web/six_web_animated_dialog.dart';
 import 'package:sixpos/presentation/components/produto_markup.dart';
@@ -108,25 +111,34 @@ class SubPainelCadastroProduto extends StatelessWidget {
       child: Focus(
         autofocus: true,
         child: Center(
-          child: Container(
-            width: size.width * 0.9,
-            height: size.height * 0.9,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: tokens.surfaceElevated,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: tokens.cardBorder),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.14),
-                  blurRadius: 32,
-                  offset: const Offset(0, 18),
-                ),
-              ],
-            ),
-            child: Theme(
-              data: modalTheme,
-              child: Material(color: tokens.surfaceElevated, child: body),
+          child: AnimatedSize(
+            duration: MediaQuery.disableAnimationsOf(context) ||
+                    MediaQuery.accessibleNavigationOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: size.width * 0.9,
+                maxHeight: size.height * 0.9,
+              ),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: tokens.surfaceElevated,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: tokens.cardBorder),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.14),
+                    blurRadius: 32,
+                    offset: const Offset(0, 18),
+                  ),
+                ],
+              ),
+              child: Theme(
+                data: modalTheme,
+                child: Material(color: tokens.surfaceElevated, child: body),
+              ),
             ),
           ),
         ),
@@ -387,7 +399,6 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   bool _herdar = true;
   bool _revisando = false;
   bool _saiu = false;
-  late final _artes = artesCadastro();
   bool _alterado = false;
   bool _estoquePadrao=true,_fracaoPadrao=false,_negativoPadrao=false;
   bool _avancado = false;
@@ -461,7 +472,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       setState(() => _erroSku = erro == null ? null : erro.nomeProduto == null
           ? context.t('productCode.duplicate')
           : context.t('productCode.duplicateNamed').replaceAll('{nome}', erro.nomeProduto!));
-      if(erro?.restaurarId!=null) await oferecerRestauracao(erro);
+      if (!_confirmandoSaida && erro?.restaurarId != null) await oferecerRestauracao(erro);
       return erro == null;
     } on Exception { return true; }
   }
@@ -482,6 +493,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
 
   Widget _campoSku() => TextFormField(
     controller: _codigoInternoController, focusNode: _focoSku,
+    maxLength: EntradaProduto.sku.limite,
+    buildCounter: EntradaProduto.sku.contador(_codigoInternoController),
+    inputFormatters: [EntradaProduto.sku.filtro(context)],
     enabled: !_gerando,
     decoration: InputDecoration(labelText: _rotulo('sku'), errorText: _erroSku, errorMaxLines: 4,
       suffixIcon: IconButton(tooltip: _rotulo('generate'), onPressed: _gerando ? null : _gerarSku,
@@ -506,11 +520,19 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       ProdutoCadastroFormUtils.tryParseDecimal(c.text, numberFormat: _numberFormat());
 
   Widget _valor(TextEditingController c, String chave, {bool dinheiro = true, bool habilitado = true}) {
+    final entrada = dinheiro ? EntradaProduto.moeda : EntradaProduto.quantidade;
     return TextFormField(
+      maxLength: dinheiro ? null : entrada.limite,
+      // A máscara monetária já limita os dígitos, sem contar separadores.
+      buildCounter: entrada.contador(c),
       controller: c, enabled: habilitado, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: dinheiro ? [EntradaMonetaria(_numberFormat())] : null,
+      inputFormatters: dinheiro
+          ? [EntradaMonetaria(_numberFormat(), aoExceder: (n) => entrada.avisar(context, n))]
+          : [entrada.filtro(context)],
       decoration: InputDecoration(labelText: _rotulo(chave), hintText: dinheiro ? _decimalInputHint() : null),
       validator: (s) {
+        final excesso = entrada.erro(context, c.text);
+        if (excesso != null) return excesso;
         final n = _numero(c);
         if ((s ?? '').trim().isEmpty && chave != 'qty') return null;
         if (n == null || !n.isFinite || n < 0 || (chave == 'qty' && n == 0) ||
@@ -630,47 +652,107 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     'cofins': _cstCofinsController,
   };
 
-  Future<void> _guardar() async {
-    if (_nomeProdutoController.text.trim().isEmpty) {
-      setState(() => _etapaAtual = 0);
-      _focoNome.requestFocus();
-      _notificar('nameRequired');
-      return;
-    }
-    setState(() => _isLoading = true);
-    try {
-      final dados = {
-        'campos': _campos.map((k,v) => MapEntry(k,v.text)),
-        'ativo': _ativo, 'favorito': _favorito, 'catalogo': _disponivelParaCatalogo,
-        'modo': _tipoCadastro, 'avancado':_avancado, 'categoria': _categoriaSelecionadaId,
-        'categoriaNome': _categoriaSelecionadaNome, 'unidade': _categoriaUnidadeMedida,
-        'entrada': _entrada, 'herdar': _herdar, 'comissao': _produtoTemComissaoEspecial,
-        'estoque': _controlaEstoque, 'fracao': _permiteVendaFracionada,
-        'negativo': _permiteEstoqueNegativo, 'alterar': _podeAlterarValorNaHora,
-        'imagens': _imagensParaEnvio.map((i) => i.toJson()).toList(),
-      };
-      await _produtoService.catalogo('rascunhos', metodo: 'POST', dados: {
-        'id': _rascunho, 'tipo': _tipoSelecionado, 'etapa': _etapaAtual,
-        'nome': _nomeProdutoController.text.trim(), 'dados': jsonEncode(dados),
-        'restrito': _custoEditavel && _valorCustoController.text.isNotEmpty,
-      });
-      if (mounted) { _saiu = true; Navigator.of(context).pop(false); }
-    } on Exception { _notificar('retry'); }
-    finally { if (mounted) setState(() => _isLoading = false); }
+  // Rascunhos, leitura e valores calculados podem ignorar os formatadores.
+  bool _validarTamanhos() {
+    final erro = EntradaProduto.excesso(_campos, servico: _servicoAtual);
+    if (erro == null) return true;
+    setState(() {
+      if (erro.completo) {
+        _tipoCadastro = 'COMPLETO';
+        _avancado = true;
+      }
+      _etapaAtual = erro.etapa;
+      if (_etapaAtual >= 2) {
+        _abertos.add(_etapaAtual == 2
+            ? 'produto.journey.operationalRulesTitle'
+            : 'produto.journey.fiscalTitle');
+        _revisaoErro++;
+      }
+    });
+    erro.regra.avisar(context, erro.total);
+    return false;
   }
 
-  Future<void> _abrirRascunhos() async {
+  bool _confirmandoSaida = false;
+  late String _estadoInicial;
+  late List<ProdutoImagemModel> _fotosIniciais;
+
+  bool get _ocupadoNaSaida => _isLoading || _gerando ||
+      _imagemSlots.any((slot) => slot.isLoading);
+
+  Map<String, dynamic> _dadosCadastro() => {
+      'campos': _campos.map<String, String>((k, v) => MapEntry(k, v.text)),
+      'ativo': _ativo, 'favorito': _favorito, 'catalogo': _disponivelParaCatalogo,
+      'modo': _tipoCadastro, 'avancado':_avancado, 'categoria': _categoriaSelecionadaId,
+      'categoriaNome': _categoriaSelecionadaNome, 'unidade': _categoriaUnidadeMedida,
+      'entrada': _entrada, 'herdar': _herdar, 'comissao': _produtoTemComissaoEspecial,
+      'estoque': _controlaEstoque, 'fracao': _permiteVendaFracionada,
+      'negativo': _permiteEstoqueNegativo, 'alterar': _podeAlterarValorNaHora,
+  };
+
+  // Trocar de etapa ou receber as regras padrão do comércio não é uma edição.
+  String _estadoAtual() {
+    final dados = _dadosCadastro()
+      ..remove('categoriaNome')
+      ..remove('avancado')
+      ..['tipo'] = _tipoSelecionado;
+    final campos = dados['campos'] as Map<String, String>;
+    campos.updateAll((_, valor) => valor.trim());
+    if (!_isModoEdicao && _rascunho == null) dados.remove('modo');
+    if (_herdar) {
+      dados.removeWhere((k, _) => const {'estoque', 'fracao', 'negativo'}.contains(k));
+    }
+    return jsonEncode(dados);
+  }
+
+  void _marcarInicio() {
+    _estadoInicial = _estadoAtual();
+    _fotosIniciais = _imagensParaEnvio;
+  }
+
+  bool get _temMudancas {
+    // Um produto duplicado já começa preenchido e ainda não foi persistido.
+    if (_conflitoRevisado || (!_isModoEdicao && _rascunho == null &&
+        widget.produtoParaEdicao != null && _campos['nome']!.text.trim().isNotEmpty)) {
+      return true;
+    }
+    if (_estadoInicial != _estadoAtual()) return true;
+    final fotos = _imagensParaEnvio;
+    if (fotos.length != _fotosIniciais.length) return true;
+    for (var i = 0; i < fotos.length; i++) {
+      if (!identical(fotos[i], _fotosIniciais[i])) return true;
+    }
+    return false;
+  }
+
+  Future<void> _guardar(String nome) async {
+    if (!mounted || _isModoEdicao || _ocupadoNaSaida || nome.isEmpty) {
+      throw StateError('draft.unavailable');
+    }
+    if (_nomeProdutoController.text.trim() != nome) _nomeProdutoController.text = nome;
+    if (!_validarTamanhos()) throw StateError('draft.invalid');
+    final dados = _dadosCadastro()
+      ..['imagens'] = _imagensParaEnvio.map((i) => i.toJson()).toList();
+    final resposta = await _produtoService.catalogo('rascunhos', metodo: 'POST', dados: {
+      'id': _rascunho, 'tipo': _tipoSelecionado, 'etapa': _etapaAtual,
+      'nome': nome, 'dados': jsonEncode(dados),
+      'restrito': _custoEditavel && _valorCustoController.text.isNotEmpty,
+    });
+    final id = resposta['id'];
+    if (id is! String || id.isEmpty) throw StateError('draft.missingId');
+    _rascunho = id;
+  }
+
+  Future<void> _abrirRascunhos(List<dynamic> lista) async {
     try {
-      final lista = await _produtoService.catalogo('rascunhos') as List;
       if (!mounted) return;
-      final id = await showSixWebAnimatedDialog<String>(context: context, builder: (ctx) => SixWebCatalogDialog(
-        icon: const Icon(Icons.drafts_outlined),
-        title: Text(_rotulo('drafts')), scrollable: true,
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (lista.isEmpty) Text(_rotulo('empty')),
-          for (final r in lista) ListTile(title: Text(r['nome']), subtitle: Text(r['data']),
-              onTap: () => Navigator.pop(ctx, r['_id'])),
-        ]), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('cancel')))]));
+      final id = await mostrarRascunhosProduto(
+        context: context,
+        lista: lista,
+        excluir: (id) async {
+          await _produtoService.catalogo('rascunhos/$id', metodo: 'DELETE');
+        },
+      );
       if (id == null || !mounted) return;
       final r = await _produtoService.catalogo('rascunhos/$id');
       if (!mounted) return;
@@ -697,27 +779,38 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         for (int i = 0; i < _imagemSlots.length; i++) {
           _imagemSlots[i].image = i < fotos.length ? ProdutoImagemModel.fromJson(fotos[i]) : null;
         }
-        _alterado = true;
+        _alterado = false;
       });
+      _marcarInicio();
       _carregarCategoriasCatalogo();
     } on Exception { _notificar('retry'); }
   }
 
-  Future<void> _sair() async {
-    if (_isLoading || _saiu) return;
-    if (_alterado || (!_isModoEdicao && (_nomeProdutoController.text.isNotEmpty || _imagensParaEnvio.isNotEmpty))) {
-      final acao = await showSixWebAnimatedDialog<String>(context: context, builder: (ctx) => SixWebCatalogDialog(
-        icon: const Icon(Icons.exit_to_app),
-        title: Text(_rotulo('leave')), content: Text(_nomeProdutoController.text),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('resume'))),
-          TextButton(onPressed: () => Navigator.pop(ctx,'discard'), child: Text(_rotulo('discard'))),
-          if (!_isModoEdicao) FilledButton(onPressed: () => Navigator.pop(ctx,'draft'), child: Text(_rotulo('draft'))),
-        ]));
-      if (!mounted || acao == null) return;
-      if (acao == 'draft') { await _guardar(); return; }
+  Future<void> _sair({bool direto = false}) async {
+    if (_saiu || _confirmandoSaida || _ocupadoNaSaida) return;
+    if (direto && !_validarTamanhos()) return;
+    _confirmandoSaida = true;
+    try {
+      if (direto || _temMudancas) {
+        FocusScope.of(context).unfocus();
+        final sair = await confirmarSaidaProduto(
+          context: context,
+          web: true,
+          nome: _nomeProdutoController.text,
+          etapa: _rotulosEtapas[_etapaAtual],
+          rotuloNome: _servicoAtual ? _rotulo('serviceName') : context.t('six.exit.name'),
+          direto: direto,
+          salvar: _isModoEdicao ? null : _guardar,
+        );
+        if (!mounted || !sair) return;
+      }
+      if (mounted) {
+        _saiu = true;
+        Navigator.of(context).pop(false);
+      }
+    } finally {
+      _confirmandoSaida = false;
     }
-    if (mounted) { _saiu = true; Navigator.of(context).pop(false); }
   }
 
   Future<void> _sucesso(ProdutoModel produto) async {
@@ -754,6 +847,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
           _nomeIgual = null; _erroSku = null; _herdar = true; _revisando = false;
           _alterado = false; _avancado = _cadastroCompleto;
         });
+        _marcarInicio();
         return;
       }
     }
@@ -839,6 +933,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     }
     _preencherCamposSeModoEdicao();
     _iniciarCatalogo();
+    _marcarInicio();
     carregarUnidades();
     _carregarCategoriasCatalogo();
     _nomeProdutoController.addListener(_onCamposSugestoesAlterados);
@@ -947,8 +1042,12 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     bool codigoProduto = false,
     int maxLines = 1,
   }) {
+    final entrada = EntradaProduto.doCampo(_campos, controller);
     return TextFormField(
       controller: controller,
+      maxLength: entrada.limite,
+      buildCounter: EntradaPessoa.contador,
+      inputFormatters: entrada.integral ? [entrada.filtro(context)] : null,
       keyboardType: keyboardType,
       maxLines: maxLines,
       focusNode: codigoProduto ? focoCodigo : controller == _nomeProdutoController ? _focoNome : null,
@@ -969,6 +1068,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
           ),
       autovalidateMode: codigoProduto ? AutovalidateMode.onUserInteraction : null,
       validator: (value) {
+        final excesso = entrada.erro(context, value ?? '');
+        if (excesso != null) return excesso;
         if (codigoProduto && (value ?? '').trim().isNotEmpty &&
             value != codigoOriginal && !gtinValido(value!.trim())) return _rotulo('badCode');
         if (codigoProduto && CodigoProduto.excedeLimite(
@@ -1533,6 +1634,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   }
 
   Future<void> _salvarProduto() async {
+    if (!_validarTamanhos()) return;
     if (_lendoFoto || _isLoading) return;
     if (_nomeProdutoController.text.trim().isEmpty ||
         (!_servicoAtual && campoCodigo.text.trim().isNotEmpty && campoCodigo.text.trim()!=codigoOriginal && !gtinValido(campoCodigo.text.trim()))) {
@@ -1605,6 +1707,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
           _herdar=escolha.$1.herdarRegras;
           for(final s in _imagemSlots){s.reset();}
           _preencherCamposSeModoEdicao();
+          _marcarInicio();
           _etapaAtual=0;
           _alterado=escolha.$2;
         });
@@ -1839,7 +1942,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
               : Icons.storefront_outlined,
     );
     final Widget closeButton = IconButton.filledTonal(
-              onPressed: _isLoading ? null : _sair,
+              onPressed: _ocupadoNaSaida ? null : () => _sair(),
       tooltip: _t('common.close', 'Fechar'),
       icon: const Icon(Icons.close_rounded),
       style: IconButton.styleFrom(
@@ -1863,7 +1966,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
             child: Text(
               _isModoEdicao
                   ? _t('produto.web.editProductTitle', 'Editar produto')
-                  : _t('produtos.cadastroDeProdutos', 'Cadastrar produto'),
+                  : context.t('produto.journey.create'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleLarge?.copyWith(
@@ -2721,57 +2824,12 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   }
 
   Widget _buildTipoCadastroSelector(BuildContext context) {
-    return _buildSectionCard(
-      context: context,
-      title: _t('produto.journey.modeTitle', 'Escolha o nível do cadastro'),
-      subtitle: _t(
-        'produto.journey.modeSubtitle',
-        'Comece simples ou registre detalhes operacionais e fiscais.',
-      ),
-      icon: Icons.route_outlined,
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final bool compacto = constraints.maxWidth < 720;
-          final Widget resumido = _CadastroModeOptionWeb(
-            artes:_artes,
-            icon: Icons.bolt_outlined,
-            title: _t('produto.journey.summaryTitle', 'Cadastro resumido'),
-            subtitle: _t(
-              'produto.journey.summarySubtitle',
-              'Para colocar o item em operação rapidamente.',
-            ),
-            selected: _jornadaIniciada && !_cadastroCompleto,
-            onTap: () => _selecionarTipoCadastro('RESUMIDO'),
-          );
-          final Widget completo = _CadastroModeOptionWeb(
-            artes:_artes,
-            icon: Icons.fact_check_outlined,
-            title: _t('produto.journey.completeTitle', 'Cadastro completo'),
-            subtitle: _t(
-              'produto.journey.completeSubtitle',
-              'Inclui regras operacionais e dados fiscais opcionais.',
-            ),
-            selected: _jornadaIniciada && _cadastroCompleto,
-            onTap: () => _selecionarTipoCadastro('COMPLETO'),
-          );
-          return compacto
-              ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  resumido,
-                  const SizedBox(height: 12),
-                  completo,
-                ],
-              )
-              : Row(
-                children: <Widget>[
-                  Expanded(child: resumido),
-                  const SizedBox(width: 14),
-                  Expanded(child: completo),
-                ],
-              );
-        },
-      ),
+    return EscolhaCadastroProduto(
+      web: true,
+      selecionado: _jornadaIniciada ? _tipoCadastro : null,
+      escolher: _selecionarTipoCadastro,
+      listar: () async => await _produtoService.catalogo('rascunhos') as List,
+      abrir: _abrirRascunhos,
     );
   }
 
@@ -3593,6 +3651,12 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                       : _t('common.back', 'Voltar'),
                 ),
               ),
+              if (!_isModoEdicao)
+                OutlinedButton.icon(
+                  onPressed: _ocupadoNaSaida ? null : () => _sair(direto: true),
+                  icon: const Icon(Icons.save_outlined, size: 18),
+                  label: Text(_rotulo('draft')),
+                ),
               FilledButton.icon(
                 onPressed:
                     _isLoading || _lendoFoto
@@ -3647,11 +3711,28 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   Widget build(BuildContext context) {
     registrarAcessoVisivel(context, _isModoEdicao ? null : _tipoSelecionado == 'SERVICO' ? PermissaoColaborador.servicos : PermissaoColaborador.produtos);
     return PopScope(
-      canPop: _saiu || (!_alterado && _nomeProdutoController.text.isEmpty && _imagensParaEnvio.isEmpty),
+      canPop: _saiu,
       onPopInvokedWithResult: (didPop, result) { if (!didPop) _sair(); },
       child: LayoutBuilder(
       builder: (context, constraints) {
         final WebThemeTokens tokens = WebThemeTokens.of(context);
+        if (!_jornadaIniciada) {
+          return SizedBox(
+            width: 820,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildHeader(context),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.all(constraints.maxWidth < 600 ? 16 : 28),
+                    child: _buildTipoCadastroControl(context),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
         final bool telaGrande = constraints.maxWidth >= 1080;
         final bool telaMedia = constraints.maxWidth >= 760;
 
@@ -3809,10 +3890,6 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                           const SizedBox(height: 20),
                           _buildTipoCadastroControl(context),
                           const SizedBox(height: 20),
-                      if (!_jornadaIniciada)
-                        TextButton.icon(onPressed: _abrirRascunhos, icon: const Icon(Icons.drafts_outlined), label: Text(_rotulo('drafts'))),
-                      if (_jornadaIniciada && !_isModoEdicao)
-                        TextButton.icon(onPressed: _isLoading ? null : _guardar, icon: const Icon(Icons.save_outlined), label: Text(_rotulo('draft'))),
                       if (_jornadaIniciada)
                           AnimatedSwitcher(
                             duration: const Duration(milliseconds: 220),
@@ -3845,116 +3922,6 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         );
       },
     ));
-  }
-}
-
-class _CadastroModeOptionWeb extends StatelessWidget {
-  final Future<AtendimentoMobileAssetsModel?> artes;
-  const _CadastroModeOptionWeb({required this.artes,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final Color backgroundColor =
-        selected ? tokens.selectedBackground : tokens.cardBackground;
-    final Color borderColor =
-        selected ? tokens.selectedBorder : tokens.cardBorder;
-    final Color iconSurface =
-        selected
-            ? tokens.info.withValues(alpha: 0.14)
-            : tokens.surfaceMuted;
-    final Color iconColor =
-        selected ? tokens.info : tokens.secondaryText;
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: title,
-      child: Material(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onTap,
-          hoverColor: tokens.hoverBackground,
-          focusColor: tokens.selectedBackground,
-          borderRadius: BorderRadius.circular(18),
-          child: AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: backgroundColor,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: borderColor, width: selected ? 1.4 : 1),
-              boxShadow:
-                  selected
-                      ? <BoxShadow>[
-                        BoxShadow(
-                          color: tokens.info.withValues(alpha: 0.10),
-                          blurRadius: 18,
-                          offset: const Offset(0, 8),
-                        ),
-                      ]
-                      : null,
-            ),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: iconSurface,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: ArteCadastro(artes:artes,icon:icon,color:iconColor),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: tokens.secondaryText,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                if (selected) Icon(Icons.check_circle_rounded, color: tokens.info)
-                    else IconButton(onPressed:onTap,tooltip:context.t('six.start'),icon:const Icon(Icons.arrow_forward_rounded)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

@@ -5,6 +5,7 @@ import '../../domain/models/regionalizacao_models.dart';
 import '../../l10n/six_i18n.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../components/mobile_motion.dart';
+import '../components/web/six_web_select_field.dart';
 
 class RegionalizacaoConfiguracaoContent extends StatefulWidget {
   const RegionalizacaoConfiguracaoContent({super.key, this.embedded = false});
@@ -18,14 +19,11 @@ class RegionalizacaoConfiguracaoContent extends StatefulWidget {
 
 class _RegionalizacaoConfiguracaoContentState
     extends State<RegionalizacaoConfiguracaoContent> {
-  final TextEditingController _numberPatternController =
-      TextEditingController();
-
   ConfiguracaoRegionalizacaoSistema? _configuracaoAtual;
   _LanguageOption? _idiomaEditado;
   _LanguageOption get _idiomaSelecionado =>
       _idiomaEditado ?? _LanguageOption.fromLocale(
-        context.read<LocaleSettingsProvider>().currentLocale,
+        (_configuracaoAtual ?? context.read<LocaleSettingsProvider>().companyConfig).locale,
       );
   _RegionalizacaoOption _paisSelecionado = _countryOptions.first;
   _RegionalizacaoOption _moedaSelecionada = _currencyOptions.first;
@@ -37,6 +35,7 @@ class _RegionalizacaoConfiguracaoContentState
   _RegionalizacaoOption _thousandSeparatorSelecionado =
       _thousandSeparatorOptions.first;
   _RegionalizacaoOption _firstDaySelecionado = _firstDayOptions.first;
+  _RegionalizacaoOption _position = _positions.first;
   int _decimalPlaces = 2;
   bool _allowMultipleCurrencies = false;
   bool _applyFinancialRounding = true;
@@ -47,6 +46,21 @@ class _RegionalizacaoConfiguracaoContentState
     _LanguageOption.portugues,
     _LanguageOption.ingles,
     _LanguageOption.espanhol,
+  ];
+
+  static const _positions = [
+    _RegionalizacaoOption(
+      value: 'BEFORE',
+      labelKey: 'configuracoes.symbolBefore',
+      labelFallback: 'Antes do valor',
+      subtitleFallback: '',
+    ),
+    _RegionalizacaoOption(
+      value: 'AFTER',
+      labelKey: 'configuracoes.symbolAfter',
+      labelFallback: 'Depois do valor',
+      subtitleFallback: '',
+    ),
   ];
 
   static const List<_RegionalizacaoOption> _countryOptions =
@@ -68,6 +82,12 @@ class _RegionalizacaoConfiguracaoContentState
           labelKey: 'configuracoes.countrySpain',
           labelFallback: 'Espanha',
           subtitleFallback: 'es-ES',
+        ),
+        _RegionalizacaoOption(
+          value: 'PL',
+          labelKey: 'configuracoes.countryPoland',
+          labelFallback: 'Polônia',
+          subtitleFallback: 'PL',
         ),
       ];
 
@@ -108,6 +128,12 @@ class _RegionalizacaoConfiguracaoContentState
           subtitleFallback: 'MXN',
           displayLabel: 'MX\$',
         ),
+        _RegionalizacaoOption(
+          value: 'PLN',
+          labelKey: 'configuracoes.currencyPln',
+          labelFallback: 'Złoty polonês',
+          subtitleFallback: 'PLN',
+        ),
       ];
 
   static const List<_RegionalizacaoOption> _timeZoneOptions =
@@ -135,6 +161,12 @@ class _RegionalizacaoConfiguracaoContentState
           labelKey: 'configuracoes.timeZoneUtc',
           labelFallback: 'UTC',
           subtitleFallback: 'UTC',
+        ),
+        _RegionalizacaoOption(
+          value: 'Europe/Warsaw',
+          labelKey: 'configuracoes.timeZoneWarsaw',
+          labelFallback: 'Varsóvia',
+          subtitleFallback: 'Europe/Warsaw',
         ),
       ];
 
@@ -244,12 +276,6 @@ class _RegionalizacaoConfiguracaoContentState
     });
   }
 
-  @override
-  void dispose() {
-    _numberPatternController.dispose();
-    super.dispose();
-  }
-
   Future<void> _carregarRegionalizacao() async {
     setState(() {
       _carregando = true;
@@ -266,9 +292,8 @@ class _RegionalizacaoConfiguracaoContentState
       setState(() => _aplicarConfiguracao(config));
     } catch (e) {
       if (!mounted) return;
-      final fallback = context.read<LocaleSettingsProvider>().companyConfig;
       setState(() {
-        _aplicarConfiguracao(fallback);
+        _configuracaoAtual = null;
         _erro = e.toString().replaceAll('Exception: ', '');
       });
     } finally {
@@ -280,7 +305,7 @@ class _RegionalizacaoConfiguracaoContentState
 
   Future<void> _salvar() async {
     final provider = context.read<LocaleSettingsProvider>();
-    if (provider.regionalizacaoSaving) return;
+    if (_carregando || _configuracaoAtual == null || provider.regionalizacaoSaving) return;
 
     FocusScope.of(context).unfocus();
     final novaConfiguracao = _montarConfiguracaoAtualizada();
@@ -344,25 +369,22 @@ class _RegionalizacaoConfiguracaoContentState
       _firstDayOptions,
       formatting.firstDayOfWeek,
     );
+    _position = _optionFromValue(_positions, formatting.currencySymbolPosition);
     _decimalPlaces = formatting.decimalPlaces.clamp(0, 6).toInt();
     _allowMultipleCurrencies = formatting.allowMultipleCurrencies;
     _applyFinancialRounding = formatting.applyFinancialRounding;
-    _numberPatternController.text = formatting.numberPattern;
   }
 
   ConfiguracaoRegionalizacaoSistema _montarConfiguracaoAtualizada() {
     final config =
         _configuracaoAtual ??
         ConfiguracaoRegionalizacaoSistema.defaultConfiguration();
-    final pattern =
-        _numberPatternController.text.trim().isEmpty
-            ? _suggestNumberPattern()
-            : _numberPatternController.text.trim();
 
     return config.copyWith(
       countryCode: _paisSelecionado.value,
       formatting: config.formatting.copyWith(
         currencyCode: _moedaSelecionada.value,
+        currencySymbolPosition: _position.value,
         timeZone:
             context
                     .read<LocaleSettingsProvider>()
@@ -375,7 +397,6 @@ class _RegionalizacaoConfiguracaoContentState
         decimalSeparator: _decimalSeparatorSelecionado.value,
         thousandSeparator: _thousandSeparatorSelecionado.value,
         firstDayOfWeek: _firstDaySelecionado.value,
-        numberPattern: pattern,
         decimalPlaces: _decimalPlaces,
         allowMultipleCurrencies: _allowMultipleCurrencies,
         applyFinancialRounding: _applyFinancialRounding,
@@ -473,6 +494,7 @@ class _RegionalizacaoConfiguracaoContentState
     if (_carregando || provider.regionalizacaoLoading) {
       return _RegionalizacaoSkeleton(embedded: widget.embedded);
     }
+    if (_configuracaoAtual == null) return _buildErro(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -658,9 +680,9 @@ class _RegionalizacaoConfiguracaoContentState
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: theme.colorScheme.primary.withOpacity(0.05),
+        color: theme.colorScheme.primary.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: theme.colorScheme.primary.withOpacity(0.12)),
+        border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.12)),
       ),
       child: Row(
         children: <Widget>[
@@ -807,8 +829,8 @@ class _RegionalizacaoConfiguracaoContentState
           theme,
           Icons.language_rounded,
           context.t(
-            'configuracoes.systemLanguage',
-            fallback: 'Idioma do sistema',
+            'configuracoes.companyLanguage',
+            fallback: 'Idioma da empresa',
           ),
         ),
         const SizedBox(height: 10),
@@ -965,7 +987,6 @@ class _RegionalizacaoConfiguracaoContentState
                   _thousandSeparatorSelecionado = _thousandSeparatorOptions
                       .firstWhere((item) => item.value != option.value);
                 }
-                _numberPatternController.text = _suggestNumberPattern();
               });
             },
           ),
@@ -990,14 +1011,19 @@ class _RegionalizacaoConfiguracaoContentState
                   _decimalSeparatorSelecionado = _decimalSeparatorOptions
                       .firstWhere((item) => item.value != option.value);
                 }
-                _numberPatternController.text = _suggestNumberPattern();
               });
             },
           ),
           const SizedBox(height: 18),
           _buildDecimalPlacesSelector(context, theme),
           const SizedBox(height: 18),
-          _buildNumberPatternField(context, theme),
+          SixWebSelectField(
+            label: context.t('configuracoes.numberFormat', fallback: 'Formato numérico'),
+            value: _montarConfiguracaoAtualizada().formatting.numberExample,
+            items: AppRegionalFormatting.numberFormats.keys.toList(),
+            enabled: true,
+            onSelected: _selectNumberFormat,
+          ),
         ],
       ),
     );
@@ -1031,6 +1057,17 @@ class _RegionalizacaoConfiguracaoContentState
             options: _optionsWithSelected(_currencyOptions, _moedaSelecionada),
             selected: _moedaSelecionada,
             onSelected: (option) => setState(() => _moedaSelecionada = option),
+          ),
+          const SizedBox(height: 18),
+          SixWebSelectField(
+            label: context.t('configuracoes.symbolPosition', fallback: 'Posição do símbolo'),
+            value: _position.value,
+            items: _positions.map((p) => p.value).toList(),
+            itemLabel: (code) => _positions.firstWhere((p) => p.value == code).label(context),
+            enabled: true,
+            onSelected: (value) => setState(() {
+              _position = _positions.firstWhere((p) => p.value == value);
+            }),
           ),
           const SizedBox(height: 18),
           _buildSwitchCard(
@@ -1193,8 +1230,6 @@ class _RegionalizacaoConfiguracaoContentState
                       onSelected: (_) {
                         setState(() {
                           _decimalPlaces = value;
-                          _numberPatternController.text =
-                              _suggestNumberPattern();
                         });
                       },
                       visualDensity: VisualDensity.compact,
@@ -1203,27 +1238,6 @@ class _RegionalizacaoConfiguracaoContentState
                   .toList(),
         ),
       ],
-    );
-  }
-
-  Widget _buildNumberPatternField(BuildContext context, ThemeData theme) {
-    return TextField(
-      controller: _numberPatternController,
-      textInputAction: TextInputAction.done,
-      decoration: InputDecoration(
-        labelText: context.t(
-          'configuracoes.numberPattern',
-          fallback: 'Padrão numérico',
-        ),
-        helperText: context.t(
-          'configuracoes.numberPatternDescription',
-          fallback:
-              'Valor técnico enviado ao backend para futuras formatações avançadas.',
-        ),
-        prefixIcon: const Icon(Icons.pin_rounded),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      onChanged: (_) => setState(() {}),
     );
   }
 
@@ -1238,7 +1252,7 @@ class _RegionalizacaoConfiguracaoContentState
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.24),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.24),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
@@ -1349,7 +1363,7 @@ class _RegionalizacaoConfiguracaoContentState
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withOpacity(0.10),
+                color: theme.colorScheme.primary.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Icon(icon, color: theme.colorScheme.primary),
@@ -1438,8 +1452,8 @@ class _RegionalizacaoConfiguracaoContentState
       decoration: BoxDecoration(
         color:
             selected
-                ? theme.colorScheme.primary.withOpacity(0.12)
-                : theme.colorScheme.surfaceContainerHighest.withOpacity(0.55),
+                ? theme.colorScheme.primary.withValues(alpha: 0.12)
+                : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Text(
@@ -1486,9 +1500,9 @@ class _RegionalizacaoConfiguracaoContentState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.09),
+        color: color.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withOpacity(0.16)),
+        border: Border.all(color: color.withValues(alpha: 0.16)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1543,12 +1557,12 @@ class _RegionalizacaoConfiguracaoContentState
     );
   }
 
-  String _suggestNumberPattern() {
-    final decimals =
-        _decimalPlaces <= 0
-            ? ''
-            : '${_decimalSeparatorSelecionado.value}${'0' * _decimalPlaces}';
-    return '#${_thousandSeparatorSelecionado.value}##0$decimals';
+  void _selectNumberFormat(String example) {
+    final (decimal, thousand) = AppRegionalFormatting.numberFormats[example]!;
+    setState(() {
+      _decimalSeparatorSelecionado = _optionFromValue(_decimalSeparatorOptions, decimal);
+      _thousandSeparatorSelecionado = _optionFromValue(_thousandSeparatorOptions, thousand);
+    });
   }
 }
 
@@ -1570,7 +1584,7 @@ class _SelectableContainer extends StatelessWidget {
         selected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant;
     final Color backgroundColor =
         selected
-            ? theme.colorScheme.primary.withOpacity(0.08)
+            ? theme.colorScheme.primary.withValues(alpha: 0.08)
             : theme.colorScheme.surface;
 
     return AnimatedContainer(
@@ -1584,7 +1598,7 @@ class _SelectableContainer extends StatelessWidget {
             selected
                 ? <BoxShadow>[
                   BoxShadow(
-                    color: theme.colorScheme.primary.withOpacity(0.12),
+                    color: theme.colorScheme.primary.withValues(alpha: 0.12),
                     blurRadius: 16,
                     offset: const Offset(0, 8),
                   ),
@@ -1622,7 +1636,7 @@ class _RegionalizacaoCard extends StatelessWidget {
         border: Border.all(color: theme.colorScheme.outlineVariant),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withOpacity(embedded ? 0.03 : 0.05),
+            color: Colors.black.withValues(alpha: embedded ? 0.03 : 0.05),
             blurRadius: embedded ? 18 : 24,
             offset: const Offset(0, 10),
           ),
@@ -1834,7 +1848,10 @@ class _RegionalizacaoPreviewFormatter {
   }
 
   String formatCurrency(num value) {
-    return '${LocaleSettingsProvider.currencySymbolForCode(formatting.currencyCode)} ${formatDecimal(value)}';
+    return formatting.withCurrencySymbol(
+      formatDecimal(value),
+      LocaleSettingsProvider.currencySymbolForCode(formatting.currencyCode),
+    );
   }
 
   String formatDate(DateTime value) {

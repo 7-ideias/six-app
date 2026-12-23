@@ -1,6 +1,7 @@
 import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:sixpos/core/services/visibilidade_chat_suporte.dart';
 import 'dart:async';
+import 'recent_request.dart';
 import 'dart:convert';
 import 'novos_acessos_service.dart';
 
@@ -272,14 +273,29 @@ class FirebasePushNotificationService {
     return false;
   }
 
-  Future<void> _registrarTokenNoBackend(String token) async {
-    final String tokenNormalizado = token.trim();
-    if (tokenNormalizado.isEmpty) {
-      return;
-    }
+  static final _registrations = RecentRequest<(Object, String), void>(
+    const Duration(minutes: 2),
+  );
 
+  Future<void> _registrarTokenNoBackend(String token) async {
     final inbox = NotificacaoService().inbox;
-    if (inbox == null) return;
+    if (inbox == null || token.trim().isEmpty) return;
+    try {
+      await _registrations.run((
+        inbox,
+        token.trim(),
+      ), () => _postToken(token.trim(), inbox));
+    } catch (error) {
+      debugPrint(
+        '[FirebasePushNotificationService] Registro adiado: ${error.runtimeType}',
+      );
+    }
+  }
+
+  Future<void> _postToken(
+    String tokenNormalizado,
+    NotificationInbox inbox,
+  ) async {
     final String? accessToken = await _authService.getAccessToken();
     final String idUnicoDaEmpresa = inbox.company;
     final bool ehSuper = await _authService.hasRealmRole('SUPER_USER');
@@ -291,40 +307,37 @@ class FirebasePushNotificationService {
       debugPrint(
         '[FirebasePushNotificationService] Token FCM aguardando sessão autenticada.',
       );
-      return;
+      throw StateError('Session changed');
     }
 
     final Uri uri = Uri.parse(
       '${AppConfig.baseUrl}/private/api/notificacoes/push-token',
     );
 
-    try {
-      final http.Response response = await _httpClient.post(
-        uri,
-        headers: <String, String>{
-          'Authorization': 'Bearer $accessToken',
-          'Content-Type': 'application/json',
-          if (idUnicoDaEmpresa.isNotEmpty)
-            'idUnicoDaEmpresa': idUnicoDaEmpresa.trim(),
-        },
-        body: jsonEncode(<String, String>{
-          'token': tokenNormalizado,
-        'dispositivo': await OperatorLock.deviceId(),
-          'plataforma': _plataformaAtual(),
-          'appVersion': '1.0.0',
-        }),
-      ).timeout(const Duration(seconds: 12));
+    final device = await OperatorLock.deviceId();
+    if (!identical(inbox, NotificacaoService().inbox)) {
+      throw StateError('Session changed');
+    }
+    final http.Response response = await _httpClient
+        .post(
+          uri,
+          headers: <String, String>{
+            'Authorization': 'Bearer $accessToken',
+            'Content-Type': 'application/json',
+            if (idUnicoDaEmpresa.isNotEmpty)
+              'idUnicoDaEmpresa': idUnicoDaEmpresa.trim(),
+          },
+          body: jsonEncode(<String, String>{
+            'token': tokenNormalizado,
+            'dispositivo': device,
+            'plataforma': _plataformaAtual(),
+            'appVersion': '1.0.0',
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
 
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        debugPrint(
-          '[FirebasePushNotificationService] Backend recusou token FCM: '
-          '${response.statusCode} ${response.body}',
-        );
-      }
-    } catch (e) {
-      debugPrint(
-        '[FirebasePushNotificationService] Falha ao enviar token FCM: $e',
-      );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError('HTTP ${response.statusCode}');
     }
   }
 
@@ -349,7 +362,8 @@ class FirebasePushNotificationService {
 
   static void registrarRemoteMessage(RemoteMessage message) {
     final payload = _payloadFrom(message);
-    if (_isForCurrentInbox(payload)) NotificacaoService().registrarPayload(payload);
+    if (_isForCurrentInbox(payload))
+      NotificacaoService().registrarPayload(payload);
   }
 
   static Future<void> registrarRemoteMessagePersistente(
@@ -369,7 +383,9 @@ class FirebasePushNotificationService {
       'titulo': _titleFrom(message),
       'mensagem': _bodyFrom(message),
       'canal': 'FIREBASE_PUSH',
-      'recebidoEmIso': message.data['recebidoEmIso'] ?? (message.sentTime ?? DateTime.now()).toUtc().toIso8601String(),
+      'recebidoEmIso':
+          message.data['recebidoEmIso'] ??
+          (message.sentTime ?? DateTime.now()).toUtc().toIso8601String(),
       if (message.messageId != null) 'messageId': message.messageId,
       if (message.sentTime != null)
         'sentTime': message.sentTime!.toIso8601String(),

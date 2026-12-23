@@ -24,18 +24,16 @@ typedef Membership = EmpresaVinculoWebModel;
 /// One list per authenticated shell. The account panel shares it across routes.
 class MobileMemberships extends ChangeNotifier {
   MobileMemberships({Future<List<Membership>> Function()? load})
-    : _load =
-          load ??
-          (() => UsuarioService().listarEmpresasVinculadas(incluirLogos: true));
-  final Future<List<Membership>> Function() _load;
+    : _load = load;
+  final Future<List<Membership>> Function()? _load;
   List<Membership> _active = const [];
   bool _busy = false;
   int _request = 0;
 
-  Future<bool> refresh() async {
+  Future<bool> refresh({bool force = false}) async {
     final request = ++_request;
     try {
-      final result = await _load().timeout(const Duration(seconds: 10));
+      final result = await (_load?.call() ?? UsuarioService().listarEmpresasVinculadas(incluirLogos: true, force: force)).timeout(const Duration(seconds: 10));
       if (request != _request) return false;
       _active = companiesForLoginNotice(const [], result);
       notifyListeners();

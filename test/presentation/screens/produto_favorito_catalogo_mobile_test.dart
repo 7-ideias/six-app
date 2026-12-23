@@ -42,6 +42,10 @@ void main() {
       produtoService: _FakeProdutoService(),
     );
 
+    expect(find.text('Como deseja cadastrar?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('produto-rascunhos')), findsNothing);
+    await tester.tap(find.text('Cadastro resumido'));
+    await tester.pumpAndSettle();
     final escolha = find.text('Selecione a unidade de medida');
     expect(escolha, findsOneWidget);
     expect(find.text('Unidade (UN)'), findsNothing);
@@ -74,7 +78,7 @@ void main() {
 
     expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
     expect(find.byIcon(Icons.storefront_outlined), findsOneWidget);
-    expect(find.text('Qualidade do cadastro'), findsOneWidget);
+    expect(find.text('Como deseja cadastrar?'), findsOneWidget);
     expect(find.text('Novo produto'), findsNothing);
   });
 
@@ -100,6 +104,8 @@ void main() {
         produtoService: _FakeProdutoService(),
       );
 
+      await tester.tap(find.byKey(const ValueKey('produto-tipo-cadastro-compacto-mobile')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Cadastro completo'));
       await tester.pumpAndSettle();
 
@@ -132,7 +138,7 @@ void main() {
         produtoService: _FakeProdutoService(),
       );
 
-      expect(find.text('Escolha o nível do cadastro'), findsOneWidget);
+      expect(find.text('Como deseja cadastrar?'), findsNothing);
 
       await tester.tap(find.text('Continuar'));
       await tester.pumpAndSettle();
@@ -143,7 +149,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Escolha o nível do cadastro'), findsNothing);
+      expect(find.text('Como deseja cadastrar?'), findsNothing);
 
       await tester.tap(
         find.byKey(
@@ -152,7 +158,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Escolha o nível do cadastro'), findsOneWidget);
+      expect(find.text('Como deseja cadastrar?'), findsOneWidget);
 
       await tester.tap(find.text('Cadastro completo'));
       await tester.pumpAndSettle();
@@ -658,6 +664,18 @@ UsuarioModel _usuarioComModo(ModoDeExibicaoUsuario modo) {
 }
 
 class _FakeProdutoService extends ProdutoService {
+  @override
+  Future<dynamic> catalogo(String caminho, {
+    String metodo = 'GET',
+    Map<String, String>? consulta,
+    Map<String, dynamic>? dados,
+    String? empresa,
+  }) async {
+    if (caminho == 'regras') return <String, dynamic>{};
+    return <dynamic>[];
+  }
+
+
   ProdutoModel? lastUpdatedProduct;
   ProdutoModel? lastCreatedProduct;
   String? lastFavoriteProdutoId;

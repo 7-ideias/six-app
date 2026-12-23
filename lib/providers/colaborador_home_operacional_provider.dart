@@ -224,7 +224,7 @@ class ColaboradorHomeOperacionalProvider extends ChangeNotifier {
   }) async {
     await Future.wait<void>(<Future<void>>[
       _loadSalesSummary(idColaborador: idColaborador, now: now),
-      _loadOpenSales(idColaborador: idColaborador),
+      _loadOpenSales(),
     ]);
   }
 
@@ -251,20 +251,15 @@ class ColaboradorHomeOperacionalProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _loadOpenSales({required String idColaborador}) async {
+  Future<void> _loadOpenSales() async {
     final generation = _generation;
     try {
       final List<VendaNaoLiquidadaModel> response =
           await _vendaNaoLiquidadaApiClient.listar();
       if (!_isCurrent(generation)) return;
-      final List<VendaNaoLiquidadaModel> personal = response
-          .where(
-            (VendaNaoLiquidadaModel venda) =>
-                _normalizeId(venda.idColaboradorCriacao) == idColaborador,
-          )
-          .toList(growable: false);
-      personal.sort(_compareOpenSales);
-      _vendasEmAberto = List<VendaNaoLiquidadaModel>.unmodifiable(personal);
+      // A lista já respeita o alcance de recebimento do vínculo ativo.
+      final abertas = response.toList()..sort(_compareOpenSales);
+      _vendasEmAberto = List<VendaNaoLiquidadaModel>.unmodifiable(abertas);
     } catch (_) {
       if (!_isCurrent(generation)) return;
       _vendasEmAbertoErrorCode = 'collaboratorHome.openSales.loadError';
@@ -311,29 +306,9 @@ class ColaboradorHomeOperacionalProvider extends ChangeNotifier {
   Future<void> _loadReservations() async {
     final generation = _generation;
     try {
-      const List<CatalogoReservaStatus> statuses = <CatalogoReservaStatus>[
-        CatalogoReservaStatus.recebida,
-        CatalogoReservaStatus.emAnalise,
-        CatalogoReservaStatus.confirmada,
-        CatalogoReservaStatus.convertida,
-      ];
-      final List<CatalogoReservaPaginaModel> pages =
-          await Future.wait<CatalogoReservaPaginaModel>(
-            statuses.map(
-              (CatalogoReservaStatus status) => _catalogoReservaService.listar(
-                status: status,
-                pagina: 0,
-                tamanho: 1,
-              ),
-            ),
-          );
+      final totals = await _catalogoReservaService.resumoInicio();
       if (!_isCurrent(generation)) return;
-      _reservasPorStatus = Map<CatalogoReservaStatus, int>.unmodifiable(
-        <CatalogoReservaStatus, int>{
-          for (int index = 0; index < statuses.length; index++)
-            statuses[index]: pages[index].totalElementos,
-        },
-      );
+      _reservasPorStatus = Map.unmodifiable(totals);
     } catch (_) {
       if (!_isCurrent(generation)) return;
       _reservasErrorCode = 'collaboratorHome.reservations.loadError';

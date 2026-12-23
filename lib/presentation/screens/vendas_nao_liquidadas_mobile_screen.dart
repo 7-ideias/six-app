@@ -209,7 +209,9 @@ class _VendasNaoLiquidadasMobileScreenState
   bool _verPerdas = false;
   int _consulta = 0;
 
-  Widget _abas() => SegmentedButton<bool>(
+  Widget _abas() => context.watch<ColaboradorAutorizacoesProvider?>()?.podeGerenciarPerdas != true
+      ? const SizedBox.shrink()
+      : SegmentedButton<bool>(
     segments: [
       ButtonSegment(value: false, label: Text(context.t('receivables.open'))),
       ButtonSegment(value: true, label: Text(context.t('loss.view'))),
@@ -230,8 +232,8 @@ class _VendasNaoLiquidadasMobileScreenState
     String acao,
   ) async {
     final permissoes = context.read<ColaboradorAutorizacoesProvider?>();
-    if (permissoes?.podeGerenciarPerdas != true ||
-        (acao == 'RECUPERAR_PERDA' && permissoes?.podeReceberVendaPdv != true))
+    if (permissoes?.podeGerenciarPerdaDe(venda.idColaboradorCriacao) != true ||
+        (acao == 'RECUPERAR_PERDA' && permissoes?.podeReceberDe(venda.idColaboradorCriacao) != true))
       return;
     final confirmou = await alterarPerdaMobile(
       context,
@@ -1335,11 +1337,11 @@ class _VendasNaoLiquidadasMobileScreenState
       children: [
         Text('${context.t('loss.date')} · ${_formatarData(venda.dataPerda)}'),
         Text('${context.t('loss.reason')} · ${venda.motivoPerda}'),
-        if (permissoes?.podeGerenciarPerdas == true)
+        if (permissoes?.podeGerenciarPerdaDe(venda.idColaboradorCriacao) == true)
           Wrap(
             spacing: 8,
             children: [
-              if (permissoes?.podeReceberVendaPdv == true)
+              if (permissoes?.podeReceberDe(venda.idColaboradorCriacao) == true)
                 TextButton(
                   onPressed: () => _agirSobrePerda(venda, 'RECUPERAR_PERDA'),
                   child: Text(context.t('loss.RECUPERAR_PERDA')),
@@ -1692,7 +1694,8 @@ class _VendasNaoLiquidadasMobileScreenState
         venda.nomeColaboradorCriacao.trim().isEmpty
             ? _txt('vendasNaoLiquidadas.colaboradorPadrao', 'colaborador')
             : venda.nomeColaboradorCriacao.trim();
-    final bool podeReceber = !_cancelando && venda.valorAberto > 0;
+    final bool podeReceber = !_cancelando && venda.valorAberto > 0 &&
+        context.watch<ColaboradorAutorizacoesProvider?>()?.podeReceberDe(venda.idColaboradorCriacao) == true;
     final bool podeCancelar = !_cancelando;
 
     return Container(
@@ -1889,10 +1892,10 @@ class _VendasNaoLiquidadasMobileScreenState
                         : null,
               ),
             ),
-            if (context.watch<ColaboradorAutorizacoesProvider?>()?.podeGerenciarPerdas == true && venda.permitePerda && venda.valorAberto>0)
+            if (context.watch<ColaboradorAutorizacoesProvider?>()?.podeGerenciarPerdaDe(venda.idColaboradorCriacao) == true && venda.permitePerda && venda.valorAberto>0)
               OutlinedButton.icon(icon:const Icon(Icons.money_off),label:Text(context.t('loss.REGISTRAR_PERDA')),
                 onPressed:()=>_runAfterClosingSheet(sheetContext,()async {
-                  if(this.context.read<ColaboradorAutorizacoesProvider?>()?.podeGerenciarPerdas != true) return;
+                  if(this.context.read<ColaboradorAutorizacoesProvider?>()?.podeGerenciarPerdaDe(venda.idColaboradorCriacao) != true) return;
                   if(await alterarPerdaMobile(this.context,venda.idRecebimento,'REGISTRAR_PERDA',venda.valorAberto,venda.codigoOperacao) && mounted) await _carregar();
                 })),
             if (venda.permiteRevisao &&
@@ -2147,7 +2150,7 @@ class _VendasNaoLiquidadasMobileScreenState
                 if (item.idMovimentoEstornavel != null &&
                     sheetContext
                             .watch<ColaboradorAutorizacoesProvider?>()
-                            ?.podeEstornarRecebimentos ==
+                            ?.podeEstornarDe(item.idOperador) ==
                         true)
                   TextButton.icon(
                     icon: const Icon(Icons.undo_rounded),
