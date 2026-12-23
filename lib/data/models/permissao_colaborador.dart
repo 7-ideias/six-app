@@ -151,9 +151,17 @@ enum PermissaoColaborador {
   ),
   agendaPessoal(GrupoPermissao.financeiro, 'AGENDA_PESSOAL_DESABILITADA',
     Icons.person_outline, 'staff.finance.personal', 'staff.finance.personalHint'),
+  financeiroEmpresa(GrupoPermissao.financeiro, 'FINANCEIRO_EMPRESA',
+      Icons.account_balance_outlined, 'staff.pos.finance', 'staff.pos.financeHint'),
+  receberTodas(GrupoPermissao.atendimento, 'CAIXA_RECEBER_PROPRIAS',
+      Icons.payments_outlined, 'staff.pos.sales', 'staff.pos.salesHint'),
+  estornarTodos(GrupoPermissao.atendimento, 'CAIXA_ESTORNAR_PROPRIOS',
+      Icons.undo_rounded, 'staff.pos.reverseScope', 'staff.pos.reverseScope'),
+  perdasTodas(GrupoPermissao.atendimento, 'VENDAS_PERDAS_PROPRIAS',
+      Icons.money_off, 'staff.pos.lossScope', 'staff.pos.lossScope'),
   receber(
     GrupoPermissao.financeiro,
-    'FINANCEIRO_ACESSAR',
+    'CAIXA_RECEBER',
     Icons.account_balance_wallet_outlined,
     'staff.pos.receive',
     'staff.permission.receber.description',
@@ -224,7 +232,16 @@ enum PermissaoColaborador {
 
   bool get operacaoAssistencia => codigo.startsWith('ASSISTENCIA_TECNICA_');
 
-  bool get operacaoFrenteCaixa => this == vendas || this == receber || this == estornar;
+  // A seleção representa alcance amplo. No contrato, só a restrição é gravada
+  // para preservar o comportamento dos vínculos anteriores aos seletores.
+  static const alcances = {
+    receber: receberTodas,
+    estornar: estornarTodos,
+    perdas: perdasTodas,
+  };
+
+  bool get operacaoFrenteCaixa =>
+      this == vendas || alcances.containsKey(this) || alcances.containsValue(this);
 
   static String normalizarBusca(String texto) {
     return texto.trim().toLowerCase()
@@ -267,8 +284,14 @@ enum PermissaoColaborador {
       [for (final p in values) if (p.gravarCodigo(marcadas)) p.codigo];
 
   // O bloqueio é explícito para preservar os vínculos anteriores.
-  bool gravarCodigo(Set<PermissaoColaborador> marcadas) =>
-      this == agendaPessoal ? !marcadas.contains(this) : marcadas.contains(this);
+  bool gravarCodigo(Set<PermissaoColaborador> marcadas) {
+    for (final entry in alcances.entries) {
+      if (entry.value == this) {
+        return marcadas.contains(entry.key) && !marcadas.contains(this);
+      }
+    }
+    return this == agendaPessoal ? !marcadas.contains(this) : marcadas.contains(this);
+  }
 
   // Na edição, etiquetas pertencem ao endpoint específico do vínculo.
   bool get usaAutorizacoesDoCadastro => this != etiquetas;
@@ -282,6 +305,16 @@ enum PermissaoColaborador {
             ((adicionais is List && adicionais.contains(p.codigo)) != (p == agendaPessoal)))
           p,
     };
+    final codigos = adicionais is List ? adicionais : const [];
+    if (resultado.contains(receber) && !codigos.contains(receber.codigo)) {
+      resultado.add(financeiroEmpresa);
+    }
+    for (final entry in alcances.entries) {
+      resultado.remove(entry.value);
+      if (resultado.contains(entry.key) && !codigos.contains(entry.value.codigo)) {
+        resultado.add(entry.value);
+      }
+    }
     return resultado;
   }
 
@@ -296,6 +329,7 @@ enum PermissaoColaborador {
     }
     autorizacoes['podeCadastrarProduto'] = marcadas.contains(produtos);
     autorizacoes['permissoesAdicionais'] = [
+      if (marcadas.contains(receber)) receber.codigo,
       for (final p in values)
         if (p.gravarCodigo(marcadas) && p.objeto == null && p.usaAutorizacoesDoCadastro) p.codigo,
     ];

@@ -181,7 +181,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final acesso = Provider.of<ColaboradorAutorizacoesProvider>(context);
-    final escopo = (acesso.empresaIdCarregada, acesso.idUnicoDoUsuarioCarregado, acesso.podeReceberVendaPdv);
+    final escopo = (acesso.empresaIdCarregada, acesso.idUnicoDoUsuarioCarregado, acesso.podeReceberVendaPdv, acesso.recebeTodas);
     if (_escopoContador != escopo) {
       _escopoContador = escopo;
       _totalVendasAReceberPendentes = null;
@@ -267,7 +267,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   ClienteUsuario? _clienteIdentificado;
   VendaNaoLiquidadaModel? _vendaNaoLiquidadaEmConsulta;
   int? _totalVendasAReceberPendentes;
-  (String?, String?, bool)? _escopoContador;
+  (String?, String?, bool, bool)? _escopoContador;
   int _geracaoContador = 0;
 
   bool _consultandoCodigoProduto = false;

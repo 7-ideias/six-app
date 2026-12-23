@@ -224,7 +224,7 @@ class ColaboradorHomeOperacionalProvider extends ChangeNotifier {
   }) async {
     await Future.wait<void>(<Future<void>>[
       _loadSalesSummary(idColaborador: idColaborador, now: now),
-      _loadOpenSales(idColaborador: idColaborador),
+      _loadOpenSales(),
     ]);
   }
 
@@ -251,20 +251,15 @@ class ColaboradorHomeOperacionalProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _loadOpenSales({required String idColaborador}) async {
+  Future<void> _loadOpenSales() async {
     final generation = _generation;
     try {
       final List<VendaNaoLiquidadaModel> response =
           await _vendaNaoLiquidadaApiClient.listar();
       if (!_isCurrent(generation)) return;
-      final List<VendaNaoLiquidadaModel> personal = response
-          .where(
-            (VendaNaoLiquidadaModel venda) =>
-                _normalizeId(venda.idColaboradorCriacao) == idColaborador,
-          )
-          .toList(growable: false);
-      personal.sort(_compareOpenSales);
-      _vendasEmAberto = List<VendaNaoLiquidadaModel>.unmodifiable(personal);
+      // A lista já respeita o alcance de recebimento do vínculo ativo.
+      final abertas = response.toList()..sort(_compareOpenSales);
+      _vendasEmAberto = List<VendaNaoLiquidadaModel>.unmodifiable(abertas);
     } catch (_) {
       if (!_isCurrent(generation)) return;
       _vendasEmAbertoErrorCode = 'collaboratorHome.openSales.loadError';

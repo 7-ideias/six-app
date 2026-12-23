@@ -130,6 +130,18 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
   bool get podeReceberCompras => _ehAdministrador || _compraAcesso.receber;
 
   bool get podeConsultarVendas => ehAdministrador || podeVerQuantoVendeu;
+  bool _inclui(String restricao, String? autor) => ehAdministrador ||
+      !autorizacoes.permissoesAdicionais.contains(restricao) ||
+      (autor != null && autor.isNotEmpty && autor == idUnicoDoUsuarioCarregado);
+
+  bool podeEstornarDe(String? operador) =>
+      podeEstornarRecebimentos && _inclui('CAIXA_ESTORNAR_PROPRIOS', operador);
+  bool podeGerenciarPerdaDe(String? vendedor) =>
+      podeGerenciarPerdas && _inclui('VENDAS_PERDAS_PROPRIAS', vendedor);
+  bool podeReceberDe(String? vendedor) =>
+      podeReceberVendaPdv && _inclui('CAIXA_RECEBER_PROPRIAS', vendedor);
+  bool get recebeTodas => podeReceberDe(null);
+
   bool get podeGerenciarPerdas => ehAdministrador || autorizacoes.permissoesAdicionais.contains('VENDAS_GERENCIAR_PERDAS');
   bool get podeEstornarRecebimentos => ehAdministrador || autorizacoes.permissoesAdicionais.contains('CAIXA_ESTORNAR_RECEBIMENTOS');
   bool get podeAcessarFrenteCaixa => podeRegistrarVendaPdv || podeReceberVendaPdv || podeLancarAssistenciaTecnica || podeAcessarRecebiveisOs;
@@ -199,13 +211,15 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
   ];
 
   List<String> get espacosFinanceirosWeb => [
-    if (ehAdministrador || podeVerQuantoVendeu) 'EMPRESA',
+    if (podeAcessarFinanceiro) 'EMPRESA',
     if (podeAcessarAgendaPessoal) 'PESSOAL',
   ];
 
   bool get podeAcessarFinanceiro =>
-      autorizacoes.objLancamentosFinanceirosPode.podeReceberNoCaixa ||
-      autorizacoes.objLancamentosFinanceirosPode.podeVerQuantoVendeu;
+      ehAdministrador || autorizacoes.permissoesAdicionais.contains('FINANCEIRO_EMPRESA') ||
+      (autorizacoes.objLancamentosFinanceirosPode.podeReceberNoCaixa &&
+          !autorizacoes.permissoesAdicionais.contains('CAIXA_RECEBER')) ||
+      podeVerQuantoVendeu;
 
   Future<void> carregarAutorizacoesDoUsuarioLogado({bool force = false}) async {
     final carga = ++_cargaDePermissoes;

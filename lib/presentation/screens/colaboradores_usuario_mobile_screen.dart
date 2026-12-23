@@ -242,9 +242,12 @@ class _ColaboradoresUsuarioMobileScreenState
         return;
       }
 
-      final edicao = await showModalBottomSheet<_EdicaoColaborador>(
+      var atualizado = false;
+      await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
+        isDismissible: false,
+        enableDrag: false,
         useSafeArea: true,
         barrierColor: Colors.black.withValues(alpha: 0.36),
         backgroundColor: Colors.transparent,
@@ -254,6 +257,10 @@ class _ColaboradoresUsuarioMobileScreenState
               bottom: MediaQuery.viewInsetsOf(bottomSheetContext).bottom,
             ),
             child: _EditarColaboradorMobileSheet(
+              salvar: (dados) async {
+                await _api.editarColaborador(dados);
+                atualizado = true;
+              },
               resumo: resumo,
               detalhe: detalhe,
               etiquetaService: _etiquetaService,
@@ -262,33 +269,7 @@ class _ColaboradoresUsuarioMobileScreenState
         },
       );
 
-      if (edicao == null) {
-        return;
-      }
-
-      await _api.editarColaborador({
-        ...edicao.payload,
-        if (edicao.novoAcessoEtiquetas != null)
-          'etiquetasPermitidas': edicao.novoAcessoEtiquetas,
-      });
-      if (!mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            edicao.payload['ativo'] is bool
-                ? acessoColaboradorText(context, edicao.payload['ativo'] == true ? 'enabled' : 'disabled')
-                : _t(
-              'colaboradores.updatedSuccessfully',
-              'Colaborador atualizado com sucesso.',
-            ),
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      _reload();
+      if (mounted && atualizado) _reload();
     } on PermissoesNaoConfirmadas {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1404,18 +1385,15 @@ class _ColaboradoresUsuarioMobileScreenState
 
 
 
-typedef _EdicaoColaborador = ({
-  Map<String, dynamic> payload,
-  bool? novoAcessoEtiquetas,
-});
-
 class _EditarColaboradorMobileSheet extends StatefulWidget {
   const _EditarColaboradorMobileSheet({
     required this.resumo,
     required this.detalhe,
     required this.etiquetaService,
+    required this.salvar,
   });
 
+  final Future<void> Function(Map<String, dynamic>) salvar;
   final EtiquetaService etiquetaService;
   final ColaboradorUsuarioResumo resumo;
   final ColaboradorUsuarioDetalhe detalhe;
@@ -1489,6 +1467,11 @@ class _EditarColaboradorMobileSheetState
     );
     _ativo = widget.resumo.ativo;
     _permissoes = EdicaoPermissoesColaborador(autorizacoes);
+    _ativoSalvo = _ativo;
+    _salvo = _estado;
+    for (final campo in [_nome, _nomeDeGuerra, _celular]) {
+      campo.addListener(_alterouTexto);
+    }
     _permissoes.carregarEtiquetas(widget.etiquetaService, widget.resumo.idUnicoPessoal)
         .then((_) {
           if (mounted) setState(() {});
@@ -1505,6 +1488,105 @@ class _EditarColaboradorMobileSheetState
     super.dispose();
   }
 
+  late bool _ativoSalvo;
+  late (String, String, String, String?, bool, String) _salvo;
+  bool _salvando = false;
+  bool _confirmando = false;
+  String? _aviso;
+  bool _erroAoSalvar = false;
+
+  (String, String, String, String?, bool, String) get _estado => (
+    _nome.text.trim(), _nomeDeGuerra.text.trim(), _celular.text.trim(),
+    _novaFoto, _ativo,
+    PermissaoColaborador.values
+        .where((p) => p != PermissaoColaborador.etiquetas && _permissoes.marcadas.contains(p))
+        .map((p) => p.name).join(','),
+  );
+
+  bool get _pendente => _salvo != _estado || _permissoes.novoAcessoEtiquetas != null;
+  bool get _podeSalvar => !_salvando && _pendente;
+
+  void _alterouTexto() => setState(() => _aviso = null);
+
+  Future<void> _cancelar() async {
+    if (_salvando || _confirmando) return;
+    if (_pendente) {
+      _confirmando = true;
+      final descartar = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          icon: const Icon(Icons.warning_amber_rounded),
+          title: Text(context.t('staff.edit.discardTitle')),
+          content: Text(context.t('staff.edit.discardHint')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(context.t('staff.edit.continue')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(context.t('staff.edit.discard')),
+            ),
+          ],
+        ),
+      );
+      _confirmando = false;
+      if (!mounted || descartar != true) return;
+    }
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _salvar({required bool fechar}) async {
+    if (!_podeSalvar || !_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _salvando = true;
+      _aviso = null;
+    });
+    try {
+      final etiquetas = _permissoes.novoAcessoEtiquetas;
+      final enviado = _estado;
+      await widget.salvar({
+        ..._payload(),
+        if (etiquetas != null) 'etiquetasPermitidas': etiquetas,
+      });
+      if (!mounted) return;
+      setState(() {
+        _salvo = enviado;
+        _ativoSalvo = enviado.$5;
+        _permissoes.confirmarEtiquetas(etiquetas);
+        _erroAoSalvar = false;
+        _aviso = 'staff.edit.saved';
+      });
+      if (fechar && !_pendente) {
+        await Future<void>.delayed(const Duration(milliseconds: 650));
+        if (mounted) Navigator.of(context).pop();
+      }
+    } catch (erro) {
+      if (mounted) {
+        setState(() {
+          _erroAoSalvar = true;
+          _aviso = erro is PermissoesNaoConfirmadas
+              ? 'staff.permissionsNotSaved'
+              : 'staff.edit.retry';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  Widget _feedback() {
+    if (_salvando && _aviso == null) return const LinearProgressIndicator();
+    if (_aviso == null || (!_erroAoSalvar && _pendente)) return const SizedBox.shrink();
+    return Semantics(
+      liveRegion: true,
+      child: Text(context.t(_aviso!), style: TextStyle(
+        color: _erroAoSalvar ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.primary,
+      )),
+    );
+  }
+
   Map<String, dynamic> _payload() {
     final Map<String, dynamic> json = widget.detalhe.toJson();
     final Map<String, dynamic> info = _ensureMap(
@@ -1519,7 +1601,8 @@ class _EditarColaboradorMobileSheetState
     pessoa['nome'] = _nome.text.trim();
     pessoa['nomeDeGuerra'] = _nomeDeGuerra.text.trim();
     pessoa.remove('email');
-    if (_ativo != widget.resumo.ativo) json['ativo'] = _ativo;
+    json.remove('ativo');
+    if (_ativo != _ativoSalvo) json['ativo'] = _ativo;
     pessoa['celular'] = _fone.paraApi(_celular.text.trim(), original: _celularOriginal);
     pessoa['senha'] = null;
     json['objPessoa'] = pessoa;
@@ -1538,11 +1621,19 @@ class _EditarColaboradorMobileSheetState
 
   @override
   Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _cancelar();
+      },
+      child: AbsorbPointer(
+        absorbing: _salvando,
+        child: DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.92,
       maxChildSize: 0.92,
       minChildSize: 0.25,
+      shouldCloseOnMinExtent: false,
       builder: (context, scrollController) => Container(
       decoration: BoxDecoration(
         color: _surfaceColor,
@@ -1619,7 +1710,7 @@ class _EditarColaboradorMobileSheetState
                     ),
                   IconButton(
                     tooltip: _t('common.close', 'Fechar'),
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _cancelar,
                     icon: Icon(Icons.close_rounded),
                   ),
                 ],
@@ -1736,36 +1827,28 @@ class _EditarColaboradorMobileSheetState
                     }),
               ),
               SizedBox(height: 18),
-              if (_editando) Row(
-                children: <Widget>[
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(_t('common.cancel', 'Cancelar')),
-                    ),
-                  ),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        if (!_formKey.currentState!.validate()) {
-                          return;
-                        }
-                        Navigator.of(context).pop<_EdicaoColaborador>((
-                          payload: _payload(),
-                          novoAcessoEtiquetas: _permissoes.novoAcessoEtiquetas,
-                        ));
-                      },
-                      icon: Icon(Icons.save_outlined, size: 18),
-                      label: Text(_t('common.save', 'Salvar')),
-                    ),
-                  ),
-                ],
-              ),
+              if (_editando) ...[
+                _feedback(),
+                TextButton(
+                  onPressed: _salvando ? null : _cancelar,
+                  child: Text(context.t('common.cancel')),
+                ),
+                OutlinedButton(
+                  onPressed: _podeSalvar ? () => _salvar(fechar: false) : null,
+                  child: Text(context.t('staff.edit.save')),
+                ),
+                FilledButton.icon(
+                  onPressed: _podeSalvar ? () => _salvar(fechar: true) : null,
+                  icon: const Icon(Icons.save_outlined),
+                  label: Text(context.t('staff.edit.saveClose')),
+                ),
+              ],
             ],
           ),
         ),
       ),
+      ),
+        ),
       ),
     );
   }

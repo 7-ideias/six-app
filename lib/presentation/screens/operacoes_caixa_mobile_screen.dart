@@ -2575,7 +2575,7 @@ class _OperacoesCaixaMobileScreenState
                       value: observacao,
                       multiline: true,
                     ),
-                    if (!cancelada && (movimento.estornoDisponivel ? context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true : !movimento.recebimentoVinculadoAoFinanceiro && !_somenteEstorno && (!movimento.ehRecebimento || context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true))) ...<Widget>[
+                    if (!cancelada && (movimento.estornoDisponivel ? context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarDe(movimento.idColaborador) == true : !movimento.recebimentoVinculadoAoFinanceiro && !_somenteEstorno && (!movimento.ehRecebimento || context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarDe(movimento.idColaborador) == true))) ...<Widget>[
                       SizedBox(height: 16),
                       OutlinedButton.icon(
                         onPressed:
