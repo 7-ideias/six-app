@@ -112,6 +112,11 @@ void main() {
     expect(provider.formatCurrency(15.75), '15.75 zł');
     expect(provider.formatCurrency(15), '15 zł');
     expect(provider.formatCurrency(15.5678), '15.5678 zł');
+    expect(provider.formatCurrency(123456.78), '123 456.78 zł');
+    expect(provider.tryParseAmount('1PLN23'), isNull);
+    expect(provider.tryParseAmount('USD 12.50'), isNull);
+    expect(provider.validAdjustment('1 23.50'), isFalse);
+    expect(provider.validAdjustment(''), isTrue);
   });
 
   test('calendários usam o início semanal e o formato da empresa', () async {

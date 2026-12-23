@@ -2605,6 +2605,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       return;
     }
 
+    if (!_validarValoresCaixa([_trocoInicialController])) return;
     final valorAbertura = _parseCurrency(_trocoInicialController.text);
     setState(() => _confirmandoAberturaCaixa = true);
     bool confirmou = false;
@@ -2809,6 +2810,11 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         sessao.nomeCaixa.trim().isEmpty
             ? _txt('caixa.operacoes.closeDialogCashDesk', 'Caixa')
             : sessao.nomeCaixa.trim();
+    if (!_validarValoresCaixa([
+      _fechamentoDinheiroController,
+      _fechamentoPixController,
+      _fechamentoCartaoController,
+    ])) return;
     final bool confirmou = await showSixWebCashSessionCloseDialog(
       context: context,
       cashDeskName: nomeCaixa,
@@ -3284,6 +3290,13 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     } catch (_) {
       return '';
     }
+  }
+
+  bool _validarValoresCaixa(List<TextEditingController> campos) {
+    final locale = context.read<LocaleSettingsProvider>();
+    if (campos.every((campo) => locale.validAdjustment(campo.text))) return true;
+    _mostrarErro(_txt('caixa.operacoes.mobile.invalidAmount', 'Informe um valor válido.'));
+    return false;
   }
 
   double _parseCurrency(String text) =>

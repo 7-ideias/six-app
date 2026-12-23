@@ -3841,6 +3841,7 @@ class _OperacoesCaixaMobileScreenState
       return;
     }
 
+    if (!_validarValoresCaixa([_trocoInicialController])) return;
     final double valorAbertura = _parseCurrency(_trocoInicialController.text);
     setState(() => _confirmandoAberturaCaixa = true);
     bool confirmou = false;
@@ -3938,7 +3939,7 @@ class _OperacoesCaixaMobileScreenState
     }
 
     final double valor = _parseCurrency(_valorController.text);
-    if (valor <= 0) {
+    if (valor <= 0 || !context.read<LocaleSettingsProvider>().validAdjustment(_valorController.text)) {
       _snack(
         _txt(
           'caixa.operacoes.mobile.invalidAmount',
@@ -4006,6 +4007,11 @@ class _OperacoesCaixaMobileScreenState
       return false;
     }
 
+    if (!_validarValoresCaixa([
+      _fechamentoDinheiroController,
+      _fechamentoPixController,
+      _fechamentoCartaoController,
+    ])) return false;
     setState(() => _busy = true);
     try {
       await _caixaService.fecharCaixa(_montarRequestFechamentoCaixa());
@@ -4643,6 +4649,13 @@ class _OperacoesCaixaMobileScreenState
         .replaceAll('{cashDesk}', _responsavel == null ? caixa.nome :
             context.t('cashDesk.forOperator').replaceAll('{caixa}', caixa.nome).replaceAll('{nome}', _elegiveis[_responsavel] ?? ''))
         .replaceAll('{amount}', _formatarValor(valorAbertura));
+  }
+
+  bool _validarValoresCaixa(List<TextEditingController> campos) {
+    final locale = context.read<LocaleSettingsProvider>();
+    if (campos.every((campo) => locale.validAdjustment(campo.text))) return true;
+    _snack(_txt('caixa.operacoes.mobile.invalidAmount', 'Informe um valor válido.'));
+    return false;
   }
 
   double _parseCurrency(String text) =>

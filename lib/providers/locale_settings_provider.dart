@@ -284,12 +284,23 @@ class LocaleSettingsProvider extends ChangeNotifier {
   /// Parse user input using the company's grouping and decimal conventions.
   /// Reject malformed groups instead of silently joining unrelated digits.
   double? tryParseAmount(String input) {
-    var text = stripCurrencyMarkers(input).replaceAll(RegExp(r'[\u00a0\u202f]'), ' ').trim();
+    var text = input.replaceAll(RegExp(r'[\u00a0\u202f]'), ' ').trim();
+    for (final marker in [currencyCode, currencySymbol]) {
+      if (marker.isEmpty) continue;
+      if (text.toUpperCase().startsWith(marker.toUpperCase())) {
+        text = text.substring(marker.length).trim();
+        break;
+      }
+      if (text.toUpperCase().endsWith(marker.toUpperCase())) {
+        text = text.substring(0, text.length - marker.length).trim();
+        break;
+      }
+    }
     final negative = text.startsWith('-');
     if (negative) text = text.substring(1);
     final parts = text.split(decimalSeparator);
     if (parts.length > 2 || parts.first.isEmpty) return null;
-    final groups = parts.first.split(thousandSeparator);
+    final groups = thousandSeparator.isEmpty ? [parts.first] : parts.first.split(thousandSeparator);
     final digits = RegExp(r'^\d+$');
     if (!digits.hasMatch(groups.first)) return null;
     if (groups.length > 1 &&
@@ -301,13 +312,13 @@ class LocaleSettingsProvider extends ChangeNotifier {
     return value == null || !value.isFinite ? null : (negative ? -value : value);
   }
 
-  // API numbers are independent of the locale used to type an amount.
   bool validAdjustment(String raw) {
     if (raw.trim().isEmpty) return true;
     final amount = tryParseAmount(raw);
     return amount != null && amount >= 0 && (amount * 100 - (amount * 100).round()).abs() < 1e-7;
   }
 
+  // API numbers are independent of the locale used to type an amount.
   double parseApiNumber(dynamic value) {
     if (value is num) return value.toDouble();
     final raw = value?.toString().trim() ?? '';
@@ -326,7 +337,11 @@ class LocaleSettingsProvider extends ChangeNotifier {
   String formatDecimal(num value) {
     final minimum = decimalPlaces.clamp(0, 6).toInt();
     final maxDigits = applyFinancialRounding ? 2 : 12;
-    final raw = value.abs().toStringAsFixed(maxDigits);
+    // Avoid exposing binary floating-point residue when displaying large amounts.
+    final shortest = value.abs().toString();
+    final raw = !shortest.contains('e') && shortest.split('.').last.length <= maxDigits
+        ? shortest
+        : value.abs().toStringAsFixed(maxDigits);
     final significant = raw.contains('.') ? raw.split('.').last.replaceFirst(RegExp(r'0+$'), '').length : 0;
     final casasDecimais = significant > minimum ? significant : minimum;
     final String normalizado = value.toStringAsFixed(casasDecimais);
