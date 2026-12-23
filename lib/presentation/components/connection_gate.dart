@@ -156,7 +156,7 @@ class _ConnectionGateState extends State<ConnectionGate>
   Widget _panel(BuildContext context) {
     final server = monitor.state == LinkState.unavailable;
     final review = !monitor.paused && _active != null;
-    final busy = review ? _acknowledged == null : monitor.checking;
+    final busy = review && _acknowledged == null;
     final title = context.t(
       review
           ? busy
@@ -173,8 +173,6 @@ class _ConnectionGateState extends State<ConnectionGate>
               : _acknowledged!
               ? 'link.ack'
               : 'link.unknown'
-          : server
-          ? 'link.server'
           : 'link.body',
     );
     final icon =
@@ -183,7 +181,7 @@ class _ConnectionGateState extends State<ConnectionGate>
             : server
             ? Icons.dns_outlined
             : Icons.cloud_off_rounded;
-    final action = context.t(review ? 'link.ok' : 'link.retry');
+    final onDismiss = review && !busy ? _active?.dismiss : null;
     final time = monitor.lastContact;
     final last =
         review || time == null
@@ -194,22 +192,12 @@ class _ConnectionGateState extends State<ConnectionGate>
                   '{time}',
                   TimeOfDay.fromDateTime(time).format(context),
                 );
-    void act() {
-      if (review) {
-        _active?.dismiss();
-      } else {
-        monitor.check();
-      }
-    }
-
     if (kIsWeb) {
       return WebConnectionPanel(
         title: title,
         message: message,
         icon: icon,
-        busy: busy,
-        action: action,
-        onAction: act,
+        onDismiss: onDismiss,
         last: last,
       );
     }
@@ -217,9 +205,7 @@ class _ConnectionGateState extends State<ConnectionGate>
       title: title,
       message: message,
       icon: icon,
-      busy: busy,
-      action: action,
-      onAction: act,
+      onDismiss: onDismiss,
       last: last,
     );
   }

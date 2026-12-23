@@ -136,12 +136,14 @@ void main() {
       expect(m.blocked, isTrue);
       expect(find.byKey(const ValueKey("connection-block")), findsOneWidget);
       expect(find.byType(TextField).hitTestable(), findsNothing);
+      expect(find.byType(FilledButton), findsNothing);
       result = ProbeResult.unavailable;
-      await m.check();
+      await tester.pump(const Duration(seconds: 6));
       await tester.pump();
       expect(m.state, LinkState.unavailable);
       result = ProbeResult.ready;
-      await tester.tap(find.byType(FilledButton));
+      expect(find.byType(FilledButton), findsNothing);
+      await tester.pump(const Duration(seconds: 11));
       await tester.pumpAndSettle();
       expect(m.blocked, isFalse);
       expect(controller.text, '123456');
@@ -160,10 +162,7 @@ void main() {
               height: 280,
               child: WebConnectionPanel(
                 title: 'Connection lost',
-                message: 'Keep this screen open.',
-                action: 'Retry',
-                onAction: () {},
-                busy: false,
+                message: 'Reconnecting automatically.',
                 icon: Icons.cloud_off,
               ),
             ),
@@ -171,7 +170,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Reconnecting automatically.'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
     });
   }
 }
