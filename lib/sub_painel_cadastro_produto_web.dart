@@ -3,7 +3,6 @@ import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import 'package:sixpos/presentation/components/web/six_web_catalog_dialog.dart';
 import 'package:sixpos/presentation/components/concorrencia_catalogo.dart';
-import 'package:sixpos/data/models/atendimento_mobile_assets_model.dart';
 import 'package:sixpos/presentation/components/modo_catalogo.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart';
 import 'package:sixpos/presentation/components/validacao_codigo_produto.dart';
@@ -110,25 +109,34 @@ class SubPainelCadastroProduto extends StatelessWidget {
       child: Focus(
         autofocus: true,
         child: Center(
-          child: Container(
-            width: size.width * 0.9,
-            height: size.height * 0.9,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: tokens.surfaceElevated,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: tokens.cardBorder),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.14),
-                  blurRadius: 32,
-                  offset: const Offset(0, 18),
-                ),
-              ],
-            ),
-            child: Theme(
-              data: modalTheme,
-              child: Material(color: tokens.surfaceElevated, child: body),
+          child: AnimatedSize(
+            duration: MediaQuery.disableAnimationsOf(context) ||
+                    MediaQuery.accessibleNavigationOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: size.width * 0.9,
+                maxHeight: size.height * 0.9,
+              ),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: tokens.surfaceElevated,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: tokens.cardBorder),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.14),
+                    blurRadius: 32,
+                    offset: const Offset(0, 18),
+                  ),
+                ],
+              ),
+              child: Theme(
+                data: modalTheme,
+                child: Material(color: tokens.surfaceElevated, child: body),
+              ),
             ),
           ),
         ),
@@ -389,7 +397,6 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   bool _herdar = true;
   bool _revisando = false;
   bool _saiu = false;
-  late final _artes = artesCadastro();
   bool _alterado = false;
   bool _estoquePadrao=true,_fracaoPadrao=false,_negativoPadrao=false;
   bool _avancado = false;
@@ -694,9 +701,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     finally { if (mounted) setState(() => _isLoading = false); }
   }
 
-  Future<void> _abrirRascunhos() async {
+  Future<void> _abrirRascunhos(List<dynamic> lista) async {
     try {
-      final lista = await _produtoService.catalogo('rascunhos') as List;
       if (!mounted) return;
       final id = await showSixWebAnimatedDialog<String>(context: context, builder: (ctx) => SixWebCatalogDialog(
         icon: const Icon(Icons.drafts_outlined),
@@ -1905,7 +1911,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
             child: Text(
               _isModoEdicao
                   ? _t('produto.web.editProductTitle', 'Editar produto')
-                  : _t('produtos.cadastroDeProdutos', 'Cadastrar produto'),
+                  : context.t('produto.journey.create'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleLarge?.copyWith(
@@ -2763,57 +2769,12 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   }
 
   Widget _buildTipoCadastroSelector(BuildContext context) {
-    return _buildSectionCard(
-      context: context,
-      title: _t('produto.journey.modeTitle', 'Escolha o nível do cadastro'),
-      subtitle: _t(
-        'produto.journey.modeSubtitle',
-        'Comece simples ou registre detalhes operacionais e fiscais.',
-      ),
-      icon: Icons.route_outlined,
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final bool compacto = constraints.maxWidth < 720;
-          final Widget resumido = _CadastroModeOptionWeb(
-            artes:_artes,
-            icon: Icons.bolt_outlined,
-            title: _t('produto.journey.summaryTitle', 'Cadastro resumido'),
-            subtitle: _t(
-              'produto.journey.summarySubtitle',
-              'Para colocar o item em operação rapidamente.',
-            ),
-            selected: _jornadaIniciada && !_cadastroCompleto,
-            onTap: () => _selecionarTipoCadastro('RESUMIDO'),
-          );
-          final Widget completo = _CadastroModeOptionWeb(
-            artes:_artes,
-            icon: Icons.fact_check_outlined,
-            title: _t('produto.journey.completeTitle', 'Cadastro completo'),
-            subtitle: _t(
-              'produto.journey.completeSubtitle',
-              'Inclui regras operacionais e dados fiscais opcionais.',
-            ),
-            selected: _jornadaIniciada && _cadastroCompleto,
-            onTap: () => _selecionarTipoCadastro('COMPLETO'),
-          );
-          return compacto
-              ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  resumido,
-                  const SizedBox(height: 12),
-                  completo,
-                ],
-              )
-              : Row(
-                children: <Widget>[
-                  Expanded(child: resumido),
-                  const SizedBox(width: 14),
-                  Expanded(child: completo),
-                ],
-              );
-        },
-      ),
+    return EscolhaCadastroProduto(
+      web: true,
+      selecionado: _jornadaIniciada ? _tipoCadastro : null,
+      escolher: _selecionarTipoCadastro,
+      listar: () async => await _produtoService.catalogo('rascunhos') as List,
+      abrir: _abrirRascunhos,
     );
   }
 
@@ -3694,6 +3655,23 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       child: LayoutBuilder(
       builder: (context, constraints) {
         final WebThemeTokens tokens = WebThemeTokens.of(context);
+        if (!_jornadaIniciada) {
+          return SizedBox(
+            width: 820,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildHeader(context),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.all(constraints.maxWidth < 600 ? 16 : 28),
+                    child: _buildTipoCadastroControl(context),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
         final bool telaGrande = constraints.maxWidth >= 1080;
         final bool telaMedia = constraints.maxWidth >= 760;
 
@@ -3851,8 +3829,6 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                           const SizedBox(height: 20),
                           _buildTipoCadastroControl(context),
                           const SizedBox(height: 20),
-                      if (!_jornadaIniciada)
-                        TextButton.icon(onPressed: _abrirRascunhos, icon: const Icon(Icons.drafts_outlined), label: Text(_rotulo('drafts'))),
                       if (_jornadaIniciada && !_isModoEdicao)
                         TextButton.icon(onPressed: _isLoading ? null : _guardar, icon: const Icon(Icons.save_outlined), label: Text(_rotulo('draft'))),
                       if (_jornadaIniciada)
@@ -3887,116 +3863,6 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         );
       },
     ));
-  }
-}
-
-class _CadastroModeOptionWeb extends StatelessWidget {
-  final Future<AtendimentoMobileAssetsModel?> artes;
-  const _CadastroModeOptionWeb({required this.artes,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final Color backgroundColor =
-        selected ? tokens.selectedBackground : tokens.cardBackground;
-    final Color borderColor =
-        selected ? tokens.selectedBorder : tokens.cardBorder;
-    final Color iconSurface =
-        selected
-            ? tokens.info.withValues(alpha: 0.14)
-            : tokens.surfaceMuted;
-    final Color iconColor =
-        selected ? tokens.info : tokens.secondaryText;
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: title,
-      child: Material(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onTap,
-          hoverColor: tokens.hoverBackground,
-          focusColor: tokens.selectedBackground,
-          borderRadius: BorderRadius.circular(18),
-          child: AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: backgroundColor,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: borderColor, width: selected ? 1.4 : 1),
-              boxShadow:
-                  selected
-                      ? <BoxShadow>[
-                        BoxShadow(
-                          color: tokens.info.withValues(alpha: 0.10),
-                          blurRadius: 18,
-                          offset: const Offset(0, 8),
-                        ),
-                      ]
-                      : null,
-            ),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: iconSurface,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: ArteCadastro(artes:artes,icon:icon,color:iconColor),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: tokens.secondaryText,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                if (selected) Icon(Icons.check_circle_rounded, color: tokens.info)
-                    else IconButton(onPressed:onTap,tooltip:context.t('six.start'),icon:const Icon(Icons.arrow_forward_rounded)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

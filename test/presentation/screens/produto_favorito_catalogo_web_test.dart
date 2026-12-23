@@ -79,6 +79,10 @@ void main() {
 
   testWidgets('web exige escolha explícita da unidade', (tester) async {
     await montarFormulario(tester, editar: false);
+    expect(find.text('Como deseja cadastrar?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('produto-rascunhos')), findsNothing);
+    await tester.tap(find.text('Cadastro resumido'));
+    await tester.pumpAndSettle();
     final escolha = find.text('Selecione a unidade de medida');
     expect(escolha, findsOneWidget);
     expect(find.text('Unidade (UN)'), findsNothing);
@@ -125,7 +129,7 @@ void main() {
       find.byKey(const ValueKey<String>('produto-tipo-cadastro-compacto-web')),
       findsOneWidget,
     );
-    expect(find.text('Escolha o nível do cadastro'), findsNothing);
+    expect(find.text('Como deseja cadastrar?'), findsNothing);
 
     await tester.tap(
       find.byKey(const ValueKey<String>('produto-tipo-cadastro-compacto-web')),
@@ -212,6 +216,18 @@ class _FotoSelecionada extends XFile {
 }
 
 class _FakeProdutoService extends ProdutoService {
+  @override
+  Future<dynamic> catalogo(String caminho, {
+    String metodo = 'GET',
+    Map<String, String>? consulta,
+    Map<String, dynamic>? dados,
+    String? empresa,
+  }) async {
+    if (caminho == 'regras') return <String, dynamic>{};
+    return <dynamic>[];
+  }
+
+
   ProdutoModel? lastUpdatedProduct;
 
   @override

@@ -14,6 +14,7 @@ import '../../providers/empresa_provider.dart';
 class PdvSelecaoImagensController extends ChangeNotifier {
   PdvSelecaoImagensController({
     this.frenteCaixa = false,
+    this.cadastroProduto = false,
     PerfilNegocioService? service,
     VisualAssetSyncService? sync,
     VisualAssetManifestCacheService? cache,
@@ -25,7 +26,22 @@ class PdvSelecaoImagensController extends ChangeNotifier {
   final VisualAssetSyncService _sync;
   final VisualAssetManifestCacheService _cache;
   final bool frenteCaixa;
-  String get _kind => frenteCaixa ? 'pdv_frente_${kIsWeb ? 'web' : 'mobile'}' : 'pdv_selecao_mobile';
+  final bool cadastroProduto;
+  static const _cadastroKeys = ['RESUMIDO', 'COMPLETO'];
+
+  Future<Map<String, String>> _buscar(String company) async {
+    if (cadastroProduto) {
+      final model = await _service.atendimentoMobileAssets(company);
+      return pdvSelecaoUrls({
+        for (final asset in model.assets) asset.slot.backendCode: asset.imagemUrl,
+      }, keys: _cadastroKeys);
+    }
+    return frenteCaixa
+        ? _service.imagensFrenteCaixa(company)
+        : _service.imagensSelecaoPdv(company);
+  }
+
+  String get _kind => cadastroProduto ? 'cadastro_produto' : frenteCaixa ? 'pdv_frente_${kIsWeb ? 'web' : 'mobile'}' : 'pdv_selecao_mobile';
   Map<String, String> _urls = const {};
   bool _carregando = true;
   bool get carregando => _carregando;
@@ -92,9 +108,9 @@ class PdvSelecaoImagensController extends ChangeNotifier {
           if (!current()) return;
           if (saved != null) {
             _setUrls(
-              frenteCaixa
-                  ? pdvSelecaoUrls(saved, keys: frenteCaixaImageKeys)
-                  : pdvSelecaoUrls(saved),
+              pdvSelecaoUrls(saved, keys: cadastroProduto
+                  ? _cadastroKeys
+                  : frenteCaixa ? frenteCaixaImageKeys : const ['PRODUTO', 'SERVICO']),
               carregando: true,
             );
           }
@@ -103,7 +119,7 @@ class PdvSelecaoImagensController extends ChangeNotifier {
         }
         if (!current()) return;
       }
-      final urls = frenteCaixa ? await _service.imagensFrenteCaixa(company) : await _service.imagensSelecaoPdv(company);
+      final urls = await _buscar(company);
       if (!current()) return;
       _setUrls(urls);
       if (env != null && version != null) {

@@ -9,7 +9,6 @@ import 'package:sixpos/core/services/http_client_factory.dart';
 import 'package:sixpos/data/models/imagem_sugestao_model.dart';
 import 'package:sixpos/data/services/imagem_sugestao/imagem_sugestao_api_client.dart';
 import 'package:sixpos/presentation/components/imagem_sugestoes_section.dart';
-import 'package:sixpos/data/models/atendimento_mobile_assets_model.dart';
 import 'package:sixpos/presentation/components/modo_catalogo.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart';
 import 'package:sixpos/presentation/components/validacao_codigo_produto.dart';
@@ -247,7 +246,6 @@ class _CadastroProdutoMobileScreenState
   bool _herdar = true;
   bool _revisando = false;
   bool _saiu = false;
-  late final _artes = artesCadastro();
   bool _alterado = false;
   bool _estoquePadrao=true,_fracaoPadrao=false,_negativoPadrao=false;
   bool _avancado = false;
@@ -567,9 +565,8 @@ class _CadastroProdutoMobileScreenState
     finally { if (mounted) setState(() => _isLoading = false); }
   }
 
-  Future<void> _abrirRascunhos() async {
+  Future<void> _abrirRascunhos(List<dynamic> lista) async {
     try {
-      final lista = await _produtoService.catalogo('rascunhos') as List;
       if (!mounted) return;
       final id = await showDialog<String>(context: context, builder: (ctx) => catalogDialog(
         icon: const Icon(Icons.drafts_outlined),
@@ -2445,40 +2442,12 @@ class _CadastroProdutoMobileScreenState
   }
 
   Widget _buildTipoCadastroSelector() {
-    return _buildSectionCard(
-      title: _t('produto.journey.modeTitle', 'Escolha o nível do cadastro'),
-      subtitle: _t(
-        'produto.journey.modeSubtitle',
-        'Você pode começar simples e completar as informações depois.',
-      ),
-      icon: Icons.route_outlined,
-      child: Column(
-        children: <Widget>[
-          _CadastroModeOptionMobile(
-            artes:_artes,
-            icon: Icons.bolt_outlined,
-            title: _t('produto.journey.summaryTitle', 'Cadastro resumido'),
-            subtitle: _t(
-              'produto.journey.summarySubtitle',
-              'Para colocar o item em operação rapidamente.',
-            ),
-            selected: _jornadaIniciada && !_cadastroCompleto,
-            onTap: () => _selecionarTipoCadastro('RESUMIDO'),
-          ),
-          SizedBox(height: 10),
-          _CadastroModeOptionMobile(
-            artes:_artes,
-            icon: Icons.fact_check_outlined,
-            title: _t('produto.journey.completeTitle', 'Cadastro completo'),
-            subtitle: _t(
-              'produto.journey.completeSubtitle',
-              'Inclui regras operacionais e dados fiscais opcionais.',
-            ),
-            selected: _jornadaIniciada && _cadastroCompleto,
-            onTap: () => _selecionarTipoCadastro('COMPLETO'),
-          ),
-        ],
-      ),
+    return EscolhaCadastroProduto(
+      web: false,
+      selecionado: _jornadaIniciada ? _tipoCadastro : null,
+      escolher: _selecionarTipoCadastro,
+      listar: () async => await _produtoService.catalogo('rascunhos') as List,
+      abrir: _abrirRascunhos,
     );
   }
 
@@ -3200,7 +3169,7 @@ class _CadastroProdutoMobileScreenState
       child: SixMobilePageShell(
       title: _isModoEdicao
           ? _t('produto.mobile.editProductTitle', 'Editar produto')
-          : _t('produto.mobile.createProductTitle', 'Cadastrar produto'),
+          : context.t('produto.journey.create'),
       backgroundColor: _backgroundColor,
       primaryColor: _primaryColor,
       secondaryColor: _secondaryColor,
@@ -3271,8 +3240,6 @@ class _CadastroProdutoMobileScreenState
                       child: _buildTipoCadastroControl(),
                     ),
                     SizedBox(height: 16),
-                      if (!_jornadaIniciada)
-                        TextButton.icon(onPressed: _abrirRascunhos, icon: const Icon(Icons.drafts_outlined), label: Text(_rotulo('drafts'))),
                       if (_jornadaIniciada && !_isModoEdicao)
                         TextButton.icon(onPressed: _isLoading ? null : _guardar, icon: const Icon(Icons.save_outlined), label: Text(_rotulo('draft'))),
                       if (_jornadaIniciada)
@@ -3361,96 +3328,6 @@ class _CadastroProdutoMobileScreenState
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CadastroModeOptionMobile extends StatelessWidget {
-  final Future<AtendimentoMobileAssetsModel?> artes;
-  const _CadastroModeOptionMobile({required this.artes,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.sixMobileColors;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: title,
-      child: Material(
-        color: selected
-            ? colors.softAccentSurface
-            : colors.surface,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
-            padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: selected
-                    ? colors.strongBorder
-                    : colors.border,
-                width: selected ? 1.4 : 1,
-              ),
-            ),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: colors.iconSurface,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: ArteCadastro(artes:artes,icon:icon,color:colors.accent),
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        title,
-                        style: TextStyle(
-                          color: colors.titleText,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          color: colors.mutedText,
-                          fontSize: 12,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: 8),
-                if (selected) Icon(Icons.check_circle_rounded, color: colors.primary)
-                    else IconButton(onPressed:onTap,tooltip:context.t('six.start'),icon:const Icon(Icons.arrow_forward_rounded)),
-              ],
-            ),
-          ),
         ),
       ),
     );

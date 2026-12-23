@@ -3052,13 +3052,17 @@ class _VisualAssetsTexts {
   String slotTitle(BuildContext context, AdminVisualAssetSlotPanel slot) {
     if (slot.slot == 'CONNECTION_WEB') return context.t('link.artWeb');
     if (slot.slot == 'CONNECTION_MOBILE') return context.t('link.artMobile');
+    if (slot.slot == 'ATENDIMENTO_RESUMIDO' || slot.slot == 'ATENDIMENTO_COMPLETO') {
+      final key = slot.slot == 'ATENDIMENTO_RESUMIDO'
+          ? 'produto.journey.summaryTitle'
+          : 'produto.journey.completeTitle';
+      return 'Web + Mobile · ${context.t(key)}';
+    }
     const acoesAtendimento = {
       'ATENDIMENTO_VENDAS': 'web.navigation.operations.pos',
       'ATENDIMENTO_SERVICOS': 'web.navigation.operations.technicalService',
       'ATENDIMENTO_CONSULTAR_VENDAS': 'web.navigation.operations.sales',
       'ATENDIMENTO_AUTORIZACOES': 'six.requests',
-      'ATENDIMENTO_RESUMIDO': 'produto.journey.summaryTitle',
-      'ATENDIMENTO_COMPLETO': 'produto.journey.completeTitle',
       'ATENDIMENTO_COMPRAS': 'web.navigation.operations.purchases',
       'ATENDIMENTO_OPERACOES_CAIXA': 'web.navigation.operations.cash',
       'ATENDIMENTO_DEVOLUCAO': 'web.navigation.operations.returns',
