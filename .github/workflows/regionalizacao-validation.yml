@@ -1,0 +1,42 @@
+name: Regionalização
+on:
+  push:
+    branches: ['feature/20261222-melhorias-de-hoje']
+    paths:
+      - '.github/workflows/regionalizacao-validation.yml'
+      - 'lib/presentation/screens/configuracoes_six_web_page.dart'
+      - 'lib/presentation/screens/regionalizacao_mobile_screen.dart'
+      - 'lib/presentation/screens/regionalizacao_configuracao_content.dart'
+      - 'lib/domain/models/regionalizacao_models.dart'
+      - 'lib/data/models/regionalizacao_models.dart'
+      - 'lib/mappers/configuracao_regionalizacao_mapper.dart'
+      - 'lib/data/services/regionalizacao/regionalizacao_api_client.dart'
+      - 'lib/providers/locale_settings_provider.dart'
+      - 'test/regionalizacao_round_trip_test.dart'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.4'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test test/regionalizacao_round_trip_test.dart
+      - run: >-
+          dart analyze --no-fatal-warnings
+          lib/presentation/screens/configuracoes_six_web_page.dart
+          lib/presentation/screens/regionalizacao_mobile_screen.dart
+          lib/presentation/screens/regionalizacao_configuracao_content.dart
+          lib/domain/models/regionalizacao_models.dart
+          lib/data/models/regionalizacao_models.dart
+          lib/mappers/configuracao_regionalizacao_mapper.dart
+          lib/data/services/regionalizacao/regionalizacao_api_client.dart
+          lib/providers/locale_settings_provider.dart
+          test/regionalizacao_round_trip_test.dart

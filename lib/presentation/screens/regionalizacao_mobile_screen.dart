@@ -5,6 +5,7 @@ import 'package:sixpos/domain/models/regionalizacao_models.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_page_shell.dart';
 import 'package:sixpos/presentation/components/mobile_motion.dart';
+import 'package:sixpos/presentation/components/mobile/six_mobile_selection_sheet.dart';
 import 'package:sixpos/presentation/components/six_backend_loading.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 
@@ -22,7 +23,7 @@ class _RegionalizacaoMobileScreenState
   _LanguageOption? _idiomaEditado;
   _LanguageOption get _idiomaSelecionado =>
       _idiomaEditado ?? _LanguageOption.fromLocale(
-        context.read<LocaleSettingsProvider>().currentLocale,
+        (_configuracaoAtual ?? context.read<LocaleSettingsProvider>().companyConfig).locale,
       );
   _RegionalizacaoOption _paisSelecionado = _countryOptions.first;
   _RegionalizacaoOption _moedaSelecionada = _currencyOptions.first;
@@ -34,6 +35,7 @@ class _RegionalizacaoMobileScreenState
   _RegionalizacaoOption _thousandSeparatorSelecionado =
       _thousandSeparatorOptions.first;
   _RegionalizacaoOption _firstDaySelecionado = _firstDayOptions.first;
+  _RegionalizacaoOption _position = _positions.first;
   int _decimalPlaces = 2;
   bool _allowMultipleCurrencies = false;
   bool _applyFinancialRounding = true;
@@ -44,6 +46,21 @@ class _RegionalizacaoMobileScreenState
     _LanguageOption.portugues,
     _LanguageOption.ingles,
     _LanguageOption.espanhol,
+  ];
+
+  static const _positions = [
+    _RegionalizacaoOption(
+      value: 'BEFORE',
+      labelKey: 'configuracoes.symbolBefore',
+      labelFallback: 'Antes do valor',
+      subtitleFallback: '',
+    ),
+    _RegionalizacaoOption(
+      value: 'AFTER',
+      labelKey: 'configuracoes.symbolAfter',
+      labelFallback: 'Depois do valor',
+      subtitleFallback: '',
+    ),
   ];
 
   static const List<_RegionalizacaoOption> _countryOptions =
@@ -65,6 +82,12 @@ class _RegionalizacaoMobileScreenState
           labelKey: 'configuracoes.countrySpain',
           labelFallback: 'Espanha',
           subtitleFallback: 'es-ES',
+        ),
+        _RegionalizacaoOption(
+          value: 'PL',
+          labelKey: 'configuracoes.countryPoland',
+          labelFallback: 'Polônia',
+          subtitleFallback: 'PL',
         ),
       ];
 
@@ -105,6 +128,12 @@ class _RegionalizacaoMobileScreenState
           subtitleFallback: 'MXN',
           displayLabel: 'MX\$',
         ),
+        _RegionalizacaoOption(
+          value: 'PLN',
+          labelKey: 'configuracoes.currencyPln',
+          labelFallback: 'Złoty polonês',
+          subtitleFallback: 'PLN',
+        ),
       ];
 
   static const List<_RegionalizacaoOption> _timeZoneOptions =
@@ -132,6 +161,12 @@ class _RegionalizacaoMobileScreenState
           labelKey: 'configuracoes.timeZoneUtc',
           labelFallback: 'UTC',
           subtitleFallback: 'UTC',
+        ),
+        _RegionalizacaoOption(
+          value: 'Europe/Warsaw',
+          labelKey: 'configuracoes.timeZoneWarsaw',
+          labelFallback: 'Varsóvia',
+          subtitleFallback: 'Europe/Warsaw',
         ),
       ];
 
@@ -256,10 +291,8 @@ class _RegionalizacaoMobileScreenState
       setState(() => _aplicarConfiguracao(config));
     } catch (e) {
       if (!mounted) return;
-      final ConfiguracaoRegionalizacaoSistema fallback =
-          context.read<LocaleSettingsProvider>().companyConfig;
       setState(() {
-        _aplicarConfiguracao(fallback);
+        _configuracaoAtual = null;
         _erro = e.toString().replaceAll('Exception: ', '');
       });
     } finally {
@@ -272,7 +305,7 @@ class _RegionalizacaoMobileScreenState
   Future<void> _salvar() async {
     final LocaleSettingsProvider provider =
         context.read<LocaleSettingsProvider>();
-    if (provider.regionalizacaoSaving) return;
+    if (_carregando || _configuracaoAtual == null || provider.regionalizacaoSaving) return;
 
     FocusScope.of(context).unfocus();
     setState(() => _erro = null);
@@ -334,6 +367,7 @@ class _RegionalizacaoMobileScreenState
       _firstDayOptions,
       formatting.firstDayOfWeek,
     );
+    _position = _optionFromValue(_positions, formatting.currencySymbolPosition);
     _decimalPlaces = formatting.decimalPlaces.clamp(0, 6).toInt();
     _allowMultipleCurrencies = formatting.allowMultipleCurrencies;
     _applyFinancialRounding = formatting.applyFinancialRounding;
@@ -348,6 +382,7 @@ class _RegionalizacaoMobileScreenState
       countryCode: _paisSelecionado.value,
       formatting: config.formatting.copyWith(
         currencyCode: _moedaSelecionada.value,
+        currencySymbolPosition: _position.value,
         timeZone:
             context
                     .read<LocaleSettingsProvider>()
@@ -360,7 +395,6 @@ class _RegionalizacaoMobileScreenState
         decimalSeparator: _decimalSeparatorSelecionado.value,
         thousandSeparator: _thousandSeparatorSelecionado.value,
         firstDayOfWeek: _firstDaySelecionado.value,
-        numberPattern: _suggestNumberPattern(),
         decimalPlaces: _decimalPlaces,
         allowMultipleCurrencies: _allowMultipleCurrencies,
         applyFinancialRounding: _applyFinancialRounding,
@@ -444,6 +478,8 @@ class _RegionalizacaoMobileScreenState
                   leadingIcon: Icons.public_rounded,
                 ),
               )
+            else if (_configuracaoAtual == null)
+              _buildErrorCard(context)
             else ...<Widget>[
               SixStaggeredEntry(
                 delay: Duration(milliseconds: 120),
@@ -670,25 +706,25 @@ class _RegionalizacaoMobileScreenState
       ),
       child: Column(
         children: <Widget>[
-          _SelectionField(
+          SixMobileSelectionField(
             icon: Icons.language_rounded,
-            title: context.t(
-              'configuracoes.systemLanguage',
-              fallback: 'Idioma do sistema',
+            label: context.t(
+              'configuracoes.companyLanguage',
+              fallback: 'Idioma da empresa',
             ),
             value: _idiomaSelecionado.label(context),
-            subtitle: _idiomaSelecionado.description(context),
+            helperText: _idiomaSelecionado.description(context),
             onTap: () => _selecionarIdioma(context),
           ),
           SizedBox(height: 10),
-          _SelectionField(
+          SixMobileSelectionField(
             icon: Icons.flag_rounded,
-            title: context.t(
+            label: context.t(
               'configuracoes.countryRegion',
               fallback: 'País / região',
             ),
             value: _paisSelecionado.label(context),
-            subtitle: _paisSelecionado.subtitle(context),
+            helperText: _paisSelecionado.subtitle(context),
             onTap:
                 () => _selecionarOpcao(
                   context: context,
@@ -706,22 +742,17 @@ class _RegionalizacaoMobileScreenState
                 ),
           ),
           SizedBox(height: 10),
-          _SelectionField(
+          SixMobileSelectionField(
             key: const ValueKey('company-time-zone'),
             icon: Icons.schedule_rounded,
-            title: context.t(
+            label: context.t(
               'configuracoes.timeZone',
               fallback: 'Fuso horário',
             ),
             value: _timeZoneSelecionado.label(context),
-            subtitle: _timeZoneSelecionado.subtitle(context),
-            onTap:
-                !context
-                        .watch<LocaleSettingsProvider>()
-                        .companyConfig
-                        .podeAlterarFusoHorario
-                    ? null
-                    : () => _selecionarOpcao(
+            helperText: _timeZoneSelecionado.subtitle(context),
+            enabled: context.watch<LocaleSettingsProvider>().companyConfig.podeAlterarFusoHorario,
+            onTap: () => _selecionarOpcao(
                       context: context,
                       title: context.t(
                         'configuracoes.timeZone',
@@ -755,14 +786,14 @@ class _RegionalizacaoMobileScreenState
       ),
       child: Column(
         children: <Widget>[
-          _SelectionField(
+          SixMobileSelectionField(
             icon: Icons.calendar_month_rounded,
-            title: context.t(
+            label: context.t(
               'configuracoes.dateFormat',
               fallback: 'Formato de data',
             ),
             value: _dateFormatSelecionado.label(context),
-            subtitle: _dateFormatSelecionado.subtitle(context),
+            helperText: _dateFormatSelecionado.subtitle(context),
             onTap:
                 () => _selecionarOpcao(
                   context: context,
@@ -780,14 +811,14 @@ class _RegionalizacaoMobileScreenState
                 ),
           ),
           SizedBox(height: 10),
-          _SelectionField(
+          SixMobileSelectionField(
             icon: Icons.access_time_rounded,
-            title: context.t(
+            label: context.t(
               'configuracoes.timeFormat',
               fallback: 'Formato de hora',
             ),
             value: _timeFormatSelecionado.label(context),
-            subtitle: _timeFormatSelecionado.subtitle(context),
+            helperText: _timeFormatSelecionado.subtitle(context),
             onTap:
                 () => _selecionarOpcao(
                   context: context,
@@ -805,14 +836,33 @@ class _RegionalizacaoMobileScreenState
                 ),
           ),
           SizedBox(height: 10),
-          _SelectionField(
+          SixMobileSelectionField(
+            icon: Icons.pin_rounded,
+            label: context.t('configuracoes.numberFormat', fallback: 'Formato numérico'),
+            value: _montarConfiguracaoAtualizada().formatting.numberExample,
+            onTap: () async {
+              final example = await showSixMobileSelectionSheet<String>(
+                context: context,
+                title: context.t('configuracoes.numberFormat', fallback: 'Formato numérico'),
+                selectedValue: _montarConfiguracaoAtualizada().formatting.numberExample,
+                emptyTitle: context.t('common.noResults', fallback: 'Nenhum resultado'),
+                options: [
+                  for (final item in AppRegionalFormatting.numberFormats.keys)
+                    SixMobileSelectionOption(value: item, title: item),
+                ],
+              );
+              if (mounted && example != null) _selectNumberFormat(example);
+            },
+          ),
+          const SizedBox(height: 10),
+          SixMobileSelectionField(
             icon: Icons.looks_one_rounded,
-            title: context.t(
+            label: context.t(
               'configuracoes.decimalSeparator',
               fallback: 'Separador decimal',
             ),
             value: _decimalSeparatorSelecionado.label(context),
-            subtitle: _decimalSeparatorSelecionado.subtitle(context),
+            helperText: _decimalSeparatorSelecionado.subtitle(context),
             onTap:
                 () => _selecionarOpcao(
                   context: context,
@@ -839,14 +889,14 @@ class _RegionalizacaoMobileScreenState
                 ),
           ),
           SizedBox(height: 10),
-          _SelectionField(
+          SixMobileSelectionField(
             icon: Icons.view_week_rounded,
-            title: context.t(
+            label: context.t(
               'configuracoes.thousandSeparator',
               fallback: 'Separador de milhar',
             ),
             value: _thousandSeparatorSelecionado.label(context),
-            subtitle: _thousandSeparatorSelecionado.subtitle(context),
+            helperText: _thousandSeparatorSelecionado.subtitle(context),
             onTap:
                 () => _selecionarOpcao(
                   context: context,
@@ -872,14 +922,14 @@ class _RegionalizacaoMobileScreenState
                 ),
           ),
           SizedBox(height: 10),
-          _SelectionField(
+          SixMobileSelectionField(
             icon: Icons.today_rounded,
-            title: context.t(
+            label: context.t(
               'configuracoes.firstDayOfWeek',
               fallback: 'Primeiro dia da semana',
             ),
             value: _firstDaySelecionado.label(context),
-            subtitle: _firstDaySelecionado.subtitle(context),
+            helperText: _firstDaySelecionado.subtitle(context),
             onTap:
                 () => _selecionarOpcao(
                   context: context,
@@ -915,14 +965,14 @@ class _RegionalizacaoMobileScreenState
       ),
       child: Column(
         children: <Widget>[
-          _SelectionField(
+          SixMobileSelectionField(
             icon: Icons.payments_rounded,
-            title: context.t(
+            label: context.t(
               'configuracoes.mainCurrency',
               fallback: 'Moeda principal',
             ),
             value: _moedaSelecionada.label(context),
-            subtitle: _moedaSelecionada.subtitle(context),
+            helperText: _moedaSelecionada.subtitle(context),
             onTap:
                 () => _selecionarOpcao(
                   context: context,
@@ -940,6 +990,19 @@ class _RegionalizacaoMobileScreenState
                 ),
           ),
           SizedBox(height: 12),
+          SixMobileSelectionField(
+            icon: Icons.swap_horiz_rounded,
+            label: context.t('configuracoes.symbolPosition', fallback: 'Posição do símbolo'),
+            value: _position.label(context),
+            onTap: () => _selecionarOpcao(
+              context: context,
+              title: context.t('configuracoes.symbolPosition', fallback: 'Posição do símbolo'),
+              options: _positions,
+              selected: _position,
+              onSelected: (value) => setState(() => _position = value),
+            ),
+          ),
+          const SizedBox(height: 12),
           _DecimalStepper(
             value: _decimalPlaces,
             onChanged: (value) => setState(() => _decimalPlaces = value),
@@ -1021,7 +1084,7 @@ class _RegionalizacaoMobileScreenState
       children: <Widget>[
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: saving ? null : _carregarRegionalizacao,
+            onPressed: saving || _carregando ? null : _carregarRegionalizacao,
             icon: Icon(Icons.refresh_rounded),
             label: Text(context.t('common.refresh', fallback: 'Atualizar')),
           ),
@@ -1029,7 +1092,7 @@ class _RegionalizacaoMobileScreenState
         SizedBox(width: 10),
         Expanded(
           child: FilledButton.icon(
-            onPressed: saving || _carregando ? null : _salvar,
+            onPressed: saving || _carregando || _configuracaoAtual == null ? null : _salvar,
             icon:
                 saving
                     ? SizedBox(
@@ -1050,26 +1113,20 @@ class _RegionalizacaoMobileScreenState
   }
 
   Future<void> _selecionarIdioma(BuildContext context) async {
-    final _LanguageOption? selecionado =
-        await showModalBottomSheet<_LanguageOption>(
-          context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          backgroundColor: Colors.transparent,
-          barrierColor: Colors.black.withValues(alpha: 0.42),
-          builder: (BuildContext sheetContext) {
-            return _LanguagePickerSheet(
-              title: context.t(
-                'configuracoes.systemLanguage',
-                fallback: 'Idioma do sistema',
-              ),
-              cancelLabel: context.t('common.cancel', fallback: 'Cancelar'),
-              options: _idiomas,
-              selected: _idiomaSelecionado,
-            );
-          },
-        );
-
+    final selecionado = await showSixMobileSelectionSheet<_LanguageOption>(
+      context: context,
+      title: context.t('configuracoes.companyLanguage', fallback: 'Idioma da empresa'),
+      selectedValue: _idiomaSelecionado,
+      emptyTitle: context.t('common.noResults', fallback: 'Nenhum resultado'),
+      options: [
+        for (final option in _idiomas)
+          SixMobileSelectionOption(
+            value: option,
+            title: option.label(context),
+            subtitle: option.description(context),
+          ),
+      ],
+    );
     if (selecionado == null || !mounted) return;
     setState(() {
       _idiomaEditado = selecionado;
@@ -1083,32 +1140,21 @@ class _RegionalizacaoMobileScreenState
     required _RegionalizacaoOption selected,
     required ValueChanged<_RegionalizacaoOption> onSelected,
   }) async {
-    final _RegionalizacaoOption? selecionada =
-        await showModalBottomSheet<_RegionalizacaoOption>(
-          context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          backgroundColor: Colors.transparent,
-          barrierColor: Colors.black.withValues(alpha: 0.42),
-          builder: (BuildContext sheetContext) {
-            return _OptionPickerSheet(
-              title: title,
-              searchHint: context.t('common.search', fallback: 'Buscar'),
-              emptyTitle: context.t(
-                'common.noResults',
-                fallback: 'Nenhum resultado',
-              ),
-              emptySubtitle: context.t(
-                'configuracoes.adjustSearch',
-                fallback: 'Revise o termo buscado e tente novamente.',
-              ),
-              cancelLabel: context.t('common.cancel', fallback: 'Cancelar'),
-              options: options,
-              selected: selected,
-            );
-          },
-        );
-
+    final selecionada = await showSixMobileSelectionSheet<_RegionalizacaoOption>(
+      context: context,
+      title: title,
+      selectedValue: selected,
+      searchHint: context.t('common.search', fallback: 'Buscar'),
+      emptyTitle: context.t('common.noResults', fallback: 'Nenhum resultado'),
+      options: [
+        for (final option in options)
+          SixMobileSelectionOption(
+            value: option,
+            title: option.label(context),
+            subtitle: option.subtitle(context).isEmpty ? null : option.subtitle(context),
+          ),
+      ],
+    );
     if (selecionada == null || !mounted) return;
     onSelected(selecionada);
   }
@@ -1121,12 +1167,12 @@ class _RegionalizacaoMobileScreenState
     return <_RegionalizacaoOption>[selected, ...options];
   }
 
-  String _suggestNumberPattern() {
-    final String decimals =
-        _decimalPlaces <= 0
-            ? ''
-            : '${_decimalSeparatorSelecionado.value}${'0' * _decimalPlaces}';
-    return '#${_thousandSeparatorSelecionado.value}##0$decimals';
+  void _selectNumberFormat(String example) {
+    final (decimal, thousand) = AppRegionalFormatting.numberFormats[example]!;
+    setState(() {
+      _decimalSeparatorSelecionado = _optionFromValue(_decimalSeparatorOptions, decimal);
+      _thousandSeparatorSelecionado = _optionFromValue(_thousandSeparatorOptions, thousand);
+    });
   }
 }
 
@@ -1433,99 +1479,6 @@ class _IconBox extends StatelessWidget {
   }
 }
 
-class _SelectionField extends StatelessWidget {
-  const _SelectionField({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String value;
-  final String subtitle;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: onTap != null,
-      label: '$title, $value',
-      child: Material(
-        color: SixMobilePalette.softNeutralSurface,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Container(
-            padding: EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: SixMobilePalette.border),
-            ),
-            child: Row(
-              children: <Widget>[
-                Icon(icon, color: SixMobilePalette.accent, size: 20),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: SixMobilePalette.mutedText,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: SixMobilePalette.titleText,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      if (subtitle.isNotEmpty) ...<Widget>[
-                        SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: SixMobilePalette.mutedText,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                SizedBox(width: 8),
-                Icon(
-                  onTap == null
-                      ? Icons.lock_outline_rounded
-                      : Icons.keyboard_arrow_down_rounded,
-                  color: SixMobilePalette.mutedText,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _DecimalStepper extends StatelessWidget {
   const _DecimalStepper({required this.value, required this.onChanged});
 
@@ -1683,474 +1636,6 @@ class _SwitchTile extends StatelessWidget {
   }
 }
 
-class _OptionPickerSheet extends StatefulWidget {
-  const _OptionPickerSheet({
-    required this.title,
-    required this.searchHint,
-    required this.emptyTitle,
-    required this.emptySubtitle,
-    required this.cancelLabel,
-    required this.options,
-    required this.selected,
-  });
-
-  final String title;
-  final String searchHint;
-  final String emptyTitle;
-  final String emptySubtitle;
-  final String cancelLabel;
-  final List<_RegionalizacaoOption> options;
-  final _RegionalizacaoOption selected;
-
-  @override
-  State<_OptionPickerSheet> createState() => _OptionPickerSheetState();
-}
-
-class _OptionPickerSheetState extends State<_OptionPickerSheet> {
-  String _query = '';
-
-  List<_RegionalizacaoOption> _filteredOptions(BuildContext context) {
-    final String normalizedQuery = _normalize(_query);
-    if (normalizedQuery.isEmpty) return widget.options;
-
-    return widget.options.where((_RegionalizacaoOption option) {
-      final String searchable = _normalize(
-        '${option.label(context)} ${option.subtitle(context)} ${option.value}',
-      );
-      return searchable.contains(normalizedQuery);
-    }).toList();
-  }
-
-  String _normalize(String value) {
-    return value.trim().toLowerCase();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final List<_RegionalizacaoOption> filteredOptions = _filteredOptions(
-      context,
-    );
-    final bool showSearch = widget.options.length >= 4;
-
-    return _PickerShell(
-      title: widget.title,
-      itemCount: widget.options.length,
-      cancelLabel: widget.cancelLabel,
-      builder: (BuildContext context, ScrollController scrollController) {
-        return Column(
-          children: <Widget>[
-            if (showSearch) ...<Widget>[
-              _SheetSearchField(
-                hint: widget.searchHint,
-                onChanged: (String value) => setState(() => _query = value),
-              ),
-              SizedBox(height: 12),
-            ],
-            Expanded(
-              child:
-                  filteredOptions.isEmpty
-                      ? _PickerEmptyState(
-                        title: widget.emptyTitle,
-                        subtitle: widget.emptySubtitle,
-                      )
-                      : ListView.separated(
-                        controller: scrollController,
-                        padding: EdgeInsets.only(
-                          bottom: MediaQuery.paddingOf(context).bottom + 8,
-                        ),
-                        itemCount: filteredOptions.length,
-                        separatorBuilder: (_, __) => SizedBox(height: 8),
-                        itemBuilder: (BuildContext context, int index) {
-                          final _RegionalizacaoOption option =
-                              filteredOptions[index];
-                          final bool isSelected =
-                              option.value == widget.selected.value;
-                          return _PickerOptionTile(
-                            title: option.label(context),
-                            subtitle: option.subtitle(context),
-                            badge: option.badge,
-                            selected: isSelected,
-                            onTap: () => Navigator.of(context).pop(option),
-                          );
-                        },
-                      ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _LanguagePickerSheet extends StatelessWidget {
-  const _LanguagePickerSheet({
-    required this.title,
-    required this.cancelLabel,
-    required this.options,
-    required this.selected,
-  });
-
-  final String title;
-  final String cancelLabel;
-  final List<_LanguageOption> options;
-  final _LanguageOption selected;
-
-  @override
-  Widget build(BuildContext context) {
-    return _PickerShell(
-      title: title,
-      itemCount: options.length,
-      cancelLabel: cancelLabel,
-      builder: (BuildContext context, ScrollController scrollController) {
-        return ListView.separated(
-          controller: scrollController,
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.paddingOf(context).bottom + 8,
-          ),
-          itemCount: options.length,
-          separatorBuilder: (_, __) => SizedBox(height: 8),
-          itemBuilder: (BuildContext context, int index) {
-            final _LanguageOption option = options[index];
-            final bool isSelected = option == selected;
-            return _PickerOptionTile(
-              title: option.label(context),
-              subtitle: option.description(context),
-              badge: option.badge,
-              selected: isSelected,
-              onTap: () => Navigator.of(context).pop(option),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-typedef _PickerContentBuilder =
-    Widget Function(BuildContext context, ScrollController scrollController);
-
-class _PickerShell extends StatelessWidget {
-  const _PickerShell({
-    required this.title,
-    required this.itemCount,
-    required this.cancelLabel,
-    required this.builder,
-  });
-
-  final String title;
-  final int itemCount;
-  final String cancelLabel;
-  final _PickerContentBuilder builder;
-
-  double _initialChildSize(BuildContext context) {
-    final double textScale = MediaQuery.textScalerOf(context).scale(1);
-    final double base =
-        itemCount <= 2
-            ? 0.44
-            : itemCount <= 3
-            ? 0.52
-            : itemCount <= 5
-            ? 0.68
-            : 0.78;
-
-    if (textScale > 1.2) return (base + 0.08).clamp(0.52, 0.88);
-    return base;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final double initialSize = _initialChildSize(context);
-    final double minSize = (initialSize - 0.12).clamp(0.36, initialSize);
-
-    return DraggableScrollableSheet(
-      initialChildSize: initialSize,
-      minChildSize: minSize,
-      maxChildSize: 0.90,
-      expand: false,
-      builder: (BuildContext context, ScrollController scrollController) {
-        return SafeArea(
-          top: false,
-          child: Container(
-            padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
-            decoration: BoxDecoration(
-              color: SixMobilePalette.surface,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: SixMobilePalette.border,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                SizedBox(height: 14),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: SixMobilePalette.titleText,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: context.t('common.close', fallback: 'Fechar'),
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 4),
-                Semantics(
-                  button: true,
-                  child: TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(cancelLabel),
-                  ),
-                ),
-                SizedBox(height: 8),
-                Expanded(child: builder(context, scrollController)),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _PickerOptionTile extends StatelessWidget {
-  const _PickerOptionTile({
-    required this.title,
-    required this.subtitle,
-    required this.badge,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String title;
-  final String subtitle;
-  final String badge;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: selected ? '$title, selecionado' : title,
-      child: Material(
-        color:
-            selected
-                ? SixMobilePalette.accent.withValues(alpha: 0.08)
-                : SixMobilePalette.softNeutralSurface,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Container(
-            constraints: BoxConstraints(minHeight: 66),
-            padding: EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color:
-                    selected
-                        ? SixMobilePalette.highlightedBorder
-                        : SixMobilePalette.border,
-                width: selected ? 1.4 : 1,
-              ),
-            ),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 42,
-                  height: 42,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color:
-                        selected
-                            ? SixMobilePalette.accent.withValues(alpha: 0.12)
-                            : SixMobilePalette.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color:
-                          selected
-                              ? SixMobilePalette.highlightedBorder
-                              : SixMobilePalette.border,
-                    ),
-                  ),
-                  child: Text(
-                    badge.trim().isEmpty ? '-' : badge,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color:
-                          selected
-                              ? SixMobilePalette.accent
-                              : SixMobilePalette.primary,
-                      fontSize: badge.length > 4 ? 10.5 : 12,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: SixMobilePalette.titleText,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: SixMobilePalette.mutedText,
-                          fontSize: 12,
-                          height: 1.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: 8),
-                AnimatedSwitcher(
-                  duration: Duration(milliseconds: 160),
-                  child:
-                      selected
-                          ? Icon(
-                            Icons.check_circle_rounded,
-                            key: ValueKey<String>('selected'),
-                            color: SixMobilePalette.accent,
-                          )
-                          : Icon(
-                            Icons.radio_button_unchecked_rounded,
-                            key: ValueKey<String>('unselected'),
-                            color: SixMobilePalette.mutedText,
-                          ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetSearchField extends StatelessWidget {
-  const _SheetSearchField({required this.hint, required this.onChanged});
-
-  final String hint;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      onChanged: onChanged,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        hintText: hint,
-        prefixIcon: Icon(Icons.search_rounded),
-        filled: true,
-        fillColor: SixMobilePalette.softNeutralSurface,
-        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: SixMobilePalette.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: SixMobilePalette.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: SixMobilePalette.highlightedBorder,
-            width: 1.4,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PickerEmptyState extends StatelessWidget {
-  const _PickerEmptyState({required this.title, required this.subtitle});
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: SixMobilePalette.softNeutralSurface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: SixMobilePalette.border),
-              ),
-              child: Icon(
-                Icons.search_off_rounded,
-                color: SixMobilePalette.mutedText,
-              ),
-            ),
-            SizedBox(height: 12),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: SixMobilePalette.titleText,
-                fontSize: 14,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: SixMobilePalette.mutedText,
-                fontSize: 12,
-                height: 1.25,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _RegionalizacaoOption {
   const _RegionalizacaoOption({
     required this.value,
@@ -2165,11 +1650,6 @@ class _RegionalizacaoOption {
   final String labelFallback;
   final String subtitleFallback;
   final String? displayLabel;
-  String get badge =>
-      (displayLabel ?? value).trim().isEmpty
-          ? '—'
-          : (displayLabel ?? value).trim();
-
   String label(BuildContext context) {
     return displayLabel ?? context.t(labelKey, fallback: labelFallback);
   }
@@ -2186,7 +1666,6 @@ class _LanguageOption {
     required this.labelFallback,
     required this.descriptionKey,
     required this.descriptionFallback,
-    required this.badge,
     required this.locale,
   });
 
@@ -2194,7 +1673,6 @@ class _LanguageOption {
   final String labelFallback;
   final String descriptionKey;
   final String descriptionFallback;
-  final String badge;
   final Locale locale;
 
   String label(BuildContext context) {
@@ -2210,7 +1688,6 @@ class _LanguageOption {
     labelFallback: 'Português',
     descriptionKey: 'configuracoes.languagePortugueseDescription',
     descriptionFallback: 'Brasil - pt-BR',
-    badge: 'PT',
     locale: Locale('pt', 'BR'),
   );
 
@@ -2219,7 +1696,6 @@ class _LanguageOption {
     labelFallback: 'English',
     descriptionKey: 'configuracoes.languageEnglishDescription',
     descriptionFallback: 'United States - en-US',
-    badge: 'EN',
     locale: Locale('en', 'US'),
   );
 
@@ -2228,7 +1704,6 @@ class _LanguageOption {
     labelFallback: 'Español',
     descriptionKey: 'configuracoes.languageSpanishDescription',
     descriptionFallback: 'España - es-ES',
-    badge: 'ES',
     locale: Locale('es', 'ES'),
   );
 
@@ -2273,7 +1748,10 @@ class _RegionalizacaoPreviewFormatter {
   }
 
   String formatCurrency(num value) {
-    return '${LocaleSettingsProvider.currencySymbolForCode(formatting.currencyCode)} ${formatDecimal(value)}';
+    return formatting.withCurrencySymbol(
+      formatDecimal(value),
+      LocaleSettingsProvider.currencySymbolForCode(formatting.currencyCode),
+    );
   }
 
   String formatDate(DateTime value) {

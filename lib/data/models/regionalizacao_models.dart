@@ -6,6 +6,7 @@ class ConfiguracaoRegionalizacaoResponse {
     required this.languageCode,
     required this.countryCode,
     required this.currencyCode,
+    this.currencySymbolPosition = 'BEFORE',
     required this.timeZone,
     required this.dateFormat,
     required this.timeFormat,
@@ -24,6 +25,7 @@ class ConfiguracaoRegionalizacaoResponse {
   final String languageCode;
   final String countryCode;
   final String currencyCode;
+  final String currencySymbolPosition;
   final String timeZone;
   final String dateFormat;
   final String timeFormat;
@@ -49,6 +51,8 @@ class ConfiguracaoRegionalizacaoResponse {
       podeAlterarFusoHorario: regionalizacao['podeAlterarFusoHorario'] == true,
       languageCode: regionalizacao['languageCode']?.toString() ?? 'pt',
       countryCode: regionalizacao['countryCode']?.toString() ?? 'BR',
+      currencySymbolPosition:
+          regionalizacao['currencySymbolPosition'] == 'AFTER' ? 'AFTER' : 'BEFORE',
       currencyCode: regionalizacao['currencyCode']?.toString() ?? 'BRL',
       timeZone: regionalizacao['timeZone']?.toString() ?? 'America/Sao_Paulo',
       dateFormat: regionalizacao['dateFormat']?.toString() ?? 'dd/MM/yyyy',
@@ -70,6 +74,7 @@ class SalvarConfiguracaoRegionalizacaoRequest {
     required this.languageCode,
     required this.countryCode,
     required this.currencyCode,
+    this.currencySymbolPosition = 'BEFORE',
     required this.timeZone,
     required this.dateFormat,
     required this.timeFormat,
@@ -85,6 +90,7 @@ class SalvarConfiguracaoRegionalizacaoRequest {
   final String languageCode;
   final String countryCode;
   final String currencyCode;
+  final String currencySymbolPosition;
   final String timeZone;
   final String dateFormat;
   final String timeFormat;
@@ -101,6 +107,7 @@ class SalvarConfiguracaoRegionalizacaoRequest {
       'languageCode': languageCode,
       'countryCode': countryCode,
       'currencyCode': currencyCode,
+      'currencySymbolPosition': currencySymbolPosition,
       'timeZone': timeZone,
       'dateFormat': dateFormat,
       'timeFormat': timeFormat,

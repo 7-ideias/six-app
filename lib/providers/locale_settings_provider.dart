@@ -8,7 +8,6 @@ import '../data/services/i18n/web_i18n_api_client.dart';
 import '../domain/models/regionalizacao_models.dart';
 import '../domain/services/regionalizacao/regionalizacao_service.dart';
 import '../l10n/web_i18n_store.dart';
-import '../domain/services/usuario/usuario_service.dart';
 
 class LocaleSettingsProvider extends ChangeNotifier {
   LocaleSettingsProvider({
@@ -161,16 +160,9 @@ class LocaleSettingsProvider extends ChangeNotifier {
     ConfiguracaoRegionalizacaoSistema config, {
     Locale? selectedLanguage,
   }) async {
-    final saved = await saveCompanyConfig(
+    return saveCompanyConfig(
       config.copyWith(languageCode: selectedLanguage?.languageCode),
     );
-    if (selectedLanguage != null) {
-      await UsuarioService().atualizarPreferenciasIndividuais(
-        idiomaDePreferencia: selectedLanguage.toLanguageTag(),
-      );
-      await setUserLocale(selectedLanguage);
-    }
-    return saved;
   }
 
   /// Salva a regionalização da empresa e aplica o idioma da empresa no app.
@@ -199,13 +191,14 @@ class LocaleSettingsProvider extends ChangeNotifier {
       final configSalva = await _regionalizacaoService.salvarRegionalizacao(
         config,
       );
+      final previousLocale = currentLocale;
       _companyConfig = configSalva;
 
       if (aplicarIdiomaDaEmpresa) {
         await clearUserOverride(loadTranslations: false);
         await _loadTranslations(configSalva.locale, force: true);
-      } else {
-        notifyListeners();
+      } else if (previousLocale != currentLocale) {
+        await _loadTranslations(currentLocale, force: true);
       }
 
       return configSalva;
@@ -317,7 +310,9 @@ class LocaleSettingsProvider extends ChangeNotifier {
   }) {
     final String valor = formatDecimal(value);
     if (showCurrencyCode) return '$currencyCode $valor';
-    return showCurrencySymbol ? '$currencySymbol $valor' : valor;
+    return showCurrencySymbol
+        ? currentFormatting.withCurrencySymbol(valor, currencySymbol)
+        : valor;
   }
 
   String formatCurrencyWithSymbol(num value) {

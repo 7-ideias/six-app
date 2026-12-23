@@ -73,7 +73,7 @@ class HttpRegionalizacaoApiClient implements RegionalizacaoApiClient {
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       if (response.body.trim().isEmpty) {
-        return ConfiguracaoRegionalizacaoResponse.fromJson(request.toJson());
+        return buscarRegionalizacao();
       }
 
       return ConfiguracaoRegionalizacaoResponse.fromJson(
@@ -82,7 +82,7 @@ class HttpRegionalizacaoApiClient implements RegionalizacaoApiClient {
     }
 
     if (response.statusCode == 204) {
-      return ConfiguracaoRegionalizacaoResponse.fromJson(request.toJson());
+      return buscarRegionalizacao();
     }
 
     throw RegionalizacaoApiException(

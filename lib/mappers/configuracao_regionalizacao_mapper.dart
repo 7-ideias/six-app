@@ -13,6 +13,7 @@ class ConfiguracaoRegionalizacaoMapper {
       countryCode: response.countryCode,
       formatting: AppRegionalFormatting(
         currencyCode: response.currencyCode,
+        currencySymbolPosition: response.currencySymbolPosition,
         timeZone: response.timeZone,
         dateFormat: response.dateFormat,
         timeFormat: response.timeFormat,
@@ -23,27 +24,29 @@ class ConfiguracaoRegionalizacaoMapper {
         decimalPlaces: response.decimalPlaces,
         allowMultipleCurrencies: response.allowMultipleCurrencies,
         applyFinancialRounding: response.applyFinancialRounding,
-      ),
+      ).copyWith(),
     );
   }
 
   static SalvarConfiguracaoRegionalizacaoRequest toRequest(
     ConfiguracaoRegionalizacaoSistema dominio,
   ) {
+    final formatting = dominio.formatting.copyWith();
     return SalvarConfiguracaoRegionalizacaoRequest(
+      currencySymbolPosition: formatting.currencySymbolPosition,
       languageCode: dominio.languageCode,
       countryCode: dominio.countryCode,
-      currencyCode: dominio.formatting.currencyCode,
-      timeZone: dominio.formatting.timeZone,
-      dateFormat: dominio.formatting.dateFormat,
-      timeFormat: dominio.formatting.timeFormat,
-      decimalSeparator: dominio.formatting.decimalSeparator,
-      thousandSeparator: dominio.formatting.thousandSeparator,
-      firstDayOfWeek: dominio.formatting.firstDayOfWeek,
-      numberPattern: dominio.formatting.numberPattern,
-      decimalPlaces: dominio.formatting.decimalPlaces,
-      allowMultipleCurrencies: dominio.formatting.allowMultipleCurrencies,
-      applyFinancialRounding: dominio.formatting.applyFinancialRounding,
+      currencyCode: formatting.currencyCode,
+      timeZone: formatting.timeZone,
+      dateFormat: formatting.dateFormat,
+      timeFormat: formatting.timeFormat,
+      decimalSeparator: formatting.decimalSeparator,
+      thousandSeparator: formatting.thousandSeparator,
+      firstDayOfWeek: formatting.firstDayOfWeek,
+      numberPattern: formatting.numberPattern,
+      decimalPlaces: formatting.decimalPlaces,
+      allowMultipleCurrencies: formatting.allowMultipleCurrencies,
+      applyFinancialRounding: formatting.applyFinancialRounding,
     );
   }
 }
