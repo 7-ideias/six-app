@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,10 +25,8 @@ void main() {
             tester.view.devicePixelRatio = 1;
             addTearDown(tester.view.resetPhysicalSize);
             addTearDown(tester.view.resetDevicePixelRatio);
-            final provider =
-                mobile
-                    ? WorkspaceHomeProvider(service: _HomeService())
-                    : _TodayProvider();
+            final service = _HomeService();
+            final provider = _TodayProvider(service);
             final locale = LocaleSettingsProvider(
               regionalizacaoService: RegionalizacaoService(
                 apiClient: HttpRegionalizacaoApiClient(),
@@ -82,54 +82,74 @@ void main() {
             expect(find.text('A receber hoje'), findsOneWidget);
             expect(find.text('Recebimentos atrasados'), findsOneWidget);
             expect(find.text('Caixa aberto'), findsOneWidget);
-            if (!mobile) {
-              final procedures = find.byKey(const ValueKey('today-procedures'));
-              final web = provider as _TodayProvider;
-              final buttons = find.byIcon(Icons.refresh_rounded);
-              expect(buttons, findsNWidgets(7));
-              Finder reloadFor(Finder card) =>
-                  find.descendant(of: card, matching: buttons);
-              for (final width in [1280.0, 800.0, 400.0]) {
-                tester.view.physicalSize = Size(width, 1100);
-                await tester.pumpAndSettle();
-                final reference = tester.getSize(
-                  find.byKey(const ValueKey(WorkspaceHomeSection.financial)),
-                );
-                for (final card in [
-                  for (final section in WorkspaceHomeSection.values)
-                    find.byKey(ValueKey(section)),
-                  procedures,
-                ]) {
-                  final size = tester.getSize(card);
-                  expect(size.width, closeTo(reference.width, 0.01));
+            final procedures = find.byKey(const ValueKey('today-procedures'));
+            final buttons = find.byIcon(Icons.refresh_rounded);
+            expect(buttons, findsNWidgets(7));
+            Finder reloadFor(Finder card) =>
+                find.descendant(of: card, matching: buttons);
+            final widths = mobile ? [360.0] : [1280.0, 800.0, 400.0];
+            for (final width in widths) {
+              tester.view.physicalSize = Size(width, 1100);
+              await tester.pumpAndSettle();
+              final reference = tester.getSize(
+                find.byKey(const ValueKey(WorkspaceHomeSection.financial)),
+              );
+              for (final card in [
+                for (final section in WorkspaceHomeSection.values)
+                  find.byKey(ValueKey(section)),
+                procedures,
+              ]) {
+                final size = tester.getSize(card);
+                expect(size.width, closeTo(reference.width, 0.01));
+                if (!mobile) {
                   expect(size.height, closeTo(reference.height, 0.01));
-                  final rect = tester.getRect(card);
-                  final center = tester.getCenter(reloadFor(card));
-                  expect(rect.right - center.dx, inInclusiveRange(20, 60));
-                  expect(center.dy - rect.top, inInclusiveRange(20, 60));
                 }
-                expect(tester.takeException(), isNull);
+                final rect = tester.getRect(card);
+                final center = tester.getCenter(reloadFor(card));
+                expect(rect.right - center.dx, inInclusiveRange(20, 60));
+                expect(center.dy - rect.top, inInclusiveRange(20, 60));
               }
-              Future<void> tapReload(Finder button) async {
-                await tester.ensureVisible(button);
-                await tester.pumpAndSettle();
-                await tester.tap(button);
-                await tester.pumpAndSettle();
-              }
-
-              for (final section in WorkspaceHomeSection.values) {
-                await tapReload(reloadFor(find.byKey(ValueKey(section))));
-                expect(web.sections, [section]);
-                web.sections.clear();
-              }
-              expect(web.summaryReloads, 0);
-              expect(web.generalReloads, 0);
-              await tapReload(reloadFor(procedures));
-              expect(web.summaryReloads, 1);
-              await tapReload(buttons.first);
-              expect(web.generalReloads, 1);
-              expect(web.sections, isEmpty);
+              expect(tester.takeException(), isNull);
             }
+            Future<void> tapReload(Finder button) async {
+              await tester.ensureVisible(button);
+              await tester.pumpAndSettle();
+              await tester.tap(button);
+              await tester.pumpAndSettle();
+            }
+            for (final section in WorkspaceHomeSection.values) {
+              final card = find.byKey(ValueKey(section));
+              final button = reloadFor(card);
+              final status = find.descendant(
+                of: card,
+                matching: find.byType(IndexedStack),
+              );
+              final gate = Completer<void>();
+              service.pending = gate.future;
+              await tester.ensureVisible(button);
+              await tester.pumpAndSettle();
+              final before = tester.getRect(card);
+              final statusBefore = tester.getRect(status);
+              expect(tester.widget<IndexedStack>(status).index, 0);
+              await tester.tap(button);
+              await tester.pump();
+              expect(tester.widget<IndexedStack>(status).index, 1);
+              expect(tester.getRect(card), before);
+              expect(tester.getRect(status), statusBefore);
+              gate.complete();
+              await tester.pumpAndSettle();
+              expect(tester.widget<IndexedStack>(status).index, 0);
+              expect(tester.getRect(card), before);
+              expect(provider.sections, [section]);
+              provider.sections.clear();
+            }
+            expect(provider.summaryReloads, 0);
+            expect(provider.generalReloads, 0);
+            await tapReload(reloadFor(procedures));
+            expect(provider.summaryReloads, 1);
+            await tapReload(buttons.first);
+            expect(provider.generalReloads, 1);
+            expect(provider.sections, isEmpty);
             expect(tester.takeException(), isNull);
           },
         );
@@ -139,7 +159,7 @@ void main() {
 }
 
 class _TodayProvider extends WorkspaceHomeProvider {
-  _TodayProvider() : super(service: _HomeService());
+  _TodayProvider(_HomeService service) : super(service: service);
 
   final sections = <WorkspaceHomeSection>[];
   int generalReloads = 0;
@@ -172,8 +192,15 @@ class _TodayProvider extends WorkspaceHomeProvider {
 }
 
 class _HomeService implements WorkspaceHomeService {
+  Future<void>? pending;
+
   @override
-  Future<WorkspaceHomeModel> buscarHome() async => WorkspaceHomeModel.fromJson({
+  Future<WorkspaceHomeModel> buscarHome() async {
+    await pending;
+    return _data();
+  }
+
+  WorkspaceHomeModel _data() => WorkspaceHomeModel.fromJson({
     'date': '2026-11-16',
     'timeZone': 'America/Sao_Paulo',
     'cash': {'available': true, 'open': true},

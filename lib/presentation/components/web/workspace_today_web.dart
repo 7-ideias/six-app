@@ -11,6 +11,7 @@ import 'package:sixpos/providers/workspace_home_provider.dart';
 import '../../theme/web_theme_tokens.dart';
 import '../six_backend_loading.dart';
 import '../procedure_completion_ring.dart';
+import '../workspace_refresh_status.dart';
 
 class WorkspaceTodayWeb extends StatelessWidget {
   const WorkspaceTodayWeb({
@@ -356,23 +357,19 @@ class _TodayCardState extends State<_TodayCard> {
                   label: Text(context.t('homeToday.retry')),
                 ),
               ],
-              if (state.loading && home != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    context.t('homeToday.updating'),
-                    style: TextStyle(color: tokens.mutedText),
-                  ),
-                ),
               const _CardGap(),
-              if (state.updatedAt != null)
+              if (state.updatedAt != null || (state.loading && home != null))
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    '${context.t('homeToday.updated')}: ${locale.formatDateTime(state.updatedAt!)}',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: tokens.mutedText),
+                  child: WorkspaceRefreshStatus(
+                    loading: state.loading,
+                    lastUpdate:
+                        state.updatedAt == null
+                            ? null
+                            : locale.formatDateTime(state.updatedAt!),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: tokens.mutedText,
+                    ),
                   ),
                 ),
               if (home != null) ...[
