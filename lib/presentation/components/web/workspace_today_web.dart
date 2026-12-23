@@ -115,10 +115,12 @@ class _TodayGrid extends MultiChildRenderObjectWidget {
   }
 }
 
+class _TodayParentData extends ContainerBoxParentData<RenderBox> {}
+
 class _RenderTodayGrid extends RenderBox
     with
-        ContainerRenderObjectMixin<RenderBox, ContainerBoxParentData<RenderBox>>,
-        RenderBoxContainerDefaultsMixin<RenderBox, ContainerBoxParentData<RenderBox>> {
+        ContainerRenderObjectMixin<RenderBox, _TodayParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _TodayParentData> {
   _RenderTodayGrid(this._columns);
 
   int _columns;
@@ -130,8 +132,8 @@ class _RenderTodayGrid extends RenderBox
 
   @override
   void setupParentData(RenderBox child) {
-    if (child.parentData is! ContainerBoxParentData<RenderBox>) {
-      child.parentData = ContainerBoxParentData<RenderBox>();
+    if (child.parentData is! _TodayParentData) {
+      child.parentData = _TodayParentData();
     }
   }
 
@@ -152,7 +154,7 @@ class _RenderTodayGrid extends RenderBox
     for (var i = 0; i < cards.length; i++) {
       final card = cards[i];
       card.layout(cell, parentUsesSize: true);
-      final data = card.parentData! as ContainerBoxParentData<RenderBox>;
+      final data = card.parentData! as _TodayParentData;
       data.offset = Offset(
         (i % _columns) * (width + gap),
         (i ~/ _columns) * (height + gap),

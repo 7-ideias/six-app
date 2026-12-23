@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../design_system/themes/six_mobile_color_scheme.dart';
@@ -26,7 +28,7 @@ class EscolhaCadastroProduto extends StatefulWidget {
   final String? selecionado;
   final ValueChanged<String> escolher;
   final Future<List<dynamic>> Function() listar;
-  final ValueChanged<List<dynamic>> abrir;
+  final FutureOr<void> Function(List<dynamic>) abrir;
   final PdvSelecaoImagensController? imagens;
 
   @override
@@ -277,7 +279,16 @@ class _EscolhaCadastroProdutoState extends State<EscolhaCadastroProduto> {
                     fundo: suave,
                     borda: suave,
                     destaque: destaque,
-                    executar: () => widget.abrir(itens),
+                    executar: () async {
+                      final consulta = _rascunhos;
+                      final copia = List<dynamic>.of(itens);
+                      await widget.abrir(copia);
+                      if (!mounted || widget.selecionado != null ||
+                          !identical(consulta, _rascunhos)) return;
+                      if (copia.length != itens.length) {
+                        setState(() => _rascunhos = Future.value(copia));
+                      }
+                    },
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Row(children: [
