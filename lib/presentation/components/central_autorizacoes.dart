@@ -307,8 +307,22 @@ class _BotaoState extends State<BotaoAutorizacoes> {
   }
 }
 
+String tituloCentral(BuildContext context, SixNotificationEvent aviso) =>
+    aviso.payload['tipoDeEvento'] == 'NOVA_VENDA'
+        ? context.t('saleNotice.title', fallback: aviso.title)
+        : aviso.title;
+
 String mensagemCentral(BuildContext context, SixNotificationEvent aviso) {
   final p = aviso.payload;
+  final total = p['valorTotal'];
+  if (p['tipoDeEvento'] == 'NOVA_VENDA' && total is num) {
+    final paid = p['operacaoLiquidada'] == true;
+    final template = context.t(
+      paid ? 'saleNotice.paid' : 'saleNotice.open',
+      fallback: paid ? 'Venda de {amount}. Liquidada.' : 'Venda de {amount}. Não liquidada.',
+    );
+    return template.replaceAll('{amount}', context.read<LocaleSettingsProvider>().formatCurrency(total));
+  }
   final nome = p['nomeItem'];
   if (pedidoDoAviso(p) == null || nome == null) return aviso.description;
   final chave = switch (p['estadoPedido']) {

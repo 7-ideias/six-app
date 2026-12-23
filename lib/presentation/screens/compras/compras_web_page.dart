@@ -57,6 +57,10 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
   int _geracao = 0;
   bool _carregando = true;
   bool _executando = false;
+
+  void _definirExecucao(bool valor) {
+    if (mounted) setState(() => _executando = valor);
+  }
   String? _erroCarga;
   final TextEditingController _buscaController = TextEditingController();
 
@@ -177,7 +181,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
 
   Future<void> _reconciliarFinanceiro(_CompraDemo compra) async {
     if (_executando || !_acesso.confirmar) return;
-    setState(() => _executando = true);
+    _definirExecucao(true);
     try {
       final data = await _comprasApi.reconciliarFinanceiro(compra.id);
       if (!mounted) return;
@@ -204,7 +208,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
   Future<_CompraDemo?> _salvarRascunho(_CompraDemo compra) async {
     if (_executando || !compra.editavel ||
         (compra.id.startsWith('compra-') ? !_acesso.criar : !_acesso.editar)) return null;
-    setState(() => _executando = true);
+    _definirExecucao(true);
     try {
       final dados = compra.id.startsWith('compra-')
           ? await _comprasApi.criar(_compraParaApi(compra))

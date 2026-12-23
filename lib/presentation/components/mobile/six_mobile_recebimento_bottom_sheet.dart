@@ -1468,8 +1468,6 @@ class _SixMobileRecebimentoBottomSheetState
 
   Widget _formaRecebimentoCard(int index, _RecebimentoFormaDraft forma) {
     final SixMobileColorScheme colors = _colors;
-    final LocaleSettingsProvider formatter = context
-        .watch<LocaleSettingsProvider>();
     final Set<String> usadosEmOutrasFormas = _formas
         .where((item) => !identical(item, forma))
         .map((item) => item.opcao.codigoTipo)

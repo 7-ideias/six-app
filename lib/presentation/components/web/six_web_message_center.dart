@@ -124,7 +124,7 @@ class _CentralWebState extends State<_CentralWeb> with EstadoCentral<_CentralWeb
         final nome = p['nomeRemetente']?.toString();
         final titulo = chat != null && nome != null
             ? context.t('chatSupport.newMessageFrom', fallback: evento.title).replaceAll('{name}', nome)
-            : pedido == null ? evento.title : context.t('six.requests');
+            : pedido == null ? tituloCentral(context, evento) : context.t('six.requests');
         final descricao = mensagemCentral(context, evento);
         return ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),

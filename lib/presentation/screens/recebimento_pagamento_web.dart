@@ -978,7 +978,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             preparada.codigo == forma.codigo &&
             (preparada.valor - forma.valor).abs() < 0.001,),);
     if (podeReutilizar) {
-      formasSelecionadas = List.of(preparadas!);
+      formasSelecionadas = List.of(preparadas);
     } else {
       final destinos = await selecionarDestinosWeb(
         context,

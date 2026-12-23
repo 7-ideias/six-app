@@ -384,7 +384,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen>
                                 ? context.t('chatSupport.newMessageFrom',
                                     fallback: 'Nova mensagem de {name}')
                                     .replaceAll('{name}', remetente)
-                                : pedidoDoAviso(event.payload) != null ? context.t('six.requests') : event.title,
+                                : pedidoDoAviso(event.payload) != null ? context.t('six.requests') : tituloCentral(context, event),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -523,7 +523,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  event.title,
+                  tituloCentral(context, event),
                   style: TextStyle(
                     color: colors.titleText,
                     fontSize: 18,
@@ -532,7 +532,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen>
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  event.description,
+                  mensagemCentral(context, event),
                   style: TextStyle(color: colors.mutedText, height: 1.4),
                 ),
                 const SizedBox(height: 16),
@@ -544,7 +544,9 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen>
                   _buildDetailRow(
                     context,
                     'Valor',
-                    event.payload['valorTotal'].toString(),
+                    event.payload['valorTotal'] is num
+                      ? context.watch<LocaleSettingsProvider>().formatCurrency(event.payload['valorTotal'] as num)
+                      : event.payload['valorTotal'].toString(),
                   ),
                 if (event.payload['quantidadeItens'] != null)
                   _buildDetailRow(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:signature/signature.dart';
 
 class OrdemServicoPublicaPage extends StatefulWidget {
@@ -56,7 +57,15 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
   String _tipoAtendimento() => _query('tipoAtendimento');
   String _defeito() => _query('defeito');
   String _itens() => _query('itens', fallback: '0');
-  String _total() => _query('total', fallback: '0.00');
+  String _total() {
+    // Links antigos trazem apenas o valor em reais. Não usar o comércio da sessão do visitante.
+    final formatted = _query('totalFormatado', fallback: '');
+    if (formatted.isNotEmpty) return formatted;
+    final amount = _query('total', fallback: '0.00');
+    final code = _query('currencyCode', fallback: _query('moeda', fallback: 'BRL'));
+    final symbol = LocaleSettingsProvider.currencySymbolForCode(code);
+    return _query('currencySymbolPosition') == 'AFTER' ? '$amount $symbol' : '$symbol $amount';
+  }
 
   Future<void> _confirmarAssinatura() async {
     if (!_aceitouTermos) {
@@ -248,7 +257,7 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
                 child: _buildHighlightCard(
                   icon: Icons.payments_outlined,
                   title: 'Total previsto',
-                  value: 'R\$ ${_total()}',
+                  value: _total(),
                 ),
               ),
             ],

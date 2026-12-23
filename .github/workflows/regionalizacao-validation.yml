@@ -3,6 +3,10 @@ on:
   push:
     branches: ['feature/20261222-melhorias-de-hoje']
     paths:
+      - 'lib/presentation/components/web/six_web_message_center.dart'
+      - 'lib/presentation/screens/mobile_main_shell.dart'
+      - 'lib/presentation/screens/notificacoes_mobile_screen.dart'
+      - 'lib/presentation/screens/ordem_servico_publica_page.dart'
       - 'lib/main.dart'
       - 'lib/presentation/components/central_autorizacoes.dart'
       - 'lib/presentation/components/date_selector_mobile_bottom_sheet.dart'
@@ -67,6 +71,10 @@ jobs:
       - if: always()
         run: >-
           dart analyze
+          lib/presentation/components/web/six_web_message_center.dart
+          lib/presentation/screens/mobile_main_shell.dart
+          lib/presentation/screens/notificacoes_mobile_screen.dart
+          lib/presentation/screens/ordem_servico_publica_page.dart
           lib/main.dart
           lib/presentation/components/central_autorizacoes.dart
           lib/presentation/components/date_selector_mobile_bottom_sheet.dart
