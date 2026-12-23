@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../../support/pdv_permissoes_teste.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'dart:async';
@@ -445,13 +446,15 @@ void main() {
 
     await _tapText(tester, 'Adicionar produto ou serviço');
     await tester.pumpAndSettle();
+    await _openPayment(tester);
     await _selectPayment(tester, 'Pix');
+    await _tapText(tester, 'Adicionar forma');
+    await tester.pumpAndSettle();
     await _selectPayment(tester, 'Dinheiro');
     await _enterPaymentValue(tester, index: 0, value: '90,50');
     await _enterPaymentValue(tester, index: 1, value: '99,50');
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Finalizar venda'));
-    await tester.pump();
+    await _confirmPix(tester);
 
     expect(operacaoService.finalizarCalls, 1);
     expect(find.widgetWithText(FilledButton, 'Enviando...'), findsOneWidget);
@@ -479,6 +482,13 @@ void main() {
     expect(input.itens.last.idProduto, 'servico-1');
     expect(input.itens.last.ehServico, isTrue);
     expect(input.formasPagamento, hasLength(2));
+    expect(
+      input.formasPagamento
+          .singleWhere((f) => f.codigo == 'TIPO2')
+          .financeiro
+          ?.contaFinanceiraId,
+      'banco',
+    );
     expect(
       input.formasPagamento.map((f) => f.codigo),
       containsAll(<String>['TIPO2', 'TIPO1']),
@@ -516,16 +526,19 @@ void main() {
 
     await _tapText(tester, 'Adicionar produto ou serviço');
     await tester.pumpAndSettle();
+    await _openPayment(tester);
     await _selectPayment(tester, 'Pix');
     await _enterPaymentValue(tester, index: 0, value: '1,00');
-    await tester.tap(find.widgetWithText(FilledButton, 'Finalizar venda'));
+    await _tapText(tester, 'Receber total');
     await tester.pumpAndSettle();
 
     expect(operacaoService.finalizarCalls, 0);
     expect(
-      find.text('A soma dos pagamentos precisa fechar o total da venda.'),
+      find.text('Para total, o valor precisa quitar o saldo aberto.'),
       findsOneWidget,
     );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     expect(find.text(_longProductName), findsOneWidget);
 
     await tester.tap(find.widgetWithText(OutlinedButton, 'Continuar depois'));
@@ -548,6 +561,7 @@ void main() {
   testWidgets('checkout runs sale-finish procedure before continuing', (
     WidgetTester tester,
   ) async {
+    final procedures = <String>[];
     final List<ProcedureExecutionConfiguration> configurations =
         <ProcedureExecutionConfiguration>[];
     final _FakeOperacaoService operacaoService = _FakeOperacaoService();
@@ -563,10 +577,10 @@ void main() {
           OperationalProcedure procedure,
           ProcedureExecutionConfiguration configuration,
         ) async {
+          procedures.add(procedure.id);
           configurations.add(configuration);
-          expect(procedure.id, 'sale-start-required-parking');
-          return const ProcedureFlowResult.continueOperation(
-            completedProcedureIds: <String>['sale-start-required-parking'],
+          return ProcedureFlowResult.continueOperation(
+            completedProcedureIds: [procedure.id],
           );
         },
       ),
@@ -585,6 +599,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(procedures, ['sale-start-required-parking', 'parking-validation']);
     expect(configurations.map((item) => item.operationPoint), [
       ProcedureOperationPoint.saleStartBefore,
       ProcedureOperationPoint.saleFinishBefore,
@@ -625,8 +640,9 @@ void main() {
 
     expect(find.text('Venda em aberto'), findsWidgets);
     expect(find.text(_longProductName), findsOneWidget);
+    await _openPayment(tester);
     await _selectPayment(tester, 'Pix');
-    await tester.tap(find.widgetWithText(FilledButton, 'Receber venda'));
+    await _confirmPix(tester);
     await tester.pumpAndSettle();
 
     expect(operacaoService.finalizarCalls, 0);
@@ -643,23 +659,24 @@ void main() {
     WidgetTester tester,
   ) async {
     for (final _ThemeCase themeCase in _themeCases) {
+      final types = <TiposRecebimento>[
+        _paymentType(
+          codigo: 'tipo2',
+          descricao: 'Pix instantâneo com confirmação operacional alongada',
+          ordem: 1,
+        ),
+        _paymentType(
+          codigo: 'tipo1',
+          descricao: 'Dinheiro recebido no balcão principal',
+          ordem: 2,
+        ),
+      ];
       await _pumpPdv(
         tester,
         themeCase: themeCase,
         size: const Size(360, 760),
         textScale: 1.3,
-        paymentTypes: <TiposRecebimento>[
-          _paymentType(
-            codigo: 'tipo2',
-            descricao: 'Pix instantâneo com confirmação operacional alongada',
-            ordem: 1,
-          ),
-          _paymentType(
-            codigo: 'tipo1',
-            descricao: 'Dinheiro recebido no balcão principal',
-            ordem: 2,
-          ),
-        ],
+        paymentTypes: types,
         productSelectionLauncher:
             () async => <ProdutoModel>[
               _product(
@@ -679,14 +696,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(_veryLongProductName), findsOneWidget);
       expect(find.text(_veryLongServiceName), findsOneWidget);
-      await _scrollUntilVisible(tester, 'Pagamento');
-      expect(find.text('Pagamento'), findsOneWidget);
-      expect(find.textContaining('Pix instantâneo'), findsOneWidget);
-      await _scrollUntilVisible(tester, 'Finalizar venda');
+      await _openPayment(tester, types: types);
+      final pix = find.textContaining('Pix instantâneo');
+      expect(pix, findsOneWidget);
       expect(
-        find.widgetWithText(FilledButton, 'Finalizar venda'),
-        findsOneWidget,
+        MediaQuery.textScalerOf(tester.element(pix)).scale(10),
+        closeTo(13, 0.01),
       );
+      await _scrollUntilVisible(tester, 'Receber total');
+      expect(find.text('Receber total').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
   });
@@ -707,11 +725,12 @@ void main() {
 
     await _tapText(tester, 'Adicionar produto ou serviço');
     await tester.pumpAndSettle();
+    await _openPayment(tester);
     await _selectPayment(tester, 'Pix');
 
     final Finder paymentField = find.widgetWithText(
       TextField,
-      'Valor recebido',
+      'Valor da forma 1',
     );
     await Scrollable.ensureVisible(
       tester.element(paymentField.first),
@@ -719,16 +738,19 @@ void main() {
     );
     await tester.pump();
     await tester.showKeyboard(paymentField.first);
+    expect(
+      MediaQuery.viewInsetsOf(tester.element(paymentField.first)).bottom,
+      320,
+    );
     expect(tester.testTextInput.isVisible, isTrue);
     await tester.enterText(paymentField.first, '150,00');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
     await tester.pump();
     expect(tester.takeException(), isNull);
 
-    await _scrollUntilVisible(tester, 'Finalizar venda');
-    expect(
-      find.widgetWithText(FilledButton, 'Finalizar venda'),
-      findsOneWidget,
-    );
+    await _scrollUntilVisible(tester, 'Receber total');
+    expect(find.text('Receber total').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
@@ -887,17 +909,19 @@ Future<void> _pumpMobile(
         theme: ThemeData.light(),
         darkTheme: ThemeData.dark(),
         themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
-        home: MediaQuery(
-          data: MediaQueryData(
-            disableAnimations: true,
-            accessibleNavigation: true,
-            size: size,
-            devicePixelRatio: 1,
-            textScaler: TextScaler.linear(textScale),
-            viewInsets: viewInsets,
-          ),
-          child: child,
-        ),
+        home: child,
+        builder:
+            (context, navigator) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                disableAnimations: true,
+                accessibleNavigation: true,
+                size: size,
+                devicePixelRatio: 1,
+                textScaler: TextScaler.linear(textScale),
+                viewInsets: viewInsets,
+              ),
+              child: navigator!,
+            ),
       ),
     ),
   );
@@ -937,7 +961,11 @@ OperationalProcedureFlowCoordinator _procedureCoordinator({
       delay: Duration.zero,
       runtimeScenario: scenario,
     ),
-    runner: runner,
+    runner:
+        runner ??
+        (_, procedure, __) async => ProcedureFlowResult.continueOperation(
+          completedProcedureIds: [procedure.id],
+        ),
   );
 }
 
@@ -958,7 +986,75 @@ Future<void> _scrollUntilVisible(WidgetTester tester, String text) async {
   await tester.pump();
 }
 
+Future<void> _openPayment(
+  WidgetTester tester, {
+  List<TiposRecebimento>? types,
+}) async {
+  await http.runWithClient(
+    () async {
+      await _tapText(
+        tester,
+        find.text('Finalizar venda').evaluate().isNotEmpty
+            ? 'Finalizar venda'
+            : 'Receber venda',
+      );
+      await tester.pumpAndSettle();
+      final total = find.byIcon(Icons.done_all_rounded).last;
+      await tester.ensureVisible(total);
+      await tester.pump();
+      await tester.tap(total);
+      await tester.pumpAndSettle();
+    },
+    () => MockClient((request) async {
+      if (!request.url.path.endsWith('/caixa/informacoes-basicas')) {
+        return http.Response('', 404);
+      }
+      return http.Response(
+        jsonEncode({'tiposRecebimento': types ?? _paymentTypes()}),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    }),
+  );
+}
+
+// O indicador da tela de recebimento continua animando atrás do seletor de destino.
+Future<void> _pumpDestinationTransition(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump();
+}
+
+Future<void> _confirmPix(WidgetTester tester) async {
+  await http.runWithClient(
+    () async {
+      await _tapText(tester, 'Receber total');
+      await _pumpDestinationTransition(tester);
+      expect(find.text('Conta prevista: Não informada'), findsOneWidget);
+      await _tapText(tester, 'Conta prevista: Não informada');
+      await _pumpDestinationTransition(tester);
+      await _tapText(tester, 'Banco teste');
+      await _pumpDestinationTransition(tester);
+      await _tapText(tester, 'Salvar');
+      await _pumpDestinationTransition(tester);
+      await _pumpDestinationTransition(tester);
+    },
+    () => MockClient((request) async {
+      if (!request.url.path.contains('/agenda-financeira/configuracoes/')) {
+        return http.Response('', 404);
+      }
+      return http.Response(
+        request.url.path.endsWith('/CONTAS')
+            ? '[{"id":"banco","nome":"Banco teste","tipo":"BANCO","ativo":true}]'
+            : '[]',
+        200,
+      );
+    }),
+  );
+}
+
 Future<void> _selectPayment(WidgetTester tester, String label) async {
+  expect(find.text(label), findsWidgets);
   await _scrollUntilVisible(tester, label);
   await tester.tap(find.text(label).first);
   await tester.pumpAndSettle();
@@ -969,12 +1065,15 @@ Future<void> _enterPaymentValue(
   required int index,
   required String value,
 }) async {
-  final Finder field = find
-      .widgetWithText(TextField, 'Valor recebido')
-      .at(index);
+  final Finder field = find.widgetWithText(
+    TextField,
+    'Valor da forma ${index + 1}',
+  );
   await Scrollable.ensureVisible(tester.element(field), alignment: 0.5);
   await tester.pump();
   await tester.enterText(field, value);
+  await tester.pump(const Duration(milliseconds: 200));
+  await tester.pumpAndSettle();
   await tester.pump();
 }
 

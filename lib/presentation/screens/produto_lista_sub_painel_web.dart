@@ -112,7 +112,6 @@ Future<T?> showProdutoListaSelecaoWebDialog<T>({
   return showSixWebAnimatedDialog<T>(
     context: context,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    overlayColor: const Color(0x8A0B1324),
     overlayBlurSigma: 12,
     transitionDuration: Duration(milliseconds: reduceMotion ? 1 : 320),
     padding: padding,

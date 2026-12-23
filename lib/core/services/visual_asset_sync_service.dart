@@ -32,6 +32,7 @@ class VisualAssetSyncService with WidgetsBindingObserver {
   bool _initialized = false;
   Future<bool>? _pending;
   Future<void>? _restoring;
+  bool _restored = false;
   Stopwatch? _lastSuccess;
   int? _revision;
   bool _notifyWhenSame = false;
@@ -83,11 +84,16 @@ class VisualAssetSyncService with WidgetsBindingObserver {
     }
   }
 
-  Future<void> restoreLocalState() =>
-      _restoring ??= _restore().catchError((Object error, StackTrace stack) {
-        _restoring = null;
-        Error.throwWithStackTrace(error, stack);
-      });
+  Future<void> restoreLocalState() {
+    if (_restored) return Future<void>.value();
+    return _restoring ??= _restore()
+        .then((_) {
+          _restored = true;
+        })
+        .whenComplete(() {
+          _restoring = null;
+        });
+  }
 
   Future<void> _restore() async {
     final SharedPreferences preferences = await SharedPreferences.getInstance();
