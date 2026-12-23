@@ -6,6 +6,7 @@ import 'package:sixpos/presentation/components/web/six_web_catalog_dialog.dart';
 import 'package:sixpos/presentation/components/concorrencia_catalogo.dart';
 import 'package:sixpos/presentation/components/modo_catalogo.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart';
+import 'package:sixpos/core/utils/company_time.dart';
 import 'package:sixpos/presentation/components/validacao_codigo_produto.dart';
 import 'package:sixpos/presentation/components/web/six_web_animated_dialog.dart';
 import 'package:sixpos/presentation/components/produto_markup.dart';
@@ -750,8 +751,17 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         title: Text(_rotulo('drafts')), scrollable: true,
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           if (lista.isEmpty) Text(_rotulo('empty')),
-          for (final r in lista) ListTile(title: Text(r['nome']), subtitle: Text(r['data']),
-              onTap: () => Navigator.pop(ctx, r['_id'])),
+          for (final r in lista)
+            ListTile(
+              title: Text(r['nome']),
+              subtitle: switch (CompanyTime.tryParse(r['data'])) {
+                final DateTime instante => Text(
+                  ctx.watch<LocaleSettingsProvider>().formatDateTime(instante),
+                ),
+                null => null,
+              },
+              onTap: () => Navigator.pop(ctx, r['_id']),
+            ),
         ]), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('cancel')))]));
       if (id == null || !mounted) return;
       final r = await _produtoService.catalogo('rascunhos/$id');
