@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sixpos/presentation/coordinators/operational_procedure_flow_coordinator.dart';
 import 'package:sixpos/data/models/operational_procedure_flow_models.dart';
 import 'package:sixpos/data/models/operational_procedure_models.dart';
@@ -24,6 +25,7 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/streak_provider.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({'accessToken': 'teste'}));
   testWidgets('mantem conteudo da frente de caixa ao expandir', (
     WidgetTester tester,
   ) async {
@@ -66,8 +68,8 @@ void main() {
       expect(acionarPdvFrenteCaixaPeloElemento(page), isTrue);
       await tester.pump();
       await tester.pump();
-    await tester.tap(find.text('Nova venda'));
-    await tester.pump();
+      await tester.tap(find.text('Nova venda'));
+      await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.f4);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -85,49 +87,74 @@ void main() {
     },
   );
 
-  testWidgets('operador com recebimento precisa abrir o caixa antes de buscar itens', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1366, 768));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(const _PdvExpandedTestApp(open: false, receber: true));
-    await tester.pump();
-    final page = tester.element(find.byType(PaginaPrincipalWeb));
-    acionarPdvFrenteCaixaPeloElemento(page);
-    await tester.pump();
-    await tester.pump();
-    await tester.tap(find.text('Nova venda'));
-    await tester.pump();
-    expect(find.text('Abrir caixa'), findsOneWidget);
-    expect(find.text('Buscar item'), findsNothing);
-    expect(find.text('Continuar depois'), findsNothing);
-    await tester.sendKeyEvent(LogicalKeyboardKey.f4);
-    await tester.pump();
-    expect(find.byKey(const ValueKey('pdv-identificar-cliente-painel')), findsNothing);
-    await tester.tap(find.text('Abrir caixa'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Abertura de caixa'), findsOneWidget);
-    expect(find.text('Caixa 1'), findsOneWidget);
-    expect(find.text('Preparar fechamento'), findsNothing);
-    await tester.tap(find.text('Abrir caixa'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Abrir caixa').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump();
-    expect(find.text('Itens da venda'), findsOneWidget);
-  });
-
-  for (final brightness in Brightness.values) {
-    testWidgets('Escolha de atendimento com caixa fechado ($brightness)', (tester) async {
+  testWidgets(
+    'operador com recebimento precisa abrir o caixa antes de buscar itens',
+    (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 768));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(_PdvExpandedTestApp(
-        open: false, receber: true, assistencia: true, brightness: brightness,
-      ));
+      await tester.pumpWidget(
+        const _PdvExpandedTestApp(open: false, receber: true),
+      );
       await tester.pump();
-      acionarPdvFrenteCaixaPeloElemento(tester.element(find.byType(PaginaPrincipalWeb)));
+      final page = tester.element(find.byType(PaginaPrincipalWeb));
+      acionarPdvFrenteCaixaPeloElemento(page);
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.text('Nova venda'));
+      await tester.pump();
+      expect(find.text('Abrir caixa'), findsOneWidget);
+      expect(find.text('Buscar item'), findsNothing);
+      expect(find.text('Continuar depois'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f4);
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('pdv-identificar-cliente-painel')),
+        findsNothing,
+      );
+      await tester.tap(find.text('Abrir caixa'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Abertura de caixa'), findsOneWidget);
+      await tester.tap(find.text('Selecione'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Caixa 3 · Ocupado'), findsOneWidget);
+      await tester.tap(find.text('Caixa 1 · Caixa livre'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Caixa 1'), findsOneWidget);
+      expect(find.text('Preparar fechamento'), findsNothing);
+      await tester.tap(find.text('Abrir caixa'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Abrir caixa').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      expect(find.text('Itens da venda'), findsOneWidget);
+    },
+  );
+
+  for (final brightness in Brightness.values) {
+    testWidgets('Escolha de atendimento com caixa fechado ($brightness)', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 768));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _PdvExpandedTestApp(
+          open: false,
+          receber: true,
+          assistencia: true,
+          brightness: brightness,
+        ),
+      );
+      await tester.pump();
+      acionarPdvFrenteCaixaPeloElemento(
+        tester.element(find.byType(PaginaPrincipalWeb)),
+      );
       await tester.pump();
       await tester.pump();
       expect(find.text('Como deseja atender?'), findsOneWidget);
@@ -136,8 +163,14 @@ void main() {
       final service = find.widgetWithText(Card, 'Serviços a receber');
       expect(tester.getSize(sale).width, greaterThan(364));
       expect(tester.getSize(sale), tester.getSize(service));
-      expect(tester.getRect(sale).right, lessThan(tester.getRect(service).left));
-      expect(tester.getRect(sale).bottom, lessThan(tester.getRect(service).top));
+      expect(
+        tester.getRect(sale).right,
+        lessThan(tester.getRect(service).left),
+      );
+      expect(
+        tester.getRect(sale).bottom,
+        lessThan(tester.getRect(service).top),
+      );
       expect(service.hitTestable(), findsOneWidget);
       expect(
         find.descendant(of: sale, matching: find.byIcon(Icons.arrow_forward)),
@@ -167,14 +200,17 @@ void main() {
         expect(acionarPdvFrenteCaixaPeloElemento(page), isTrue);
         await tester.pump();
         await tester.pump();
-    await tester.tap(find.text('Nova venda'));
-    await tester.pump();
+        await tester.tap(find.text('Nova venda'));
+        await tester.pump();
         expect(find.text('Continuar depois'), findsOneWidget);
         expect(find.byTooltip('Operações de caixa'), findsNothing);
         expect(find.text('Vendas a receber'), findsNothing);
         expect(find.widgetWithText(FilledButton, 'Receber'), findsNothing);
         final voltar = find.text('Voltar ao início do caixa');
-        expect(tester.getCenter(voltar).dx, lessThan(tester.getCenter(find.text('Continuar depois')).dx));
+        expect(
+          tester.getCenter(voltar).dx,
+          lessThan(tester.getCenter(find.text('Continuar depois')).dx),
+        );
         await tester.tap(voltar);
         await tester.pump();
         expect(find.text('Como deseja atender?'), findsOneWidget);
@@ -183,7 +219,8 @@ void main() {
   }
 }
 
-class _Procedimentos extends Fake implements OperationalProcedureFlowCoordinator {
+class _Procedimentos extends Fake
+    implements OperationalProcedureFlowCoordinator {
   @override
   Future<ProcedureFlowResult> execute({
     required BuildContext context,
@@ -202,8 +239,12 @@ class _FakeCaixaService extends Fake implements CaixaService {
   }
 
   @override
-  Future<InformacoesBasicasCaixaResponse> buscarInformacoesBasicasDoCaixa() async =>
-      InformacoesBasicasCaixaResponse.fromJson({'caixas': ['Caixa 3', 'Caixa 1']});
+  Future<InformacoesBasicasCaixaResponse>
+  buscarInformacoesBasicasDoCaixa() async =>
+      InformacoesBasicasCaixaResponse.fromJson({
+        'caixas': ['Caixa 3', 'Caixa 1'],
+        'idsGuichesOcupados': ['Caixa 3'],
+      });
 
   @override
   Future<List<CaixaSessao>> listarSessoesAbertas() async => [
@@ -233,7 +274,11 @@ class _PdvExpandedTestApp extends StatelessWidget {
       providers: <SingleChildWidget>[
         ChangeNotifierProvider<EmpresaProvider>.value(value: EmpresaProvider()),
         ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
-          create: (_) => PermissoesPdvTeste(receber: receber ?? open, assistencia: assistencia),
+          create:
+              (_) => PermissoesPdvTeste(
+                receber: receber ?? open,
+                assistencia: assistencia,
+              ),
         ),
         ChangeNotifierProvider<StreakProvider>(
           create:
@@ -260,7 +305,10 @@ class _PdvExpandedTestApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        home: PaginaPrincipalWeb(caixaService: _FakeCaixaService(open), procedureCoordinator: _Procedimentos()),
+        home: PaginaPrincipalWeb(
+          caixaService: _FakeCaixaService(open),
+          procedureCoordinator: _Procedimentos(),
+        ),
       ),
     );
   }

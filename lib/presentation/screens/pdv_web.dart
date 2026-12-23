@@ -1752,8 +1752,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
 
   Widget _buildEstadoVazioItens() {
     final AppLocalizations? l10n = AppLocalizations.of(context);
-    return Center(
-      child: Container(
+    final mensagem = Container(
         constraints: const BoxConstraints(maxWidth: 520),
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -1791,7 +1790,9 @@ extension _PdvWeb on _PaginaPrincipalWebState {
             ),
           ],
         ),
-      ),
+    );
+    return Center(
+      child: SingleChildScrollView(primary: false, child: mensagem),
     );
   }
 
