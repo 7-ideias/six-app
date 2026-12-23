@@ -1,5 +1,5 @@
 import 'package:sixpos/core/utils/entrada_produto.dart';
-import 'package:sixpos/core/utils/entrada_pessoa.dart';
+import 'package:sixpos/presentation/components/calculadora_preco.dart';
 import 'package:sixpos/presentation/components/catalog_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -67,57 +67,14 @@ class EntradaMonetaria extends TextInputFormatter {
 Future<void> calcularPreco(BuildContext context, TextEditingController custo,
     TextEditingController venda, ProdutoCadastroNumberFormat formato) async {
   final base = ProdutoCadastroFormUtils.tryParseDecimal(custo.text, numberFormat: formato);
-  if (base == null || base <= 0) {
+  if (base == null || !base.isFinite || base <= 0) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('six.costRequired'))));
     return;
   }
-  var margem = true;
-  double? taxa;
   final resultado = await showCatalogDialog<double>(
     context: context,
-    builder: (ctx) => StatefulBuilder(builder: (ctx, atualizar) {
-      final t = taxa;
-      final preco = t == null || t < 0 || (margem && t >= 100)
-          ? null : margem ? base / (1 - t / 100) : base * (1 + t / 100);
-      return catalogDialog(
-        icon: const Icon(Icons.calculate_outlined),
-        scrollable: true,
-        title: Text(ctx.t('six.calc')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          SegmentedButton<bool>(
-            segments: [
-              ButtonSegment(value: true, label: Text(ctx.t('six.margin'))),
-              const ButtonSegment(value: false, label: Text('Markup')),
-            ],
-            selected: {margem},
-            onSelectionChanged: (v) => atualizar(() => margem = v.first),
-          ),
-          const SizedBox(height: 16),
-        TextField(keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            maxLength: EntradaProduto.taxa.limite,
-            buildCounter: EntradaPessoa.contador,
-            inputFormatters: [EntradaProduto.taxa.filtro(ctx)],
-            decoration: const InputDecoration(suffixText: '%'),
-            onChanged: (s) => atualizar(() => taxa =
-                ProdutoCadastroFormUtils.tryParseDecimal(s, numberFormat: formato))),
-          const SizedBox(height: 12),
-        if (preco != null && preco.isFinite)
-            Text(numeroCatalogo(preco, formato, moeda: true), style: Theme.of(ctx).textTheme.headlineSmall),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.t('common.cancel'))),
-          FilledButton(onPressed: preco == null || !preco.isFinite ? null : () => Navigator.pop(ctx, preco),
-              child: Text(ctx.t('six.apply'))),
-        ],
-      );
-    }),
+    builder: (_) => CalculadoraPreco(custo: base, formato: formato),
   );
   if (resultado == null || !context.mounted) return;
-  final texto = numeroCatalogo(resultado, formato, moeda: true);
-  final total = EntradaProduto.moeda.contar(texto);
-  if (total > EntradaProduto.moeda.limite) {
-    EntradaProduto.moeda.avisar(context, total);
-    return;
-  }
-  venda.text = texto;
+  venda.text = numeroCatalogo(resultado, formato, moeda: true);
 }
