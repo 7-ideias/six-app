@@ -1228,7 +1228,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     }
 
     if (_secaoAtual == SecaoConfiguracaoSix.regionalizacao &&
-        (_loadingRegion || _regionLoadFailed || !_secoesEditadas.contains(_secaoAtual))) return;
+        (_loadingRegion || _regionLoadFailed || !_secoesEditadas.contains(_secaoAtual))) {
+      return;
+    }
     final localeProvider = context.read<LocaleSettingsProvider>();
 
     setState(() {

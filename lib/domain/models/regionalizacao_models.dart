@@ -50,7 +50,7 @@ class AppRegionalFormatting {
 
   static String patternFor(String decimal, String thousand, int places) {
     final fraction = places == 0 ? '' : decimal + '0' * places;
-    return '#${thousand}##0$fraction';
+    return '#$thousand##0$fraction';
   }
 
   // Fixed examples identify the conventions even with zero decimal places.

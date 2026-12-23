@@ -14,6 +14,8 @@ class _Api implements RegionalizacaoApiClient {
   @override
   Future<ConfiguracaoRegionalizacaoResponse> buscarRegionalizacao() async =>
       ConfiguracaoRegionalizacaoResponse.fromJson({
+        'languageCode': 'pt',
+        'countryCode': 'BR',
         'timeZone': 'America/Sao_Paulo',
         'podeAlterarFusoHorario': admin,
       });
@@ -57,7 +59,10 @@ void main() {
           );
           await tester.pump();
           await tester.pump(const Duration(seconds: 1));
-          expect(find.text('en-BR'), findsOneWidget);
+          // A preferência inglesa da sessão não deve mudar o idioma do comércio.
+          expect(provider.currentLocale.languageCode, 'en');
+          expect(find.text('pt-BR'), findsOneWidget);
+          expect(find.text('en-BR'), findsNothing);
           final zone = find.byKey(const ValueKey('company-time-zone'));
           expect(zone, findsOneWidget);
           final controls = tester.widgetList<InkWell>(

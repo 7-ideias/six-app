@@ -58,7 +58,7 @@ class _Translations extends SixI18nApiClient {
   }) async => null;
 }
 
-LocaleSettingsProvider providerFor(_Api api) => LocaleSettingsProvider(
+LocaleSettingsProvider _providerFor(_Api api) => LocaleSettingsProvider(
   regionalizacaoService: RegionalizacaoService(apiClient: api),
   i18nApiClient: _Translations(),
 );
@@ -69,7 +69,7 @@ void main() {
   test('PUT e nova leitura preservam os 14 campos e o idioma individual', () async {
     SharedPreferences.setMockInitialValues({});
     final api = _Api()..document = {};
-    final provider = providerFor(api);
+    final provider = _providerFor(api);
     addTearDown(provider.dispose);
     await provider.setUserLocale(const Locale('en', 'US'));
     final draft = provider.companyConfig.copyWith(
@@ -91,7 +91,7 @@ void main() {
     expect(provider.languageCode, 'es');
     expect(provider.currentLocale, const Locale('en', 'US'));
     expect(provider.formatCurrency(1234.5), '1 234.500 zł');
-    final reopened = providerFor(api);
+    final reopened = _providerFor(api);
     addTearDown(reopened.dispose);
     final read = await reopened.carregarRegionalizacaoDaEmpresa();
     expect(read.podeAlterarFusoHorario, isTrue);
@@ -102,7 +102,7 @@ void main() {
 
   test('alterar só a posição atualiza a prévia e mantém os outros campos', () async {
     final api = _Api();
-    final provider = providerFor(api);
+    final provider = _providerFor(api);
     addTearDown(provider.dispose);
     final config = await provider.carregarRegionalizacaoDaEmpresa();
     await provider.saveRegionalSettings(config.copyWith(
@@ -139,7 +139,8 @@ void main() {
       testWidgets('restaura símbolo e formato em $brightness, mobile=$mobile', (tester) async {
         await tester.binding.setSurfaceSize(Size(mobile ? 430 : 1300, 5200));
         addTearDown(() => tester.binding.setSurfaceSize(null));
-        final provider = providerFor(_Api());
+        final api = _Api();
+        final provider = _providerFor(api);
         addTearDown(provider.dispose);
         await tester.pumpWidget(ChangeNotifierProvider.value(
           value: provider,
@@ -164,6 +165,13 @@ void main() {
           ).map((field) => field.value);
           expect(fields, containsAll(['1 234.56', 'AFTER']));
         }
+        api.document = {};
+        await tester.ensureVisible(find.byIcon(Icons.save_rounded));
+        await tester.tap(find.byIcon(Icons.save_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(api.document, saved);
+        await tester.pumpWidget(const SizedBox.shrink());
       });
     }
   }
