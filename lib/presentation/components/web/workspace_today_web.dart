@@ -79,7 +79,7 @@ class WorkspaceTodayWeb extends StatelessWidget {
                           key: ValueKey(section),
                           section: section,
                           state: provider.block(section),
-                          onRetry:
+                          onReload:
                               provider.loading
                                   ? null
                                   : () => provider.reloadSection(section),
@@ -186,12 +186,12 @@ class _TodayCard extends StatefulWidget {
     super.key,
     required this.section,
     required this.state,
-    required this.onRetry,
+    required this.onReload,
     required this.onOpen,
   });
   final WorkspaceHomeSection section;
   final WorkspaceHomeBlock state;
-  final VoidCallback? onRetry;
+  final VoidCallback? onReload;
   final VoidCallback onOpen;
   @override
   State<_TodayCard> createState() => _TodayCardState();
@@ -206,6 +206,7 @@ class _TodayCardState extends State<_TodayCard> {
     final state = widget.state;
     final section = widget.section;
     final home = state.data;
+    final title = context.t('homeToday.${section.jsonKey}');
     final icon = switch (section) {
       WorkspaceHomeSection.financial => Icons.account_balance_wallet_outlined,
       WorkspaceHomeSection.technicalServices => Icons.handyman_outlined,
@@ -238,20 +239,34 @@ class _TodayCardState extends State<_TodayCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icon, color: tokens.primaryText),
-                  const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      context.t('homeToday.${section.jsonKey}'),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(
+                        children: [
+                          Icon(icon, color: tokens.primaryText),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
+                  IconButton(
+                    tooltip: '${context.t('homeToday.refresh')} · $title',
+                    onPressed: state.loading ? null : widget.onReload,
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 6),
               if (home == null && !state.failed)
                 SixBackendLoading(
                   title: context.t('homeToday.loading'),
@@ -334,7 +349,7 @@ class _TodayCardState extends State<_TodayCard> {
                     style: TextStyle(color: tokens.secondaryText),
                   ),
                 TextButton.icon(
-                  onPressed: state.loading ? null : widget.onRetry,
+                  onPressed: state.loading ? null : widget.onReload,
                   icon: const Icon(Icons.refresh),
                   label: Text(context.t('homeToday.retry')),
                 ),

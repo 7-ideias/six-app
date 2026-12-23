@@ -84,10 +84,11 @@ void main() {
             expect(find.text('Caixa aberto'), findsOneWidget);
             if (!mobile) {
               final procedures = find.byKey(const ValueKey('today-procedures'));
-              final reload = find.descendant(
-                of: procedures,
-                matching: find.byIcon(Icons.refresh_rounded),
-              );
+              final web = provider as _TodayProvider;
+              final buttons = find.byIcon(Icons.refresh_rounded);
+              expect(buttons, findsNWidgets(7));
+              Finder reloadFor(Finder card) =>
+                  find.descendant(of: card, matching: buttons);
               for (final width in [1280.0, 800.0, 400.0]) {
                 tester.view.physicalSize = Size(width, 1100);
                 await tester.pumpAndSettle();
@@ -102,18 +103,32 @@ void main() {
                   final size = tester.getSize(card);
                   expect(size.width, closeTo(reference.width, 0.01));
                   expect(size.height, closeTo(reference.height, 0.01));
+                  final rect = tester.getRect(card);
+                  final center = tester.getCenter(reloadFor(card));
+                  expect(rect.right - center.dx, inInclusiveRange(20, 60));
+                  expect(center.dy - rect.top, inInclusiveRange(20, 60));
                 }
-                final rect = tester.getRect(procedures);
-                final center = tester.getCenter(reload);
-                expect(rect.right - center.dx, inInclusiveRange(20, 60));
-                expect(center.dy - rect.top, inInclusiveRange(20, 60));
                 expect(tester.takeException(), isNull);
               }
-              await tester.ensureVisible(reload);
-              await tester.pumpAndSettle();
-              await tester.tap(reload);
-              await tester.pumpAndSettle();
-              expect((provider as _TodayProvider).summaryReloads, 1);
+              Future<void> tapReload(Finder button) async {
+                await tester.ensureVisible(button);
+                await tester.pumpAndSettle();
+                await tester.tap(button);
+                await tester.pumpAndSettle();
+              }
+
+              for (final section in WorkspaceHomeSection.values) {
+                await tapReload(reloadFor(find.byKey(ValueKey(section))));
+                expect(web.sections, [section]);
+                web.sections.clear();
+              }
+              expect(web.summaryReloads, 0);
+              expect(web.generalReloads, 0);
+              await tapReload(reloadFor(procedures));
+              expect(web.summaryReloads, 1);
+              await tapReload(buttons.first);
+              expect(web.generalReloads, 1);
+              expect(web.sections, isEmpty);
             }
             expect(tester.takeException(), isNull);
           },
@@ -126,7 +141,22 @@ void main() {
 class _TodayProvider extends WorkspaceHomeProvider {
   _TodayProvider() : super(service: _HomeService());
 
+  final sections = <WorkspaceHomeSection>[];
+  int generalReloads = 0;
   int summaryReloads = 0;
+
+  @override
+  Future<void> reloadSection(WorkspaceHomeSection section) async {
+    sections.add(section);
+    await super.reloadSection(section);
+  }
+
+  @override
+  Future<void> reload() async {
+    generalReloads++;
+    await super.reload();
+  }
+
   final _summary = Future.value(
     OperationalProcedureAnalytics.fromJson({'totalExecucoes': 38}),
   );
