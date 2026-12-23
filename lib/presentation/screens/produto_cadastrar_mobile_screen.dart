@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/entrada_produto.dart';
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/presentation/components/catalog_dialog.dart';
@@ -340,6 +342,9 @@ class _CadastroProdutoMobileScreenState
 
   Widget _campoSku() => TextFormField(
     controller: _codigoInternoController, focusNode: _focoSku,
+    maxLength: EntradaProduto.sku.limite,
+    buildCounter: EntradaProduto.sku.contador(_codigoInternoController),
+    inputFormatters: [EntradaProduto.sku.filtro(context)],
     enabled: !_gerando,
     decoration: InputDecoration(labelText: _rotulo('sku'), errorText: _erroSku, errorMaxLines: 4,
       suffixIcon: IconButton(tooltip: _rotulo('generate'), onPressed: _gerando ? null : _gerarSku,
@@ -364,11 +369,19 @@ class _CadastroProdutoMobileScreenState
       ProdutoCadastroFormUtils.tryParseDecimal(c.text, numberFormat: _numberFormat());
 
   Widget _valor(TextEditingController c, String chave, {bool dinheiro = true, bool habilitado = true}) {
+    final entrada = dinheiro ? EntradaProduto.moeda : EntradaProduto.quantidade;
     return TextFormField(
+      maxLength: dinheiro ? null : entrada.limite,
+      // A máscara monetária já limita os dígitos, sem contar separadores.
+      buildCounter: entrada.contador(c),
       controller: c, enabled: habilitado, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: dinheiro ? [EntradaMonetaria(_numberFormat())] : null,
+      inputFormatters: dinheiro
+          ? [EntradaMonetaria(_numberFormat(), aoExceder: (n) => entrada.avisar(context, n))]
+          : [entrada.filtro(context)],
       decoration: InputDecoration(labelText: _rotulo(chave), hintText: dinheiro ? _decimalInputHint() : null),
       validator: (s) {
+        final excesso = entrada.erro(context, c.text);
+        if (excesso != null) return excesso;
         final n = _numero(c);
         if ((s ?? '').trim().isEmpty && chave != 'qty') return null;
         if (n == null || !n.isFinite || n < 0 || (chave == 'qty' && n == 0) ||
@@ -503,7 +516,29 @@ class _CadastroProdutoMobileScreenState
     'cofins': _cstCofinsController,
   };
 
+  // Rascunhos, leitura e valores calculados podem ignorar os formatadores.
+  bool _validarTamanhos() {
+    final erro = EntradaProduto.excesso(_campos, servico: _servicoAtual);
+    if (erro == null) return true;
+    setState(() {
+      if (erro.completo) {
+        _tipoCadastro = 'COMPLETO';
+        _avancado = true;
+      }
+      _etapaAtual = erro.etapa;
+      if (_etapaAtual >= 2) {
+        _abertos.add(_etapaAtual == 2
+            ? 'produto.journey.operationalRulesTitle'
+            : 'produto.journey.fiscalTitle');
+        _revisaoErro++;
+      }
+    });
+    erro.regra.avisar(context, erro.total);
+    return false;
+  }
+
   Future<void> _guardar() async {
+    if (!_validarTamanhos()) return;
     if (_nomeController.text.trim().isEmpty) {
       setState(() => _etapaAtual = 0);
       _focoNome.requestFocus();
@@ -1036,6 +1071,7 @@ class _CadastroProdutoMobileScreenState
   }
 
   Future<void> _salvar() async {
+    if (!_validarTamanhos()) return;
     if (_nomeController.text.trim().isEmpty ||
         (!_servicoAtual && campoCodigo.text.trim().isNotEmpty && campoCodigo.text.trim()!=codigoOriginal && !gtinValido(campoCodigo.text.trim()))) {
       setState(()=>_etapaAtual=0);_notificar('invalid');return;
@@ -1417,8 +1453,12 @@ class _CadastroProdutoMobileScreenState
     bool codigoProduto = false,
     int maxLines = 1,
   }) {
+    final entrada = EntradaProduto.doCampo(_campos, controller);
     return TextFormField(
       controller: controller,
+      maxLength: entrada.limite,
+      buildCounter: EntradaPessoa.contador,
+      inputFormatters: entrada.integral ? [entrada.filtro(context)] : null,
       keyboardType: keyboardType,
       maxLines: maxLines,
       cursorColor: _accentColor,
@@ -1445,6 +1485,8 @@ class _CadastroProdutoMobileScreenState
           ),
       autovalidateMode: codigoProduto ? AutovalidateMode.onUserInteraction : null,
       validator: (value) {
+        final excesso = entrada.erro(context, value ?? '');
+        if (excesso != null) return excesso;
         if (codigoProduto && (value ?? '').trim().isNotEmpty &&
             value != codigoOriginal && !gtinValido(value!.trim())) return _rotulo('badCode');
         if (codigoProduto && CodigoProduto.excedeLimite(
@@ -2216,6 +2258,11 @@ class _CadastroProdutoMobileScreenState
             onPressed:()async{
               final codigo=await Navigator.of(context).push<String>(MaterialPageRoute(builder:(_)=>const LeitorCatalogo()));
               if(!mounted||codigo==null)return;
+              final tamanho = EntradaProduto.codigo.contar(codigo);
+              if (tamanho > EntradaProduto.codigo.limite) {
+                EntradaProduto.codigo.avisar(context, tamanho);
+                return;
+              }
               setState((){campoCodigo.text=codigo;_alterado=true;});
               codigoAlterado(codigo);
             }),

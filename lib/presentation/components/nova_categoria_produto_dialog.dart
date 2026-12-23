@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/entrada_produto.dart';
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/categoria_catalogo_model.dart';
 import 'package:sixpos/data/services/categoria_catalogo/categoria_catalogo_api_client.dart';
@@ -65,6 +67,8 @@ class _NovaCategoriaProdutoDialogState extends State<NovaCategoriaProdutoDialog>
         title: Text(context.t('catalogCategories.newCategory')),
         content: TextField(
           controller: _nome,
+          maxLength: EntradaProduto.categoria.limite,
+          buildCounter: EntradaPessoa.contador,
           autofocus: true,
           enabled: !_salvando,
           textInputAction: TextInputAction.done,

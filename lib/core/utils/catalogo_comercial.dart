@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/entrada_produto.dart';
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/presentation/components/catalog_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,7 +34,8 @@ String numeroCatalogo(num? valor, ProdutoCadastroNumberFormat formato, {bool moe
 
 class EntradaMonetaria extends TextInputFormatter {
   final ProdutoCadastroNumberFormat formato;
-  EntradaMonetaria(this.formato);
+  final ValueChanged<int>? aoExceder;
+  EntradaMonetaria(this.formato, {this.aoExceder});
 
   @override
   TextEditingValue formatEditUpdate(TextEditingValue anterior, TextEditingValue novo) {
@@ -41,7 +44,11 @@ class EntradaMonetaria extends TextInputFormatter {
         .replaceFirst(RegExp(r'\s*€\s*$'), '').trim();
     if (RegExp(r'[^0-9.,\s]').hasMatch(texto)) return anterior;
     final digitos = texto.replaceAll(RegExp('[^0-9]'), '');
-    if (digitos.isEmpty || digitos.length > 14) return anterior;
+    if (digitos.isEmpty) return anterior;
+    if (digitos.length > EntradaProduto.moeda.limite) {
+      aoExceder?.call(digitos.length);
+      return anterior;
+    }
     final colagem = novo.text.length - (anterior.text.length - anterior.selection.end + anterior.selection.start) > 1;
     double? valor;
     if (colagem && texto.contains(formato.decimalSeparator)) {
@@ -87,6 +94,9 @@ Future<void> calcularPreco(BuildContext context, TextEditingController custo,
           ),
           const SizedBox(height: 16),
         TextField(keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            maxLength: EntradaProduto.taxa.limite,
+            buildCounter: EntradaPessoa.contador,
+            inputFormatters: [EntradaProduto.taxa.filtro(ctx)],
             decoration: const InputDecoration(suffixText: '%'),
             onChanged: (s) => atualizar(() => taxa =
                 ProdutoCadastroFormUtils.tryParseDecimal(s, numberFormat: formato))),
@@ -102,5 +112,12 @@ Future<void> calcularPreco(BuildContext context, TextEditingController custo,
       );
     }),
   );
-  if (resultado != null) venda.text = numeroCatalogo(resultado, formato, moeda: true);
+  if (resultado == null || !context.mounted) return;
+  final texto = numeroCatalogo(resultado, formato, moeda: true);
+  final total = EntradaProduto.moeda.contar(texto);
+  if (total > EntradaProduto.moeda.limite) {
+    EntradaProduto.moeda.avisar(context, total);
+    return;
+  }
+  venda.text = texto;
 }

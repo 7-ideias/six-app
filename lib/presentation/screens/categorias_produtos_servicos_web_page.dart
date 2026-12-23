@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/entrada_produto.dart';
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -1051,6 +1053,8 @@ class _CategoriaCatalogoDialogState extends State<_CategoriaCatalogoDialog> {
             children: <Widget>[
               TextFormField(
                 controller: _nomeController,
+                maxLength: EntradaProduto.categoria.limite,
+                buildCounter: EntradaPessoa.contador,
                 decoration: InputDecoration(
                   labelText: 'Nome da categoria',
                   hintText: 'Ex.: Peças de reposição',
