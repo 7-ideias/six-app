@@ -55,7 +55,6 @@ class WorkspaceHomeWeb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final access = context.watch<ColaboradorAutorizacoesProvider>();
-    final bool isCollaborator = access.ehColaborador;
     return MultiProvider(
       key: ValueKey(
         '${access.idUnicoDoUsuarioCarregado}|${access.empresaIdCarregada}|${access.tipoPerfilUnificado}',
@@ -65,9 +64,9 @@ class WorkspaceHomeWeb extends StatelessWidget {
           create: (_) {
             final WorkspaceHomeProvider provider = WorkspaceHomeProvider(
               service: service,
-              segmented: access.ehAdministrador || access.ehSuperUsuario,
+              canLoad: () => access.podeVerMeuDia,
             );
-            if (!isCollaborator) provider.load();
+            if (access.podeVerMeuDia) provider.load();
             return provider;
           },
         ),
@@ -339,7 +338,7 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                           ),
                           SixWebPageShell.sectionGap,
                         ],
-                        if ((isAdminUser || isSuperUser) &&
+                        if (autorizacoes.podeVerMeuDia &&
                             _selectedView ==
                                 _WorkspaceHomeView.operational) ...<Widget>[
                           WorkspaceTodayWeb(
@@ -430,7 +429,7 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                           _WorkspaceHomeLoading(compact: narrow)
                         else if (initialError)
                           _WorkspaceHomeError(onRetry: provider.reload)
-                        else if (home != null) ...<Widget>[
+                        else if (home != null || !autorizacoes.podeVerMeuDia) ...<Widget>[
                           if (isAdminUser) ...<Widget>[
                             _WorkspaceHomeSection(
                               id: 'quick-actions',

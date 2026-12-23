@@ -112,6 +112,7 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
 
   bool get ehAdministrador => _ehAdministrador;
   bool get ehSuperUsuario => _ehSuperUsuario;
+  bool get podeVerMeuDia => ehAdministrador || ehSuperUsuario;
   // Use the authenticated profile, independent of legacy UI permission defaults.
   bool get podeConsultarPlanoEConsumo => ehAdministrador || ehSuperUsuario;
   bool get ehColaborador => _tipoUsuario == TipoUsuarioEnum.COLABORADOR;

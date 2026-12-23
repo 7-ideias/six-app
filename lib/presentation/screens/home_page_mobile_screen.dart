@@ -101,7 +101,10 @@ class _HomePageMobileState extends State<HomePageMobile> {
     initialPeriod: DashboardPeriod.last30Days,
   );
   final HomeBannersProvider _homeBannersProvider = HomeBannersProvider();
-  final WorkspaceHomeProvider _todayProvider = WorkspaceHomeProvider();
+  late final WorkspaceHomeProvider _todayProvider = WorkspaceHomeProvider(
+    canLoad: () =>
+        mounted && context.read<ColaboradorAutorizacoesProvider>().podeVerMeuDia,
+  );
   final OperationalProcedureFlowCoordinator _todayProcedureCoordinator =
       OperationalProcedureFlowCoordinator();
   String? _todayScope;
@@ -447,7 +450,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
       }
     }
     if (_dashboardView == _HomeDashboardView.operational &&
-        (autorizacoes.ehAdministrador || autorizacoes.ehSuperUsuario)) {
+        autorizacoes.podeVerMeuDia) {
       tasks.add(_todayProvider.reload());
     }
     tasks.add(_homeBannersProvider.carregar(force: true));
@@ -656,7 +659,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
         _operacionalProvider.clear();
         setState(() => _todayScope = todayScope);
         _scheduleOperationalLoad(autorizacoes);
-        if ((ehAdmin || ehSuper) && autorizacoes.empresaIdCarregada != null) {
+        if (autorizacoes.podeVerMeuDia && autorizacoes.empresaIdCarregada != null) {
           unawaited(_todayProvider.load());
         }
       });
@@ -723,7 +726,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
                 child: _buildHomeViewSwitch(context),
               ),
             ],
-            if ((ehAdmin || ehSuper) &&
+            if (autorizacoes.podeVerMeuDia &&
                 _todayScope == todayScope &&
                 _dashboardView == _HomeDashboardView.operational) ...[
               const SizedBox(height: 16),

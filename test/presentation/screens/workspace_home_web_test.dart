@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:sixpos/core/services/connection_monitor.dart';
 import 'package:sixpos/data/models/empresa_model.dart';
 import 'package:sixpos/data/models/regionalizacao_models.dart';
 import 'package:sixpos/data/models/usuario_model.dart';
@@ -60,9 +61,10 @@ void main() {
       testWidgets(
         'Meu dia respeita acesso ADMIN=${role.admin} SUPER=${role.superUser}',
         (tester) async {
+          final service = _CountingWorkspaceHomeService(_home());
           await _pumpHome(
             tester,
-            service: _FakeWorkspaceHomeService(_home()),
+            service: service,
             permissions: _FakeAutorizacoesProvider(
               admin: role.admin,
               superUser: role.superUser,
@@ -72,6 +74,11 @@ void main() {
             find.byType(WorkspaceTodayWeb),
             role.admin || role.superUser ? findsOneWidget : findsNothing,
           );
+          final allowed = role.admin || role.superUser;
+          expect(service.calls, allowed ? 1 : 0);
+          ConnectionMonitor.instance.recovered.value++;
+          await tester.pumpAndSettle();
+          expect(service.calls, allowed ? 2 : 0);
           expect(find.text('Bloco SUPER'), findsNothing);
           expect(find.text('Bloco ADMIN'), findsNothing);
           expect(find.text('Situação de hoje'), findsNothing);
