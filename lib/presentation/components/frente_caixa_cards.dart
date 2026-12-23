@@ -12,6 +12,9 @@ import '../controllers/pdv_selecao_imagens_controller.dart';
 import 'mobile/six_mobile_reorderable_card.dart';
 import 'six_cached_network_image.dart';
 import 'six_visual_asset_shimmer.dart';
+import '../theme/web_theme_tokens.dart';
+
+part 'web/frente_caixa_cards_web.dart';
 
 class FrenteCaixaCards extends StatefulWidget {
   const FrenteCaixaCards({
@@ -160,6 +163,45 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
         widget.receberAssistencia == null ? null : _abrirServicos,
       ),
     };
+    int? totalPara(VendasMobileCardPreferencia id) => switch (id) {
+      VendasMobileCardPreferencia.vendasAReceber => widget.totalVendasAReceber,
+      VendasMobileCardPreferencia.assistenciasAReceber => _totalServicos,
+      _ => null,
+    };
+
+    Widget imagem(VendasMobileCardPreferencia id, String asset) {
+      final url = imagens.url(id.codigo);
+      const shimmer = SixVisualAssetShimmer(borderRadius: 0);
+      Widget fallback() => Image.asset(
+        'assets/images/$asset.webp',
+        fit: BoxFit.contain,
+      );
+      if (url == null) return imagens.carregando ? shimmer : fallback();
+      return SixCachedNetworkImage(
+        imageUrl: url,
+        placeholder: shimmer,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => imagens.carregando ? shimmer : fallback(),
+      );
+    }
+
+    if (!widget.mobile) {
+      return _EscolhaAtendimentoWeb(
+        cards: [
+          for (final entry in cards.entries)
+            if (entry.value.$3 != null)
+              _AcaoCaixaWeb(
+                key: ValueKey(entry.key),
+                id: entry.key,
+                label: context.t(entry.value.$1),
+                image: imagem(entry.key, entry.value.$2),
+                total: totalPara(entry.key),
+                onTap: entry.value.$3!,
+              ),
+        ],
+      );
+    }
+
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 740),
       child: LayoutBuilder(
@@ -169,7 +211,7 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                   ? constraints.maxWidth
                   : (constraints.maxWidth - 12) / 2;
           final height =
-              (widget.mobile ? 136.0 : 156.0) +
+              136.0 +
               (MediaQuery.textScalerOf(context).scale(16) - 16).clamp(0, 48) *
                   2;
           return Wrap(
@@ -181,20 +223,8 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                   Builder(
                     builder: (context) {
                       final (title, asset, onTap) = cards[id]!;
-                      final total = switch (id) {
-                        VendasMobileCardPreferencia.vendasAReceber =>
-                          widget.totalVendasAReceber,
-                        VendasMobileCardPreferencia.assistenciasAReceber =>
-                          _totalServicos,
-                        _ => null,
-                      };
+                      final total = totalPara(id);
                       Widget card() {
-                        final url = imagens.url(id.codigo);
-                        const shimmer = SixVisualAssetShimmer(borderRadius: 0);
-                        Widget fallback() => Image.asset(
-                          'assets/images/$asset.webp',
-                          fit: BoxFit.contain,
-                        );
                         return SizedBox(
                           width: width,
                           height: height,
@@ -207,21 +237,7 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                                 children: [
                                   Expanded(
                                     child: SizedBox.expand(
-                                      child:
-                                          url == null
-                                              ? (imagens.carregando
-                                                  ? shimmer
-                                                  : fallback())
-                                              : SixCachedNetworkImage(
-                                                imageUrl: url,
-                                                placeholder: shimmer,
-                                                fit: BoxFit.cover,
-                                                errorBuilder:
-                                                    (_, __, ___) =>
-                                                        imagens.carregando
-                                                            ? shimmer
-                                                            : fallback(),
-                                              ),
+                                      child: imagem(id, asset),
                                     ),
                                   ),
                                   Padding(
@@ -253,7 +269,6 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                         );
                       }
 
-                      if (!widget.mobile) return card();
                       return SizedBox(
                         width: width,
                         child: SixMobileReorderableCard(

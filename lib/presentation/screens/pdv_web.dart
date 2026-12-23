@@ -2629,18 +2629,25 @@ extension _PdvWeb on _PaginaPrincipalWebState {
 
   Widget _buildEscolhaAtendimentoWeb() {
     final acesso = context.watch<ColaboradorAutorizacoesProvider>();
-    return Center(child: SingleChildScrollView(padding: const EdgeInsets.all(16),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(context.t('pdv.start.title'), style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 16),
-      FrenteCaixaCards(totalVendasAReceber: _totalVendasAReceberPendentes, venda: acesso.podeRegistrarVendaPdv ? _escolherNovaVenda : null,
-          assistencia: acesso.podeLancarAssistenciaTecnica ? _abrirAssistenciaPdv : null,
-          receberVenda: acesso.podeReceberVendaPdv ? _abrirVendasAReceberWeb : null,
-          receberAssistencia: acesso.podeAcessarRecebiveisOs ? () => showSixWebAnimatedDialog<void>(
-            context: context, builder: (ctx) => Dialog(clipBehavior: Clip.antiAlias, child: SizedBox(
-              width: MediaQuery.sizeOf(ctx).width * .9, height: MediaQuery.sizeOf(ctx).height * .86,
-              child: const AtendimentosTecnicosListaWebPage(modoCaixa: true)))) : null),
-      ])));
+    return FrenteCaixaCards(
+      totalVendasAReceber: _totalVendasAReceberPendentes,
+      venda: acesso.podeRegistrarVendaPdv ? _escolherNovaVenda : null,
+      assistencia: acesso.podeLancarAssistenciaTecnica ? _abrirAssistenciaPdv : null,
+      receberVenda: acesso.podeReceberVendaPdv ? _abrirVendasAReceberWeb : null,
+      receberAssistencia: acesso.podeAcessarRecebiveisOs
+          ? () => showSixWebAnimatedDialog<void>(
+              context: context,
+              builder: (ctx) => Dialog(
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox(
+                  width: MediaQuery.sizeOf(ctx).width * .9,
+                  height: MediaQuery.sizeOf(ctx).height * .86,
+                  child: const AtendimentosTecnicosListaWebPage(modoCaixa: true),
+                ),
+              ),
+            )
+          : null,
+    );
   }
 
   Widget _voltarDaNovaVenda() => TextButton.icon(

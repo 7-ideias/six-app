@@ -132,6 +132,17 @@ void main() {
       await tester.pump();
       expect(find.text('Como deseja atender?'), findsOneWidget);
       expect(find.text('Nova assistência técnica'), findsOneWidget);
+      final sale = find.widgetWithText(Card, 'Nova venda');
+      final service = find.widgetWithText(Card, 'Serviços a receber');
+      expect(tester.getSize(sale).width, greaterThan(364));
+      expect(tester.getSize(sale), tester.getSize(service));
+      expect(tester.getRect(sale).right, lessThan(tester.getRect(service).left));
+      expect(tester.getRect(sale).bottom, lessThan(tester.getRect(service).top));
+      expect(service.hitTestable(), findsOneWidget);
+      expect(
+        find.descendant(of: sale, matching: find.byIcon(Icons.arrow_forward)),
+        findsOneWidget,
+      );
       expect(find.text('Serviços a receber'), findsOneWidget);
       expect(find.text('Vendas a receber'), findsOneWidget);
       expect(find.text('Continuar depois'), findsNothing);
