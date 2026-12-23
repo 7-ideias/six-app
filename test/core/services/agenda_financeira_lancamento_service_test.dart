@@ -11,6 +11,27 @@ import 'package:sixpos/data/models/agenda_financeira_lancamento_model.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'consulta comum preserva o contrato e o indicador não consulta confirmados',
+    () async {
+      expect(_request().toJson(), isNot(contains('indicador')));
+      for (final key in [
+        'receivableToday',
+        'payableToday',
+        'overdueReceivable',
+        'overduePayable',
+      ]) {
+        final service = _AgendaServiceControlado();
+        final request = _request(key);
+        expect(request.toJson()['indicador'], key);
+        final pending = service.consultarAgendaEmParalelo(request);
+        service.agendaResultado.complete({'gruposAgenda': []});
+        expect((await pending).agenda['gruposAgenda'], isEmpty);
+        expect(service.confirmadosIniciados.isCompleted, isFalse);
+      }
+    },
+  );
+
   test('cadastro preserva o ID do lançamento para a baixa', () {
     final resposta = LancamentoAgendaFinanceiraResponse.fromJson({
       'idLancamento': 'conta-123',
@@ -190,9 +211,10 @@ void main() {
   });
 }
 
-AgendaFinanceiraConsultaRequest _request() {
+AgendaFinanceiraConsultaRequest _request([String? indicador]) {
   final data = DateTime(2026, 9, 1);
   return AgendaFinanceiraConsultaRequest(
+    indicador: indicador,
     periodo: AgendaFinanceiraPeriodoRequest(
       modo: 'ESTE_MES',
       dataInicio: data,

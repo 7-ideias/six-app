@@ -84,7 +84,15 @@ class ProdutoService {
   Future<ProdutoResponseModel> produtosList(
     Map<String, String>? headers,
   ) async {
-    final queryParams = <String, String>{};
+    return produtosListDoDia(headers, null);
+  }
+
+  Future<ProdutoResponseModel> produtosListDoDia(
+    Map<String, String>? headers, String? indicador,
+  ) async {
+    final queryParams = <String, String>{
+      if (indicador != null) 'indicador': indicador,
+    };
     if (headers != null && headers.containsKey('tipo')) {
       queryParams['tipo'] = headers['tipo']!;
     }

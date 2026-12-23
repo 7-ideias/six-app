@@ -1,3 +1,5 @@
+import 'package:sixpos/data/models/today_query.dart';
+import 'package:sixpos/presentation/screens/today_web_route.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:async';
 
@@ -337,6 +339,13 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                             _selectedView ==
                                 _WorkspaceHomeView.operational) ...<Widget>[
                           WorkspaceTodayWeb(
+                            onMetric: (section, key) async {
+                              final query = TodayQuery(section, key);
+                              await Navigator.of(context).push<void>(
+                                MaterialPageRoute<void>(builder: (_) => TodayWebRoute(query: query)),
+                              );
+                              if (context.mounted) await provider.load(sections: query.affected);
+                            },
                             provider: provider,
                             companyName: _resolveCompanyName(context, empresa),
                             onOpen:

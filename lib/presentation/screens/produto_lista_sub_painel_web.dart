@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart' show permiteCatalogo;
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -226,7 +227,9 @@ class SubPainelWebProdutoLista extends StatelessWidget {
 }
 
 class ProdutoListaBody extends StatefulWidget {
+  final TodayQuery? today;
   const ProdutoListaBody({
+    this.today,
     super.key,
     this.isSelecao = false,
     this.permitirCadastroNaSelecao = false,
@@ -279,6 +282,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       <String, LoteProdutoPdvWeb>{};
 
   String termoBusca = '';
+  bool _manualOrder = false;
   String ordenacao = 'nomeAsc';
   String tipoSelecionado = 'PRODUTO';
   bool _isGerandoRelatorio = false;
@@ -331,7 +335,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       widget.exibirInformacoesEstoque || widget.isSelecao;
 
   bool get _usarPreferenciasEstoqueWeb =>
-      widget.exibirInformacoesEstoque && !widget.isSelecao;
+      widget.today == null && widget.exibirInformacoesEstoque && !widget.isSelecao;
 
   int get _quantidadeSelecionadaTotal => _produtosSelecionados.values.fold<int>(
     0,
@@ -346,6 +350,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   @override
   void initState() {
     super.initState();
+    widget.today?.reload = _recarregar;
     tipoSelecionado = _normalizarTipoProduto(widget.tipoInicial);
     _resumoRapidoSelecionado =
         tipoSelecionado == 'SERVICO'
@@ -751,20 +756,22 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
 
     if (!mounted) return;
 
-    try {
-      await ProdutoHelper.retornarProdutosList(
-        context,
-        tipo: 'SERVICO',
-        onSucesso: (List<ProdutoModel> items) => servicos.addAll(items),
-      );
-      erroServicos = provider.erro;
-    } catch (error, stackTrace) {
-      erroServicos = error;
-      _logError(
-        'Erro ao recarregar servicos do catalogo web',
-        error,
-        stackTrace,
-      );
+    if (widget.today?.indicator == null) {
+      try {
+        await ProdutoHelper.retornarProdutosList(
+          context,
+          tipo: 'SERVICO',
+          onSucesso: (List<ProdutoModel> items) => servicos.addAll(items),
+        );
+        erroServicos = provider.erro;
+      } catch (error, stackTrace) {
+        erroServicos = error;
+        _logError(
+          'Erro ao recarregar servicos do catalogo web',
+          error,
+          stackTrace,
+        );
+      }
     }
 
     if (!mounted) return;
@@ -837,6 +844,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   void _selectTipo(String tipo) {
     final String normalizado = _normalizarTipoProduto(tipo);
     if (tipoSelecionado == normalizado) return;
+    if (normalizado == 'SERVICO') widget.today?.remove(refresh: false);
 
     setState(() {
       tipoSelecionado = normalizado;
@@ -1132,6 +1140,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         } else {
           snapshot = _criarCatalogoEdicaoSnapshot();
           itensDaLista = snapshot.itensFiltrados;
+          widget.today?.report(itensDaLista.length);
         }
 
         return LayoutBuilder(
@@ -2163,7 +2172,8 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       ],
       onSelected: (String value) {
         _atualizarCatalogo(() {
-          ordenacao = value;
+          _manualOrder = true;
+              ordenacao = value;
         });
         aplicarFiltroOrdenacao();
       },
@@ -2525,6 +2535,14 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
 
   List<ProdutoModel> _ordenarProdutos(List<ProdutoModel> itens) {
     final List<ProdutoModel> ordenados = <ProdutoModel>[...itens];
+    if (!_manualOrder && widget.today?.indicator != null) {
+      final key = widget.today!.indicator;
+      if (key == 'negative' || key == 'belowMinimum') {
+        double priority(ProdutoModel item) => _quantidadeEstoque(item) -
+            (key == 'belowMinimum' ? item.estoqueMinimo.toDouble() : 0);
+        return ordenados..sort((a, b) => priority(a).compareTo(priority(b)));
+      }
+    }
     switch (ordenacao) {
       case 'precoAsc':
         ordenados.sort((a, b) => a.precoVenda.compareTo(b.precoVenda));
@@ -2717,6 +2735,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
             onSelected: (_ProdutoEstoqueFiltro value) {
               _atualizarCatalogo(() {
                 _estoqueFiltro = value;
+                widget.today?.refineStock(value.name);
               });
             },
           ),
@@ -2798,6 +2817,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
           ],
           onSelected: (String value) {
             _atualizarCatalogo(() {
+              _manualOrder = true;
               ordenacao = value;
             });
           },
@@ -2929,6 +2949,10 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                   onTap:
                       () => _atualizarCatalogo(() {
                         _resumoRapidoSelecionado = filtro;
+                        if (filtro == _ProdutoResumoRapidoFiltro.servicos ||
+                            filtro == _ProdutoResumoRapidoFiltro.estoqueBaixo) {
+                          widget.today?.refineStock(filtro.name);
+                        }
                       }),
                   child: Container(
                     padding: const EdgeInsets.symmetric(

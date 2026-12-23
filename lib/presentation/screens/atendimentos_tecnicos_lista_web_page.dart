@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/today_query.dart';
 import '../components/web/six_web_cadastro_size.dart';
 import '../../domain/services/atendimento_tecnico/ordenacao_assistencia.dart';
 import '../components/web/servicos_a_receber_web.dart';
@@ -44,7 +45,9 @@ import 'atendimento_tecnico_editar_dialog.dart';
 import 'atendimentos_tecnicos_web_page.dart';
 
 class AtendimentosTecnicosListaWebPage extends StatefulWidget {
+  final TodayQuery? today;
   const AtendimentosTecnicosListaWebPage({
+    this.today,
     super.key,
     this.modoCaixa = false,
     this.embedded = false,
@@ -66,9 +69,13 @@ class AtendimentosTecnicosListaWebPage extends StatefulWidget {
 
 class _AtendimentosTecnicosListaWebPageState
     extends State<AtendimentosTecnicosListaWebPage> {
+  bool _manualOrder = false;
   final _ordem = OrdenacaoAssistencia();
 
-  void _ordenar(CampoAssistencia campo) => setState(() => _ordem.alternar(campo));
+  void _ordenar(CampoAssistencia campo) => setState(() {
+    _manualOrder = true;
+    _ordem.alternar(campo);
+  });
 
   static const String _semTecnicoKey = '__sem_tecnico__';
 
@@ -102,6 +109,7 @@ class _AtendimentosTecnicosListaWebPageState
   @override
   void initState() {
     super.initState();
+    widget.today?.reload = _recarregar;
     _procedureCoordinator =
         widget.procedureCoordinator ?? OperationalProcedureFlowCoordinator();
     final criado = widget.criado;
@@ -115,6 +123,7 @@ class _AtendimentosTecnicosListaWebPageState
     _buscaController.addListener(_onBuscaChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (widget.modoCaixa) return;
+      if (widget.today != null) return;
       await _restaurarPreferenciasAtendimentosCriados();
       await _restaurarPreferenciasAtendimentosCriadosBackend();
     });
@@ -150,7 +159,9 @@ class _AtendimentosTecnicosListaWebPageState
   Future<_ListaAtendimentosState> _carregar() async {
     final results = await Future.wait<dynamic>(<Future<dynamic>>[
       _service.buscarDominiosBase(),
-      _service.listar(),
+      widget.today?.indicator == null
+          ? _service.listar()
+          : _service.listarDoDia(widget.today!.indicator!),
       widget.modoCaixa ? Future.value(<ColaboradorUsuarioResumo>[]) : _colaboradorApiClient.listarTecnicosAssistenciaTecnica(),
     ]);
     return _ListaAtendimentosState(
@@ -218,6 +229,7 @@ class _AtendimentosTecnicosListaWebPageState
   }
 
   void _salvarPreferenciasAtendimentosCriados() {
+    if (widget.today != null) return;
     _salvarBuscaDebounce?.cancel();
     final filtros = AtendimentosCriadosFiltrosWebPreferencia(
       busca: _buscaController.text,
@@ -269,6 +281,7 @@ class _AtendimentosTecnicosListaWebPageState
       _statusPagamentoFiltro != AtendimentosCriadosStatusPagamentoFiltro.todos;
 
   void _limparFiltros() {
+    widget.today?.remove();
     _aplicandoPreferencias = true;
     if (_buscaController.text.isNotEmpty) {
       _buscaController.clear();
@@ -1604,7 +1617,8 @@ class _AtendimentosTecnicosListaWebPageState
           final state = snapshot.data!;
           final statusOptions = state.dominios.statusAtendimentoTecnico;
           final atendimentos = _filtrar(state.atendimentos, statusOptions);
-          _ordem.ordenar(atendimentos, status: (o) => _statusLabel(o, statusOptions),
+          widget.today?.report(atendimentos.length);
+        if (_manualOrder || widget.today?.indicator == null) _ordem.ordenar(atendimentos, status: (o) => _statusLabel(o, statusOptions),
               data: _dataReferenciaFiltro);
           return LayoutBuilder(
             builder: (context, constraints) {
@@ -2107,6 +2121,9 @@ class _AtendimentosTecnicosListaWebPageState
                 AtendimentosCriadosStatusPagamentoFiltro.todos,
               );
         });
+        widget.today?.refinePayment(
+          settled: _statusPagamentoFiltro == AtendimentosCriadosStatusPagamentoFiltro.liquidado,
+        );
         _usuarioAlterouFiltros = true;
         _salvarPreferenciasAtendimentosCriados();
       },

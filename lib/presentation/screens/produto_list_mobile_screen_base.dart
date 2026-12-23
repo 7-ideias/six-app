@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart' show permiteCatalogo;
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -26,7 +27,9 @@ import 'package:sixpos/providers/produtos_list_provider.dart';
 import 'package:sixpos/providers/usuario_provider.dart';
 
 class ProdutolistMobileScreen extends StatefulWidget {
+  final TodayQuery? today;
   const ProdutolistMobileScreen({
+    this.today,
     super.key,
     this.isSelecao = false,
     this.permitirCadastroNaSelecao = false,
@@ -151,6 +154,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
 
   String termoBusca = '';
   String tipoSelecionado = 'PRODUTO';
+  bool _manualOrder = false;
   String ordenacao = 'nome';
   String? _categoriaSelecionadaId;
   _ProdutoStatusFiltroMobile _statusFiltro = _ProdutoStatusFiltroMobile.todos;
@@ -199,7 +203,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
       widget.exibirInformacoesEstoque || widget.isSelecao;
 
   bool get _usarPreferenciasEstoqueMobile =>
-      widget.exibirInformacoesEstoque && !widget.isSelecao;
+      widget.today == null && widget.exibirInformacoesEstoque && !widget.isSelecao;
 
   int get _quantidadeSelecionadaTotal => _selecionados.values.fold<int>(
     0,
@@ -224,6 +228,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
   @override
   void initState() {
     super.initState();
+    widget.today?.reload = _recarregar;
     _exibirCampoBusca = widget.isSelecao;
     tipoSelecionado = _normalizarTipoProduto(widget.tipoInicial);
     _scrollController.addListener(_atualizarHeaderListaFixo);
@@ -654,6 +659,14 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
 
   List<ProdutoModel> _ordenarProdutos(List<ProdutoModel> itens) {
     final List<ProdutoModel> ordenados = <ProdutoModel>[...itens];
+    if (!_manualOrder && widget.today?.indicator != null) {
+      final key = widget.today!.indicator;
+      if (key == 'negative' || key == 'belowMinimum') {
+        double priority(ProdutoModel item) => _quantidadeEstoque(item) -
+            (key == 'belowMinimum' ? item.estoqueMinimo.toDouble() : 0);
+        return ordenados..sort((a, b) => priority(a).compareTo(priority(b)));
+      }
+    }
     switch (ordenacao) {
       case 'precoAsc':
         ordenados.sort((a, b) => a.precoVenda.compareTo(b.precoVenda));
@@ -788,6 +801,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    widget.today?.report(produtosFiltrados.length);
     return ListenableBuilder(
       listenable: _usuarioProvider,
       builder: (BuildContext context, _) {
@@ -3502,6 +3516,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
 
   void _selectTipo(String tipo) {
     if (tipoSelecionado == tipo) return;
+    if (tipo == 'SERVICO') widget.today?.remove(refresh: false);
 
     setState(() {
       tipoSelecionado = tipo;
@@ -4153,6 +4168,8 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
       _categoriaSelecionadaId = selection.categoriaId;
       _statusFiltro = selection.statusFiltro;
       _estoqueFiltro = selection.estoqueFiltro;
+      widget.today?.refineStock(_estoqueFiltro.name);
+      if (ordenacao != selection.ordenacao) _manualOrder = true;
       ordenacao = selection.ordenacao;
     });
     aplicarFiltroOrdenacao();

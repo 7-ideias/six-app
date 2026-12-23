@@ -95,11 +95,15 @@ class AtendimentoTecnicoApiClient {
         .toList(growable: false);
   }
 
-  Future<List<AtendimentoTecnicoModel>> listar({String? status}) async {
+  Future<List<AtendimentoTecnicoModel>> listar({String? status}) => listarDoDia(null, status: status);
+
+  Future<List<AtendimentoTecnicoModel>> listarDoDia(String? indicador, {String? status}) async {
     final String? normalizedStatus = _blankAsNull(status);
     final Uri uri = Uri.parse('${AppConfig.baseUrl}/atendimentos-tecnicos')
         .replace(
-          queryParameters: normalizedStatus == null
+          queryParameters: indicador != null
+              ? {'indicador': indicador}
+              : normalizedStatus == null
               ? null
               : <String, String>{'status': normalizedStatus},
         );

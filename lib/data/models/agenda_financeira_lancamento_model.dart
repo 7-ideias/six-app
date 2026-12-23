@@ -530,7 +530,9 @@ class AgendaFinanceiraParcialRequest {
 }
 
 class AgendaFinanceiraConsultaRequest {
+  final String? indicador;
   AgendaFinanceiraConsultaRequest({
+    this.indicador,
     required this.periodo,
     required this.filtros,
     required this.visaoSelecionada,
@@ -545,6 +547,7 @@ class AgendaFinanceiraConsultaRequest {
       'periodo': periodo.toJson(),
       'filtros': filtros.toJson(),
       'visaoSelecionada': visaoSelecionada,
+      if (indicador != null) 'indicador': indicador,
     };
   }
 }

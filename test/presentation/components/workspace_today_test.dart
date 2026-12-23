@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:sixpos/data/models/today_query.dart';
+import 'package:sixpos/presentation/components/today_actions.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -15,6 +17,38 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/workspace_home_provider.dart';
 
 void main() {
+  testWidgets('chip mostra a quantidade e diferencia remover de limpar tudo', (
+    tester,
+  ) async {
+    final locale = LocaleSettingsProvider(
+      regionalizacaoService: RegionalizacaoService(
+        apiClient: HttpRegionalizacaoApiClient(),
+      ),
+    );
+    final query = TodayQuery(WorkspaceHomeSection.technicalServices, 'late');
+    addTearDown(locale.dispose);
+    addTearDown(query.dispose);
+    var cleared = false;
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: locale,
+        child: MaterialApp(
+          home: Scaffold(
+            body: TodayFilterBar(query: query, clear: () => cleared = true),
+          ),
+        ),
+      ),
+    );
+    query.report(3);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· 3'), findsOneWidget);
+    tester.widget<InputChip>(find.byType(InputChip)).onDeleted!();
+    await tester.pumpAndSettle();
+    expect(find.byType(InputChip), findsNothing);
+    expect(cleared, isFalse);
+    await tester.tap(find.byIcon(Icons.filter_alt_off_outlined));
+    expect(cleared, isTrue);
+  });
   for (final mobile in [true, false]) {
     for (final brightness in Brightness.values) {
       for (final scale in [1.0, 2.0]) {
@@ -25,6 +59,7 @@ void main() {
             tester.view.devicePixelRatio = 1;
             addTearDown(tester.view.resetPhysicalSize);
             addTearDown(tester.view.resetDevicePixelRatio);
+            final opened = <String>[];
             final service = _HomeService();
             final provider = _TodayProvider(service);
             final locale = LocaleSettingsProvider(
@@ -59,6 +94,8 @@ void main() {
                                         ? WorkspaceTodayMobile(
                                           provider: provider,
                                           companyName: 'Oficina Michelli',
+                                          onMetric:
+                                              (section, key) => opened.add(key),
                                           onOpen: (_) {},
                                           onSale: () {},
                                           onService: () {},
@@ -67,6 +104,8 @@ void main() {
                                         : WorkspaceTodayWeb(
                                           provider: provider,
                                           companyName: 'Oficina Michelli',
+                                          onMetric:
+                                              (section, key) => opened.add(key),
                                           onOpen: (_) {},
                                         ),
                               ),
@@ -82,6 +121,30 @@ void main() {
             expect(find.text('A receber hoje'), findsOneWidget);
             expect(find.text('Recebimentos atrasados'), findsOneWidget);
             expect(find.text('Caixa aberto'), findsOneWidget);
+            expect(find.text('Serviços ativos'), findsOneWidget);
+            expect(find.byType(TodayMetricAction), findsNWidgets(13));
+            for (final action
+                in tester
+                    .widgetList<TodayMetricAction>(
+                      find.byType(TodayMetricAction),
+                    )
+                    .toList()) {
+              final target = find.byWidgetPredicate(
+                (w) =>
+                    w is TodayMetricAction && w.metric.key == action.metric.key,
+              );
+              final before = opened.length;
+              await tester.ensureVisible(target);
+              await tester.pumpAndSettle();
+              await tester.tap(target, warnIfMissed: false);
+              await tester.pumpAndSettle();
+              if (action.metric.value == 0) {
+                expect(opened.length, before);
+              } else {
+                expect(opened.last, action.metric.key);
+              }
+            }
+            expect(opened.length, 11);
             final procedures = find.byKey(const ValueKey('today-procedures'));
             final buttons = find.byIcon(Icons.refresh_rounded);
             expect(buttons, findsNWidgets(7));
@@ -117,6 +180,7 @@ void main() {
               await tester.tap(button);
               await tester.pumpAndSettle();
             }
+
             for (final section in WorkspaceHomeSection.values) {
               final card = find.byKey(ValueKey(section));
               final button = reloadFor(card);

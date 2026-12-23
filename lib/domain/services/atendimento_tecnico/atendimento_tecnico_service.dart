@@ -27,6 +27,9 @@ class AtendimentoTecnicoService {
     return _apiClient.salvarCustomizacoesStatusAtendimento(customizacoes);
   }
 
+  Future<List<AtendimentoTecnicoModel>> listarDoDia(String indicador) =>
+      _apiClient.listarDoDia(indicador);
+
   Future<List<AtendimentoTecnicoModel>> listar({String? status}) {
     return _apiClient.listar(status: status);
   }

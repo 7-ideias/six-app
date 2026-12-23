@@ -1,3 +1,5 @@
+import 'package:sixpos/data/models/today_query.dart';
+import 'package:sixpos/presentation/screens/today_mobile_route.dart';
 import 'package:sixpos/presentation/components/mobile/mobile_commerce_switch.dart';
 import 'package:sixpos/providers/workspace_home_provider.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
@@ -348,6 +350,8 @@ class _HomePageMobileState extends State<HomePageMobile> {
           ),
         );
       case WorkspaceHomeSection.reservations:
+        final query = TodayQuery(section, null);
+        unawaited(_openTodayPage(TodayMobileRoute(query: query), query.affected));
         break;
     }
   }
@@ -702,6 +706,10 @@ class _HomePageMobileState extends State<HomePageMobile> {
                     _empresaProvider.empresa?.nomeFantasia.isNotEmpty == true
                         ? _empresaProvider.empresa!.nomeFantasia
                         : _empresaProvider.empresa?.nomeEmpresa ?? '',
+                onMetric: (section, key) {
+                  final query = TodayQuery(section, key);
+                  unawaited(_openTodayPage(TodayMobileRoute(query: query), query.affected));
+                },
                 onOpen: _openTodaySection,
                 onSale:
                     () => _openTodayPage(

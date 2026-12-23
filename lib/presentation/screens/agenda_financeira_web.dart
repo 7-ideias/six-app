@@ -1,4 +1,6 @@
 import '../components/novo_acesso.dart' show registrarEspacoFinanceiroVisivel;
+import 'package:sixpos/presentation/components/today_page_items.dart';
+import 'package:sixpos/data/models/today_query.dart';
 import '../../core/utils/numero_publico.dart';
 import '../../data/models/agenda_financeira_origem.dart';
 import 'consulta_vendas_web_page.dart' show showVendaDetalheWebDialog;
@@ -65,7 +67,8 @@ import '../layouts/six_web_page_shell.dart';
 import '../theme/web_theme_tokens.dart';
 
 class AgendaFinanceiraWeb extends StatefulWidget {
-  const AgendaFinanceiraWeb({super.key, this.embedded = false, this.espacoInicial, this.onEspacoChanged, this.onBack});
+  final TodayQuery? today;
+  const AgendaFinanceiraWeb({this.today, super.key, this.embedded = false, this.espacoInicial, this.onEspacoChanged, this.onBack});
 
   final String? espacoInicial;
   final ValueChanged<String>? onEspacoChanged;
@@ -147,7 +150,8 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       return;
     }
     setState(() {
-      _trocandoEspaco = true;
+      widget.today?.remove(refresh: false);
+       _trocandoEspaco = true;
       _gruposAgenda.clear();
       _itensConfirmados.clear();
       _centrosCustoSelecionados.clear();
@@ -304,6 +308,22 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   final List<Map<String, dynamic>> _gruposAgenda = <Map<String, dynamic>>[];
   final List<Map<String, dynamic>> _itensConfirmados = <Map<String, dynamic>>[];
 
+  static const _allDates = 'ALL_DATES';
+  bool _pendingToday = false;
+
+  void _checkTodayFilters() {
+    final today = widget.today;
+    if (today == null || today.indicator == null) return;
+    final period = _periodoRequest();
+    final incompatible =
+        _tipoSelecionado != (today.receivable ? 'Receber' : 'Pagar') ||
+        (_periodoSelecionado != _allDates &&
+            !today.acceptsPeriod(period.dataInicio, period.dataFim, _hojeNormalizado())) ||
+        !{'Todos', 'Parcial', 'Pendente', today.overdue ? 'Vencido' : 'Vence hoje'}
+            .contains(_statusSelecionado);
+    if (incompatible) today.remove(refresh: false);
+  }
+
   int _abaSelecionada = 0;
   bool _calendarioDataDecrescente = true;
   String _periodoSelecionado = 'Próximos 7 dias';
@@ -349,6 +369,22 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   @override
   void initState() {
     super.initState();
+     final today = widget.today;
+     if (today != null) {
+       today.reload = () {
+         if (!mounted) return;
+         setState(() {
+           _tipoSelecionado = 'Todos';
+           if (_periodoSelecionado == 'Hoje') _periodoSelecionado = _allDates;
+           _gruposAgenda.clear();
+         });
+         _consultar();
+       };
+       _periodoSelecionado = today.indicator != null && !today.overdue ? 'Hoje' : _allDates;
+       if (today.indicator != null) {
+         _tipoSelecionado = today.receivable ? 'Receber' : 'Pagar';
+       }
+     }
     _service.espacoFinanceiro = _acoesService.espacoFinanceiro = widget.espacoInicial ?? 'EMPRESA';
     final hoje = _hojeNormalizado();
     _dataInicioPersonalizada = DateTime(hoje.year, hoje.month, 1);
@@ -371,6 +407,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   }
 
   Future<void> _restaurarPreferenciasAgendaFinanceira() async {
+    if (widget.today != null) return;
     final PreferenciasIndividuaisDoUsuarioModel? preferencias =
         await _usuarioService.carregarPreferenciasIndividuaisDoCache();
     if (!mounted || preferencias == null || _usuarioAlterouFiltros) {
@@ -380,6 +417,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   }
 
   Future<void> _restaurarPreferenciasAgendaFinanceiraBackend() async {
+    if (widget.today != null) return;
     try {
       if (_usuarioProvider.usuario == null) {
         await _usuarioService.buscarDadosDoUsuario_atualizaProviders();
@@ -628,7 +666,12 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   }
 
   Future<void> _consultar({bool mostrarFeedback = false}) async {
-    if (_carregando) return;
+    if (_carregando) {
+      if (widget.today != null) _pendingToday = true;
+      return;
+    }
+    _checkTodayFilters();
+    final version = widget.today?.revision;
     final erroPeriodo = _validarPeriodoSelecionado();
     if (erroPeriodo != null) {
       ScaffoldMessenger.of(
@@ -641,10 +684,12 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       final request = _buildRequest();
       final resultado = await _service.consultarAgendaEmParalelo(request);
       if (!mounted) return;
+      if (version != widget.today?.revision) return;
       _aplicarAgenda(resultado.agenda);
       _aplicarConfirmados(resultado.valoresConfirmados);
       _sincronizarValoresConfirmadosNosLancamentos();
       _espacoConsultado = _service.espacoFinanceiro;
+      widget.today?.report(_itensAgenda.length);
       _ultimaConsultaEm = DateTime.now().toUtc();
       if (!resultado.valoresConfirmadosDisponiveis) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -676,13 +721,18 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
         ),
       );
     } finally {
+      if (mounted && _pendingToday) {
+        _pendingToday = false;
+        Future.microtask(() { if (mounted) _consultar(); });
+      }
       if (mounted) setState(() => _carregando = false);
     }
   }
 
   AgendaFinanceiraConsultaRequest _buildRequest() {
     return AgendaFinanceiraConsultaRequest(
-      periodo: _periodoRequest(),
+       indicador: widget.today?.indicator,
+       periodo: _periodoRequest(),
       filtros: AgendaFinanceiraFiltrosRequest(
         tipo: _tipoSelecionado == 'Todos'
             ? 'TODOS'
@@ -710,6 +760,12 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   AgendaFinanceiraPeriodoRequest _periodoRequest() {
     final base = _hojeNormalizado();
     switch (_periodoSelecionado) {
+      case _allDates:
+        return AgendaFinanceiraPeriodoRequest(
+          modo: 'TODOS_VENCIMENTOS',
+          dataInicio: _hojeNormalizado(),
+          dataFim: _hojeNormalizado(),
+        );
       case 'Hoje':
         return AgendaFinanceiraPeriodoRequest(
           modo: 'HOJE',
@@ -825,6 +881,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   }
 
   void _salvarPreferenciasAgendaFinanceira() {
+    if (widget.today != null) return;
     _usuarioAlterouFiltros = true;
     final AgendaFinanceiraFiltrosPreferencia filtros =
         AgendaFinanceiraFiltrosPreferencia(
@@ -2211,6 +2268,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   );
 
   String _rotuloFiltro(String value) {
+    if (value == _allDates) return context.t('homeToday.allDates');
     final periodoIndex = _periodos.indexOf(value);
     if (periodoIndex >= 0) {
       return context.t('agenda.mobile.period.$periodoIndex');
@@ -2273,7 +2331,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
                     _drop(
                       context.t('agenda.mobile.period'),
                       _periodoSelecionado,
-                      _periodos,
+                      [..._periodos, if (widget.today != null) _allDates],
                       _selecionarPeriodo,
                       Icons.calendar_today_outlined,
                       width,
@@ -2444,6 +2502,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       indicatorSize: TabBarIndicatorSize.tab,
       dividerColor: WebThemeTokens.of(context).divider,
       onTap: (value) {
+        if (value == 3) widget.today?.remove();
         setState(() => _abaSelecionada = value);
         _salvarPreferenciasAgendaFinanceira();
       },
@@ -2470,6 +2529,9 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
           child: Text('Nenhum lançamento encontrado.'),
         ),
       );
+    }
+    if (widget.today != null) {
+      return TodayPageItems(items: itens, builder: (item) => _cardLancamento(theme, item));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

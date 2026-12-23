@@ -19,11 +19,13 @@ class CatalogoReservaService {
     CatalogoReservaStatus? status,
     int pagina = 0,
     int tamanho = 20,
+    bool antigasPrimeiro = false,
   }) async {
     final Map<String, String> headers = await _headersAutenticados();
     final Uri uri = Uri.parse(_endpoint).replace(
       queryParameters: <String, String>{
         'pagina': pagina.toString(),
+        if (antigasPrimeiro) 'antigasPrimeiro': 'true',
         'tamanho': tamanho.toString(),
         if (status != null) 'status': status.apiValue,
       },

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/today_actions.dart';
 import '../../screens/operational_procedure_analytics_mobile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -17,6 +18,7 @@ class WorkspaceTodayMobile extends StatelessWidget {
     super.key,
     required this.provider,
     required this.companyName,
+    this.onMetric,
     required this.onOpen,
     required this.onSale,
     required this.onService,
@@ -24,6 +26,7 @@ class WorkspaceTodayMobile extends StatelessWidget {
   });
   final WorkspaceHomeProvider provider;
   final String companyName;
+  final void Function(WorkspaceHomeSection, String)? onMetric;
   final ValueChanged<WorkspaceHomeSection> onOpen;
   final VoidCallback onSale;
   final VoidCallback onService;
@@ -93,16 +96,17 @@ class WorkspaceTodayMobile extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _MobileBlock(
                   key: ValueKey(section),
+                  onMetric:
+                      onMetric == null
+                          ? null
+                          : (key) => onMetric!(section, key),
                   section: section,
                   state: provider.block(section),
                   onReload:
                       provider.loading
                           ? null
                           : () => provider.reloadSection(section),
-                  onOpen:
-                      section == WorkspaceHomeSection.reservations
-                          ? null
-                          : () => onOpen(section),
+                  onOpen: () => onOpen(section),
                 ),
               ),
           if (summary != null)
@@ -118,7 +122,11 @@ class WorkspaceTodayMobile extends StatelessWidget {
 }
 
 class _CardHeader extends StatelessWidget {
-  const _CardHeader({required this.title, required this.onReload, this.subtitle});
+  const _CardHeader({
+    required this.title,
+    required this.onReload,
+    this.subtitle,
+  });
 
   final String title;
   final String? subtitle;
@@ -147,9 +155,9 @@ class _CardHeader extends StatelessWidget {
                 if (subtitle != null)
                   Text(
                     subtitle!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.mutedText,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: colors.mutedText),
                   ),
               ],
             ),
@@ -171,11 +179,13 @@ class _MobileBlock extends StatelessWidget {
     super.key,
     required this.section,
     required this.state,
+    required this.onMetric,
     required this.onReload,
     this.onOpen,
   });
   final WorkspaceHomeSection section;
   final WorkspaceHomeBlock state;
+  final ValueChanged<String>? onMetric;
   final VoidCallback? onReload;
   final VoidCallback? onOpen;
 
@@ -247,46 +257,52 @@ class _MobileBlock extends StatelessWidget {
                             twoColumns
                                 ? (constraints.maxWidth - 12) / 2
                                 : constraints.maxWidth,
-                        child: Container(
-                          padding: EdgeInsets.all(financial ? 12 : 0),
-                          decoration:
-                              financial
-                                  ? BoxDecoration(
-                                    color: colors.softSurface,
-                                    borderRadius: BorderRadius.circular(14),
-                                  )
-                                  : null,
-                          child:
-                              financial
-                                  ? Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        context.t('homeToday.${metric.key}'),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: colors.mutedText,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      _value(context, metric, locale),
-                                    ],
-                                  )
-                                  : Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
+                        child: TodayMetricAction(
+                          metric: metric,
+                          onOpen: onMetric,
+                          child: Container(
+                            padding: EdgeInsets.all(financial ? 12 : 0),
+                            decoration:
+                                financial
+                                    ? BoxDecoration(
+                                      color: colors.softSurface,
+                                      borderRadius: BorderRadius.circular(14),
+                                    )
+                                    : null,
+                            child:
+                                financial
+                                    ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
                                           context.t('homeToday.${metric.key}'),
                                           style: TextStyle(
+                                            fontSize: 12,
                                             color: colors.mutedText,
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 16),
-                                      _value(context, metric, locale),
-                                    ],
-                                  ),
+                                        const SizedBox(height: 6),
+                                        _value(context, metric, locale),
+                                      ],
+                                    )
+                                    : Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            context.t(
+                                              'homeToday.${metric.key}',
+                                            ),
+                                            style: TextStyle(
+                                              color: colors.mutedText,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 16),
+                                        _value(context, metric, locale),
+                                      ],
+                                    ),
+                          ),
                         ),
                       ),
                   ],
@@ -410,8 +426,7 @@ class _ProcedureSummaryCard extends StatelessWidget {
             () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
                 builder:
-                    (_) =>
-                        const OperationalProcedureAnalyticsMobileScreen(),
+                    (_) => const OperationalProcedureAnalyticsMobileScreen(),
               ),
             ),
         builder: (data) {

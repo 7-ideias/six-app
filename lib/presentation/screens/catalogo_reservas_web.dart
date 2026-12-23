@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:async';
@@ -21,7 +22,8 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/usuario_provider.dart';
 
 class CatalogoReservasWebPage extends StatefulWidget {
-  const CatalogoReservasWebPage({super.key});
+  final TodayQuery? today;
+  const CatalogoReservasWebPage({this.today, super.key});
 
   @override
   State<CatalogoReservasWebPage> createState() =>
@@ -35,7 +37,10 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
   static const String _periodoProximoMes = 'Próximo mês';
   static const String _periodoIntervaloPersonalizado =
       'Intervalo personalizado';
-  static const List<String> _periodosFiltroData = <String>[
+  static const _all = 'ALL';
+  bool _oldest = false;
+  int _version = 0;
+  final List<String> _periodosFiltroData = <String>[
     _periodoHoje,
     _periodoProximos7Dias,
     _periodoEsteMes,
@@ -110,6 +115,22 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
     final DateTime hoje = _hojeNormalizado();
     _dataInicioPersonalizada = DateTime(hoje.year, hoje.month, 1);
     _dataFimPersonalizada = hoje;
+    final today = widget.today;
+    if (today != null) {
+      _periodosFiltroData.add(_all);
+      _periodoSelecionado = _all;
+      _oldest = true;
+      if (today.indicator != null) {
+        _filtrosStatus = {today.indicator == 'received'
+            ? CatalogoReservaStatus.recebida : CatalogoReservaStatus.emAnalise};
+      }
+      today.reload = () {
+        _filtrosStatus.clear();
+        _carregar();
+      };
+      Future<void>.microtask(() => _carregar());
+      return;
+    }
     _filtroPeriodo = _resolverPeriodoSelecionado();
     Future<void>.microtask(() async {
       await _restaurarPreferenciasCatalogoReservas();
@@ -119,6 +140,7 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
   }
 
   Future<void> _carregar({int pagina = 0, String? selecionarId}) async {
+    final version = ++_version;
     if (mounted) {
       setState(() {
         _carregando = true;
@@ -129,7 +151,14 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
       final CatalogoReservaPaginaModel resultado = await _service.listar(
         status: _filtrosStatus.length == 1 ? _filtrosStatus.first : null,
         pagina: pagina,
+        antigasPrimeiro: _oldest,
       );
+      if (!mounted || version != _version) return;
+      if (pagina > 0 && resultado.reservas.isEmpty) {
+        await _carregar(pagina: pagina - 1);
+        return;
+      }
+      widget.today?.report(resultado.totalElementos);
       final List<CatalogoReservaResumoModel> reservasFiltradas =
           _filtrarReservas(resultado.reservas);
       if (!mounted) return;
@@ -343,6 +372,7 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
 
   void _alterarFiltroStatus(Set<CatalogoReservaStatus> status) {
     if (setEquals(_filtrosStatus, status)) return;
+    widget.today?.remove(refresh: false);
     setState(() => _filtrosStatus = Set<CatalogoReservaStatus>.from(status));
     if (!_aplicandoPreferencias) {
       _usuarioAlterouFiltros = true;
@@ -429,6 +459,14 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
   }
 
   void _limparFiltros() {
+    if (widget.today != null) {
+      widget.today!.remove(refresh: false);
+      _periodoSelecionado = _all;
+      _filtroPeriodo = null;
+      _filtrosStatus.clear();
+      _carregar();
+      return;
+    }
     if (_filtrosStatus.isEmpty &&
         _periodoSelecionado == _periodoProximos7Dias) {
       return;
@@ -509,6 +547,7 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
   }
 
   void _salvarPreferenciasCatalogoReservas() {
+    if (widget.today != null) return;
     final List<String> status = _filtrosStatus
       .map((CatalogoReservaStatus item) => item.apiValue)
       .toSet()
@@ -621,6 +660,7 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
   }
 
   String _periodoFiltroLabel(BuildContext context, String periodo) {
+    if (periodo == _all) return context.t('catalogReservations.filters.date.all');
     switch (periodo) {
       case _periodoHoje:
         return context.t(
@@ -706,7 +746,8 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
 
   DateTime _hojeNormalizado() => _normalizarData(context.read<LocaleSettingsProvider>().calendarNow)!;
 
-  DateTimeRange _resolverPeriodoSelecionado() {
+  DateTimeRange? _resolverPeriodoSelecionado() {
+    if (_periodoSelecionado == _all) return null;
     final DateTime base = _hojeNormalizado();
     switch (_periodoSelecionado) {
       case _periodoHoje:
@@ -966,6 +1007,15 @@ class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
       child: Column(
         children: <Widget>[
           _buildFilters(context, tokens),
+          if (widget.today != null)
+            FilterChip(
+              selected: _oldest,
+              label: Text(context.t('homeToday.oldest')),
+              onSelected: (value) {
+                setState(() => _oldest = value);
+                _carregar();
+              },
+            ),
           if (_erro != null)
             _buildInlineError(context, tokens)
           else if (reservasFiltradas.isEmpty)

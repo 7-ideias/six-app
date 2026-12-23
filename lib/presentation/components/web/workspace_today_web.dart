@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/today_actions.dart';
 import '../../screens/operational_procedures_web_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -18,10 +19,12 @@ class WorkspaceTodayWeb extends StatelessWidget {
     super.key,
     required this.provider,
     required this.companyName,
+    this.onMetric,
     required this.onOpen,
   });
   final WorkspaceHomeProvider provider;
   final String companyName;
+  final void Function(WorkspaceHomeSection, String)? onMetric;
   final ValueChanged<WorkspaceHomeSection> onOpen;
 
   @override
@@ -78,6 +81,10 @@ class WorkspaceTodayWeb extends StatelessWidget {
                           provider.block(section).available(section))
                         _TodayCard(
                           key: ValueKey(section),
+                          onMetric:
+                              onMetric == null
+                                  ? null
+                                  : (key) => onMetric!(section, key),
                           section: section,
                           state: provider.block(section),
                           onReload:
@@ -189,12 +196,14 @@ class _TodayCard extends StatefulWidget {
     super.key,
     required this.section,
     required this.state,
+    required this.onMetric,
     required this.onReload,
     required this.onOpen,
   });
   final WorkspaceHomeSection section;
   final WorkspaceHomeBlock state;
   final VoidCallback? onReload;
+  final ValueChanged<String>? onMetric;
   final VoidCallback onOpen;
   @override
   State<_TodayCard> createState() => _TodayCardState();
@@ -290,53 +299,57 @@ class _TodayCardState extends State<_TodayCard> {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 for (final metric in workspaceHomeInsights(section, home))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            context.t('homeToday.${metric.key}'),
-                            style: TextStyle(color: tokens.secondaryText),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Flexible(
-                          child: TweenAnimationBuilder<double>(
-                            key: ValueKey(metric.key),
-                            tween: Tween<double>(
-                              begin: 0,
-                              end: metric.value?.toDouble() ?? 0,
+                  TodayMetricAction(
+                    metric: metric,
+                    onOpen: widget.onMetric,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              context.t('homeToday.${metric.key}'),
+                              style: TextStyle(color: tokens.secondaryText),
                             ),
-                            duration:
-                                MediaQuery.disableAnimationsOf(context) ||
-                                        MediaQuery.accessibleNavigationOf(
-                                          context,
-                                        )
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 350),
-                            builder:
-                                (context, value, _) => Text(
-                                  metric.value == null
-                                      ? '—'
-                                      : metric.money
-                                      ? locale.formatCurrency(value)
-                                      : locale.formatInteger(value.round()),
-                                  textAlign: TextAlign.end,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 17,
-                                    color:
-                                        metric.attention &&
-                                                (metric.value ?? 0) > 0
-                                            ? tokens.danger
-                                            : tokens.primaryText,
-                                  ),
-                                ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: TweenAnimationBuilder<double>(
+                              key: ValueKey(metric.key),
+                              tween: Tween<double>(
+                                begin: 0,
+                                end: metric.value?.toDouble() ?? 0,
+                              ),
+                              duration:
+                                  MediaQuery.disableAnimationsOf(context) ||
+                                          MediaQuery.accessibleNavigationOf(
+                                            context,
+                                          )
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 350),
+                              builder:
+                                  (context, value, _) => Text(
+                                    metric.value == null
+                                        ? '—'
+                                        : metric.money
+                                        ? locale.formatCurrency(value)
+                                        : locale.formatInteger(value.round()),
+                                    textAlign: TextAlign.end,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 17,
+                                      color:
+                                          metric.attention &&
+                                                  (metric.value ?? 0) > 0
+                                              ? tokens.danger
+                                              : tokens.primaryText,
+                                    ),
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -367,9 +380,9 @@ class _TodayCardState extends State<_TodayCard> {
                         state.updatedAt == null
                             ? null
                             : locale.formatDateTime(state.updatedAt!),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: tokens.mutedText,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: tokens.mutedText),
                   ),
                 ),
               if (home != null) ...[
@@ -435,7 +448,9 @@ class _ProcedureSummaryCard extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            context.t('caixa.operacoes.historyPeriodLast30Days'),
+                            context.t(
+                              'caixa.operacoes.historyPeriodLast30Days',
+                            ),
                             style: theme.bodySmall?.copyWith(
                               color: colors.mutedText,
                             ),
@@ -472,7 +487,8 @@ class _ProcedureSummaryCard extends StatelessWidget {
                       () => Navigator.of(context).push<void>(
                         MaterialPageRoute<void>(
                           builder:
-                              (_) => const OperationalProcedureAnalyticsWebScreen(),
+                              (_) =>
+                                  const OperationalProcedureAnalyticsWebScreen(),
                         ),
                       ),
                   icon: const Icon(Icons.arrow_forward_rounded, size: 18),
