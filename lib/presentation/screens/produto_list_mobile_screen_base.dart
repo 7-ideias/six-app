@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/saldo_estoque.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart' show permiteCatalogo;
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
@@ -57,14 +58,6 @@ enum _ProdutoStatusFiltroMobile { todos, ativos, inativos }
 
 enum _ProdutoEstoqueFiltroMobile {
   todos,
-  emEstoque,
-  estoqueBaixo,
-  semEstoque,
-  estoqueNegativo,
-}
-
-enum _ProdutoSituacaoEstoqueMobile {
-  naoAplicavel,
   emEstoque,
   estoqueBaixo,
   semEstoque,
@@ -602,25 +595,25 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
           resultado = resultado.where(
             (ProdutoModel produto) =>
                 _situacaoEstoque(produto) ==
-                _ProdutoSituacaoEstoqueMobile.emEstoque,
+                SituacaoEstoque.emEstoque,
           );
         case _ProdutoEstoqueFiltroMobile.estoqueBaixo:
           resultado = resultado.where(
             (ProdutoModel produto) =>
                 _situacaoEstoque(produto) ==
-                _ProdutoSituacaoEstoqueMobile.estoqueBaixo,
+                SituacaoEstoque.estoqueBaixo,
           );
         case _ProdutoEstoqueFiltroMobile.semEstoque:
           resultado = resultado.where(
             (ProdutoModel produto) =>
                 _situacaoEstoque(produto) ==
-                _ProdutoSituacaoEstoqueMobile.semEstoque,
+                SituacaoEstoque.semEstoque,
           );
         case _ProdutoEstoqueFiltroMobile.estoqueNegativo:
           resultado = resultado.where(
             (ProdutoModel produto) =>
                 _situacaoEstoque(produto) ==
-                _ProdutoSituacaoEstoqueMobile.estoqueNegativo,
+                SituacaoEstoque.estoqueNegativo,
           );
       }
     }
@@ -667,7 +660,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
       final key = widget.today!.indicator;
       if (key == 'negative' || key == 'belowMinimum') {
         double priority(ProdutoModel item) => _quantidadeEstoque(item) -
-            (key == 'belowMinimum' ? item.estoqueMinimo.toDouble() : 0);
+            (key == 'belowMinimum' ? item.minimoEstoque : 0);
         return ordenados..sort((a, b) => priority(a).compareTo(priority(b)));
       }
     }
@@ -723,33 +716,11 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
     }
   }
 
-  double _quantidadeEstoque(ProdutoModel produto) {
-    if (!_matchesTipoSelecionado(produto, 'PRODUTO')) return 0;
+  double _quantidadeEstoque(ProdutoModel produto) =>
+      !_matchesTipoSelecionado(produto, 'PRODUTO') ? 0 : produto.saldoEstoque;
 
-    final List<ObjEntradaSaidaProduto>? movimentacoes =
-        produto.objEntradaSaidaProduto;
-    if (movimentacoes == null || movimentacoes.isEmpty) return 0;
-
-    return movimentacoes.fold<double>(
-      0,
-      (double total, ObjEntradaSaidaProduto item) => total + item.quantidade,
-    );
-  }
-
-  _ProdutoSituacaoEstoqueMobile _situacaoEstoque(ProdutoModel produto) {
-    if (!_matchesTipoSelecionado(produto, 'PRODUTO')) {
-      return _ProdutoSituacaoEstoqueMobile.naoAplicavel;
-    }
-
-    final double quantidade = _quantidadeEstoque(produto);
-    if (quantidade < 0) return _ProdutoSituacaoEstoqueMobile.estoqueNegativo;
-    if (quantidade == 0) return _ProdutoSituacaoEstoqueMobile.semEstoque;
-    if (produto.estoqueMinimo > 0 &&
-        quantidade <= produto.estoqueMinimo.toDouble()) {
-      return _ProdutoSituacaoEstoqueMobile.estoqueBaixo;
-    }
-    return _ProdutoSituacaoEstoqueMobile.emEstoque;
-  }
+  SituacaoEstoque _situacaoEstoque(ProdutoModel produto) =>
+      !_matchesTipoSelecionado(produto, 'PRODUTO') ? SituacaoEstoque.naoAplicavel : produto.situacaoEstoque;
 
   Future<void> _alternarModoExibicaoProdutos() async {
     await _alterarModoExibicaoProdutos(
@@ -3777,7 +3748,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                                 'produto.mobile.minimumStock',
                                 'Estoque mínimo',
                               ),
-                              value: _formatDecimal(produto.estoqueMinimo),
+                              value: _formatDecimal(produto.minimoEstoque),
                             ),
                           if (_exibirInformacoesEstoque && isProduto)
                             _buildProdutoSheetLine(
@@ -4640,21 +4611,21 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
     if (!_matchesTipoSelecionado(produto, 'PRODUTO')) return '';
 
     final double quantidade = _quantidadeEstoque(produto);
-    final _ProdutoSituacaoEstoqueMobile situacao = _situacaoEstoque(produto);
+    final SituacaoEstoque situacao = _situacaoEstoque(produto);
 
     switch (situacao) {
-      case _ProdutoSituacaoEstoqueMobile.naoAplicavel:
+      case SituacaoEstoque.naoAplicavel:
         return '';
-      case _ProdutoSituacaoEstoqueMobile.emEstoque:
+      case SituacaoEstoque.emEstoque:
         return _t(
           'produto.webList.stockQuantity',
           'Qtd {value}',
         ).replaceAll('{value}', _formatDecimal(quantidade));
-      case _ProdutoSituacaoEstoqueMobile.estoqueBaixo:
+      case SituacaoEstoque.estoqueBaixo:
         return _t('produto.webList.stockLow', 'Estoque baixo');
-      case _ProdutoSituacaoEstoqueMobile.semEstoque:
+      case SituacaoEstoque.semEstoque:
         return _t('produto.webList.stockOut', 'Sem estoque');
-      case _ProdutoSituacaoEstoqueMobile.estoqueNegativo:
+      case SituacaoEstoque.estoqueNegativo:
         return _t('produto.webList.stockNegative', 'Estoque negativo');
     }
   }
@@ -4667,16 +4638,16 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
   }
 
   Color _corEstoqueProduto(ProdutoModel produto) {
-    final _ProdutoSituacaoEstoqueMobile situacao = _situacaoEstoque(produto);
+    final SituacaoEstoque situacao = _situacaoEstoque(produto);
 
     switch (situacao) {
-      case _ProdutoSituacaoEstoqueMobile.estoqueNegativo:
-      case _ProdutoSituacaoEstoqueMobile.semEstoque:
+      case SituacaoEstoque.estoqueNegativo:
+      case SituacaoEstoque.semEstoque:
         return const Color(0xFFDC2626);
-      case _ProdutoSituacaoEstoqueMobile.estoqueBaixo:
+      case SituacaoEstoque.estoqueBaixo:
         return const Color(0xFFF97316);
-      case _ProdutoSituacaoEstoqueMobile.emEstoque:
-      case _ProdutoSituacaoEstoqueMobile.naoAplicavel:
+      case SituacaoEstoque.emEstoque:
+      case SituacaoEstoque.naoAplicavel:
         return _titleTextColor;
     }
   }
@@ -5347,22 +5318,11 @@ class _StockStatusChip extends StatelessWidget {
 
   final ProdutoModel produto;
 
-  double _quantidadeEstoque(ProdutoModel produto) {
-    final List<ObjEntradaSaidaProduto>? movimentacoes =
-        produto.objEntradaSaidaProduto;
-    if (movimentacoes == null || movimentacoes.isEmpty) return 0;
-
-    return movimentacoes.fold<double>(
-      0,
-      (double total, ObjEntradaSaidaProduto item) => total + item.quantidade,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final double quantidade = _quantidadeEstoque(produto);
-    final bool possuiEstoque = quantidade > 0;
+    final situacao = produto.situacaoEstoque;
+    final bool possuiEstoque = situacao == SituacaoEstoque.emEstoque;
     final Color backgroundColor =
         possuiEstoque
             ? (isDark ? const Color(0xFF052E1A) : const Color(0xFFEAF8EE))
@@ -5372,17 +5332,15 @@ class _StockStatusChip extends StatelessWidget {
             ? (isDark ? const Color(0xFF86EFAC) : const Color(0xFF16A34A))
             : (isDark ? const Color(0xFFFCA5A5) : const Color(0xFFDC2626));
 
-    final String label =
-        possuiEstoque
-            ? context
-                .t('produto.webList.stockQuantity', fallback: 'Qtd {value}')
-                .replaceAll(
-                  '{value}',
-                  context.read<LocaleSettingsProvider>().formatDecimal(
-                    quantidade,
-                  ),
-                )
-            : context.t('produto.webList.stockOut', fallback: 'Sem estoque');
+    final String label = switch (situacao) {
+      SituacaoEstoque.estoqueNegativo => context.t('produto.webList.stockNegative'),
+      SituacaoEstoque.estoqueBaixo => context.t('produto.webList.stockLow'),
+      SituacaoEstoque.semEstoque => context.t('produto.webList.stockOut'),
+      _ => context.t('produto.webList.stockQuantity').replaceAll(
+        '{value}',
+        context.read<LocaleSettingsProvider>().formatDecimal(produto.saldoEstoque),
+      ),
+    };
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),

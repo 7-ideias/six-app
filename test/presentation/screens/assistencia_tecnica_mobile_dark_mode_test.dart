@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/workspace_home_insights.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
 import 'package:sixpos/presentation/screens/atendimentos_tecnicos_lista_web_page.dart';
@@ -54,7 +55,13 @@ void main() {
   for (final _ThemeCase themeCase in _themeCases) {
     for (final web in [true, false]) {
       testWidgets('Meu dia - status e limpeza na lista existente web=$web ${themeCase.description}', (tester) async {
-        final query = TodayQuery(WorkspaceHomeSection.technicalServices, 'late');
+        final home = WorkspaceHomeModel.fromJson({
+          'date': '2026-12-23',
+          'technicalServices': {'available': true, 'late': 3},
+        });
+        final metric = workspaceHomeInsights(WorkspaceHomeSection.technicalServices, home)
+            .singleWhere((metric) => metric.key == 'late');
+        final query = TodayQuery(WorkspaceHomeSection.technicalServices, metric.key);
         addTearDown(query.dispose);
         final service = _FakeAtendimentoTecnicoService(atendimentos: _atendimentosTecnicos());
         final technicians = _FakeColaboradorUsuarioApiClient([]);
@@ -75,7 +82,8 @@ void main() {
                   colaboradorApiClient: technicians,
                 ),
         );
-        expect(service.lastIndicator, 'late');
+        expect(service.lastIndicator, metric.key);
+        expect(query.count, metric.value);
         expect(service.listCalls, 0);
         expect(find.text('Serviços atrasados'), findsOneWidget);
         expect(find.byType(AppBar).evaluate().length, lessThanOrEqualTo(web ? 0 : 1));

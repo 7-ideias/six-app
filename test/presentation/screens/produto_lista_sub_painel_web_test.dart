@@ -1,3 +1,8 @@
+import 'package:sixpos/data/models/saldo_estoque.dart';
+import 'package:sixpos/data/models/today_query.dart';
+import 'package:sixpos/data/models/workspace_home_model.dart';
+import 'package:sixpos/data/models/workspace_home_insights.dart';
+import 'package:sixpos/presentation/screens/produto_list_mobile_screen_base.dart' as mobile;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -46,6 +51,62 @@ void main() {
       'idUnicoDaEmpresa': 'empresa-test',
     });
   });
+
+  test('saldo arredonda somente a soma, com o mesmo HALF_UP do backend', () {
+    expect(somarQuantidades([0.1, 0.2, -0.3]), 0);
+    expect(somarQuantidades([0.3, -0.2, -0.1]), 0);
+    expect(somarQuantidades([0.004, 0.004]), 0.01);
+    expect(somarQuantidades([-1.005]), -1.01);
+    expect(somarQuantidades([1e-7, 1.005, -1e-7]), 1.01);
+  });
+
+  for (final web in [true, false]) {
+    for (final key in ['negative', 'withoutStock', 'belowMinimum']) {
+      testWidgets('Meu dia confere saldo, situação e quantidade de $key web=$web', (tester) async {
+        _preferencias(ModoDeExibicaoUsuario.values.first);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(web ? 1500 : 390, 980);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final home = WorkspaceHomeModel.fromJson({
+          'date':'2026-12-23',
+          'stock':{'available':true,'withoutStock':1,'negative':2,'belowMinimum':3},
+        });
+        final metric = workspaceHomeInsights(WorkspaceHomeSection.stock,home).singleWhere((m)=>m.key==key);
+        final query = TodayQuery(WorkspaceHomeSection.stock,metric.key);
+        addTearDown(query.dispose);
+        final amounts = switch(key){
+          'negative' => [-1.005, -2.0],
+          'withoutStock' => [0.1],
+          _ => [1.0, 0.25, 0.75],
+        };
+        final items = [for(final (i,amount) in amounts.indexed)
+          _produto(id:'id$i',nome:'Produto $i',codigo:'sku$i',categoria:'Peças',preco:10,quantidadeEstoque:amount)];
+        if (key=='withoutStock') {
+          for(final qty in [0.2,-0.3]) {
+            items.first.objEntradaSaidaProduto!.add(ObjEntradaSaidaProduto(quantidade:qty,valorCusto:1,valorDaVenda:2));
+          }
+        }
+        expect(items.map((p)=>p.situacaoEstoque.name), everyElement(query.stockFilter));
+        await tester.pumpWidget(_buildTestApp(products:items,child:web
+            ? Scaffold(body:ProdutoListaBody(today:query,exibirInformacoesEstoque:true,modoEdicao:true))
+            : mobile.ProdutolistMobileScreen(today:query,exibirInformacoesEstoque:true)));
+        await tester.pumpAndSettle();
+        expect(query.count,metric.value);
+        expect(find.textContaining('Produto 0'),findsWidgets);
+        if (key=='withoutStock') {
+          // A Web também exibe o atalho fixo "Estoque baixo" acima da lista.
+          final low = find.text('Estoque baixo');
+          final shortcut = find.descendant(
+            of: find.byKey(const ValueKey('produto-web-quick-estoqueBaixo')),
+            matching: low,
+          );
+          expect(low.evaluate().length, shortcut.evaluate().length);
+          expect(find.text('Sem estoque'),findsWidgets);
+        }
+      });
+    }
+  }
 
   tearDown(() {
     UsuarioProvider().clear();

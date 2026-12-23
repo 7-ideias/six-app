@@ -210,6 +210,23 @@ class _TodayCard extends StatefulWidget {
 }
 
 class _TodayCardState extends State<_TodayCard> {
+  String _openingTime(
+    BuildContext context,
+    LocaleSettingsProvider locale,
+    WorkspaceHomeModel home,
+  ) {
+    final opened = locale.dateTimeForDisplay(home.cash.openedAt!);
+    final sameDay = DateUtils.isSameDay(opened, home.date);
+    return context
+        .t(
+          sameDay
+              ? 'workspaceHome.cash.openedAt'
+              : 'workspaceHome.cash.openedAtWithDate',
+        )
+        .replaceAll('{date}', locale.formatDate(opened))
+        .replaceAll('{time}', locale.formatTime(opened));
+  }
+
   bool _hover = false;
   @override
   Widget build(BuildContext context) {
@@ -298,6 +315,24 @@ class _TodayCardState extends State<_TodayCard> {
                     ),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
+                if (section == WorkspaceHomeSection.cash &&
+                    home.cash.open == true) ...[
+                  if (home.cash.openedAt != null)
+                    Text(
+                      _openingTime(context, locale, home),
+                      style: TextStyle(color: tokens.secondaryText),
+                    ),
+                  if (home.cash.responsibleName?.trim().isNotEmpty == true)
+                    Text(
+                      context
+                          .t('workspaceHome.cash.responsible')
+                          .replaceAll(
+                            '{name}',
+                            home.cash.responsibleName!.trim(),
+                          ),
+                      style: TextStyle(color: tokens.secondaryText),
+                    ),
+                ],
                 for (final metric in workspaceHomeInsights(section, home))
                   TodayMetricAction(
                     metric: metric,
