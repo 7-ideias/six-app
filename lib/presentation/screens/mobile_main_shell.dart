@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import '../../core/services/mobile_session_restoration_service.dart';
 import '../../core/services/firebase_push_notification_service.dart';
 import '../../core/services/notificacao_service.dart';
-import '../../core/services/notificacao_evento_sync_service.dart';
 import '../../core/services/push_destination_resolver.dart';
 import '../../core/services/push_navigation_service.dart';
 import '../../core/services/billing_return_service.dart';
@@ -98,7 +97,7 @@ class _MobileMainShellState extends State<MobileMainShell>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       PushNavigationService().bindExecutor(_pushNavigationExecutor);
       _registrarOfensivaMobile();
-      unawaited(_resumeRealtimeSession());
+      unawaited(_resumeRealtimeSession(initial: true));
     });
   }
 
@@ -110,6 +109,7 @@ class _MobileMainShellState extends State<MobileMainShell>
     _navigationController.removeListener(_onNavigationChanged);
     _notificacaoService.removeListener(_onNotificacoesChanged);
     PushNavigationService().unbindExecutor(_pushNavigationExecutor);
+    disconnectStomp();
     _navigationController.dispose();
     _transitionController.dispose();
     super.dispose();
@@ -202,22 +202,13 @@ class _MobileMainShellState extends State<MobileMainShell>
     }
   }
 
-  Future<void> _resumeRealtimeSession() async {
-    if (_redirectingToLogin) {
-      return;
-    }
-
-    unawaited(reconnectStomp());
-    if (_resumingRealtimeSession) {
-      return;
-    }
-
+  Future<void> _resumeRealtimeSession({bool initial = false}) async {
+    if (_redirectingToLogin) return;
+    unawaited(initial ? connectStomp() : reconnectStomp());
+    if (_resumingRealtimeSession) return;
     _resumingRealtimeSession = true;
     try {
-      await Future.wait<void>(<Future<void>>[
-        FirebasePushNotificationService().syncTokenForLoggedUser(),
-        NotificacaoEventoSyncService().syncForLoggedUser().then((_) {}),
-      ]);
+      await FirebasePushNotificationService().syncTokenForLoggedUser();
     } catch (error) {
       debugPrint(
         '[MobileMainShell] Falha temporaria ao retomar comunicacao: $error',

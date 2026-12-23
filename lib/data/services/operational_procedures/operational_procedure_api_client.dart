@@ -177,9 +177,10 @@ class HttpOperationalProcedureApiClient
   Future<OperationalProcedureAnalytics> fetchAnalytics({
     required String idioma,
     int days = 30,
+    bool summary = false,
   }) async {
     final Uri uri = Uri.parse(
-      '${AppConfig.baseUrl}/private/api/procedimentos/analise',
+      '${AppConfig.baseUrl}/private/api/procedimentos/analise${summary ? "/resumo" : ""}',
     ).replace(
       queryParameters: <String, String>{
         'idioma': idioma,

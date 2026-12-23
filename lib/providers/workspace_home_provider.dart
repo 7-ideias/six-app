@@ -83,7 +83,7 @@ class WorkspaceHomeProvider extends ChangeNotifier {
     await checkScope();
     final result = await OperationalProcedureService(
       localeTag: locale,
-    ).fetchAnalytics().timeout(const Duration(seconds: 20));
+    ).fetchHomeSummary().timeout(const Duration(seconds: 20));
     await checkScope();
     return result;
   }

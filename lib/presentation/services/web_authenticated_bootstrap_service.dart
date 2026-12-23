@@ -8,13 +8,11 @@ import '../../data/services/regionalizacao/regionalizacao_api_client.dart';
 import '../../design_system/helpers/six_theme_resolver.dart';
 import '../../domain/services/aparencia/aparencia_service.dart';
 import '../../domain/services/regionalizacao/regionalizacao_service.dart';
-import '../../domain/services/telainicial_web/tela_inicial_web_service.dart';
 import '../../domain/services/usuario/usuario_service.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import '../../providers/empresa_provider.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../providers/onboarding_inicial_provider.dart';
-import '../../providers/telainicial_web_provider.dart';
 import '../../providers/usuario_provider.dart';
 
 class WebAuthenticatedBootstrapService {
@@ -115,7 +113,6 @@ class WebAuthenticatedBootstrapService {
     }
     UsuarioProvider().clear();
     EmpresaProvider().clear();
-    TelaInicialWebProvider().clear();
   }
 
   Future<void> _bootstrapInternal({
@@ -123,11 +120,15 @@ class WebAuthenticatedBootstrapService {
     required LocaleSettingsProvider localeProvider,
     required OnboardingInicialProvider onboardingProvider,
   }) async {
-    final String? idiomaDePreferencia =
-        await UsuarioService().buscarDadosDoUsuario_atualizaProviders();
-
-    await autorizacoesProvider.carregarAutorizacoesDoUsuarioLogado(force: true);
+    final profile = UsuarioService().buscarDadosDoUsuario_atualizaProviders();
+    await Future.wait<void>([
+      profile.then<void>((_) {}),
+      autorizacoesProvider.carregarAutorizacoesDoUsuarioLogado(force: true),
+      if (EmpresaProvider().empresa == null) _carregarEmpresa(),
+      _carregarAparencia(),
+    ]);
     await onboardingProvider.carregar(force: true);
+    final idiomaDePreferencia = await profile;
 
     try {
       final RegionalizacaoService regionalizacaoService = RegionalizacaoService(
@@ -148,7 +149,9 @@ class WebAuthenticatedBootstrapService {
         primeiroAcesso: onboardingProvider.precisaFazerOnboarding,
       );
     }
+  }
 
+  Future<void> _carregarAparencia() async {
     try {
       final AparenciaService aparenciaService = AparenciaService(
         apiClient: HttpAparenciaApiClient(),
@@ -158,11 +161,6 @@ class WebAuthenticatedBootstrapService {
     } catch (e) {
       debugPrint('Erro ao carregar aparência no login web: $e');
     }
-
-    await Future.wait<void>(<Future<void>>[
-      TelaInicialWebService().atualizaProviders(),
-      if (EmpresaProvider().empresa == null) _carregarEmpresa(),
-    ]);
   }
 
   Future<void> _carregarEmpresa() async {

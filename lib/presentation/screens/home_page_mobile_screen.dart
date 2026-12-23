@@ -154,8 +154,12 @@ class _HomePageMobileState extends State<HomePageMobile> {
     if (!kIsWeb) {
       _configurarWebSocketMobile();
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         _sincronizarPerfilInicial();
-        unawaited(_homeBannersProvider.carregar());
+        final access = context.read<ColaboradorAutorizacoesProvider>();
+        if (access.ehAdministrador || access.ehColaborador) {
+          unawaited(_homeBannersProvider.carregar());
+        }
       });
     }
   }
@@ -186,7 +190,6 @@ class _HomePageMobileState extends State<HomePageMobile> {
       onStompConectado = null;
       onStompDesconectado = null;
       onStompErro = null;
-      disconnectStomp();
     }
     super.dispose();
   }
@@ -205,9 +208,6 @@ class _HomePageMobileState extends State<HomePageMobile> {
         (autorizacoes.ehAdministrador || autorizacoes.ehColaborador) &&
         !_tentouCarregarDesempenho) {
       _schedulePerformanceLoad();
-    }
-    if (!kIsWeb) {
-      _scheduleOperationalLoad(autorizacoes);
     }
   }
 
@@ -388,6 +388,8 @@ class _HomePageMobileState extends State<HomePageMobile> {
 
   void _onEmpresaChanged() {
     if (!mounted) return;
+    final access = context.read<ColaboradorAutorizacoesProvider>();
+    if (!access.ehAdministrador && !access.ehColaborador) return;
     _homeBannersProvider.invalidar();
     unawaited(_homeBannersProvider.carregar(force: true));
     setState(() {});
@@ -410,7 +412,6 @@ class _HomePageMobileState extends State<HomePageMobile> {
       debugPrint('[HomePageMobile] Erro no WebSocket: $error');
     };
 
-    connectStomp();
   }
 
   Future<void> _onRefresh() async {
@@ -419,7 +420,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
 
     await Future.wait<void>(<Future<void>>[
       if (context.read<MobileMemberships?>() case final memberships?)
-        memberships.refresh(),
+        memberships.refresh(force: true),
       _atualizarDadosPessoaisNoRefresh(),
       autorizacoes.carregarAutorizacoesDoUsuarioLogado(force: true),
     ]);
@@ -453,7 +454,9 @@ class _HomePageMobileState extends State<HomePageMobile> {
         autorizacoes.podeVerMeuDia) {
       tasks.add(_todayProvider.reload());
     }
-    tasks.add(_homeBannersProvider.carregar(force: true));
+    if (autorizacoes.ehAdministrador || autorizacoes.ehColaborador) {
+      tasks.add(_homeBannersProvider.carregar(force: true));
+    }
     await Future.wait(tasks);
   }
 
@@ -486,7 +489,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
       _sincronizandoPerfilInicial = true;
     }
     try {
-      await _usuarioService.buscarDadosDoUsuario_atualizaProviders();
+      await _usuarioService.buscarDadosDoUsuario_atualizaProviders(reuse: true);
       final String foto = _usuarioProvider.usuario?.foto.trim() ?? '';
       if (mounted) {
         setState(() {

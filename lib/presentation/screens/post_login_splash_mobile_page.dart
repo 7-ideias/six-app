@@ -78,16 +78,17 @@ class _PostLoginSplashMobilePageState extends State<PostLoginSplashMobilePage> {
   }
 
   Future<void> _bootstrapAuthenticatedSession() async {
-    final idiomaDePreferencia = await UsuarioService()
-        .buscarDadosDoUsuario_atualizaProviders();
-
-    if (!mounted) return;
-    await context
-        .read<ColaboradorAutorizacoesProvider>()
-        .carregarAutorizacoesDoUsuarioLogado(force: true);
     if (!mounted) return;
     final onboarding = context.read<OnboardingInicialProvider>();
+    final profile = UsuarioService().buscarDadosDoUsuario_atualizaProviders();
+    await Future.wait<void>([
+      profile.then<void>((_) {}),
+      context.read<ColaboradorAutorizacoesProvider>().carregarAutorizacoesDoUsuarioLogado(force: true),
+    ]);
+    if (!mounted) return;
     await onboarding.carregar(force: true);
+    final idiomaDePreferencia = await profile;
+    if (!mounted) return;
 
     try {
       final regionalizacaoService = RegionalizacaoService(

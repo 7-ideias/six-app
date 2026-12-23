@@ -15,8 +15,7 @@ class VisualAssetSyncService with WidgetsBindingObserver {
 
   static final VisualAssetSyncService instance = VisualAssetSyncService._();
 
-  static const String _versionPreferencePrefix =
-      'six_visual_assets_version_';
+  static const String _versionPreferencePrefix = 'six_visual_assets_version_';
   static const String _eventType = 'ASSETS_VERSION_CHANGED';
   static const String _lastEnvironmentPreference =
       'six_visual_assets_last_environment';
@@ -31,8 +30,11 @@ class VisualAssetSyncService with WidgetsBindingObserver {
   Timer? _activationTimer;
   Timer? _recoveryTimer;
   bool _initialized = false;
-  bool _localStateRestored = false;
-  bool _synchronizing = false;
+  Future<bool>? _pending;
+  Future<void>? _restoring;
+  Stopwatch? _lastSuccess;
+  int? _revision;
+  bool _notifyWhenSame = false;
   String? _version;
   String? _environment;
 
@@ -48,6 +50,12 @@ class VisualAssetSyncService with WidgetsBindingObserver {
       WidgetsBinding.instance.addObserver(this);
     }
     if (_changes.hasListener) _startRecovery();
+    if (_pending == null &&
+        _revision == AuthService.sessionRevision &&
+        (_lastSuccess?.elapsed ?? const Duration(days: 1)) <
+            const Duration(seconds: 10)) {
+      return false;
+    }
     return synchronize();
   }
 
@@ -75,28 +83,34 @@ class VisualAssetSyncService with WidgetsBindingObserver {
     }
   }
 
-  Future<void> restoreLocalState() async {
-    if (_localStateRestored) return;
-    _localStateRestored = true;
-    final SharedPreferences preferences =
-        await SharedPreferences.getInstance();
-    final String? environment = preferences
-        .getString(_lastEnvironmentPreference)
-        ?.trim()
-        .toUpperCase();
+  Future<void> restoreLocalState() =>
+      _restoring ??= _restore().catchError((Object error, StackTrace stack) {
+        _restoring = null;
+        Error.throwWithStackTrace(error, stack);
+      });
+
+  Future<void> _restore() async {
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    final String? environment =
+        preferences.getString(_lastEnvironmentPreference)?.trim().toUpperCase();
     if (environment == null || !_isEnvironment(environment)) {
       return;
     }
     _environment = environment;
-    _version = preferences.getString(
-      '$_versionPreferencePrefix$environment',
-    );
+    _version = preferences.getString('$_versionPreferencePrefix$environment');
   }
 
-  Future<bool> synchronize({bool notifyWhenSame = false}) async {
+  Future<bool> synchronize({bool notifyWhenSame = false}) {
+    _notifyWhenSame |= notifyWhenSame;
+    return _pending ??= _synchronize().whenComplete(() {
+      _pending = null;
+      _notifyWhenSame = false;
+    });
+  }
+
+  Future<bool> _synchronize() async {
+    final revision = AuthService.sessionRevision;
     await restoreLocalState();
-    if (_synchronizing) return false;
-    _synchronizing = true;
     final http.Client client = createHttpClient();
 
     try {
@@ -119,19 +133,18 @@ class VisualAssetSyncService with WidgetsBindingObserver {
           )
           .timeout(const Duration(seconds: 15));
 
-      if (response.statusCode != 200) return false;
+      if (revision != AuthService.sessionRevision || response.statusCode != 200)
+        return false;
 
       final dynamic decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! Map) return false;
 
-      final Map<String, dynamic> json =
-          Map<String, dynamic>.from(decoded);
+      final Map<String, dynamic> json = Map<String, dynamic>.from(decoded);
       final String serverVersion =
           json['assetsVersion']?.toString().trim() ?? '';
       final String serverEnvironment =
           json['environment']?.toString().trim().toUpperCase() ?? '';
-      if (!_isVersion(serverVersion) ||
-          !_isEnvironment(serverEnvironment)) {
+      if (!_isVersion(serverVersion) || !_isEnvironment(serverEnvironment)) {
         return false;
       }
 
@@ -146,7 +159,9 @@ class VisualAssetSyncService with WidgetsBindingObserver {
         DateTime.tryParse(json['proximaAtivacaoUtc']?.toString() ?? ''),
       );
 
-      if (changed || environmentChanged || notifyWhenSame) {
+      _lastSuccess = Stopwatch()..start();
+      _revision = revision;
+      if (changed || environmentChanged || _notifyWhenSame) {
         _changes.add(null);
       }
       return changed || environmentChanged;
@@ -155,23 +170,19 @@ class VisualAssetSyncService with WidgetsBindingObserver {
       return false;
     } finally {
       client.close();
-      _synchronizing = false;
     }
   }
 
   void _handleStompMessage(Map<String, dynamic> payload) {
     if (payload['tipoDeEvento']?.toString() != _eventType) return;
 
-    final String incoming =
-        payload['assetsVersion']?.toString().trim() ?? '';
+    final String incoming = payload['assetsVersion']?.toString().trim() ?? '';
     final String incomingEnvironment =
         payload['environment']?.toString().trim().toUpperCase() ?? '';
-    if (!_isVersion(incoming) ||
-        !_isEnvironment(incomingEnvironment)) {
+    if (!_isVersion(incoming) || !_isEnvironment(incomingEnvironment)) {
       return;
     }
-    if (_environment != null &&
-        incomingEnvironment != _environment) {
+    if (_environment != null && incomingEnvironment != _environment) {
       return;
     }
 
@@ -190,26 +201,16 @@ class VisualAssetSyncService with WidgetsBindingObserver {
   Future<void> _selectEnvironment(String value) async {
     if (_environment == value) return;
     _environment = value;
-    final SharedPreferences preferences =
-        await SharedPreferences.getInstance();
-    await preferences.setString(
-      _lastEnvironmentPreference,
-      value,
-    );
-    _version = preferences.getString(
-      '$_versionPreferencePrefix$value',
-    );
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_lastEnvironmentPreference, value);
+    _version = preferences.getString('$_versionPreferencePrefix$value');
   }
 
   Future<void> _storeVersion(String value) async {
     _version = value;
     final String environment = _environment ?? 'LIVE';
-    final SharedPreferences preferences =
-        await SharedPreferences.getInstance();
-    await preferences.setString(
-      '$_versionPreferencePrefix$environment',
-      value,
-    );
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    await preferences.setString('$_versionPreferencePrefix$environment', value);
   }
 
   void _scheduleDefensiveCheck(DateTime? nextUtc) {
@@ -235,8 +236,7 @@ class VisualAssetSyncService with WidgetsBindingObserver {
 
   bool _isVersion(String value) => RegExp(r'^\d{12}$').hasMatch(value);
 
-  bool _isEnvironment(String value) =>
-      value == 'DEV' || value == 'LIVE';
+  bool _isEnvironment(String value) => value == 'DEV' || value == 'LIVE';
 
   bool _isNewer(String incoming, String? current) {
     if (!_isVersion(incoming)) return false;

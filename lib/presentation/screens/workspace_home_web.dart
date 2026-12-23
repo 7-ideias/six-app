@@ -89,7 +89,9 @@ class WorkspaceHomeWeb extends StatelessWidget {
         ChangeNotifierProvider<HomeBannersProvider>(
           create: (_) {
             final HomeBannersProvider provider = HomeBannersProvider();
-            unawaited(provider.carregar());
+            if (access.ehAdministrador || access.ehColaborador) {
+              unawaited(provider.carregar());
+            }
             return provider;
           },
         ),
@@ -166,8 +168,6 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
         context.watch<DesempenhoColaboradorHomeProvider>();
     final ColaboradorHomeOperacionalProvider operacional =
         context.watch<ColaboradorHomeOperacionalProvider>();
-    final HomeBannersProvider homeBanners =
-        context.watch<HomeBannersProvider>();
     final ThemeData webTheme = WebThemeTokens.applyTo(
       Theme.of(context),
       palette: WebThemeTokens.of(context),
@@ -188,14 +188,6 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
         }
       });
     }
-    if (!homeBanners.carregando) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted && !homeBanners.carregando) {
-          unawaited(homeBanners.carregar());
-        }
-      });
-    }
-
     if (hasOperationalAccess &&
         !operacional.loading &&
         operacional.needsLoad(

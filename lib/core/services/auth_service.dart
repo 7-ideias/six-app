@@ -40,6 +40,8 @@ class AuthRefreshException implements Exception {
 }
 
 class AuthService {
+  static int _sessionRevision = 0;
+  static int get sessionRevision => _sessionRevision;
   static final operatorScope = ValueNotifier<(String, String)?>(null);
 
   static void _publishScope(String? user, String? company) {
@@ -466,6 +468,7 @@ class AuthService {
   }
 
   Future<void> _clearLocalAuthData() async {
+    _sessionRevision++;
     operatorScope.value = null;
     UsuarioProvider().clear();
     await NotificacaoService().selectInbox(null, null);
@@ -506,6 +509,7 @@ class AuthService {
   }
 
   Future<void> beginLoginCompanySelection() async {
+    _sessionRevision++;
     operatorScope.value = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_confirmedCompanyKey);
@@ -528,6 +532,8 @@ class AuthService {
   Future<void> setEmpresaId(String empresaId, {bool clearBillingBlock = true}) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final String normalized = empresaId.trim();
+    final previousCompany = prefs.getString(_empresaIdKey);
+    if (previousCompany != null && normalized != previousCompany) _sessionRevision++;
 
     final subject = _extrairSubjectDoJwt(prefs.getString(_accessTokenKey));
     final notifications = NotificacaoService();

@@ -11,7 +11,8 @@ import 'package:sixpos/providers/colaborador_home_operacional_provider.dart';
 void main() {
   test('reservations appear without waiting for sales', () async {
     final sales = _Sales();
-    final provider = _provider(sales);
+    final reservations = _Reservations();
+    final provider = _provider(sales, reservations);
     addTearDown(provider.dispose);
     final pending = provider.load(
       canAccessSales: true,
@@ -19,6 +20,7 @@ void main() {
       canAccessReservations: true,
     );
     await Future<void>.delayed(Duration.zero);
+    expect(reservations.calls, 1);
     expect(provider.reservationsLoaded, isTrue);
     expect(provider.salesLoaded, isFalse);
     expect(provider.hasLoaded, isFalse);
@@ -47,11 +49,11 @@ void main() {
   });
 }
 
-ColaboradorHomeOperacionalProvider _provider(_Sales sales) =>
+ColaboradorHomeOperacionalProvider _provider(_Sales sales, [_Reservations? reservations]) =>
     ColaboradorHomeOperacionalProvider(
       consultaVendasApiClient: sales,
       vendaNaoLiquidadaApiClient: _OpenSales(),
-      catalogoReservaService: _Reservations(),
+      catalogoReservaService: reservations ?? _Reservations(),
       userIdProvider: () async => 'user-a',
     );
 
@@ -71,16 +73,11 @@ class _OpenSales extends VendaNaoLiquidadaApiClient {
 }
 
 class _Reservations extends CatalogoReservaService {
+  int calls = 0;
+
   @override
-  Future<CatalogoReservaPaginaModel> listar({
-    CatalogoReservaStatus? status,
-    int pagina = 0,
-    int tamanho = 20,
-  }) async => const CatalogoReservaPaginaModel(
-    reservas: [],
-    pagina: 0,
-    tamanho: 1,
-    totalPaginas: 2,
-    totalElementos: 2,
-  );
+  Future<Map<CatalogoReservaStatus, int>> resumoInicio() async {
+    calls++;
+    return {for (final status in CatalogoReservaStatus.values) status: 2};
+  }
 }

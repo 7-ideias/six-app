@@ -68,6 +68,7 @@ Future<void> connectStomp({String? idUnicoDaEmpresa}) async {
   _inboxInscrita = inbox;
   ConnectionArt.instance.bind(empresaId);
 
+  var connected = false;
   final Completer<void> conexaoConcluida = Completer<void>();
   final Map<String, String> stompHeaders = <String, String>{
     'Authorization': 'Bearer $accessToken',
@@ -92,6 +93,7 @@ Future<void> connectStomp({String? idUnicoDaEmpresa}) async {
       onConnect: (StompFrame frame) {
         if (!_ehConexaoAtual(generation)) return;
         ConnectionMonitor.instance.socket(false);
+        connected = true;
         _onConnect(
           generation: generation,
           client: client,
@@ -143,6 +145,10 @@ Future<void> connectStomp({String? idUnicoDaEmpresa}) async {
     debugPrint(
       'WebSocket ainda nao conectou; a reconexao automatica permanecera ativa.',
     );
+  }
+  // Sem WebSocket, ainda recupera os eventos da sessão por HTTP.
+  if (!kIsWeb && !connected && _ehConexaoAtual(generation)) {
+    unawaited(NotificacaoEventoSyncService().syncForLoggedUser());
   }
 }
 
@@ -280,7 +286,10 @@ void _assinarDestino({
             return;
           }
         }
-        _stompMessageController.add(payload);
+        _stompMessageController.add({
+          ...payload,
+          'stompDestination': destination,
+        });
         if (registrarComoNotificacao) {
           onMensagemRecebida?.call(payload);
         }

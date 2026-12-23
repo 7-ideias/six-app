@@ -109,6 +109,7 @@ import 'core/di/caixa_module.dart';
 import 'core/di/operacao_module.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/websocket_service.dart';
+import 'core/services/pdv_pending_refresh.dart';
 import 'design_system/themes/zebra_list_item.dart';
 import 'domain/services/caixa/caixa_service.dart';
 import 'domain/services/operacao/operacao_service.dart';
@@ -187,11 +188,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     if (_escopoContador != escopo) {
       _escopoContador = escopo;
       _totalVendasAReceberPendentes = null;
-      _geracaoContador++;
-      _sincronizandoTotalVendasAReceber = false;
-      if (acesso.podeReceberVendaPdv) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _sincronizarTotalVendasAReceber());
-      }
+      _configurarContadorPdv();
     }
     final router = WebAppRouter.maybeOf(context);
     final route = ModalRoute.of(context);
@@ -247,7 +244,9 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   set _moduloAtual(ModuloCentralPDV value) {
     _today?.dispose();
     _today = null;
+    final estavaNoPdv = _contadorVisivel;
     _currentModule = value;
+    if (estavaNoPdv != _contadorVisivel) _configurarContadorPdv();
   }
 
   Future<void> _openMetric(WorkspaceHomeSection section, String key) async {
@@ -297,7 +296,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   bool _erroSessaoCaixaPdv = false;
   CaixaSessao? _sessaoCaixaPdv;
   Timer? _sessaoCaixaPdvTempoAtivoTimer;
-  Timer? _vendasAReceberPollingTimer;
+  late final _contadorPdv = PdvPendingRefresh(
+    _sincronizarTotalVendasAReceber,
+    stompMessages,
+    () => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+  );
   DateTime _referenciaTempoSessaoCaixaPdv = DateTime.now().toUtc();
   ClienteUsuario? _clienteIdentificado;
   VendaNaoLiquidadaModel? _vendaNaoLiquidadaEmConsulta;
@@ -505,7 +508,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     );
 
     _configurarWebSocket();
-    _iniciarPollingTotalVendasAReceber();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _registrarOfensivaWeb();
     });
@@ -530,7 +532,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     onStompErro = null;
     _monitoramentoComunicacaoTimer?.cancel();
     _sessaoCaixaPdvTempoAtivoTimer?.cancel();
-    _vendasAReceberPollingTimer?.cancel();
+    _pararContadorPdv();
     disconnectStomp();
     _bellAnimationController.dispose();
     _focoCarrinho.dispose();
@@ -549,20 +551,23 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     super.dispose();
   }
 
-  void _iniciarPollingTotalVendasAReceber() {
-    _vendasAReceberPollingTimer?.cancel();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _sincronizarTotalVendasAReceber();
-    });
-    _vendasAReceberPollingTimer = Timer.periodic(const Duration(seconds: 20), (
-      _,
-    ) {
-      _sincronizarTotalVendasAReceber();
-    });
+  bool get _contadorVisivel => _moduloAtual == ModuloCentralPDV.vendas ||
+      _moduloAtual == ModuloCentralPDV.recebimento;
+
+  void _pararContadorPdv() {
+    _contadorPdv.stop();
+    _geracaoContador++;
+    _sincronizandoTotalVendasAReceber = false;
+  }
+
+  void _configurarContadorPdv() {
+    _pararContadorPdv();
+    if (!_contadorVisivel || !_podeReceberPdv) return;
+    _contadorPdv.start();
   }
 
   Future<void> _sincronizarTotalVendasAReceber() async {
-    if (!mounted || !_podeReceberPdv || _sincronizandoTotalVendasAReceber) {
+    if (!mounted || !_contadorVisivel || !_podeReceberPdv || _sincronizandoTotalVendasAReceber) {
       return;
     }
 

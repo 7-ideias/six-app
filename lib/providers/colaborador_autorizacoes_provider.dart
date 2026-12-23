@@ -299,41 +299,26 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
           consultar: true, criar: true, editar: true,
           confirmar: true, cancelar: true, receber: true);
       } else {
-        try {
-          final fornecedor = await _fornecedorApiClient.consultarAcesso()
-              .timeout(const Duration(seconds: 4));
-          if (carga != _cargaDePermissoes) return;
-          _fornecedorAcesso = fornecedor;
-        } catch (_) {
-          if (carga != _cargaDePermissoes) return;
-          _fornecedorAcesso = FornecedorAcesso.negado;
+        Future<T> grantedOrDenied<T>(Future<T> Function() read, T denied) async {
+          try {
+            return await read().timeout(const Duration(seconds: 4));
+          } catch (_) {
+            return denied;
+          }
         }
-        try {
-          final compras = await _compraApiClient.consultarAcesso()
-              .timeout(const Duration(seconds: 4));
-          if (carga != _cargaDePermissoes) return;
-          _compraAcesso = compras;
-        } catch (_) {
-          if (carga != _cargaDePermissoes) return;
-          _compraAcesso = CompraAcesso.negado;
-        }
-      }
-      _podeFazerDevolucao = _ehAdministrador || carregadas.podeFazerDevolucao;
 
-      if (!kIsWeb) {
-        _podeAcessarEtiquetas = false;
-      } else if (_ehAdministrador) {
-        _podeAcessarEtiquetas = true;
-      } else {
-        try {
-          final etiquetas = await _etiquetaService.buscarAcesso();
-          if (carga != _cargaDePermissoes) return;
-          _podeAcessarEtiquetas = etiquetas;
-        } catch (_) {
-          if (carga != _cargaDePermissoes) return;
-          _podeAcessarEtiquetas = false;
-        }
+        final (fornecedor, compras, etiquetas) = await (
+          grantedOrDenied(() => _fornecedorApiClient.consultarAcesso(), FornecedorAcesso.negado),
+          grantedOrDenied(() => _compraApiClient.consultarAcesso(), CompraAcesso.negado),
+          kIsWeb ? grantedOrDenied(() => _etiquetaService.buscarAcesso(), false) : Future.value(false),
+        ).wait;
+        if (carga != _cargaDePermissoes) return;
+        _fornecedorAcesso = fornecedor;
+        _compraAcesso = compras;
+        _podeAcessarEtiquetas = etiquetas;
       }
+      if (_ehAdministrador) _podeAcessarEtiquetas = kIsWeb;
+      _podeFazerDevolucao = _ehAdministrador || carregadas.podeFazerDevolucao;
       _autorizacoesCarregadasComSucesso = true;
     } catch (e) {
       if (carga != _cargaDePermissoes) return;

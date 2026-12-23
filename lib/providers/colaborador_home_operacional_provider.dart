@@ -306,29 +306,9 @@ class ColaboradorHomeOperacionalProvider extends ChangeNotifier {
   Future<void> _loadReservations() async {
     final generation = _generation;
     try {
-      const List<CatalogoReservaStatus> statuses = <CatalogoReservaStatus>[
-        CatalogoReservaStatus.recebida,
-        CatalogoReservaStatus.emAnalise,
-        CatalogoReservaStatus.confirmada,
-        CatalogoReservaStatus.convertida,
-      ];
-      final List<CatalogoReservaPaginaModel> pages =
-          await Future.wait<CatalogoReservaPaginaModel>(
-            statuses.map(
-              (CatalogoReservaStatus status) => _catalogoReservaService.listar(
-                status: status,
-                pagina: 0,
-                tamanho: 1,
-              ),
-            ),
-          );
+      final totals = await _catalogoReservaService.resumoInicio();
       if (!_isCurrent(generation)) return;
-      _reservasPorStatus = Map<CatalogoReservaStatus, int>.unmodifiable(
-        <CatalogoReservaStatus, int>{
-          for (int index = 0; index < statuses.length; index++)
-            statuses[index]: pages[index].totalElementos,
-        },
-      );
+      _reservasPorStatus = Map.unmodifiable(totals);
     } catch (_) {
       if (!_isCurrent(generation)) return;
       _reservasErrorCode = 'collaboratorHome.reservations.loadError';

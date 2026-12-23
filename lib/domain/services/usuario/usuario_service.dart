@@ -1,4 +1,6 @@
 import 'dart:convert';
+import '../../../core/services/auth_service.dart';
+import '../../../core/services/recent_request.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,9 +19,26 @@ class UsuarioService {
   static const String _preferenciasCacheKey =
       'sixapp.preferenciasIndividuaisDoUsuario';
 
-  Future<String?> buscarDadosDoUsuario_atualizaProviders() async {
+  final _memberships = RecentRequest<(int, String), List<EmpresaVinculoWebModel>>(
+    const Duration(seconds: 30),
+  );
+  final _profile = RecentRequest<(int, String, String), String?>(
+    const Duration(seconds: 30),
+  );
+
+  Future<String?> buscarDadosDoUsuario_atualizaProviders({bool reuse = false}) async {
+    final revision = AuthService.sessionRevision;
+    final user = await AuthService().getUserId();
+    final company = await AuthService().getEmpresaId();
+    if (user == null || company == null) return _loadProfile(revision);
+    return _profile.run((revision, user, company), () => _loadProfile(revision),
+        force: !reuse || UsuarioProvider().usuario == null);
+  }
+
+  Future<String?> _loadProfile(int revision) async {
     try {
       final UsuarioModel usuario = await _apiClient.buscarDadosPessoais();
+      if (revision != AuthService.sessionRevision) throw StateError('Session changed');
       UsuarioProvider().setUsuario(usuario);
       await salvarPreferenciasIndividuaisNoCache(
         usuario.preferenciasIndividuaisDoUsuario,
@@ -237,8 +256,20 @@ class UsuarioService {
     }
   }
 
-  Future<List<EmpresaVinculoWebModel>> listarEmpresasVinculadas({bool incluirLogos = false}) {
-    return _apiClient.listarEmpresasVinculadas(incluirLogos: incluirLogos);
+  Future<List<EmpresaVinculoWebModel>> listarEmpresasVinculadas({
+    bool incluirLogos = false,
+    bool force = false,
+  }) async {
+    final revision = AuthService.sessionRevision;
+    final user = await AuthService().getUserId();
+    if (!incluirLogos || user == null || user.isEmpty) {
+      return _apiClient.listarEmpresasVinculadas(incluirLogos: incluirLogos);
+    }
+    final result = await _memberships.run((revision, user),
+        () => _apiClient.listarEmpresasVinculadas(incluirLogos: true)
+            .timeout(const Duration(seconds: 10)), force: force);
+    if (revision != AuthService.sessionRevision) throw StateError('Session changed');
+    return result;
   }
 
   Future<void> atualizarFotoDoUsuario(String foto) async {
