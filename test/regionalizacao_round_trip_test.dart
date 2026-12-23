@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/sale_amounts.dart';
 import 'package:sixpos/l10n/company_material_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/notificacao_service.dart';
@@ -67,6 +68,19 @@ LocaleSettingsProvider _providerFor(_Api api) => LocaleSettingsProvider(
 );
 
 void main() {
+  test('PDV soma preços decimais e fecha em centavos', () {
+    const perItem = SaleAmounts(true);
+    const atClose = SaleAmounts(false);
+    const items = [(0.005, 1), (0.005, 1)];
+    expect(perItem.total(items), 0.02);
+    expect(atClose.total(items), 0.01);
+    expect(atClose.total([(1.005, 1)]), 1.01);
+    expect(atClose.total([(1e-7, 50000)]), 0.01);
+    expect(atClose.total([(10, 2), (0.0025, 2)]), 20.01);
+    expect(atClose.subtotal(0.005, 1), 0.005);
+    expect(perItem.subtotal(0.005, 1), 0.01);
+  });
+
   testWidgets('aviso de venda usa a moeda da empresa na leitura', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final provider = _providerFor(_Api());

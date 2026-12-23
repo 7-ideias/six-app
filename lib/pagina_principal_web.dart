@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/sale_amounts.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
 import 'package:sixpos/data/models/recebimento_forma_input.dart';
@@ -2728,16 +2729,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     _itensTotalController.text = _calcularQuantidadeItens().toString();
   }
 
-  double _calcularTotal() {
-    return _produtosSelecionados.fold<double>(0, (
-      double soma,
-      Map<String, dynamic> item,
-    ) {
-      return soma +
-          (((item['preco'] ?? 0) as num).toDouble() *
-              ((item['quantidade'] ?? 1) as int));
-    });
-  }
+  SaleAmounts get _saleAmounts =>
+      SaleAmounts(context.read<LocaleSettingsProvider?>()?.applyFinancialRounding ?? true);
+
+  double _calcularTotal() => _saleAmounts.total(_produtosSelecionados.map(
+    (item) => ((item['preco'] ?? 0) as num, (item['quantidade'] ?? 1) as int),
+  ));
 
   int _calcularQuantidadeItens() {
     return _produtosSelecionados.fold<int>(
@@ -2750,7 +2747,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   double _calcularSubtotal(Map<String, dynamic> produto) {
     final double preco = ((produto['preco'] ?? 0) as num).toDouble();
     final int quantidade = (produto['quantidade'] ?? 1) as int;
-    return preco * quantidade;
+    return _saleAmounts.subtotal(preco, quantidade);
   }
 
   void _mostrarDialogMensagem(String titulo, String mensagem) {

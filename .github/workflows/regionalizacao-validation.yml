@@ -3,6 +3,9 @@ on:
   push:
     branches: ['feature/20261222-melhorias-de-hoje']
     paths:
+      - 'lib/pagina_principal_web.dart'
+      - 'lib/presentation/screens/pdv_mobile.dart'
+      - 'lib/core/utils/sale_amounts.dart'
       - 'lib/presentation/screens/consulta_vendas_mobile_screen.dart'
       - 'lib/presentation/screens/consulta_vendas_web_page.dart'
       - 'lib/presentation/components/web/six_web_message_center.dart'
@@ -66,6 +69,8 @@ jobs:
       - run: flutter pub get
       - run: >-
           flutter test
+          test/presentation/screens/pdv_web_expanded_test.dart
+          test/presentation/screens/pdv_mobile_dark_mode_test.dart
           test/presentation/screens/consulta_vendas_filtros_web_test.dart
           test/presentation/components/web/six_web_recebimento_dialog_test.dart
           test/regionalizacao_round_trip_test.dart
@@ -74,6 +79,9 @@ jobs:
       - if: always()
         run: >-
           dart analyze
+          lib/pagina_principal_web.dart
+          lib/presentation/screens/pdv_mobile.dart
+          lib/core/utils/sale_amounts.dart
           lib/presentation/screens/consulta_vendas_mobile_screen.dart
           lib/presentation/screens/consulta_vendas_web_page.dart
           lib/presentation/components/web/six_web_message_center.dart
