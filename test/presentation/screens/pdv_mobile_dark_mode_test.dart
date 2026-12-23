@@ -50,6 +50,36 @@ void main() {
   });
 
   for (final tema in _themeCases) {
+    testWidgets('Grade do caixa em duas colunas no tema ${tema.description}', (tester) async {
+      await _pumpPdv(
+        tester,
+        themeCase: tema,
+        receber: true,
+        assistencia: true,
+        size: const Size(390, 844),
+      );
+      Rect card(String title) => tester.getRect(find.widgetWithText(Card, title));
+      final venda = card('Nova venda');
+      final assistencia = card('Nova assistência técnica');
+      final vendas = card('Vendas a receber');
+      final servicos = card('Serviços a receber');
+      expect(venda.height, greaterThan(200));
+      expect(venda.size, assistencia.size);
+      expect(venda.size, vendas.size);
+      expect(venda.size, servicos.size);
+      expect(venda.top, assistencia.top);
+      expect(venda.right, lessThan(assistencia.left));
+      expect(venda.bottom, lessThan(vendas.top));
+      expect(vendas.top, servicos.top);
+      final operations = find.ancestor(
+        of: find.text('Operações de caixa'),
+        matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
+      );
+      expect(operations.hitTestable(), findsOneWidget);
+      expect(tester.getSize(operations).width, greaterThan(350));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('Escolha de atendimento no tema ${tema.description}', (tester) async {
       await _pumpPdv(tester, themeCase: tema, receber: false, assistencia: true);
       expect(find.text('Como deseja atender?'), findsOneWidget);
@@ -63,6 +93,25 @@ void main() {
       expect(find.text('Como deseja atender?'), findsOneWidget);
     });
   }
+
+  testWidgets('Caixa permite rolar com fonte ampliada em tela pequena', (tester) async {
+    await _pumpPdv(
+      tester,
+      themeCase: _darkTheme,
+      receber: true,
+      assistencia: true,
+      size: const Size(320, 640),
+      textScale: 1.6,
+    );
+    final venda = find.widgetWithText(Card, 'Nova venda');
+    final assistencia = find.widgetWithText(Card, 'Nova assistência técnica');
+    expect(tester.getRect(venda).bottom, lessThan(tester.getRect(assistencia).top));
+    final operations = find.text('Operações de caixa');
+    await tester.ensureVisible(operations);
+    await tester.pumpAndSettle();
+    expect(operations.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Escolha de atendimento atualiza a contagem no card de vendas', (tester) async {
     final api = _FakeVendaNaoLiquidadaApiClient()..pendentes = [_pendingSale(), _pendingSale()];

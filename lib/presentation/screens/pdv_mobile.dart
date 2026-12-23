@@ -32,6 +32,7 @@ import '../../data/models/recebimento_forma_input.dart';
 import '../../data/models/venda_nao_liquidada_models.dart';
 import '../../data/services/caixa/venda_nao_liquidada_api_client.dart';
 import '../../design_system/themes/six_mobile_palette.dart';
+import '../../design_system/themes/six_mobile_color_scheme.dart';
 import '../../domain/services/caixa/caixa_service.dart';
 import '../../domain/services/operacao/operacao_service.dart';
 import '../../domain/services/operational_procedures/operational_procedure_pending_execution_store.dart';
@@ -1071,6 +1072,104 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
         ScrollController scrollController,
         double topInset,
       ) {
+        if (escolha) {
+          final colors = context.sixMobileColors;
+          final receber = _podeReceber;
+          const gap = 12.0;
+          const buttonHeight = 50.0;
+          return SafeArea(
+            top: false,
+            child: CustomScrollView(
+              controller: scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(gap, topInset, gap, gap),
+                    child: Column(
+                      children: [
+                        if (receber) ...[
+                          _buildSessaoCaixaMobileChip(alignLeft: false),
+                          const SizedBox(height: gap),
+                        ],
+                        Text(
+                          context.t('pdv.start.title'),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                            color: colors.titleText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    // A altura disponível não deve variar durante a rolagem.
+                    final available = constraints.viewportMainAxisExtent -
+                        constraints.precedingScrollExtent -
+                        gap -
+                        (receber ? buttonHeight + gap : 0);
+                    return SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(gap, 0, gap, gap),
+                        child: Column(
+                          children: [
+                            FrenteCaixaCards(
+                              mobile: true,
+                              mobileAvailableHeight: available,
+                              totalVendasAReceber: _totalVendasAReceber,
+                              venda: permissoes.podeRegistrarVendaPdv
+                                  ? () => setState(() => _vendaEscolhida = true)
+                                  : null,
+                              assistencia: permissoes.podeLancarAssistenciaTecnica
+                                  ? _abrirAssistencia
+                                  : null,
+                              receberVenda: receber
+                                  ? () => _abrirRecebiveis(VendasNaoLiquidadasMobileScreen())
+                                  : null,
+                              receberAssistencia: permissoes.podeAcessarRecebiveisOs
+                                  ? () => _abrirRecebiveis(const AtendimentosTecnicosMobileScreen(modoCaixa: true))
+                                  : null,
+                            ),
+                            if (receber) ...[
+                              const SizedBox(height: gap),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 740),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(0, buttonHeight),
+                                      backgroundColor: colors.softAccentSurface,
+                                      foregroundColor: colors.accent,
+                                      side: BorderSide(color: colors.accent),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                    onPressed: _abrirOperacoesCaixaMobile,
+                                    icon: const Icon(Icons.point_of_sale),
+                                    label: Text(
+                                      context.t('web.navigation.operations.cash'),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          );
+        }
         return SafeArea(
           top: false,
           child: ListView(
@@ -1078,18 +1177,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
             physics: AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomPadding),
             children: <Widget>[
-              if (escolha) ...[
-                if (_podeReceber) Align(child: _buildSessaoCaixaMobileChip()),
-                const SizedBox(height: 16),
-                Text(context.t('pdv.start.title'), style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 12),
-                FrenteCaixaCards(mobile: true, totalVendasAReceber: _totalVendasAReceber, venda: permissoes.podeRegistrarVendaPdv ? () => setState(() => _vendaEscolhida = true) : null,
-                  assistencia: permissoes.podeLancarAssistenciaTecnica ? _abrirAssistencia : null,
-                  receberVenda: _podeReceber ? () => _abrirRecebiveis(VendasNaoLiquidadasMobileScreen()) : null,
-                  receberAssistencia: permissoes.podeAcessarRecebiveisOs ? () => _abrirRecebiveis(const AtendimentosTecnicosMobileScreen(modoCaixa: true)) : null),
-                if (_podeReceber) TextButton.icon(onPressed: _abrirOperacoesCaixaMobile,
-                  icon: const Icon(Icons.point_of_sale), label: Text(context.t('web.navigation.operations.cash'))),
-              ] else if (!skeleton && _aguardandoCaixaParaVenda)
+              if (!skeleton && _aguardandoCaixaParaVenda)
                 _buildCaixaObrigatorioNotice()
               else ...<Widget>[
                 SixStaggeredEntry(
