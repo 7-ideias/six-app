@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import '../navigation/mobile_navigation_controller.dart';
 import 'package:sixpos/presentation/screens/produto_list_mobile_screen.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -30,7 +31,7 @@ class _CadastroMobileScreenState extends State<CadastroMobileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('O que deseja fazer?')),
+      appBar: AppBar(title: Text(context.t('interface.oQueDesejaFazer', fallback: 'O que deseja fazer?'))),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

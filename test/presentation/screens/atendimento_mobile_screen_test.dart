@@ -1,3 +1,4 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:sixpos/presentation/navigation/mobile_navigation_controller.dart';
 import '../../support/pdv_permissoes_teste.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -546,6 +547,9 @@ Future<List<String>> _pumpAtendimento(
 
   await tester.pumpWidget(
     MaterialApp(
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData.light(useMaterial3: true),
       darkTheme: ThemeData.dark(useMaterial3: true),
       themeMode:
@@ -592,6 +596,9 @@ Future<List<Widget>> _pumpServicos(
 
   await tester.pumpWidget(
     MaterialApp(
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: MediaQuery(
         data: MediaQueryData(
           disableAnimations: true,
@@ -635,6 +642,9 @@ Future<void> _pumpAtendimentosTecnicosLista(
             ),
           ),
       child: MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: MediaQuery(
           data: MediaQueryData(
             disableAnimations: true,
@@ -681,6 +691,9 @@ Future<List<String>> _pumpNovaVenda(
 
   await tester.pumpWidget(
     MaterialApp(
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: MediaQuery(
         data: MediaQueryData(
           disableAnimations: true,
@@ -726,6 +739,9 @@ Future<void> _pumpPendentesPagamento(
             ),
           ),
       child: MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: MediaQuery(
           data: MediaQueryData(
             disableAnimations: true,

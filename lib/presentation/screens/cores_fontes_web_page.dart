@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 import '../components/web/appearance_palette_preview.dart';
 import '../components/web/appearance_theme_selector.dart';
@@ -214,7 +215,7 @@ class _CoresFontesWebPageState extends State<CoresFontesWebPage> {
                   children: <Widget>[
                     Flexible(
                       child: Text(
-                        'Cores e Fontes',
+                        context.t('interface.coresEFontes', fallback: 'Cores e Fontes'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.headlineSmall?.copyWith(
@@ -245,7 +246,7 @@ class _CoresFontesWebPageState extends State<CoresFontesWebPage> {
           const SizedBox(width: 16),
           IconButton.filledTonal(
             onPressed: _fechar,
-            tooltip: 'Fechar',
+            tooltip: context.t('interface.fechar', fallback: 'Fechar'),
             icon: const Icon(Icons.close_rounded),
           ),
         ],
@@ -401,7 +402,7 @@ class _CoresFontesWebPageState extends State<CoresFontesWebPage> {
           OutlinedButton.icon(
             onPressed: _restaurarPadrao,
             icon: const Icon(Icons.restart_alt_rounded),
-            label: const Text('Restaurar padrão'),
+            label: Text(context.t('interface.restaurarPadrao', fallback: 'Restaurar padrão')),
           ),
           const SizedBox(width: 12),
           FilledButton.icon(

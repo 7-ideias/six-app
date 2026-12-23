@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
 class SeguimentoSelecionarMobileScreen extends StatefulWidget {
@@ -128,7 +129,7 @@ class _SeguimentoSelecionarMobileScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Selecionar segmentos'),
+        title: Text(context.t('interface.selecionarSegmentos', fallback: 'Selecionar segmentos')),
         centerTitle: true,
       ),
       floatingActionButton: FloatingActionButton(
@@ -167,7 +168,7 @@ class _SeguimentoSelecionarMobileScreenState
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: 'Buscar',
+                hintText: context.t('interface.buscarAlternativo', fallback: 'Buscar'),
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
                 fillColor: Colors.grey.shade100,

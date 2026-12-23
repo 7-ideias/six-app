@@ -121,6 +121,7 @@ class WebAuthenticatedBootstrapService {
     required OnboardingInicialProvider onboardingProvider,
   }) async {
     final profile = UsuarioService().buscarDadosDoUsuario_atualizaProviders();
+    final revision = AuthService.sessionRevision;
     await Future.wait<void>([
       profile.then<void>((_) {}),
       autorizacoesProvider.carregarAutorizacoesDoUsuarioLogado(force: true),
@@ -135,6 +136,7 @@ class WebAuthenticatedBootstrapService {
         apiClient: HttpRegionalizacaoApiClient(),
       );
       final regionalizacao = await regionalizacaoService.buscarRegionalizacao();
+      if (revision != AuthService.sessionRevision) return;
       await localeProvider.applyAuthenticatedLocale(
         idiomaDePreferencia: idiomaDePreferencia,
         idiomaDaJornada: onboardingProvider.idiomaDaJornadaPendente,
@@ -143,6 +145,7 @@ class WebAuthenticatedBootstrapService {
       );
     } catch (e) {
       debugPrint('Erro ao aplicar idioma/regionalização no login web: $e');
+      if (revision != AuthService.sessionRevision) return;
       await localeProvider.applyAuthenticatedLocale(
         idiomaDePreferencia: idiomaDePreferencia,
         idiomaDaJornada: onboardingProvider.idiomaDaJornadaPendente,

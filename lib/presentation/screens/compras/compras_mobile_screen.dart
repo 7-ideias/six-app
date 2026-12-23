@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/produto_service.dart';
@@ -69,15 +71,15 @@ class _ComprasMobileScreenState extends State<ComprasMobileScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Compras'),
+        title: Text(context.t('interface.compras', fallback: 'Compras')),
         actions: [
           IconButton(onPressed: _loading ? null : _reload,
-            tooltip: 'Atualizar compras', icon: const Icon(Icons.refresh_rounded),),
+            tooltip: context.t('interface.atualizarCompras', fallback: 'Atualizar compras'), icon: const Icon(Icons.refresh_rounded),),
           if (context.watch<ColaboradorAutorizacoesProvider?>()?.ehAdministrador == true)
-            IconButton(onPressed: _editarPermissoes, tooltip: 'Permissões de compras',
+            IconButton(onPressed: _editarPermissoes, tooltip: context.t('interface.permissoesDeCompras', fallback: 'Permissões de compras'),
               icon: const Icon(Icons.admin_panel_settings_outlined),),
           if (_acesso.criar)
-          IconButton(onPressed: () => _abrir(), tooltip: 'Nova compra',
+          IconButton(onPressed: () => _abrir(), tooltip: context.t('interface.novaCompra', fallback: 'Nova compra'),
             icon: const Icon(Icons.add_rounded),),
         ],
       ),
@@ -85,20 +87,20 @@ class _ComprasMobileScreenState extends State<ComprasMobileScreen> {
           : _erro != null
               ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(_erro!, textAlign: TextAlign.center),
-                  OutlinedButton(onPressed: _reload, child: const Text('Tentar novamente'),),
+                  OutlinedButton(onPressed: _reload, child: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),),
                 ],),)
               : RefreshIndicator(
                   onRefresh: _reload,
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      Text('Compras deste comércio', style: theme.textTheme.titleMedium,),
+                      Text(context.t('interface.comprasDesteComercio', fallback: 'Compras deste comércio'), style: theme.textTheme.titleMedium,),
                       const SizedBox(height: 6),
-                      const Text('Contas a pagar na confirmação; entrada de estoque no recebimento.',),
+                      Text(context.t('interface.contasAPagarNaConfirmacaoEntradaDeEstoqueNo', fallback: 'Contas a pagar na confirmação; entrada de estoque no recebimento.'),),
                       const SizedBox(height: 14),
                       if (_compras.isEmpty)
-                        const Padding(padding: EdgeInsets.all(36),
-                          child: Text('Nenhuma compra cadastrada.'),),
+                        Padding(padding: EdgeInsets.all(36),
+                          child: Text(context.t('interface.nenhumaCompraCadastrada', fallback: 'Nenhuma compra cadastrada.')),),
                       for (final compra in _compras)
                         Card(
                           margin: const EdgeInsets.only(bottom: 10),
@@ -106,16 +108,16 @@ class _ComprasMobileScreenState extends State<ComprasMobileScreen> {
                             onTap: () => _abrir(compra),
                             leading: const CircleAvatar(child: Icon(Icons.shopping_cart_outlined),),
                             title: NovoAcesso(_acesso.editar && compra['status'] == 'RASCUNHO' ? PermissaoColaborador.comprasEdit : null, child: Text(compra['fornecedorNome']?.toString().isNotEmpty == true
-                                ? compra['fornecedorNome'].toString() : 'Rascunho sem fornecedor',)),
+                                ? compra['fornecedorNome'].toString() : context.t('purchases.noSupplier', fallback: 'Rascunho sem fornecedor'),)),
                             subtitle: Text([
-                              'Status: ${compra['status'] ?? '-'}',
+                              '${context.t('purchases.status', fallback: 'Status')}: ${_statusLabel(context, compra['status'] ?? '-')}',
                               if (compra['status'] == 'CONFIRMADA')
-                                'Estoque: ${compra['statusRecebimento'] ?? 'PENDENTE'}',
+                                '${context.t('purchases.inventory', fallback: 'Estoque')}: ${_statusLabel(context, compra['statusRecebimento'] ?? 'PENDENTE')}',
                               if (compra['status'] == 'CONFIRMADA' &&
                                   compra['integracaoFinanceiraStatus'] != null)
-                                'Financeiro: ${compra['integracaoFinanceiraStatus']}',
+                                '${context.t('purchases.finance', fallback: 'Financeiro')}: ${_statusLabel(context, compra['integracaoFinanceiraStatus'])}',
                               if (compra['numeroDocumento'] != null)
-                                'Documento: ${compra['numeroDocumento']}',
+                                '${context.t('purchases.doc', fallback: 'Documento')}: ${compra['numeroDocumento']}',
                             ].join(' · '),),
                             trailing: Column(mainAxisSize: MainAxisSize.min,
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -133,7 +135,7 @@ class _ComprasMobileScreenState extends State<ComprasMobileScreen> {
                 ),
       floatingActionButton: !_acesso.criar ? null : FloatingActionButton.extended(
         onPressed: () => _abrir(), icon: const Icon(Icons.add_rounded),
-        label: NovoAcesso(PermissaoColaborador.comprasCreate, child: const Text('Nova compra')),
+        label: NovoAcesso(PermissaoColaborador.comprasCreate, child: Text(context.t('interface.novaCompra', fallback: 'Nova compra'))),
       ),
     );
   }
@@ -184,9 +186,9 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
     acrescimos = TextEditingController(text: input(c['outrosAcrescimos'] ?? 0),);
     cotacao = TextEditingController(text: input(c['cotacao'] ?? 1));
     parcelas = TextEditingController(text: c['quantidadeParcelas']?.toString() ?? '1',);
-    vencimento = TextEditingController(text: c['primeiroVencimento']?.toString() ??
-          context.read<LocaleSettingsProvider>()
-              .calendarNow.add(const Duration(days: 30)).toIso8601String().substring(0, 10),);
+    final due = DateTime.tryParse(c['primeiroVencimento']?.toString() ?? '') ??
+        region.calendarNow.add(const Duration(days: 30));
+    vencimento = TextEditingController(text: region.formatDate(due));
     for (final item in (c['itens'] as List? ?? [])) {
       if (item is Map) itens.add(Map<String, dynamic>.from(item));
     }
@@ -231,6 +233,9 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
   double number(String value) =>
       context.read<LocaleSettingsProvider>().tryParseAmount(value) ?? 0;
 
+  DateTime? _dueDate() => DateFormat(context.read<LocaleSettingsProvider>().dateFormat, 'en_US')
+      .tryParseStrict(vencimento.text.trim());
+
   Map<String, dynamic> _payload() => {
     'versao': widget.inicial?['versao'],
     'fornecedorId': fornecedorId,
@@ -254,7 +259,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
     'jaPago': false,
     'formaPagamento': '',
     'quantidadeParcelas': int.tryParse(parcelas.text) ?? 1,
-    'primeiroVencimento': vencimento.text,
+    'primeiroVencimento': _dueDate()?.toIso8601String().substring(0, 10),
     'intervaloDias': 30,
     'contaFinanceira': '',
     'observacaoFinanceira': '',
@@ -267,7 +272,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
     if (confirmar && (fornecedorId == null || itens.isEmpty ||
         documento.text.trim().isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Para confirmar, informe fornecedor, documento e itens.',),),);
+        SnackBar(content: Text(context.t('interface.paraConfirmarInformeFornecedorDocumentoEItens', fallback: 'Para confirmar, informe fornecedor, documento e itens.'),),),);
       return;
     }
     setState(() => busy = true);
@@ -302,7 +307,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
       if (ok == true && mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Falha ao abrir recebimento: $e')),);
+        SnackBar(content: Text('${context.t('purchases.receiveError', fallback: 'Falha ao abrir recebimento')}: $e')),);
     }
   }
 
@@ -315,13 +320,13 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(confirmado['integracaoFinanceiraStatus'] == 'CONCLUIDA'
-            ? 'Compra confirmada e contas a pagar geradas.'
-            : 'Compra confirmada. Integração financeira pendente.',),
+            ? context.t('purchases.created', fallback: 'Compra confirmada e contas a pagar geradas.')
+            : context.t('purchases.pendingSync', fallback: 'Compra confirmada. Integração financeira pendente.'),),
       ),);
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Não foi possível confirmar: $e')),);
+        SnackBar(content: Text('${context.t('purchases.confirmError', fallback: 'Não foi possível confirmar')}: $e')),);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -336,13 +341,13 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(atualizado['integracaoFinanceiraStatus'] == 'CONCLUIDA'
-            ? 'Parcelas criadas na Agenda Financeira.'
-            : 'Sincronização financeira pendente; reprocessamento automático ativo.',),
+            ? context.t('purchases.scheduled', fallback: 'Parcelas criadas na Agenda Financeira.')
+            : context.t('purchases.retry', fallback: 'Sincronização financeira pendente; reprocessamento automático ativo.'),),
       ),);
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao sincronizar financeiro: $e')),);
+        SnackBar(content: Text('${context.t('purchases.syncError', fallback: 'Erro ao sincronizar financeiro')}: $e')),);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -354,13 +359,13 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
     try {
       final motivo = await showDialog<String>(context: context, builder: (ctx) =>
         AlertDialog(
-          title: const Text('Cancelar compra'),
+          title: Text(context.t('interface.cancelarCompra', fallback: 'Cancelar compra')),
           content: TextField(controller: reason,
-            decoration: const InputDecoration(labelText: 'Motivo obrigatório',),),
+            decoration: InputDecoration(labelText: context.t('interface.motivoObrigatorio', fallback: 'Motivo obrigatório'),),),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Voltar'),),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.t('interface.voltar', fallback: 'Voltar')),),
             FilledButton(onPressed: () => Navigator.pop(ctx, reason.text),
-              child: const Text('Cancelar compra'),),
+              child: Text(context.t('interface.cancelarCompra', fallback: 'Cancelar compra')),),
           ],
         ),
       );
@@ -390,12 +395,12 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
                 MediaQuery.viewInsetsOf(ctx).bottom + 16,),
             child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Adicionar item', style: Theme.of(ctx).textTheme.titleLarge,),
+                Text(context.t('interface.adicionarItem', fallback: 'Adicionar item'), style: Theme.of(ctx).textTheme.titleLarge,),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: productId,
-                  decoration: const InputDecoration(labelText: 'Produto cadastrado (opcional)',),
-                  items: [const DropdownMenuItem(value: '', child: Text('Item avulso'),),
+                  decoration: InputDecoration(labelText: context.t('interface.produtoCadastradoOpcional', fallback: 'Produto cadastrado (opcional)'),),
+                  items: [DropdownMenuItem(value: '', child: Text(context.t('interface.itemAvulso', fallback: 'Item avulso')),),
                     ...produtos.where((p) => p.id != null).map((p) =>
                       DropdownMenuItem(value: p.id!, child: Text(p.nomeProduto,
                           overflow: TextOverflow.ellipsis,),),),],
@@ -406,11 +411,11 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
                   }),
                 ),
                 TextField(controller: descricao,
-                  decoration: const InputDecoration(labelText: 'Descrição',),),
+                  decoration: InputDecoration(labelText: context.t('interface.descricao', fallback: 'Descrição'),),),
                 TextField(controller: quantidade, keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Quantidade',),),
+                  decoration: InputDecoration(labelText: context.t('interface.quantidade', fallback: 'Quantidade'),),),
                 TextField(controller: custo, keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Custo unitário',),),
+                  decoration: InputDecoration(labelText: context.t('interface.custoUnitario', fallback: 'Custo unitário'),),),
                 const SizedBox(height: 12),
                 FilledButton(onPressed: () {
                   if (descricao.text.trim().isEmpty || number(quantidade.text) <= 0) return;
@@ -425,7 +430,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
                     'desconto': 0, 'acrescimo': 0,
                     'movimentaEstoque': productId != null && productId!.isNotEmpty,
                   });
-                }, child: const Text('Adicionar item'),),
+                }, child: Text(context.t('interface.adicionarItem', fallback: 'Adicionar item')),),
               ],),),
           );
         },),
@@ -441,34 +446,35 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
     controller: c, enabled: !readOnly,
     keyboardType: keyboard,
     decoration: InputDecoration(labelText: title, border: const OutlineInputBorder(),),
-    validator: (v) => mandatory && (v?.trim().isEmpty ?? true) ? 'Obrigatório' : null,
+    validator: (v) => mandatory && (v?.trim().isEmpty ?? true) ? context.t('purchases.required', fallback: 'Obrigatório') : null,
   );
 
   @override
   Widget build(BuildContext context) {
+    final region = context.watch<LocaleSettingsProvider>();
     registrarAcessoVisivel(context, widget.inicial == null ? PermissaoColaborador.comprasCreate : readOnly ? null : PermissaoColaborador.comprasEdit);
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.inicial == null ? 'Nova compra' :
-        'Compra ${widget.inicial!['numero'] ?? ''}',),),
+      appBar: AppBar(title: Text(widget.inicial == null ? context.t('interface.novaCompra', fallback: 'Nova compra') :
+        '${context.t('purchases.purchase', fallback: 'Compra')} ${widget.inicial!['numero'] ?? ''}',),),
       body: loading ? const Center(child: CircularProgressIndicator()) :
         error != null ? Center(child: Text(error!)) :
         Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('Ao confirmar: contas a pagar na Agenda. Estoque somente ao registrar a entrega.',),
+          Text(context.t('interface.aoConfirmarContasAPagarNaAgendaEstoqueSomente', fallback: 'Ao confirmar: contas a pagar na Agenda. Estoque somente ao registrar a entrega.'),),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
             value: fornecedorId,
-            decoration: const InputDecoration(labelText: 'Fornecedor', border: OutlineInputBorder(),),
+            decoration: InputDecoration(labelText: context.t('interface.fornecedor', fallback: 'Fornecedor'), border: OutlineInputBorder(),),
             items: fornecedores.map((f) => DropdownMenuItem(
               value: f.id, child: Text(f.nome, overflow: TextOverflow.ellipsis,),),).toList(),
             onChanged: readOnly ? null : (v) => setState(() => fornecedorId = v),
           ),
           const SizedBox(height: 12),
-          _field(documento, 'Número do documento fiscal'),
+          _field(documento, context.t('compras.field.documentNumber', fallback: 'Número do documento fiscal')),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             value: moeda,
-            decoration: const InputDecoration(labelText: 'Moeda da compra',),
+            decoration: InputDecoration(labelText: context.t('interface.moedaDaCompra', fallback: 'Moeda da compra'),),
             items: [moeda, moedaContabil,
                 if (context.watch<LocaleSettingsProvider>().allowMultipleCurrencies)
                   ...const ['BRL', 'USD', 'EUR', 'PLN', 'ARS', 'MXN', 'COP', 'CLP']]
@@ -482,55 +488,58 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
           ),
           if (moeda != moedaContabil) ...[
             const SizedBox(height: 12),
-            _field(cotacao, 'Cotação para $moedaContabil', mandatory: true,
+            _field(cotacao, '${context.t('purchases.rate', fallback: 'Cotação')} · $moedaContabil', mandatory: true,
               keyboard: const TextInputType.numberWithOptions(decimal: true,),),
           ],
           const SizedBox(height: 16),
           Row(children: [
-            Expanded(child: Text('Itens (${itens.length})', style: theme.textTheme.titleMedium,),),
+            Expanded(child: Text('${context.t('interface.itens', fallback: 'Itens')} (${itens.length})', style: theme.textTheme.titleMedium,),),
             if (!readOnly) IconButton(onPressed: _adicionarItem,
               icon: const Icon(Icons.add_circle_outline_rounded),),
           ],),
           for (int i = 0; i < itens.length; i++)
             Card(child: ListTile(
               title: Text(itens[i]['descricao']?.toString() ?? ''),
-              subtitle: Text('Quantidade ${itens[i]['quantidade']} · ${itens[i]['valorUnitario']}',),
+              subtitle: Text("${context.t('interface.quantidade', fallback: 'Quantidade')} ${region.formatQuantity(region.parseApiNumber(itens[i]['quantidade']))} · ${region.formatMoneyFor(region.parseApiNumber(itens[i]['valorUnitario']), moeda)}" ,),
               trailing: readOnly ? null : IconButton(icon: const Icon(Icons.delete_outline),
                 onPressed: () => setState(() => itens.removeAt(i)),),
             ),),
           const SizedBox(height: 16),
-          _field(frete, 'Frete', keyboard: TextInputType.number),
+          _field(frete, context.t('compras.field.freight', fallback: 'Frete'), keyboard: TextInputType.number),
           const SizedBox(height: 12),
-          _field(desconto, 'Desconto geral', keyboard: TextInputType.number,),
+          _field(desconto, context.t('compras.field.generalDiscount', fallback: 'Desconto geral'), keyboard: TextInputType.number,),
           const SizedBox(height: 12),
-          _field(acrescimos, 'Outros acréscimos', keyboard: TextInputType.number,),
+          _field(acrescimos, context.t('compras.field.otherAdditions', fallback: 'Outros acréscimos'), keyboard: TextInputType.number,),
           SwitchListTile.adaptive(
-            title: const Text('Previsão de contas a pagar'),
-            subtitle: const Text('Ao confirmar, gera títulos na Agenda. Registre os pagamentos na Agenda Financeira.',),
+            title: Text(context.t('interface.previsaoDeContasAPagar', fallback: 'Previsão de contas a pagar')),
+            subtitle: Text(context.t('purchases.payments', fallback: 'Ao confirmar, gera títulos na Agenda. Registre os pagamentos na Agenda Financeira.')),
             value: gerarContaPagar, onChanged: readOnly ? null :
               (v) => setState(() => gerarContaPagar = v),
           ),
           if (gerarContaPagar) ...[
-            _field(parcelas, 'Quantidade de parcelas', keyboard: TextInputType.number,),
+            _field(parcelas, context.t('compras.field.installments', fallback: 'Quantidade de parcelas'), keyboard: TextInputType.number,),
             const SizedBox(height: 12),
-            _field(vencimento, 'Primeiro vencimento (AAAA-MM-DD)'),
+            TextFormField(controller: vencimento, enabled: !readOnly,
+              decoration: InputDecoration(labelText: context.t('compras.field.firstDueDate', fallback: 'Primeiro vencimento'),
+                hintText: region.dateFormat, border: const OutlineInputBorder()),
+              validator: (_) => _dueDate() == null ? region.dateFormat : null),
           ],
           const SizedBox(height: 12),
-          _field(observacoes, 'Observações'),
+          _field(observacoes, context.t('compras.field.notes', fallback: 'Observações')),
           const SizedBox(height: 24),
           if (!readOnly) ...[
-            OutlinedButton(onPressed: busy ? null : _salvar, child: const Text('Salvar rascunho'),),
+            OutlinedButton(onPressed: busy ? null : _salvar, child: Text(context.t('interface.salvarRascunho', fallback: 'Salvar rascunho')),),
             const SizedBox(height: 10),
             if (widget.acesso.confirmar)
             FilledButton(onPressed: busy ? null : () => _salvar(confirmar: true),
-              child: NovoAcesso(PermissaoColaborador.comprasConfirm, child: Text(busy ? 'Salvando...' : 'Confirmar compra',)),),
+              child: NovoAcesso(PermissaoColaborador.comprasConfirm, child: Text(busy ? context.t('purchases.saving', fallback: 'Salvando...') : context.t('purchases.confirmPurchase', fallback: 'Confirmar compra'),)),),
           ],
           if (readOnly && widget.inicial != null &&
               widget.inicial!['status'] == 'RASCUNHO' && widget.acesso.confirmar) ...[
             FilledButton.icon(
               onPressed: busy ? null : _confirmarRascunhoExistente,
               icon: const Icon(Icons.check_circle_outline),
-              label: NovoAcesso(PermissaoColaborador.comprasConfirm, child: const Text('Confirmar rascunho')),
+              label: NovoAcesso(PermissaoColaborador.comprasConfirm, child: Text(context.t('interface.confirmarRascunho', fallback: 'Confirmar rascunho'))),
             ),
           ],
           if (widget.inicial != null && widget.inicial!['status'] == 'CONFIRMADA') ...[
@@ -538,9 +547,9 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
             Card(child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Financeiro: ${widget.inicial!['integracaoFinanceiraStatus'] ?? 'Compra legada'}',),
+                Text('${context.t('purchases.finance', fallback: 'Financeiro')}: ${_statusLabel(context, widget.inicial!['integracaoFinanceiraStatus'] ?? 'Compra legada')}',),
                 const SizedBox(height: 5),
-                Text('Estoque: ${widget.inicial!['statusRecebimento'] ?? 'PENDENTE'}',),
+                Text('${context.t('purchases.inventory', fallback: 'Estoque')}: ${_statusLabel(context, widget.inicial!['statusRecebimento'] ?? 'PENDENTE')}',),
               ],),
             ),),
             const SizedBox(height: 8),
@@ -548,7 +557,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
             FilledButton.icon(
               onPressed: busy ? null : _receber,
               icon: const Icon(Icons.inventory_2_outlined),
-              label: NovoAcesso(PermissaoColaborador.comprasReceive, child: const Text('Receber mercadorias')),
+              label: NovoAcesso(PermissaoColaborador.comprasReceive, child: Text(context.t('interface.receberMercadorias', fallback: 'Receber mercadorias'))),
             ),
             if (widget.acesso.confirmar && <String>['PENDENTE', 'ERRO']
                 .contains(widget.inicial!['integracaoFinanceiraStatus'],)) ...[
@@ -556,16 +565,31 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
               OutlinedButton.icon(
                 onPressed: busy ? null : _reconciliarFinanceiro,
                 icon: const Icon(Icons.sync_rounded),
-                label: const Text('Reprocessar financeiro'),
+                label: Text(context.t('interface.reprocessarFinanceiro', fallback: 'Reprocessar financeiro')),
               ),
             ],
           ],
           if (widget.acesso.cancelar && widget.inicial != null && widget.inicial!['status'] != 'CANCELADA') ...[
             const SizedBox(height: 12),
             TextButton(onPressed: busy ? null : _cancelar,
-              child: NovoAcesso(PermissaoColaborador.comprasCancel, child: const Text('Cancelar compra')),),
+              child: NovoAcesso(PermissaoColaborador.comprasCancel, child: Text(context.t('interface.cancelarCompra', fallback: 'Cancelar compra'))),),
           ],
         ],),),
     );
   }
 }
+
+String _statusLabel(BuildContext context, Object? code) => switch (code) {
+  'RASCUNHO' => context.t('purchases.rascunho', fallback: 'Rascunho'),
+  'CONFIRMADA' => context.t('purchases.confirmada', fallback: 'Confirmada'),
+  'CANCELADA' => context.t('purchases.cancelada', fallback: 'Cancelada'),
+  'PENDENTE' => context.t('purchases.pendente', fallback: 'Pendente'),
+  'PARCIAL' => context.t('purchases.parcial', fallback: 'Parcial'),
+  'RECEBIDA' => context.t('purchases.recebida', fallback: 'Recebida'),
+  'TOTAL' => context.t('purchases.total', fallback: 'Total'),
+  'CONCLUIDA' => context.t('purchases.concluida', fallback: 'Concluída'),
+  'NAO_APLICAVEL' => context.t('purchases.nao_aplicavel', fallback: 'Não aplicável'),
+  'ERRO' => context.t('purchases.erro', fallback: 'Erro'),
+  'Compra legada' => context.t('purchases.compra_legada', fallback: 'Compra legada'),
+  _ => code?.toString() ?? '—',
+};

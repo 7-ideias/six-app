@@ -207,7 +207,7 @@ class _DesempenhoColaboradorWebPageState
               Icon(Icons.warning_amber_rounded, color: tokens.warning),
               const SizedBox(height: 10),
               Text(
-                'Não foi possível carregar o desempenho.',
+                context.t('interface.naoFoiPossivelCarregarODesempenho', fallback: 'Não foi possível carregar o desempenho.'),
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: tokens.primaryText,
                   fontWeight: FontWeight.w900,
@@ -227,7 +227,7 @@ class _DesempenhoColaboradorWebPageState
               FilledButton.icon(
                 onPressed: _load,
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Tentar novamente'),
+                label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
                 style: _filledCtaStyle(),
               ),
             ],
@@ -477,7 +477,7 @@ class _DesempenhoColaboradorWebPageState
       action: IconButton(
         onPressed: _load,
         icon: const Icon(Icons.refresh_rounded),
-        tooltip: 'Atualizar',
+        tooltip: context.t('interface.atualizar', fallback: 'Atualizar'),
         style: _iconActionStyle(),
       ),
       child:
@@ -585,7 +585,7 @@ class _DesempenhoColaboradorWebPageState
       action: IconButton(
         onPressed: _saving ? null : () => _openGoalForm(),
         icon: const Icon(Icons.add_rounded),
-        tooltip: 'Nova meta',
+        tooltip: context.t('interface.novaMeta', fallback: 'Nova meta'),
         style: _iconActionStyle(),
       ),
       child:
@@ -921,7 +921,7 @@ class _GoalFormState extends State<_GoalForm> {
               ),
               const SizedBox(height: 14),
               Text(
-                'Indicador',
+                context.t('interface.indicador', fallback: 'Indicador'),
                 style: theme.textTheme.titleSmall?.copyWith(
                   color: tokens.primaryText,
                   fontWeight: FontWeight.w900,
@@ -969,7 +969,7 @@ class _GoalFormState extends State<_GoalForm> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: _inputDecoration(labelText: 'Valor alvo'),
+                      decoration: _inputDecoration(labelText: context.t('interface.valorAlvo', fallback: 'Valor alvo')),
                       validator: _validatePositiveNumber,
                     ),
                   ),
@@ -981,7 +981,7 @@ class _GoalFormState extends State<_GoalForm> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: _inputDecoration(labelText: 'Peso'),
+                      decoration: _inputDecoration(labelText: context.t('interface.peso', fallback: 'Peso')),
                       validator: _validatePositiveNumber,
                     ),
                   ),
@@ -994,7 +994,7 @@ class _GoalFormState extends State<_GoalForm> {
                     child: TextFormField(
                       controller: _inicioController,
                       decoration: _inputDecoration(
-                        labelText: 'Início',
+                        labelText: context.t('interface.inicio', fallback: 'Início'),
                         hintText: context.read<LocaleSettingsProvider>().dateFormat,
                       ),
                       validator: _validateDate,
@@ -1005,7 +1005,7 @@ class _GoalFormState extends State<_GoalForm> {
                     child: TextFormField(
                       controller: _fimController,
                       decoration: _inputDecoration(
-                        labelText: 'Fim',
+                        labelText: context.t('interface.fim', fallback: 'Fim'),
                         hintText: context.read<LocaleSettingsProvider>().dateFormat,
                       ),
                       validator: _validateDate,
@@ -1136,8 +1136,8 @@ class _GoalFormState extends State<_GoalForm> {
     final DateTime fim = _parseDate(_fimController.text)!;
     if (fim.isBefore(inicio)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('A data final não pode ser menor que a inicial.'),
+        SnackBar(
+          content: Text(context.t('interface.aDataFinalNaoPodeSerMenorQueA', fallback: 'A data final não pode ser menor que a inicial.')),
         ),
       );
       return;
@@ -1217,7 +1217,7 @@ class _ParticipantSelectorDialog extends StatelessWidget {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  'Selecionar participante',
+                  context.t('interface.selecionarParticipante', fallback: 'Selecionar participante'),
                   style: theme.textTheme.titleLarge?.copyWith(
                     color: tokens.primaryText,
                     fontWeight: FontWeight.w900,

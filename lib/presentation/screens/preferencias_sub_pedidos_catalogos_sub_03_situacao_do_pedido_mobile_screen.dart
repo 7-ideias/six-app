@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
 class SituacaoDoPedidoMobileScreen extends StatefulWidget {
@@ -27,16 +28,16 @@ class _SituacaoDoPedidoMobileScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Situação do pedido'),
+        title: Text(context.t('interface.situacaoDoPedido', fallback: 'Situação do pedido')),
         leading: const BackButton(),
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Isto é crucial pra organizar seu negócio.',
+              context.t('interface.istoECrucialPraOrganizarSeuNegocio', fallback: 'Isto é crucial pra organizar seu negócio.'),
               style: TextStyle(fontSize: 14),
             ),
           ),

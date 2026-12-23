@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/screens/seguimento_selecionar_mobile_screen.dart';
 import 'package:flutter/material.dart';
 
@@ -18,14 +19,14 @@ class _SeguimentoMobileScreenState extends State<SeguimentoMobileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Seguimento')),
+      appBar: AppBar(title: Text(context.t('interface.seguimento', fallback: 'Seguimento'))),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Segmentos selecionados',
+            Text(
+              context.t('interface.segmentosSelecionados', fallback: 'Segmentos selecionados'),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
@@ -70,7 +71,7 @@ class _SeguimentoMobileScreenState extends State<SeguimentoMobileScreen> {
                   );
                 },
                 icon: const Icon(Icons.edit),
-                label: const Text('Editar segmentos'),
+                label: Text(context.t('interface.editarSegmentos', fallback: 'Editar segmentos')),
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,

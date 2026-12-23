@@ -593,7 +593,7 @@ class _ClientesUsuarioMobileScreenState
       children: <Widget>[
         Expanded(
           child: Text(
-            'Clientes encontrados',
+            context.t('interface.clientesEncontrados', fallback: 'Clientes encontrados'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(
@@ -1072,7 +1072,7 @@ class _ClientesUsuarioMobileScreenState
         controller: _search,
         onChanged: (String value) => setState(() => _filter = value),
         decoration: InputDecoration(
-          hintText: 'Buscar cliente...',
+          hintText: context.t('interface.buscarCliente', fallback: 'Buscar cliente...'),
           prefixIcon: Icon(Icons.search_rounded),
           suffixIcon:
               _search.text.isEmpty
@@ -1250,7 +1250,7 @@ class _ClientesUsuarioMobileScreenState
           ),
           SizedBox(height: 12),
           Text(
-            'Nenhum cliente encontrado',
+            context.t('interface.nenhumClienteEncontrado', fallback: 'Nenhum cliente encontrado'),
             style: TextStyle(
               color: _titleTextColor,
               fontWeight: FontWeight.w900,
@@ -1258,7 +1258,7 @@ class _ClientesUsuarioMobileScreenState
           ),
           SizedBox(height: 5),
           Text(
-            'Cadastre clientes para vender, atender e controlar fiado.',
+            context.t('interface.cadastreClientesParaVenderAtenderEControlarFiado', fallback: 'Cadastre clientes para vender, atender e controlar fiado.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: _mutedTextColor),
           ),
@@ -1293,7 +1293,7 @@ class _ClientesUsuarioMobileScreenState
               FilledButton.icon(
                 onPressed: _reload,
                 icon: Icon(Icons.refresh_rounded),
-                label: Text('Tentar novamente'),
+                label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
               ),
             ],
           ),
@@ -1400,7 +1400,7 @@ class _ClientesUsuarioMobileScreenState
                           ),
                         ),
                         if (_canEdit) NovoAcesso(PermissaoColaborador.clientes, child: IconButton(
-                          tooltip: 'Editar cliente',
+                          tooltip: context.t('interface.editarCliente', fallback: 'Editar cliente'),
                           onPressed: () {
                             Navigator.of(bottomSheetContext).pop();
                             _openForm(cliente: cliente);

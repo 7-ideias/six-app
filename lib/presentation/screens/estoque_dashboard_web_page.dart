@@ -127,7 +127,7 @@ class _EstoqueDashboardWebPageState extends State<EstoqueDashboardWebPage> {
                     OutlinedButton.icon(
                       onPressed: _reload,
                       icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Atualizar'),
+                      label: Text(context.t('interface.atualizar', fallback: 'Atualizar')),
                       style: _headerOutlinedButtonStyle(tokens),
                     ),
                     FilledButton.icon(
@@ -135,20 +135,20 @@ class _EstoqueDashboardWebPageState extends State<EstoqueDashboardWebPage> {
                           widget.onEntradaEstoque ??
                           () => _openMovement(StockMovementType.entry),
                       icon: const Icon(Icons.add_box_outlined),
-                      label: const Text('Entrada'),
+                      label: Text(context.t('interface.entrada', fallback: 'Entrada')),
                     ),
                     OutlinedButton.icon(
                       onPressed:
                           widget.onSaidaEstoque ??
                           () => _openMovement(StockMovementType.exit),
                       icon: const Icon(Icons.indeterminate_check_box_outlined),
-                      label: const Text('Saída'),
+                      label: Text(context.t('interface.saida', fallback: 'Saída')),
                       style: _headerOutlinedButtonStyle(tokens),
                     ),
                     OutlinedButton.icon(
                       onPressed: widget.onOpenListaCompleta,
                       icon: const Icon(Icons.table_rows_rounded),
-                      label: const Text('Produtos'),
+                      label: Text(context.t('interface.produtosAlternativo', fallback: 'Produtos')),
                       style: _headerOutlinedButtonStyle(tokens),
                     ),
                   ],
@@ -788,7 +788,7 @@ class _EstoqueDashboardWebPageState extends State<EstoqueDashboardWebPage> {
             Icon(Icons.cloud_off_rounded, size: 42, color: tokens.danger),
             const SizedBox(height: 14),
             Text(
-              'Não foi possível carregar o estoque.',
+              context.t('interface.naoFoiPossivelCarregarOEstoque', fallback: 'Não foi possível carregar o estoque.'),
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium?.copyWith(
                 color: tokens.primaryText,
@@ -807,7 +807,7 @@ class _EstoqueDashboardWebPageState extends State<EstoqueDashboardWebPage> {
             FilledButton.icon(
               onPressed: _reload,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Tentar novamente'),
+              label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
             ),
           ],
         ),

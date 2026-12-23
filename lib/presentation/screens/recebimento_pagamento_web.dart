@@ -870,7 +870,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             color: Theme.of(context).colorScheme.primary,
             size: 34,
           ),
-          title: const SixWebAlertTitle(child: Text('Operação concluída')),
+          title: SixWebAlertTitle(child: Text(context.t('interface.operacaoConcluida', fallback: 'Operação concluída'))),
           content: Text(
             'Venda enviada com sucesso.\nUUID: $uuidOperacao\n\nDeseja imprimir o comprovante agora?',
           ),
@@ -879,13 +879,13 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
               onPressed: () {
                 Navigator.of(context).pop(_DecisaoImpressao.naoImprimir);
               },
-              child: const Text('Não imprimir'),
+              child: Text(context.t('interface.naoImprimir', fallback: 'Não imprimir')),
             ),
             OutlinedButton(
               onPressed: () {
                 Navigator.of(context).pop(_DecisaoImpressao.imprimirA4);
               },
-              child: const Text('Imprimir A4'),
+              child: Text(context.t('interface.imprimirA4', fallback: 'Imprimir A4')),
             ),
             FilledButton(
               onPressed: () {
@@ -893,7 +893,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
                   context,
                 ).pop(_DecisaoImpressao.imprimirCupomTermico);
               },
-              child: const Text('Imprimir cupom'),
+              child: Text(context.t('interface.imprimirCupom', fallback: 'Imprimir cupom')),
             ),
           ],
         );
@@ -1079,9 +1079,9 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             if (!mounted) return;
             if (!downloadIniciado) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
+                SnackBar(
                   content: Text(
-                    'Comprovante gerado, mas o navegador bloqueou o download.',
+                    context.t('interface.comprovanteGeradoMasONavegadorBloqueouODownload', fallback: 'Comprovante gerado, mas o navegador bloqueou o download.'),
                   ),
                 ),
               );

@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -322,11 +323,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ),
                       overlayColor: Colors.white.withValues(alpha: 0.12),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Vamos lá',
+                          context.t('interface.vamosLa', fallback: 'Vamos lá'),
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,

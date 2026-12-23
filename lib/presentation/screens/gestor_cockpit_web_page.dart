@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
 class GestorCockpitWebPage extends StatelessWidget {
@@ -34,13 +35,13 @@ class GestorCockpitWebPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text('Cockpit do gestor', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+                        Text(context.t('interface.cockpitDoGestor', fallback: 'Cockpit do gestor'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
                         const SizedBox(height: 4),
-                        Text('Central executiva web com filtros de período, produto, cliente e vendedor.', style: TextStyle(color: colors.onSurfaceVariant)),
+                        Text(context.t('interface.centralExecutivaWebComFiltrosDePeriodoProdutoCliente', fallback: 'Central executiva web com filtros de período, produto, cliente e vendedor.'), style: TextStyle(color: colors.onSurfaceVariant)),
                       ],
                     ),
                   ),
-                  if (onBack != null) OutlinedButton.icon(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded), label: const Text('Voltar')),
+                  if (onBack != null) OutlinedButton.icon(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded), label: Text(context.t('interface.voltar', fallback: 'Voltar'))),
                 ],
               ),
             ),
@@ -122,7 +123,7 @@ class _DashboardTab extends StatelessWidget {
                   LinearProgressIndicator(value: value, minHeight: 12),
                   const SizedBox(height: 12),
                 ],
-                Text('Dados demonstrativos para validar a experiência do cockpit gestor.', style: TextStyle(color: colors.onSurfaceVariant)),
+                Text(context.t('interface.dadosDemonstrativosParaValidarAExperienciaDoCockpitGestor', fallback: 'Dados demonstrativos para validar a experiência do cockpit gestor.'), style: TextStyle(color: colors.onSurfaceVariant)),
               ],
             ),
           ),

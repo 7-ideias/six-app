@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../providers/locale_settings_provider.dart';
 import 'package:provider/provider.dart';import 'package:flutter/material.dart';
@@ -112,8 +113,8 @@ class _DesempenhoColaboradorPageState extends State<DesempenhoColaboradorPage> {
         backgroundColor: _primary,
         foregroundColor: Colors.white,
         centerTitle: true,
-        title: const Text(
-          'Desempenho',
+        title: Text(
+          context.t('interface.desempenho', fallback: 'Desempenho'),
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -139,8 +140,8 @@ class _DesempenhoColaboradorPageState extends State<DesempenhoColaboradorPage> {
             children: <Widget>[
               const Icon(Icons.warning_amber_rounded, color: Color(0xFFB45309)),
               const SizedBox(height: 10),
-              const Text(
-                'Não foi possível carregar o desempenho.',
+              Text(
+                context.t('interface.naoFoiPossivelCarregarODesempenho', fallback: 'Não foi possível carregar o desempenho.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
               ),
@@ -156,7 +157,7 @@ class _DesempenhoColaboradorPageState extends State<DesempenhoColaboradorPage> {
               FilledButton.icon(
                 onPressed: _load,
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Tentar novamente'),
+                label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
               ),
             ],
           ),
@@ -301,7 +302,7 @@ class _DesempenhoColaboradorPageState extends State<DesempenhoColaboradorPage> {
       action: IconButton(
         onPressed: _load,
         icon: const Icon(Icons.refresh_rounded),
-        tooltip: 'Atualizar',
+        tooltip: context.t('interface.atualizar', fallback: 'Atualizar'),
       ),
       child: _resumo.resultados.isEmpty
           ? const _EmptyState(
@@ -399,7 +400,7 @@ class _DesempenhoColaboradorPageState extends State<DesempenhoColaboradorPage> {
       action: IconButton(
         onPressed: () => _openGoalForm(),
         icon: const Icon(Icons.add_rounded),
-        tooltip: 'Nova meta',
+        tooltip: context.t('interface.novaMeta', fallback: 'Nova meta'),
       ),
       child: metas.isEmpty
           ? const _EmptyState(
@@ -670,7 +671,7 @@ class _Header extends StatelessWidget {
               IconButton(
                 onPressed: onBack,
                 icon: const Icon(Icons.close_rounded, color: Colors.white),
-                tooltip: 'Fechar',
+                tooltip: context.t('interface.fechar', fallback: 'Fechar'),
               ),
             Container(
               width: 46,
@@ -683,12 +684,12 @@ class _Header extends StatelessWidget {
               child: const Icon(Icons.trending_up_rounded, color: Colors.white),
             ),
             const SizedBox(width: 14),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    'Desempenho do colaborador',
+                    context.t('interface.desempenhoDoColaborador', fallback: 'Desempenho do colaborador'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -699,7 +700,7 @@ class _Header extends StatelessWidget {
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'Metas, resultado e evolução por período.',
+                    context.t('interface.metasResultadoEEvolucaoPorPeriodo', fallback: 'Metas, resultado e evolução por período.'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: Color(0xFFD7E3F5)),
@@ -716,7 +717,7 @@ class _Header extends StatelessWidget {
               ),
               onPressed: saving ? null : onNewGoal,
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Nova meta'),
+              label: Text(context.t('interface.novaMeta', fallback: 'Nova meta')),
             ),
           ],
         ),
@@ -832,8 +833,8 @@ class _GoalFormState extends State<_GoalForm> {
                   onTap: _selectCollaborator,
                 ),
                 const SizedBox(height: 14),
-                const Text(
-                  'Indicador',
+                Text(
+                  context.t('interface.indicador', fallback: 'Indicador'),
                   style: TextStyle(fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 8),
@@ -858,8 +859,8 @@ class _GoalFormState extends State<_GoalForm> {
                       child: TextFormField(
                         controller: _valorController,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true,),
-                        decoration: const InputDecoration(
-                          labelText: 'Valor alvo',
+                        decoration: InputDecoration(
+                          labelText: context.t('interface.valorAlvo', fallback: 'Valor alvo'),
                           border: OutlineInputBorder(),
                         ),
                         validator: _validatePositiveNumber,
@@ -871,8 +872,8 @@ class _GoalFormState extends State<_GoalForm> {
                       child: TextFormField(
                         controller: _pesoController,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true,),
-                        decoration: const InputDecoration(
-                          labelText: 'Peso',
+                        decoration: InputDecoration(
+                          labelText: context.t('interface.peso', fallback: 'Peso'),
                           border: OutlineInputBorder(),
                         ),
                         validator: _validatePositiveNumber,
@@ -887,7 +888,7 @@ class _GoalFormState extends State<_GoalForm> {
                       child: TextFormField(
                         controller: _inicioController,
                         decoration: InputDecoration(
-                          labelText: 'Início',
+                          labelText: context.t('interface.inicio', fallback: 'Início'),
                           hintText: context.read<LocaleSettingsProvider>().dateFormat,
                           border: OutlineInputBorder(),
                         ),
@@ -899,7 +900,7 @@ class _GoalFormState extends State<_GoalForm> {
                       child: TextFormField(
                         controller: _fimController,
                         decoration: InputDecoration(
-                          labelText: 'Fim',
+                          labelText: context.t('interface.fim', fallback: 'Fim'),
                           hintText: context.read<LocaleSettingsProvider>().dateFormat,
                           border: OutlineInputBorder(),
                         ),
@@ -964,8 +965,8 @@ class _GoalFormState extends State<_GoalForm> {
     final DateTime fim = _parseDate(_fimController.text)!;
     if (fim.isBefore(inicio)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('A data final não pode ser menor que a inicial.'),
+        SnackBar(
+          content: Text(context.t('interface.aDataFinalNaoPodeSerMenorQueA', fallback: 'A data final não pode ser menor que a inicial.')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -1057,10 +1058,10 @@ class _CollaboratorSheet extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
               ),
             ),
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Selecionar participante',
+                context.t('interface.selecionarParticipante', fallback: 'Selecionar participante'),
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
               ),
             ),

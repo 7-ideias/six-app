@@ -675,7 +675,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Meu Perfil',
+                  context.t('interface.meuPerfil', fallback: 'Meu Perfil'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.headlineSmall?.copyWith(
@@ -684,7 +684,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Dados de acesso, contato e localização do usuário.',
+                  context.t('interface.dadosDeAcessoContatoELocalizacaoDoUsuario', fallback: 'Dados de acesso, contato e localização do usuário.'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -1032,7 +1032,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
           children: <Widget>[
             Expanded(
               child: Text(
-                'Revise os dados antes de salvar.',
+                context.t('interface.reviseOsDadosAntesDeSalvar', fallback: 'Revise os dados antes de salvar.'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -1047,7 +1047,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                   _usuarioProvider.isLoading
                       ? null
                       : () => Navigator.of(context).pop(),
-              child: const Text('Cancelar'),
+              child: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
             ),
             const SizedBox(width: 12),
             FilledButton.icon(
@@ -1056,7 +1056,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                       ? null
                       : _salvarPerfil,
               icon: const Icon(Icons.save_outlined),
-              label: const Text('Salvar meu perfil'),
+              label: Text(context.t('interface.salvarMeuPerfil', fallback: 'Salvar meu perfil')),
             ),
           ],
         ),

@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -194,7 +195,7 @@ class _AtendimentoTecnicoAssinaturaPublicaPageState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               Text(
-                                'Aprovação de serviço',
+                                context.t('interface.aprovacaoDeServico', fallback: 'Aprovação de serviço'),
                                 style: theme.textTheme.headlineSmall?.copyWith(
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -244,7 +245,7 @@ class _AtendimentoTecnicoAssinaturaPublicaPageState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Dados do atendimento',
+            context.t('interface.dadosDoAtendimento', fallback: 'Dados do atendimento'),
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w900,
             ),
@@ -296,7 +297,7 @@ class _AtendimentoTecnicoAssinaturaPublicaPageState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Produtos e serviços',
+            context.t('interface.produtosEServicos', fallback: 'Produtos e serviços'),
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w900,
             ),
@@ -304,7 +305,7 @@ class _AtendimentoTecnicoAssinaturaPublicaPageState
           const SizedBox(height: 12),
           if (atendimento.itens.isEmpty)
             Text(
-              'Nenhum item informado.',
+              context.t('interface.nenhumItemInformado', fallback: 'Nenhum item informado.'),
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             )
           else
@@ -321,7 +322,7 @@ class _AtendimentoTecnicoAssinaturaPublicaPageState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Assinatura',
+            context.t('interface.assinatura', fallback: 'Assinatura'),
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w900,
             ),
@@ -329,13 +330,13 @@ class _AtendimentoTecnicoAssinaturaPublicaPageState
           const SizedBox(height: 12),
           TextField(
             controller: _nomeController,
-            decoration: const InputDecoration(labelText: 'Nome do assinante'),
+            decoration: InputDecoration(labelText: context.t('interface.nomeDoAssinante', fallback: 'Nome do assinante')),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _documentoController,
-            decoration: const InputDecoration(
-              labelText: 'Documento do assinante',
+            decoration: InputDecoration(
+              labelText: context.t('interface.documentoDoAssinante', fallback: 'Documento do assinante'),
             ),
           ),
           const SizedBox(height: 12),
@@ -343,14 +344,14 @@ class _AtendimentoTecnicoAssinaturaPublicaPageState
             controller: _observacaoController,
             minLines: 2,
             maxLines: 4,
-            decoration: const InputDecoration(labelText: 'Observação opcional'),
+            decoration: InputDecoration(labelText: context.t('interface.observacaoOpcional', fallback: 'Observação opcional')),
           ),
           const SizedBox(height: 16),
           Row(
             children: <Widget>[
               Expanded(
                 child: Text(
-                  'Assine no campo abaixo',
+                  context.t('interface.assineNoCampoAbaixo', fallback: 'Assine no campo abaixo'),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w900,
                   ),
@@ -359,7 +360,7 @@ class _AtendimentoTecnicoAssinaturaPublicaPageState
               TextButton.icon(
                 onPressed: () => setState(_pontosAssinatura.clear),
                 icon: const Icon(Icons.cleaning_services_outlined),
-                label: const Text('Limpar'),
+                label: Text(context.t('interface.limpar', fallback: 'Limpar')),
               ),
             ],
           ),
@@ -578,7 +579,7 @@ class _ErroPublico extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'Não foi possível abrir o link',
+              context.t('interface.naoFoiPossivelAbrirOLink', fallback: 'Não foi possível abrir o link'),
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w900,
               ),
@@ -589,7 +590,7 @@ class _ErroPublico extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Tentar novamente'),
+              label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
             ),
           ],
         ),

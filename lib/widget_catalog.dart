@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 
@@ -13,7 +14,7 @@ class _WidgetCatalogState extends State<WidgetCatalog> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Catálogo de Widgets'),
+        title: Text(context.t('interface.catalogoDeWidgets', fallback: 'Catálogo de Widgets')),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

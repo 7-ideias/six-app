@@ -174,7 +174,7 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
       scrollEffectOffset: 24,
       scrolledSurfaceOpacity: 0.66,
       leading: IconButton(
-        tooltip: 'Voltar',
+        tooltip: context.t('interface.voltar', fallback: 'Voltar'),
         icon: Icon(Icons.arrow_back_rounded),
         onPressed: (_salvando || _ir.carregando)
             ? null
@@ -404,7 +404,7 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Novo lançamento financeiro',
+                  context.t('interface.novoLancamentoFinanceiro', fallback: 'Novo lançamento financeiro'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -415,7 +415,7 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'Cadastre uma previsão a pagar ou receber na agenda.',
+                  context.t('interface.cadastreUmaPrevisaoAPagarOuReceberNaAgenda', fallback: 'Cadastre uma previsão a pagar ou receber na agenda.'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1322,7 +1322,7 @@ class _AgendaMobileOptionSheet extends StatelessWidget {
             ),
             SizedBox(height: 6),
             Text(
-              'Toque em uma opção para aplicar.',
+              context.t('interface.toqueEmUmaOpcaoParaAplicar', fallback: 'Toque em uma opção para aplicar.'),
               style: TextStyle(color: SixMobilePalette.mutedText, fontSize: 13),
             ),
             SizedBox(height: 14),

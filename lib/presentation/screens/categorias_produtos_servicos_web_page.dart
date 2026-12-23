@@ -201,7 +201,7 @@ class _CategoriasProdutosServicosWebPageState
                 icon: const Icon(Icons.delete_outline_rounded),
                 title: SixWebAlertTitle(
                   onClose: () => Navigator.of(dialogContext).pop(false),
-                  child: Text('Excluir categoria'),
+                  child: Text(context.t('interface.excluirCategoria', fallback: 'Excluir categoria')),
                 ),
                 content: Text(
                   categoria.itensVinculados > 0
@@ -211,12 +211,12 @@ class _CategoriasProdutosServicosWebPageState
                 actions: <Widget>[
                   TextButton(
                     onPressed: () => Navigator.of(dialogContext).pop(false),
-                    child: const Text('Cancelar'),
+                    child: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
                   ),
                   FilledButton.icon(
                     onPressed: () => Navigator.of(dialogContext).pop(true),
                     icon: const Icon(Icons.delete_outline_rounded),
-                    label: const Text('Excluir'),
+                    label: Text(context.t('interface.excluir', fallback: 'Excluir')),
                   ),
                 ],
               ),
@@ -234,8 +234,8 @@ class _CategoriasProdutosServicosWebPageState
       await _recarregar();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Categoria excluída com sucesso.'),
+        SnackBar(
+          content: Text(context.t('interface.categoriaExcluidaComSucesso', fallback: 'Categoria excluída com sucesso.')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -287,13 +287,13 @@ class _CategoriasProdutosServicosWebPageState
             icon: const Icon(Icons.error_outline_rounded),
             title: SixWebAlertTitle(
               onClose: () => Navigator.of(context).pop(),
-              child: Text('Atenção'),
+              child: Text(context.t('interface.atencao', fallback: 'Atenção')),
             ),
             content: Text(mensagem),
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Fechar'),
+                child: Text(context.t('interface.fechar', fallback: 'Fechar')),
               ),
             ],
           ),
@@ -321,7 +321,7 @@ class _CategoriasProdutosServicosWebPageState
 
     return Scaffold(
       backgroundColor: WebThemeTokens.of(context).workspaceBackground,
-      appBar: AppBar(title: const Text('Categorias')),
+      appBar: AppBar(title: Text(context.t('interface.categorias', fallback: 'Categorias'))),
       body: SafeArea(child: closeAwareContent),
     );
   }
@@ -338,7 +338,7 @@ class _CategoriasProdutosServicosWebPageState
           OutlinedButton.icon(
             onPressed: _loading ? null : _recarregar,
             icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Atualizar'),
+            label: Text(context.t('interface.atualizar', fallback: 'Atualizar')),
             style: SixWebActionStyles.secondary(context),
           ),
         if (_categorias.isNotEmpty) _novaCategoria(),
@@ -404,7 +404,7 @@ class _CategoriasProdutosServicosWebPageState
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      'Categorias encontradas',
+                      context.t('interface.categoriasEncontradas', fallback: 'Categorias encontradas'),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: tokens.primaryText,
                         fontWeight: FontWeight.w900,
@@ -535,8 +535,8 @@ class _CategoriasProdutosServicosWebPageState
                   onChanged: (String value) => setState(() => _busca = value),
                   decoration: InputDecoration(
                     prefixIcon: Icon(Icons.search_rounded, color: tokens.info),
-                    labelText: 'Buscar categoria',
-                    hintText: 'Ex.: peças, assistência, acessórios...',
+                    labelText: context.t('interface.buscarCategoria', fallback: 'Buscar categoria'),
+                    hintText: context.t('interface.exPecasAssistenciaAcessorios', fallback: 'Ex.: peças, assistência, acessórios...'),
                     filled: true,
                     fillColor: tokens.inputBackground,
                     border: OutlineInputBorder(
@@ -559,7 +559,7 @@ class _CategoriasProdutosServicosWebPageState
               ),
               FilterChip(
                 selected: _somenteAtivas,
-                label: const Text('Somente ativas'),
+                label: Text(context.t('interface.somenteAtivas', fallback: 'Somente ativas')),
                 avatar: Icon(
                   Icons.check_circle_outline,
                   size: 18,
@@ -587,7 +587,7 @@ class _CategoriasProdutosServicosWebPageState
               OutlinedButton.icon(
                 onPressed: _limparFiltros,
                 icon: const Icon(Icons.filter_alt_off_outlined),
-                label: const Text('Limpar filtros'),
+                label: Text(context.t('interface.limparFiltros', fallback: 'Limpar filtros')),
                 style: SixWebActionStyles.secondary(context),
               ),
             ],
@@ -599,7 +599,7 @@ class _CategoriasProdutosServicosWebPageState
             children: <Widget>[
               ChoiceChip(
                 selected: _filtroTipo == null,
-                label: const Text('Todas'),
+                label: Text(context.t('interface.todas', fallback: 'Todas')),
                 labelStyle: _choiceChipLabelStyle(_filtroTipo == null),
                 selectedColor: tokens.selectedBackground,
                 backgroundColor: tokens.cardBackground,
@@ -732,12 +732,12 @@ class _CategoriasProdutosServicosWebPageState
           onPressed:
               _loading || !permiteCatalogo(context,'CATEGORIA_EDITAR') ? null : () => _abrirFormulario(categoria: categoria),
           icon: const Icon(Icons.edit_outlined),
-          label: const Text('Editar'),
+          label: Text(context.t('interface.editar', fallback: 'Editar')),
           style: SixWebActionStyles.secondary(context),
         ),
         IconButton.outlined(
           onPressed: _loading || context.read<ColaboradorAutorizacoesProvider?>()?.ehAdministrador!=true ? null : () => _confirmarExclusao(categoria),
-          tooltip: 'Excluir',
+          tooltip: context.t('interface.excluir', fallback: 'Excluir'),
           icon: const Icon(Icons.delete_outline_rounded),
           style: _iconDangerStyle(),
         ),
@@ -1056,8 +1056,8 @@ class _CategoriaCatalogoDialogState extends State<_CategoriaCatalogoDialog> {
                 maxLength: EntradaProduto.categoria.limite,
                 buildCounter: EntradaPessoa.contador,
                 decoration: InputDecoration(
-                  labelText: 'Nome da categoria',
-                  hintText: 'Ex.: Peças de reposição',
+                  labelText: context.t('interface.nomeDaCategoria', fallback: 'Nome da categoria'),
+                  hintText: context.t('interface.exPecasDeReposicao', fallback: 'Ex.: Peças de reposição'),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -1077,8 +1077,8 @@ class _CategoriaCatalogoDialogState extends State<_CategoriaCatalogoDialog> {
                 controller: _descricaoController,
                 maxLines: 3,
                 decoration: InputDecoration(
-                  labelText: 'Descrição',
-                  hintText: 'Descreva quando esta categoria deve ser usada.',
+                  labelText: context.t('interface.descricao', fallback: 'Descrição'),
+                  hintText: context.t('interface.descrevaQuandoEstaCategoriaDeveSerUsada', fallback: 'Descreva quando esta categoria deve ser usada.'),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -1088,17 +1088,17 @@ class _CategoriaCatalogoDialogState extends State<_CategoriaCatalogoDialog> {
               DropdownButtonFormField<String>(
                 value: _tipo,
                 decoration: InputDecoration(
-                  labelText: 'Uso da categoria',
+                  labelText: context.t('interface.usoDaCategoria', fallback: 'Uso da categoria'),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                items: const <DropdownMenuItem<String>>[
-                  DropdownMenuItem(value: 'PRODUTO', child: Text('Produtos')),
-                  DropdownMenuItem(value: 'SERVICO', child: Text('Serviços')),
+                items: <DropdownMenuItem<String>>[
+                  DropdownMenuItem(value: 'PRODUTO', child: Text(context.t('interface.produtosAlternativo', fallback: 'Produtos'))),
+                  DropdownMenuItem(value: 'SERVICO', child: Text(context.t('interface.servicosAlternativo', fallback: 'Serviços'))),
                   DropdownMenuItem(
                     value: 'AMBOS',
-                    child: Text('Produtos e serviços'),
+                    child: Text(context.t('interface.produtosEServicos', fallback: 'Produtos e serviços')),
                   ),
                 ],
                 onChanged: (String? value) {
@@ -1110,9 +1110,9 @@ class _CategoriaCatalogoDialogState extends State<_CategoriaCatalogoDialog> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _ativo,
-                title: const Text('Categoria ativa'),
-                subtitle: const Text(
-                  'Categorias inativas podem continuar visíveis para histórico.',
+                title: Text(context.t('interface.categoriaAtiva', fallback: 'Categoria ativa')),
+                subtitle: Text(
+                  context.t('interface.categoriasInativasPodemContinuarVisiveisParaHistorico', fallback: 'Categorias inativas podem continuar visíveis para histórico.'),
                 ),
                 onChanged: permiteCatalogo(context,'CATEGORIA_INATIVAR')?(bool value) => setState(() => _ativo = value):null,
               ),
@@ -1123,12 +1123,12 @@ class _CategoriaCatalogoDialogState extends State<_CategoriaCatalogoDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
         ),
         FilledButton.icon(
           onPressed: _salvar,
           icon: const Icon(Icons.check_rounded),
-          label: const Text('Salvar'),
+          label: Text(context.t('interface.salvar', fallback: 'Salvar')),
         ),
       ],
     );

@@ -4,7 +4,7 @@ import 'presentation/components/connection_gate.dart';
 import 'presentation/screens/admin_push_campaigns_web_page.dart';
 import 'dart:async';
 import 'l10n/acesso_colaborador_text.dart';
-import 'core/services/websocket_service.dart' show disconnectStomp;
+import 'core/services/websocket_service.dart' show disconnectStomp, regionalChanges;
 
 import 'presentation/navigation/web_app_router.dart';
 import 'presentation/navigation/web_logout.dart';
@@ -120,7 +120,7 @@ void main() async {
             regionalizacaoService: RegionalizacaoService(
               apiClient: HttpRegionalizacaoApiClient(),
             ),
-          )..initialize(),
+          )..bindRegionalChanges(regionalChanges)..initialize(),
         ),
       ],
       child: const MyApp(),
@@ -721,7 +721,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       supportedLocales: LocaleSettingsProvider.supportedLocales,
       localizationsDelegates: [
                 CompanyMaterialDelegate(localeProvider.weekStartIndex,
-                    localeProvider.dateFormat, localeProvider.timeFormat),
+                    localeProvider.dateFormat, localeProvider.timeFormat, localeProvider.presentationRevision),
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,

@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
 class CamposPrincipaisPedidosScreen extends StatefulWidget {
@@ -35,7 +36,7 @@ class _CamposPrincipaisPedidosScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Campos principais dos pedidos"),
+        title: Text(context.t('interface.camposPrincipaisDosPedidos', fallback: 'Campos principais dos pedidos')),
         leading: const BackButton(),
       ),
       body: ListView(

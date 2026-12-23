@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/locale_settings_provider.dart';
 import '../../core/services/customer_review_service.dart';
 import '../../l10n/customer_review.dart';
 
@@ -6,9 +8,11 @@ String reviewDate(BuildContext context, Object? raw) {
   final value = raw?.toString() ?? '';
   final date =
       DateTime.tryParse(
-        value.endsWith('Z') || value.contains('+') ? value : '${value}Z',
-      )?.toLocal();
+        RegExp(r'(Z|[+-]\d\d:\d\d)$').hasMatch(value) ? value : '${value}Z',
+      );
   if (date == null) return '—';
+  final company = context.watch<LocaleSettingsProvider?>();
+  if (company != null) return company.formatDateTime(date);
   final locale = MaterialLocalizations.of(context);
   return '${locale.formatShortDate(date)} · ${locale.formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
 }

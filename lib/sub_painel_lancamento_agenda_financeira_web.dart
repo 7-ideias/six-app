@@ -884,7 +884,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
       return;
     if (_toDouble(_valorController.text) <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informe um valor maior que zero.')),
+        SnackBar(content: Text(context.t('interface.informeUmValorMaiorQueZero', fallback: 'Informe um valor maior que zero.'))),
       );
       return;
     }
@@ -1035,9 +1035,9 @@ class _LancamentoAgendaFinanceiraWebBodyState
     }
     if (!widget.modoEdicao || id == null || id.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Lançamento ainda não possui identificador para exclusão.',
+            context.t('interface.lancamentoAindaNaoPossuiIdentificadorParaExclusao', fallback: 'Lançamento ainda não possui identificador para exclusão.'),
           ),
         ),
       );
@@ -1055,7 +1055,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
               surfaceTintColor: Colors.transparent,
               title: SixWebAlertTitle(
                 onClose: () => Navigator.of(dialogContext).pop(false),
-                child: Text('Excluir lançamento?'),
+                child: Text(context.t('interface.excluirLancamento', fallback: 'Excluir lançamento?')),
               ),
               content: Text(
                 '${recorrenciaLabel(context, 'deleteConfirm')}\n${recorrenciaLabel(context, _recorrencia.escopo)}',
@@ -1063,12 +1063,12 @@ class _LancamentoAgendaFinanceiraWebBodyState
               actions: <Widget>[
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: const Text('Cancelar'),
+                  child: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
                 ),
                 FilledButton.icon(
                   onPressed: () => Navigator.of(dialogContext).pop(true),
                   icon: const Icon(Icons.delete_forever_outlined),
-                  label: const Text('Excluir/apagar'),
+                  label: Text(context.t('interface.excluirApagar', fallback: 'Excluir/apagar')),
                   style: FilledButton.styleFrom(
                     backgroundColor: tokens.danger,
                     foregroundColor: Theme.of(
@@ -1092,7 +1092,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
           .excluirLancamento(idLancamento, escopo: _recorrencia.escopo);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lançamento excluído definitivamente.')),
+        SnackBar(content: Text(context.t('interface.lancamentoExcluidoDefinitivamente', fallback: 'Lançamento excluído definitivamente.'))),
       );
       Navigator.of(context).pop(<String, dynamic>{
         'id': response.id.isEmpty ? idLancamento : response.id,
@@ -1109,8 +1109,8 @@ class _LancamentoAgendaFinanceiraWebBodyState
       if (!mounted) return;
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível excluir o lançamento agora.'),
+        SnackBar(
+          content: Text(context.t('interface.naoFoiPossivelExcluirOLancamentoAgora', fallback: 'Não foi possível excluir o lançamento agora.')),
         ),
       );
     }

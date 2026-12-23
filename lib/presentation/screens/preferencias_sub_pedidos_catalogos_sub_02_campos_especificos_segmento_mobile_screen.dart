@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
 class CamposEspecificosSegmentoScreen extends StatefulWidget {
@@ -36,16 +37,16 @@ class _CamposEspecificosSegmentoScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Campos específicos"),
+        title: Text(context.t('interface.camposEspecificos', fallback: 'Campos específicos')),
         leading: const BackButton(),
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Você pode escolher campos específicos pro seu negócio.',
+              context.t('interface.vocePodeEscolherCamposEspecificosProSeuNegocio', fallback: 'Você pode escolher campos específicos pro seu negócio.'),
               style: TextStyle(fontSize: 14),
             ),
           ),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'web_i18n_store.dart';
+import 'interface_messages.dart';
 
 /// Normaliza aliases históricos encontrados em pacotes de tradução antigos.
 ///
@@ -50,7 +51,9 @@ extension SixI18nBuildContext on BuildContext {
     }
 
     final resolvedFallback =
-        fallback ?? _fallbacks[code]?[key] ?? _fallbacks['pt']?[key];
+        interfaceMessages[code]?[key] ??
+        (code == 'pt' ? fallback : _fallbacks[code]?[key]) ??
+        fallback ?? _fallbacks['pt']?[key];
     if (resolvedFallback != null && resolvedFallback.isNotEmpty) {
       if (kDebugMode) {
         // debugPrint(

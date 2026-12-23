@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import '../../l10n/password_recovery_texts.dart';
 import 'dart:async';
 
@@ -212,7 +213,7 @@ class _VerificarCodigoRecuperacaoMobileState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Verificar código',
+                context.t('interface.verificarCodigo', fallback: 'Verificar código'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 26,
@@ -308,8 +309,8 @@ class _VerificarCodigoRecuperacaoMobileState
                               strokeWidth: 2.4,
                             ),
                           )
-                          : const Text(
-                            'Verificar',
+                          : Text(
+                            context.t('interface.verificar', fallback: 'Verificar'),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,

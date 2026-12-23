@@ -744,7 +744,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
     if (usuarioAtual == null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Não foi possível carregar suas preferências.')),
+        SnackBar(content: Text(context.t('interface.naoFoiPossivelCarregarSuasPreferencias', fallback: 'Não foi possível carregar suas preferências.'))),
       );
       return;
     }
@@ -765,7 +765,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Não foi possível salvar a preferência de visualização.',
+            context.t('interface.naoFoiPossivelSalvarAPreferenciaDeVisualizacao', fallback: 'Não foi possível salvar a preferência de visualização.'),
           ),
         ),
       );
@@ -2651,7 +2651,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                         border: Border.all(color: _borderColor),
                       ),
                       child: Text(
-                        'Selecionado',
+                        context.t('interface.selecionado', fallback: 'Selecionado'),
                         style: TextStyle(
                           color: _accentColor,
                           fontSize: 11,
@@ -2804,7 +2804,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                               ),
                               SizedBox(width: 5),
                               Text(
-                                'Selecionado',
+                                context.t('interface.selecionado', fallback: 'Selecionado'),
                                 style: TextStyle(
                                   color: _onAccentColor,
                                   fontSize: 11,
@@ -2898,7 +2898,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                       children: <Widget>[
                         Expanded(
                           child: Text(
-                            'Quantidade',
+                            context.t('interface.quantidade', fallback: 'Quantidade'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

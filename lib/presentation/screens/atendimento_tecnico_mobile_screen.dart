@@ -867,7 +867,7 @@ class _AtendimentoTecnicoMobileScreenState
             child: CircularProgressIndicator(strokeWidth: 2.4),
           ),
           SizedBox(width: 12),
-          Expanded(child: Text('Carregando clientes e responsáveis...')),
+          Expanded(child: Text(context.t('interface.carregandoClientesEResponsaveis', fallback: 'Carregando clientes e responsáveis...'))),
         ],
       ),
     );
@@ -879,7 +879,7 @@ class _AtendimentoTecnicoMobileScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Não foi possível carregar os dados',
+            context.t('interface.naoFoiPossivelCarregarOsDados', fallback: 'Não foi possível carregar os dados'),
             style: TextStyle(
               color: _titleTextColor,
               fontSize: 16,
@@ -897,7 +897,7 @@ class _AtendimentoTecnicoMobileScreenState
           FilledButton.icon(
             onPressed: _carregarDados,
             icon: Icon(Icons.refresh_rounded),
-            label: Text('Tentar novamente'),
+            label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
           ),
         ],
       ),
@@ -2048,7 +2048,7 @@ class _AtendimentoTecnicoMobileScreenState
         border: Border.all(color: _borderColor),
       ),
       child: Text(
-        'Nenhum produto ou serviço vinculado. Você pode iniciar com ou sem itens.',
+        context.t('interface.nenhumProdutoOuServicoVinculadoVocePodeIniciarCom', fallback: 'Nenhum produto ou serviço vinculado. Você pode iniciar com ou sem itens.'),
         style: TextStyle(color: _mutedTextColor, height: 1.35),
       ),
     );
@@ -2558,7 +2558,7 @@ class _AtendimentoTecnicoResponsavelSelectorMobileState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              'Responsável técnico',
+                              context.t('interface.responsavelTecnico', fallback: 'Responsável técnico'),
                               style: TextStyle(
                                 color: _titleTextColor,
                                 fontSize: 18,
@@ -2567,7 +2567,7 @@ class _AtendimentoTecnicoResponsavelSelectorMobileState
                             ),
                             SizedBox(height: 3),
                             Text(
-                              'Selecione um técnico autorizado para assistência.',
+                              context.t('interface.selecioneUmTecnicoAutorizadoParaAssistencia', fallback: 'Selecione um técnico autorizado para assistência.'),
                               style: TextStyle(
                                 color: _mutedTextColor,
                                 fontSize: 12,
@@ -2592,7 +2592,7 @@ class _AtendimentoTecnicoResponsavelSelectorMobileState
                     onChanged:
                         (String value) => setState(() => _filter = value),
                     decoration: InputDecoration(
-                      hintText: 'Buscar responsável',
+                      hintText: context.t('interface.buscarResponsavel', fallback: 'Buscar responsável'),
                       prefixIcon: Icon(Icons.search_rounded),
                       suffixIcon:
                           _searchController.text.isEmpty
@@ -2666,7 +2666,7 @@ class _AtendimentoTecnicoResponsavelSelectorMobileState
             border: Border.all(color: _borderColor),
           ),
           child: Text(
-            'Nenhum responsável encontrado.',
+            context.t('interface.nenhumResponsavelEncontrado', fallback: 'Nenhum responsável encontrado.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: _mutedTextColor),
           ),
@@ -2890,7 +2890,7 @@ class _AtendimentoTecnicoClienteSelectorMobileState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              'Selecionar cliente',
+                              context.t('interface.selecionarCliente', fallback: 'Selecionar cliente'),
                               style: TextStyle(
                                 color: _titleTextColor,
                                 fontSize: 18,
@@ -2899,7 +2899,7 @@ class _AtendimentoTecnicoClienteSelectorMobileState
                             ),
                             SizedBox(height: 3),
                             Text(
-                              'Busque e toque para vincular ao atendimento.',
+                              context.t('interface.busqueEToqueParaVincularAoAtendimento', fallback: 'Busque e toque para vincular ao atendimento.'),
                               style: TextStyle(
                                 color: _mutedTextColor,
                                 fontSize: 12,
@@ -2944,7 +2944,7 @@ class _AtendimentoTecnicoClienteSelectorMobileState
                     onChanged:
                         (String value) => setState(() => _filter = value),
                     decoration: InputDecoration(
-                      hintText: 'Buscar cliente',
+                      hintText: context.t('interface.buscarClienteAlternativo', fallback: 'Buscar cliente'),
                       prefixIcon: Icon(Icons.search_rounded),
                       suffixIcon:
                           _searchController.text.isEmpty
@@ -3026,7 +3026,7 @@ class _AtendimentoTecnicoClienteSelectorMobileState
               ),
               SizedBox(height: 12),
               Text(
-                'Nenhum cliente encontrado',
+                context.t('interface.nenhumClienteEncontrado', fallback: 'Nenhum cliente encontrado'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: _titleTextColor,
@@ -3035,7 +3035,7 @@ class _AtendimentoTecnicoClienteSelectorMobileState
               ),
               SizedBox(height: 5),
               Text(
-                'Tente buscar por nome, telefone, e-mail ou documento.',
+                context.t('interface.tenteBuscarPorNomeTelefoneEMailOuDocumento', fallback: 'Tente buscar por nome, telefone, e-mail ou documento.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: _mutedTextColor, height: 1.3),
               ),

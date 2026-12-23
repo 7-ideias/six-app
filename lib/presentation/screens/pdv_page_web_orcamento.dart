@@ -320,7 +320,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Fechar'),
+              child: Text(context.t('interface.fechar', fallback: 'Fechar')),
             ),
           ],
         );
@@ -390,7 +390,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                 FilledButton.icon(
                   onPressed: _selecionarCliente,
                   icon: const Icon(Icons.person_search_outlined),
-                  label: const Text('Selecionar cliente cadastrado'),
+                  label: Text(context.t('interface.selecionarClienteCadastrado', fallback: 'Selecionar cliente cadastrado')),
                 ),
                 OutlinedButton.icon(
                   onPressed:
@@ -399,12 +399,12 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                         'Cadastro de Clientes',
                       ),
                   icon: const Icon(Icons.person_add_alt_1_outlined),
-                  label: const Text('Novo cliente'),
+                  label: Text(context.t('interface.novoCliente', fallback: 'Novo cliente')),
                 ),
                 OutlinedButton.icon(
                   onPressed: _selecionarResponsavel,
                   icon: const Icon(Icons.badge_outlined),
-                  label: const Text('Selecionar responsável comercial'),
+                  label: Text(context.t('interface.selecionarResponsavelComercial', fallback: 'Selecionar responsável comercial')),
                 ),
                 OutlinedButton.icon(
                   onPressed:
@@ -413,7 +413,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                         'Cadastro de Colaboradores',
                       ),
                   icon: const Icon(Icons.group_add_outlined),
-                  label: const Text('Novo colaborador'),
+                  label: Text(context.t('interface.novoColaborador', fallback: 'Novo colaborador')),
                 ),
               ],
             ),
@@ -484,7 +484,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                   child: DropdownButtonFormField<String>(
                     value: _origemSelecionada,
                     decoration: InputDecoration(
-                      labelText: 'Origem',
+                      labelText: context.t('interface.origem', fallback: 'Origem'),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -510,7 +510,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                   child: DropdownButtonFormField<String>(
                     value: _prioridadeSelecionada,
                     decoration: InputDecoration(
-                      labelText: 'Prioridade',
+                      labelText: context.t('interface.prioridade', fallback: 'Prioridade'),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -604,9 +604,9 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                     onChanged:
                         (bool value) =>
                             setState(() => _equipamentoReserva = value),
-                    title: const Text('Equipamento reserva'),
-                    subtitle: const Text(
-                      'Separar unidade reserva enquanto a análise estiver em andamento.',
+                    title: Text(context.t('interface.equipamentoReserva', fallback: 'Equipamento reserva')),
+                    subtitle: Text(
+                      context.t('interface.separarUnidadeReservaEnquantoAAnaliseEstiverEmAndamento', fallback: 'Separar unidade reserva enquanto a análise estiver em andamento.'),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
@@ -623,9 +623,9 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                     onChanged:
                         (bool value) =>
                             setState(() => _autorizaContato = value),
-                    title: const Text('Autoriza contato automático'),
-                    subtitle: const Text(
-                      'Preparar futuras automações por WhatsApp, e-mail e Telegram.',
+                    title: Text(context.t('interface.autorizaContatoAutomatico', fallback: 'Autoriza contato automático')),
+                    subtitle: Text(
+                      context.t('interface.prepararFuturasAutomacoesPorWhatsappEMailETelegram', fallback: 'Preparar futuras automações por WhatsApp, e-mail e Telegram.'),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
@@ -667,7 +667,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Checklist de entrada',
+                context.t('interface.checklistDeEntrada', fallback: 'Checklist de entrada'),
                 style: Theme.of(
                   context,
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
@@ -746,7 +746,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
               FilledButton.icon(
                 onPressed: _abrirSelecaoProdutoWeb,
                 icon: const Icon(Icons.add_shopping_cart_outlined),
-                label: const Text('Adicionar produto'),
+                label: Text(context.t('interface.adicionarProduto', fallback: 'Adicionar produto')),
               ),
               const SizedBox(width: 12),
               OutlinedButton.icon(
@@ -762,7 +762,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                       });
                     }),
                 icon: const Icon(Icons.build_outlined),
-                label: const Text('Adicionar serviço'),
+                label: Text(context.t('interface.adicionarServico', fallback: 'Adicionar serviço')),
               ),
             ],
           ),
@@ -897,7 +897,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
             DropdownButtonFormField<String>(
               value: _statusSelecionado,
               decoration: InputDecoration(
-                labelText: 'Status do orçamento',
+                labelText: context.t('interface.statusDoOrcamento', fallback: 'Status do orçamento'),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -927,7 +927,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Canais de aprovação e comunicação',
+                context.t('interface.canaisDeAprovacaoEComunicacao', fallback: 'Canais de aprovação e comunicação'),
                 style: Theme.of(
                   context,
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
@@ -968,9 +968,9 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                     value: _requerSinal,
                     onChanged:
                         (bool value) => setState(() => _requerSinal = value),
-                    title: const Text('Solicitar sinal'),
-                    subtitle: const Text(
-                      'Reserva da peça e início do serviço após pagamento parcial.',
+                    title: Text(context.t('interface.solicitarSinal', fallback: 'Solicitar sinal')),
+                    subtitle: Text(
+                      context.t('interface.reservaDaPecaEInicioDoServicoAposPagamento', fallback: 'Reserva da peça e início do serviço após pagamento parcial.'),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
@@ -987,9 +987,9 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                     onChanged:
                         (bool value) =>
                             setState(() => _autorizaContato = value),
-                    title: const Text('Autorizar contato automático'),
-                    subtitle: const Text(
-                      'Mantém o orçamento pronto para futura automação multicanal.',
+                    title: Text(context.t('interface.autorizarContatoAutomatico', fallback: 'Autorizar contato automático')),
+                    subtitle: Text(
+                      context.t('interface.mantemOOrcamentoProntoParaFuturaAutomacaoMulticanal', fallback: 'Mantém o orçamento pronto para futura automação multicanal.'),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
@@ -1017,7 +1017,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Resumo do orçamento',
+              context.t('interface.resumoDoOrcamento', fallback: 'Resumo do orçamento'),
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
@@ -1081,7 +1081,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                             'Fluxo mock concluído. Na próxima etapa você pode conectar persistência, PDF, link público e conversão para OS.',
                           ),
                       icon: const Icon(Icons.picture_as_pdf_outlined),
-                      label: const Text('Gerar PDF / compartilhar'),
+                      label: Text(context.t('interface.gerarPdfCompartilhar', fallback: 'Gerar PDF / compartilhar')),
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
                       ),
@@ -1094,7 +1094,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                             'O desenho já foi preparado para manter orçamento e ordem de serviço separados, com conversão futura a partir do backend.',
                           ),
                       icon: const Icon(Icons.assignment_turned_in_outlined),
-                      label: const Text('Preparar conversão em OS'),
+                      label: Text(context.t('interface.prepararConversaoEmOs', fallback: 'Preparar conversão em OS')),
                     ),
                   ],
                 ),
@@ -1196,7 +1196,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    'Fluxo de Orçamento',
+                    context.t('interface.fluxoDeOrcamento', fallback: 'Fluxo de Orçamento'),
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -1348,19 +1348,19 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const SixWebAlertTitle(child: Text('Cancelar orçamento')),
-          content: const Text(
-            'Deseja realmente sair do fluxo de orçamento e voltar para a tela anterior?',
+          title: SixWebAlertTitle(child: Text(context.t('interface.cancelarOrcamento', fallback: 'Cancelar orçamento'))),
+          content: Text(
+            context.t('interface.desejaRealmenteSairDoFluxoDeOrcamentoEVoltar', fallback: 'Deseja realmente sair do fluxo de orçamento e voltar para a tela anterior?'),
           ),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Continuar editando'),
+              child: Text(context.t('interface.continuarEditando', fallback: 'Continuar editando')),
             ),
             FilledButton.icon(
               onPressed: () => Navigator.of(context).pop(true),
               icon: const Icon(Icons.close),
-              label: const Text('Cancelar orçamento'),
+              label: Text(context.t('interface.cancelarOrcamento', fallback: 'Cancelar orçamento')),
             ),
           ],
         );
@@ -1405,7 +1405,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
               OutlinedButton.icon(
                 onPressed: _confirmarCancelamentoOrcamento,
                 icon: const Icon(Icons.close),
-                label: const Text('Cancelar'),
+                label: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
               ),
             ],
           ),

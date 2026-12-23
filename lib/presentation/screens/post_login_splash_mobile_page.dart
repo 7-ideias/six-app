@@ -78,6 +78,7 @@ class _PostLoginSplashMobilePageState extends State<PostLoginSplashMobilePage> {
   }
 
   Future<void> _bootstrapAuthenticatedSession() async {
+    final revision = AuthService.sessionRevision;
     if (!mounted) return;
     final onboarding = context.read<OnboardingInicialProvider>();
     final profile = UsuarioService().buscarDadosDoUsuario_atualizaProviders();
@@ -96,6 +97,7 @@ class _PostLoginSplashMobilePageState extends State<PostLoginSplashMobilePage> {
       );
       final regionalizacao = await regionalizacaoService.buscarRegionalizacao();
       if (!mounted) return;
+      if (revision != AuthService.sessionRevision) return;
       await context.read<LocaleSettingsProvider>().applyAuthenticatedLocale(
         idiomaDePreferencia: idiomaDePreferencia,
         idiomaDaJornada: onboarding.idiomaDaJornadaPendente,
@@ -107,6 +109,7 @@ class _PostLoginSplashMobilePageState extends State<PostLoginSplashMobilePage> {
         'Erro ao aplicar idioma/regionalizacao no login mobile: $error',
       );
       if (!mounted) return;
+      if (revision != AuthService.sessionRevision) return;
       await context.read<LocaleSettingsProvider>().applyAuthenticatedLocale(
         idiomaDePreferencia: idiomaDePreferencia,
         idiomaDaJornada: onboarding.idiomaDaJornadaPendente,

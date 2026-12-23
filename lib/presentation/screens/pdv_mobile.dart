@@ -492,14 +492,14 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
         for(final s in servicos){if(s.correspondeCodigo(codigoNormalizado)){encontrado=s;break;}}
       }
       if (encontrado == null) {
-        _mostrarSnack('Produto não encontrado para o código $codigo.');
+        _mostrarSnack(context.t('interface.produtoNaoEncontradoParaOCodigoCode', fallback: 'Produto não encontrado para o código {code}.').replaceAll('{code}', codigo));
         return;
       }
 
       await _adicionarProdutoSelecionado(encontrado);
     } catch (_) {
       if (mounted) {
-        _mostrarSnack('Não foi possível buscar o produto pelo código.');
+        _mostrarSnack(context.t('interface.naoFoiPossivelBuscarOProdutoPeloCodigo', fallback: 'Não foi possível buscar o produto pelo código.'));
       }
     } finally {
       if (mounted) setState(() => _buscandoCodigo = false);
@@ -583,7 +583,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     }
 
     if (_itens.isEmpty) {
-      _mostrarSnack('Inclua pelo menos um item para finalizar.');
+      _mostrarSnack(context.t('interface.incluaPeloMenosUmItemParaFinalizar', fallback: 'Inclua pelo menos um item para finalizar.'));
       return;
     }
 
@@ -738,7 +738,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                             ),
                           ),
                           Text(
-                            'A venda ficará em aberto para liquidação no caixa.',
+                            context.t('interface.aVendaFicaraEmAbertoParaLiquidacaoNoCaixa', fallback: 'A venda ficará em aberto para liquidação no caixa.'),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: SixMobilePalette.mutedText,
                             ),
@@ -971,7 +971,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
         children: <Widget>[
           Expanded(
             child: Text(
-              'Valor em aberto',
+              context.t('interface.valorEmAberto', fallback: 'Valor em aberto'),
               style: TextStyle(
                 color: SixMobilePalette.titleText,
                 fontWeight: FontWeight.w900,
@@ -1065,7 +1065,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           icon: Icon(Icons.add_rounded),
         ),
         IconButton(
-          tooltip: 'Ler código',
+          tooltip: context.t('interface.lerCodigo', fallback: 'Ler código'),
           onPressed:
               _enviando || _buscandoCodigo || !_podeVender
                   ? null
@@ -1431,7 +1431,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                         Expanded(
                           child: _buildQuickActionButton(
                             label: context.t('pdv.addProductOrService'),
-                            helper: 'Produtos e serviços',
+                            helper: context.t('interface.produtosEServicos', fallback: 'Produtos e serviços'),
                             icon: Icons.add_shopping_cart_rounded,
                             onTap:
                                 _enviando || !_podeVender
@@ -1621,7 +1621,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Total da venda',
+                      context.t('interface.totalDaVenda', fallback: 'Total da venda'),
                       style: TextStyle(
                         color: SixMobilePalette.heroLabelText,
                         fontSize: 12,
@@ -1650,7 +1650,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: <Widget>[
                     Text(
-                      'Itens',
+                      context.t('interface.itens', fallback: 'Itens'),
                       style: TextStyle(
                         color: SixMobilePalette.heroLabelText,
                         fontSize: 11,
@@ -1727,10 +1727,10 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
           ] else ...[
             Text(
               _editandoVendaNaoLiquidada
-                  ? 'Revise os itens antes de receber.'
+                  ? context.t('interface.reviseOsItensAntesDeReceber', fallback: 'Revise os itens antes de receber.')
                   : somenteRecebimento ? context.t('pdv.receiveOnly.title')
                   : (_caixaAbertoParaVenda
-                      ? 'Seu caixa está pronto.'
+                      ? context.t('interface.seuCaixaEstaPronto', fallback: 'Seu caixa está pronto.')
                       : context.t('pdv.sellWithoutPayment')),
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -1743,11 +1743,11 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
             SizedBox(height: 10),
             Text(
               _editandoVendaNaoLiquidada
-                  ? 'Escolha uma opção abaixo para continuar.'
+                  ? context.t('interface.escolhaUmaOpcaoAbaixoParaContinuar', fallback: 'Escolha uma opção abaixo para continuar.')
                   : somenteRecebimento
                       ? context.t('pdv.receiveOnly.message').replaceAll(
                           '{action}', context.t('atendimento.mobile.salesToReceiveTitle'))
-                      : 'Escolha uma opção abaixo para começar.',
+                      : context.t('interface.escolhaUmaOpcaoAbaixoParaComecar', fallback: 'Escolha uma opção abaixo para começar.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: SixMobilePalette.mutedText,
@@ -1965,7 +1965,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   Widget _buildMinimalShoppingIllustration() {
     return Semantics(
-      label: 'Ilustração de compra',
+      label: context.t('interface.ilustracaoDeCompra', fallback: 'Ilustração de compra'),
       image: true,
       child: _buildInitialIllustrationDecoration(),
     );
@@ -1999,7 +1999,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   Widget _buildItensCard() {
     return _buildSectionCard(
-      titulo: 'Itens da venda',
+      titulo: context.t('interface.itensDaVenda', fallback: 'Itens da venda'),
       icone: Icons.inventory_2_outlined,
       child: Column(
         children: _itens.map(_buildItemTile).toList(growable: false),
@@ -2131,7 +2131,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
                     _buildItemMetaChip(
-                      item.ehServico ? 'Serviço' : 'Produto',
+                      item.ehServico ? context.t('interface.servico', fallback: 'Serviço') : context.t('interface.produto', fallback: 'Produto'),
                       item.ehServico
                           ? Icons.handyman_outlined
                           : Icons.inventory_2_outlined,
@@ -2163,7 +2163,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                     ),
                     _buildQuantityButton(
                       icon: Icons.remove_rounded,
-                      label: 'Diminuir quantidade',
+                      label: context.t('interface.diminuirQuantidade', fallback: 'Diminuir quantidade'),
                       onTap:
                           podeEditarItem
                               ? () => _alterarQuantidade(item, -1)
@@ -2200,7 +2200,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                     ),
                     _buildQuantityButton(
                       icon: Icons.add_rounded,
-                      label: 'Aumentar quantidade',
+                      label: context.t('interface.aumentarQuantidade', fallback: 'Aumentar quantidade'),
                       onTap:
                           podeEditarItem
                               ? () => _alterarQuantidade(item, 1)
@@ -2699,7 +2699,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Total',
+                        context.t('interface.total', fallback: 'Total'),
                         style: TextStyle(
                           color: SixMobilePalette.mutedText,
                           fontSize: 11,
@@ -2752,10 +2752,10 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                       ),
               label: Text(
                 _enviando
-                    ? 'Enviando...'
+                    ? context.t('interface.enviando', fallback: 'Enviando...')
                     : (_editandoVendaNaoLiquidada
-                        ? 'Receber venda'
-                        : 'Finalizar venda'),
+                        ? context.t('interface.receberVenda', fallback: 'Receber venda')
+                        : context.t('interface.finalizarVenda', fallback: 'Finalizar venda')),
               ),
               style: FilledButton.styleFrom(
                 backgroundColor: SixMobilePalette.accent,
@@ -2799,7 +2799,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _enviando ? null : _cancelarVenda,
                     icon: Icon(Icons.close_rounded),
-                    label: Text(_editandoVendaNaoLiquidada ? context.t('common.back', fallback: 'Voltar') : 'Cancelar'),
+                    label: Text(_editandoVendaNaoLiquidada ? context.t('common.back', fallback: context.t('interface.voltar', fallback: 'Voltar')) : context.t('interface.cancelar', fallback: 'Cancelar')),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: SixMobilePalette.error,
                       side: BorderSide(color: SixMobilePalette.errorBorder),

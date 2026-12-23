@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -292,7 +293,7 @@ class _SixMobilePageShellState extends State<SixMobilePageShell> {
     if (drawer == null || !widget.automaticallyImplyLeading) return null;
 
     return IconButton(
-      tooltip: 'Menu',
+      tooltip: context.t('interface.menu', fallback: 'Menu'),
       icon: Icon(Icons.menu_rounded),
       onPressed: () {
         showAppModalSideSheet<void>(context: context, child: drawer);

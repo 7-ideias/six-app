@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
 class PlanosCarrosselScreen extends StatefulWidget {
@@ -84,7 +85,7 @@ class _PlanosCarrosselScreenState extends State<PlanosCarrosselScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Nossos planos'),
+        title: Text(context.t('interface.nossosPlanos', fallback: 'Nossos planos')),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.of(context).pop(),
@@ -179,8 +180,8 @@ class PlanoWidget extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        const Text(
-          "Preços",
+        Text(
+          context.t('interface.precos', fallback: 'Preços'),
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),

@@ -26,7 +26,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
+
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/notificacao_service.dart';
 import 'package:sixpos/core/services/websocket_service.dart';
@@ -88,11 +88,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
   DashboardInicioModel? _selectedChartData;
 
   // Formatters
-  final NumberFormat _compactFmt = NumberFormat.compactCurrency(
-    locale: 'pt_BR',
-    symbol: 'R\$',
-    decimalDigits: 1,
-  );
+  String _formatMoney(num value) => context.read<LocaleSettingsProvider>().formatCurrency(value);
 
   final ImagePicker _picker = ImagePicker();
   final NotificacaoService _notificacaoService = NotificacaoService();
@@ -1449,7 +1445,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
               curve: Curves.easeOutCubic,
               builder: (BuildContext ctx, double v, Widget? _) {
                 return Text(
-                  _compactFmt.format(v),
+                  _formatMoney(v),
                   style: TextStyle(
                     color: _titleTextColor,
                     fontSize: 17,
@@ -1565,7 +1561,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
           Row(
             children: [
               Text(
-                'Evolução no período',
+                context.t('interface.evolucaoNoPeriodo', fallback: 'Evolução no período'),
                 style: TextStyle(
                   color: _titleTextColor,
                   fontWeight: FontWeight.w800,
@@ -1606,7 +1602,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
                           getTooltipItems: (List<LineBarSpot> spots) {
                             return spots.map((LineBarSpot spot) {
                               return LineTooltipItem(
-                                _compactFmt.format(spot.y),
+                                _formatMoney(spot.y),
                                 TextStyle(
                                   color: spot.bar.color ?? _accentColor,
                                   fontWeight: FontWeight.w700,
@@ -1739,7 +1735,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
                 ),
                 SizedBox(width: 8),
                 Text(
-                  'Atenção necessária',
+                  context.t('interface.atencaoNecessaria', fallback: 'Atenção necessária'),
                   style: TextStyle(
                     color: _titleTextColor,
                     fontWeight: FontWeight.w800,
@@ -1846,7 +1842,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
             if (alert.valor != null && alert.valor! > 0) ...[
               SizedBox(width: 8),
               Text(
-                _compactFmt.format(alert.valor),
+                _formatMoney(alert.valor!),
                 style: TextStyle(
                   color: color,
                   fontWeight: FontWeight.w800,
@@ -1888,7 +1884,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
                 Icon(Icons.upcoming_outlined, size: 18, color: _accentColor),
                 SizedBox(width: 8),
                 Text(
-                  'Próximos 7 dias',
+                  context.t('interface.proximos7Dias', fallback: 'Próximos 7 dias'),
                   style: TextStyle(
                     color: _titleTextColor,
                     fontWeight: FontWeight.w800,
@@ -1982,7 +1978,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
           if (item.valor > 0) ...[
             SizedBox(width: 8),
             Text(
-              _compactFmt.format(item.valor),
+              _formatMoney(item.valor),
               style: TextStyle(
                 color: color,
                 fontWeight: FontWeight.w800,
@@ -2026,7 +2022,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
               ),
               SizedBox(width: 8),
               Text(
-                'Operação atual',
+                context.t('interface.operacaoAtual', fallback: 'Operação atual'),
                 style: TextStyle(
                   color: _titleTextColor,
                   fontWeight: FontWeight.w800,
@@ -2158,7 +2154,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Fluxo mobile em evolução.'),
+        content: Text(context.t('interface.fluxoMobileEmEvolucao', fallback: 'Fluxo mobile em evolução.')),
         behavior: SnackBarBehavior.floating,
       ),
     );

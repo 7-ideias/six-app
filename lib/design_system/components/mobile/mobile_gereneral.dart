@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/core/enums/tipo_cadastro_enum.dart';
 import 'package:sixpos/presentation/screens/produto_cadastrar_mobile_screen.dart';
 import 'package:flutter/material.dart';
@@ -60,7 +61,7 @@ class _MobileGeneralScreenState extends State<MobileGeneralScreen> {
                 heroTag: 'produto',
                 onPressed: _cadastrarProduto,
                 icon: const Icon(Icons.add_shopping_cart),
-                label: const Text('Produto'),
+                label: Text(context.t('interface.produto', fallback: 'Produto')),
               ),
             ),
           ),
@@ -78,7 +79,7 @@ class _MobileGeneralScreenState extends State<MobileGeneralScreen> {
                 heroTag: 'servico',
                 onPressed: _cadastrarServico,
                 icon: const Icon(Icons.build),
-                label: const Text('Serviço'),
+                label: Text(context.t('interface.servico', fallback: 'Serviço')),
               ),
             ),
           ),
@@ -148,7 +149,7 @@ class _MobileGeneralScreenState extends State<MobileGeneralScreen> {
                             ),
                             child: Center(
                               child: Text(
-                                'PRODUTOS',
+                                context.t('interface.produtos', fallback: 'PRODUTOS'),
                                 style: TextStyle(
                                   color: selected == TipoCadastroEnum.PRODUTOS
                                       ? Colors.blue
@@ -179,7 +180,7 @@ class _MobileGeneralScreenState extends State<MobileGeneralScreen> {
                             ),
                             child: Center(
                               child: Text(
-                                'SERVIÇOS',
+                                context.t('interface.servicos', fallback: 'SERVIÇOS'),
                                 style: TextStyle(
                                   color: selected == TipoCadastroEnum.SERVICOS
                                       ? Colors.blue

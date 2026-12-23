@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'providers/locale_settings_provider.dart';
@@ -579,11 +580,11 @@ class _CadastroColaboradorWebBodyState
                 ),
               ),
               const SizedBox(width: 16),
-              const Column(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    'Cadastro de colaborador',
+                    context.t('interface.cadastroDeColaborador', fallback: 'Cadastro de colaborador'),
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
@@ -592,7 +593,7 @@ class _CadastroColaboradorWebBodyState
                   ),
                   SizedBox(height: 6),
                   Text(
-                    'Conectado com segurança ao SixoApp para cadastrar técnicos e equipe operacional.',
+                    context.t('interface.conectadoComSegurancaAoSixoappParaCadastrarTecnicosE', fallback: 'Conectado com segurança ao SixoApp para cadastrar técnicos e equipe operacional.'),
                     style: TextStyle(color: Colors.white70, fontSize: 14),
                   ),
                 ],
@@ -961,13 +962,13 @@ class _CadastroColaboradorWebBodyState
           return AlertDialog(
             title: SixWebAlertTitle(
               onClose: () => Navigator.of(dialogContext).pop(),
-              child: Text('Sucesso'),
+              child: Text(context.t('interface.sucesso', fallback: 'Sucesso')),
             ),
             content: SingleChildScrollView(child: Text(message)),
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Fechar'),
+                child: Text(context.t('interface.fechar', fallback: 'Fechar')),
               ),
             ],
           );
@@ -990,13 +991,13 @@ class _CadastroColaboradorWebBodyState
           return AlertDialog(
             title: SixWebAlertTitle(
               onClose: () => Navigator.of(dialogContext).pop(),
-              child: Text('Erro ao cadastrar'),
+              child: Text(context.t('interface.erroAoCadastrar', fallback: 'Erro ao cadastrar')),
             ),
             content: SingleChildScrollView(child: Text(e.toString())),
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Fechar'),
+                child: Text(context.t('interface.fechar', fallback: 'Fechar')),
               ),
             ],
           );
@@ -1152,13 +1153,13 @@ class _CadastroColaboradorWebBodyState
           ),
         ),
         const SizedBox(height: 14),
-        const Text(
-          'Informe uma URL para foto do colaborador',
+        Text(
+          context.t('interface.informeUmaUrlParaFotoDoColaborador', fallback: 'Informe uma URL para foto do colaborador'),
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
         ),
         const SizedBox(height: 6),
         Text(
-          'A imagem será usada como preview local e enviada no payload.',
+          context.t('interface.aImagemSeraUsadaComoPreviewLocalEEnviada', fallback: 'A imagem será usada como preview local e enviada no payload.'),
           textAlign: TextAlign.center,
           style: TextStyle(
             color: colorScheme.onSurface.withOpacity(0.62),
@@ -1220,8 +1221,8 @@ class _CadastroColaboradorWebBodyState
         spacing: 16,
         runSpacing: 16,
         children: <Widget>[
-          const Text(
-            'Revise os dados e conclua o cadastro do colaborador.',
+          Text(
+            context.t('interface.reviseOsDadosEConcluaOCadastroDoColaborador', fallback: 'Revise os dados e conclua o cadastro do colaborador.'),
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
           Wrap(
@@ -1231,7 +1232,7 @@ class _CadastroColaboradorWebBodyState
               OutlinedButton(
                 onPressed:
                     _isLoading ? null : () => Navigator.of(context).pop(),
-                child: const Text('Cancelar'),
+                child: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
               ),
               FilledButton.icon(
                 onPressed: _isLoading ? null : _salvarColaborador,
@@ -1333,7 +1334,7 @@ class _CadastroColaboradorWebBodyState
                   controller: _statusController,
                   label: 'Status',
                   icon: Icons.toggle_on_outlined,
-                  hintText: 'ATIVO',
+                  hintText: context.t('interface.ativo', fallback: 'ATIVO'),
                   requiredField: true,
                 ),
               ),
@@ -1369,7 +1370,7 @@ class _CadastroColaboradorWebBodyState
                   controller: _atencaoController,
                   label: 'Atenção',
                   icon: Icons.info_outline,
-                  hintText: 'Observação curta',
+                  hintText: context.t('interface.observacaoCurta', fallback: 'Observação curta'),
                 ),
               ),
               SizedBox(

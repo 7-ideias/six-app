@@ -2214,7 +2214,7 @@ class _AtendimentosTecnicosMobileScreenState
       children: <Widget>[
         if (atendimento.itens.isEmpty)
           Text(
-            'Nenhum item vinculado.',
+            context.t('interface.nenhumItemVinculado', fallback: 'Nenhum item vinculado.'),
             style: TextStyle(color: _mutedTextColor),
           )
         else
@@ -2245,7 +2245,7 @@ class _AtendimentosTecnicosMobileScreenState
       children: <Widget>[
         if (atendimento.recebimentos.isEmpty)
           Text(
-            'Nenhum recebimento lançado.',
+            context.t('interface.nenhumRecebimentoLancado', fallback: 'Nenhum recebimento lançado.'),
             style: TextStyle(color: _mutedTextColor),
           )
         else
@@ -2277,7 +2277,7 @@ class _AtendimentosTecnicosMobileScreenState
       children: <Widget>[
         if (atendimento.historicoStatus.isEmpty)
           Text(
-            'Nenhuma mudança registrada.',
+            context.t('interface.nenhumaMudancaRegistrada', fallback: 'Nenhuma mudança registrada.'),
             style: TextStyle(color: _mutedTextColor),
           )
         else
@@ -2314,7 +2314,7 @@ class _AtendimentosTecnicosMobileScreenState
       children: <Widget>[
         if (atendimento.historicoAuditoria.isEmpty)
           Text(
-            'Nenhuma auditoria registrada.',
+            context.t('interface.nenhumaAuditoriaRegistrada', fallback: 'Nenhuma auditoria registrada.'),
             style: TextStyle(color: _mutedTextColor),
           )
         else
@@ -5490,7 +5490,7 @@ class _PeriodoFiltroMobileSheetState extends State<_PeriodoFiltroMobileSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            'Filtrar por data',
+                            context.t('interface.filtrarPorData', fallback: 'Filtrar por data'),
                             style: TextStyle(
                               color: _titleTextColor,
                               fontSize: 18,
@@ -5499,7 +5499,7 @@ class _PeriodoFiltroMobileSheetState extends State<_PeriodoFiltroMobileSheet> {
                           ),
                           SizedBox(height: 3),
                           Text(
-                            'Use a data de atualização do atendimento.',
+                            context.t('interface.useADataDeAtualizacaoDoAtendimento', fallback: 'Use a data de atualização do atendimento.'),
                             style: TextStyle(
                               color: _mutedTextColor,
                               fontSize: 12,
@@ -5587,7 +5587,7 @@ class _PeriodoFiltroMobileSheetState extends State<_PeriodoFiltroMobileSheet> {
                                 dataFim: null,
                               ),
                             ),
-                        child: Text('Limpar'),
+                        child: Text(context.t('interface.limpar', fallback: 'Limpar')),
                       ),
                     ),
                     SizedBox(width: 10),
@@ -5601,7 +5601,7 @@ class _PeriodoFiltroMobileSheetState extends State<_PeriodoFiltroMobileSheet> {
                               ),
                             ),
                         icon: Icon(Icons.check_rounded),
-                        label: Text('Aplicar'),
+                        label: Text(context.t('interface.aplicar', fallback: 'Aplicar')),
                       ),
                     ),
                   ],
@@ -5787,7 +5787,7 @@ class _TecnicoFiltroMobileSheetState extends State<_TecnicoFiltroMobileSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              'Técnico responsável',
+                              context.t('interface.tecnicoResponsavel', fallback: 'Técnico responsável'),
                               style: TextStyle(
                                 color: _titleTextColor,
                                 fontSize: 18,
@@ -5796,7 +5796,7 @@ class _TecnicoFiltroMobileSheetState extends State<_TecnicoFiltroMobileSheet> {
                             ),
                             SizedBox(height: 3),
                             Text(
-                              'Filtre pelos responsáveis dos atendimentos.',
+                              context.t('interface.filtrePelosResponsaveisDosAtendimentos', fallback: 'Filtre pelos responsáveis dos atendimentos.'),
                               style: TextStyle(
                                 color: _mutedTextColor,
                                 fontSize: 12,
@@ -5821,7 +5821,7 @@ class _TecnicoFiltroMobileSheetState extends State<_TecnicoFiltroMobileSheet> {
                     onChanged:
                         (String value) => setState(() => _filter = value),
                     decoration: InputDecoration(
-                      hintText: 'Buscar técnico',
+                      hintText: context.t('interface.buscarTecnico', fallback: 'Buscar técnico'),
                       prefixIcon: Icon(Icons.search_rounded),
                       suffixIcon:
                           _searchController.text.isEmpty
@@ -6437,7 +6437,7 @@ class _StatusAtendimentoMobileSheetState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              'Mudar status',
+                              context.t('interface.mudarStatus', fallback: 'Mudar status'),
                               style: TextStyle(
                                 color: _titleTextColor,
                                 fontSize: 18,
@@ -6473,7 +6473,7 @@ class _StatusAtendimentoMobileSheetState
                     onChanged:
                         (String value) => setState(() => _filter = value),
                     decoration: InputDecoration(
-                      hintText: 'Buscar status',
+                      hintText: context.t('interface.buscarStatus', fallback: 'Buscar status'),
                       prefixIcon: Icon(Icons.search_rounded),
                       suffixIcon:
                           _searchController.text.isEmpty
@@ -6526,7 +6526,7 @@ class _StatusAtendimentoMobileSheetState
                     minLines: 2,
                     maxLines: 3,
                     decoration: InputDecoration(
-                      labelText: 'Observação opcional',
+                      labelText: context.t('interface.observacaoOpcional', fallback: 'Observação opcional'),
                       filled: true,
                       fillColor: _surfaceColor,
                       border: OutlineInputBorder(
@@ -6542,7 +6542,7 @@ class _StatusAtendimentoMobileSheetState
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () => Navigator.of(context).pop(),
-                          child: Text('Cancelar'),
+                          child: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
                         ),
                       ),
                       SizedBox(width: 10),
@@ -6558,7 +6558,7 @@ class _StatusAtendimentoMobileSheetState
                                     ),
                                   ),
                           icon: Icon(Icons.check_rounded),
-                          label: Text('Aplicar'),
+                          label: Text(context.t('interface.aplicar', fallback: 'Aplicar')),
                         ),
                       ),
                     ],

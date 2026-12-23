@@ -308,6 +308,7 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Future<void> _carregarDadosIniciais({String? idCaixaPreferencial}) async {
+    final localeVersion = context.read<LocaleSettingsProvider>().configurationVersion;
     if (mounted) {
       setState(() {
         _loading = true;
@@ -326,7 +327,8 @@ class _OperacoesCaixaMobileScreenState
       final InformacoesBasicasCaixaResponse informacoesBasicas =
           await _caixaService.buscarInformacoesBasicasDoCaixa();
 
-      if (mounted && informacoesBasicas.regionalizacao != null) {
+      if (mounted && informacoesBasicas.regionalizacao != null &&
+          localeVersion == context.read<LocaleSettingsProvider>().configurationVersion) {
         await context
             .read<LocaleSettingsProvider>()
             .atualizarConfiguracaoDaEmpresaPorResponse(

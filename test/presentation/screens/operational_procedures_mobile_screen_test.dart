@@ -1,3 +1,4 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dart';
 import 'package:sixpos/data/services/regionalizacao/regionalizacao_api_client.dart';
@@ -91,6 +92,9 @@ void main() {
   testWidgets('shows structural loading state', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
+        locale: Locale('pt', 'BR'),
+        supportedLocales: [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: OperationalProceduresMobileScreen(
           dataSource: OperationalProcedureMockDataSource(
             delay: Duration(milliseconds: 1),
@@ -329,6 +333,9 @@ Future<void> _pumpManagementSettings(
         ChangeNotifierProvider<EmpresaProvider>.value(value: EmpresaProvider()),
       ],
       child: MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: MediaQuery(
           data: const MediaQueryData(
             size: Size(390, 900),
@@ -373,6 +380,9 @@ Future<void> _pumpProcedures(
 
   await tester.pumpWidget(
     MaterialApp(
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: MediaQuery(
         data:
             mediaQueryData ??
@@ -405,6 +415,9 @@ Future<void> _pumpComponent(
 
   await tester.pumpWidget(
     MaterialApp(
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),
       themeMode:

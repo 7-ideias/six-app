@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import '../../core/services/auth_service.dart';
 import '../../l10n/password_recovery_texts.dart';
 import 'package:flutter/material.dart';
@@ -115,7 +116,7 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Nova senha',
+                context.t('interface.novaSenha', fallback: 'Nova senha'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 26,
@@ -125,7 +126,7 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
               ),
               const SizedBox(height: 10),
               Text(
-                'Defina sua nova senha para\nacessar sua conta',
+                context.t('interface.definaSuaNovaSenhaParaNacessarSuaConta', fallback: 'Defina sua nova senha para\nacessar sua conta'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14, color: labelGrey, height: 1.45),
               ),
@@ -135,7 +136,7 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
               Padding(
                 padding: EdgeInsets.only(left: 4, bottom: 6),
                 child: Text(
-                  'Nova senha',
+                  context.t('interface.novaSenha', fallback: 'Nova senha'),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -150,7 +151,7 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
                 cursorColor: primary,
                 style: TextStyle(fontSize: 15, color: textColor),
                 decoration: InputDecoration(
-                  hintText: 'Digite sua nova senha',
+                  hintText: context.t('interface.digiteSuaNovaSenha', fallback: 'Digite sua nova senha'),
                   hintStyle: TextStyle(color: labelGrey, fontSize: 15),
                   suffixIcon: IconButton(
                     icon: Icon(
@@ -198,7 +199,7 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
               Padding(
                 padding: EdgeInsets.only(left: 4, bottom: 6),
                 child: Text(
-                  'Confirmar senha',
+                  context.t('interface.confirmarSenha', fallback: 'Confirmar senha'),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -214,7 +215,7 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
                 cursorColor: primary,
                 style: TextStyle(fontSize: 15, color: textColor),
                 decoration: InputDecoration(
-                  hintText: 'Confirme sua nova senha',
+                  hintText: context.t('interface.confirmeSuaNovaSenha', fallback: 'Confirme sua nova senha'),
                   hintStyle: TextStyle(color: labelGrey, fontSize: 15),
                   suffixIcon: IconButton(
                     icon: Icon(
@@ -284,8 +285,8 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
                               strokeWidth: 2.4,
                             ),
                           )
-                          : const Text(
-                            'Redefinir senha',
+                          : Text(
+                            context.t('interface.redefinirSenha', fallback: 'Redefinir senha'),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,

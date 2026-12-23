@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 
@@ -32,13 +33,13 @@ class CertezaMobileScreen extends StatelessWidget {
             children: [
               Icon(Icons.warning_amber_rounded, size: 100, color: colors.error),
               const SizedBox(height: 24),
-              const Text(
-                'Isso é irreversível',
+              Text(
+                context.t('interface.issoEIrreversivel', fallback: 'Isso é irreversível'),
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Confirme.',
+              Text(
+                context.t('interface.confirme', fallback: 'Confirme.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14),
               ),
@@ -48,7 +49,7 @@ class CertezaMobileScreen extends StatelessWidget {
                   // TODO: Ação de exclusão definitiva
                 },
                 child: Text(
-                  'Confirme isso',
+                  context.t('interface.confirmeIsso', fallback: 'Confirme isso'),
                   style: TextStyle(
                     color: colors.error,
                     fontWeight: FontWeight.bold,
@@ -72,7 +73,7 @@ class CertezaMobileScreen extends StatelessWidget {
               ),
             ),
             onPressed: () => Navigator.pop(context),
-            child: const Text('VOLTAR'),
+            child: Text(context.t('interface.voltarAlternativo', fallback: 'VOLTAR')),
           ),
         ),
       ),

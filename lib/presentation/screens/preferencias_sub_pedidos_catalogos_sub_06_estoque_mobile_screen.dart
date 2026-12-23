@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
 class EstoqueMobileScreen extends StatefulWidget {
@@ -27,14 +28,14 @@ class _EstoqueMobileScreenState extends State<EstoqueMobileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Estoque de Peças"),
+        title: Text(context.t('interface.estoqueDePecas', fallback: 'Estoque de Peças')),
         leading: const BackButton(),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           SwitchListTile(
-            title: const Text("Controle de estoque"),
+            title: Text(context.t('interface.controleDeEstoque', fallback: 'Controle de estoque')),
             value: controleEstoque,
             activeColor: Theme.of(context).colorScheme.primary,
             onChanged: (value) {

@@ -23,7 +23,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                       delegate: SliverChildListDelegate(<Widget>[
                         _buildEditorHeader(compra, compacto),
                         const SizedBox(height: 14),
-                        const Text('Ao confirmar, geramos as contas a pagar; o estoque só muda no recebimento.'),
+                        Text(context.t('purchases.purchaseNotice', fallback: 'Ao confirmar, geramos as contas a pagar; o estoque só muda no recebimento.')),
                         const SizedBox(height: 16),
                         _buildEtapas(compra, compacto),
                         const SizedBox(height: 16),
@@ -124,14 +124,14 @@ extension _ComprasWebEditor on _ComprasWebPageState {
           FilledButton.icon(
             onPressed: () => _receberCompra(compra),
             icon: const Icon(Icons.inventory_2_outlined, size: 18),
-            label: NovoAcesso(PermissaoColaborador.comprasReceive, child: const Text('Receber mercadorias')),
+            label: NovoAcesso(PermissaoColaborador.comprasReceive, child: Text(context.t('interface.receberMercadorias', fallback: 'Receber mercadorias'))),
           ),
         if (compra.status == _CompraDemoStatus.confirmada && _acesso.confirmar &&
             <String>['ERRO', 'PENDENTE'].contains(compra.integracaoFinanceiraStatus))
           OutlinedButton.icon(
             onPressed: () => _reconciliarFinanceiro(compra),
             icon: const Icon(Icons.sync_rounded, size: 18),
-            label: const Text('Sincronizar financeiro'),
+            label: Text(context.t('purchases.sync', fallback: 'Sincronizar financeiro')),
           ),
         if (compra.status != _CompraDemoStatus.cancelada && _acesso.cancelar)
           OutlinedButton.icon(
@@ -975,7 +975,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
               ),
               const SizedBox(height: 18),
               if (compra.moeda != compra.moedaContabil) ...[
-                Text('Cotação ${compra.moeda} → ${compra.moedaContabil} (obrigatória)',
+                Text('${context.t('purchases.rate', fallback: 'Cotação')} ${compra.moeda} → ${compra.moedaContabil} *',
                     style: theme.textTheme.titleSmall),
                 const SizedBox(height: 8),
                 TextFormField(
@@ -983,9 +983,9 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                   initialValue: compra.cotacaoInformada ? _numeroEditavel(compra.cotacao) : '',
                   enabled: editavel,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     border: OutlineInputBorder(),
-                    helperText: 'Valor na moeda contábil para 1 unidade da moeda original.',
+                    helperText: context.t('purchases.conversion', fallback: 'Valor na moeda contábil para 1 unidade da moeda original.'),
                   ),
                   onChanged: (valor) {
                     final taxa = _parseNumero(valor);
@@ -1017,7 +1017,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                         ),
                       ),
                       subtitle: Text(
-                        'Ao confirmar, cria contas a pagar na Agenda Financeira do comércio.',
+                        context.t('purchases.payableNotice', fallback: 'Ao confirmar, cria contas a pagar na Agenda Financeira do comércio.'),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: tokens.secondaryText,
                         ),
@@ -1047,7 +1047,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                           ),
                         ),
                         subtitle: Text(
-                          'Registre pagamentos pela Agenda Financeira após confirmar a compra.',
+                          context.t('purchases.paymentNotice', fallback: 'Registre pagamentos pela Agenda Financeira após confirmar a compra.'),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: tokens.secondaryText,
                           ),
@@ -1900,10 +1900,8 @@ extension _ComprasWebEditor on _ComprasWebPageState {
               children: <Widget>[
                 Text(context.comprasT('compras.confirm.description')),
                 const SizedBox(height: 14),
-                const Text(
-                  'A confirmação registra a compra e cria as contas a pagar '
-                  'na Agenda Financeira. O estoque só será atualizado após '
-                  'o recebimento efetivo dos produtos.',
+                Text(
+                  context.t('purchases.confirm', fallback: 'A confirmação registra a compra e cria as contas a pagar na Agenda Financeira. O estoque só será atualizado após o recebimento efetivo dos produtos.'),
                 ),
               ],
             ),
@@ -2306,7 +2304,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Este fornecedor será salvo para os comércios autorizados da conta.',
+                      context.t('purchases.supplierScope', fallback: 'Este fornecedor será salvo para os comércios autorizados da conta.'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: WebThemeTokens.of(context).secondaryText,
                       ),
@@ -2516,8 +2514,8 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                     onPressed: () => Navigator.of(dialogContext).pop(),
                     child: Text(context.comprasT('common.cancel')),
                   ),
-                  const Tooltip(
-                    message: 'Cadastre novos produtos no Catálogo antes de incluí-los na compra.',
+                  Tooltip(
+                    message: context.t('purchases.catalogRequirement', fallback: 'Cadastre novos produtos no Catálogo antes de incluí-los na compra.'),
                     child: Icon(Icons.info_outline_rounded),
                   ),
                 ],

@@ -1138,8 +1138,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     if (request == null) {
       if (manual && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Preencha título e tipo para gerar sugestões.'),
+          SnackBar(
+            content: Text(context.t('interface.preenchaTituloETipoParaGerarSugestoes', fallback: 'Preencha título e tipo para gerar sugestões.')),
           ),
         );
       }
@@ -1202,9 +1202,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     if (_lendoFoto) return;
     if (!_temSlotLivre && _slotSelecionado.image != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Você já atingiu o limite de 5 imagens. Remova uma para adicionar outra.',
+            context.t('interface.voceJaAtingiuOLimiteDe5ImagensRemova', fallback: 'Você já atingiu o limite de 5 imagens. Remova uma para adicionar outra.'),
           ),
         ),
       );
@@ -2342,7 +2342,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Use o botão de upload ou escolha uma sugestão por IA.',
+                  context.t('interface.useOBotaoDeUploadOuEscolhaUmaSugestao', fallback: 'Use o botão de upload ou escolha uma sugestão por IA.'),
                   style: TextStyle(fontSize: 12, color: tokens.secondaryText),
                 ),
               ],

@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:signature/signature.dart';
@@ -70,8 +71,8 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
   Future<void> _confirmarAssinatura() async {
     if (!_aceitouTermos) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Confirme a autorização para concluir a assinatura.'),
+        SnackBar(
+          content: Text(context.t('interface.confirmeAAutorizacaoParaConcluirAAssinatura', fallback: 'Confirme a autorização para concluir a assinatura.')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -80,8 +81,8 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
 
     if (_signatureController.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Faça a assinatura na área indicada.'),
+        SnackBar(
+          content: Text(context.t('interface.facaAAssinaturaNaAreaIndicada', fallback: 'Faça a assinatura na área indicada.')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -94,9 +95,9 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Assinatura registrada com sucesso nesta sessão pública.',
+          context.t('interface.assinaturaRegistradaComSucessoNestaSessaoPublica', fallback: 'Assinatura registrada com sucesso nesta sessão pública.'),
         ),
         behavior: SnackBarBehavior.floating,
       ),
@@ -178,7 +179,7 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Resumo da ordem de serviço',
+            context.t('interface.resumoDaOrdemDeServico', fallback: 'Resumo da ordem de serviço'),
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.w900,
             ),
@@ -275,7 +276,7 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Detalhes informados ao cliente',
+                  context.t('interface.detalhesInformadosAoCliente', fallback: 'Detalhes informados ao cliente'),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -315,7 +316,7 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Assinatura digital do cliente',
+            context.t('interface.assinaturaDigitalDoCliente', fallback: 'Assinatura digital do cliente'),
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.w900,
             ),
@@ -340,8 +341,8 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
                       });
                     },
             contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'Confirmo que li o resumo e autorizo o registro desta assinatura digital.',
+            title: Text(
+              context.t('interface.confirmoQueLiOResumoEAutorizoORegistro', fallback: 'Confirmo que li o resumo e autorizo o registro desta assinatura digital.'),
             ),
           ),
           const SizedBox(height: 12),
@@ -380,12 +381,12 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
                           setState(() {});
                         },
                 icon: const Icon(Icons.layers_clear_outlined),
-                label: const Text('Limpar assinatura'),
+                label: Text(context.t('interface.limparAssinatura', fallback: 'Limpar assinatura')),
               ),
               FilledButton.icon(
                 onPressed: _assinaturaConcluida ? null : _confirmarAssinatura,
                 icon: const Icon(Icons.verified_outlined),
-                label: const Text('Concluir assinatura'),
+                label: Text(context.t('interface.concluirAssinatura', fallback: 'Concluir assinatura')),
               ),
             ],
           ),
@@ -402,8 +403,8 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Assinatura concluída',
+                  Text(
+                    context.t('interface.assinaturaConcluida', fallback: 'Assinatura concluída'),
                     style: TextStyle(
                       fontWeight: FontWeight.w900,
                       color: Colors.green,
@@ -430,7 +431,7 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
     return Scaffold(
       backgroundColor: theme.colorScheme.surfaceContainerLowest,
       appBar: AppBar(
-        title: const Text('Resumo público da ordem de serviço'),
+        title: Text(context.t('interface.resumoPublicoDaOrdemDeServico', fallback: 'Resumo público da ordem de serviço')),
         centerTitle: false,
       ),
       body: Center(
@@ -478,7 +479,7 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Acesso público liberado para conferência e assinatura digital.',
+                            context.t('interface.acessoPublicoLiberadoParaConferenciaEAssinaturaDigital', fallback: 'Acesso público liberado para conferência e assinatura digital.'),
                             style: TextStyle(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -497,13 +498,13 @@ class _OrdemServicoPublicaPageState extends State<OrdemServicoPublicaPage> {
                             color: theme.colorScheme.outlineVariant,
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.public_rounded, size: 18),
                             SizedBox(width: 8),
                             Text(
-                              'Sem login',
+                              context.t('interface.semLogin', fallback: 'Sem login'),
                               style: TextStyle(fontWeight: FontWeight.w800),
                             ),
                           ],

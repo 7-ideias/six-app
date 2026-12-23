@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -503,11 +504,11 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                 ),
               ),
               const SizedBox(width: 16),
-              const Column(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    'Cadastro de cliente',
+                    context.t('interface.cadastroDeCliente', fallback: 'Cadastro de cliente'),
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
@@ -516,7 +517,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                   ),
                   SizedBox(height: 6),
                   Text(
-                    'Cadastro completo para vendas, crediário.',
+                    context.t('interface.cadastroCompletoParaVendasCrediario', fallback: 'Cadastro completo para vendas, crediário.'),
                     style: TextStyle(color: Colors.white70, fontSize: 14),
                   ),
                 ],
@@ -716,7 +717,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
         context: context,
         builder: (BuildContext dialogContext) {
           return AlertDialog(
-            title: const SixWebAlertTitle(child: Text('Cliente cadastrado')),
+            title: SixWebAlertTitle(child: Text(context.t('interface.clienteCadastrado', fallback: 'Cliente cadastrado'))),
             content: SingleChildScrollView(
               child: Text(
                 'Cadastro salvo com sucesso para ${cliente.nome}.\n'
@@ -731,7 +732,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                   Navigator.of(dialogContext).pop();
                   Navigator.of(context).pop();
                 },
-                child: const Text('Fechar'),
+                child: Text(context.t('interface.fechar', fallback: 'Fechar')),
               ),
             ],
           );
@@ -806,8 +807,8 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
         spacing: 16,
         runSpacing: 16,
         children: <Widget>[
-          const Text(
-            'Cadastro completo do cliente com dados de crédito.',
+          Text(
+            context.t('interface.cadastroCompletoDoClienteComDadosDeCredito', fallback: 'Cadastro completo do cliente com dados de crédito.'),
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
           Wrap(
@@ -817,7 +818,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               OutlinedButton(
                 onPressed:
                     _isLoading ? null : () => Navigator.of(context).pop(),
-                child: const Text('Cancelar'),
+                child: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
               ),
               FilledButton.icon(
                 onPressed: _isLoading ? null : _salvarCliente,
@@ -888,7 +889,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                   controller: _tipoPessoaController,
                   label: 'Tipo pessoa',
                   icon: Icons.apartment_outlined,
-                  hintText: 'PF ou PJ',
+                  hintText: context.t('interface.pfOuPj', fallback: 'PF ou PJ'),
                   requiredField: true,
                 ),
               ),

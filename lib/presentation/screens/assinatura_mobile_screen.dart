@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:signature/signature.dart';
 
@@ -49,7 +50,7 @@ class _AssinaturaMobileScreenState extends State<AssinaturaMobileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Assine com seu dedo no espaço abaixo'),
+        title: Text(context.t('interface.assineComSeuDedoNoEspacoAbaixo', fallback: 'Assine com seu dedo no espaço abaixo')),
         leading: const BackButton(),
       ),
       body: Padding(
@@ -75,8 +76,8 @@ class _AssinaturaMobileScreenState extends State<AssinaturaMobileScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Cor',
+                          Text(
+                            context.t('interface.cor', fallback: 'Cor'),
                             style: TextStyle(fontWeight: FontWeight.w500),
                           ),
                           const SizedBox(height: 8),

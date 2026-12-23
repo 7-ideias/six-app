@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/data/models/imagem_sugestao_model.dart';
 import 'package:flutter/material.dart';
 
@@ -34,7 +35,7 @@ class ImagemSugestoesSection extends StatelessWidget {
           children: <Widget>[
             Expanded(
               child: Text(
-                'Imagens sugeridas por IA',
+                context.t('interface.imagensSugeridasPorIa', fallback: 'Imagens sugeridas por IA'),
                 style: Theme.of(
                   context,
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -43,14 +44,14 @@ class ImagemSugestoesSection extends StatelessWidget {
             FilledButton.icon(
               onPressed: canGenerate && !isLoading ? onGerarSugestoes : null,
               icon: const Icon(Icons.auto_awesome_outlined),
-              label: const Text('Gerar sugestões'),
+              label: Text(context.t('interface.gerarSugestoes', fallback: 'Gerar sugestões')),
             ),
           ],
         ),
         const SizedBox(height: 10),
         if (!canGenerate)
           Text(
-            'Preencha ao menos título e tipo para gerar sugestões.',
+            context.t('interface.preenchaAoMenosTituloETipoParaGerarSugestoes', fallback: 'Preencha ao menos título e tipo para gerar sugestões.'),
             style: TextStyle(
               color: colorScheme.onSurface.withOpacity(0.62),
               fontSize: 12,
@@ -59,14 +60,14 @@ class ImagemSugestoesSection extends StatelessWidget {
         if (isLoading) ...<Widget>[
           const SizedBox(height: 14),
           Row(
-            children: const <Widget>[
+            children: <Widget>[
               SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
               SizedBox(width: 10),
-              Text('Buscando sugestões de imagem...'),
+              Text(context.t('interface.buscandoSugestoesDeImagem', fallback: 'Buscando sugestões de imagem...')),
             ],
           ),
         ] else if ((errorMessage ?? '').isNotEmpty) ...<Widget>[
@@ -192,7 +193,7 @@ class ImagemSugestoesSection extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            'Usada',
+                            context.t('interface.usada', fallback: 'Usada'),
                             style: TextStyle(
                               color: colorScheme.onPrimary,
                               fontSize: 10,

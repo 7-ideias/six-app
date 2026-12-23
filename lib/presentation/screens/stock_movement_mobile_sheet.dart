@@ -452,7 +452,7 @@ class _MobileBalance extends StatelessWidget {
                   'stockMovement.currentBalance',
                   fallback: 'Saldo atual: {value}',
                 )
-                .replaceFirst('{value}', _quantity(balance)),
+                .replaceFirst('{value}', context.watch<LocaleSettingsProvider>().formatQuantity(balance)),
             style: TextStyle(
               color: colors.mutedText,
               fontWeight: FontWeight.w700,
@@ -503,12 +503,6 @@ double? _number(BuildContext context, String value) {
       thousandSeparator: locale.thousandSeparator,
     ),
   );
-}
-
-String _quantity(double value) {
-  return value == value.roundToDouble()
-      ? value.toInt().toString()
-      : value.toStringAsFixed(2).replaceAll('.', ',');
 }
 
 String _messageForError(BuildContext context, StockMovementException error) {

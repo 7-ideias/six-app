@@ -1044,7 +1044,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
         border: Border.all(color: _borderColor),
       ),
       child: Text(
-        'Nenhum produto ou serviço vinculado. Adicione itens para compor o atendimento.',
+        context.t('interface.nenhumProdutoOuServicoVinculadoAdicioneItensParaCompor', fallback: 'Nenhum produto ou serviço vinculado. Adicione itens para compor o atendimento.'),
         style: TextStyle(color: _mutedTextColor, height: 1.35),
       ),
     );
@@ -1373,7 +1373,7 @@ class _AtendimentoTecnicoEditarMobileScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Atendimento atualizado.'),
+          content: Text(context.t('interface.atendimentoAtualizado', fallback: 'Atendimento atualizado.')),
           behavior: SnackBarBehavior.floating,
         ),
       );

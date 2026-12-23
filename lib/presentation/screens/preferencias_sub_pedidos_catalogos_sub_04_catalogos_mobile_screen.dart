@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
 class CatalogosMobileScreen extends StatefulWidget {
@@ -15,21 +16,21 @@ class _CatalogosMobileScreenState extends State<CatalogosMobileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Catálogos"),
+        title: Text(context.t('interface.catalogos', fallback: 'Catálogos')),
         leading: const BackButton(),
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Ao criar um pedido, você sempre selecionará do seu catálogo.',
+              context.t('interface.aoCriarUmPedidoVoceSempreSelecionaraDoSeu', fallback: 'Ao criar um pedido, você sempre selecionará do seu catálogo.'),
               style: TextStyle(fontSize: 14),
             ),
           ),
           SwitchListTile(
-            title: const Text("Sempre selecionar serviços do catálogo"),
+            title: Text(context.t('interface.sempreSelecionarServicosDoCatalogo', fallback: 'Sempre selecionar serviços do catálogo')),
             value: selecionarServicos,
             activeColor: Theme.of(context).colorScheme.primary,
             onChanged: (value) {
@@ -39,7 +40,7 @@ class _CatalogosMobileScreenState extends State<CatalogosMobileScreen> {
             },
           ),
           SwitchListTile(
-            title: const Text("Sempre selecionar peças do catálogo"),
+            title: Text(context.t('interface.sempreSelecionarPecasDoCatalogo', fallback: 'Sempre selecionar peças do catálogo')),
             value: selecionarPecas,
             activeColor: Theme.of(context).colorScheme.primary,
             onChanged: (value) {

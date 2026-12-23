@@ -1,3 +1,6 @@
+import 'package:provider/provider.dart';
+import '../../providers/locale_settings_provider.dart';
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -52,7 +55,7 @@ class _CockpitMobileScreenState extends State<CockpitMobileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cockpit estrategico'),
+        title: Text(context.t('interface.cockpitEstrategico', fallback: 'Cockpit estrategico')),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -108,6 +111,7 @@ class _CockpitMobileScreenState extends State<CockpitMobileScreen> {
   }
 
   Widget _buildKpis() {
+    final settings = context.watch<LocaleSettingsProvider>();
     return GridView.count(
       crossAxisCount: 2,
       crossAxisSpacing: 12,
@@ -115,30 +119,30 @@ class _CockpitMobileScreenState extends State<CockpitMobileScreen> {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       childAspectRatio: 1.35,
-      children: const [
+      children: [
         _KpiCard(
-          title: 'Receita liquida',
-          value: 'R\$ 109.400',
-          delta: '+9.8% vs mes anterior',
+          title: context.t('report.netRevenue', fallback: 'Receita liquida'),
+          value: settings.formatCurrency(109400),
+          delta: '+${settings.formatPercent(9.8, decimalPlaces: 1)}',
           icon: Icons.payments_outlined,
           color: Color(0xFF0E7490),
         ),
         _KpiCard(
-          title: 'Margem operacional',
-          value: '22.4%',
-          delta: '+1.9 p.p.',
+          title: context.t('report.margin', fallback: 'Margem operacional'),
+          value: settings.formatPercent(22.4, decimalPlaces: 1),
+          delta: '+${settings.formatQuantity(1.9)} p.p.',
           icon: Icons.trending_up,
           color: Color(0xFF0F766E),
         ),
         _KpiCard(
-          title: 'Ticket medio',
-          value: 'R\$ 284',
-          delta: '+6.1%',
+          title: context.t('report.average', fallback: 'Ticket medio'),
+          value: settings.formatCurrency(284),
+          delta: '+${settings.formatPercent(6.1, decimalPlaces: 1)}',
           icon: Icons.shopping_bag_outlined,
           color: Color(0xFF1D4ED8),
         ),
         _KpiCard(
-          title: 'NPS atendimento',
+          title: context.t('report.serviceNps', fallback: 'NPS atendimento'),
           value: '71',
           delta: 'Meta 75',
           icon: Icons.support_agent,
@@ -164,8 +168,8 @@ class _CockpitMobileScreenState extends State<CockpitMobileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Faturamento x Meta (R\$ mil)',
+            Text(
+              context.t('report.revenueTarget', fallback: 'Faturamento x Meta (mil)') + ' · ' + context.watch<LocaleSettingsProvider>().currencySymbol,
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
@@ -267,8 +271,8 @@ class _CockpitMobileScreenState extends State<CockpitMobileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Vendas por canal (ultimos 30 dias)',
+            Text(
+              context.t('interface.vendasPorCanalUltimos30Dias', fallback: 'Vendas por canal (ultimos 30 dias)'),
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
@@ -402,12 +406,12 @@ class _CockpitMobileScreenState extends State<CockpitMobileScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Qualidade do atendimento',
+                    context.t('interface.qualidadeDoAtendimento', fallback: 'Qualidade do atendimento'),
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   SizedBox(height: 10),
@@ -418,7 +422,7 @@ class _CockpitMobileScreenState extends State<CockpitMobileScreen> {
                   _LegendDot(color: Color(0xFFEF4444), label: 'Insatisfeitos'),
                   SizedBox(height: 12),
                   Text(
-                    'Dor coberta: queda de recompra por atendimento lento ou inconsistente.',
+                    context.t('interface.dorCobertaQuedaDeRecompraPorAtendimentoLentoOu', fallback: 'Dor coberta: queda de recompra por atendimento lento ou inconsistente.'),
                     style: TextStyle(fontSize: 12, color: Colors.black54),
                   ),
                 ],

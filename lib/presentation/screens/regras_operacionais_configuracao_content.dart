@@ -320,7 +320,7 @@ class _RegrasOperacionaisConfiguracaoContentState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Regras operacionais sugeridas',
+                  context.t('interface.regrasOperacionaisSugeridas', fallback: 'Regras operacionais sugeridas'),
                   style: theme.textTheme.titleLarge?.copyWith(
                     color: theme.colorScheme.primary,
                     fontWeight: FontWeight.w900,
@@ -497,14 +497,14 @@ class _RegrasOperacionaisConfiguracaoContentState
           ),
           const SizedBox(height: 18),
           Text(
-            'Atributos autorizados para grade',
+            context.t('interface.atributosAutorizadosParaGrade', fallback: 'Atributos autorizados para grade'),
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w900,
             ),
           ),
           const SizedBox(height: 6),
           Text(
-            'Sugestão inicial de atributos que podem formar variações de produto.',
+            context.t('interface.sugestaoInicialDeAtributosQuePodemFormarVariacoesDe', fallback: 'Sugestão inicial de atributos que podem formar variações de produto.'),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               height: 1.35,
@@ -1470,7 +1470,7 @@ class _RegrasOperacionaisConfiguracaoContentState
                 );
             },
             icon: const Icon(Icons.check_rounded),
-            label: const Text('Validar rascunho'),
+            label: Text(context.t('interface.validarRascunho', fallback: 'Validar rascunho')),
           ),
         ],
       ),

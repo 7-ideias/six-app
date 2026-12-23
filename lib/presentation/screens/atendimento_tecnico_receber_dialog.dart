@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -122,7 +123,7 @@ class _AtendimentoTecnicoReceberDialogState extends State<AtendimentoTecnicoRece
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               value: _formaCodigo,
-              decoration: const InputDecoration(labelText: 'Forma de recebimento'),
+              decoration: InputDecoration(labelText: context.t('interface.formaDeRecebimento', fallback: 'Forma de recebimento')),
               items: _formas.map((forma) => DropdownMenuItem<String>(value: forma.codigo, child: Text(forma.nome))).toList(),
               onChanged: (value) {
                 if (value == null) return;
@@ -137,20 +138,20 @@ class _AtendimentoTecnicoReceberDialogState extends State<AtendimentoTecnicoRece
             TextField(
               controller: _valorController,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Valor recebido'),
+              decoration: InputDecoration(labelText: context.t('interface.valorRecebido', fallback: 'Valor recebido')),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _observacaoController,
               minLines: 2,
               maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Observação opcional'),
+              decoration: InputDecoration(labelText: context.t('interface.observacaoOpcional', fallback: 'Observação opcional')),
             ),
           ],
         ),
       ),
       actions: <Widget>[
-        TextButton(onPressed: _salvando ? null : () => Navigator.of(context).pop(false), child: const Text('Cancelar')),
+        TextButton(onPressed: _salvando ? null : () => Navigator.of(context).pop(false), child: Text(context.t('interface.cancelar', fallback: 'Cancelar'))),
         FilledButton.icon(
           onPressed: _salvando ? null : _salvar,
           icon: _salvando ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.payments_outlined),

@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'dart:convert';
 
@@ -273,8 +274,8 @@ class _ClienteAutoCadastroPublicoPageState
 
     if (!_aceitaTermos) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Confirme os termos para concluir o auto-cadastro.'),
+        SnackBar(
+          content: Text(context.t('interface.confirmeOsTermosParaConcluirOAutoCadastro', fallback: 'Confirme os termos para concluir o auto-cadastro.')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -484,7 +485,7 @@ class _ClienteAutoCadastroPublicoPageState
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
-                                    'Dados enviados com sucesso',
+                                    context.t('interface.dadosEnviadosComSucesso', fallback: 'Dados enviados com sucesso'),
                                     style: theme.textTheme.headlineSmall
                                         ?.copyWith(fontWeight: FontWeight.w900),
                                   ),
@@ -505,7 +506,7 @@ class _ClienteAutoCadastroPublicoPageState
                                 ),
                               ),
                               child: Text(
-                                'Pode fechar esta guia do navegador.',
+                                context.t('interface.podeFecharEstaGuiaDoNavegador', fallback: 'Pode fechar esta guia do navegador.'),
                                 style: TextStyle(
                                   color: theme.colorScheme.onPrimaryContainer,
                                   fontWeight: FontWeight.w800,
@@ -520,14 +521,14 @@ class _ClienteAutoCadastroPublicoPageState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               Text(
-                                'Auto-cadastro de cliente',
+                                context.t('interface.autoCadastroDeCliente', fallback: 'Auto-cadastro de cliente'),
                                 style: theme.textTheme.headlineSmall?.copyWith(
                                   fontWeight: FontWeight.w900,
                                 ),
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Revise os dados atuais e ajuste o que for necessário antes de concluir.',
+                                context.t('interface.reviseOsDadosAtuaisEAjusteOQueFor', fallback: 'Revise os dados atuais e ajuste o que for necessário antes de concluir.'),
                                 style: TextStyle(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -571,7 +572,7 @@ class _ClienteAutoCadastroPublicoPageState
                                       const SizedBox(width: 12),
                                       Expanded(
                                         child: Text(
-                                          'Validando link de auto-cadastro...',
+                                          context.t('interface.validandoLinkDeAutoCadastro', fallback: 'Validando link de auto-cadastro...'),
                                           style: TextStyle(
                                             color:
                                                 theme
@@ -660,7 +661,7 @@ class _ClienteAutoCadastroPublicoPageState
                               ),
                               const SizedBox(height: 20),
                               Text(
-                                'Endereço',
+                                context.t('interface.endereco', fallback: 'Endereço'),
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -761,8 +762,8 @@ class _ClienteAutoCadastroPublicoPageState
                                             _aceitaTermos = value ?? false;
                                           });
                                         },
-                                title: const Text(
-                                  'Confirmo que os dados informados são verdadeiros.',
+                                title: Text(
+                                  context.t('interface.confirmoQueOsDadosInformadosSaoVerdadeiros', fallback: 'Confirmo que os dados informados são verdadeiros.'),
                                 ),
                                 controlAffinity:
                                     ListTileControlAffinity.leading,
