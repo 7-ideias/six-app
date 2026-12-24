@@ -208,6 +208,16 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
       });
     }
 
+    Widget viewSwitch() => _WorkspaceHomeViewSwitch(
+      selected: _selectedView,
+      onChanged: (_WorkspaceHomeView value) {
+        setState(() => _selectedView = value);
+        desempenho.setRealtimeActive(
+          value == _WorkspaceHomeView.performance,
+        );
+      },
+    );
+
     return Theme(
       data: webTheme,
       child: Consumer<WorkspaceHomeProvider>(
@@ -320,16 +330,11 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                             },
                           ),
                           SixWebPageShell.sectionGap,
-                          _WorkspaceHomeViewSwitch(
-                            selected: _selectedView,
-                            onChanged: (_WorkspaceHomeView value) {
-                              setState(() => _selectedView = value);
-                              desempenho.setRealtimeActive(
-                                value == _WorkspaceHomeView.performance,
-                              );
-                            },
-                          ),
-                          SixWebPageShell.sectionGap,
+                          if (!autorizacoes.podeVerMeuDia ||
+                              _selectedView != _WorkspaceHomeView.operational) ...[
+                            viewSwitch(),
+                            SixWebPageShell.sectionGap,
+                          ],
                         ],
                         if (autorizacoes.ehColaborador &&
                             !autorizacoes.podeVerMeuDia &&
@@ -353,6 +358,7 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                             _selectedView ==
                                 _WorkspaceHomeView.operational) ...<Widget>[
                           WorkspaceTodayWeb(
+                            viewSwitch: isAdminUser || isCollaborator ? viewSwitch() : null,
                             onMetric: widget.onMetric == null ? null : (section, key) async {
                               await widget.onMetric!(section, key);
                               // The standard stock list is a dialog over the existing home.

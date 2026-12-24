@@ -128,6 +128,27 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Estornos (2)'), findsOneWidget);
+        expect(find.text('1 aberto'), findsOneWidget);
+        expect(find.textContaining('Carlos'), findsOneWidget);
+        expect(find.textContaining('5 dias'), findsNWidgets(2));
+        expect(find.text('Ver caixa'), findsOneWidget);
+        final rights = [
+          'receipts',
+          'expenses',
+          'expected',
+          'sales',
+          'reversals',
+        ].map(
+          (k) => tester.getRect(find.byKey(ValueKey('cash-value-$k'))).right,
+        );
+        for (final edge in rights) {
+          expect(edge, closeTo(rights.first, 0.01));
+        }
+        await tester.tap(find.text('1 aberto'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('João'), findsOneWidget);
+        await tester.tap(find.byType(CloseButton).last);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Sessão atual'));
         await tester.pumpAndSettle();
         expect(find.text('Estornos (2)'), findsNothing);

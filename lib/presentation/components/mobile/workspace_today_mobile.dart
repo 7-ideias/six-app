@@ -12,7 +12,7 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/workspace_home_provider.dart';
 import '../six_backend_loading.dart';
 import '../procedure_completion_ring.dart';
-import '../workspace_refresh_status.dart';
+import '../today_visuals.dart';
 
 class WorkspaceTodayMobile extends StatelessWidget {
   const WorkspaceTodayMobile({
@@ -99,7 +99,7 @@ class WorkspaceTodayMobile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          for (final section in WorkspaceHomeSection.values)
+          for (final section in todayDisplayOrder)
             if (provider.block(section).data == null ||
                 provider.block(section).available(section))
               Padding(
@@ -135,10 +135,12 @@ class WorkspaceTodayMobile extends StatelessWidget {
 class _CardHeader extends StatelessWidget {
   const _CardHeader({
     required this.title,
+    this.icon = Icons.bar_chart_rounded,
     required this.onReload,
     this.subtitle,
   });
 
+  final IconData icon;
   final String title;
   final String? subtitle;
   final VoidCallback? onReload;
@@ -149,6 +151,8 @@ class _CardHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        TodayIcon(icon, color: colors.accent),
+        const SizedBox(width: 8),
         Expanded(
           child: Padding(
             padding: EdgeInsets.only(top: subtitle == null ? 10 : 0),
@@ -210,7 +214,7 @@ class _MobileBlock extends StatelessWidget {
     if (section == WorkspaceHomeSection.cash && home?.cash.dashboard != null) {
       return CashTodayMobile(provider: provider, onOpen: onOpen);
     }
-    final financial = section == WorkspaceHomeSection.financial;
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -222,6 +226,7 @@ class _MobileBlock extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _CardHeader(
+            icon: todayIcon(section),
             title: context.t('homeToday.${section.jsonKey}'),
             onReload: state.loading ? null : onReload,
           ),
@@ -257,74 +262,29 @@ class _MobileBlock extends StatelessWidget {
                   ),
                 ],
               ),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final twoColumns =
-                    financial &&
-                    constraints.maxWidth >= 300 &&
-                    MediaQuery.textScalerOf(context).scale(1) <= 1.3;
-                return Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    for (final metric in workspaceHomeInsights(section, home))
-                      SizedBox(
-                        width:
-                            twoColumns
-                                ? (constraints.maxWidth - 12) / 2
-                                : constraints.maxWidth,
-                        child: TodayMetricAction(
-                          metric: metric,
-                          onOpen: onMetric,
-                          child: Container(
-                            padding: EdgeInsets.all(financial ? 12 : 0),
-                            decoration:
-                                financial
-                                    ? BoxDecoration(
-                                      color: colors.softSurface,
-                                      borderRadius: BorderRadius.circular(14),
-                                    )
-                                    : null,
-                            child:
-                                financial
-                                    ? Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          context.t('homeToday.${metric.key}'),
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: colors.mutedText,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        _value(context, metric, locale),
-                                      ],
-                                    )
-                                    : Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            context.t(
-                                              'homeToday.${metric.key}',
-                                            ),
-                                            style: TextStyle(
-                                              color: colors.mutedText,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 16),
-                                        _value(context, metric, locale),
-                                      ],
-                                    ),
-                          ),
+            for (final (i, metric)
+                in workspaceHomeInsights(section, home).indexed) ...[
+              if (i > 0) Divider(height: 1, color: colors.border),
+              TodayMetricAction(
+                metric: metric,
+                onOpen: onMetric,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 46),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.t('homeToday.${metric.key}'),
+                          style: TextStyle(color: colors.titleText),
                         ),
                       ),
-                  ],
-                );
-              },
-            ),
+                      const SizedBox(width: 8),
+                      Flexible(child: _value(context, metric, locale)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
           if (state.failed) ...[
             const SizedBox(height: 10),
@@ -343,35 +303,25 @@ class _MobileBlock extends StatelessWidget {
               label: Text(context.t('homeToday.retry')),
             ),
           ],
-          if (state.updatedAt != null || (state.loading && home != null))
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: WorkspaceRefreshStatus(
-                loading: state.loading,
-                lastUpdate:
-                    state.updatedAt == null
-                        ? null
-                        : locale.formatTime(state.updatedAt!),
-                style: TextStyle(fontSize: 11, color: colors.mutedText),
+          if (home != null && onOpen != null)
+            TodayFooter(
+              loading: state.loading,
+              updated:
+                  state.updatedAt == null
+                      ? null
+                      : locale.formatTime(state.updatedAt!),
+              label: context.t(
+                'homeToday.${switch (section) {
+                  WorkspaceHomeSection.financial => 'openFinancial',
+                  WorkspaceHomeSection.technicalServices => 'openServices',
+                  WorkspaceHomeSection.stock => 'openStock',
+                  WorkspaceHomeSection.cash => 'openCash',
+                  WorkspaceHomeSection.reservations => 'openReservations',
+                }}',
               ),
+              onOpen: onOpen,
+              muted: colors.mutedText,
             ),
-          if (onOpen != null && home != null) ...[
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: onOpen,
-              child: Text(
-                context.t(
-                  'homeToday.${switch (section) {
-                    WorkspaceHomeSection.financial => 'openFinancial',
-                    WorkspaceHomeSection.technicalServices => 'openServices',
-                    WorkspaceHomeSection.stock => 'openStock',
-                    WorkspaceHomeSection.cash => 'openCash',
-                    WorkspaceHomeSection.reservations => 'openReservations',
-                  }}',
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -398,6 +348,7 @@ class _MobileBlock extends StatelessWidget {
                   ? '••••••'
                   : locale.formatCurrency(value)
               : locale.formatInteger(value.round()),
+          textAlign: TextAlign.end,
           style: TextStyle(
             fontSize: metric.money ? 18 : 20,
             fontWeight: FontWeight.w700,

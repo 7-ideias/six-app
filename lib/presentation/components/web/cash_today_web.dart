@@ -7,7 +7,7 @@ import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/providers/workspace_home_provider.dart';
 import '../../theme/web_theme_tokens.dart';
 import '../cash_atoms.dart';
-import '../workspace_refresh_status.dart';
+import '../today_visuals.dart';
 
 class CashTodayWeb extends StatelessWidget {
   const CashTodayWeb({super.key, required this.provider, this.onOpen});
@@ -114,61 +114,72 @@ class CashTodayWeb extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(
+                  TodayIcon(
                     Icons.point_of_sale_outlined,
-                    color: theme.primaryText,
-                    size: 20,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      context.t('homeToday.cash'),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  Tooltip(
-                    message: u.opened,
-                    child: TextButton(
-                      onPressed: () => show('registers'),
-                      child: Text(
-                        u.status,
-                        style: TextStyle(
-                          color:
-                              oldest == null ? theme.mutedText : theme.success,
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      children: [
+                        Text(
+                          context.t('homeToday.cash'),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
-                      ),
+                        u.badge(
+                          oldest == null ? theme.mutedText : theme.success,
+                          () => show('registers'),
+                        ),
+                      ],
                     ),
                   ),
                   if (provider.cashOnly) u.privacy,
                   IconButton(
                     tooltip: u.t('overview'),
-                    icon: const Icon(Icons.open_in_full_rounded, size: 19),
+                    icon: const Icon(Icons.open_in_full_rounded, size: 20),
                     onPressed: () => show('overview'),
                   ),
                   u.refresh,
                 ],
               ),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 10,
-                children: [
-                  u.period,
-                  if (oldest != null)
-                    Tooltip(
-                      message: u.opened,
-                      child: Text(
-                        "${oldest['operator']} · ${u.elapsed(oldest['minutes'])}",
-                        style: Theme.of(context).textTheme.bodySmall,
+              const SizedBox(height: 6),
+              SizedBox(width: double.infinity, child: u.period),
+              if (oldest != null)
+                Tooltip(
+                  message: u.opened,
+                  child: InkWell(
+                    onTap: () => show('registers'),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.person_outline,
+                            size: 16,
+                            color: theme.mutedText,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              "${oldest['operator']} · ${u.elapsed(oldest['minutes'])}",
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: theme.mutedText),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                ],
-              ),
+                  ),
+                ),
               if (oldest != null || v.closing != null)
                 for (final k in v.metrics)
                   u.metric(
                     k,
                     () => show(k),
-                    height: 28,
+                    height: 32,
                     color:
                         k == 'receipts'
                             ? theme.success
@@ -187,57 +198,32 @@ class CashTodayWeb extends StatelessWidget {
                   )
                 else
                   Text(u.t('first')),
-                TextButton(
-                  onPressed: onOpen,
-                  child: Text(context.t('homeToday.openCash')),
-                ),
               ],
               if (alert != null)
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => show('alerts'),
-                        child: Text(
-                          u.alert(alert),
-                          style: TextStyle(
-                            color:
-                                alert['severity'] == 3
-                                    ? theme.danger
-                                    : theme.warning,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (v.alerts.length > 1)
-                      TextButton(
-                        onPressed: () => show('alerts'),
-                        child: Text(u.t('all')),
-                      ),
-                  ],
+                TodayAlert(
+                  label: u.alert(alert),
+                  tone:
+                      alert['severity'] == 3
+                          ? theme.danger
+                          : alert['severity'] == 0
+                          ? theme.mutedText
+                          : theme.warning,
+                  more: v.alerts.length > 1,
+                  onTap: () => show('alerts'),
                 ),
               if (block.failed) Text(context.t('homeToday.error')),
-              Row(
-                children: [
-                  Expanded(
-                    child: WorkspaceRefreshStatus(
-                      loading: block.loading,
-                      lastUpdate:
-                          block.updatedAt == null
-                              ? null
-                              : u.date(
-                                block.updatedAt!.toUtc().toIso8601String(),
-                              ),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                  if (oldest != null)
-                    TextButton(
-                      onPressed: onOpen,
-                      child: Text(context.t('homeToday.openCash')),
-                    ),
-                ],
+              TodayFooter(
+                loading: block.loading,
+                updated:
+                    block.updatedAt == null
+                        ? null
+                        : u.date(block.updatedAt!.toUtc().toIso8601String()),
+                label:
+                    oldest == null
+                        ? context.t('homeToday.openCash')
+                        : u.t('view'),
+                onOpen: onOpen,
+                muted: theme.mutedText,
               ),
             ],
           ),

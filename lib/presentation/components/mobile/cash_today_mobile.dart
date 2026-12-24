@@ -7,7 +7,7 @@ import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/providers/workspace_home_provider.dart';
 import '../cash_atoms.dart';
-import '../workspace_refresh_status.dart';
+import '../today_visuals.dart';
 
 class CashTodayMobile extends StatelessWidget {
   const CashTodayMobile({super.key, required this.provider, this.onOpen});
@@ -50,22 +50,29 @@ class CashTodayMobile extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.point_of_sale, color: colors.primary),
-                const SizedBox(width: 6),
+                TodayIcon(Icons.point_of_sale_outlined, color: colors.accent),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    context.t('homeToday.cash'),
-                    style: TextStyle(
-                      color: colors.titleText,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 17,
-                    ),
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [
+                      Text(
+                        context.t('homeToday.cash'),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      u.badge(
+                        oldest == null ? colors.mutedText : success,
+                        () => open('registers'),
+                      ),
+                    ],
                   ),
                 ),
                 if (provider.cashOnly) u.privacy,
                 IconButton(
                   tooltip: u.t('overview'),
-                  icon: const Icon(Icons.open_in_full),
+                  icon: const Icon(Icons.open_in_full, size: 20),
                   onPressed:
                       () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -76,26 +83,35 @@ class CashTodayMobile extends StatelessWidget {
                 u.refresh,
               ],
             ),
-            InkWell(
-              onTap: () => open('registers'),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                child: Text(
-                  [
-                    u.status,
-                    if (oldest != null) ...[
-                      oldest['operator'],
-                      u.elapsed(oldest['minutes']),
-                    ],
-                  ].join(' · '),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: colors.primary,
+            const SizedBox(height: 6),
+            SizedBox(width: double.infinity, child: u.period),
+            if (oldest != null)
+              Tooltip(
+                message: u.opened,
+                child: InkWell(
+                  onTap: () => open('registers'),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.person_outline,
+                          size: 16,
+                          color: colors.mutedText,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            "${oldest['operator']} · ${u.elapsed(oldest['minutes'])}",
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.mutedText),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            u.period,
             if (oldest != null || view.closing != null)
               for (final k in view.metrics)
                 u.metric(
@@ -121,50 +137,31 @@ class CashTodayMobile extends StatelessWidget {
               else
                 Text(u.t('first')),
             ],
-            if (alert != null) ...[
-              const Divider(),
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => open('alerts'),
-                      child: Text(
-                        u.alert(alert),
-                        style: TextStyle(
-                          color:
-                              alert['severity'] == 3
-                                  ? colors.error
-                                  : alert['severity'] == 0
-                                  ? colors.primary
-                                  : warning,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (view.alerts.length > 1)
-                    TextButton(
-                      onPressed: () => open('alerts'),
-                      child: Text(u.t('all')),
-                    ),
-                ],
+            if (alert != null)
+              TodayAlert(
+                label: u.alert(alert),
+                tone:
+                    alert['severity'] == 3
+                        ? colors.error
+                        : alert['severity'] == 0
+                        ? colors.mutedText
+                        : warning,
+                more: view.alerts.length > 1,
+                onTap: () => open('alerts'),
               ),
-            ],
             if (block.failed) Text(context.t('homeToday.error')),
-            WorkspaceRefreshStatus(
+            TodayFooter(
               loading: block.loading,
-              lastUpdate:
+              updated:
                   block.updatedAt == null
                       ? null
                       : u.date(block.updatedAt!.toUtc().toIso8601String()),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: onOpen,
-                child: Text(context.t('homeToday.openCash')),
-              ),
+              label:
+                  oldest == null
+                      ? context.t('homeToday.openCash')
+                      : u.t('view'),
+              onOpen: onOpen,
+              muted: colors.mutedText,
             ),
           ],
         ),

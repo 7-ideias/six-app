@@ -120,8 +120,10 @@ class CashUi {
 
   String elapsed(dynamic value) {
     final m = (value as num?)?.toInt() ?? 0;
-    return m >= 1440
-        ? '${m ~/ 1440} d'
+    return m >= 2880
+        ? "${m ~/ 1440} ${t('days')}"
+        : m >= 1440
+        ? '1 d'
         : m >= 60
         ? '${m ~/ 60} h ${m % 60} min'
         : '$m min';
@@ -149,8 +151,8 @@ class CashUi {
       view.active.isEmpty
           ? t('closed')
           : view.active.length == 1
-          ? t('open')
-          : '${t("registers")} · ${view.active.length}';
+          ? "1 ${t('open').toLowerCase()}"
+          : "${view.active.length} ${t('openPlural')}";
   String get opened => view.active
       .map((s) => "${s['name']} · ${s['operator']} · ${date(s['opened'])}")
       .join('\n');
@@ -171,9 +173,32 @@ class CashUi {
             : () => provider.reloadSection(WorkspaceHomeSection.cash),
     icon: const Icon(Icons.refresh),
   );
+  Widget badge(Color color, VoidCallback open) => Tooltip(
+    message: opened,
+    child: TextButton(
+      onPressed: open,
+      style: TextButton.styleFrom(
+        backgroundColor: color.withValues(alpha: .12),
+        foregroundColor: color,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        visualDensity: VisualDensity.compact,
+      ),
+      child: Text(status, style: const TextStyle(fontWeight: FontWeight.w700)),
+    ),
+  );
   Widget get period => SegmentedButton<bool>(
+    expandedInsets: EdgeInsets.zero,
     showSelectedIcon: false,
-    style: const ButtonStyle(visualDensity: VisualDensity.compact),
+    style: SegmentedButton.styleFrom(
+      backgroundColor: Theme.of(
+        context,
+      ).colorScheme.primary.withValues(alpha: .08),
+      selectedBackgroundColor: Theme.of(context).colorScheme.primary,
+      selectedForegroundColor: Theme.of(context).colorScheme.onPrimary,
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+    ),
     segments: [
       ButtonSegment(value: false, label: Text(t('today'))),
       ButtonSegment(
@@ -198,9 +223,10 @@ class CashUi {
         children: [
           Expanded(child: Text(label(k))),
           const SizedBox(width: 6),
-          Flexible(
+          Expanded(
             child: Text(
               value(k),
+              key: ValueKey("cash-value-$k"),
               textAlign: TextAlign.end,
               style: TextStyle(fontWeight: FontWeight.bold, color: color),
             ),
