@@ -511,11 +511,18 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('Carregando movimentações.'), findsWidgets);
+      final loadingHistory = find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.liveRegion == true &&
+            widget.properties.label == 'Carregando movimentações.',
+      );
+      expect(loadingHistory, findsOneWidget);
       movementsCompleter.complete(<MovimentoCaixa>[]);
       await tester.pumpAndSettle();
 
-      expect(find.text('Nenhuma movimentação'), findsOneWidget);
+      expect(loadingHistory, findsNothing);
+      expect(find.text('Nenhuma movimentação nesta sessão.'), findsOneWidget);
 
       final _FakeCaixaApiClient filteredFake = _FakeCaixaApiClient(
         movements: <MovimentoCaixa>[
@@ -540,7 +547,10 @@ void main() {
       expect(find.text('Suprimento'), findsOneWidget);
       expect(find.text('Sangria'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilterChip, 'Hoje'));
+      final today = find.widgetWithText(ChoiceChip, 'Hoje');
+      await tester.ensureVisible(today);
+      await tester.pumpAndSettle();
+      await tester.tap(today);
       await tester.pumpAndSettle();
       expect(find.text('Suprimento'), findsOneWidget);
       expect(find.text('Sangria'), findsNothing);
