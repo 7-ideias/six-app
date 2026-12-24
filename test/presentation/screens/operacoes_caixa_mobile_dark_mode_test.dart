@@ -354,6 +354,11 @@ void main() {
 
         await _openMovementDetail(tester, 'Suprimento');
         expect(find.text('Entrada'), findsOneWidget);
+        await _scrollUntilVisible(
+          tester,
+          'SUP-777',
+          scrollable: find.byType(Scrollable).last,
+        );
         expect(find.text('SUP-777'), findsOneWidget);
         await _scrollUntilVisible(tester, 'Suprimento operacional para reforço do caixa', scrollable: find.byType(Scrollable).last);
         expect(
@@ -435,6 +440,11 @@ void main() {
 
       await _openMovementDetail(tester, 'Sangria');
       expect(find.text('Saída'), findsOneWidget);
+      await _scrollUntilVisible(
+        tester,
+        'SAN-001',
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('SAN-001'), findsOneWidget);
       await _scrollUntilVisible(tester, 'Sangria para depósito seguro no fim do turno', scrollable: find.byType(Scrollable).last);
       expect(
