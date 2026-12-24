@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/controle_recebimento.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -59,7 +60,7 @@ class VendaNaoLiquidadaApiClient {
       final uri = Uri.parse(
         '${AppConfig.baseUrl}/private/api/caixa/vendas-nao-liquidadas/$idRecebimento/liquidar',
       );
-      final response = await _httpClient.post(
+      final response = await ControleRecebimento.enviar(_httpClient,
         uri,
         headers: await _getHeaders(),
         body: jsonEncode(input.toJson()),

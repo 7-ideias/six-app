@@ -1,3 +1,5 @@
+import '../pendencias_recebimento.dart';
+import 'recebimento_caixa_mobile.dart';
 import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/cash_view.dart';
@@ -55,6 +57,7 @@ class CashTodayMobile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            PendenciasRecebimento((c)=>fluxoMobile(c)),
             Row(
               children: [
                 TodayIcon(Icons.point_of_sale_outlined, color: colors.accent),

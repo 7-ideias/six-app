@@ -45,6 +45,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'accessToken': 'token-test',
       'idUnicoDaEmpresa': 'empresa-test',
+      'userData': '{"keycloakId":"operator-test"}',
     });
     SixThemeResolver().atualizarTema(TemaSistema.claro);
   });
@@ -1555,6 +1556,11 @@ void main() {
         expect(service.lastReceiveInput?.nomeFormaRecebimento, 'Pix');
         expect(service.lastReceiveInput?.recebimentos, hasLength(1));
         expect(service.lastReceiveInput?.recebimentos?.single.valor, 180);
+        expect(find.text('Recebimento realizado!'),findsOneWidget);
+        expect(find.text('Compartilhar comprovante'),findsOneWidget);
+        await tester.tap(find.text('Concluir').last);
+        await tester.pumpAndSettle();
+        expect(service.receiveCalls, 1);
       },
     );
 
@@ -3104,8 +3110,10 @@ class _FakeCaixaApiClient implements CaixaApiClient {
   }
 
   @override
-  Future<CaixaSessao?> getSessaoAtual() {
-    throw UnimplementedError();
+  Future<CaixaSessao?> getSessaoAtual() async {
+    return CaixaSessao(idSessaoCaixa:'session-test',nomeCaixa:'Caixa',idCaixaOuGuiche:'1',
+      idColaboradorAbertura:'operator-test',nomeColaboradorAbertura:'Operador',
+      dataHoraAbertura:'2026-12-24T00:00:00Z',valorAbertura:0,status:'ABERTA');
   }
 
   @override

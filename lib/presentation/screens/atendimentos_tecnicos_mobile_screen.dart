@@ -1,3 +1,4 @@
+import '../components/mobile/recebimento_caixa_mobile.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import '../../domain/services/atendimento_tecnico/ordenacao_assistencia.dart';
 import '../components/mobile/servicos_a_receber_mobile.dart';
@@ -2502,55 +2503,118 @@ class _AtendimentosTecnicosMobileScreenState
     }
   }
 
+  bool _recebendo = false;
   Future<void> _abrirRecebimento(AtendimentoTecnicoModel atendimento) async {
-    if (_processandoAcao) return;
-    if (atendimento.operacaoLiquidada || atendimento.valorEmAberto <= 0) {
-      _mostrarMensagem('Este atendimento já está liquidado.');
-      return;
-    }
-
-    final SixMobileRecebimentoResultado? resultado =
-        await SixMobileRecebimentoBottomSheet.show(
-          context,
-          titulo: 'Receber atendimento técnico',
-          descricao: _equipamentoTitulo(atendimento),
-          contato: _clienteLabel(atendimento),
-          valorOriginal: atendimento.valorTotalAtendimento,
-          valorJaRecebido: atendimento.valorRecebido,
-          valorAberto: atendimento.valorEmAberto,
-          codigoTipoInicial: _codigoTipoRecebimentoInicial(atendimento),
-          permitirParcial: true,
-          observacaoInicial:
-              'Recebimento realizado no atendimento técnico mobile.',
-          caixaApiClient: widget.caixaApiClient,
-        );
-
-    if (resultado == null || !mounted) return;
-    setState(() => _processandoAcao = true);
+    if (_recebendo || !atendimento.temSaldoAReceber) return;
+    _recebendo = true;
+    final fluxo = fluxoMobile(
+      context,
+      consultar:
+          widget.caixaApiClient == null
+              ? null
+              : () async =>
+                  (await widget.caixaApiClient!.getSessaoAtual())
+                      ?.idSessaoCaixa,
+    );
     try {
-      await _service.receber(
-        id: atendimento.id,
-        input: AtendimentoTecnicoRecebimentoInput(
-          codigoFormaRecebimento: resultado.codigoTipoRecebimento,
-          nomeFormaRecebimento: resultado.descricaoTipoRecebimento,
-          valor: resultado.valor,
-          recebimentos: resultado.recebimentos,
-          observacao:
-              resultado.observacao ?? _observacaoRecebimentoPadrao(resultado),
-        ),
+      if (!await fluxo.preparar() || !mounted) return;
+      final inicial = await _service.buscarPorId(atendimento.id);
+      if (!mounted || !fluxo.ativo) return;
+      if (!inicial.temSaldoAReceber) {
+        await fluxo.aviso('paid', fluxo.t('paid'), '', ['done']);
+        if (mounted) _recarregar();
+        return;
+      }
+      if (inicial.valorEmAberto != atendimento.valorEmAberto) {
+        await fluxo.aviso(
+          'balance',
+          fluxo.t('balance'),
+          '${fluxo.valor(atendimento.valorEmAberto)} → ${fluxo.valor(inicial.valorEmAberto)}',
+          ['done'],
+        );
+        if (!mounted || !fluxo.ativo) return;
+      }
+      atendimento = inicial;
+      AtendimentoTecnicoModel? confirmado;
+      final SixMobileRecebimentoResultado? resultado =
+          await SixMobileRecebimentoBottomSheet.show(
+            context,
+            titulo: fluxo.t('service'),
+            descricao: _equipamentoTitulo(atendimento),
+            contato: _clienteLabel(atendimento),
+            valorOriginal: atendimento.valorTotalAtendimento,
+            valorJaRecebido: atendimento.valorRecebido,
+            valorAberto: atendimento.valorEmAberto,
+            codigoTipoInicial: _codigoTipoRecebimentoInicial(atendimento),
+            permitirParcial: true,
+            observacaoInicial:
+                'Recebimento realizado no atendimento técnico mobile.',
+            caixaApiClient: widget.caixaApiClient,
+
+            onConfirm:
+                (resultado) => fluxo.executar(
+                  referencia: 'OS:${atendimento.id}',
+                  saldo: atendimento.valorEmAberto,
+                  saldoAtual:
+                      () async =>
+                          (await _service.buscarPorId(
+                            atendimento.id,
+                          )).valorEmAberto,
+                  enviar: (_) async {
+                    confirmado = await _service.receber(
+                      id: atendimento.id,
+                      input: AtendimentoTecnicoRecebimentoInput(
+                        codigoFormaRecebimento: resultado.codigoTipoRecebimento,
+                        nomeFormaRecebimento:
+                            resultado.descricaoTipoRecebimento,
+                        valor: resultado.valor,
+                        recebimentos: resultado.recebimentos,
+                        observacao:
+                            resultado.observacao ??
+                            _observacaoRecebimentoPadrao(resultado),
+                      ),
+                    );
+                  },
+                ),
+          );
+      if (!mounted || !fluxo.ativo) return;
+      final atual = confirmado;
+      if (resultado == null || atual == null) {
+        _recarregar();
+        return;
+      }
+      final status = (await _future).dominios.statusAtendimentoTecnico;
+      final entregue =
+          status
+              .where((s) => const {'DELIVERED', 'ENTREGUE'}.contains(s.codigo))
+              .firstOrNull;
+      if (!mounted || !fluxo.ativo) return;
+      final pronto =
+          atual.valorEmAberto <= 0 &&
+          const {
+            'READY_FOR_PICKUP',
+            'PRONTO_PARA_RETIRADA',
+          }.contains(atual.statusCodigo.toUpperCase()) &&
+          entregue != null &&
+          _acessoOs.temAcaoOs('ENTREGAR');
+      final entregar = await fluxo.sucesso(
+        _clienteLabel(atendimento),
+        resultado.valor,
+        atual.valorEmAberto,
+        resultado.descricaoTipoRecebimento,
+        () => _service.gerarPdf(id: atual.id),
+        entregar: pronto,
       );
-      if (!mounted) return;
-      await _recarregar();
-      _mostrarMensagem(
-        resultado.total
-            ? 'Atendimento recebido com sucesso.'
-            : 'Parcial recebida com sucesso.',
-      );
-    } catch (error) {
-      if (!mounted) return;
-      _mostrarMensagem('Não foi possível lançar o recebimento: $error');
+      if (!mounted || !fluxo.ativo) return;
+      if (entregar && entregue != null && _acessoOs.temAcaoOs('ENTREGAR')) {
+        await _abrirAlterarStatus(atual, [entregue]);
+      }
+      if (mounted) _recarregar();
+    } catch (_) {
+      if (fluxo.ativo)
+        await fluxo.aviso('error', fluxo.t('error'), '', ['help', 'done']);
     } finally {
-      if (mounted) setState(() => _processandoAcao = false);
+      _recebendo = false;
     }
   }
 

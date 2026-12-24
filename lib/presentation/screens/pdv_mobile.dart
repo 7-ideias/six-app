@@ -1,3 +1,4 @@
+import '../components/mobile/recebimento_caixa_mobile.dart';
 import 'package:sixpos/core/utils/sale_amounts.dart';
 import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:sixpos/presentation/components/operator_lock_gate.dart';
@@ -322,6 +323,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       return false;
     }
 
+    final acao=await avisoRecebimentoMobile(context,'closed',context.t('receiptFlow.closed'),context.t('receiptFlow.openInfo'),['cancel','open']);
+    if(!mounted || acao!='open')return false;
     await _abrirOperacoesCaixaMobile(paraVenda: true);
     return mounted && _podeReceber && _caixaAbertoParaVenda;
   }

@@ -335,6 +335,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       if (!confirmou || !mounted) return;
     }
 
+    if (!await _garantirSessaoCaixaParaRecebimento() || !mounted) return;
     final double valorParaReceber = _totalParaRecebimentoAtual;
 
     final SixWebRecebimentoResultado? resultado =

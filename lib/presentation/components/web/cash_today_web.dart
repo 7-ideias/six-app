@@ -1,3 +1,5 @@
+import '../pendencias_recebimento.dart';
+import 'six_web_recebimento_caixa_dialog.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/cash_view.dart';
@@ -119,6 +121,7 @@ class CashTodayWeb extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+            PendenciasRecebimento((c)=>fluxoWeb(c)),
               Row(
                 children: [
                   TodayIcon(

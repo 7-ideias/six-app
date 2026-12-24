@@ -1,3 +1,5 @@
+import '../components/pendencias_recebimento.dart';
+import '../components/mobile/recebimento_caixa_mobile.dart';
 import '../components/mobile/cash_history_filters_mobile.dart';
 import '../components/date_selector_mobile_bottom_sheet.dart';
 import '../components/cash_calendar.dart';
@@ -775,6 +777,7 @@ class _OperacoesCaixaMobileScreenState
           physics: AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(16, topInset + 10, 16, 28),
           children: <Widget>[
+            if(!widget.aberturaParaVenda) PendenciasRecebimento((c)=>fluxoMobile(c)),
             AnimatedSwitcher(
               duration: reduceMotion ? Duration.zero : _transitionDuration,
               switchInCurve: Curves.easeOutCubic,
@@ -3786,13 +3789,9 @@ class _OperacoesCaixaMobileScreenState
 
   Future<void> _abrirFormularioMovimentoSheet() async {
     if (!_temCaixaAberto) {
-      _snack(
-        _txt(
-          'caixa.operacoes.mobile.cashRequired',
-          'Antes de lançar operações, faça a abertura do caixa.',
-        ),
-      );
-      return;
+      if(!await fluxoMobile(context,consultar:()async=>(await _caixaService.buscarSessaoAtual())?.idSessaoCaixa).preparar()||!mounted)return;
+      await _carregarDadosIniciais();
+      if(!mounted||!_temCaixaAberto)return;
     }
     if (!_garantirSessaoEspecificaSelecionada()) {
       return;
@@ -4278,7 +4277,7 @@ class _OperacoesCaixaMobileScreenState
       );
       return true;
     } catch (error) {
-      if (mounted) _snack(_mensagemErro(error));
+      if (mounted) _snack(error is CaixaApiException && error.body.contains('CAIXA_COM_PENDENCIAS') ? context.t('receiptFlow.closeBlocked') : _mensagemErro(error));
       return false;
     } finally {
       if (mounted) setState(() => _busy = false);

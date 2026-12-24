@@ -333,6 +333,14 @@ class SixNotificationEvent {
         DateTime.now().toUtc();
     final String eventType =
         _read(normalizedPayload, 'tipoDeEvento') ?? 'EVENTO_BACKEND';
+    if(eventType.startsWith('RECEBIMENTO_') && normalizedPayload['protocolo']!=null){
+      normalizedPayload['titulo']=switch(eventType){
+        'RECEBIMENTO_CONFIRMADO'=>_label('Recebimento confirmado','Payment confirmed','Pago confirmado'),
+        'RECEBIMENTO_REJEITADO'=>_label('Operação não registrada','Operation not recorded','Operación no registrada'),
+        _=>_label('Recebimento em verificação','Payment under review','Pago en revisión'),
+      };
+      normalizedPayload['mensagem']=normalizedPayload['protocolo'];
+    }
     final _VendaResumo? vendaResumo = _saleSummaryFor(normalizedPayload);
     if (vendaResumo != null) {
       normalizedPayload['tipoDeEvento'] = 'NOVA_VENDA';

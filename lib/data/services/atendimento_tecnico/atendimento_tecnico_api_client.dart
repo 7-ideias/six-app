@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/controle_recebimento.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -192,7 +193,7 @@ class AtendimentoTecnicoApiClient {
     required String id,
     required AtendimentoTecnicoRecebimentoInput input,
   }) async {
-    final response = await _httpClient.post(
+    final response = await ControleRecebimento.enviar(_httpClient,
       Uri.parse('${AppConfig.baseUrl}/atendimentos-tecnicos/$id/recebimentos'),
       headers: await _headers(),
       body: jsonEncode(input.toJson()),

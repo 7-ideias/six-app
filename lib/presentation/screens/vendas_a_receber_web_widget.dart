@@ -1,3 +1,6 @@
+import '../components/web/six_web_recebimento_caixa_dialog.dart';
+import '../../core/services/agenda_venda_comprovante_service.dart';
+import '../../data/models/atendimento_tecnico_models.dart';
 import 'dart:async';
 import '../components/web/perda_venda_web.dart';
 import '../components/web/six_web_sale_cancellation_blocked_dialog.dart';
@@ -145,41 +148,39 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
     if (periodo != null && mounted) _aplicarPeriodo(periodo);
   }
 
+  String? _verificando;
+  bool _recebendo = false;
   Future<void> _receberVenda(VendaNaoLiquidadaModel venda) async {
-    if (_processando) return;
-
-    setState(() => _processando = true);
+    if (_recebendo || _processando) return;
+    _recebendo = true;
+    final atraso = Timer(const Duration(milliseconds: 300), () {
+      if (mounted && ModalRoute.of(context)?.isCurrent != false)
+        setState(() => _verificando = venda.idRecebimento);
+    });
+    final fluxo = fluxoWeb(context, consultar: _buscarIdSessaoCaixaAberta);
+    Future<VendaNaoLiquidadaModel?> atualizar() async =>
+        (await _api.listar())
+            .where((v) => v.idRecebimento == venda.idRecebimento)
+            .firstOrNull;
     try {
-      final sessaoInicial = await _buscarIdSessaoCaixaAberta();
-      if (!mounted) return;
-      if (sessaoInicial == null) {
-        await _mostrarAviso(
-          context.t('vendasAReceber.receiptFailed'),
-          mensagem: context.t('pdv.openForPayment'),
-        );
+      if (!await fluxo.preparar() || !mounted) return;
+      final inicial = await atualizar();
+      if (!mounted || !fluxo.ativo) return;
+      if (inicial == null || inicial.valorAberto <= 0) {
+        await fluxo.aviso('paid', fluxo.t('paid'), '', ['done']);
+        if (mounted) await _carregar();
         return;
       }
-      final SixWebRecebimentoResultado? resultado =
-          await SixWebRecebimentoDialog.show(
-            context,
-            destinosFinanceiros: true,
-            titulo: 'Receber venda em aberto',
-            descricao: venda.descricao,
-            contato:
-                venda.nomeCliente.trim().isEmpty
-                    ? null
-                    : venda.nomeCliente.trim(),
-            valorAberto: venda.valorAberto,
-            codigoTipoInicial: venda.codigoTipoRecebimento,
-            permitirParcial: true,
-            observacaoInicial: context.t(
-              'vendasAReceber.defaultReceiptNote',
-              fallback: 'Recebimento realizado no frente de caixa web.',
-            ),
-          );
-
-      if (resultado == null || !mounted) return;
-
+      if (inicial.valorAberto != venda.valorAberto) {
+        await fluxo.aviso(
+          'balance',
+          fluxo.t('balance'),
+          '${fluxo.valor(venda.valorAberto)} → ${fluxo.valor(inicial.valorAberto)}',
+          ['done'],
+        );
+        if (!mounted || !fluxo.ativo) return;
+      }
+      venda = inicial;
       final String observacaoTotalPadrao = context.t(
         'vendasAReceber.defaultTotalReceiptNote',
         fallback: 'Recebimento total realizado no frente de caixa web.',
@@ -188,70 +189,98 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
         'vendasAReceber.defaultPartialReceiptNote',
         fallback: 'Recebimento parcial realizado no frente de caixa web.',
       );
-      final String vendaRecebidaMensagem = context.t(
-        'vendasAReceber.saleReceived',
-        fallback: 'Venda recebida com sucesso.',
-      );
-      final String parcialRecebidaMensagem = context.t(
-        'vendasAReceber.partialReceived',
-        fallback: 'Parcial recebida com sucesso.',
-      );
+      final SixWebRecebimentoResultado?
+      resultado = await SixWebRecebimentoDialog.show(
+        context,
+        destinosFinanceiros: true,
+        titulo: fluxo.t('sale'),
+        descricao: venda.descricao,
+        contato:
+            venda.nomeCliente.trim().isEmpty ? null : venda.nomeCliente.trim(),
+        valorAberto: venda.valorAberto,
+        codigoTipoInicial: venda.codigoTipoRecebimento,
+        permitirParcial: true,
+        observacaoInicial: context.t(
+          'vendasAReceber.defaultReceiptNote',
+          fallback: 'Recebimento realizado no frente de caixa web.',
+        ),
 
-      final dataLiquidacao = context.read<LocaleSettingsProvider>().calendarNow;
-      final idSessaoCaixa = await _buscarIdSessaoCaixaAberta();
-      if (!mounted) return;
-      if (idSessaoCaixa != sessaoInicial) {
-        await _mostrarAviso(
-          context.t('vendasAReceber.receiptFailed'),
-          mensagem: context.t('pdv.openForPayment'),
-        );
-        return;
-      }
-      if (resultado.total) {
-        await _api.liquidar(
-          idRecebimento: venda.idRecebimento,
-          input: LiquidarVendaNaoLiquidadaInput(
-            codigoTipoRecebimento: resultado.codigoTipoRecebimento,
-            valorRecebido: resultado.valor,
-            itens: venda.itens,
-            recebimentos: resultado.recebimentos,
-            observacao: resultado.observacao ?? observacaoTotalPadrao,
-            referencia:
-                venda.idOperacaoApp.isNotEmpty
-                    ? venda.idOperacaoApp
-                    : venda.idOperacaoFinanceira,
-            idSessaoCaixa: idSessaoCaixa,
-          ),
-        );
-        if (mounted) {
-          await _mostrarAviso(vendaRecebidaMensagem);
-        }
-      } else {
-        await _acoesFinanceiras.executarAbatimento(
-          idLancamento: venda.idOperacaoFinanceira,
-          request: AgendaFinanceiraParcialRequest(
-            tipoLiquidacao: 'PARCIAL',
-            dataLiquidacao: dataLiquidacao,
-            valorLiquidado: resultado.valor,
-            formaPagamentoRealizada: resultado.formaPagamentoBackend,
-            recebimentos: resultado.recebimentos,
-            observacoes: resultado.observacao ?? observacaoParcialPadrao,
-            idSessaoCaixa: idSessaoCaixa,
-          ),
-        );
-        if (mounted) {
-          await _mostrarAviso(parcialRecebidaMensagem);
-        }
-      }
-      if (mounted) await _carregar();
-    } catch (_) {
-      if (!mounted) return;
-      await _mostrarAviso(
-        context.t('vendasAReceber.receiptFailed'),
-        mensagem: context.t('vendasAReceber.checkSale'),
+        onConfirm:
+            (resultado) => fluxo.executar(
+              referencia: 'VENDA:${venda.idRecebimento}',
+              saldo: venda.valorAberto,
+              saldoAtual: () async => (await atualizar())?.valorAberto ?? 0,
+              enviar: (idSessaoCaixa) async {
+                final dataLiquidacao =
+                    context.read<LocaleSettingsProvider>().calendarNow;
+                if (resultado.total) {
+                  await _api.liquidar(
+                    idRecebimento: venda.idRecebimento,
+                    input: LiquidarVendaNaoLiquidadaInput(
+                      codigoTipoRecebimento: resultado.codigoTipoRecebimento,
+                      valorRecebido: resultado.valor,
+                      itens: venda.itens,
+                      recebimentos: resultado.recebimentos,
+                      observacao: resultado.observacao ?? observacaoTotalPadrao,
+                      referencia:
+                          venda.idOperacaoApp.isNotEmpty
+                              ? venda.idOperacaoApp
+                              : venda.idOperacaoFinanceira,
+                      idSessaoCaixa: idSessaoCaixa,
+                    ),
+                  );
+                } else {
+                  await _acoesFinanceiras.executarAbatimento(
+                    idLancamento: venda.idOperacaoFinanceira,
+                    request: AgendaFinanceiraParcialRequest(
+                      tipoLiquidacao: 'PARCIAL',
+                      dataLiquidacao: dataLiquidacao,
+                      valorLiquidado: resultado.valor,
+                      formaPagamentoRealizada: resultado.formaPagamentoBackend,
+                      recebimentos: resultado.recebimentos,
+                      observacoes:
+                          resultado.observacao ?? observacaoParcialPadrao,
+                      idSessaoCaixa: idSessaoCaixa,
+                    ),
+                  );
+                }
+              },
+            ),
       );
+      if (!mounted || !fluxo.ativo) return;
+      if (resultado != null) {
+        await fluxo.sucesso(
+          venda.nomeCliente,
+          resultado.valor,
+          resultado.total
+              ? 0
+              : (fluxo.revisado ?? venda.valorAberto) - resultado.valor,
+          resultado.descricaoTipoRecebimento,
+          () async {
+            final d = await AgendaVendaComprovanteService().gerar(
+              venda.idOperacaoApp,
+            );
+            return AtendimentoTecnicoPdfResponseModel(
+              fileName: d.nomeArquivo,
+              mimeType: d.mimeType,
+              base64: d.arquivoBase64,
+              sizeBytes: d.tamanhoBytes,
+              generatedAt: d.geradoEm,
+            );
+          },
+        );
+      }
+      if (fluxo.ativo) await _carregar();
+    } catch (_) {
+      if (fluxo.ativo)
+        await fluxo.aviso('error', fluxo.t('unavailable'), '', [
+          'help',
+          'done',
+        ]);
     } finally {
-      if (mounted) setState(() => _processando = false);
+      atraso.cancel();
+      _recebendo = false;
+      if (mounted && _verificando != null) setState(() => _verificando = null);
     }
   }
 
@@ -839,7 +868,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
     final acoes = MenuAnchor(
       builder: (context, controller, _) => IconButton(
         tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-        icon: const Icon(Icons.more_vert),
+        icon: _verificando==v.idRecebimento?Tooltip(message:context.t('receiptFlow.wait'),child:const SizedBox.square(dimension:20,child:CircularProgressIndicator(strokeWidth:2))):const Icon(Icons.more_vert),
         onPressed: () => controller.isOpen ? controller.close() : controller.open(),
       ),
       menuChildren: [

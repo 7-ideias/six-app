@@ -1,3 +1,4 @@
+import 'presentation/components/web/six_web_recebimento_caixa_dialog.dart';
 import 'package:sixpos/presentation/components/web/web_realtime_status.dart';
 import 'package:sixpos/core/utils/sale_amounts.dart';
 import 'package:sixpos/data/models/today_query.dart';
@@ -1927,7 +1928,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       }
     }
 
-    return false;
+    if(!mounted||_erroSessaoCaixaPdv)return false;
+    final fluxo=fluxoWeb(context,consultar:()async=>(await _caixaService.buscarSessaoAtual())?.idSessaoCaixa);
+    if(!await fluxo.preparar()||!mounted)return false;
+    await _carregarSessaoCaixaPdv();
+    return mounted&&_podeReceberPdv&&_pdvTemSessaoCaixaAberta;
+
   }
 
   bool get _atalhosContextuaisDisponiveis {

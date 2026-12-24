@@ -194,11 +194,14 @@ void main() {
         await tester.tap(find.byTooltip('Nova movimentação'));
         await tester.pumpAndSettle();
         expect(
-          find.text('Antes de lançar operações, faça a abertura do caixa.'),
+          find.text('Seu caixa está fechado'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
 
+        expect(find.text('Verificar novamente'), findsOneWidget);
+        await tester.tap(find.text('Cancelar').last);
+        await tester.pumpAndSettle();
         final _FakeCaixaApiClient errorFake = _FakeCaixaApiClient(
           infoError: CaixaApiException(statusCode: 403, body: 'forbidden'),
         );

@@ -1,3 +1,5 @@
+import '../components/pendencias_recebimento.dart';
+import '../components/web/six_web_recebimento_caixa_dialog.dart';
 import '../components/cash_calendar.dart';
 import '../components/cash_history_widgets.dart';
 import '../../data/models/cash_history.dart';
@@ -680,6 +682,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage>
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
+            PendenciasRecebimento((c)=>fluxoWeb(c)),
                         if (_usuarioEhAdministrador || (_temCaixaAberto && !_visaoConsolidada)) ...[
                           SixWebCashSessionBar(
                             filter: _usuarioEhAdministrador ? _buildFiltroCaixaAction() : null,
@@ -2721,10 +2724,10 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage>
         await _carregarDadosIniciais();
         if (mounted) _mostrarErro(erro.body.contains('OPERADOR_COM_CAIXA_ABERTO') ? context.t('cashDesk.operatorBusy') : _estadoCaixa(caixaSelecionado));
       } else {
-        _mostrarErro(erro.toString());
+        _mostrarErro(context.t('receiptFlow.error'));
       }
     } catch (e) {
-      _mostrarErro('Erro ao abrir caixa: $e');
+      _mostrarErro(context.t('receiptFlow.error'));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -2768,10 +2771,10 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage>
 
   Future<void> _abrirDialogoLancamentoOperacional() async {
     if (!_temCaixaAberto) {
-      _mostrarAvisoCaixaNaoAberto();
-      return;
+      if(!await fluxoWeb(context).preparar()||!mounted)return;
+      await _carregarDadosIniciais();
+      if(!mounted||!_temCaixaAberto)return;
     }
-
     if (_mostrarPainelFechamento) {
       setState(() => _mostrarPainelFechamento = false);
       await WidgetsBinding.instance.endOfFrame;
