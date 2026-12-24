@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/web/web_realtime_status.dart';
 import 'package:sixpos/core/utils/sale_amounts.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
@@ -725,17 +726,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     }
   }
 
-  Color _corStatusBackend(WebThemeTokens tokens) {
-    switch (_statusComunicacaoBackend) {
-      case StatusComunicacaoBackend.conectado:
-        return tokens.success;
-      case StatusComunicacaoBackend.conectando:
-        return tokens.warning;
-      case StatusComunicacaoBackend.desconectado:
-        return tokens.warning;
-    }
-  }
-
   Color _webHeaderAccentColor(ColorScheme colorScheme, WebThemeTokens tokens) {
     return colorScheme.brightness == Brightness.dark
         ? tokens.info
@@ -761,58 +751,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     });
   }
 
-  Widget _buildIndicadorComunicacaoBackend() {
-    final ThemeData theme = Theme.of(context);
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final Color corStatus = _corStatusBackend(tokens);
-    return Container(
-      key: const Key('web-header-backend-status'),
-      height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: tokens.surfaceMuted,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: corStatus,
-              shape: BoxShape.circle,
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: corStatus.withValues(alpha: 0.30),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            switch (_statusComunicacaoBackend) {
-              StatusComunicacaoBackend.conectado => 'online',
-              StatusComunicacaoBackend.desconectado => context.t('link.limitedShort'),
-              StatusComunicacaoBackend.conectando => context.t('common.loading'),
-            },
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: tokens.primaryText,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   List<Widget> _buildWebShellHeaderActions() {
     return <Widget>[
       _buildIAAssistente(),
-      _buildIndicadorComunicacaoBackend(),
+      WebRealtimeStatus(
+        connected: _statusComunicacaoBackend == StatusComunicacaoBackend.conectado,
+      ),
       _buildNotificationBellButton(),
       _buildUserMenuButton(),
     ];

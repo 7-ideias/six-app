@@ -1,3 +1,4 @@
+import 'mobile_realtime_status.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'dart:ui';
 
@@ -377,7 +378,7 @@ class _SixMobileScrollableAppBar extends StatelessWidget
                     )
                     .merge(titleTextStyle),
               ),
-              actions: actions,
+              actions: <Widget>[const MobileRealtimeStatus(), ...actions],
               foregroundColor: visualState.foregroundColor,
               backgroundColor: Colors.transparent,
               toolbarHeight: toolbarHeight,
