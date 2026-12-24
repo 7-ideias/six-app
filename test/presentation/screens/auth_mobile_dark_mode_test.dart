@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/mobile/sixoapp_auth_mobile_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -74,7 +75,10 @@ void main() {
     await tester.tap(loginButtonText);
     await tester.pump();
 
-    expect(find.text('Por favor, preencha o e-mail e a senha'), findsOneWidget);
+    expect(
+      find.text('Por favor, preencha o e-mail e a senha.'),
+      findsOneWidget,
+    );
   });
 
   for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
@@ -278,10 +282,10 @@ void main() {
     (WidgetTester tester) async {
       await _pumpMobileScreen(tester, const ContaCriadaMobile());
 
-      expect(_scaffoldBackground(tester), SixMobileColorScheme.dark.background);
+      expect(_scaffoldBackground(tester), SixMobilePalette.brandNavyDeep);
       expect(find.text('Tudo certo!'), findsOneWidget);
       expect(
-        find.widgetWithText(ElevatedButton, 'Ir para o login'),
+        find.widgetWithText(SixoAppAuthPrimaryButton, 'Ir para o login'),
         findsOneWidget,
       );
     },

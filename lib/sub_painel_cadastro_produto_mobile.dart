@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/produto_model.dart';
 
@@ -26,8 +27,8 @@ Future<bool?> showSubPainelCadastroProduto(
   ValueChanged<ProdutoModel>? onCriado,
 }) {
   ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
-      content: Text('Cadastro de produto disponível apenas na versão web.'),
+    SnackBar(
+      content: Text(context.t('interface.cadastroDeProdutoDisponivelApenasNaVersaoWeb', fallback: 'Cadastro de produto disponível apenas na versão web.')),
     ),
   );
   return Future<bool?>.value(false);

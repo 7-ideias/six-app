@@ -445,7 +445,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
                 ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Text(_erroCarga!, textAlign: TextAlign.center),
                     const SizedBox(height: 12),
-                    OutlinedButton(onPressed: _carregar, child: const Text('Tentar novamente'),),
+                    OutlinedButton(onPressed: _carregar, child: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),),
                   ],),)
                 : _compraSelecionada == null
                     ? _buildListaCompras()
@@ -586,7 +586,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
                     TextButton.icon(
                       onPressed: _redefinirDemonstracao,
                       icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                      label: const Text('Atualizar compras'),
+                      label: Text(context.t('interface.atualizarCompras', fallback: 'Atualizar compras')),
                     ),
                   ],
                 ),
@@ -632,7 +632,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
           OutlinedButton.icon(
             onPressed: _editarPermissoesCompras,
             icon: const Icon(Icons.admin_panel_settings_outlined),
-            label: const Text('Permissões'),
+            label: Text(context.t('interface.permissoes', fallback: 'Permissões')),
           ),
         if (_acesso.criar)
         FilledButton.icon(

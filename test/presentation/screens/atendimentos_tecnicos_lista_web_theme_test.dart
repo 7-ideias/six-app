@@ -24,7 +24,7 @@ void main() {
     });
 
     test('usa semantica Web para financeiro, assinatura, atraso e status', () {
-      expect(source, contains('tokens.financialNegative'));
+      expect(source, contains('tokens.danger'));
       expect(source, contains('WebThemeTokens.of(context).warning'));
       expect(source, contains('WebThemeTokens.of(context).danger'));
       expect(source, contains('WebThemeTokens.of(context).success'));
@@ -42,11 +42,11 @@ void main() {
     });
 
     test('tokeniza modais de detalhe e mudanca de status', () {
-      expect(source, contains('barrierColor: pageTokens.workspaceBackground'));
-      expect(source, contains('backgroundColor: tokens.surfaceElevated'));
+      expect(source, contains('showSixWebAtendimentoDetailsDialog('));
+      expect(source, contains('color: tokens.surfaceElevated'));
       expect(source, contains('surfaceTintColor: Colors.transparent'));
-      expect(source, contains("_detailSection('Resumo financeiro'"));
-      expect(source, contains("_detailSection('Histórico de auditoria'"));
+      expect(source, contains("_inlineDetailSection('Resumo financeiro'"));
+      expect(source, contains("Histórico de auditoria ("));
       expect(source, contains('color: tokens.surfaceMuted'));
       expect(source, contains('color: tokens.inputBackground'));
       expect(source, contains('tokens.selectedBackground'));

@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/screens/produto_list_mobile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -77,7 +78,7 @@ class _MeuCatalogoMobileScreenState extends State<MeuCatalogoMobileScreen> {
                         ),
                       );
                     },
-                    child: Text("Começar"),
+                    child: Text(context.t('interface.comecar', fallback: 'Começar')),
                   )
                 : TextButton(
                     onPressed: () {
@@ -86,7 +87,7 @@ class _MeuCatalogoMobileScreenState extends State<MeuCatalogoMobileScreen> {
                         curve: Curves.ease,
                       );
                     },
-                    child: Text("Avançar"),
+                    child: Text(context.t('interface.avancar', fallback: 'Avançar')),
                   ),
           ),
         ],

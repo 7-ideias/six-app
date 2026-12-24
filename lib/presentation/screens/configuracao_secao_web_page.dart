@@ -74,7 +74,7 @@ class _ConfiguracaoSecaoWebPageState extends State<ConfiguracaoSecaoWebPage> {
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(child: Text('Sair sem salvar?')),
+              Expanded(child: Text(context.t('interface.sairSemSalvar', fallback: 'Sair sem salvar?'))),
             ],
           ),
           ),
@@ -85,12 +85,12 @@ class _ConfiguracaoSecaoWebPageState extends State<ConfiguracaoSecaoWebPage> {
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Continuar editando'),
+              child: Text(context.t('interface.continuarEditando', fallback: 'Continuar editando')),
             ),
             FilledButton.icon(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               icon: const Icon(Icons.logout_rounded),
-              label: const Text('Sair sem salvar'),
+              label: Text(context.t('interface.sairSemSalvarAlternativo', fallback: 'Sair sem salvar')),
             ),
           ],
         );
@@ -437,7 +437,7 @@ class _RegionalizacaoConfirmacaoBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Alteração pendente de confirmação',
+                  context.t('interface.alteracaoPendenteDeConfirmacao', fallback: 'Alteração pendente de confirmação'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: warningColor,
                     fontWeight: FontWeight.w900,

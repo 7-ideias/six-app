@@ -25,8 +25,8 @@ class EmpresaConfiguracaoScreen extends StatelessWidget {
         backgroundColor: _mobilePrimaryColor,
         foregroundColor: Colors.white,
         leading: const BackButton(),
-        title: const Text(
-          'Empresa',
+        title: Text(
+          context.t('empresa.configuracao.title', fallback: 'Empresa'),
           style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.2),
         ),
       ),
@@ -350,12 +350,12 @@ class _EmpresaConfiguracaoFormState extends State<EmpresaConfiguracaoForm> {
             child: const Icon(Icons.storefront_rounded, color: Colors.white),
           ),
           const SizedBox(width: 14),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Dados do comércio',
+                  context.t('empresa.configuracao.summaryTitle', fallback: 'Dados do comércio'),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 18,
@@ -364,7 +364,7 @@ class _EmpresaConfiguracaoFormState extends State<EmpresaConfiguracaoForm> {
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'Mantenha a identidade da empresa sincronizada com o backend.',
+                  context.t('empresa.configuracao.summarySubtitle', fallback: 'Atualize as informações usadas nos documentos e no atendimento.'),
                   style: TextStyle(color: Color(0xCCE2E8F0), height: 1.35),
                 ),
               ],
@@ -398,7 +398,7 @@ class _EmpresaConfiguracaoFormState extends State<EmpresaConfiguracaoForm> {
           ),
           TextButton(
             onPressed: _carregando ? null : _carregarEmpresa,
-            child: const Text('Tentar novamente'),
+            child: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
           ),
         ],
       ),
@@ -532,14 +532,14 @@ class _EmpresaConfiguracaoFormState extends State<EmpresaConfiguracaoForm> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'Identidade institucional',
+                context.t('empresa.configuracao.identityTitle', fallback: 'Identidade da empresa'),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w900,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                'Esses dados vêm do backend e serão usados como base para documentos, comprovantes e identificação do comércio.',
+                context.t('empresa.configuracao.identitySubtitle', fallback: 'Revise os dados principais antes de salvar as alterações.'),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   height: 1.35,
@@ -593,13 +593,13 @@ class _EmpresaConfiguracaoFormState extends State<EmpresaConfiguracaoForm> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
               : const Icon(Icons.save_rounded),
-      label: Text(_salvando ? 'Salvando...' : 'Salvar alterações'),
+      label: Text(_salvando ? context.t('interface.salvando', fallback: 'Salvando...') : context.t('empresa.configuracao.saveChanges', fallback: 'Salvar alterações')),
     );
 
     final Widget reloadButton = OutlinedButton.icon(
       onPressed: _salvando ? null : _carregarEmpresa,
       icon: const Icon(Icons.refresh_rounded),
-      label: const Text('Recarregar'),
+      label: Text(context.t('interface.recarregar', fallback: 'Recarregar')),
     );
 
     if (compacto) {
@@ -622,8 +622,8 @@ class _EmpresaConfiguracaoFormState extends State<EmpresaConfiguracaoForm> {
   Widget _buildInfoCard(ThemeData theme) {
     final String resumo =
         _empresaOriginal == null
-            ? 'Aguardando dados da empresa.'
-            : 'Dados carregados e prontos para edição.';
+            ? context.t('empresa.configuracao.waitingData', fallback: 'Aguardando dados da empresa.')
+            : context.t('empresa.configuracao.readyToEdit', fallback: 'Dados prontos para edição.');
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -651,7 +651,7 @@ class _EmpresaConfiguracaoFormState extends State<EmpresaConfiguracaoForm> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'A mesma camada de service é usada na web, Android e iOS para consultar e salvar os dados.',
+                  context.t('empresa.configuracao.statusSubtitle', fallback: 'As informações salvas aparecem nos documentos e comprovantes do comércio.'),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     height: 1.35,

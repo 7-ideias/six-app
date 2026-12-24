@@ -695,9 +695,9 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       _ultimaConsultaEm = DateTime.now().toUtc();
       if (!resultado.valoresConfirmadosDisponiveis) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Agenda atualizada, mas os valores confirmados não puderam ser carregados.',
+              context.t('interface.agendaAtualizadaMasOsValoresConfirmadosNaoPuderamSer', fallback: 'Agenda atualizada, mas os valores confirmados não puderam ser carregados.'),
             ),
           ),
         );
@@ -718,8 +718,8 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível consultar a agenda financeira.'),
+        SnackBar(
+          content: Text(context.t('interface.naoFoiPossivelConsultarAAgendaFinanceira', fallback: 'Não foi possível consultar a agenda financeira.')),
         ),
       );
     } finally {
@@ -1358,8 +1358,8 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Não foi possível cancelar a ocorrência.'),
+          SnackBar(
+            content: Text(context.t('interface.naoFoiPossivelCancelarAOcorrencia', fallback: 'Não foi possível cancelar a ocorrência.')),
           ),
         );
       }
@@ -1446,9 +1446,9 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Não foi possível gerar o comprovante. Tente novamente.',
+            context.t('interface.naoFoiPossivelGerarOComprovanteTenteNovamente', fallback: 'Não foi possível gerar o comprovante. Tente novamente.'),
           ),
         ),
       );
@@ -1517,9 +1517,9 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
     final idLiquidacao = liquidacao['id']?.toString() ?? '';
     if (idLancamento.trim().isEmpty || idLiquidacao.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Não foi possível identificar a parcial para exclusão.',
+            context.t('interface.naoFoiPossivelIdentificarAParcialParaExclusao', fallback: 'Não foi possível identificar a parcial para exclusão.'),
           ),
         ),
       );
@@ -1544,7 +1544,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancelar'),
+            child: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
           ),
           FilledButton.icon(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -2530,10 +2530,10 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   Widget _buildAgenda(ThemeData theme) {
     final itens = _itensAgenda;
     if (itens.isEmpty) {
-      return const Card(
+      return Card(
         child: Padding(
           padding: EdgeInsets.all(24),
-          child: Text('Nenhum lançamento encontrado.'),
+          child: Text(context.t('interface.nenhumLancamentoEncontrado', fallback: 'Nenhum lançamento encontrado.')),
         ),
       );
     }
@@ -2591,8 +2591,8 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       if (detalhe['comprovanteVendaDisponivel'] != true ||
           (detalhe['idOperacaoComprovante']?.toString().trim() ?? '').isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Comprovante indisponível para esta venda.'),
+          SnackBar(
+            content: Text(context.t('interface.comprovanteIndisponivelParaEstaVenda', fallback: 'Comprovante indisponível para esta venda.')),
           ),
         );
         return;
@@ -2604,8 +2604,8 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Não foi possível consultar o comprovante da venda.'),
+          SnackBar(
+            content: Text(context.t('interface.naoFoiPossivelConsultarOComprovanteDaVenda', fallback: 'Não foi possível consultar o comprovante da venda.')),
           ),
         );
       }
@@ -2617,10 +2617,10 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
   Widget _buildValoresConfirmados(ThemeData theme) {
     final itens = _itensConfirmadosFiltrados;
     if (itens.isEmpty) {
-      return const Card(
+      return Card(
         child: Padding(
           padding: EdgeInsets.all(24),
-          child: Text('Nenhum valor confirmado no período.'),
+          child: Text(context.t('interface.nenhumValorConfirmadoNoPeriodo', fallback: 'Nenhum valor confirmado no período.')),
         ),
       );
     }
@@ -2653,7 +2653,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
                 ),
               ),
               Tooltip(
-                message: 'Alternar ordenação por data de vencimento',
+                message: context.t('interface.alternarOrdenacaoPorDataDeVencimento', fallback: 'Alternar ordenação por data de vencimento'),
                 child: TextButton.icon(
                   key: const Key('agenda-calendario-ordenar-data'),
                   onPressed: () {
@@ -2687,10 +2687,10 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
           ),
         ),
         if (itens.isEmpty)
-          const Card(
+          Card(
             child: Padding(
               padding: EdgeInsets.all(24),
-              child: Text('Nenhum lançamento encontrado no calendário.'),
+              child: Text(context.t('interface.nenhumLancamentoEncontradoNoCalendario', fallback: 'Nenhum lançamento encontrado no calendário.')),
             ),
           )
         else
@@ -2706,7 +2706,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Fluxo previsto',
+            context.t('interface.fluxoPrevisto', fallback: 'Fluxo previsto'),
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w900,
             ),
@@ -3316,7 +3316,7 @@ class _LancamentoDetalhesDialog extends StatelessWidget {
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(false),
                       icon: Icon(Icons.close_rounded, color: tokens.mutedText),
-                      tooltip: 'Fechar',
+                      tooltip: context.t('interface.fechar', fallback: 'Fechar'),
                     ),
                   ],
                 ),

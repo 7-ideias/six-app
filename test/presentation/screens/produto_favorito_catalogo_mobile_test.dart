@@ -64,7 +64,7 @@ void main() {
     expect(find.text('Unidade (UN)'), findsWidgets);
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    expect(find.text('Preço e estoque'), findsWidgets);
+    expect(find.text('Preços e custos'), findsWidgets);
   });
 
   testWidgets('cadastro inicia com ambos os marcadores desativados', (
@@ -118,14 +118,26 @@ void main() {
       await tester.tap(find.text('Continuar'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Regras operacionais'), findsOneWidget);
-      expect(find.text('Controlar estoque'), findsOneWidget);
+      expect(find.textContaining('Etapa 3 de 5 · Operação'), findsOneWidget);
+      expect(find.text('Usar regras do comércio'), findsOneWidget);
 
       await tester.tap(find.text('Continuar'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Dados fiscais e contábeis'), findsOneWidget);
-      expect(find.text('NCM'), findsOneWidget);
+      expect(find.textContaining('Etapa 4 de 5'), findsOneWidget);
+      final fiscal = find.byType(ExpansionTile);
+      await tester.ensureVisible(fiscal);
+      await tester.pumpAndSettle();
+      await tester.tap(fiscal);
+      await tester.pumpAndSettle();
+      expect(find.text('Dados fiscais e contábeis'), findsWidgets);
+      final ncm = find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == 'NCM',
+      );
+      await tester.ensureVisible(ncm);
+      await tester.pumpAndSettle();
+      await tester.enterText(ncm, '12345678');
+      expect(tester.widget<TextField>(ncm).controller!.text, '12345678');
     },
   );
 
@@ -183,7 +195,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Favorito ativado'), findsOneWidget);
-    expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_rounded), findsNWidgets(2));
     expect(find.byIcon(Icons.storefront_outlined), findsOneWidget);
 
     await _avancarAteRevisao(tester);
@@ -209,7 +221,7 @@ void main() {
 
       expect(find.text('Disponível para catálogo ativado'), findsOneWidget);
       expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.storefront_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.storefront_rounded), findsNWidgets(2));
 
       await _avancarAteRevisao(tester);
       await tester.tap(find.text('Salvar edição'));
@@ -220,10 +232,10 @@ void main() {
     },
   );
 
-  testWidgets(
-    'listagem vertical renderiza busca fixa, filtros rapidos e cards',
-    (WidgetTester tester) async {
-      final _FakeProdutoService service = _FakeProdutoService();
+  testWidgets('listagem vertical renderiza busca, filtros, situação e cards', (
+    WidgetTester tester,
+  ) async {
+    final _FakeProdutoService service = _FakeProdutoService();
 
       await _pumpMobileCatalog(
         tester,
@@ -234,38 +246,15 @@ void main() {
         ],
       );
 
-      expect(find.text('Produtos'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey<String>('produto-persistent-search-field')),
-        findsOneWidget,
-      );
-      expect(find.text('Buscar produto ou código'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey<String>('produto-vertical-filter-button')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('produto-quick-filter-todos')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('produto-quick-filter-ativos')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('produto-quick-filter-low-stock')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('produto-quick-count')),
-        findsOneWidget,
-      );
-      expect(find.byKey(_cardKey('p1')), findsOneWidget);
-      expect(find.byKey(_cardKey('p2')), findsOneWidget);
-      expect(find.text('R\$ 700,00'), findsOneWidget);
-      expect(find.text('Cód. 8263838373'), findsOneWidget);
-    },
-  );
+    expect(find.byTooltip('Buscar produtos'), findsOneWidget);
+    expect(find.byTooltip('Filtros e ordenação'), findsOneWidget);
+    expect(find.text('Pendências comerciais'), findsOneWidget);
+    expect(find.text('Inativo'), findsOneWidget);
+    expect(find.byKey(_cardKey('p1')), findsOneWidget);
+    expect(find.byKey(_cardKey('p2')), findsOneWidget);
+    expect(find.text('R\$ 700,00'), findsOneWidget);
+    expect(find.text('• SKU 8263838373'), findsOneWidget);
+  });
 
   testWidgets(
     'arrastar para esquerda revela acoes e mantem apenas um item aberto',
@@ -371,7 +360,7 @@ void main() {
     },
   );
 
-  testWidgets('toque no card fechado dispara a abertura da edicao', (
+  testWidgets('toque no card fechado abre os detalhes do produto', (
     WidgetTester tester,
   ) async {
     final _TestNavigatorObserver observer = _TestNavigatorObserver();
@@ -405,7 +394,7 @@ void main() {
         findsNothing,
       );
       expect(find.byKey(_cardKey('p1')), findsNothing);
-      expect(find.text('Selecione um ou mais itens'), findsOneWidget);
+      expect(find.text('Selecionar item'), findsOneWidget);
     },
   );
 

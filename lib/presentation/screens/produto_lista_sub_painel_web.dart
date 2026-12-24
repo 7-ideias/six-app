@@ -725,8 +725,8 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       _logError('Erro ao recarregar produtos', error, stackTrace);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Erro ao recarregar itens. Veja os logs.'),
+        SnackBar(
+          content: Text(context.t('interface.erroAoRecarregarItensVejaOsLogs', fallback: 'Erro ao recarregar itens. Veja os logs.')),
         ),
       );
     }
@@ -1014,7 +1014,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   void _confirmarSelecaoMultipla() {
     if (_produtosSelecionados.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Selecione pelo menos um item.')),
+        SnackBar(content: Text(context.t('interface.selecionePeloMenosUmItem', fallback: 'Selecione pelo menos um item.'))),
       );
       return;
     }
@@ -1185,7 +1185,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
               );
             }
 
-            return AnimatedContainer(
+            final catalog = AnimatedContainer(
               duration: WebThemeTokens.transitionDuration,
               curve: WebThemeTokens.transitionCurve,
               color:
@@ -1292,6 +1292,12 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                 ],
               ),
             );
+            if (paginacaoCompactaNoConteudo && constraints.maxHeight < 1024) {
+              return SingleChildScrollView(
+                child: SizedBox(height: 1024, child: catalog),
+              );
+            }
+            return catalog;
           },
         );
       },
@@ -4387,7 +4393,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Ajuste a busca ou atualize a listagem.',
+                    context.t('interface.ajusteABuscaOuAtualizeAListagem', fallback: 'Ajuste a busca ou atualize a listagem.'),
                     style: TextStyle(color: tokens.secondaryText),
                   ),
                 ],
@@ -4600,7 +4606,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    'Selecionado',
+                    context.t('interface.selecionado', fallback: 'Selecionado'),
                     style: TextStyle(
                       color: accent,
                       fontSize: 11,

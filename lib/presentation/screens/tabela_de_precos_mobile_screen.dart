@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/core/enums/tipo_cadastro_enum.dart';
 import 'package:sixpos/data/models/desconto_model.dart';
 import 'package:sixpos/design_system/components/mobile/mobile_gereneral.dart';
@@ -114,7 +115,7 @@ class _CadastroListaBodyState extends State<CadastroListaBody> {
               'produto',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
-            subtitle: const Text('Descrição do produto'),
+            subtitle: Text(context.t('interface.descricaoDoProduto', fallback: 'Descrição do produto')),
             trailing: const Icon(Icons.arrow_forward_ios, size: 16),
             onTap: () {
               // ação ao clicar no item

@@ -1168,7 +1168,7 @@ class _AtendimentosTecnicosListaWebPageState
             (dialogContext) => AlertDialog(
               title: SixWebAlertTitle(
                 onClose: () => Navigator.of(dialogContext).pop(),
-                child: Text('Link de assinatura'),
+                child: Text(context.t('interface.linkDeAssinatura', fallback: 'Link de assinatura')),
               ),
               content: SizedBox(
                 width: 560,
@@ -1176,7 +1176,7 @@ class _AtendimentosTecnicosListaWebPageState
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const Text('Link copiado para a área de transferência.'),
+                    Text(context.t('interface.linkCopiadoParaAAreaDeTransferencia', fallback: 'Link copiado para a área de transferência.')),
                     const SizedBox(height: 12),
                     SelectableText(link),
                     const SizedBox(height: 12),
@@ -1191,7 +1191,7 @@ class _AtendimentosTecnicosListaWebPageState
               actions: <Widget>[
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Fechar'),
+                  child: Text(context.t('interface.fechar', fallback: 'Fechar')),
                 ),
               ],
             ),
@@ -1863,7 +1863,7 @@ class _AtendimentosTecnicosListaWebPageState
                   ? OutlinedButton.icon(
                     onPressed: _limparFiltros,
                     icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
-                    label: const Text('Limpar filtros'),
+                    label: Text(context.t('interface.limparFiltros', fallback: 'Limpar filtros')),
                     style: SixWebActionStyles.secondary(context),
                   )
                   : null;
@@ -3567,7 +3567,7 @@ class _EmptyState extends StatelessWidget {
             Icon(Icons.search_off_rounded, color: Theme.of(context).colorScheme.primary, size: 38,),
             const SizedBox(height: 10),
             Text(
-              'Nenhum atendimento encontrado.',
+              context.t('interface.nenhumAtendimentoEncontrado', fallback: 'Nenhum atendimento encontrado.'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w900,
                 color: tokens.primaryText,
@@ -3575,14 +3575,14 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'Ajuste a busca ou atualize a lista.',
+              context.t('interface.ajusteABuscaOuAtualizeALista', fallback: 'Ajuste a busca ou atualize a lista.'),
               style: TextStyle(color: tokens.secondaryText),
             ),
             const SizedBox(height: 14),
             OutlinedButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Atualizar'),
+              label: Text(context.t('interface.atualizar', fallback: 'Atualizar')),
             ),
           ],
         ),
@@ -3616,7 +3616,7 @@ class _ErrorState extends StatelessWidget {
             Icon(Icons.error_outline_rounded, color: tokens.danger, size: 38),
             const SizedBox(height: 10),
             Text(
-              'Não foi possível carregar os atendimentos.',
+              context.t('interface.naoFoiPossivelCarregarOsAtendimentos', fallback: 'Não foi possível carregar os atendimentos.'),
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w900,
@@ -3633,7 +3633,7 @@ class _ErrorState extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Tentar novamente'),
+              label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
             ),
           ],
         ),
@@ -4097,7 +4097,7 @@ class _AlterarStatusAtendimentoWebDialogState
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text(
-                                  'Mudar status',
+                                  context.t('interface.mudarStatus', fallback: 'Mudar status'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleLarge?.copyWith(
@@ -4107,7 +4107,7 @@ class _AlterarStatusAtendimentoWebDialogState
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Registre a próxima etapa do atendimento técnico.',
+                                  context.t('interface.registreAProximaEtapaDoAtendimentoTecnico', fallback: 'Registre a próxima etapa do atendimento técnico.'),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -4123,7 +4123,7 @@ class _AlterarStatusAtendimentoWebDialogState
                                 _salvando
                                     ? null
                                     : () => Navigator.of(context).pop(false),
-                            tooltip: 'Fechar',
+                            tooltip: context.t('interface.fechar', fallback: 'Fechar'),
                             icon: const Icon(Icons.close_rounded),
                           ),
                         ],
@@ -4161,9 +4161,9 @@ class _AlterarStatusAtendimentoWebDialogState
                               minLines: 3,
                               maxLines: 5,
                               decoration: InputDecoration(
-                                labelText: 'Observação da mudança',
+                                labelText: context.t('interface.observacaoDaMudanca', fallback: 'Observação da mudança'),
                                 hintText:
-                                    'Informe um detalhe útil para o histórico, se necessário.',
+                                    context.t('interface.informeUmDetalheUtilParaOHistoricoSeNecessario', fallback: 'Informe um detalhe útil para o histórico, se necessário.'),
                                 filled: true,
                                 fillColor: tokens.inputBackground,
                               ),
@@ -4196,7 +4196,7 @@ class _AlterarStatusAtendimentoWebDialogState
                                 _salvando
                                     ? null
                                     : () => Navigator.of(context).pop(false),
-                            child: const Text('Cancelar'),
+                            child: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
                           ),
                           FilledButton.icon(
                             onPressed:

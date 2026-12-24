@@ -552,11 +552,12 @@ void main() {
     );
 
     expect(find.text('Produto'), findsWidgets);
-    expect(find.text('Categoria'), findsOneWidget);
+    expect(find.text('Categoria'), findsNWidgets(2));
     expect(find.text('Preço'), findsOneWidget);
     expect(find.text('Carregador Turbo'), findsOneWidget);
     expect(find.text('Cabo USB-C'), findsOneWidget);
-    expect(find.text('Estoque baixo'), findsOneWidget);
+    expect(find.text('Ativo'), findsNWidgets(2));
+    expect(find.text('78900001'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey<String>('produto-web-search-field')),

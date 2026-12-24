@@ -1,3 +1,4 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -389,6 +390,9 @@ Future<void> _pump(
         ChangeNotifierProvider<LocaleSettingsProvider>.value(value: locale),
       ],
       child: MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: dark ? ThemeData.dark() : ThemeData.light(),
         home:
             mobile

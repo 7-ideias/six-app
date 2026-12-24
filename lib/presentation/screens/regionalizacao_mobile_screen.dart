@@ -437,6 +437,10 @@ class _RegionalizacaoMobileScreenState
   Widget build(BuildContext context) {
     final LocaleSettingsProvider provider =
         context.watch<LocaleSettingsProvider>();
+    if (!_carregando && _configuracaoAtual != null &&
+        !identical(provider.companyConfig, _configuracaoAtual)) {
+      _aplicarConfiguracao(provider.companyConfig);
+    }
 
     return SixMobilePageShell(
       title: context.t(

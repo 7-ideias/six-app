@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/screens/preferencias_sub_pedidos_catalogos_mobile_screen.dart';
 import 'package:flutter/material.dart';
 
@@ -64,7 +65,7 @@ class _PreferencesMobileScreenState extends State<PreferencesMobileScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Preferências'),
+        title: Text(context.t('interface.preferencias', fallback: 'Preferências')),
         leading: const BackButton(),
       ),
       body: ListView.separated(

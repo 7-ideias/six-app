@@ -344,8 +344,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                         Navigator.of(dialogContext).pop(nomeNormalizado);
                       },
                       decoration: InputDecoration(
-                        labelText: 'Nome do caixa / guichê',
-                        hintText: 'Exemplo: Caixa principal',
+                        labelText: context.t('interface.nomeDoCaixaGuiche', fallback: 'Nome do caixa / guichê'),
+                        hintText: context.t('interface.exemploCaixaPrincipal', fallback: 'Exemplo: Caixa principal'),
                         errorText: erro,
                         filled: true,
                         fillColor: tokens.inputBackground,
@@ -371,7 +371,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cancelar'),
+                  child: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
                 ),
                 FilledButton(
                   onPressed: () {
@@ -1327,7 +1327,10 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Os valores padrão da seção "${_tituloSecao(_secaoAtual)}" foram restaurados.',
+          context.t(
+            'settingsDirectory.defaultsRestoredFor',
+            fallback: 'Os valores padrão da seção "{section}" foram restaurados.',
+          ).replaceAll('{section}', _tituloSecao(_secaoAtual)),
         ),
         behavior: SnackBarBehavior.floating,
         backgroundColor: tokens.info,
@@ -3119,7 +3122,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                           ? null
                           : _carregarStatusAtendimentoCustomizacoes,
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Atualizar nomes'),
+                  label: Text(context.t('interface.atualizarNomes', fallback: 'Atualizar nomes')),
                 ),
                 TextButton.icon(
                   onPressed:
@@ -3128,7 +3131,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                           ? null
                           : _restaurarStatusAtendimentoPadrao,
                   icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                  label: const Text('Restaurar padrões'),
+                  label: Text(context.t('interface.restaurarPadroes', fallback: 'Restaurar padrões')),
                 ),
               ],
             ),
@@ -3149,7 +3152,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
             _buildStatusAtendimentoErro(theme, tokens)
           else if (_statusAtendimentoCustomizacoes.isEmpty)
             Text(
-              'Nenhum status encontrado para configuração.',
+              context.t('interface.nenhumStatusEncontradoParaConfiguracao', fallback: 'Nenhum status encontrado para configuração.'),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: tokens.secondaryText,
               ),
@@ -3194,7 +3197,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           FilledButton.icon(
             onPressed: _carregarStatusAtendimentoCustomizacoes,
             icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: const Text('Tentar novamente'),
+            label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
           ),
         ],
       ),
@@ -3379,7 +3382,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
         ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
         suffixIcon: IconButton(
-          tooltip: 'Restaurar nome padrão',
+          tooltip: context.t('interface.restaurarNomePadrao', fallback: 'Restaurar nome padrão'),
           onPressed:
               _salvandoStatusAtendimento
                   ? null
@@ -3472,7 +3475,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Regras operacionais sugeridas',
+                  context.t('interface.regrasOperacionaisSugeridas', fallback: 'Regras operacionais sugeridas'),
                   style: theme.textTheme.titleLarge?.copyWith(
                     color: tokens.primaryText,
                     fontWeight: FontWeight.w900,
@@ -4201,7 +4204,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                 ? null
                 : () => _abrirDialogoCaixaOuGuiche(),
         icon: const Icon(Icons.add_rounded, size: 18),
-        label: const Text('Novo caixa'),
+        label: Text(context.t('interface.novoCaixa', fallback: 'Novo caixa')),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4246,7 +4249,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                               ? null
                               : _carregarCaixasOuGuiches,
                       icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Atualizar lista'),
+                      label: Text(context.t('interface.atualizarLista', fallback: 'Atualizar lista')),
                     ),
                   ],
                 ),
@@ -4301,7 +4304,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                             ? null
                             : _carregarCaixasOuGuiches,
                     icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('Tentar novamente'),
+                    label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
                   ),
                 ],
               ),
@@ -4337,7 +4340,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                             ? null
                             : () => _abrirDialogoCaixaOuGuiche(),
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Cadastrar primeiro caixa'),
+                    label: Text(context.t('interface.cadastrarPrimeiroCaixa', fallback: 'Cadastrar primeiro caixa')),
                   ),
                 ],
               ),
@@ -4394,7 +4397,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
             ),
           ),
           Tooltip(
-            message: 'Editar caixa',
+            message: context.t('interface.editarCaixa', fallback: 'Editar caixa'),
             child: IconButton(
               onPressed:
                   _salvandoCaixaOuGuiche
@@ -4615,7 +4618,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           ),
           const SizedBox(height: 20),
           Text(
-            'Fluxo de status da assistência',
+            context.t('interface.fluxoDeStatusDaAssistencia', fallback: 'Fluxo de status da assistência'),
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w800,
               color: tokens.primaryText,
@@ -4958,7 +4961,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                 );
             },
             icon: const Icon(Icons.check_rounded),
-            label: const Text('Validar rascunho'),
+            label: Text(context.t('interface.validarRascunho', fallback: 'Validar rascunho')),
           ),
         ],
       ),
@@ -5127,7 +5130,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.all(18),
-          child: Text('Experiência pessoal de uso',
+          child: Text(context.t('interface.experienciaPessoalDeUso', fallback: 'Experiência pessoal de uso'),
             style: theme.textTheme.titleLarge?.copyWith(
               color: tokens.primaryText, fontWeight: FontWeight.w700,
             ),
@@ -5212,7 +5215,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                       _marcarAlteracao();
                     },
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('Adicionar Relatórios'),
+                    label: Text(context.t('interface.adicionarRelatorios', fallback: 'Adicionar Relatórios')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () {
@@ -5222,7 +5225,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                       _marcarAlteracao();
                     },
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('Adicionar Produtos'),
+                    label: Text(context.t('interface.adicionarProdutos', fallback: 'Adicionar Produtos')),
                   ),
                 ],
               ),

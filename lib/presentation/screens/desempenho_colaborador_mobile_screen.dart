@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+
 import 'package:provider/provider.dart';
 
 import '../../data/models/colaborador_usuario_model.dart';
@@ -1118,10 +1118,7 @@ class _DesempenhoColaboradorMobileScreenState
     final LocaleSettingsProvider locale = context
         .read<LocaleSettingsProvider>();
     if (indicator.valorMonetario) return locale.formatCurrency(value);
-    final NumberFormat format = NumberFormat.decimalPattern(
-      locale.currentLocale.toLanguageTag(),
-    )..maximumFractionDigits = value.truncateToDouble() == value ? 0 : 1;
-    return format.format(value);
+    return locale.formatQuantity(value);
   }
 
   String _formatPeriod(BuildContext context, DateTime? inicio, DateTime? fim) {
@@ -1134,9 +1131,7 @@ class _DesempenhoColaboradorMobileScreenState
   }
 
   String _formatInteger(int value, LocaleSettingsProvider locale) {
-    return NumberFormat.decimalPattern(
-      locale.currentLocale.toLanguageTag(),
-    ).format(value);
+    return locale.formatInteger(value);
   }
 
   String _indicatorLabel(BuildContext context, String code) {

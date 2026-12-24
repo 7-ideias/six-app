@@ -331,6 +331,7 @@ class _AuthGateMobileState extends State<AuthGateMobile>
   }
 
   Future<void> _applyAuthenticatedLocale() async {
+    final revision = AuthService.sessionRevision;
     String? idiomaDePreferencia;
     final onboarding = context.read<OnboardingInicialProvider>();
     try {
@@ -347,6 +348,7 @@ class _AuthGateMobileState extends State<AuthGateMobile>
           .timeout(const Duration(seconds: 8));
       if (!mounted) return;
 
+      if (revision != AuthService.sessionRevision) return;
       await context.read<LocaleSettingsProvider>().applyAuthenticatedLocale(
         idiomaDePreferencia: idiomaDePreferencia,
         idiomaDaJornada: onboarding.idiomaDaJornadaPendente,
@@ -358,6 +360,7 @@ class _AuthGateMobileState extends State<AuthGateMobile>
         '[AuthGateMobile] Erro ao aplicar idioma/regionalizacao: $error',
       );
       if (!mounted) return;
+      if (revision != AuthService.sessionRevision) return;
       await context.read<LocaleSettingsProvider>().applyAuthenticatedLocale(
         idiomaDePreferencia: idiomaDePreferencia,
         idiomaDaJornada: onboarding.idiomaDaJornadaPendente,

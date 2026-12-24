@@ -29,7 +29,12 @@ void main() {
 
       expect(method, contains('tokens.success'));
       expect(method, contains('tokens.warning'));
-      expect(method, contains('tokens.danger'));
+      expect(
+        method,
+        contains(
+          'case StatusComunicacaoBackend.desconectado:\n        return tokens.warning;',
+        ),
+      );
     });
   });
 }

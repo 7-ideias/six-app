@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:provider/provider.dart';
 import '../../l10n/billing_texts.dart';
@@ -32,7 +33,7 @@ class ConfiguracoesMobileScreen extends StatelessWidget {
         systemOverlayStyle: SystemUiOverlayStyle.light,
         leading: BackButton(),
         title: Text(
-          'Configurações',
+          context.t('interface.configuracoes', fallback: 'Configurações'),
           style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.2),
         ),
       ),

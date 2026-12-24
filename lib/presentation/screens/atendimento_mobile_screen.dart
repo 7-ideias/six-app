@@ -166,7 +166,14 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
   }
 
   Future<void> _inicializarImagensGerenciadas() async {
-    final String empresaId = await _perfilNegocioService.empresaAtual();
+    final String empresaId;
+    try {
+      empresaId = await _perfilNegocioService.empresaAtual();
+    } on PerfilNegocioException {
+      // A sessão pode ter sido encerrada antes do primeiro quadro.
+      return;
+    }
+    if (!mounted) return;
     await _assetSync.restoreLocalState();
 
     final String? environment = _assetSync.environment;

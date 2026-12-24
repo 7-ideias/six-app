@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/config/app_config.dart';
 import 'package:sixpos/core/services/empresa_service.dart';
@@ -145,8 +146,8 @@ class _PerfilDoMeuNegocioMobileScreenState
         backgroundColor: _primaryColor,
         foregroundColor: Colors.white,
         leading: const BackButton(),
-        title: const Text(
-          'Perfil do negócio',
+        title: Text(
+          context.t('interface.perfilDoNegocio', fallback: 'Perfil do negócio'),
           style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.2),
         ),
         actions: <Widget>[
@@ -306,8 +307,8 @@ class _PerfilDoMeuNegocioMobileScreenState
                   ],
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Identidade, documentos e dados do comércio em um só lugar.',
+                Text(
+                  context.t('interface.identidadeDocumentosEDadosDoComercioEmUmSo', fallback: 'Identidade, documentos e dados do comércio em um só lugar.'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -680,12 +681,12 @@ class _PerfilDoMeuNegocioMobileScreenState
                 ),
               ),
               const SizedBox(width: 13),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Logotipo da empresa',
+                      context.t('interface.logotipoDaEmpresa', fallback: 'Logotipo da empresa'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -696,7 +697,7 @@ class _PerfilDoMeuNegocioMobileScreenState
                     ),
                     SizedBox(height: 4),
                     Text(
-                      'Personalização visual para documentos e comprovantes.',
+                      context.t('interface.personalizacaoVisualParaDocumentosEComprovantes', fallback: 'Personalização visual para documentos e comprovantes.'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -770,12 +771,12 @@ class _PerfilDoMeuNegocioMobileScreenState
                 ),
               ),
               const SizedBox(width: 13),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Coloque sua assinatura aqui',
+                      context.t('interface.coloqueSuaAssinaturaAqui', fallback: 'Coloque sua assinatura aqui'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -786,7 +787,7 @@ class _PerfilDoMeuNegocioMobileScreenState
                     ),
                     SizedBox(height: 4),
                     Text(
-                      'A assinatura salva será inserida nos documentos gerados pelo app.',
+                      context.t('interface.aAssinaturaSalvaSeraInseridaNosDocumentosGeradosPelo', fallback: 'A assinatura salva será inserida nos documentos gerados pelo app.'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

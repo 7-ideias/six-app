@@ -1,3 +1,4 @@
+import 'package:sixpos/data/services/i18n/web_i18n_api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -23,11 +24,12 @@ class _Api implements RegionalizacaoApiClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _EnglishSession extends LocaleSettingsProvider {
-  _EnglishSession({required super.regionalizacaoService});
-
+class _Catalog extends SixI18nApiClient {
   @override
-  Locale get currentLocale => const Locale('en', 'US');
+  Future<Map<String, dynamic>?> fetchMessages(
+    String languageTag, {
+    bool force = false,
+  }) async => {};
 }
 
 void main() {
@@ -36,7 +38,8 @@ void main() {
       testWidgets(
         'fuso ${mobile ? 'mobile' : 'web'} permite escolha somente com autorização da empresa: $admin',
         (tester) async {
-          final provider = _EnglishSession(
+          final provider = LocaleSettingsProvider(
+            i18nApiClient: _Catalog(),
             regionalizacaoService: RegionalizacaoService(
               apiClient: _Api(admin),
             ),
@@ -59,8 +62,8 @@ void main() {
           );
           await tester.pump();
           await tester.pump(const Duration(seconds: 1));
-          // A preferência inglesa da sessão não deve mudar o idioma do comércio.
-          expect(provider.currentLocale.languageCode, 'en');
+          // O idioma segue a empresa, independente da permissão para editar o fuso.
+          expect(provider.currentLocale.languageCode, 'pt');
           expect(find.textContaining('pt-PL'), findsOneWidget);
           expect(find.textContaining('en-PL'), findsNothing);
           final zone = find.byKey(const ValueKey('company-time-zone'));

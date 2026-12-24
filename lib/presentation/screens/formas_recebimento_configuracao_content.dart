@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../core/di/caixa_module.dart';
@@ -141,20 +142,20 @@ class _FormasRecebimentoConfiguracaoContentState
                 icon: const Icon(Icons.restart_alt_rounded),
                 title: SixWebAlertTitle(
                   onClose: () => Navigator.of(dialogContext).pop(false),
-                  child: Text('Restaurar padrão'),
+                  child: Text(context.t('interface.restaurarPadrao', fallback: 'Restaurar padrão')),
                 ),
-                content: const Text(
-                  'Esta ação restaura os tipos de recebimento para a configuração padrão da empresa.',
+                content: Text(
+                  context.t('interface.estaAcaoRestauraOsTiposDeRecebimentoParaA', fallback: 'Esta ação restaura os tipos de recebimento para a configuração padrão da empresa.'),
                 ),
                 actions: <Widget>[
                   TextButton(
                     onPressed: () => Navigator.of(dialogContext).pop(false),
-                    child: const Text('Cancelar'),
+                    child: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
                   ),
                   FilledButton.icon(
                     onPressed: () => Navigator.of(dialogContext).pop(true),
                     icon: const Icon(Icons.restart_alt_rounded),
-                    label: const Text('Restaurar padrão'),
+                    label: Text(context.t('interface.restaurarPadrao', fallback: 'Restaurar padrão')),
                   ),
                 ],
               ),
@@ -324,7 +325,7 @@ class _FormasRecebimentoConfiguracaoContentState
                 onPressed:
                     (_carregando || bloqueado) ? null : () => _carregarTipos(),
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Atualizar'),
+                label: Text(context.t('interface.atualizar', fallback: 'Atualizar')),
               ),
               FilledButton.icon(
                 onPressed:
@@ -339,7 +340,7 @@ class _FormasRecebimentoConfiguracaoContentState
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                         : const Icon(Icons.restart_alt_rounded),
-                label: const Text('Restaurar padrão'),
+                label: Text(context.t('interface.restaurarPadrao', fallback: 'Restaurar padrão')),
               ),
             ],
           );
@@ -475,14 +476,14 @@ class _ResumoHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'Formas de recebimento',
+                context.t('interface.formasDeRecebimento', fallback: 'Formas de recebimento'),
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w900,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
-                'Configure os tipos exibidos no PDV, agenda financeira e recebimentos.',
+                context.t('interface.configureOsTiposExibidosNoPdvAgendaFinanceiraE', fallback: 'Configure os tipos exibidos no PDV, agenda financeira e recebimentos.'),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -648,7 +649,7 @@ class _TipoRecebimentoCard extends StatelessWidget {
               : OutlinedButton.icon(
                 onPressed: onEditar,
                 icon: const Icon(Icons.edit_outlined),
-                label: const Text('Editar'),
+                label: Text(context.t('interface.editar', fallback: 'Editar')),
               ),
         ],
       ),
@@ -759,7 +760,7 @@ class _TipoRecebimentoEditDialogState
     return AlertDialog(
       title: SixWebAlertTitle(
         onClose: () => Navigator.of(context).pop(),
-        child: Text('Editar forma de recebimento'),
+        child: Text(context.t('interface.editarFormaDeRecebimento', fallback: 'Editar forma de recebimento')),
       ),
       content: SizedBox(
         width: 520,
@@ -777,8 +778,8 @@ class _TipoRecebimentoEditDialogState
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _descricaoController,
-                  decoration: const InputDecoration(
-                    labelText: 'Descrição de exibição',
+                  decoration: InputDecoration(
+                    labelText: context.t('interface.descricaoDeExibicao', fallback: 'Descrição de exibição'),
                     border: OutlineInputBorder(),
                   ),
                   validator:
@@ -794,8 +795,8 @@ class _TipoRecebimentoEditDialogState
                       child: TextFormField(
                         controller: _ordemController,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Ordem',
+                        decoration: InputDecoration(
+                          labelText: context.t('interface.ordem', fallback: 'Ordem'),
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -804,8 +805,8 @@ class _TipoRecebimentoEditDialogState
                     Expanded(
                       child: TextFormField(
                         controller: _corController,
-                        decoration: const InputDecoration(
-                          labelText: 'Cor HEX',
+                        decoration: InputDecoration(
+                          labelText: context.t('interface.corHex', fallback: 'Cor HEX'),
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -834,13 +835,13 @@ class _TipoRecebimentoEditDialogState
                 const SizedBox(height: 12),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Ativo'),
+                  title: Text(context.t('interface.ativoAlternativo', fallback: 'Ativo')),
                   value: _ativo,
                   onChanged: (bool value) => setState(() => _ativo = value),
                 ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Aceita parcelamento'),
+                  title: Text(context.t('interface.aceitaParcelamento', fallback: 'Aceita parcelamento')),
                   value: _aceitaParcelamento,
                   onChanged:
                       (bool value) =>
@@ -848,7 +849,7 @@ class _TipoRecebimentoEditDialogState
                 ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Exige cliente'),
+                  title: Text(context.t('interface.exigeCliente', fallback: 'Exige cliente')),
                   value: _exigeCliente,
                   onChanged:
                       (bool value) => setState(() => _exigeCliente = value),
@@ -861,12 +862,12 @@ class _TipoRecebimentoEditDialogState
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
         ),
         FilledButton.icon(
           onPressed: _salvar,
           icon: const Icon(Icons.save_outlined),
-          label: const Text('Salvar'),
+          label: Text(context.t('interface.salvar', fallback: 'Salvar')),
         ),
       ],
     );

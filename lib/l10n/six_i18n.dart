@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'web_i18n_store.dart';
+import 'interface_messages.dart';
 
 /// Normaliza aliases históricos encontrados em pacotes de tradução antigos.
 ///
@@ -50,7 +51,9 @@ extension SixI18nBuildContext on BuildContext {
     }
 
     final resolvedFallback =
-        fallback ?? _fallbacks[code]?[key] ?? _fallbacks['pt']?[key];
+        interfaceMessages[code]?[key] ??
+        (code == 'pt' ? fallback : _fallbacks[code]?[key]) ??
+        fallback ?? _fallbacks['pt']?[key];
     if (resolvedFallback != null && resolvedFallback.isNotEmpty) {
       if (kDebugMode) {
         // debugPrint(
@@ -77,6 +80,9 @@ extension SixI18nBuildContext on BuildContext {
 
 const Map<String, Map<String, String>> _fallbacks = {
   'pt': {
+    'produto.journey.fiscalTitle': 'Dados fiscais e contábeis',
+    'produto.journey.operationalRulesTitle': 'Regras operacionais',
+    'produto.web.specialCommissionTitle': 'Comissão especial',
     'staff.pos.finance': 'Acessar o financeiro da empresa',
     'staff.pos.financeHint': 'Permite consultar e movimentar a agenda da empresa.',
     'staff.pos.sales': 'Receber vendas',
@@ -4246,6 +4252,9 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Indisponível',
   },
   'en': {
+    'produto.journey.fiscalTitle': 'Tax and accounting details',
+    'produto.journey.operationalRulesTitle': 'Operational rules',
+    'produto.web.specialCommissionTitle': 'Special commission',
     'staff.pos.finance': 'Access business finances',
     'staff.pos.financeHint': 'View and manage the business ledger.',
     'staff.pos.sales': 'Collect sales payments',
@@ -8188,6 +8197,9 @@ const Map<String, Map<String, String>> _fallbacks = {
     'produto.catalog.unavailableStatus': 'Unavailable',
   },
   'es': {
+    'produto.journey.fiscalTitle': 'Datos fiscales y contables',
+    'produto.journey.operationalRulesTitle': 'Reglas operativas',
+    'produto.web.specialCommissionTitle': 'Comisión especial',
     'staff.pos.finance': 'Acceder a las finanzas de la empresa',
     'staff.pos.financeHint': 'Permite consultar y gestionar la agenda de la empresa.',
     'staff.pos.sales': 'Cobrar ventas',

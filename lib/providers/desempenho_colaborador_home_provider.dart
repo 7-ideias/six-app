@@ -1,3 +1,4 @@
+import 'locale_settings_provider.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -60,7 +61,7 @@ class DesempenhoColaboradorHomeProvider extends ChangeNotifier {
   }) : _apiClient = apiClient ?? HttpDesempenhoColaboradorApiClient(),
        _userIdProvider = userIdProvider ?? AuthService().getUserId,
        _companyIdProvider = companyIdProvider ?? AuthService().getEmpresaId,
-       _nowProvider = nowProvider ?? DateTime.now,
+       _nowProvider = nowProvider ?? (() => LocaleSettingsProvider.active?.calendarNow ?? DateTime.now()),
        _preferencesLoader =
            preferencesLoader ??
            UsuarioService().carregarPreferenciasIndividuaisDoCache,

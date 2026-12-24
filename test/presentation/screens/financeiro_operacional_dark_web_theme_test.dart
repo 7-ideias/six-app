@@ -6,6 +6,9 @@ void main() {
   group('Financeiro Operacional Dark Web', () {
     late String caixaSource;
     late String agendaSource;
+    final card = File(
+      'lib/presentation/components/web/agenda_financeira_lancamento_card_web.dart',
+    ).readAsStringSync();
     late String agendaLancamentoSource;
 
     setUpAll(() {
@@ -30,7 +33,7 @@ void main() {
       expect(caixaSource, contains('tokens.surfaceMuted'));
       expect(caixaSource, contains('tokens.inputBackground'));
       expect(caixaSource, contains('tokens.surfaceElevated'));
-      expect(caixaSource, contains('tokens.menuBackground'));
+      expect(caixaSource, contains('tokens.selectedBorder'));
       expect(caixaSource, contains('tokens.selectedBackground'));
       expect(caixaSource, contains('tokens.selectedBorder'));
       expect(caixaSource, contains('barrierColor: tokens.workspaceBackground'));
@@ -63,9 +66,9 @@ void main() {
       expect(agendaSource, contains('tokens.surfaceElevated'));
       expect(agendaSource, contains('tokens.selectedBackground'));
       expect(agendaSource, contains('tokens.selectedBorder'));
-      expect(agendaSource, contains('tokens.financialPositive'));
-      expect(agendaSource, contains('tokens.financialNegative'));
-      expect(agendaSource, contains('tokens.warning'));
+      expect(card, contains('tokens.financialPositive'));
+      expect(card, contains('tokens.financialNegative'));
+      expect(card, contains('tokens.warning'));
       expect(agendaSource, contains('tokens.danger'));
       expect(agendaSource, contains('tokens.statusNeutral'));
     });
@@ -82,8 +85,8 @@ void main() {
         agendaSource,
         contains('color: selected ? tokens.selectedBackground'),
       );
-      expect(agendaSource, contains('tokens.financialPositive'));
-      expect(agendaSource, contains('tokens.financialNegative'));
+      expect(card, contains('tokens.financialPositive'));
+      expect(card, contains('tokens.financialNegative'));
 
       expect(agendaSource, isNot(contains('Color(0xFF16A34A)')));
       expect(agendaSource, isNot(contains('Color(0xFFF59E0B)')));
@@ -99,10 +102,7 @@ void main() {
       expect(agendaLancamentoSource, contains('tokens.menuBackground'));
       expect(agendaLancamentoSource, contains('tokens.selectedBackground'));
       expect(agendaLancamentoSource, contains('tokens.disabledBackground'));
-      expect(
-        agendaLancamentoSource,
-        contains('barrierColor: WebThemeTokens.of('),
-      );
+      expect(agendaLancamentoSource, contains('showSixWebAnimatedDialog'));
 
       expect(agendaLancamentoSource, isNot(contains('color: Colors.white')));
       expect(

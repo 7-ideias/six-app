@@ -301,6 +301,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   Future<void> _carregarDadosIniciais({String? idCaixaPreferencial}) async {
+    final localeVersion = context.read<LocaleSettingsProvider>().configurationVersion;
     setState(() => _isLoading = true);
     try {
       final bool usuarioEhAdministrador =
@@ -308,7 +309,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       final informacoesBasicas =
           await _caixaService.buscarInformacoesBasicasDoCaixa();
 
-      if (mounted && informacoesBasicas.regionalizacao != null) {
+      if (mounted && informacoesBasicas.regionalizacao != null &&
+          localeVersion == context.read<LocaleSettingsProvider>().configurationVersion) {
         await context
             .read<LocaleSettingsProvider>()
             .atualizarConfiguracaoDaEmpresaPorResponse(
@@ -530,8 +532,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
 
   void _mostrarAvisoCaixaNaoAberto() {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Antes de lançar operações, faça a abertura do caixa.'),
+      SnackBar(
+        content: Text(context.t('interface.antesDeLancarOperacoesFacaAAberturaDoCaixa', fallback: 'Antes de lançar operações, faça a abertura do caixa.')),
       ),
     );
   }
@@ -1088,7 +1090,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             onPressed:
                 _isLoading || _confirmandoAberturaCaixa || !_operadorDisponivel || _caixaParaAbrir == null ? null : _abrirCaixa,
             icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Abrir caixa'),
+            label: Text(context.t('interface.abrirCaixa', fallback: 'Abrir caixa')),
           ),
         ],
       ),
@@ -1598,7 +1600,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                 children: <Widget>[
                   OutlinedButton(
                     onPressed: () => _abrirDetalhesMovimento(movimento),
-                    child: const Text('Detalhes'),
+                    child: Text(context.t('interface.detalhes', fallback: 'Detalhes')),
                   ),
                   if (movimento.status.toLowerCase() != 'cancelada' && (movimento.estornoDisponivel ? context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarDe(movimento.idColaborador) == true : !movimento.recebimentoVinculadoAoFinanceiro && !_somenteEstorno && (!movimento.ehRecebimento || context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarDe(movimento.idColaborador) == true)))
                     OutlinedButton(
@@ -1774,7 +1776,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Saldo esperado',
+                        context.t('interface.saldoEsperado', fallback: 'Saldo esperado'),
                         style: TextStyle(
                           color: WebThemeTokens.of(context).secondaryText,
                           fontWeight: FontWeight.w700,
@@ -1816,13 +1818,13 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
               FilledButton.icon(
                 onPressed: _isLoading ? null : _confirmarEncerramentoSessao,
                 icon: const Icon(Icons.task_alt_rounded),
-                label: const Text('Concluir fechamento'),
+                label: Text(context.t('interface.concluirFechamento', fallback: 'Concluir fechamento')),
               ),
               OutlinedButton.icon(
                 onPressed:
                     () => setState(() => _mostrarPainelFechamento = false),
                 icon: const Icon(Icons.close_rounded),
-                label: const Text('Cancelar fechamento'),
+                label: Text(context.t('interface.cancelarFechamento', fallback: 'Cancelar fechamento')),
               ),
             ],
           ),
@@ -2600,7 +2602,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     final caixaSelecionado = _caixaParaAbrir;
     if (caixaSelecionado == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Selecione um caixa / guichê.')),
+        SnackBar(content: Text(context.t('interface.selecioneUmCaixaGuiche', fallback: 'Selecione um caixa / guichê.'))),
       );
       return;
     }
@@ -2640,7 +2642,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       await _carregarDadosIniciais();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Caixa aberto com sucesso.')),
+        SnackBar(content: Text(context.t('interface.caixaAbertoComSucesso', fallback: 'Caixa aberto com sucesso.'))),
       );
     } on CaixaApiException catch (erro) {
       if (!mounted) return;

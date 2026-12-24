@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/design_system/tokens/web_root_tokens.dart';
 import 'package:flutter/material.dart';
 
@@ -33,9 +34,9 @@ class SegmentsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Center(
+          Center(
             child: Text(
-              'FEITO PARA',
+              context.t('interface.feitoPara', fallback: 'FEITO PARA'),
               style: TextStyle(
                 fontFamily: WebRootTokens.fontFamily,
                 fontFamilyFallback: WebRootTokens.fontFamilyFallback,

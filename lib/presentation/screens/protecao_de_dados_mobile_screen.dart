@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/screens/certeza_mobile_screen.dart';
 import 'package:flutter/material.dart';
 
@@ -8,16 +9,16 @@ class ProtecaoDeDadosScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Proteção de dados'),
+        title: Text(context.t('interface.protecaoDeDados', fallback: 'Proteção de dados')),
         leading: const BackButton(),
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Estas são medidas extremas e irreversíveis.',
+              context.t('interface.estasSaoMedidasExtremasEIrreversiveis', fallback: 'Estas são medidas extremas e irreversíveis.'),
               style: TextStyle(fontSize: 14),
             ),
           ),

@@ -1,3 +1,4 @@
+import 'locale_settings_provider.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/services/auth_service.dart';
@@ -28,7 +29,7 @@ class ColaboradorHomeOperacionalProvider extends ChangeNotifier {
        _catalogoReservaService =
            catalogoReservaService ?? CatalogoReservaService(),
        _userIdProvider = userIdProvider ?? AuthService().getUserId,
-       _nowProvider = nowProvider ?? DateTime.now;
+       _nowProvider = nowProvider ?? (() => LocaleSettingsProvider.active?.calendarNow ?? DateTime.now());
 
   final ConsultaVendasApiClient _consultaVendasApiClient;
   final VendaNaoLiquidadaApiClient _vendaNaoLiquidadaApiClient;

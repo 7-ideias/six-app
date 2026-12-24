@@ -1,3 +1,4 @@
+import '../../support/company_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -175,6 +176,8 @@ void main() {
           'Pessoas',
           'Financeiro',
         ]) {
+          await tester.ensureVisible(find.text(groupLabel));
+          await tester.pumpAndSettle();
           await tester.tap(find.text(groupLabel));
           await tester.pumpAndSettle();
         }
@@ -211,7 +214,7 @@ void main() {
         await tester.binding.setSurfaceSize(null);
       });
 
-      await tester.pumpWidget(const _InteractiveShellTestApp());
+      await tester.pumpCompanyApp(const _InteractiveShellTestApp());
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Catálogo'));
@@ -363,7 +366,7 @@ void main() {
         await tester.binding.setSurfaceSize(null);
       });
 
-      await tester.pumpWidget(
+      await tester.pumpCompanyApp(
         _ThemeSwitchingShellTestApp(onChildMounted: () => childMounts++),
       );
       await tester.pumpAndSettle();
@@ -416,7 +419,7 @@ void main() {
         await tester.binding.setSurfaceSize(null);
       });
 
-      await tester.pumpWidget(const _ExpandedPdvShellTestApp());
+      await tester.pumpCompanyApp(const _ExpandedPdvShellTestApp());
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Catálogo'));
@@ -444,7 +447,7 @@ void main() {
         Locale('es'),
       ]) {
         late BuildContext probeContext;
-        await tester.pumpWidget(
+        await tester.pumpCompanyApp(
           MaterialApp(
             locale: locale,
             localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
@@ -571,7 +574,7 @@ Future<void> _pumpShell(
   addTearDown(() async {
     await tester.binding.setSurfaceSize(null);
   });
-  await tester.pumpWidget(
+  await tester.pumpCompanyApp(
     MaterialApp(
       theme: ThemeData.light(useMaterial3: true),
       darkTheme: ThemeData.dark(useMaterial3: true),

@@ -662,7 +662,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
             ),
           ),
           IconButton(
-            tooltip: 'Fechar',
+            tooltip: context.t('interface.fechar', fallback: 'Fechar'),
             onPressed: () => setState(() => _erro = null),
             color: tokens?.secondaryText,
             icon: const Icon(Icons.close_rounded),
@@ -695,7 +695,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Operação concluída',
+                  context.t('interface.operacaoConcluida', fallback: 'Operação concluída'),
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: tokens?.primaryText,
                     fontWeight: FontWeight.w900,
@@ -878,10 +878,10 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
             if (edicao != _itens.values.last) const Divider(height: 28),
           ],
           if (_itens.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
               child: Text(
-                'Esta venda não possui itens disponíveis para devolução.',
+                context.t('interface.estaVendaNaoPossuiItensDisponiveisParaDevolucao', fallback: 'Esta venda não possui itens disponíveis para devolução.'),
               ),
             ),
         ],
@@ -944,7 +944,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                     ),
                     onChanged: (_) => setState(_invalidarChave),
                     decoration: InputDecoration(
-                      labelText: 'Quantidade',
+                      labelText: context.t('interface.quantidade', fallback: 'Quantidade'),
                       helperText:
                           'Máx. ${_quantidadeTexto(edicao.item.quantidadeDisponivel)}',
                       border: const OutlineInputBorder(),
@@ -952,8 +952,8 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                   ),
                   DropdownButtonFormField<CondicaoProdutoDevolvido>(
                     value: edicao.condicao,
-                    decoration: const InputDecoration(
-                      labelText: 'Condição do produto',
+                    decoration: InputDecoration(
+                      labelText: context.t('interface.condicaoDoProduto', fallback: 'Condição do produto'),
                       border: OutlineInputBorder(),
                     ),
                     items: CondicaoProdutoDevolvido.values
@@ -1004,8 +1004,8 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
               maxLength: 500,
               minLines: 1,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Motivo da devolução',
+              decoration: InputDecoration(
+                labelText: context.t('interface.motivoDaDevolucao', fallback: 'Motivo da devolução'),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -1018,7 +1018,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                   edicao.retornarAoEstoque = value;
                 });
               },
-              title: const Text('Retornar quantidade ao estoque'),
+              title: Text(context.t('interface.retornarQuantidadeAoEstoque', fallback: 'Retornar quantidade ao estoque')),
               subtitle: Text(
                 edicao.retornarAoEstoque
                     ? 'O saldo disponível do produto será recomposto.'
@@ -1051,7 +1051,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
             ),
             selected: _tipo == TipoDevolucaoProduto.devolucao,
             avatar: const Icon(Icons.assignment_return_outlined, size: 18),
-            label: const Text('Somente devolução'),
+            label: Text(context.t('interface.somenteDevolucao', fallback: 'Somente devolução')),
             onSelected: (_) {
               setState(() {
                 _invalidarChave();
@@ -1070,7 +1070,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
             ),
             selected: _tipo == TipoDevolucaoProduto.troca,
             avatar: const Icon(Icons.swap_horiz_rounded, size: 18),
-            label: const Text('Trocar por outros produtos'),
+            label: Text(context.t('interface.trocarPorOutrosProdutos', fallback: 'Trocar por outros produtos')),
             onSelected: (_) {
               setState(() {
                 _invalidarChave();
@@ -1110,8 +1110,8 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                         ? _produtoTrocaSelecionadoId
                         : null,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Produto de troca',
+                decoration: InputDecoration(
+                  labelText: context.t('interface.produtoDeTroca', fallback: 'Produto de troca'),
                   border: OutlineInputBorder(),
                 ),
                 items: disponiveis
@@ -1136,7 +1136,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                         ? null
                         : _adicionarProdutoTroca,
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Adicionar'),
+                label: Text(context.t('interface.adicionar', fallback: 'Adicionar')),
               );
               if (empilhar) {
                 return Column(
@@ -1189,14 +1189,14 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                         decimal: true,
                       ),
                       onChanged: (_) => setState(_invalidarChave),
-                      decoration: const InputDecoration(
-                        labelText: 'Qtd.',
+                      decoration: InputDecoration(
+                        labelText: context.t('interface.qtd', fallback: 'Qtd.'),
                         border: OutlineInputBorder(),
                       ),
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Remover',
+                    tooltip: context.t('interface.remover', fallback: 'Remover'),
                     color: tokens?.danger,
                     onPressed: () {
                       setState(() {
@@ -1272,8 +1272,8 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                       )
                       ? _codigoTipoRecebimento
                       : null,
-              decoration: const InputDecoration(
-                labelText: 'Forma de pagamento ou reembolso',
+              decoration: InputDecoration(
+                labelText: context.t('interface.formaDePagamentoOuReembolso', fallback: 'Forma de pagamento ou reembolso'),
                 border: OutlineInputBorder(),
                 helperText: 'Exige sessão de caixa aberta.',
               ),
@@ -1322,8 +1322,8 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
             minLines: 2,
             maxLines: 4,
             onChanged: (_) => _invalidarChave(),
-            decoration: const InputDecoration(
-              labelText: 'Observações internas (opcional)',
+            decoration: InputDecoration(
+              labelText: context.t('interface.observacoesInternasOpcional', fallback: 'Observações internas (opcional)'),
               border: OutlineInputBorder(),
             ),
           ),
@@ -1386,7 +1386,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
       title: 'Operações recentes',
       subtitle: 'Últimas devoluções e trocas concluídas nesta empresa.',
       trailing: IconButton(
-        tooltip: 'Atualizar',
+        tooltip: context.t('interface.atualizar', fallback: 'Atualizar'),
         onPressed: _carregandoRecentes || _carregandoApoio ? null : _atualizarTela,
         color: tokens?.info,
         icon: const Icon(Icons.refresh_rounded),
@@ -1396,10 +1396,10 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
           : _erroRecentes != null
               ? Text(_erroRecentes!)
               : _recentes.isEmpty
-              ? const Padding(
+              ? Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
                 child: Text(
-                  'Nenhuma devolução ou troca concluída recentemente.',
+                  context.t('interface.nenhumaDevolucaoOuTrocaConcluidaRecentemente', fallback: 'Nenhuma devolução ou troca concluída recentemente.'),
                 ),
               )
               : Column(

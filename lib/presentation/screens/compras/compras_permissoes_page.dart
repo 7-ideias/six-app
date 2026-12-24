@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/services/compras/compra_api_client.dart';
 
@@ -66,14 +67,14 @@ class _ComprasPermissoesPageState extends State<ComprasPermissoesPage> {
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text('Permissões de compras',
+          Expanded(child: Text(context.t('interface.permissoesDeCompras', fallback: 'Permissões de compras'),
               style: theme.textTheme.titleLarge)),
           IconButton(
-            tooltip: 'Atualizar',
+            tooltip: context.t('interface.atualizar', fallback: 'Atualizar'),
             onPressed: _atualizar, icon: const Icon(Icons.refresh_rounded),
           ),
           IconButton(
-            tooltip: 'Fechar',
+            tooltip: context.t('interface.fechar', fallback: 'Fechar'),
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.close_rounded),
           ),
@@ -95,7 +96,7 @@ class _ComprasPermissoesPageState extends State<ComprasPermissoesPage> {
             }
             final colaboradores = snapshot.data ?? const [];
             if (colaboradores.isEmpty) {
-              return const Center(child: Text('Nenhum colaborador ativo neste comércio.'));
+              return Center(child: Text(context.t('interface.nenhumColaboradorAtivoNesteComercio', fallback: 'Nenhum colaborador ativo neste comércio.')));
             }
             return ListView.builder(
               itemCount: colaboradores.length,

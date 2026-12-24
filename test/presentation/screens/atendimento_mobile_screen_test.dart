@@ -1,3 +1,7 @@
+import 'package:sixpos/presentation/components/six_visual_asset_shimmer.dart';
+import '../../support/company_app.dart';
+import 'package:sixpos/presentation/components/mobile/six_imagem_canetinha.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:sixpos/presentation/navigation/mobile_navigation_controller.dart';
 import '../../support/pdv_permissoes_teste.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -30,17 +34,26 @@ import 'package:sixpos/providers/usuario_provider.dart';
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    SharedPreferences.setMockInitialValues({
+      'idUnicoDaEmpresa': 'empresa-teste',
+    });
     UsuarioProvider().clear();
   });
 
   testWidgets('a barra abre os cinco destinos e mantém a aba ativa', (tester) async {
     final controller = MobileNavigationController();
     addTearDown(controller.dispose);
-    await tester.pumpWidget(MaterialApp(home: MobileNavigationScope(
-      controller: controller,
-      child: const Scaffold(bottomNavigationBar: NavBarMobile()),
-    )));
+    await tester.pumpCompanyApp(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: MobileNavigationScope(
+          controller: controller,
+          child: const Scaffold(bottomNavigationBar: NavBarMobile()),
+        ),
+      ),
+    );
     expect(find.text('Configurações'), findsNothing);
     for (final entry in {
       'Atendimento': MobileNavigationController.serviceIndex,
@@ -195,6 +208,7 @@ void main() {
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
+      'idUnicoDaEmpresa': 'empresa-teste',
       'sixapp.preferenciasIndividuaisDoUsuario': jsonEncode(<String, dynamic>{
         'ordemCardsAtendimentoMobile': <String>[
           'RECEBER',
@@ -265,10 +279,10 @@ void main() {
     WidgetTester tester,
   ) async {
     await _pumpNovaVenda(tester);
-    expect(find.byType(ShaderMask), findsWidgets);
+    expect(find.byType(SixVisualAssetShimmer), findsWidgets);
 
     await _pumpServicos(tester);
-    expect(find.byType(ShaderMask), findsWidgets);
+    expect(find.byType(SixImagemCanetinha), findsWidgets);
 
     expect(tester.takeException(), isNull);
   });
@@ -293,7 +307,7 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey<String>('nova-venda-action-new-sale')),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(
       find.byKey(const ValueKey<String>('nova-venda-action-receive')),
     );
@@ -333,13 +347,13 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey<String>('servicos-action-new-service')),
-        matching: find.text('Serviços'),
+        matching: find.text('Nova assistência técnica'),
       ),
       findsOneWidget,
     );
-    expect(find.text('Consultar serviços em andamento'), findsOneWidget);
+    expect(find.text('Assistências técnicas em andamento'), findsOneWidget);
     expect(find.text('Orçamentos aguardando aprovação'), findsOneWidget);
-    expect(find.text('Serviços já encerrados'), findsOneWidget);
+    expect(find.text('Assistências técnicas encerradas'), findsOneWidget);
     expect(
       find.text('Consulte serviços que ainda precisam da aprovação do cliente'),
       findsOneWidget,
@@ -411,7 +425,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey<String>('servicos-action-new-service')),
-          matching: find.text('Serviços'),
+          matching: find.text('Nova assistência técnica'),
         ),
         findsOneWidget,
       );
@@ -446,12 +460,12 @@ void main() {
         procedureCoordinator: procedureCoordinator,
       );
 
-      await tester.tap(find.byTooltip('Novo atendimento'));
+      await tester.tap(find.byTooltip('Nova assistência técnica'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(triggerCalls, 1);
-      expect(find.text('Atendimentos técnicos'), findsOneWidget);
+      expect(find.text('Assistências técnicas'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -544,8 +558,11 @@ Future<List<String>> _pumpAtendimento(
         ),
       );
 
-  await tester.pumpWidget(
+  await tester.pumpCompanyApp(
     MaterialApp(
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData.light(useMaterial3: true),
       darkTheme: ThemeData.dark(useMaterial3: true),
       themeMode:
@@ -590,8 +607,11 @@ Future<List<Widget>> _pumpServicos(
     tester.view.resetDevicePixelRatio();
   });
 
-  await tester.pumpWidget(
+  await tester.pumpCompanyApp(
     MaterialApp(
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: MediaQuery(
         data: MediaQueryData(
           disableAnimations: true,
@@ -626,7 +646,7 @@ Future<void> _pumpAtendimentosTecnicosLista(
     tester.view.resetDevicePixelRatio();
   });
 
-  await tester.pumpWidget(
+  await tester.pumpCompanyApp(
     ChangeNotifierProvider<LocaleSettingsProvider>(
       create:
           (_) => LocaleSettingsProvider(
@@ -635,6 +655,9 @@ Future<void> _pumpAtendimentosTecnicosLista(
             ),
           ),
       child: MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: MediaQuery(
           data: MediaQueryData(
             disableAnimations: true,
@@ -679,8 +702,11 @@ Future<List<String>> _pumpNovaVenda(
         ),
       );
 
-  await tester.pumpWidget(
+  await tester.pumpCompanyApp(
     MaterialApp(
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: MediaQuery(
         data: MediaQueryData(
           disableAnimations: true,
@@ -717,7 +743,7 @@ Future<void> _pumpPendentesPagamento(
     tester.view.resetDevicePixelRatio();
   });
 
-  await tester.pumpWidget(
+  await tester.pumpCompanyApp(
     ChangeNotifierProvider<LocaleSettingsProvider>(
       create:
           (_) => LocaleSettingsProvider(
@@ -726,6 +752,9 @@ Future<void> _pumpPendentesPagamento(
             ),
           ),
       child: MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: MediaQuery(
           data: MediaQueryData(
             disableAnimations: true,

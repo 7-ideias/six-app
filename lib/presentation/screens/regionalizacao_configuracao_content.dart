@@ -447,6 +447,10 @@ class _RegionalizacaoConfiguracaoContentState
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<LocaleSettingsProvider>();
+    if (!_carregando && _configuracaoAtual != null &&
+        !identical(provider.companyConfig, _configuracaoAtual)) {
+      _aplicarConfiguracao(provider.companyConfig);
+    }
     final padding =
         widget.embedded
             ? EdgeInsets.zero

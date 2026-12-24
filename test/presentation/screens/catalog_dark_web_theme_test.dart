@@ -49,7 +49,7 @@ void main() {
       expect(estoqueDashboardSource, contains('web_theme_tokens.dart'));
       expect(dashboardWidgetsSource, contains('web_theme_tokens.dart'));
 
-      expect(produtoDashboardSource, contains('tokens.workspaceBackground'));
+      expect(produtoDashboardSource, contains('tokens.cardBorder'));
       expect(produtoDashboardSource, contains('tokens.cardBackground'));
       expect(servicoDashboardSource, contains('tokens.workspaceBackground'));
       expect(servicoDashboardSource, contains('tokens.surfaceMuted'));
@@ -60,8 +60,8 @@ void main() {
     });
 
     test('semantica de estoque nao depende de blocos solidos legados', () {
-      expect(produtoDashboardSource, contains('tokens.stockWarning'));
-      expect(produtoDashboardSource, contains('tokens.stockCritical'));
+      expect(produtoDashboardSource, contains('tokens.warning'));
+      expect(produtoDashboardSource, contains('tokens.danger'));
       expect(estoqueDashboardSource, contains('tokens.stockWarning'));
       expect(estoqueDashboardSource, contains('tokens.stockCritical'));
       expect(estoqueDashboardSource, contains('_stockSerieColor'));
@@ -73,8 +73,10 @@ void main() {
       expect(estoqueDashboardSource, isNot(contains('Colors.green.shade700')));
       expect(estoqueDashboardSource, isNot(contains('Colors.orange.shade700')));
       expect(
-        produtoDashboardSource,
-        isNot(contains('color.withValues(alpha: 0.10)')),
+        produtoDashboardSource.replaceAll(RegExp(r'\s+'), ''),
+        matches(RegExp(
+          r'Color\.alphaBlend\(color\.withValues\(alpha:0\.10\),tokens\.surfaceMuted,?\)',
+        )),
       );
       expect(
         produtoDashboardSource,
@@ -109,7 +111,7 @@ void main() {
         expect(produtoListaSource, contains('_thumbnailImageContent'));
         expect(produtoListaSource, contains('ProdutoWebImage'));
         expect(produtoListaSource, contains('ProdutoWebImageResolver'));
-        expect(produtoListaSource, contains('hasLocalDataSource'));
+        expect(produtoWebImageSource, contains('hasLocalDataSource'));
         expect(produtoWebImageSource, contains('image.imagemBase64'));
         expect(produtoWebImageSource, contains('image.urlMiniatura'));
         expect(

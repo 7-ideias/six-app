@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/services/fornecedor_usuario/fornecedor_usuario_api_client.dart';
 
@@ -64,14 +65,14 @@ class _FornecedoresPermissoesPageState extends State<FornecedoresPermissoesPage>
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text('Permissões de fornecedores',
+          Expanded(child: Text(context.t('interface.permissoesDeFornecedores', fallback: 'Permissões de fornecedores'),
               style: theme.textTheme.titleLarge)),
           IconButton(
-            tooltip: 'Atualizar',
+            tooltip: context.t('interface.atualizar', fallback: 'Atualizar'),
             onPressed: _atualizar, icon: const Icon(Icons.refresh_rounded),
           ),
           IconButton(
-            tooltip: 'Fechar',
+            tooltip: context.t('interface.fechar', fallback: 'Fechar'),
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.close_rounded),
           ),
@@ -93,7 +94,7 @@ class _FornecedoresPermissoesPageState extends State<FornecedoresPermissoesPage>
             }
             final colaboradores = snapshot.data ?? const [];
             if (colaboradores.isEmpty) {
-              return const Center(child: Text('Nenhum colaborador ativo neste comércio.'));
+              return Center(child: Text(context.t('interface.nenhumColaboradorAtivoNesteComercio', fallback: 'Nenhum colaborador ativo neste comércio.')));
             }
             return ListView.builder(
               itemCount: colaboradores.length,

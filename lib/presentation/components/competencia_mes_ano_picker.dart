@@ -149,7 +149,10 @@ Future<DateTime?> selecionarCompetenciaMesAno(
     context: context,
     builder: (ctx) => AlertDialog(
       contentPadding: const EdgeInsets.only(top: 22),
-      content: conteudo(ctx),
+      content: SizedBox(
+        width: 430,
+        child: SingleChildScrollView(child: conteudo(ctx)),
+      ),
     ),
   );
 }

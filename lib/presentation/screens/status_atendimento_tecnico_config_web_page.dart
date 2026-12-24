@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/models/dominio_models.dart';
@@ -94,8 +95,8 @@ class _StatusAtendimentoTecnicoConfigWebPageState
       if (!mounted) return;
       _recarregar();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Nomes dos status salvos com sucesso.'),
+        SnackBar(
+          content: Text(context.t('interface.nomesDosStatusSalvosComSucesso', fallback: 'Nomes dos status salvos com sucesso.')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -167,7 +168,7 @@ class _StatusAtendimentoTecnicoConfigWebPageState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Status do atendimento técnico'),
+        title: Text(context.t('interface.statusDoAtendimentoTecnico', fallback: 'Status do atendimento técnico')),
         leading: widget.onBack == null
             ? null
             : IconButton(
@@ -214,7 +215,7 @@ class _StatusAtendimentoTecnicoConfigWebPageState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Nomes dos status',
+                      context.t('interface.nomesDosStatus', fallback: 'Nomes dos status'),
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w900,
                       ),
@@ -240,7 +241,7 @@ class _StatusAtendimentoTecnicoConfigWebPageState
               OutlinedButton.icon(
                 onPressed: _recarregar,
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Atualizar'),
+                label: Text(context.t('interface.atualizar', fallback: 'Atualizar')),
               ),
             ],
           );
@@ -333,7 +334,7 @@ class _StatusAtendimentoTecnicoConfigWebPageState
                   child: TextButton.icon(
                     onPressed: () => _restaurarPadrao(item),
                     icon: const Icon(Icons.restore_rounded, size: 18),
-                    label: const Text('Restaurar padrão'),
+                    label: Text(context.t('interface.restaurarPadrao', fallback: 'Restaurar padrão')),
                   ),
                 ),
               ],
@@ -350,7 +351,7 @@ class _StatusAtendimentoTecnicoConfigWebPageState
               TextButton.icon(
                 onPressed: () => _restaurarPadrao(item),
                 icon: const Icon(Icons.restore_rounded, size: 18),
-                label: const Text('Padrão'),
+                label: Text(context.t('interface.padrao', fallback: 'Padrão')),
               ),
             ],
           );
@@ -368,21 +369,21 @@ class _StatusAtendimentoTecnicoConfigWebPageState
       TextField(
         controller: _ptControllers[item.statusCodigo],
         decoration: InputDecoration(
-          labelText: 'Nome em português',
+          labelText: context.t('interface.nomeEmPortugues', fallback: 'Nome em português'),
           helperText: 'Padrão: ${item.nomePadraoPtBr}',
         ),
       ),
       TextField(
         controller: _enControllers[item.statusCodigo],
         decoration: InputDecoration(
-          labelText: 'Nome em inglês',
+          labelText: context.t('interface.nomeEmIngles', fallback: 'Nome em inglês'),
           helperText: 'Padrão: ${item.nomePadraoEnUs}',
         ),
       ),
       TextField(
         controller: _esControllers[item.statusCodigo],
         decoration: InputDecoration(
-          labelText: 'Nome em espanhol',
+          labelText: context.t('interface.nomeEmEspanhol', fallback: 'Nome em espanhol'),
           helperText: 'Padrão: ${item.nomePadraoEsEs}',
         ),
       ),
@@ -456,7 +457,7 @@ class _StatusAtendimentoTecnicoConfigWebPageState
   Widget _buildEmptyState(ThemeData theme) {
     return Center(
       child: Text(
-        'Nenhum status encontrado para configuração.',
+        context.t('interface.nenhumStatusEncontradoParaConfiguracao', fallback: 'Nenhum status encontrado para configuração.'),
         style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
       ),
     );
@@ -532,7 +533,7 @@ class _StatusConfigErrorState extends StatelessWidget {
             Icon(Icons.error_outline, color: theme.colorScheme.error, size: 42),
             const SizedBox(height: 12),
             Text(
-              'Não foi possível carregar os status.',
+              context.t('interface.naoFoiPossivelCarregarOsStatus', fallback: 'Não foi possível carregar os status.'),
               style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
               textAlign: TextAlign.center,
             ),
@@ -542,7 +543,7 @@ class _StatusConfigErrorState extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Tentar novamente'),
+              label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
             ),
           ],
         ),

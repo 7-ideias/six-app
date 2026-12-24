@@ -1,3 +1,4 @@
+import '../../support/company_app.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -47,27 +48,24 @@ void main() {
       expect(find.text('Cabo USB'), findsOneWidget);
       expect(find.text('Carregador'), findsOneWidget);
       expect(
-        _hasMaterialAncestorColor(
+        _hasDecoratedAncestorColor(
           tester,
           find.text('Cabo USB'),
           SixMobileColorScheme.dark.surface,
         ),
         isTrue,
       );
-      expect(
-        _hasDecoratedAncestorColor(
-          tester,
-          find.text('Ativo'),
-          const Color(0xFF052E1A),
-        ),
-        isTrue,
-      );
+      expect(find.text('Ativo'), findsNothing);
       expect(
         _hasDecoratedAncestorColor(
           tester,
           find.text('Inativo'),
           const Color(0xFF450A0A),
         ),
+        isTrue,
+      );
+      expect(
+        _hasTextWithColor(tester, 'Inativo', const Color(0xFFFCA5A5)),
         isTrue,
       );
     },
@@ -84,20 +82,20 @@ void main() {
     await tester.tap(find.byTooltip('Buscar produtos'));
     await tester.pump();
 
-    expect(find.text('Buscar produto ou código'), findsOneWidget);
+    expect(find.text('Buscar por nome, código ou preço'), findsOneWidget);
     final TextField searchField = tester.widget<TextField>(
       find.byType(TextField),
     );
     expect(searchField.style?.color, SixMobileColorScheme.dark.titleText);
 
-    await tester.tap(find.byTooltip('Ordenar catálogo'));
+    await tester.tap(find.byTooltip('Filtros e ordenação'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Organizar catálogo'), findsOneWidget);
+    expect(find.text('Filtrar catálogo'), findsOneWidget);
     expect(
       _hasDecoratedAncestorColor(
         tester,
-        find.text('Organizar catálogo'),
+        find.text('Filtrar catálogo'),
         SixMobileColorScheme.dark.surface,
       ),
       isTrue,
@@ -172,22 +170,14 @@ void main() {
     expect(find.text('Cabo USB'), findsOneWidget);
     expect(find.text('Carregador'), findsOneWidget);
     expect(
-      _hasMaterialAncestorColor(
+      _hasDecoratedAncestorColor(
         tester,
         find.text('Cabo USB'),
         SixMobileColorScheme.light.surface,
       ),
       isTrue,
     );
-    expect(
-      _hasDecoratedAncestorColor(
-        tester,
-        find.text('Ativo'),
-        const Color(0xFFEAF8EE),
-      ),
-      isTrue,
-    );
-    expect(_hasTextWithColor(tester, 'Ativo', const Color(0xFF16A34A)), isTrue);
+    expect(find.text('Ativo'), findsNothing);
     expect(
       _hasDecoratedAncestorColor(
         tester,
@@ -214,20 +204,20 @@ void main() {
     await tester.tap(find.byTooltip('Buscar produtos'));
     await tester.pump();
 
-    expect(find.text('Buscar produto ou código'), findsOneWidget);
+    expect(find.text('Buscar por nome, código ou preço'), findsOneWidget);
     final TextField searchField = tester.widget<TextField>(
       find.byType(TextField),
     );
     expect(searchField.style?.color, SixMobileColorScheme.light.titleText);
 
-    await tester.tap(find.byTooltip('Ordenar catálogo'));
+    await tester.tap(find.byTooltip('Filtros e ordenação'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Organizar catálogo'), findsOneWidget);
+    expect(find.text('Filtrar catálogo'), findsOneWidget);
     expect(
       _hasDecoratedAncestorColor(
         tester,
-        find.text('Organizar catálogo'),
+        find.text('Filtrar catálogo'),
         SixMobileColorScheme.light.surface,
       ),
       isTrue,
@@ -332,6 +322,8 @@ void main() {
 
     expect(_scaffoldBackground(tester), SixMobileColorScheme.dark.background);
     expect(find.text('Cadastrar produto'), findsOneWidget);
+    await tester.tap(find.text('Cadastro resumido'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Dados principais', skipOffstage: false),
       420,
@@ -418,6 +410,8 @@ void main() {
 
     expect(_scaffoldBackground(tester), SixMobileColorScheme.light.background);
     expect(find.text('Cadastrar produto'), findsOneWidget);
+    await tester.tap(find.text('Cadastro resumido'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Dados principais', skipOffstage: false),
       420,
@@ -527,7 +521,7 @@ Future<void> _pumpCatalogWithFetch(
   final ProdutosListProvider<ProdutoModel> provider =
       ProdutosListProvider<ProdutoModel>(fetchFunction: fetch);
 
-  await tester.pumpWidget(
+  await tester.pumpCompanyApp(
     ChangeNotifierProvider<ProdutosListProvider<ProdutoModel>>.value(
       value: provider,
       child: MaterialApp(
@@ -566,7 +560,7 @@ Future<void> _pumpProductForm(
     isDark ? TemaSistema.escuro : TemaSistema.claro,
   );
 
-  await tester.pumpWidget(
+  await tester.pumpCompanyApp(
     ChangeNotifierProvider<LocaleSettingsProvider>(
       create:
           (_) => LocaleSettingsProvider(
@@ -617,29 +611,17 @@ Color? _scaffoldBackground(WidgetTester tester) {
   return tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor;
 }
 
-bool _hasMaterialAncestorColor(
-  WidgetTester tester,
-  Finder child,
-  Color expected,
-) {
-  return tester
-      .widgetList<Material>(
-        find.ancestor(of: child, matching: find.byType(Material)),
-      )
-      .any((Material material) => material.color == expected);
-}
-
 bool _hasDecoratedAncestorColor(
   WidgetTester tester,
   Finder child,
   Color expected,
 ) {
   return tester
-      .widgetList<Container>(
-        find.ancestor(of: child, matching: find.byType(Container)),
+      .widgetList<DecoratedBox>(
+        find.ancestor(of: child, matching: find.byType(DecoratedBox)),
       )
-      .any((Container container) {
-        final Decoration? decoration = container.decoration;
+      .any((DecoratedBox container) {
+        final Decoration decoration = container.decoration;
         return decoration is BoxDecoration && decoration.color == expected;
       });
 }

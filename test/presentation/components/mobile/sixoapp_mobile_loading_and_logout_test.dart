@@ -20,6 +20,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          key: ValueKey(brightness),
           theme: ThemeData(brightness: brightness),
           home: Builder(
             builder: (BuildContext context) {
@@ -159,9 +160,7 @@ void main() {
 
     await tester.tap(find.text('Abrir saída'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey<String>('six-mobile-logout-cancel')),
-    );
+    await tester.tapAt(const Offset(12, 12));
     await tester.pumpAndSettle();
 
     expect(find.text('Resultado: false'), findsOneWidget);

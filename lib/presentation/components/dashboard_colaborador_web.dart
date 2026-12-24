@@ -1,5 +1,6 @@
 import '../../providers/locale_settings_provider.dart';
-import 'package:provider/provider.dart';import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_gauges/gauges.dart';
 
 import '../../core/services/auth_service.dart';
@@ -71,7 +72,7 @@ class _OperationalDashboard extends StatelessWidget {
     _GaugeData(
       titleKey: 'salesGoal',
       value: 82,
-      mainValue: 'R\$ 82.000',
+      mainValue: 82000,
       supportingKey: 'salesGoalSupport',
       icon: Icons.track_changes_rounded,
       color: Color(0xFF2563EB),
@@ -79,7 +80,7 @@ class _OperationalDashboard extends StatelessWidget {
     _GaugeData(
       titleKey: 'settledSalesGoal',
       value: 74,
-      mainValue: 'R\$ 59.200',
+      mainValue: 59200,
       supportingKey: 'settledSalesGoalSupport',
       icon: Icons.verified_rounded,
       color: Color(0xFF16A34A),
@@ -87,7 +88,7 @@ class _OperationalDashboard extends StatelessWidget {
     _GaugeData(
       titleKey: 'unsettledSales',
       value: 24,
-      mainValue: 'R\$ 18.400',
+      mainValue: 18400,
       supportingKey: 'unsettledSalesSupport',
       icon: Icons.pending_actions_rounded,
       color: Color(0xFFF59E0B),
@@ -95,7 +96,7 @@ class _OperationalDashboard extends StatelessWidget {
     _GaugeData(
       titleKey: 'pendingServices',
       value: 36,
-      mainValue: '18',
+      mainValue: 18,
       supportingKey: 'pendingServicesSupport',
       icon: Icons.build_circle_outlined,
       color: Color(0xFFEF4444),
@@ -355,7 +356,9 @@ class _OperationalGaugeCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            data.mainValue,
+                            data.titleKey == 'pendingServices'
+                                ? data.mainValue.toString()
+                                : (context.watch<LocaleSettingsProvider?>()?.formatCurrency(data.mainValue) ?? data.mainValue.toString()),
                             style: TextStyle(
                               color: data.color,
                               fontSize: 14,
@@ -436,7 +439,7 @@ class _GaugeData {
 
   final String titleKey;
   final double value;
-  final String mainValue;
+  final num mainValue;
   final String supportingKey;
   final IconData icon;
   final Color color;
@@ -486,9 +489,9 @@ class _DashboardTexts {
         'es': 'Resultado de ventas vs. meta',
       },
       'salesGoalSupport': <String, String>{
-        'pt': 'Meta mensal: R\$ 100.000',
-        'en': 'Monthly goal: R\$ 100,000',
-        'es': 'Meta mensual: R\$ 100.000',
+        'pt': 'Meta mensal: {100000}',
+        'en': 'Monthly goal: {100000}',
+        'es': 'Meta mensual: {100000}',
       },
       'settledSalesGoal': <String, String>{
         'pt': 'Vendas liquidadas vs. meta',
@@ -496,9 +499,9 @@ class _DashboardTexts {
         'es': 'Ventas liquidadas vs. meta',
       },
       'settledSalesGoalSupport': <String, String>{
-        'pt': 'Meta liquidada: R\$ 80.000',
-        'en': 'Settlement goal: R\$ 80,000',
-        'es': 'Meta liquidada: R\$ 80.000',
+        'pt': 'Meta liquidada: {80000}',
+        'en': 'Settlement goal: {80000}',
+        'es': 'Meta liquidada: {80000}',
       },
       'unsettledSales': <String, String>{
         'pt': 'Vendas não liquidadas',
@@ -522,7 +525,11 @@ class _DashboardTexts {
       },
     };
 
-    return values[key]?[normalizedLanguage] ?? key;
+    final text = values[key]?[normalizedLanguage] ?? key;
+    return text.replaceAllMapped(RegExp(r'\{(\d+)\}'), (match) {
+      final amount = int.parse(match[1]!);
+      return LocaleSettingsProvider.active?.formatCurrency(amount) ?? amount.toString();
+    });
   }
 
   String greetingFor(DateTime now, String name) {

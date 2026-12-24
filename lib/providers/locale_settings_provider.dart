@@ -1,5 +1,9 @@
+import 'dart:async';
+import '../core/services/auth_service.dart';
+import '../mappers/configuracao_regionalizacao_mapper.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/models/regionalizacao_models.dart';
@@ -9,7 +13,8 @@ import '../domain/models/regionalizacao_models.dart';
 import '../domain/services/regionalizacao/regionalizacao_service.dart';
 import '../l10n/web_i18n_store.dart';
 
-class LocaleSettingsProvider extends ChangeNotifier {
+class LocaleSettingsProvider extends ChangeNotifier
+    with WidgetsBindingObserver {
   LocaleSettingsProvider({
     required RegionalizacaoService regionalizacaoService,
     SixI18nApiClient? i18nApiClient,
@@ -91,6 +96,12 @@ class LocaleSettingsProvider extends ChangeNotifier {
 
   Future<void> initialize() async {
     await _loadUserOverride();
+    if (_session >= 0) {
+      _userOverrideLocale = null;
+      _initialized = true;
+      notifyListeners();
+      return;
+    }
     if (_userOverrideLocale == null) {
       final browserLocale = _detectSystemLocale();
       _companyConfig = _companyConfig.copyWith(
@@ -105,12 +116,117 @@ class LocaleSettingsProvider extends ChangeNotifier {
     await _loadTranslations(currentLocale, force: false);
   }
 
+  StreamSubscription<String>? _subscription;
+  Timer? _recovery;
+  bool _closed = false;
+  bool _refreshing = false;
+  bool _pendingRefresh = false;
+  int _version = 0;
+  int _translationVersion = 0;
+  int _session = -1;
+  int presentationRevision = 0;
+  static LocaleSettingsProvider? active;
+  bool _companyLoaded = false;
+  bool get hasActiveCompany =>
+      _companyLoaded && _session == AuthService.sessionRevision;
+  int get configurationVersion => _version;
+
+  void bindRegionalChanges(Stream<String> changes) {
+    active = this;
+    WidgetsBinding.instance.addObserver(this);
+    _subscription = changes.listen((company) async {
+      if (company == await AuthService().getEmpresaId()) {
+        await refreshCompanyConfig();
+      }
+    });
+    _recovery = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(refreshCompanyConfig());
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(refreshCompanyConfig());
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    _version++;
+    _translationVersion++;
+    if (active == this) active = null;
+    if (_subscription != null) WidgetsBinding.instance.removeObserver(this);
+    _subscription?.cancel();
+    _recovery?.cancel();
+    super.dispose();
+  }
+
   Future<void> refreshCompanyConfig() async {
+    if (_closed || _session != AuthService.sessionRevision) return;
+    if (_refreshing || _regionalizacaoSaving) {
+      _pendingRefresh = true;
+      return;
+    }
+    _refreshing = true;
+    final version = _version;
+    try {
+      final response = await _regionalizacaoService.buscarRegionalizacao();
+      if (_closed || _session != AuthService.sessionRevision) return;
+      if (version != _version) {
+        _pendingRefresh = true;
+        return;
+      }
+      final config = _regionalizacaoService.converterResponseParaDominio(
+        response,
+      );
+      final previous =
+          ConfiguracaoRegionalizacaoMapper.toRequest(_companyConfig).toJson();
+      final next = ConfiguracaoRegionalizacaoMapper.toRequest(config).toJson();
+      if (!hasActiveCompany ||
+          !mapEquals(previous, next) ||
+          config.podeAlterarFusoHorario !=
+              _companyConfig.podeAlterarFusoHorario ||
+          !SixI18nStore.instance.hasLanguage(config.languageCode)) {
+        await _applyCompany(config);
+      }
+    } catch (_) {
+      // Keep the last valid snapshot during an outage. Resume and STOMP retry.
+    } finally {
+      _refreshing = false;
+      _drainRefresh();
+    }
+  }
+
+  void _drainRefresh() {
+    if (!_pendingRefresh || _regionalizacaoSaving || _refreshing) return;
+    _pendingRefresh = false;
+    unawaited(refreshCompanyConfig());
+  }
+
+  Future<void> _applyCompany(ConfiguracaoRegionalizacaoSistema config) async {
+    if (_closed) return;
+    final previous = currentLocale;
+    final initial = !hasActiveCompany;
+    _version++;
+    _session = AuthService.sessionRevision;
+    _companyConfig = config;
+    _companyLoaded = true;
+    _userOverrideLocale = null;
+    presentationRevision++;
     notifyListeners();
+    if (initial ||
+        previous != currentLocale ||
+        !SixI18nStore.instance.hasLanguage(languageCode)) {
+      await _loadTranslations(currentLocale, force: true);
+    }
   }
 
   Future<ConfiguracaoRegionalizacaoSistema>
   carregarRegionalizacaoDaEmpresa() async {
+    final version = _version;
+    final session = AuthService.sessionRevision;
     _regionalizacaoLoading = true;
     _regionalizacaoError = null;
     notifyListeners();
@@ -120,41 +236,35 @@ class LocaleSettingsProvider extends ChangeNotifier {
       final config = _regionalizacaoService.converterResponseParaDominio(
         response,
       );
-      _companyConfig = config;
-      return config;
+      if (version != _version || session != AuthService.sessionRevision) {
+        return _companyConfig;
+      }
+      await _applyCompany(config);
+      return _companyConfig;
     } catch (e) {
       _regionalizacaoError = _normalizarErro(e);
       rethrow;
     } finally {
       _regionalizacaoLoading = false;
-      notifyListeners();
+      if (!_closed) notifyListeners();
     }
   }
 
   Future<void> atualizarConfiguracaoDaEmpresaPorResponse(
     ConfiguracaoRegionalizacaoResponse response,
   ) async {
-    _companyConfig = _regionalizacaoService.converterResponseParaDominio(
-      response,
+    await _applyCompany(
+      _regionalizacaoService.converterResponseParaDominio(response),
     );
-    notifyListeners();
   }
 
   Future<void> atualizarConfiguracaoDaEmpresa(
     ConfiguracaoRegionalizacaoSistema config,
-  ) async {
-    _companyConfig = config;
-    notifyListeners();
-  }
+  ) => _applyCompany(config);
 
   Future<ConfiguracaoRegionalizacaoSistema> saveCompanyConfig(
     ConfiguracaoRegionalizacaoSistema config,
-  ) {
-    return _salvarConfiguracaoRegionalizacao(
-      config,
-      aplicarIdiomaDaEmpresa: false,
-    );
-  }
+  ) => saveCompanyConfigAndApply(config);
 
   Future<ConfiguracaoRegionalizacaoSistema> saveRegionalSettings(
     ConfiguracaoRegionalizacaoSistema config, {
@@ -165,24 +275,11 @@ class LocaleSettingsProvider extends ChangeNotifier {
     );
   }
 
-  /// Salva a regionalização da empresa e aplica o idioma da empresa no app.
-  ///
-  /// Essa chamada é usada pela tela de Regionalização. Ela não persiste
-  /// preferência individual de usuário; apenas remove o override local para que
-  /// o locale corrente volte a ser o da configuração da empresa recém-salva.
   Future<ConfiguracaoRegionalizacaoSistema> saveCompanyConfigAndApply(
     ConfiguracaoRegionalizacaoSistema config,
-  ) {
-    return _salvarConfiguracaoRegionalizacao(
-      config,
-      aplicarIdiomaDaEmpresa: true,
-    );
-  }
-
-  Future<ConfiguracaoRegionalizacaoSistema> _salvarConfiguracaoRegionalizacao(
-    ConfiguracaoRegionalizacaoSistema config, {
-    required bool aplicarIdiomaDaEmpresa,
-  }) async {
+  ) async {
+    final session = AuthService.sessionRevision;
+    _version++;
     _regionalizacaoSaving = true;
     _regionalizacaoError = null;
     notifyListeners();
@@ -191,49 +288,39 @@ class LocaleSettingsProvider extends ChangeNotifier {
       final configSalva = await _regionalizacaoService.salvarRegionalizacao(
         config,
       );
-      final previousLocale = currentLocale;
-      _companyConfig = configSalva;
-
-      if (aplicarIdiomaDaEmpresa) {
-        await clearUserOverride(loadTranslations: false);
-        await _loadTranslations(configSalva.locale, force: true);
-      } else if (previousLocale != currentLocale) {
-        await _loadTranslations(currentLocale, force: true);
+      if (!_closed && session == AuthService.sessionRevision) {
+        await _applyCompany(configSalva);
       }
-
       return configSalva;
     } catch (e) {
       _regionalizacaoError = _normalizarErro(e);
       rethrow;
     } finally {
       _regionalizacaoSaving = false;
-      notifyListeners();
+      _drainRefresh();
+      if (!_closed) notifyListeners();
     }
   }
 
-  /// Aplica a ordem de decisão do idioma para usuário autenticado:
-  /// 1. idioma da jornada inicial pendente, quando disponível;
-  /// 2. preferência individual, quando diferente de DEFAULT;
-  /// 3. regionalização da empresa;
-  /// 4. pt-BR (o idioma público/navegador não substitui a configuração).
   Future<void> applyAuthenticatedLocale({
     String? idiomaDePreferencia,
     String? idiomaDaJornada,
     bool primeiroAcesso = false,
     ConfiguracaoRegionalizacaoResponse? regionalizacao,
   }) async {
+    if (_closed) return;
     if (regionalizacao != null) {
-      _companyConfig = _regionalizacaoService.converterResponseParaDominio(
-        regionalizacao,
-      );
-    } else {
-      _companyConfig = _companyConfig.copyWith(
-        languageCode: _systemFallbackLocale.languageCode,
-        countryCode: _systemFallbackLocale.countryCode!,
-      );
+      await atualizarConfiguracaoDaEmpresaPorResponse(regionalizacao);
+      return;
     }
-
-    final preferenceLocale = _localeFromIdiomaDePreferencia(idiomaDaJornada) ??
+    _version++;
+    _session = AuthService.sessionRevision;
+    _companyLoaded = false;
+    _companyConfig = ConfiguracaoRegionalizacaoSistema.defaultConfiguration();
+    presentationRevision++;
+    // Only use personal settings if no commerce configuration is available.
+    final preferenceLocale =
+        _localeFromIdiomaDePreferencia(idiomaDaJornada) ??
         _localeFromIdiomaDePreferencia(idiomaDePreferencia) ??
         (primeiroAcesso ? _detectSystemLocale() : null);
 
@@ -247,6 +334,7 @@ class LocaleSettingsProvider extends ChangeNotifier {
   }
 
   Future<void> setUserLocale(Locale locale) async {
+    if (hasActiveCompany || _closed) return;
     final sanitized = _sanitizeLocale(locale);
     _userOverrideLocale = sanitized;
     _i18nLoading = true;
@@ -300,22 +388,32 @@ class LocaleSettingsProvider extends ChangeNotifier {
     if (negative) text = text.substring(1);
     final parts = text.split(decimalSeparator);
     if (parts.length > 2 || parts.first.isEmpty) return null;
-    final groups = thousandSeparator.isEmpty ? [parts.first] : parts.first.split(thousandSeparator);
+    final groups =
+        thousandSeparator.isEmpty
+            ? [parts.first]
+            : parts.first.split(thousandSeparator);
     final digits = RegExp(r'^\d+$');
     if (!digits.hasMatch(groups.first)) return null;
     if (groups.length > 1 &&
-        (groups.first.length > 3 || groups.skip(1).any((g) => g.length != 3 || !digits.hasMatch(g)))) {
+        (groups.first.length > 3 ||
+            groups.skip(1).any((g) => g.length != 3 || !digits.hasMatch(g)))) {
       return null;
     }
     if (parts.length == 2 && !digits.hasMatch(parts.last)) return null;
-    final value = double.tryParse(groups.join() + (parts.length == 2 ? '.${parts.last}' : ''));
-    return value == null || !value.isFinite ? null : (negative ? -value : value);
+    final value = double.tryParse(
+      groups.join() + (parts.length == 2 ? '.${parts.last}' : ''),
+    );
+    return value == null || !value.isFinite
+        ? null
+        : (negative ? -value : value);
   }
 
   bool validAdjustment(String raw) {
     if (raw.trim().isEmpty) return true;
     final amount = tryParseAmount(raw);
-    return amount != null && amount >= 0 && (amount * 100 - (amount * 100).round()).abs() < 1e-7;
+    return amount != null &&
+        amount >= 0 &&
+        (amount * 100 - (amount * 100).round()).abs() < 1e-7;
   }
 
   // API numbers are independent of the locale used to type an amount.
@@ -327,22 +425,27 @@ class LocaleSettingsProvider extends ChangeNotifier {
 
   String editableNumber(num value, {int precision = 10}) {
     final raw = value.toStringAsFixed(precision);
-    final trimmed = raw.contains('.') ? raw.replaceFirst(RegExp(r'\.?0+$'), '') : raw;
+    final trimmed =
+        raw.contains('.') ? raw.replaceFirst(RegExp(r'\.?0+$'), '') : raw;
     return trimmed.replaceAll('.', decimalSeparator);
   }
 
-  String formatMoneyFor(num value, String code) =>
-      currentFormatting.withCurrencySymbol(formatDecimal(value), currencySymbolForCode(code));
+  String formatMoneyFor(num value, String code) => currentFormatting
+      .withCurrencySymbol(formatDecimal(value), currencySymbolForCode(code));
 
   String formatDecimal(num value) {
     final minimum = decimalPlaces.clamp(0, 6).toInt();
     final maxDigits = applyFinancialRounding ? 2 : 12;
     // Avoid exposing binary floating-point residue when displaying large amounts.
     final shortest = value.abs().toString();
-    final raw = !shortest.contains('e') && shortest.split('.').last.length <= maxDigits
-        ? shortest
-        : value.abs().toStringAsFixed(maxDigits);
-    final significant = raw.contains('.') ? raw.split('.').last.replaceFirst(RegExp(r'0+$'), '').length : 0;
+    final raw =
+        !shortest.contains('e') && shortest.split('.').last.length <= maxDigits
+            ? shortest
+            : value.abs().toStringAsFixed(maxDigits);
+    final significant =
+        raw.contains('.')
+            ? raw.split('.').last.replaceFirst(RegExp(r'0+$'), '').length
+            : 0;
     final casasDecimais = significant > minimum ? significant : minimum;
     final String normalizado = value.toStringAsFixed(casasDecimais);
     final bool negativo = normalizado.startsWith('-');
@@ -375,11 +478,10 @@ class LocaleSettingsProvider extends ChangeNotifier {
 
   String formatPercent(num value, {int decimalPlaces = 0}) {
     final int casasDecimais = decimalPlaces.clamp(0, 6).toInt();
-    final NumberFormat formatter =
-        NumberFormat.percentPattern(currentLocale.toLanguageTag())
-          ..minimumFractionDigits = casasDecimais
-          ..maximumFractionDigits = casasDecimais;
-    return formatter.format(value / 100);
+    final parts = value.abs().toStringAsFixed(casasDecimais).split('.');
+    final whole = _aplicarSeparadorDeMilhar(parts.first);
+    final fraction = casasDecimais == 0 ? '' : '$decimalSeparator${parts.last}';
+    return "${value < 0 ? '-' : ''}$whole$fraction%";
   }
 
   String formatCurrency(
@@ -388,7 +490,9 @@ class LocaleSettingsProvider extends ChangeNotifier {
     bool showCurrencySymbol = true,
   }) {
     final String valor = formatDecimal(value);
-    if (showCurrencyCode) return '$currencyCode $valor';
+    if (showCurrencyCode) {
+      return currentFormatting.withCurrencySymbol(valor, currencyCode);
+    }
     return showCurrencySymbol
         ? currentFormatting.withCurrencySymbol(valor, currencySymbol)
         : valor;
@@ -443,8 +547,9 @@ class LocaleSettingsProvider extends ChangeNotifier {
       'zł',
     };
 
-    final ordered = markers.where((m) => m.isNotEmpty).toList()
-      ..sort((a, b) => b.length.compareTo(a.length));
+    final ordered =
+        markers.where((m) => m.isNotEmpty).toList()
+          ..sort((a, b) => b.length.compareTo(a.length));
     for (final String marker in ordered) {
       cleaned = cleaned.replaceAll(
         RegExp(RegExp.escape(marker), caseSensitive: false),
@@ -524,6 +629,7 @@ class LocaleSettingsProvider extends ChangeNotifier {
     bool force = false,
     bool alreadyLoading = false,
   }) async {
+    final version = ++_translationVersion;
     final tag = locale.toLanguageTag();
 
     if (!alreadyLoading) {
@@ -533,13 +639,20 @@ class LocaleSettingsProvider extends ChangeNotifier {
 
     try {
       final messages = await _i18nApiClient.fetchMessages(tag, force: force);
+      if (version != _translationVersion || currentLocale != locale) return;
       if (messages != null) {
+        presentationRevision++;
         SixI18nStore.instance.setMessages(tag, messages);
         SixI18nStore.instance.keepOnly(tag);
       }
+    } catch (error) {
+      // Missing translation cache must not turn a successful company PUT into a failed save.
+      debugPrint('Translation catalog unavailable: ${error.runtimeType}');
     } finally {
-      _i18nLoading = false;
-      notifyListeners();
+      if (!_closed && version == _translationVersion) {
+        _i18nLoading = false;
+        notifyListeners();
+      }
     }
   }
 

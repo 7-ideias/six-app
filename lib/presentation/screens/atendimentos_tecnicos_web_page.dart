@@ -718,7 +718,7 @@ class _AtendimentosTecnicosWebPageState
               ),
               const SizedBox(width: 12),
               Text(
-                'Carregando atendimentos técnicos...',
+                context.t('interface.carregandoAtendimentosTecnicos', fallback: 'Carregando atendimentos técnicos...'),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: tokens.secondaryText,
                 ),
@@ -769,7 +769,7 @@ class _AtendimentosTecnicosWebPageState
               ),
               const SizedBox(height: 3),
               Text(
-                'Fluxo com cliente, equipamento, diagnóstico, itens e vencimento financeiro.',
+                context.t('interface.fluxoComClienteEquipamentoDiagnosticoItensEVencimentoFinanceiro', fallback: 'Fluxo com cliente, equipamento, diagnóstico, itens e vencimento financeiro.'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: tokens.secondaryText),
@@ -1977,7 +1977,7 @@ class _AtendimentosTecnicosWebPageState
                         style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
                       IconButton(
-                        tooltip: 'Remover item',
+                        tooltip: context.t('interface.removerItem', fallback: 'Remover item'),
                         onPressed: () => _removerItem(item),
                         icon: const Icon(Icons.delete_outline),
                       ),
@@ -2000,7 +2000,7 @@ class _AtendimentosTecnicosWebPageState
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Remover item',
+                    tooltip: context.t('interface.removerItem', fallback: 'Remover item'),
                     onPressed: () => _removerItem(item),
                     icon: const Icon(Icons.delete_outline),
                   ),
@@ -2398,7 +2398,7 @@ class _AtendimentoTecnicoErrorState extends StatelessWidget {
             Icon(Icons.error_outline, color: theme.colorScheme.error, size: 42),
             const SizedBox(height: 12),
             Text(
-              'Não foi possível carregar os atendimentos.',
+              context.t('interface.naoFoiPossivelCarregarOsAtendimentos', fallback: 'Não foi possível carregar os atendimentos.'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w900,
               ),
@@ -2410,7 +2410,7 @@ class _AtendimentoTecnicoErrorState extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Tentar novamente'),
+              label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
             ),
           ],
         ),
@@ -2490,14 +2490,14 @@ class _ResponsavelTecnicoWebSelectorDialogState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          'Responsável técnico',
+                          context.t('interface.responsavelTecnico', fallback: 'Responsável técnico'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w900,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Selecione um técnico autorizado para assistência.',
+                          context.t('interface.selecioneUmTecnicoAutorizadoParaAssistencia', fallback: 'Selecione um técnico autorizado para assistência.'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: tokens.secondaryText),
@@ -2506,7 +2506,7 @@ class _ResponsavelTecnicoWebSelectorDialogState
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Fechar',
+                    tooltip: context.t('interface.fechar', fallback: 'Fechar'),
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -2517,13 +2517,13 @@ class _ResponsavelTecnicoWebSelectorDialogState
                 controller: _searchController,
                 onChanged: (String value) => setState(() => _filter = value),
                 decoration: InputDecoration(
-                  hintText: 'Buscar responsável',
+                  hintText: context.t('interface.buscarResponsavel', fallback: 'Buscar responsável'),
                   prefixIcon: Icon(Icons.search_rounded, color: tokens.info),
                   suffixIcon:
                       _searchController.text.isEmpty
                           ? null
                           : IconButton(
-                            tooltip: 'Limpar busca',
+                            tooltip: context.t('interface.limparBusca', fallback: 'Limpar busca'),
                             onPressed: () {
                               _searchController.clear();
                               setState(() => _filter = '');
@@ -2574,7 +2574,7 @@ class _ResponsavelTecnicoWebSelectorDialogState
         borderRadius: BorderRadius.circular(16),
       ),
       child: Text(
-        'Nenhum responsável encontrado.',
+        context.t('interface.nenhumResponsavelEncontrado', fallback: 'Nenhum responsável encontrado.'),
         textAlign: TextAlign.center,
         style: TextStyle(color: tokens.secondaryText),
       ),

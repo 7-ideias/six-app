@@ -17,6 +17,9 @@ import 'billing_http_client.dart';
 import 'notificacao_evento_sync_service.dart';
 import 'notificacao_service.dart';
 
+final _regionalChanges = StreamController<String>.broadcast();
+Stream<String> get regionalChanges => _regionalChanges.stream;
+
 StompClient? _stompClient;
 bool _stompInicializado = false;
 bool _stompDevePermanecerAtivo = false;
@@ -176,6 +179,7 @@ void _onConnect({
     if (empresaId != null) '/topic/empresa/$empresaId/vendas',
     if (empresaId != null) '/topic/empresa/$empresaId/produtos',
     if (empresaId != null) '/topic/empresa/$empresaId/dashboard',
+    if (empresaId != null) '/topic/empresa/$empresaId/regionalizacao',
     '/topic/system/assets',
       '/user/queue/autorizacoes',
     '/user/queue/chat-suporte',
@@ -191,6 +195,7 @@ void _onConnect({
     );
   }
 
+  if (empresaId != null) _regionalChanges.add(empresaId);
   unawaited(NovosAcessosService.instance.atualizar());
   unawaited(CustomerCompletions.sync());
   unawaited(ReviewIndex.sync());
@@ -223,6 +228,13 @@ void _assinarDestino({
                 ? decoded
                 : Map<String, dynamic>.from(decoded as Map);
 
+        final company = _idUnicoDaEmpresaInscrita;
+        if (company != null && destination == '/topic/empresa/$company/regionalizacao') {
+          if (jsonBody['tipoDeEvento'] == 'REGIONALIZACAO_ALTERADA') {
+            _regionalChanges.add(company);
+          }
+          return;
+        }
         final filaAutorizacoes = destination == '/user/queue/autorizacoes';
         if (filaAutorizacoes != (jsonBody['tipoDeEvento'] == 'AUTORIZACAO_PRECO')) return;
         if (filaAutorizacoes) {

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/configuracao_financeira_service.dart';
 import '../components/mobile/perda_venda_mobile.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
 import '../components/cancelamento_venda_feedback.dart';
@@ -39,10 +40,12 @@ class VendasNaoLiquidadasMobileScreen extends StatefulWidget {
     this.acoesFinanceiras,
     this.caixaApiClient,
     this.vendedoresLoader,
+    this.contaService,
     this.habilitarPersistenciaPreferencias = true,
   });
 
   final VendaNaoLiquidadaApiClient? apiClient;
+  final ConfiguracaoFinanceiraService? contaService;
   final AgendaFinanceiraAcoesFinanceiras? acoesFinanceiras;
   final CaixaApiClient? caixaApiClient;
   final Future<List<ColaboradorUsuarioResumo>> Function()? vendedoresLoader;
@@ -280,6 +283,7 @@ class _VendasNaoLiquidadasMobileScreenState
           await SixMobileRecebimentoBottomSheet.show(
             context,
             destinosFinanceiros: true,
+            contaService: widget.contaService,
             titulo: _txt(
               'vendasNaoLiquidadas.receberTitulo',
               'Receber venda em aberto',

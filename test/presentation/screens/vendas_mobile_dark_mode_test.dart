@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/configuracao_financeira_service.dart';
 import 'package:sixpos/presentation/components/mobile/perda_venda_mobile.dart';
 import 'package:sixpos/presentation/components/web/perda_venda_web.dart';
 import '../../support/pdv_permissoes_teste.dart';
@@ -153,7 +154,7 @@ void main() {
         expect(find.text('Vendas'), findsWidgets);
         expect(find.text('Vendas a receber'), findsOneWidget);
         expect(find.text('Consultar vendas'), findsOneWidget);
-        expect(find.text('Em breve'), findsWidgets);
+        expect(find.text('Em breve'), findsNothing);
         expect(
           _hasMaterialAncestorColor(
             tester,
@@ -176,9 +177,13 @@ void main() {
         );
         await tester.pump();
 
-        expect(salesDestinations, hasLength(2));
+        expect(salesDestinations, hasLength(3));
+        expect(
+          salesDestinations.last.runtimeType.toString(),
+          'ConsultaVendasMobileScreen',
+        );
         expect(salesDestinations.first, isA<PdvMobileScreen>());
-        expect(salesDestinations.last, isA<VendasNaoLiquidadasMobileScreen>());
+        expect(salesDestinations[1], isA<VendasNaoLiquidadasMobileScreen>());
 
         expect(tester.takeException(), isNull);
       }
@@ -491,6 +496,8 @@ void main() {
       expect(caixaApiClient.informacoesBasicasCalls, 1);
       expect(api.liquidarCalls, 0);
 
+      await tester.tap(find.text('Total').last);
+      await tester.pumpAndSettle();
       await _tapScrollableButton<FilledButton>(tester, 'Receber total');
 
       expect(api.liquidarCalls, 1);
@@ -502,6 +509,10 @@ void main() {
       expect(api.lastLiquidarInput?.itens, hasLength(2));
       expect(api.lastLiquidarInput?.recebimentos, hasLength(1));
       expect(api.lastLiquidarInput?.recebimentos?.single.valor, 180);
+      expect(
+        api.lastLiquidarInput?.recebimentos?.single.contaFinanceiraId,
+        'pix',
+      );
       expect(caixaApiClient.sessaoAtualCalls, 2);
       expect(actions.abatimentoCalls, 0);
       expect(find.text('Venda recebida com sucesso.'), findsOneWidget);
@@ -612,7 +623,7 @@ void main() {
 
       expect(errorApi.cancelCalls, 1);
       expect(errorApi.lastCancelId, 'recv-erro');
-      expect(find.text('falha ao cancelar venda'), findsOneWidget);
+      expect(find.text('Não foi possível cancelar a venda'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -636,6 +647,8 @@ void main() {
       );
       await _openFirstSaleDetail(tester);
       await _tapScrollableButton<FilledButton>(tester, 'Receber');
+      await tester.tap(find.text('Total').last);
+      await tester.pumpAndSettle();
       await _tapScrollableButton<FilledButton>(tester, 'Receber total');
 
       expect(api.liquidarCalls, 1);
@@ -709,12 +722,16 @@ void main() {
       ),
       caixaApiClient: _FakeCaixaApiClient(),
       size: const Size(360, 780),
-      viewInsets: const EdgeInsets.only(bottom: 320),
     );
 
     await _openFirstSaleDetail(tester);
     await _tapScrollableButton<FilledButton>(tester, 'Receber');
 
+    await tester.tap(find.text('Total').last);
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
     final Finder observationField = find.widgetWithText(
       TextField,
       'Observação',
@@ -796,6 +813,8 @@ Future<void> _pumpReceivables(
   EdgeInsets viewInsets = EdgeInsets.zero,
   bool settle = true,
 }) {
+  final contas = _ContasPix();
+  addTearDown(contas.dispose);
   return _pumpMobile(
     tester,
     brightness: themeCase.brightness,
@@ -804,6 +823,7 @@ Future<void> _pumpReceivables(
     viewInsets: viewInsets,
     settle: settle,
     child: VendasNaoLiquidadasMobileScreen(
+      contaService: contas,
       apiClient: apiClient,
       acoesFinanceiras: acoesFinanceiras ?? _FakeAgendaActions(),
       caixaApiClient: caixaApiClient ?? _FakeCaixaApiClient(),
@@ -953,7 +973,28 @@ Future<void> _tapScrollableButton<T extends Widget>(
     text,
     scrollable: find.byType(Scrollable).last,
   );
-  await tester.tap(find.widgetWithText(T, text));
+  final button = find.widgetWithText(T, text);
+  await tester.pumpAndSettle();
+  await Scrollable.ensureVisible(tester.element(button), alignment: .5);
+  await tester.pumpAndSettle();
+  expect(button.hitTestable(), findsOneWidget);
+  await tester.tap(button);
+  if (text == 'Receber parcial' || text == 'Receber total') {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump();
+    final account = find.byIcon(Icons.account_balance_outlined).last;
+    await tester.ensureVisible(account);
+    await tester.tap(account);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump();
+    await tester.tap(find.text('Conta Pix'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump();
+    await tester.tap(find.byType(FilledButton).last);
+  }
   await tester.pumpAndSettle();
 }
 
@@ -1302,4 +1343,15 @@ extension on ConfiguracaoRegionalizacaoSistema {
       'applyFinancialRounding': formatting.applyFinancialRounding,
     };
   }
+}
+
+class _ContasPix extends ConfiguracaoFinanceiraService {
+  _ContasPix() : super('EMPRESA');
+  @override
+  Future<List<ConfiguracaoFinanceira>> listar(String grupo) async =>
+      grupo == 'CONTAS'
+      ? const [
+          ConfiguracaoFinanceira(id: 'pix', nome: 'Conta Pix', tipo: 'BANCO'),
+        ]
+      : const [];
 }

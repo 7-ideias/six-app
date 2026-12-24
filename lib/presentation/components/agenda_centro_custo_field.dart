@@ -137,7 +137,7 @@ class _AgendaCentroCustoFieldState extends State<AgendaCentroCustoField> {
               : null,
       isExpanded: true,
       decoration: InputDecoration(
-        labelText: 'Centro de custos',
+        labelText: context.t('interface.centroDeCustos', fallback: 'Centro de custos'),
         hintText: legado.isEmpty ? 'Sem centro de custos' : legado,
         prefixIcon: const Icon(Icons.account_tree_outlined),
         suffixIcon:
@@ -150,15 +150,15 @@ class _AgendaCentroCustoFieldState extends State<AgendaCentroCustoField> {
                   ),
                 )
                 : IconButton(
-                  tooltip: 'Cadastrar centro de custos',
+                  tooltip: context.t('interface.cadastrarCentroDeCustos', fallback: 'Cadastrar centro de custos'),
                   onPressed: widget.enabled ? _cadastrar : null,
                   icon: const Icon(Icons.add_circle_outline),
                 ),
       ),
       items: <DropdownMenuItem<String>>[
-        const DropdownMenuItem<String>(
+        DropdownMenuItem<String>(
           value: '',
-          child: Text('Sem centro de custos'),
+          child: Text(context.t('interface.semCentroDeCustos', fallback: 'Sem centro de custos')),
         ),
         ..._centros.map(
           (centro) => DropdownMenuItem<String>(

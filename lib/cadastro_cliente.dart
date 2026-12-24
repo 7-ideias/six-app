@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
 class CadastroClienteScreen extends StatefulWidget {
@@ -19,7 +20,7 @@ class CadastroClienteScreenState extends State<CadastroClienteScreen> {
     if (_formKey.currentState!.validate()) {
       // Salvar os dados
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Cliente cadastrado com sucesso!')),
+        SnackBar(content: Text(context.t('interface.clienteCadastradoComSucesso', fallback: 'Cliente cadastrado com sucesso!'))),
       );
     }
   }
@@ -27,7 +28,7 @@ class CadastroClienteScreenState extends State<CadastroClienteScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Cadastro de Cliente')),
+      appBar: AppBar(title: Text(context.t('interface.cadastroDeClienteAlternativo', fallback: 'Cadastro de Cliente'))),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Form(
@@ -36,7 +37,7 @@ class CadastroClienteScreenState extends State<CadastroClienteScreen> {
             children: [
               TextFormField(
                 controller: _nomeController,
-                decoration: InputDecoration(labelText: 'Nome Completo'),
+                decoration: InputDecoration(labelText: context.t('interface.nomeCompleto', fallback: 'Nome Completo')),
                 validator: (value) => value!.isEmpty ? 'Digite o nome' : null,
               ),
               TextFormField(
@@ -47,7 +48,7 @@ class CadastroClienteScreenState extends State<CadastroClienteScreen> {
               ),
               TextFormField(
                 controller: _telefoneController,
-                decoration: InputDecoration(labelText: 'Telefone'),
+                decoration: InputDecoration(labelText: context.t('interface.telefone', fallback: 'Telefone')),
                 keyboardType: TextInputType.phone,
                 validator: (value) => value!.isEmpty ? 'Digite o telefone' : null,
               ),
@@ -60,23 +61,23 @@ class CadastroClienteScreenState extends State<CadastroClienteScreen> {
               ),
               TextFormField(
                 controller: _enderecoController,
-                decoration: InputDecoration(labelText: 'Endereço'),
+                decoration: InputDecoration(labelText: context.t('interface.endereco', fallback: 'Endereço')),
                 validator: (value) => value!.isEmpty ? 'Digite o endereço' : null,
               ),
               TextFormField(
                 controller: _cidadeController,
-                decoration: InputDecoration(labelText: 'Cidade'),
+                decoration: InputDecoration(labelText: context.t('interface.cidade', fallback: 'Cidade')),
                 validator: (value) => value!.isEmpty ? 'Digite a cidade' : null,
               ),
               TextFormField(
                 controller: _estadoController,
-                decoration: InputDecoration(labelText: 'Estado'),
+                decoration: InputDecoration(labelText: context.t('interface.estado', fallback: 'Estado')),
                 validator: (value) => value!.isEmpty ? 'Digite o estado' : null,
               ),
               SizedBox(height: 28),
               ElevatedButton(
                 onPressed: _salvarCadastro,
-                child: Text('Salvar Cadastro'),
+                child: Text(context.t('interface.salvarCadastro', fallback: 'Salvar Cadastro')),
               ),
             ],
           ),

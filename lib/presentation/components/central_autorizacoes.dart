@@ -18,6 +18,7 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'gestao_catalogo_six.dart';
+import '../../core/services/auth_service.dart';
 
 typedef PedidoPreco = Map<String,dynamic>;
 
@@ -32,6 +33,11 @@ void _aviso(BuildContext c, String chave) {
 }
 
 Future<List<PedidoPreco>> _pedidos() async {
+  final auth = AuthService();
+  if ((await auth.getEmpresaId() ?? '').isEmpty ||
+      (await auth.getAccessToken() ?? '').isEmpty) {
+    return const [];
+  }
   final api = ProdutoService();
   try {
     final dados = await api.catalogo('autorizacoes').timeout(const Duration(seconds: 15)) as List;

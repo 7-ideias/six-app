@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -213,7 +214,7 @@ class _VerificarEmailMobileState extends State<VerificarEmailMobile> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Verificar código',
+                context.t('interface.verificarCodigo', fallback: 'Verificar código'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 26,
@@ -325,8 +326,8 @@ class _VerificarEmailMobileState extends State<VerificarEmailMobile> {
                               strokeWidth: 2.4,
                             ),
                           )
-                          : const Text(
-                            'Validar',
+                          : Text(
+                            context.t('interface.validar', fallback: 'Validar'),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,

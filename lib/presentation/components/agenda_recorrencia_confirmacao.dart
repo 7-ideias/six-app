@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -76,18 +77,18 @@ Future<AgendaRecorrenciaConfirmacao?> confirmarImpactoRecorrencia(
                     ]),
                   ),
                   const SizedBox(height: 18),
-                  Text('Quais lançamentos serão afetados?',
+                  Text(context.t('interface.quaisLancamentosSeraoAfetados', fallback: 'Quais lançamentos serão afetados?'),
                       style: tema.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 10),
                   if (permitirTrocarEscopo)
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       ChoiceChip(
-                        label: const Text('Somente este'),
+                        label: Text(context.t('interface.somenteEste', fallback: 'Somente este')),
                         selected: !isSerie,
                         onSelected: (_) => setLocalState(() => escopo = 'ESTE'),
                       ),
                       ChoiceChip(
-                        label: const Text('Este e os próximos'),
+                        label: Text(context.t('interface.esteEOsProximos', fallback: 'Este e os próximos')),
                         selected: isSerie,
                         onSelected: (_) => setLocalState(() => escopo = 'ESTE_E_PROXIMOS'),
                       ),
@@ -124,9 +125,9 @@ Future<AgendaRecorrenciaConfirmacao?> confirmarImpactoRecorrencia(
                       controller: motivoController,
                       maxLines: 2,
                       maxLength: 255,
-                      decoration: const InputDecoration(
-                        labelText: 'Motivo (opcional)',
-                        hintText: 'Por que este vencimento foi cancelado?',
+                      decoration: InputDecoration(
+                        labelText: context.t('interface.motivoOpcional', fallback: 'Motivo (opcional)'),
+                        hintText: context.t('interface.porQueEsteVencimentoFoiCancelado', fallback: 'Por que este vencimento foi cancelado?'),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -135,7 +136,7 @@ Future<AgendaRecorrenciaConfirmacao?> confirmarImpactoRecorrencia(
                   Row(children: [
                     Expanded(child: OutlinedButton(
                       onPressed: () => Navigator.of(popupContext).pop(),
-                      child: const Text('Voltar'),
+                      child: Text(context.t('interface.voltar', fallback: 'Voltar')),
                     )),
                     const SizedBox(width: 10),
                     Expanded(child: FilledButton(

@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
 class MateriaisMobileScreen extends StatefulWidget {
@@ -14,21 +15,21 @@ class _MateriaisMobileScreenState extends State<MateriaisMobileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Materiais, produtos ou peças"),
+        title: Text(context.t('interface.materiaisProdutosOuPecas', fallback: 'Materiais, produtos ou peças')),
         leading: const BackButton(),
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Qual palavra descreve melhor o que você vende ou usa no seu negócio?',
+              context.t('interface.qualPalavraDescreveMelhorOQueVoceVendeOu', fallback: 'Qual palavra descreve melhor o que você vende ou usa no seu negócio?'),
               style: TextStyle(fontSize: 14),
             ),
           ),
           RadioListTile<String>(
-            title: const Text('Materiais'),
+            title: Text(context.t('interface.materiais', fallback: 'Materiais')),
             value: 'Materiais',
             groupValue: _selecionado,
             activeColor: Theme.of(context).colorScheme.primary,
@@ -39,7 +40,7 @@ class _MateriaisMobileScreenState extends State<MateriaisMobileScreen> {
             },
           ),
           RadioListTile<String>(
-            title: const Text('Produtos'),
+            title: Text(context.t('interface.produtosAlternativo', fallback: 'Produtos')),
             value: 'Produtos',
             groupValue: _selecionado,
             activeColor: Theme.of(context).colorScheme.primary,
@@ -50,7 +51,7 @@ class _MateriaisMobileScreenState extends State<MateriaisMobileScreen> {
             },
           ),
           RadioListTile<String>(
-            title: const Text('Peças'),
+            title: Text(context.t('interface.pecas', fallback: 'Peças')),
             value: 'Peças',
             groupValue: _selecionado,
             activeColor: Theme.of(context).colorScheme.primary,

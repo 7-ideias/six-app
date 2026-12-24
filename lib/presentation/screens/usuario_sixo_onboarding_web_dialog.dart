@@ -205,8 +205,9 @@ class _UsuarioSixoOnboardingWebDialogState
           ),
         ),
         const SizedBox(height: 24),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+        Wrap(
+          alignment: WrapAlignment.end,
+          runSpacing: 10,
           children: <Widget>[
             TextButton(
               autofocus: true,

@@ -72,7 +72,7 @@ class _ConfiguracoesRapidasWeb extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(
-            'Configurações',
+            context.t('interface.configuracoes', fallback: 'Configurações'),
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.w900,
               color: theme.colorScheme.primary,

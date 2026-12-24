@@ -1,3 +1,4 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sixpos/data/models/caixa_models.dart';
@@ -70,6 +71,10 @@ Future<void> _open(WidgetTester tester, _FakeApi api) async {
   SixThemeResolver().atualizarTema(TemaSistema.escuro);
   await tester.pumpWidget(
     MaterialApp(
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+
       theme: ThemeData.dark(),
       home: FormasRecebimentoConfiguracaoMobileScreen(
         service: CaixaService(apiClient: api),

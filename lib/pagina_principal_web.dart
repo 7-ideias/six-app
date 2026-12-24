@@ -2716,7 +2716,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Fechar'),
+              child: Text(context.t('interface.fechar', fallback: 'Fechar')),
             ),
           ],
         );
@@ -2963,8 +2963,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const Text(
-                      'A venda ficará em aberto para liquidação posterior no caixa.',
+                    Text(
+                      context.t('interface.aVendaFicaraEmAbertoParaLiquidacaoPosteriorNo', fallback: 'A venda ficará em aberto para liquidação posterior no caixa.'),
                     ),
                     const SizedBox(height: 16),
                     Container(
@@ -3003,7 +3003,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
               actions: <Widget>[
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: const Text('Voltar'),
+                  child: Text(context.t('interface.voltar', fallback: 'Voltar')),
                 ),
                 FilledButton.icon(
                   onPressed: () => Navigator.of(dialogContext).pop(true),

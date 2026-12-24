@@ -602,4 +602,6 @@ bool _hasDecoratedAncestorColor(
 class _StockPermissions extends ColaboradorAutorizacoesProvider {
   @override
   bool get podeCadastrarProduto => true;
+  @override
+  bool get podeCadastrarServico => true;
 }

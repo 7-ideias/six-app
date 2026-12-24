@@ -1,3 +1,5 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
+import '../../support/company_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sixpos/design_system/helpers/six_color_contrast.dart';
@@ -114,8 +116,12 @@ Future<void> _pumpHost(
     isDark ? TemaSistema.escuro : TemaSistema.claro,
   );
 
-  await tester.pumpWidget(
+  await tester.pumpCompanyApp(
     MaterialApp(
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),
       themeMode: isDark ? ThemeMode.dark : ThemeMode.light,

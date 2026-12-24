@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'dart:convert';
@@ -630,7 +631,7 @@ class _DocumentosPersonalizadosWebContentState
           Expanded(child: Text(_erro!)),
           TextButton(
             onPressed: _carregar,
-            child: const Text('Tentar novamente'),
+            child: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
           ),
         ],
       ),

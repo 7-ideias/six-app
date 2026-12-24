@@ -76,7 +76,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
                   OutlinedButton.icon(
                     onPressed: _reload,
                     icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Atualizar'),
+                    label: Text(context.t('interface.atualizar', fallback: 'Atualizar')),
                     style: SixWebActionStyles.secondary(context),
                   ),
                   FilledButton.icon(
@@ -92,7 +92,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
                   OutlinedButton.icon(
                     onPressed: widget.onOpenListaCompleta,
                     icon: const Icon(Icons.table_rows_rounded),
-                    label: const Text('Lista completa'),
+                    label: Text(context.t('interface.listaCompleta', fallback: 'Lista completa')),
                     style: SixWebActionStyles.secondary(context),
                   ),
                 ],
@@ -637,7 +637,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
             Icon(Icons.cloud_off_rounded, size: 42, color: tokens.danger),
             const SizedBox(height: 14),
             Text(
-              'Não foi possível carregar o resumo de serviços.',
+              context.t('interface.naoFoiPossivelCarregarOResumoDeServicos', fallback: 'Não foi possível carregar o resumo de serviços.'),
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium?.copyWith(
                 color: tokens.primaryText,
@@ -656,7 +656,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
             FilledButton.icon(
               onPressed: _reload,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Tentar novamente'),
+              label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
             ),
           ],
         ),
@@ -686,7 +686,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
             ),
             const SizedBox(height: 14),
             Text(
-              'Nenhum serviço cadastrado ainda.',
+              context.t('interface.nenhumServicoCadastradoAinda', fallback: 'Nenhum serviço cadastrado ainda.'),
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
                 color: tokens.primaryText,
@@ -706,7 +706,7 @@ class _ServicoDashboardWebPageState extends State<ServicoDashboardWebPage> {
             FilledButton.icon(
               onPressed: widget.onNovoServico,
               icon: const Icon(Icons.add_rounded),
-              label: NovoAcesso(PermissaoColaborador.servicos, child: const Text('Cadastrar serviço')),
+              label: NovoAcesso(PermissaoColaborador.servicos, child: Text(context.t('interface.cadastrarServico', fallback: 'Cadastrar serviço'))),
             ),
           ],
         ),

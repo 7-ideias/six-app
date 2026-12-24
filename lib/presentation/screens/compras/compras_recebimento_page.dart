@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -78,7 +79,7 @@ class _ComprasRecebimentoPageState extends State<ComprasRecebimentoPage> {
     }
     if (itens.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informe a quantidade efetivamente recebida.')));
+        SnackBar(content: Text(context.t('interface.informeAQuantidadeEfetivamenteRecebida', fallback: 'Informe a quantidade efetivamente recebida.'))));
       return;
     }
     setState(() => _salvando = true);
@@ -115,9 +116,9 @@ class _ComprasRecebimentoPageState extends State<ComprasRecebimentoPage> {
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text('Receber mercadorias', style: theme.textTheme.titleLarge)),
+          Expanded(child: Text(context.t('interface.receberMercadorias', fallback: 'Receber mercadorias'), style: theme.textTheme.titleLarge)),
           IconButton(onPressed: _salvando ? null : () => Navigator.pop(context),
-              tooltip: 'Fechar', icon: const Icon(Icons.close_rounded)),
+              tooltip: context.t('interface.fechar', fallback: 'Fechar'), icon: const Icon(Icons.close_rounded)),
         ]),
         Text(
           'Compra ${widget.compra['numero'] ?? ''} · Apenas o recebido entra no estoque.',
@@ -126,8 +127,8 @@ class _ComprasRecebimentoPageState extends State<ComprasRecebimentoPage> {
         const SizedBox(height: 12),
         Expanded(child: ListView(children: [
           if (itens.isEmpty)
-            const Padding(padding: EdgeInsets.all(20),
-              child: Text('Esta compra não possui produtos estocáveis.')),
+            Padding(padding: EdgeInsets.all(20),
+              child: Text(context.t('interface.estaCompraNaoPossuiProdutosEstocaveis', fallback: 'Esta compra não possui produtos estocáveis.'))),
           for (final item in itens)
             Builder(builder: (_) {
               final id = item['id'].toString();
@@ -152,7 +153,7 @@ class _ComprasRecebimentoPageState extends State<ComprasRecebimentoPage> {
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
                         isDense: true, border: const OutlineInputBorder(),
-                        labelText: 'Quantidade recebida agora',
+                        labelText: context.t('interface.quantidadeRecebidaAgora', fallback: 'Quantidade recebida agora'),
                         helperText: pendente == 0 ? 'Item totalmente recebido' : null,
                       ),
                     ),
@@ -164,8 +165,8 @@ class _ComprasRecebimentoPageState extends State<ComprasRecebimentoPage> {
             controller: _observacoes,
             enabled: !_salvando,
             maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Observações desta entrega',
+            decoration: InputDecoration(
+              labelText: context.t('interface.observacoesDestaEntrega', fallback: 'Observações desta entrega'),
               border: OutlineInputBorder()),
           ),
         ])),

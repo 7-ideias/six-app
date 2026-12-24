@@ -338,7 +338,7 @@ class AgendaFinanceiraLancamentoCardWeb extends StatelessWidget {
               key: const Key('agenda-card-comprovante'),
               onPressed: bloqueado ? null : onComprovante,
               icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-              label: const Text('Comprovante', maxLines: 1),
+              label: Text(context.t('interface.comprovante', fallback: 'Comprovante'), maxLines: 1),
               style: OutlinedButton.styleFrom(
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 8),

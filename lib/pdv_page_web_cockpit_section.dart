@@ -28,13 +28,14 @@ extension _PdvPageWebCockpitSection on _PaginaPrincipalWebState {
 
   Widget _buildSalesGaugeGrid(BuildContext context) {
     final _SalesGaugeTexts texts = _SalesGaugeTexts.of(context);
+    final money = context.watch<LocaleSettingsProvider>().formatCurrency;
     final List<_SalesGaugeData> gauges = <_SalesGaugeData>[
       _SalesGaugeData(
         title: texts.monthlyGoal,
         subtitle: texts.monthlyGoalSubtitle,
         value: 72,
         centerValue: '72%',
-        footer: 'R\$ 72.000 / R\$ 100.000',
+        footer: '${money(72000)} / ${money(100000)}',
         icon: Icons.track_changes_rounded,
         type: _SalesGaugeType.range,
       ),
@@ -42,7 +43,7 @@ extension _PdvPageWebCockpitSection on _PaginaPrincipalWebState {
         title: texts.averageTicket,
         subtitle: texts.averageTicketSubtitle,
         value: 68,
-        centerValue: 'R\$ 680',
+        centerValue: money(680),
         footer: texts.averageTicketFooter,
         icon: Icons.shopping_bag_outlined,
         type: _SalesGaugeType.needle,
@@ -459,14 +460,15 @@ class _SalesGaugeTexts {
   final String salesVolumeFooter;
 
   factory _SalesGaugeTexts.of(BuildContext context) {
+    final target = context.watch<LocaleSettingsProvider>().formatCurrency(1000);
     final String language = Localizations.localeOf(context).languageCode;
     if (language == 'en') {
-      return const _SalesGaugeTexts(
+      return _SalesGaugeTexts(
         monthlyGoal: 'Monthly sales goal',
         monthlyGoalSubtitle: 'Progress toward the simulated monthly target',
         averageTicket: 'Average ticket',
         averageTicketSubtitle: 'Average value per completed sale',
-        averageTicketFooter: 'Example target: R\$ 1,000',
+        averageTicketFooter: 'Example target: $target',
         conversion: 'Sales conversion',
         conversionSubtitle: 'Quotes converted into completed sales',
         conversionFooter: '41 conversions per 100 quotes',
@@ -476,12 +478,12 @@ class _SalesGaugeTexts {
       );
     }
     if (language == 'es') {
-      return const _SalesGaugeTexts(
+      return _SalesGaugeTexts(
         monthlyGoal: 'Meta mensual de ventas',
         monthlyGoalSubtitle: 'Avance sobre la meta mensual simulada',
         averageTicket: 'Ticket promedio',
         averageTicketSubtitle: 'Valor promedio por venta finalizada',
-        averageTicketFooter: 'Meta de ejemplo: R\$ 1.000',
+        averageTicketFooter: 'Meta de ejemplo: $target',
         conversion: 'Conversión de ventas',
         conversionSubtitle: 'Presupuestos convertidos en ventas',
         conversionFooter: '41 conversiones por cada 100 presupuestos',
@@ -490,12 +492,12 @@ class _SalesGaugeTexts {
         salesVolumeFooter: 'Meta de ejemplo: 100 ventas',
       );
     }
-    return const _SalesGaugeTexts(
+    return _SalesGaugeTexts(
       monthlyGoal: 'Meta mensal de vendas',
       monthlyGoalSubtitle: 'Avanço sobre a meta mensal simulada',
       averageTicket: 'Ticket médio',
       averageTicketSubtitle: 'Valor médio por venda concluída',
-      averageTicketFooter: 'Meta de exemplo: R\$ 1.000',
+      averageTicketFooter: 'Meta de exemplo: $target',
       conversion: 'Conversão de vendas',
       conversionSubtitle: 'Orçamentos convertidos em vendas concluídas',
       conversionFooter: '41 conversões a cada 100 orçamentos',

@@ -657,9 +657,9 @@ class _AgendaFinanceiraMobileScreenState
       _erroConsulta = null;
       if (!resultado.valoresConfirmadosDisponiveis) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Agenda atualizada, mas os valores confirmados não puderam ser carregados.',
+              context.t('interface.agendaAtualizadaMasOsValoresConfirmadosNaoPuderamSer', fallback: 'Agenda atualizada, mas os valores confirmados não puderam ser carregados.'),
             ),
           ),
         );
@@ -687,7 +687,7 @@ class _AgendaFinanceiraMobileScreenState
       );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Não foi possível consultar a agenda financeira.'),
+          content: Text(context.t('interface.naoFoiPossivelConsultarAAgendaFinanceira', fallback: 'Não foi possível consultar a agenda financeira.')),
         ),
       );
     } finally {
@@ -1333,7 +1333,12 @@ class _AgendaFinanceiraMobileScreenState
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Ação "$acao" ainda não implementada.')),
+      SnackBar(
+        content: Text(context.t(
+          'agenda.actionUnavailable',
+          fallback: 'Esta ação ainda não está disponível.',
+        )),
+      ),
     );
   }
 
@@ -1416,8 +1421,8 @@ class _AgendaFinanceiraMobileScreenState
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Não foi possível cancelar a ocorrência.'),
+          SnackBar(
+            content: Text(context.t('interface.naoFoiPossivelCancelarAOcorrencia', fallback: 'Não foi possível cancelar a ocorrência.')),
           ),
         );
       return false;
@@ -1598,7 +1603,7 @@ class _AgendaFinanceiraMobileScreenState
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Não foi possível executar a ação.')),
+        SnackBar(content: Text(context.t('interface.naoFoiPossivelExecutarAAcao', fallback: 'Não foi possível executar a ação.'))),
       );
     } finally {
       if (mounted) setState(() => _executandoAcao = false);
@@ -1684,7 +1689,7 @@ class _AgendaFinanceiraMobileScreenState
       scrollEffectOffset: 24,
       scrolledSurfaceOpacity: 0.66,
       leading: IconButton(
-        tooltip: 'Voltar',
+        tooltip: context.t('interface.voltar', fallback: 'Voltar'),
         icon: Icon(Icons.arrow_back_rounded),
         onPressed: () => Navigator.of(context).maybePop(),
       ),
@@ -1695,7 +1700,7 @@ class _AgendaFinanceiraMobileScreenState
           icon: const Icon(Icons.refresh_rounded),
         ),
         IconButton(
-          tooltip: 'Novo lançamento',
+          tooltip: context.t('interface.novoLancamento', fallback: 'Novo lançamento'),
           onPressed: _executandoAcao ? null : _novoLancamento,
           icon: Icon(Icons.add_rounded),
         ),
@@ -2322,7 +2327,7 @@ class _AgendaFinanceiraMobileScreenState
                                       ).showSnackBar(
                                         SnackBar(
                                           content: Text(
-                                            'O intervalo deve ser válido e ter no máximo 1 ano.',
+                                            context.t('interface.oIntervaloDeveSerValidoETerNoMaximo', fallback: 'O intervalo deve ser válido e ter no máximo 1 ano.'),
                                           ),
                                         ),
                                       );
@@ -2997,7 +3002,7 @@ class _AgendaFinanceiraMobileScreenState
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Fechar',
+                        tooltip: context.t('interface.fechar', fallback: 'Fechar'),
                         onPressed: () => Navigator.of(sheetContext).pop(),
                         icon: Icon(Icons.close_rounded),
                         color: _titleTextColor,
@@ -3086,7 +3091,7 @@ class _AgendaFinanceiraMobileScreenState
                   ),
                   SizedBox(height: 16),
                   Text(
-                    'Ações',
+                    context.t('interface.acoes', fallback: 'Ações'),
                     style: TextStyle(
                       color: _titleTextColor,
                       fontSize: 14,
@@ -3701,7 +3706,7 @@ class _AgendaFinanceiraMobileScreenState
           Icon(Icons.error_outline_rounded, color: _colors.error, size: 34),
           SizedBox(height: 12),
           Text(
-            'Agenda indisponível',
+            context.t('interface.agendaIndisponivel', fallback: 'Agenda indisponível'),
             textAlign: TextAlign.center,
             style: TextStyle(
               color: _titleTextColor,
@@ -3721,7 +3726,7 @@ class _AgendaFinanceiraMobileScreenState
                 ? null
                 : () => _consultar(mostrarFeedback: true),
             icon: Icon(Icons.refresh_rounded),
-            label: Text('Tentar novamente'),
+            label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
             style: _outlinedCtaStyle(),
           ),
         ],
@@ -3938,7 +3943,7 @@ class _AgendaFinanceiraMobileScreenState
                     child: FilledButton(
                       onPressed: () => Navigator.of(context).pop(),
                       style: _filledCtaStyle(),
-                      child: Text('Fechar'),
+                      child: Text(context.t('interface.fechar', fallback: 'Fechar')),
                     ),
                   ),
                 ],
@@ -3970,9 +3975,9 @@ class _AgendaFinanceiraMobileScreenState
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Não foi possível compartilhar o comprovante da venda.',
+            context.t('interface.naoFoiPossivelCompartilharOComprovanteDaVenda', fallback: 'Não foi possível compartilhar o comprovante da venda.'),
           ),
         ),
       );

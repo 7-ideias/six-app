@@ -159,7 +159,7 @@ class _ClienteUsuarioCadastroWebBodyState
     _cidade = TextEditingController(text: c?.cidade ?? '');
     _uf = TextEditingController(text: c?.uf ?? '');
     _limite = TextEditingController(
-      text: (c?.limiteFiado ?? 0).toStringAsFixed(2).replaceAll('.', ','),
+      text: _regionalizacaoOrNull()?.formatDecimal(c?.limiteFiado ?? 0) ?? (c?.limiteFiado ?? 0).toStringAsFixed(2).replaceAll('.', ','),
     );
     _prazo = TextEditingController(
       text: '${c?.prazoPagamentoDias == 0 ? 30 : c?.prazoPagamentoDias ?? 30}',
@@ -331,8 +331,8 @@ class _ClienteUsuarioCadastroWebBodyState
       await widget.onSaved?.call(saved);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cliente salvo com sucesso.'),
+        SnackBar(
+          content: Text(context.t('interface.clienteSalvoComSucesso', fallback: 'Cliente salvo com sucesso.')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -340,8 +340,8 @@ class _ClienteUsuarioCadastroWebBodyState
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Não foi possível salvar o cliente.'),
+          SnackBar(
+            content: Text(context.t('interface.naoFoiPossivelSalvarOCliente', fallback: 'Não foi possível salvar o cliente.')),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -975,7 +975,7 @@ class _ClienteUsuarioCadastroWebBodyState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Resumo do cadastro',
+                        context.t('interface.resumoDoCadastro', fallback: 'Resumo do cadastro'),
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: tokens.primaryText,
                           fontWeight: FontWeight.w900,
@@ -983,7 +983,7 @@ class _ClienteUsuarioCadastroWebBodyState
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Conferência rápida antes de salvar.',
+                        context.t('interface.conferenciaRapidaAntesDeSalvar', fallback: 'Conferência rápida antes de salvar.'),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: tokens.secondaryText,
                         ),

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import '../../providers/locale_settings_provider.dart';
+import '../../domain/models/regionalizacao_models.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -291,10 +293,11 @@ class NotificacaoService extends ChangeNotifier {
 }
 
 class SixNotificationEvent {
-  static final NumberFormat _currencyFormatter = NumberFormat.currency(
-    locale: 'pt_BR',
-    symbol: 'R\$',
-  );
+  static String _label(String pt, String en, String es) => switch (LocaleSettingsProvider.active?.languageCode) {
+    'en' => en,
+    'es' => es,
+    _ => pt,
+  };
 
   const SixNotificationEvent({
     required this.id,
@@ -333,7 +336,7 @@ class SixNotificationEvent {
     final _VendaResumo? vendaResumo = _saleSummaryFor(normalizedPayload);
     if (vendaResumo != null) {
       normalizedPayload['tipoDeEvento'] = 'NOVA_VENDA';
-      normalizedPayload['titulo'] = 'Nova venda registrada';
+      normalizedPayload['titulo'] = _label('Nova venda registrada', 'New sale recorded', 'Nueva venta registrada');
       normalizedPayload['mensagem'] = vendaResumo.description;
       normalizedPayload['status'] = vendaResumo.statusCode;
       normalizedPayload['valorTotal'] = vendaResumo.valor;
@@ -459,32 +462,22 @@ class SixNotificationEvent {
   }
 
   String get timeLabel {
+    final company = LocaleSettingsProvider.active;
+    if (company != null) return company.formatTime(receivedAt.toUtc());
     final String hour = receivedAt.hour.toString().padLeft(2, '0');
     final String minute = receivedAt.minute.toString().padLeft(2, '0');
     return '$hour:$minute';
   }
 
   String get groupTitle {
-    final DateTime now = DateTime.now().toUtc();
-    final DateTime today = DateTime(now.year, now.month, now.day);
-    final DateTime eventDay = DateTime(
-      receivedAt.year,
-      receivedAt.month,
-      receivedAt.day,
-    );
-
-    if (eventDay == today) {
-      return 'Hoje';
-    }
-
-    if (eventDay == today.subtract(const Duration(days: 1))) {
-      return 'Ontem';
-    }
-
-    final String day = receivedAt.day.toString().padLeft(2, '0');
-    final String month = receivedAt.month.toString().padLeft(2, '0');
-    final String year = receivedAt.year.toString();
-    return '$day/$month/$year';
+    final company = LocaleSettingsProvider.active;
+    final now = company?.calendarNow ?? DateTime.now().toUtc();
+    final event = company?.instantInCompany(receivedAt) ?? receivedAt;
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final day = DateTime.utc(event.year, event.month, event.day);
+    if (today == day) return _label('Hoje', 'Today', 'Hoy');
+    if (today.difference(day).inDays == 1) return _label('Ontem', 'Yesterday', 'Ayer');
+    return company?.formatDate(event) ?? '${event.day.toString().padLeft(2, '0')}/${event.month.toString().padLeft(2, '0')}/${event.year}';
   }
 
   static String? _read(Map<String, dynamic> payload, String key) {
@@ -643,9 +636,11 @@ class SixNotificationEvent {
     final bool isLiquidada = liquidada ?? false;
     final String statusCode = isLiquidada ? 'LIQUIDADA' : 'NAO_LIQUIDADA';
     final String valorFormatado =
-        valor == null ? 'Valor indisponível' : _formatCurrency(valor);
+        valor == null ? _label('Valor indisponível', 'Amount unavailable', 'Importe no disponible') : _formatCurrency(valor);
     final String description =
-        'Venda de $valorFormatado. ${isLiquidada ? 'Liquidada' : 'Não liquidada'}.';
+        _label('Venda de $valorFormatado. ${isLiquidada ? 'Liquidada' : 'Não liquidada'}.',
+            'Sale of $valorFormatado. ${isLiquidada ? 'Paid' : 'Unpaid'}.',
+            'Venta de $valorFormatado. ${isLiquidada ? 'Pagada' : 'Pendiente'}.');
 
     return _VendaResumo(
       mergeKey: mergeKey,
@@ -757,7 +752,12 @@ class SixNotificationEvent {
   }
 
   static String _formatCurrency(double value) {
-    return _currencyFormatter.format(value).replaceAll('\u00A0', '');
+    final settings = LocaleSettingsProvider.active;
+    if (settings != null) return settings.formatCurrency(value);
+    final defaults = ConfiguracaoRegionalizacaoSistema.defaultConfiguration();
+    final code = defaults.formatting.currencyCode;
+    return NumberFormat.currency(locale: defaults.locale.toString(),
+        symbol: LocaleSettingsProvider.currencySymbolForCode(code)).format(value).replaceAll('\u00a0', '');
   }
 }
 

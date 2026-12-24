@@ -1,3 +1,4 @@
+import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/screens/preferencias_sub_pedidos_catalogos_sub_01_campos_principais_pedidos_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/preferencias_sub_pedidos_catalogos_sub_02_campos_especificos_segmento_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/preferencias_sub_pedidos_catalogos_sub_03_situacao_do_pedido_mobile_screen.dart';
@@ -93,7 +94,7 @@ class _PersonalizarPedidosCatalogosScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Personalizar pedidos e catálogos"),
+        title: Text(context.t('interface.personalizarPedidosECatalogos', fallback: 'Personalizar pedidos e catálogos')),
         leading: const BackButton(),
       ),
       body: ListView.separated(

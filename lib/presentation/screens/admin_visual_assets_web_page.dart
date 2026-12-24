@@ -3012,7 +3012,7 @@ class _ErrorBanner extends StatelessWidget {
         title: Text(message),
         trailing: TextButton(
           onPressed: retry,
-          child: const Text('Tentar novamente'),
+          child: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
         ),
       ),
     );

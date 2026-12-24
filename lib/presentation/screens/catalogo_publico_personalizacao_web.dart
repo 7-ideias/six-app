@@ -1755,7 +1755,7 @@ class _CatalogLivePreview extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: <Widget>[
                               Icon(
                                 Icons.search_rounded,
@@ -1764,7 +1764,7 @@ class _CatalogLivePreview extends StatelessWidget {
                               ),
                               SizedBox(width: 7),
                               Text(
-                                'Buscar...',
+                                context.t('interface.buscar', fallback: 'Buscar...'),
                                 style: TextStyle(
                                   fontSize: 10,
                                   color: Color(0xFF64748B),

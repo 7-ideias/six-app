@@ -1320,7 +1320,7 @@ class _RestrictedStockNotice extends StatelessWidget {
             SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Indicadores de estoque ocultos pelo seu acesso.',
+                context.t('interface.indicadoresDeEstoqueOcultosPeloSeuAcesso', fallback: 'Indicadores de estoque ocultos pelo seu acesso.'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -1406,7 +1406,7 @@ class _CatalogErrorState extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: onRetry,
           icon: Icon(Icons.refresh_rounded),
-          label: Text('Tentar novamente'),
+          label: Text(context.t('interface.tentarNovamente', fallback: 'Tentar novamente')),
         ),
       ],
     );

@@ -843,8 +843,8 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
         centerTitle: true,
         backgroundColor: _primaryColor,
         foregroundColor: SixMobilePalette.onPrimary,
-        title: const Text(
-          'Editar lançamento',
+        title: Text(
+          context.t('interface.editarLancamento', fallback: 'Editar lançamento'),
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -1208,7 +1208,7 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
                       ? null
                       : () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.close_rounded),
-                  label: const Text('Cancelar'),
+                  label: Text(context.t('interface.cancelar', fallback: 'Cancelar')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1288,8 +1288,8 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Text(
-                  'Editar lançamento',
+                Text(
+                  context.t('interface.editarLancamento', fallback: 'Editar lançamento'),
                   style: TextStyle(
                     color: SixMobilePalette.onPrimary,
                     fontSize: 18,
@@ -1726,7 +1726,7 @@ class _MobilePickerSheet extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'Toque em uma opção para aplicar.',
+              context.t('interface.toqueEmUmaOpcaoParaAplicar', fallback: 'Toque em uma opção para aplicar.'),
               style: TextStyle(color: _mutedTextColor, fontSize: 13),
             ),
             const SizedBox(height: 14),

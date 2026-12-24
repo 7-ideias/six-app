@@ -97,10 +97,20 @@ class AssistenciasCabecalhoTabela extends StatelessWidget {
 }
 
 class AssistenciaListaItem extends StatelessWidget {
+  final String? avisoAssinatura;
   const AssistenciaListaItem({
-    super.key, required this.ordem, required this.cliente, required this.tecnico,
-    required this.status, required this.criacao, required this.entrega, required this.total, required this.saldo,
-    required this.compacto, required this.abrir,
+    this.avisoAssinatura,
+    super.key,
+    required this.ordem,
+    required this.cliente,
+    required this.tecnico,
+    required this.status,
+    required this.criacao,
+    required this.entrega,
+    required this.total,
+    required this.saldo,
+    required this.compacto,
+    required this.abrir,
   });
   final AtendimentoTecnicoModel ordem;
   final String cliente, tecnico, status, criacao, entrega, total, saldo;
@@ -170,6 +180,12 @@ class AssistenciaListaItem extends StatelessWidget {
             Expanded(flex: 3, child: identidade), const SizedBox(width: 8),
             Flexible(flex: 2, child: situacao),
           ]),
+          if (avisoAssinatura != null)
+            Row(children: [
+              Icon(Icons.assignment_late_outlined, color: cores.error, size: 16),
+              const SizedBox(width: 6),
+              Expanded(child: Text(avisoAssinatura!, style: TextStyle(color: cores.error))),
+            ]),
           if (codigo.isNotEmpty) numero,
           Wrap(spacing: 14, runSpacing: 4, children: [
             Text("${context.t('assist.technician')}: $tecnico"),
