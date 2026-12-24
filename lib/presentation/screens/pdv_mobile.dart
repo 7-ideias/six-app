@@ -1,3 +1,4 @@
+import '../coordinators/fluxo_recebimento.dart' show RevisarRecebimento;
 import 'package:sixpos/core/services/controle_recebimento.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
 import 'package:sixpos/core/utils/sale_amounts.dart';
@@ -308,12 +309,12 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     return sessao != null && _sessaoCaixaAberta(sessao);
   }
 
-  Future<bool> _garantirCaixaAbertoParaVenda() async {
+  Future<bool> _garantirCaixaAbertoParaVenda({bool consultado = false}) async {
     if (_caixaAbertoParaVenda) {
       return true;
     }
 
-    if (!_carregandoSessaoCaixa) {
+    if (!consultado && !_carregandoSessaoCaixa) {
       await _carregarSessaoCaixa();
       if (_caixaAbertoParaVenda) {
         return true;
@@ -324,8 +325,20 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       return false;
     }
 
-    final acao=await avisoRecebimentoMobile(context,'closed',context.t('receiptFlow.closed'),context.t('receiptFlow.openInfo'),['cancel','open']);
-    if(!mounted || acao!='open')return false;
+    if (_erroSessaoCaixa || _carregandoSessaoCaixa) {
+      await avisoRecebimentoMobile(
+        context, 'closed', context.t('receiptFlow.unavailable'), '', ['done'],
+      );
+      return false;
+    }
+    final acao = await avisoRecebimentoMobile(
+      context,
+      'closed',
+      context.t('receiptFlow.closed'),
+      context.t('receiptFlow.openInfo'),
+      ['cancel', 'open'],
+    );
+    if (!mounted || acao != 'open') return false;
     await _abrirOperacoesCaixaMobile(paraVenda: true);
     return mounted && _podeReceber && _caixaAbertoParaVenda;
   }
@@ -621,8 +634,36 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   Future<SixMobileRecebimentoResultado?> _abrirRecebimentoBottomSheet() {
     final VendaNaoLiquidadaModel? venda = widget.vendaNaoLiquidada;
+    var sessaoRevisada = _idSessaoCaixaAtual;
     return SixMobileRecebimentoBottomSheet.show(
       context,
+      onConfirm: venda == null ? null : (_) async {
+        if (!mounted || !_podeReceber) {
+          throw const RevisarRecebimento(fechar: true);
+        }
+        await _carregarSessaoCaixa();
+        if (!mounted || !_podeReceber) {
+          throw const RevisarRecebimento(fechar: true);
+        }
+        if (_erroSessaoCaixa || _carregandoSessaoCaixa) {
+          await avisoRecebimentoMobile(
+            context, 'closed', context.t('receiptFlow.unavailable'), '', ['done'],
+          );
+          throw const RevisarRecebimento();
+        }
+        if (!await _garantirCaixaAbertoParaVenda(consultado: true)) {
+          throw const RevisarRecebimento();
+        }
+        if (!mounted) throw const RevisarRecebimento(fechar: true);
+        if (sessaoRevisada != _idSessaoCaixaAtual) {
+          sessaoRevisada = _idSessaoCaixaAtual;
+          await avisoRecebimentoMobile(
+            context, 'changed', context.t('receiptFlow.changed'),
+            context.t('receiptFlow.review'), ['done'],
+          );
+          throw const RevisarRecebimento();
+        }
+      },
       destinosFinanceiros: true,
       titulo:
           _editandoVendaNaoLiquidada
