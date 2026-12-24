@@ -24,7 +24,7 @@ class CashTodayMobile extends StatelessWidget {
   Widget build(BuildContext context) {
     final block = provider.block(WorkspaceHomeSection.cash);
     final view = CashView.from(block.data?.cash, provider.sessionMode);
-    if (view == null) {
+    if (!block.available(WorkspaceHomeSection.cash) || view == null) {
       return block.failed
           ? IconButton(
             onPressed: () => provider.refreshCash(),
@@ -185,7 +185,10 @@ class CashTodayMobile extends StatelessWidget {
         final block = provider.block(WorkspaceHomeSection.cash);
         final v = CashView.from(block.data?.cash, provider.sessionMode);
         final available =
-            !provider.retired && scope == provider.scope && v != null;
+            !provider.retired &&
+            scope == provider.scope &&
+            block.available(WorkspaceHomeSection.cash) &&
+            v != null;
         final u = available ? CashUi(ctx, provider, v) : null;
         void open(String key, {String? group, String? id}) =>
             _sheet(ctx, CashSelection(key, group: group, id: id));
@@ -313,12 +316,164 @@ class CashTodayMobile extends StatelessWidget {
 
   List<Widget> _registers(CashUi u) => [
     if (u.view.registers.isEmpty) Text(u.t('empty')),
-    for (final r in u.view.registers)
-      u.register(
-        r,
-        () => _sheet(u.context, CashSelection('ledger', id: r['id'])),
-      ),
+    for (final r in u.view.registers) _register(u, r),
   ];
+
+  Widget _register(CashUi u, CashRow r) {
+    final colors = u.context.sixMobileColors;
+    final v = u.view;
+    final closed = r['closed'] != null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: colors.softSurface,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap:
+              v.period == null
+                  ? null
+                  : () =>
+                      _sheet(u.context, CashSelection('ledger', id: r['id'])),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    TodayIcon(
+                      Icons.point_of_sale_outlined,
+                      color: colors.accent,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        [
+                          r['name'],
+                          r['operator'],
+                        ].whereType<String>().join(' · '),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: colors.titleText,
+                        ),
+                      ),
+                    ),
+                    if (v.period != null)
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: colors.mutedText,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (r['opened'] != null)
+                  Text(
+                    "${u.t('initial')} · ${u.date(r['opened'])}",
+                    style: TextStyle(color: colors.mutedText),
+                  ),
+                Text(
+                  closed
+                      ? "${u.t('closed')} · ${u.date(r['closed'])}"
+                      : u.age(r),
+                  style: TextStyle(
+                    color: colors.titleText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (r[v.session ? 'current' : 'today'] != null)
+                  u.line(
+                    "${u.t('registers')} · ${u.t(v.session ? 'current' : 'today')}",
+                    u.money(r[v.session ? 'current' : 'today']),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _entry(CashUi u, CashRow row) {
+    final colors = u.context.sixMobileColors;
+    final hidden = provider.hidden;
+    final reversed = row['kind'] == 'ESTORNO';
+    final type = u.t(
+      reversed
+          ? 'reversals'
+          : row['income'] == true
+          ? 'receipts'
+          : 'expenses',
+    );
+    final operation = row['operation'] ?? row['id'];
+    return ExpansionTile(
+      key: ValueKey((row['session'], operation, row['at'])),
+      tilePadding: EdgeInsets.zero,
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      childrenPadding: const EdgeInsets.only(bottom: 14),
+      title: Text(
+        hidden || reversed
+            ? type
+            : (row['description'] ?? row['kind'] ?? type).toString(),
+        style: TextStyle(color: colors.titleText, fontWeight: FontWeight.w600),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            u.money(row['amount']),
+            style: TextStyle(
+              color: colors.titleText,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            [
+              u.date(row['at']),
+              row['operator'],
+              row['method'],
+            ].whereType<String>().join(' · '),
+            style: TextStyle(color: colors.mutedText),
+          ),
+        ],
+      ),
+      children: [
+        if (!hidden && row['note'] != null) Text(row['note']),
+        if (row['originalAt'] != null)
+          u.line(
+            u.t('original'),
+            u.money(row['amount']),
+            detail: [
+              u.date(row['originalAt']),
+              row['originalOperator'],
+              if (!hidden) row['description'],
+            ].whereType<String>().join(' · '),
+          ),
+        if (operation != null) SelectableText(operation.toString()),
+      ],
+    );
+  }
+
+  String? _summary(CashUi u, CashSelection selection) {
+    final k = selection.key;
+    if (selection.id != null || k == 'expected') return null;
+    if (selection.group != null) {
+      final amount = u.view.groups(k)[selection.group];
+      return amount == null ? null : u.money(amount);
+    }
+    if (CashView.components.contains(k)) return u.money(u.view.drawer?[k]);
+    return u.view.metrics.contains(k) ? u.value(k) : null;
+  }
+
+  bool _canRead(CashView view, CashSelection selection) {
+    final key = selection.key;
+    if (key == 'registers' || key == 'alerts') return true;
+    if (key == 'closing') return view.closing != null;
+    if (key == 'expected') return view.drawer != null;
+    if (CashView.components.contains(key))
+      return view.drawer != null && view.period != null;
+    return view.period != null;
+  }
 
   void _sheet(BuildContext context, CashSelection s) {
     final scope = provider.scope;
@@ -337,21 +492,33 @@ class CashTodayMobile extends StatelessWidget {
             ListenableBuilder(
               listenable: provider,
               builder: (c, _) {
-                final v = CashView.from(
-                  provider.block(WorkspaceHomeSection.cash).data?.cash,
-                  provider.sessionMode,
-                );
-                if (provider.retired || scope != provider.scope || v == null) {
-                  return const SafeArea(child: CloseButton());
+                final block = provider.block(WorkspaceHomeSection.cash);
+                final v = CashView.from(block.data?.cash, provider.sessionMode);
+                if (provider.retired ||
+                    scope != provider.scope ||
+                    !block.available(WorkspaceHomeSection.cash) ||
+                    v == null ||
+                    !_canRead(v, s)) {
+                  return SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(c.t('homeToday.error'))),
+                          const CloseButton(),
+                        ],
+                      ),
+                    ),
+                  );
                 }
                 final u = CashUi(c, provider, v);
                 final k = s.key;
                 final colors = c.sixMobileColors;
-                final block = provider.block(WorkspaceHomeSection.cash);
                 final register =
                     v.registers
                         .where((r) => s.id != null && r['id'] == s.id)
                         .firstOrNull;
+                final summary = _summary(u, s);
                 final fullSession =
                     k == 'expected' || CashView.components.contains(k);
 
@@ -364,16 +531,17 @@ class CashTodayMobile extends StatelessWidget {
                 return SafeArea(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(c).height * .78,
+                      maxHeight: MediaQuery.sizeOf(c).height * .89,
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 18),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
+                          LayoutBuilder(
+                            builder: (context, box) {
+                              final title = Semantics(
+                                header: true,
                                 child: Text(
                                   u.t(s.title),
                                   style: Theme.of(
@@ -383,12 +551,35 @@ class CashTodayMobile extends StatelessWidget {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                              ),
-                              u.privacy,
-                              u.refresh,
-                              const CloseButton(),
-                            ],
+                              );
+                              final actions = Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  u.privacy,
+                                  u.refresh,
+                                  const CloseButton(),
+                                ],
+                              );
+                              if (box.maxWidth <
+                                  MediaQuery.textScalerOf(context).scale(355)) {
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Align(
+                                      alignment: AlignmentDirectional.centerEnd,
+                                      child: actions,
+                                    ),
+                                    title,
+                                  ],
+                                );
+                              }
+                              return Row(
+                                children: [Expanded(child: title), actions],
+                              );
+                            },
                           ),
+                          Divider(color: colors.border),
                           Flexible(
                             child: ListView.builder(
                               shrinkWrap: true,
@@ -411,7 +602,7 @@ class CashTodayMobile extends StatelessWidget {
                                           data: Theme.of(c).copyWith(
                                             dividerColor: Colors.transparent,
                                           ),
-                                          child: u.entry(list[i - 1]),
+                                          child: _entry(u, list[i - 1]),
                                         ),
                                       ),
                                     ),
@@ -426,7 +617,9 @@ class CashTodayMobile extends StatelessWidget {
                                         c.t('homeToday.error'),
                                         style: TextStyle(color: colors.error),
                                       ),
-                                    if (k != 'closing' && k != 'alerts')
+                                    if (k != 'closing' &&
+                                        k != 'alerts' &&
+                                        k != 'expected')
                                       Container(
                                         margin: const EdgeInsets.symmetric(
                                           vertical: 10,
@@ -452,8 +645,10 @@ class CashTodayMobile extends StatelessWidget {
                                             Expanded(
                                               child: Text(
                                                 [
-                                                  if (register != null)
+                                                  if (register != null) ...[
                                                     register['name'],
+                                                    register['operator'],
+                                                  ],
                                                   u.t(
                                                     fullSession
                                                         ? 'full'
@@ -461,19 +656,19 @@ class CashTodayMobile extends StatelessWidget {
                                                         ? 'current'
                                                         : 'today',
                                                   ),
-                                                ].join(' · '),
+                                                ].whereType<String>().join(
+                                                  ' · ',
+                                                ),
                                                 style: TextStyle(
                                                   color: colors.titleText,
                                                   fontWeight: FontWeight.w600,
                                                 ),
                                               ),
                                             ),
-                                            if (v.metrics.contains(k) &&
-                                                s.group == null &&
-                                                s.id == null)
+                                            if (summary != null)
                                               Flexible(
                                                 child: Text(
-                                                  u.value(k),
+                                                  summary,
                                                   textAlign: TextAlign.end,
                                                   style: TextStyle(
                                                     color: colors.titleText,

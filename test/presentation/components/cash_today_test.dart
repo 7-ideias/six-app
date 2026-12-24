@@ -41,6 +41,10 @@ final dashboard = <String, dynamic>{
       {
         'session': 'abc',
         'kind': 'VENDA',
+        'operation': 'op-123',
+        'operator': 'Ana',
+        'description': 'Venda de produto',
+        'note': 'Detalhe privado',
         'method': 'Pix',
         'amount': 120,
         'income': true,
@@ -63,17 +67,33 @@ final dashboard = <String, dynamic>{
     'payments': 0,
     'reversed': 0,
   },
+  'closing': {
+    'name': 'Caixa 02',
+    'operator': 'João',
+    'at': '2026-12-23T11:30:00Z',
+    'expected': 100,
+    'counted': 90,
+    'difference': -10,
+    'period': {'receipts': 100, 'sales': 1, 'entries': []},
+  },
   'alerts': [
     {'name': 'Caixa 03', 'code': 'age', 'minutes': 7500, 'severity': 3},
+    {
+      'name': 'Caixa 02',
+      'code': 'difference',
+      'severity': 3,
+      'session': 'other',
+    },
   ],
 };
 
 class FakeCash implements WorkspaceHomeService {
+  bool available = true;
   @override
   Future<WorkspaceHomeModel> buscarHome() async => WorkspaceHomeModel.fromJson({
     'date': '2026-12-23',
     'timeZone': 'UTC',
-    'cash': {'available': true, 'open': true, 'dashboard': dashboard},
+    'cash': {'available': available, 'open': true, 'dashboard': dashboard},
   });
 }
 
@@ -88,6 +108,100 @@ void main() {
     expect(current.value('expected'), today.value('expected'));
     expect(CashView({}, false).metrics, isEmpty);
   });
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'Mobile cash details, privacy and removal of access $brightness',
+      (tester) async {
+        tester.view.physicalSize = const Size(340, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final service = FakeCash();
+        final provider = WorkspaceHomeProvider(service: service);
+        addTearDown(provider.dispose);
+        await provider.load();
+        await tester.pumpWidget(
+          ChangeNotifierProvider(
+            create:
+                (_) => LocaleSettingsProvider(
+                  regionalizacaoService: RegionalizacaoService(
+                    apiClient: HttpRegionalizacaoApiClient(),
+                  ),
+                ),
+            child: MaterialApp(
+              theme: ThemeData(brightness: brightness),
+              locale: const Locale('pt'),
+              supportedLocales: const [Locale('pt')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              builder:
+                  (context, child) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: TextScaler.linear(1.5)),
+                    child: child!,
+                  ),
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: ListenableBuilder(
+                    listenable: provider,
+                    builder: (_, __) => CashTodayMobile(provider: provider),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        Future<void> open(Finder finder) async {
+          await tester.ensureVisible(finder.last);
+          await tester.pumpAndSettle();
+          await tester.tap(finder.last);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+
+        Future<void> close() => open(find.byType(CloseButton));
+        await open(find.text('1 aberto'));
+        expect(find.textContaining('Abertura ·'), findsWidgets);
+        await open(find.text('Caixa 03 · Carlos'));
+        expect(find.textContaining('Caixa 03 · Carlos · Hoje'), findsOneWidget);
+        expect(find.textContaining('Ana · Pix'), findsOneWidget);
+        await close();
+        await close();
+        await open(find.text('Ver todos'));
+        await open(find.textContaining('divergência do último fechamento'));
+        expect(find.text('Dinheiro conferido'), findsOneWidget);
+        expect(find.text('Diferença em dinheiro'), findsOneWidget);
+        await close();
+        await close();
+        await open(find.text('Dinheiro esperado'));
+        await open(find.text('Abertura'));
+        expect(find.text('Sessão completa'), findsWidgets);
+        await close();
+        await close();
+        for (final name in ['Saídas', 'Vendas realizadas', 'Estornos (2)']) {
+          await open(find.text(name));
+          expect(find.byType(CloseButton), findsOneWidget);
+          await close();
+        }
+        await open(find.text('Recebimentos'));
+        await open(find.text('Pix'));
+        await open(find.text('Venda de produto'));
+        expect(find.text('Detalhe privado'), findsOneWidget);
+        expect(find.text('op-123'), findsOneWidget);
+        await open(find.byIcon(Icons.visibility_outlined));
+        expect(find.text('Detalhe privado'), findsNothing);
+        expect(find.text('Venda de produto'), findsNothing);
+        expect(find.text('••••••'), findsWidgets);
+        service.available = false;
+        await provider.reload();
+        await tester.pumpAndSettle();
+        expect(find.text('op-123'), findsNothing);
+        expect(find.textContaining('Pix'), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
   for (final mobile in [false, true]) {
     for (final brightness in Brightness.values) {
       testWidgets('Cash overview $mobile $brightness', (tester) async {
