@@ -269,15 +269,12 @@ void main() {
         await _tap(tester, _text(tester, 'space.MAQUININHAS'));
         await _tap(tester, find.byIcon(Icons.edit_outlined).first);
         await tester.enterText(
-          find.byType(TextFormField),
+          find.byType(TextFormField).first,
           'Terminal atualizado',
         );
-        await _tap(
-          tester,
-          find.widgetWithIcon(OutlinedButton, Icons.account_balance_outlined),
-        );
+        await _tap(tester, find.byIcon(Icons.account_balance_outlined).last);
         await _tap(tester, find.text('EMPRESA B'));
-        await _tap(tester, _save());
+        await _tap(tester, _save().last);
         expect(personal.saves, isEmpty);
         expect(company.saves.single, {
           'espaco': 'EMPRESA',
@@ -404,7 +401,7 @@ void main() {
                                 (_) => Scaffold(
                                   body: destinations(service, const [
                                     RecebimentoFormaInput(
-                                      codigo: 'tipo1',
+                                      codigo: 'tipo2',
                                       valor: 100,
                                     ),
                                   ]),
@@ -565,7 +562,12 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _tap(tester, find.byType(OutlinedButton));
+        await _tap(
+          tester,
+          find.byType(
+            mobile ? ContaFinanceiraMobileField : ContaFinanceiraWebField,
+          ),
+        );
         expect(_text(tester, 'space.emptyAccountHint'), findsOneWidget);
         await _tap(
           tester,
@@ -577,7 +579,10 @@ void main() {
           find.widgetWithText(FilledButton, _label(tester, 'space.save')),
         );
         expect(service.createCalls, 0);
-        await tester.enterText(find.byType(TextFormField), 'Minha conta');
+        await tester.enterText(
+          find.byWidgetPredicate((w) => w is TextField && !w.readOnly).first,
+          'Minha conta',
+        );
         service.saving = Completer<void>();
         await tester.tap(
           find.widgetWithText(FilledButton, _label(tester, 'space.save')),
@@ -624,12 +629,20 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _tap(tester, find.byType(OutlinedButton));
+        await _tap(
+          tester,
+          find.byType(
+            mobile ? ContaFinanceiraMobileField : ContaFinanceiraWebField,
+          ),
+        );
         await _tap(
           tester,
           find.byKey(const ValueKey('cadastrar-conta-no-seletor')),
         );
-        await tester.enterText(find.byType(TextFormField), 'Minha conta');
+        await tester.enterText(
+          find.byWidgetPredicate((w) => w is TextField && !w.readOnly).first,
+          'Minha conta',
+        );
         await _tap(
           tester,
           find.widgetWithText(FilledButton, _label(tester, 'space.save')),
@@ -688,7 +701,12 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       expect(find.textContaining('Pessoal antiga'), findsNothing);
-      await _tap(tester, find.byType(OutlinedButton));
+      await _tap(
+        tester,
+        find.byType(
+          mobile ? ContaFinanceiraMobileField : ContaFinanceiraWebField,
+        ),
+      );
       expect(find.text('EMPRESA B'), findsOneWidget);
       expect(find.textContaining('PESSOAL'), findsNothing);
       await _tap(tester, find.text('EMPRESA B'));

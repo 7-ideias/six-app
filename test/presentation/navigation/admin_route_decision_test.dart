@@ -30,7 +30,7 @@ void main() {
       );
       expect(
         mainSource,
-        contains('builder: (_) => const AdminPlanosWebPage()'),
+        contains('initialDestination: WebNavigationDestination.adminPlans'),
       );
       expect(
         mainSource,

@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('Pessoas Dark Web', () {
     late String clientesSource;
+    final tabela = File(
+      'lib/presentation/components/web/pessoas_tabela_web.dart',
+    ).readAsStringSync();
     late String clienteCadastroSource;
     late String clienteAutoCadastroSource;
     late String clienteSubPainelSource;
@@ -44,17 +47,17 @@ void main() {
     test(
       'Clientes usa WebThemeTokens em superficies, busca, status e modais',
       () {
-        expect(clientesSource, contains('web_theme_tokens.dart'));
-        expect(clienteCadastroSource, contains('web_theme_tokens.dart'));
-        expect(clienteAutoCadastroSource, contains('web_theme_tokens.dart'));
-        expect(clienteSubPainelSource, contains('web_theme_tokens.dart'));
-
-        expect(clientesSource, contains('tokens.workspaceBackground'));
-        expect(clientesSource, contains('tokens.cardBackground'));
-        expect(clientesSource, contains('tokens.inputBackground'));
-        expect(clientesSource, contains('tokens.success'));
-        expect(clientesSource, contains('tokens.statusNeutral'));
-        expect(clientesSource, contains('tokens.danger'));
+        expect(clientesSource, contains('pessoas_tabela_web.dart'));
+        for (final token in [
+          'surface',
+          'cardBorder',
+          'primaryText',
+          'success',
+          'danger',
+          'secondaryText',
+        ]) {
+          expect(tabela, contains('tokens.$token'));
+        }
 
         expect(clienteCadastroSource, contains('tokens.surfaceMuted'));
         expect(clienteCadastroSource, contains('tokens.inputBackground'));
@@ -74,21 +77,22 @@ void main() {
     test(
       'Colaboradores usa WebThemeTokens em lista, permissoes, disabled e dialogs',
       () {
-        expect(colaboradoresSource, contains('web_theme_tokens.dart'));
-        expect(colaboradorConviteSource, contains('web_theme_tokens.dart'));
-
-        expect(colaboradoresSource, contains('tokens.workspaceBackground'));
-        expect(colaboradoresSource, contains('tokens.cardBackground'));
-        expect(colaboradoresSource, contains('tokens.inputBackground'));
-        expect(colaboradoresSource, contains('tokens.selectedBackground'));
-        expect(colaboradoresSource, contains('tokens.success'));
-        expect(colaboradoresSource, contains('tokens.statusNeutral'));
-        expect(colaboradoresSource, contains('tokens.surfaceElevated'));
+        expect(colaboradoresSource, contains('pessoas_tabela_web.dart'));
+        for (final token in [
+          'surface',
+          'cardBorder',
+          'primaryText',
+          'success',
+          'danger',
+          'secondaryText',
+        ]) {
+          expect(tabela, contains('tokens.$token'));
+        }
 
         expect(colaboradorConviteSource, contains('tokens.inputBackground'));
         expect(colaboradorConviteSource, contains('tokens.selectedBackground'));
-        expect(colaboradorConviteSource, contains('tokens.disabledBackground'));
-        expect(colaboradorConviteSource, contains('tokens.disabledForeground'));
+        expect(colaboradorConviteSource, contains('tokens.selectedBorder'));
+        expect(colaboradorConviteSource, contains('tokens.secondaryText'));
 
         expect(colaboradoresSource, isNot(contains('Colors.green.shade700')));
       },

@@ -369,7 +369,10 @@ class _AtendimentosTecnicosMobileScreenState
   Future<_AtendimentosTecnicosMobileState> _carregarECachear() async {
     final escopo = _escopoCarregado;
     final state = await _carregar();
-    if (mounted && escopo == _escopoCarregado) _lastLoadedState = state;
+    if (mounted && escopo == _escopoCarregado) {
+      // O botão de filtros fica fora do FutureBuilder da lista.
+      setState(() => _lastLoadedState = state);
+    }
     return state;
   }
 
@@ -1164,6 +1167,9 @@ class _AtendimentosTecnicosMobileScreenState
 
   Widget _atendimentoCard(AtendimentoTecnicoModel atendimento, List<DominioOpcaoModel> status) {
     return AssistenciaListaItem(
+      avisoAssinatura: _clienteNaoAssinouAtendimentoAberto(atendimento)
+          ? context.t('atendimentoTecnico.mobile.customerNotSigned')
+          : null,
       criacao: _formatarData(atendimento.dataCadastro),
       ordem: atendimento, compacto: true,
       cliente: _clienteLabel(atendimento), tecnico: _tecnicoLabelAtendimento(atendimento),

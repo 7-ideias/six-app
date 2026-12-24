@@ -138,12 +138,12 @@ void main() {
       expect(find.byType(TextField).hitTestable(), findsNothing);
       expect(find.byType(FilledButton), findsNothing);
       result = ProbeResult.unavailable;
-      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(seconds: 11));
       await tester.pump();
       expect(m.state, LinkState.unavailable);
       result = ProbeResult.ready;
       expect(find.byType(FilledButton), findsNothing);
-      await tester.pump(const Duration(seconds: 11));
+      await tester.pump(const Duration(seconds: 21));
       await tester.pumpAndSettle();
       expect(m.blocked, isFalse);
       expect(controller.text, '123456');

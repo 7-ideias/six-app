@@ -12,16 +12,21 @@ void main() {
     addTearDown(venda.dispose);
     addTearDown(padrao.dispose);
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: ProdutoMarkup(
-        custo: custo,
-        venda: venda,
-        vendaPadrao: padrao,
-        formato: const ProdutoCadastroNumberFormat(
-          decimalSeparator: ',', thousandSeparator: '.',
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProdutoMarkup(
+            custo: custo,
+            venda: venda,
+            vendaPadrao: padrao,
+            formato: const ProdutoCadastroNumberFormat(
+              decimalSeparator: ',',
+              thousandSeparator: '.',
+            ),
+          ),
         ),
-      )),
-    ));
+      ),
+    );
     expect(find.textContaining('100%'), findsOneWidget);
 
     venda.clear();
@@ -34,6 +39,7 @@ void main() {
 
     custo.text = '0';
     await tester.pump();
-    expect(find.textContaining('—'), findsOneWidget);
+    expect(find.textContaining('Markup'), findsNothing);
+    expect(find.textContaining('%'), findsNothing);
   });
 }

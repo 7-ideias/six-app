@@ -1,3 +1,4 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -32,6 +33,7 @@ void main() {
       find.byKey(const Key('centro-custo-rename-name')),
       'Equipe',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('centro-custo-rename-review')));
     await tester.pumpAndSettle();
 
@@ -61,6 +63,7 @@ void main() {
       find.byKey(const Key('centro-custo-rename-name')),
       'Equipe',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('centro-custo-rename-review')));
     await tester.pumpAndSettle();
 
@@ -104,6 +107,7 @@ void main() {
       find.byKey(const Key('centro-custo-rename-name')),
       'Equipe',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('centro-custo-rename-review')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('centro-custo-rename-confirm')));
@@ -123,6 +127,10 @@ Future<void> _pumpHarness(
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+
       home: Builder(
         builder: (BuildContext context) => Scaffold(
           body: Center(

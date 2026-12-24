@@ -123,7 +123,7 @@ void main() {
             findsOneWidget);
         await tester.ensureVisible(drafts);
         await tester.tap(drafts);
-        expect(retomados, same(lista));
+        expect(retomados, orderedEquals(lista));
         expect(consultas, 1);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());

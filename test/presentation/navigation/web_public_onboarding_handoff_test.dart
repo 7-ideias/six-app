@@ -49,11 +49,11 @@ void main() {
         expect(
           redirects,
           contains(
-            <String, dynamic>{
+            equals(<String, dynamic>{
               'source': source,
               'destination': '/register',
               'permanent': false,
-            },
+            }),
           ),
         );
       }

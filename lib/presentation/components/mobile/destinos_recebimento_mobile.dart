@@ -11,17 +11,17 @@ import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 
 Future<List<RecebimentoFormaInput>?> selecionarDestinosMobile(
   BuildContext context,
-  List<RecebimentoFormaInput> formas,
-) {
-  final drafts =
-      formas
-          .map(
-            (forma) => DestinoRecebimentoDraft(
-              forma,
-              dataPadrao: context.read<LocaleSettingsProvider>().calendarNow,
-            ),
-          )
-          .toList();
+  List<RecebimentoFormaInput> formas, {
+  ConfiguracaoFinanceiraService? service,
+}) {
+  final drafts = formas
+      .map(
+        (forma) => DestinoRecebimentoDraft(
+          forma,
+          dataPadrao: context.read<LocaleSettingsProvider>().calendarNow,
+        ),
+      )
+      .toList();
   if (drafts.isNotEmpty && drafts.every((d) => d.dinheiro)) {
     return Future.value(drafts.map((d) => d.toInput()).toList());
   }
@@ -29,11 +29,10 @@ Future<List<RecebimentoFormaInput>?> selecionarDestinosMobile(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder:
-        (_) => SizedBox(
-          height: MediaQuery.sizeOf(context).height * .88,
-          child: DestinosRecebimentoMobile(formas: formas),
-        ),
+    builder: (_) => SizedBox(
+      height: MediaQuery.sizeOf(context).height * .88,
+      child: DestinosRecebimentoMobile(formas: formas, service: service),
+    ),
   );
 }
 

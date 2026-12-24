@@ -774,7 +774,10 @@ class _CatalogIssueRow extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.10),
+                  color: Color.alphaBlend(
+                    color.withValues(alpha: 0.10),
+                    tokens.surfaceMuted,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(_metricIcon(metric.type), color: color, size: 20),

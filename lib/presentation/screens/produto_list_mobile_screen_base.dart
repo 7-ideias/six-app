@@ -1928,60 +1928,60 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
         onTap: () => _abrirDetalhesProduto(produto),
         actions: <_SwipeRevealAction>[
           _SwipeRevealAction(
-            semanticLabel:
-                produto.disponivelParaCatalogo
-                    ? _t(
-                      'produto.catalog.disableTooltip',
-                      'Retirar da disponibilidade para catálogo',
-                    )
-                    : _t(
-                      'produto.catalog.enableTooltip',
-                      'Disponibilizar para catálogo',
-                    ),
-            icon:
-                produto.disponivelParaCatalogo
-                    ? Icons.storefront_rounded
-                    : Icons.storefront_outlined,
-            foregroundColor:
-                produto.disponivelParaCatalogo ? _onAccentColor : _accentColor,
-            backgroundColor:
-                produto.disponivelParaCatalogo ? _accentColor : _surfaceColor,
-            borderColor:
-                produto.disponivelParaCatalogo ? _accentColor : _borderColor,
+            key: ValueKey('produto-action-catalog-${_chaveProduto(produto)}'),
+            semanticLabel: produto.disponivelParaCatalogo
+                ? _t(
+                    'produto.catalog.disableTooltip',
+                    'Retirar da disponibilidade para catálogo',
+                  )
+                : _t(
+                    'produto.catalog.enableTooltip',
+                    'Disponibilizar para catálogo',
+                  ),
+            icon: produto.disponivelParaCatalogo
+                ? Icons.storefront_rounded
+                : Icons.storefront_outlined,
+            foregroundColor: produto.disponivelParaCatalogo
+                ? _onAccentColor
+                : _accentColor,
+            backgroundColor: produto.disponivelParaCatalogo
+                ? _accentColor
+                : _surfaceColor,
+            borderColor: produto.disponivelParaCatalogo
+                ? _accentColor
+                : _borderColor,
             isLoading: _catalogoAtualizando.contains(_chaveProduto(produto)),
             onTap: () => _alternarDisponivelParaCatalogoVisual(produto),
           ),
           _SwipeRevealAction(
-            semanticLabel:
-                produto.favorito
-                    ? _t(
-                      'produto.favorite.removeTooltip',
-                      'Remover dos favoritos',
-                    )
-                    : _t('produto.favorite.addTooltip', 'Marcar como favorito'),
-            icon:
-                produto.favorito
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
-            foregroundColor:
-                produto.favorito ? Colors.white : Color(0xFFEF4444),
-            backgroundColor:
-                produto.favorito ? Color(0xFFEF4444) : _surfaceColor,
+            key: ValueKey('produto-action-favorite-${_chaveProduto(produto)}'),
+            semanticLabel: produto.favorito
+                ? _t('produto.favorite.removeTooltip', 'Remover dos favoritos')
+                : _t('produto.favorite.addTooltip', 'Marcar como favorito'),
+            icon: produto.favorito
+                ? Icons.favorite_rounded
+                : Icons.favorite_border_rounded,
+            foregroundColor: produto.favorito
+                ? Colors.white
+                : Color(0xFFEF4444),
+            backgroundColor: produto.favorito
+                ? Color(0xFFEF4444)
+                : _surfaceColor,
             borderColor: Color(0xFFFCA5A5),
             isLoading: _favoritosAtualizando.contains(_chaveProduto(produto)),
             onTap: () => _alternarFavoritoVisual(produto),
           ),
           _SwipeRevealAction(
-            semanticLabel:
-                ativo
-                    ? _t(
-                      'produto.mobile.markInactiveTooltip',
-                      'Marcar produto como inativo',
-                    )
-                    : _t(
-                      'produto.mobile.markActiveTooltip',
-                      'Marcar produto como ativo',
-                    ),
+            key: ValueKey('produto-action-status-${_chaveProduto(produto)}'),
+            semanticLabel: ativo
+                ? _t(
+                    'produto.mobile.markInactiveTooltip',
+                    'Marcar produto como inativo',
+                  )
+                : _t(
+                    'produto.mobile.markActiveTooltip',
+                    'Marcar produto como ativo',
+                  ),
             icon: ativo ? Icons.toggle_off_rounded : Icons.toggle_on_rounded,
             foregroundColor: ativo ? Color(0xFFB91C1C) : Color(0xFF166534),
             backgroundColor: ativo ? Color(0xFFFEF2F2) : Color(0xFFECFDF5),
@@ -1991,6 +1991,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
           ),
         ],
         child: DecoratedBox(
+          key: ValueKey('produto-vertical-card-${_chaveProduto(produto)}'),
           decoration: BoxDecoration(
             color: _surfaceColor,
             borderRadius: BorderRadius.circular(18),
@@ -4864,7 +4865,9 @@ class _ProdutoSelecionadoMobile {
 }
 
 class _SwipeRevealAction {
+  final Key key;
   const _SwipeRevealAction({
+    required this.key,
     required this.semanticLabel,
     required this.icon,
     required this.foregroundColor,
@@ -4946,101 +4949,104 @@ class _SwipeRevealTileState extends State<_SwipeRevealTile> {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: _tileHeight,
-      child: ClipRRect(
-        borderRadius: widget.borderRadius,
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            DecoratedBox(
-              decoration: BoxDecoration(color: widget.backgroundColor),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: SizedBox(
-                  width: _maxReveal,
-                  child: Row(
-                    children: widget.actions
-                        .map((_SwipeRevealAction action) {
-                          return Expanded(
-                            child: Semantics(
-                              button: true,
-                              label: action.semanticLabel,
-                              child: Material(
-                                color: action.backgroundColor,
-                                child: InkWell(
-                                  onTap:
-                                      action.isLoading
-                                          ? null
-                                          : () => _handleAction(action),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      border: Border(
-                                        left: BorderSide(
-                                          color: action.borderColor,
+    return TapRegion(
+      onTapOutside: (_) {
+        if (_dragOffset != 0) setState(() => _dragOffset = 0);
+      },
+      child: SizedBox(
+        height: _tileHeight,
+        child: ClipRRect(
+          borderRadius: widget.borderRadius,
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              DecoratedBox(
+                decoration: BoxDecoration(color: widget.backgroundColor),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: SizedBox(
+                    width: _maxReveal,
+                    child: Row(
+                      children: widget.actions
+                          .map((_SwipeRevealAction action) {
+                            return Expanded(
+                              child: Semantics(
+                                button: true,
+                                key: action.key,
+                                label: action.semanticLabel,
+                                child: Material(
+                                  color: action.backgroundColor,
+                                  child: InkWell(
+                                    onTap: action.isLoading
+                                        ? null
+                                        : () => _handleAction(action),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        border: Border(
+                                          left: BorderSide(
+                                            color: action.borderColor,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    child: Center(
-                                      child:
-                                          action.isLoading
-                                              ? SizedBox(
+                                      child: Center(
+                                        child: action.isLoading
+                                            ? SizedBox(
                                                 width: 18,
                                                 height: 18,
                                                 child:
                                                     CircularProgressIndicator(
                                                       strokeWidth: 2,
-                                                      color:
-                                                          action
-                                                              .foregroundColor,
+                                                      color: action
+                                                          .foregroundColor,
                                                     ),
                                               )
-                                              : Icon(
+                                            : Icon(
                                                 action.icon,
                                                 color: action.foregroundColor,
                                                 size: 19,
                                               ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                        })
-                        .toList(growable: false),
-                  ),
-                ),
-              ),
-            ),
-            AnimatedContainer(
-              duration: Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              transform: Matrix4.translationValues(_dragOffset, 0, 0),
-              child: Material(
-                color: Colors.transparent,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _handleTap,
-                  onHorizontalDragUpdate: _handleHorizontalDragUpdate,
-                  onHorizontalDragEnd: _handleHorizontalDragEnd,
-                  child: widget.child,
-                ),
-              ),
-            ),
-            if (widget.dividerColor.a > 0)
-              IgnorePointer(
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.only(
-                      left: _dividerLeadingInset,
-                      right: _dividerTrailingInset,
+                            );
+                          })
+                          .toList(growable: false),
                     ),
-                    child: Container(height: 1, color: widget.dividerColor),
                   ),
                 ),
               ),
-          ],
+              AnimatedContainer(
+                duration: Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                transform: Matrix4.translationValues(_dragOffset, 0, 0),
+                child: Material(
+                  color: Colors.transparent,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _handleTap,
+                    onHorizontalDragUpdate: _handleHorizontalDragUpdate,
+                    onHorizontalDragEnd: _handleHorizontalDragEnd,
+                    child: widget.child,
+                  ),
+                ),
+              ),
+              if (widget.dividerColor.a > 0)
+                IgnorePointer(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: _dividerLeadingInset,
+                        right: _dividerTrailingInset,
+                      ),
+                      child: Container(height: 1, color: widget.dividerColor),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

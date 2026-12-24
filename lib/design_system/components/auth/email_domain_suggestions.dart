@@ -79,8 +79,9 @@ class EmailDomainSuggestions extends StatelessWidget {
                   return Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: singleLine
-                        ? SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
                             child: shortcuts,
                           )
                         : shortcuts,

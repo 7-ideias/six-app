@@ -41,6 +41,7 @@ void main() {
         child: const MyApp(),
       ),
     );
+    await tester.pump();
   }
 
   testWidgets('Inicialização normal monta o aplicativo e abre o splash', (

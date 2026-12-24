@@ -532,7 +532,11 @@ class _SixMobileRecebimentoBottomSheetState
     if (widget.destinosFinanceiros) {
       setState(() => _salvando = true);
       try {
-        final destinos = await selecionarDestinosMobile(context, recebimentos);
+        final destinos = await selecionarDestinosMobile(
+          context,
+          recebimentos,
+          service: widget.contaService,
+        );
         if (destinos == null || !mounted) return;
         recebimentos.clear();
         recebimentos.addAll(destinos);

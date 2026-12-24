@@ -1185,7 +1185,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
               );
             }
 
-            return AnimatedContainer(
+            final catalog = AnimatedContainer(
               duration: WebThemeTokens.transitionDuration,
               curve: WebThemeTokens.transitionCurve,
               color:
@@ -1292,6 +1292,12 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                 ],
               ),
             );
+            if (paginacaoCompactaNoConteudo && constraints.maxHeight < 1024) {
+              return SingleChildScrollView(
+                child: SizedBox(height: 1024, child: catalog),
+              );
+            }
+            return catalog;
           },
         );
       },

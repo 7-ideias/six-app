@@ -30,8 +30,8 @@ class _Caixa extends Fake implements CaixaApiClient {
     possuiSessaoAberta: false,
     tiposRecebimento: [
       TiposRecebimento(
-        codigoTipo: 'tipo1',
-        descricaoExibicao: 'Dinheiro',
+        codigoTipo: 'tipo2',
+        descricaoExibicao: 'Pix',
         naturezaRecebimento: 'imediato',
         aceitaParcelamento: false,
         ativo: true,
@@ -138,9 +138,18 @@ void main() {
                   ? 'agenda.settlement.sourceAccount'
                   : 'agenda.settlement.destinationAccount',
             );
-            expect(find.text('$label: Conta original'), findsOneWidget);
+            if (web) expect(find.text(label), findsOneWidget);
+            expect(
+              find.text(web ? 'Conta original' : '$label: Conta original'),
+              findsOneWidget,
+            );
             if (parcial) {
-              await tester.enterText(find.byType(TextField).first, '40');
+              await tester.enterText(
+                find
+                    .byWidgetPredicate((w) => w is TextField && !w.readOnly)
+                    .first,
+                '40',
+              );
               await tester.pumpAndSettle();
             }
             // Remover a conta não pode fechar o modal nem disparar a liquidação.
@@ -154,7 +163,10 @@ void main() {
             );
             await _tap(tester, field);
             await _tap(tester, find.text('Outra conta'));
-            expect(find.text('$label: Outra conta'), findsOneWidget);
+            expect(
+              find.text(web ? 'Outra conta' : '$label: Outra conta'),
+              findsOneWidget,
+            );
             await _tap(tester, find.byType(FilledButton).last);
             expect(encerrado, isTrue);
             expect(resultado.recebimentos.single.contaFinanceiraId, 'b');

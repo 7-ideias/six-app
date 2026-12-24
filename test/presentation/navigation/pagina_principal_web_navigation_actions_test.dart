@@ -24,12 +24,14 @@ void main() {
         WebNavigationDestination.catalogStock: ModuloCentralPDV.estoque,
         WebNavigationDestination.catalogCategories: ModuloCentralPDV.categorias,
         WebNavigationDestination.peopleCustomers: ModuloCentralPDV.clientesList,
-        WebNavigationDestination.peopleSuppliers: ModuloCentralPDV.fornecedoresList,
+        WebNavigationDestination.peopleSuppliers:
+            ModuloCentralPDV.fornecedoresList,
         WebNavigationDestination.peopleCollaborators:
             ModuloCentralPDV.colaboradoresList,
         WebNavigationDestination.peoplePerformance: ModuloCentralPDV.desempenho,
         WebNavigationDestination.cash: ModuloCentralPDV.operacoesCaixa,
-        WebNavigationDestination.personalAgenda: ModuloCentralPDV.agendaFinanceiraPessoal,
+        WebNavigationDestination.personalAgenda:
+            ModuloCentralPDV.agendaFinanceiraPessoal,
         WebNavigationDestination.financialAgenda:
             ModuloCentralPDV.agendaFinanceira,
         WebNavigationDestination.settings: ModuloCentralPDV.configuracoes,
@@ -81,16 +83,33 @@ void main() {
               )
               .toList(growable: false);
 
+      var delegated = 0;
       for (final WebNavigationDestination destination in activeDestinations) {
         final WebNavigationResolutionResult result = resolver.resolve(
           destination,
         );
 
-        expect(result.handled, isTrue, reason: destination.name);
+        const shell = {
+          WebNavigationDestination.operationsSales,
+          WebNavigationDestination.operationsReturns,
+          WebNavigationDestination.peopleSixoUsers,
+          WebNavigationDestination.productIdeas,
+          WebNavigationDestination.superPanel,
+          WebNavigationDestination.pushCampaigns,
+          WebNavigationDestination.adminPlans,
+          WebNavigationDestination.visualAssets,
+        };
+        if (shell.contains(destination)) {
+          expect(result.reserved, isTrue, reason: destination.name);
+          expect(result.reason, contains('shell Web'));
+          delegated++;
+        } else {
+          expect(result.handled, isTrue, reason: destination.name);
+        }
         expect(result.destination, destination);
       }
 
-      expect(openedModules, hasLength(activeDestinations.length));
+      expect(openedModules, hasLength(activeDestinations.length - delegated));
       expect(
         activeDestinations,
         isNot(contains(WebNavigationDestination.reports)),

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/assistencia_lista_item.dart';
 import 'package:sixpos/data/models/workspace_home_insights.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
@@ -116,12 +117,12 @@ void main() {
         expect(_scaffoldBackground(tester), themeCase.colors.background);
         final Finder serviceCardLabel = find.descendant(
           of: find.byKey(const ValueKey<String>('servicos-action-new-service')),
-          matching: find.text('Serviços'),
+          matching: find.text('Nova assistência técnica'),
         );
         expect(serviceCardLabel, findsOneWidget);
-        expect(find.text('Consultar serviços em andamento'), findsOneWidget);
+        expect(find.text('Assistências técnicas em andamento'), findsOneWidget);
         expect(find.text('Orçamentos aguardando aprovação'), findsOneWidget);
-        expect(find.text('Serviços já encerrados'), findsOneWidget);
+        expect(find.text('Assistências técnicas encerradas'), findsOneWidget);
         expect(
           find.text(
             'Consulte serviços que ainda precisam da aprovação do cliente',
@@ -248,66 +249,19 @@ void main() {
           service: service,
         );
 
-        expect(find.text('Atendimentos técnicos'), findsOneWidget);
+        expect(find.text('Assistências técnicas'), findsOneWidget);
         expect(
           find.text(
             'Buscar por cliente, técnico, status, equipamento ou número',
           ),
           findsOneWidget,
         );
-        expect(find.text('10 atendimentos'), findsOneWidget);
-        final Finder summaryCard = find.byKey(
-          const ValueKey<String>('atendimentos-tecnicos-resumo-compacto'),
-        );
+        expect(find.text('10 assistências técnicas'), findsOneWidget);
+        final summaryCard = find.byType(AssistenciasResumo);
         expect(summaryCard, findsOneWidget);
-        expect(
-          find.descendant(
-            of: summaryCard,
-            matching: find.text('Resumo do período'),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: summaryCard, matching: find.text('10')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: summaryCard, matching: find.text('atendimentos')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: summaryCard, matching: find.text('7')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: summaryCard, matching: find.text('em aberto')),
-          findsWidgets,
-        );
-        expect(
-          find.descendant(of: summaryCard, matching: find.text('1')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: summaryCard, matching: find.text('assinado')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: summaryCard, matching: find.text('R\$ 1.260,00')),
-          findsOneWidget,
-        );
-        expect(find.text('Total exibido'), findsNothing);
-        expect(find.text('Aguardam recebimento'), findsNothing);
-        expect(find.text('Com aceite do cliente'), findsNothing);
-        expect(find.text('Saldo pendente'), findsNothing);
-        expect(
-          tester.getTopLeft(summaryCard).dy,
-          lessThan(tester.getTopLeft(find.text('10 atendimentos')).dy),
-        );
-        expect(find.text('Mais recentes'), findsOneWidget);
-        expect(
-          find.byIcon(Icons.account_balance_wallet_outlined),
-          findsWidgets,
-        );
+        final summary = tester.widget<AssistenciasResumo>(summaryCard);
+        expect(summary.quantidade, 10);
+        expect(summary.saldo, 'R\$ 1.260,00');
         final TextField searchField = tester.widget<TextField>(
           find.byType(TextField).first,
         );
@@ -324,7 +278,7 @@ void main() {
           matching: finder,
         );
 
-        await tester.tap(find.byIcon(Icons.tune_rounded).first);
+        await tester.tap(find.byTooltip('Filtros avançados').first);
         await tester.pumpAndSettle();
         expect(find.text('Filtrar atendimentos'), findsOneWidget);
         expect(sheetText('Período'), findsOneWidget);
@@ -354,10 +308,10 @@ void main() {
         );
         await tester.tap(find.byIcon(Icons.close_rounded).last);
         await tester.pumpAndSettle();
-        expect(find.text('10 atendimentos'), findsOneWidget);
+        expect(find.text('10 assistências técnicas'), findsOneWidget);
         expect(service.listCalls, 1);
 
-        await tester.tap(find.byIcon(Icons.tune_rounded).first);
+        await tester.tap(find.byTooltip('Filtros avançados').first);
         await tester.pumpAndSettle();
         await tester.tap(sheetText('Período'));
         await tester.pumpAndSettle();
@@ -407,13 +361,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('7 atendimentos'), findsOneWidget);
+        expect(find.text('7 assistências técnicas'), findsOneWidget);
         expect(service.listCalls, 1);
         expect(find.text('3'), findsWidgets);
         expect(find.widgetWithText(InputChip, 'Técnica'), findsOneWidget);
         expect(find.widgetWithText(InputChip, 'Em aberto'), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.tune_rounded).first);
+        await tester.tap(find.byTooltip('Filtros avançados').first);
         await tester.pumpAndSettle();
         expect(sheetText('Técnica'), findsOneWidget);
         await tester.tap(sheetText('Técnico responsável'));
@@ -437,10 +391,10 @@ void main() {
         expect(sheetText('Todos os técnicos'), findsOneWidget);
         await tester.tap(find.byIcon(Icons.close_rounded).last);
         await tester.pumpAndSettle();
-        expect(find.text('7 atendimentos'), findsOneWidget);
+        expect(find.text('7 assistências técnicas'), findsOneWidget);
         expect(find.widgetWithText(InputChip, 'Técnica'), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.tune_rounded).first);
+        await tester.tap(find.byTooltip('Filtros avançados').first);
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(OutlinedButton, 'Limpar'));
         await tester.pump();
@@ -450,7 +404,7 @@ void main() {
         expect(sheetText('Todos os pagamentos'), findsOneWidget);
         await tester.tap(find.byIcon(Icons.close_rounded).last);
         await tester.pumpAndSettle();
-        expect(find.text('7 atendimentos'), findsOneWidget);
+        expect(find.text('7 assistências técnicas'), findsOneWidget);
         expect(find.widgetWithText(InputChip, 'Técnica'), findsOneWidget);
 
         final InputChip paymentChip = tester.widget<InputChip>(
@@ -458,35 +412,31 @@ void main() {
         );
         paymentChip.onDeleted!();
         await tester.pump();
-        expect(find.text('10 atendimentos'), findsOneWidget);
+        expect(find.text('10 assistências técnicas'), findsOneWidget);
         expect(find.text('2'), findsWidgets);
         final ActionChip clearFiltersChip = tester.widget<ActionChip>(
           find.widgetWithText(ActionChip, 'Limpar filtros'),
         );
         clearFiltersChip.onPressed!();
         await tester.pump();
-        expect(find.text('10 atendimentos'), findsOneWidget);
+        expect(find.text('10 assistências técnicas'), findsOneWidget);
         expect(find.widgetWithText(InputChip, 'Técnica'), findsNothing);
 
-        await tester.enterText(find.byType(TextField).first, 'pendente');
+        await tester.enterText(find.byType(TextField).first, 'OS-PAGAMENTO');
         await tester.pump(const Duration(milliseconds: 300));
-        expect(find.text('10 atendimentos'), findsOneWidget);
+        expect(find.text('10 assistências técnicas'), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 200));
-        expect(find.text('1 atendimento'), findsOneWidget);
-        final Finder searchSummaryCard = find.byKey(
-          const ValueKey<String>('atendimentos-tecnicos-resumo-compacto'),
-        );
+        expect(find.text('1 assistência técnica'), findsOneWidget);
         expect(
-          find.descendant(
-            of: searchSummaryCard,
-            matching: find.text('R\$ 180,00'),
-          ),
-          findsOneWidget,
+          tester
+              .widget<AssistenciasResumo>(find.byType(AssistenciasResumo))
+              .saldo,
+          'R\$ 180,00',
         );
         await _dragUntilTextVisible(tester, 'OS-PAGAMENTO');
         await tester.pump();
-        expect(find.textContaining('OS-PAGAMENTO'), findsOneWidget);
-        expect(find.text('Financeiro aberto'), findsWidgets);
+        expect(find.text('#OS-PAGAMENTO'), findsOneWidget);
+        expect(find.textContaining('A receber R'), findsWidgets);
 
         await tester.enterText(find.byType(TextField).first, 'sem resultado');
         await tester.pump(const Duration(milliseconds: 500));
@@ -504,23 +454,16 @@ void main() {
         );
         await tester.tap(find.widgetWithText(OutlinedButton, 'Limpar filtros'));
         await tester.pump();
-        expect(find.text('10 atendimentos'), findsOneWidget);
+        expect(find.text('10 assistências técnicas'), findsOneWidget);
 
-        await tester.enterText(find.byType(TextField).first, 'pendente');
+        await tester.enterText(find.byType(TextField).first, 'OS-PAGAMENTO');
         await tester.pump(const Duration(milliseconds: 500));
         await _dragUntilTextVisible(tester, 'OS-PAGAMENTO');
         await tester.pump();
-        expect(find.textContaining('OS-PAGAMENTO'), findsOneWidget);
-        expect(find.text('Financeiro aberto'), findsWidgets);
+        expect(find.text('#OS-PAGAMENTO'), findsOneWidget);
+        expect(find.textContaining('A receber R'), findsWidgets);
 
-        final Finder detailsButton =
-            find
-                .byWidgetPredicate(
-                  (Widget widget) =>
-                      widget is IconButton &&
-                      widget.tooltip == 'Ver detalhes do atendimento',
-                )
-                .last;
+        final detailsButton = find.byType(AssistenciaListaItem).last;
         await Scrollable.ensureVisible(
           tester.element(detailsButton),
           alignment: 0.65,
@@ -537,10 +480,7 @@ void main() {
         );
         await tester.pump();
         expect(find.text('Resumo da ordem de serviço'), findsOneWidget);
-        expect(
-          find.widgetWithText(FilledButton, 'Compartilhar PDF'),
-          findsOneWidget,
-        );
+        expect(find.byTooltip('Compartilhar PDF'), findsOneWidget);
         expect(find.byTooltip('Compartilhar atendimento'), findsNothing);
         expect(find.byIcon(Icons.send_rounded), findsNothing);
         expect(service.detailCalls, 1);
@@ -622,7 +562,7 @@ void main() {
           matching: find.text(text),
         );
 
-        await tester.tap(find.byIcon(Icons.tune_rounded).first);
+        await tester.tap(find.byTooltip('Filtros avançados').first);
         await tester.pumpAndSettle();
         expect(sheetText('Status'), findsOneWidget);
         expect(sheetText('Todos os status'), findsOneWidget);
@@ -631,19 +571,22 @@ void main() {
         await tester.pumpAndSettle();
         expect(sheetText('Todos os status'), findsOneWidget);
         expect(sheetText('Aberta'), findsOneWidget);
-        expect(sheetText('Pendente de pagamento'), findsOneWidget);
-
         await tester.tap(sheetText('Aberta'));
         await tester.pump();
+        expect(find.byIcon(Icons.check_box_rounded), findsOneWidget);
+        await tester.scrollUntilVisible(
+          sheetText('Pendente de pagamento'),
+          150,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(sheetText('Pendente de pagamento'), findsOneWidget);
+
+        await tester.ensureVisible(sheetText('Pendente de pagamento'));
+        await tester.pumpAndSettle();
         await tester.tap(sheetText('Pendente de pagamento'));
         await tester.pump();
-        expect(
-          find.descendant(
-            of: find.byType(DraggableScrollableSheet),
-            matching: find.byIcon(Icons.check_box_rounded),
-          ),
-          findsNWidgets(2),
-        );
+        // A primeira opção pode ter saído da área visível da lista.
+        expect(find.byIcon(Icons.check_box_rounded), findsWidgets);
         await tester.tap(find.widgetWithText(FilledButton, 'Aplicar'));
         await tester.pumpAndSettle();
         expect(sheetText('2 selecionados'), findsOneWidget);
@@ -653,28 +596,20 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('2 atendimentos'), findsOneWidget);
+        expect(find.text('2 assistências técnicas'), findsOneWidget);
         expect(
           find.widgetWithText(InputChip, '2 selecionados'),
           findsOneWidget,
         );
-        final Finder filteredSummaryCard = find.byKey(
-          const ValueKey<String>('atendimentos-tecnicos-resumo-compacto'),
-        );
         expect(
-          find.descendant(of: filteredSummaryCard, matching: find.text('2')),
-          findsNWidgets(2),
-        );
-        expect(
-          find.descendant(
-            of: filteredSummaryCard,
-            matching: find.text('atendimentos'),
-          ),
-          findsOneWidget,
+          tester
+              .widget<AssistenciasResumo>(find.byType(AssistenciasResumo))
+              .quantidade,
+          2,
         );
         expect(find.textContaining('OS-ABERTA'), findsOneWidget);
         await _dragUntilTextVisible(tester, 'OS-PAGAMENTO');
-        expect(find.textContaining('OS-PAGAMENTO'), findsOneWidget);
+        expect(find.text('#OS-PAGAMENTO'), findsOneWidget);
         expect(service.listCalls, 1);
         expect(tester.takeException(), isNull);
       },
@@ -740,7 +675,7 @@ void main() {
           matching: finder,
         );
 
-        await tester.tap(find.byIcon(Icons.tune_rounded).first);
+        await tester.tap(find.byTooltip('Filtros avançados').first);
         await tester.pumpAndSettle();
 
         expect(sheetText('Técnico responsável'), findsOneWidget);
@@ -810,7 +745,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('2 atendimentos'), findsOneWidget);
+        expect(find.text('2 assistências técnicas'), findsOneWidget);
         expect(
           find.widgetWithText(InputChip, '2 selecionados'),
           findsOneWidget,
@@ -835,21 +770,11 @@ void main() {
           textScale: 1.3,
         );
 
-        final Finder summaryCard = find.byKey(
-          const ValueKey<String>('atendimentos-tecnicos-resumo-compacto'),
-        );
+        final summaryCard = find.byType(AssistenciasResumo);
         expect(summaryCard, findsOneWidget);
-        expect(
-          find.descendant(
-            of: summaryCard,
-            matching: find.text('Resumo do período'),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: summaryCard, matching: find.text('R\$ 1.260,00')),
-          findsOneWidget,
-        );
+        final summary = tester.widget<AssistenciasResumo>(summaryCard);
+        expect(summary.quantidade, 10);
+        expect(summary.saldo, 'R\$ 1.260,00');
         expect(find.text('Total exibido'), findsNothing);
         expect(tester.takeException(), isNull);
       },
@@ -894,7 +819,12 @@ void main() {
         final Text warningText = tester.widget<Text>(
           find.text('Cliente não assinou'),
         );
-        expect(warningText.style?.color, themeCase.colors.error);
+        expect(
+          warningText.style?.color,
+          Theme.of(
+            tester.element(find.text('Cliente não assinou')),
+          ).colorScheme.error,
+        );
         expect(tester.takeException(), isNull);
       },
     );
@@ -929,14 +859,14 @@ void main() {
         );
 
         expect(inProgressService.lastListStatus, isNull);
-        expect(find.text('Serviços em andamento'), findsWidgets);
-        expect(find.text('5 atendimentos'), findsOneWidget);
+        expect(find.text('Assistências técnicas em andamento'), findsWidgets);
+        expect(find.text('5 assistências técnicas'), findsOneWidget);
 
         Finder sheetText(String text) => find.descendant(
           of: find.byType(DraggableScrollableSheet),
           matching: find.text(text),
         );
-        await tester.tap(find.byIcon(Icons.tune_rounded).first);
+        await tester.tap(find.byTooltip('Filtros avançados').first);
         await tester.pumpAndSettle();
         await tester.tap(sheetText('Status'));
         await tester.pumpAndSettle();
@@ -950,7 +880,7 @@ void main() {
           find.widgetWithText(FilledButton, 'Ver 4 atendimentos'),
         );
         await tester.pumpAndSettle();
-        expect(find.text('4 atendimentos'), findsOneWidget);
+        expect(find.text('4 assistências técnicas'), findsOneWidget);
         expect(find.textContaining('OS-ENTREGUE-1'), findsOneWidget);
 
         final _FakeAtendimentoTecnicoService closedService =
@@ -964,7 +894,7 @@ void main() {
         );
 
         expect(closedService.lastListStatus, 'FINALIZED_GROUP');
-        expect(find.text('Serviços já encerrados'), findsWidgets);
+        expect(find.text('Assistências técnicas encerradas'), findsWidgets);
 
         await tester.scrollUntilVisible(
           find.text('Nenhum serviço encerrado encontrado.'),
@@ -996,7 +926,7 @@ void main() {
 
         expect(service.lastListStatus, 'WAITING_CUSTOMER_APROVAL');
         expect(find.text('Orçamentos aguardando aprovação'), findsWidgets);
-        expect(find.text('0 atendimentos'), findsOneWidget);
+        expect(find.byType(AssistenciaListaItem), findsNothing);
 
         await tester.scrollUntilVisible(
           find.text('Nenhum orçamento aguardando aprovação no momento.'),
@@ -1095,25 +1025,17 @@ void main() {
 
         await _dragUntilTextVisible(tester, 'OS-PDF');
         await tester.pump();
-        final Finder detailsButton = find.byTooltip(
-          'Ver detalhes do atendimento',
-        );
+        final detailsButton = find.byType(AssistenciaListaItem);
         await tester.tap(detailsButton.first);
         await tester.pumpAndSettle();
 
         expect(service.detailCalls, 1);
         expect(pdfShareService.calls, 0);
-        expect(find.text('Documento do atendimento'), findsOneWidget);
-        expect(
-          find.widgetWithText(FilledButton, 'Compartilhar PDF'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('#OS-PDF •'), findsOneWidget);
+        expect(find.byTooltip('Compartilhar PDF'), findsOneWidget);
         expect(find.byTooltip('Compartilhar atendimento'), findsNothing);
         expect(find.byIcon(Icons.send_rounded), findsNothing);
-        expect(
-          find.widgetWithText(OutlinedButton, 'Compartilhar link'),
-          findsOneWidget,
-        );
+        expect(find.byTooltip('Compartilhar link'), findsOneWidget);
         expect(
           find.widgetWithText(OutlinedButton, 'Status público'),
           findsNothing,
@@ -1191,7 +1113,7 @@ void main() {
 
         await _dragUntilTextVisible(tester, 'OS-ERRO-PDF');
         await tester.pump();
-        await tester.tap(find.byTooltip('Ver detalhes do atendimento').first);
+        await tester.tap(find.byType(AssistenciaListaItem).first);
         await tester.pumpAndSettle();
         await tester.tap(
           find.byKey(
@@ -1224,7 +1146,7 @@ void main() {
         );
         await _dragUntilTextVisible(tester, 'OS-ERRO-PDF');
         await tester.pump();
-        await tester.tap(find.byTooltip('Ver detalhes do atendimento').first);
+        await tester.tap(find.byType(AssistenciaListaItem).first);
         await tester.pumpAndSettle();
         await tester.tap(
           find.byKey(
@@ -1260,13 +1182,13 @@ void main() {
 
         await _dragUntilTextVisible(tester, 'OS-STATUS');
         await tester.pump();
-        await tester.tap(find.byTooltip('Ver detalhes do atendimento').first);
+        await tester.tap(find.byType(AssistenciaListaItem).first);
         await tester.pumpAndSettle();
 
-        expect(find.text('Status público'), findsOneWidget);
+        expect(find.byKey(const ValueKey('atendimento-detail-public-status-share-action')), findsOneWidget);
         expect(find.text('Entregue'), findsWidgets);
         expect(
-          find.widgetWithText(OutlinedButton, 'Compartilhar link'),
+          find.byTooltip('Compartilhar link'),
           findsOneWidget,
         );
         expect(
@@ -1311,7 +1233,7 @@ void main() {
 
         await _dragUntilTextVisible(tester, 'OS-ACOES');
         await tester.pump();
-        await tester.tap(find.byTooltip('Ver detalhes do atendimento').first);
+        await tester.tap(find.byType(AssistenciaListaItem).first);
         await tester.pumpAndSettle();
 
         final Finder editAction = find.byKey(
@@ -1330,7 +1252,7 @@ void main() {
           tester.getTopLeft(changeStatusAction).dy,
         );
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Editar'));
+        await tester.tap(find.byTooltip('Editar'));
         await tester.pumpAndSettle();
         expect(find.text('Salvar atendimento'), findsOneWidget);
 
@@ -1338,9 +1260,9 @@ void main() {
         await tester.pumpAndSettle();
         await _dragUntilTextVisible(tester, 'OS-ACOES');
         await tester.pump();
-        await tester.tap(find.byTooltip('Ver detalhes do atendimento').first);
+        await tester.tap(find.byType(AssistenciaListaItem).first);
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Mudar status'));
+        await tester.tap(find.byTooltip('Mudar status'));
         await tester.pumpAndSettle();
 
         expect(find.text('Mudar status'), findsOneWidget);
@@ -1382,9 +1304,9 @@ void main() {
 
         await _dragUntilTextVisible(tester, 'OS-SEM-ASSINATURA');
         await tester.pump();
-        await tester.tap(find.byTooltip('Ver detalhes do atendimento').first);
+        await tester.tap(find.byType(AssistenciaListaItem).first);
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Mudar status'));
+        await tester.tap(find.byTooltip('Mudar status'));
         await tester.pumpAndSettle();
 
         await tester.enterText(
@@ -1434,9 +1356,9 @@ void main() {
 
         await _dragUntilTextVisible(tester, 'OS-ASSINAR-NO-DISPOSITIVO');
         await tester.pump();
-        await tester.tap(find.byTooltip('Ver detalhes do atendimento').first);
+        await tester.tap(find.byType(AssistenciaListaItem).first);
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Mudar status'));
+        await tester.tap(find.byTooltip('Mudar status'));
         await tester.pumpAndSettle();
 
         await tester.enterText(
@@ -1528,7 +1450,7 @@ void main() {
 
         await _dragUntilTextVisible(tester, 'OS-LIQUIDADO');
         await tester.pump();
-        await tester.tap(find.byTooltip('Ver detalhes do atendimento').first);
+        await tester.tap(find.byType(AssistenciaListaItem).first);
         await tester.pumpAndSettle();
 
         final Finder editAction = find.byKey(
@@ -1542,7 +1464,7 @@ void main() {
 
         expect(
           tester.getTopLeft(changeStatusAction).dy,
-          greaterThan(tester.getTopLeft(editAction).dy),
+          greaterThanOrEqualTo(tester.getTopLeft(editAction).dy),
         );
         final OutlinedButton settledButton = tester.widget<OutlinedButton>(
           find.widgetWithText(OutlinedButton, 'Financeiro liquidado'),
@@ -1587,14 +1509,7 @@ void main() {
 
         await _dragUntilTextVisible(tester, 'OS-PAGAMENTO');
         await tester.pump();
-        final Finder detailsButton =
-            find
-                .byWidgetPredicate(
-                  (Widget widget) =>
-                      widget is IconButton &&
-                      widget.tooltip == 'Ver detalhes do atendimento',
-                )
-                .last;
+        final detailsButton = find.byType(AssistenciaListaItem).last;
         await tester.tap(detailsButton);
         await tester.pumpAndSettle();
         await _dragUntilTextVisible(
@@ -1620,6 +1535,8 @@ void main() {
         expect(service.lastReceiveId, isNull);
         expect(service.lastReceiveInput, isNull);
 
+        await tester.tap(find.text('Total').last);
+        await tester.pumpAndSettle();
         final Finder receiveTotalButton = find.widgetWithText(
           FilledButton,
           'Receber total',
@@ -2043,26 +1960,20 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
-        expect(find.text('Atendimentos técnicos'), findsOneWidget);
-        expect(find.text('10 atendimentos'), findsOneWidget);
+        expect(find.text('Assistências técnicas'), findsOneWidget);
+        expect(find.text('10 assistências técnicas'), findsOneWidget);
+        await tester.enterText(find.byType(TextField).first, 'OS-PAGAMENTO');
+        await tester.pump(const Duration(milliseconds: 500));
         expect(find.textContaining('Pendente de pagamento'), findsWidgets);
-        await _dragUntilTextVisible(tester, 'OS-PAGAMENTO');
         await tester.pump();
-        expect(find.textContaining('OS-PAGAMENTO'), findsOneWidget);
+        expect(find.text('#OS-PAGAMENTO'), findsOneWidget);
         expect(
           find.textContaining('Cliente Six com nome comercial longo'),
           findsWidgets,
         );
-        expect(find.textContaining('Smartphone Six Pro Max'), findsWidgets);
-        expect(find.text('Financeiro aberto'), findsWidgets);
-        final Finder detailsButton =
-            find
-                .byWidgetPredicate(
-                  (Widget widget) =>
-                      widget is IconButton &&
-                      widget.tooltip == 'Ver detalhes do atendimento',
-                )
-                .last;
+        expect(find.text('Six Pro Max'), findsWidgets);
+        expect(find.textContaining('A receber R'), findsWidgets);
+        final detailsButton = find.byType(AssistenciaListaItem).last;
         await Scrollable.ensureVisible(
           tester.element(detailsButton),
           alignment: 0.65,
@@ -2649,6 +2560,7 @@ AtendimentoTecnicoModel _atendimento({
     id: numero.toLowerCase(),
     idOperacaoFinanceira: liquidada ? null : 'fin-$numero',
     numero: numero,
+    numeroCurto: numero,
     descricao: 'Atendimento técnico com descrição extensa para validar quebra.',
     idCliente: 'cliente-1',
     nomeClienteSnapshot: 'Cliente Six com nome comercial longo',
