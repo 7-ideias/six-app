@@ -1,6 +1,32 @@
 // Local fallback for offline sessions. Server catalogs take priority.
 const interfaceMessages = <String, Map<String, String>>{
+  'pt': {
+    'cashAge.title': 'Tempo em aberto',
+    'cashAge.today': 'Aberto hoje',
+    'cashAge.yesterday': 'Aberto desde ontem',
+    'cashAge.days': 'Aberto há {n} dias',
+    'cashAge.review': 'Confira as movimentações antes de fechar o caixa.',
+    'cashAge.empty': 'Nenhuma movimentação nesta sessão.',
+    'cashAge.count': 'Movimentações na sessão · {n}',
+    'cashAge.all': 'Ver todas as movimentações',
+    'cashAge.scope':
+        'Os filtros alteram apenas o histórico. Os totais e o saldo são da sessão completa.',
+    'cashAge.failed': 'Não foi possível carregar o histórico.',
+    'cashAge.visible': 'Movimentações encontradas · {n}',
+  },
   'en': {
+    'cashAge.title': 'Time open',
+    'cashAge.today': 'Opened today',
+    'cashAge.yesterday': 'Open since yesterday',
+    'cashAge.days': 'Open for {n} days',
+    'cashAge.review': 'Review the transactions before closing the register.',
+    'cashAge.empty': 'No transactions in this session.',
+    'cashAge.count': 'Session transactions · {n}',
+    'cashAge.all': 'View all transactions',
+    'cashAge.scope':
+        'Filters only affect history. Totals and balance cover the entire session.',
+    'cashAge.failed': 'Could not load history.',
+    'cashAge.visible': 'Matching transactions · {n}',
     'settingsDirectory.defaultsRestoredFor': 'Defaults restored for "{section}".',
     'agenda.actionUnavailable': 'This action is not available yet.',
     'purchases.noSupplier': "Draft without supplier",
@@ -910,6 +936,18 @@ const interfaceMessages = <String, Map<String, String>>{
     "regionalizacao.salvarRegionalizacao": "Salvar regionalização",
   },
   'es': {
+    'cashAge.title': 'Tiempo abierto',
+    'cashAge.today': 'Abierto hoy',
+    'cashAge.yesterday': 'Abierto desde ayer',
+    'cashAge.days': 'Abierto hace {n} días',
+    'cashAge.review': 'Revise los movimientos antes de cerrar la caja.',
+    'cashAge.empty': 'No hay movimientos en esta sesión.',
+    'cashAge.count': 'Movimientos en la sesión · {n}',
+    'cashAge.all': 'Ver todos los movimientos',
+    'cashAge.scope':
+        'Los filtros solo afectan al historial. Los totales y el saldo corresponden a toda la sesión.',
+    'cashAge.failed': 'No se pudo cargar el historial.',
+    'cashAge.visible': 'Movimientos encontrados · {n}',
     'settingsDirectory.defaultsRestoredFor': 'Se restauraron los valores predeterminados de "{section}".',
     'agenda.actionUnavailable': 'Esta acción aún no está disponible.',
     'purchases.noSupplier': "Borrador sin proveedor",

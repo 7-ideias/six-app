@@ -1,3 +1,4 @@
+import '../../models/cash_history.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../../core/config/app_config.dart';
@@ -34,6 +35,16 @@ abstract class CaixaApiClient {
 class HttpCaixaApiClient implements CaixaApiClient {
   HttpCaixaApiClient({http.Client? httpClient, this.espacoFinanceiro, this.incluirOperadores = false})
     : _httpClient = httpClient ?? createHttpClient();
+
+  Future<CashHistoryPage> history(CashHistoryQuery query) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/private/api/caixa/historico');
+    final response = await _httpClient.post(uri,
+        headers: await _getHeaders(), body: jsonEncode(query.toJson()));
+    if (response.statusCode != 200) {
+      throw CaixaApiException(statusCode: response.statusCode, body: response.body);
+    }
+    return CashHistoryPage.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+  }
 
   final bool incluirOperadores;
   final http.Client _httpClient;

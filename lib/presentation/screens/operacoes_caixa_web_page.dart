@@ -1,3 +1,6 @@
+import '../components/cash_calendar.dart';
+import '../components/cash_history_widgets.dart';
+import '../../data/models/cash_history.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
 import '../components/web/six_web_multi_select_field.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -34,12 +37,13 @@ import '../theme/web_theme_tokens.dart';
 
 
 class OperacoesCaixaWebPage extends StatefulWidget {
-  const OperacoesCaixaWebPage({super.key, this.embedded = false, this.onBack, this.idCaixaInicial, this.idMovimentoInicial, this.onCaixaDisponivelParaVenda, this.caixaService});
+  const OperacoesCaixaWebPage({super.key, this.embedded = false, this.onBack, this.idCaixaInicial, this.idMovimentoInicial, this.todayOnly = false, this.onCaixaDisponivelParaVenda, this.caixaService});
 
   final CaixaService? caixaService;
   final VoidCallback? onCaixaDisponivelParaVenda;
   final String? idCaixaInicial;
   final String? idMovimentoInicial;
+  final bool todayOnly;
   final bool embedded;
   final VoidCallback? onBack;
 
@@ -47,8 +51,10 @@ class OperacoesCaixaWebPage extends StatefulWidget {
   State<OperacoesCaixaWebPage> createState() => _OperacoesCaixaWebPageState();
 }
 
-class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
+class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage>
+    with CashCalendar<OperacoesCaixaWebPage> {
   static const String _historicoTodosKey = '__all__';
+  static const String _periodoSessao = 'session';
   static const String _periodoHoje = 'Hoje';
   static const String _periodoUltimos7Dias = 'Últimos 7 dias';
   static const String _periodoUltimos30Dias = 'Últimos 30 dias';
@@ -57,6 +63,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   static const String _periodoIntervaloPersonalizado =
       'Intervalo personalizado';
   static const List<String> _periodosFiltroHistorico = <String>[
+    _periodoSessao,
     _periodoHoje,
     _periodoUltimos7Dias,
     _periodoUltimos30Dias,
@@ -86,7 +93,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   late DateTime _dataHistoricoFinal;
   late DateTime _dataHistoricoInicioPersonalizada;
   late DateTime _dataHistoricoFimPersonalizada;
-  String _periodoHistoricoSelecionado = _periodoHoje;
+  String _periodoHistoricoSelecionado = _periodoSessao;
   String? _filtroHistoricoNatureza;
   String? _filtroHistoricoStatus;
   String? _filtroHistoricoTipo;
@@ -148,6 +155,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   @override
   void initState() {
     super.initState();
+    _periodoHistoricoSelecionado = widget.todayOnly
+        ? _periodoHoje
+        : _periodoSessao;
     final DateTime hoje = _hojeNormalizado();
     _dataHistoricoInicial = hoje;
     _dataHistoricoFinal = hoje;
@@ -286,13 +296,54 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
     }
   }
 
+  @override
+  CaixaService get historyService => _caixaService;
+
+  @override
+  CashHistoryQuery historyQuery(String zone) {
+    final range = _periodoHistoricoSelecionado == _periodoSessao
+        ? null
+        : _resolverPeriodoHistoricoSelecionado();
+    return CashHistoryQuery(
+      historySessions,
+      zone,
+      page: historyIndex,
+      start: range?.start,
+      end: range?.end,
+      nature: _filtroHistoricoNatureza,
+      status: _filtroHistoricoStatus,
+      type: _filtroHistoricoTipo,
+      method: _filtroHistoricoForma,
+    );
+  }
+
+  @override
+  void applyHistory(CashHistoryPage data) {
+    _movimentos = data.rows;
+    _movimentosComSomatorio = data.methods;
+    _resumo = data.summary;
+  }
+
   Future<void> _abrirCaixaInicial() async {
     await _carregarDadosIniciais(idCaixaPreferencial: widget.idCaixaInicial);
     final id = widget.idMovimentoInicial;
     if (!mounted || id == null) return;
-    final movimento = _movimentos
+    var movimento = _movimentos
         .where((item) => item.idMovimento == id)
         .firstOrNull;
+    final service = _caixaService;
+    if (movimento == null &&
+        service is PagedCaixaService &&
+        historySessions.isNotEmpty) {
+      try {
+        final result = await service.history(CashHistoryQuery(historySessions,
+            context.read<LocaleSettingsProvider>().timeZone, movement: id));
+        movimento = result.rows.firstOrNull;
+      } catch (_) {
+        // The movement may no longer be available to this operator.
+      }
+      if (!mounted) return;
+    }
     if (movimento == null) {
       _mostrarErro(context.t('sale.movementUnavailable'));
       return;
@@ -301,6 +352,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   Future<void> _carregarDadosIniciais({String? idCaixaPreferencial}) async {
+    resetHistory();
     final localeVersion = context.read<LocaleSettingsProvider>().configurationVersion;
     setState(() => _isLoading = true);
     try {
@@ -429,7 +481,12 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         _resumo = null;
       });
 
-      if (consolidado) {
+      historySessions = consolidado
+          ? _sessoesDoFiltro.map((s) => s.idSessaoCaixa).toList()
+          : [if (sessaoEmFoco != null) sessaoEmFoco.idSessaoCaixa];
+      if (_caixaService is PagedCaixaService && historySessions.isNotEmpty) {
+        await readHistory();
+      } else if (consolidado) {
         await _carregarMovimentosEResumoConsolidados(_sessoesDoFiltro);
       } else if (sessaoEmFoco != null) {
         await _carregarMovimentosEResumo(sessaoEmFoco.idSessaoCaixa);
@@ -807,15 +864,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
 
   Widget _buildKpis(ThemeData theme) {
     final resumo = _resumo;
-    final String helperMovimentos =
-        _visaoConsolidada
-            ? '${_sessoesDoFiltro.length} caixa(s) abertos'
-            : _usaPeriodoHistoricoPersonalizado
-            ? _txt(
-              'caixa.operacoes.historyPeriodCustomRange',
-              'Intervalo personalizado',
-            )
-            : _historicoPeriodoItemLabel(_periodoHistoricoSelecionado);
+    final helperMovimentos = context.t('cashDay.current');
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 820;
@@ -839,7 +888,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                 highlight: true,
               ),
               helper:
-                  _temCaixaAberto ? 'Caixa em operação' : 'Aguardando abertura',
+                  _temCaixaAberto ? helperMovimentos : 'Aguardando abertura',
               icon: Icons.account_balance_wallet_outlined,
               highlight: true,
             ),
@@ -852,7 +901,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                 animationKey: 'total-entradas',
                 value: resumo?.totalEntradas ?? 0,
               ),
-              helper: 'Recebimentos e suprimentos',
+              helper: helperMovimentos,
               icon: Icons.south_west_rounded,
             ),
             _summaryCard(
@@ -864,7 +913,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                 animationKey: 'total-saidas',
                 value: resumo?.totalSaidas ?? 0,
               ),
-              helper: 'Sangrias e despesas',
+              helper: helperMovimentos,
               icon: Icons.north_east_rounded,
             ),
             _summaryCard(
@@ -1141,6 +1190,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             ),
             icon: Icons.account_balance_wallet_outlined,
           ),
+          if (!_visaoConsolidada && sessao != null && _temCaixaAberto)
+            _miniMetric(theme, title: context.t('cashAge.title'),
+              valueWidget: cashAge(sessao.dataHoraAbertura), icon: Icons.timer_outlined),
         ],
       ),
     );
@@ -1198,7 +1250,11 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   Widget _buildHistorico(ThemeData theme) {
     final tokens = WebThemeTokens.of(context);
     final regionalizacao = context.watch<LocaleSettingsProvider>();
-    final movimentosVisiveis = _movimentosHistoricoFiltrados();
+    final results = historyPage?.rows ?? _movimentosHistoricoFiltrados();
+    final movimentosVisiveis = historyPage == null
+        ? results.skip(historyIndex * 50).take(50).toList()
+        : results;
+    final count = historyPage?.total ?? results.length;
     final opcoesNatureza = _opcoesFiltroHistoricoNatureza();
     final opcoesStatus = _opcoesFiltroHistoricoStatus();
     final opcoesTipo = _opcoesFiltroHistoricoTipo();
@@ -1218,7 +1274,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                 child: _sectionHeader(
                   theme,
                   title: 'Histórico de movimentações',
-                  subtitle: '${movimentosVisiveis.length} registros visíveis.',
+                  subtitle: context
+                      .t('cashAge.visible')
+                      .replaceAll('{n}', regionalizacao.formatInteger(count)),
                   icon: Icons.history_rounded,
                 ),
               ),
@@ -1233,6 +1291,12 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
               spacing: 10,
               runSpacing: 10,
               children: <Widget>[
+                for (final period in [_periodoHoje, _periodoSessao, _periodoIntervaloPersonalizado])
+                  ChoiceChip(
+                    label: Text(_historicoPeriodoItemLabel(period)),
+                    selected: _periodoHistoricoSelecionado == period,
+                    onSelected: (_) => _selecionarPeriodoHistorico(period),
+                  ),
                 SixWebSelectField(
                   width: campoFiltroLargura,
                   label: _txt('caixa.operacoes.historyPeriod', 'Período'),
@@ -1256,8 +1320,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     value: _filtroHistoricoNatureza,
                     options: opcoesNatureza,
                     onSelected:
-                        (value) =>
-                            setState(() => _filtroHistoricoNatureza = value),
+                        (value)
+                            { setState(() => _filtroHistoricoNatureza = value); changePage(0); },
                   ),
                 if (opcoesStatus.length > 1)
                   _buildHistoricoPopupFiltro(
@@ -1267,8 +1331,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     value: _filtroHistoricoStatus,
                     options: opcoesStatus,
                     onSelected:
-                        (value) =>
-                            setState(() => _filtroHistoricoStatus = value),
+                        (value)
+                            { setState(() => _filtroHistoricoStatus = value); changePage(0); },
                   ),
                 if (opcoesTipo.length > 1)
                   _buildHistoricoPopupFiltro(
@@ -1278,7 +1342,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     value: _filtroHistoricoTipo,
                     options: opcoesTipo,
                     onSelected:
-                        (value) => setState(() => _filtroHistoricoTipo = value),
+                        (value) { setState(() => _filtroHistoricoTipo = value); changePage(0); },
                   ),
                 if (opcoesForma.length > 1)
                   _buildHistoricoPopupFiltro(
@@ -1288,8 +1352,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                     value: _filtroHistoricoForma,
                     options: opcoesForma,
                     onSelected:
-                        (value) =>
-                            setState(() => _filtroHistoricoForma = value),
+                        (value)
+                            { setState(() => _filtroHistoricoForma = value); changePage(0); },
                   ),
                 if (_temFiltrosHistoricoAtivos)
                   OutlinedButton.icon(
@@ -1341,22 +1405,21 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
             ),
           ],
           const SizedBox(height: 14),
-          if (movimentosVisiveis.isEmpty)
+          Text(context.t('cashAge.scope')),
+          const SizedBox(height: 8),
+          if (readingHistory)
+            const LinearProgressIndicator()
+          else if (historyError)
+            TextButton(onPressed: readHistory, child: Text(context.t('cashAge.failed') + ' ↻'))
+          else if (movimentosVisiveis.isEmpty)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(18),
               decoration: _softBox(theme),
-              child: Text(
-                _temFiltrosHistoricoAtivos
-                    ? _txt(
-                      'caixa.operacoes.historyNoResultsFiltered',
-                      'Nenhuma movimentação encontrada com os filtros aplicados.',
-                    )
-                    : _txt(
-                      'caixa.operacoes.historyNoResultsToday',
-                      'Nenhuma movimentação registrada hoje.',
-                    ),
-              ),
+              child: CashEmpty(historyPage?.sessionTotal ?? _movimentos.length, regionalizacao.formatInteger(historyPage?.sessionTotal ?? _movimentos.length),
+                _periodoHistoricoSelecionado == _periodoHoje &&
+                _filtroHistoricoNatureza == null && _filtroHistoricoStatus == null &&
+                _filtroHistoricoTipo == null && _filtroHistoricoForma == null, _limparFiltrosHistorico),
             )
           else
             ListView.separated(
@@ -1368,6 +1431,8 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
                   (context, index) =>
                       _buildMovimentoCard(theme, movimentosVisiveis[index]),
             ),
+          if (!readingHistory && !historyError)
+            CashPages(historyIndex, count, changePage),
         ],
       ),
     );
@@ -1682,7 +1747,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
               ),
               _checkItem(
                 theme,
-                checked: _movimentos.isNotEmpty,
+                checked: (historyPage?.sessionTotal ?? _movimentos.length) > 0,
                 title: 'Movimentações registradas',
               ),
               _checkItem(
@@ -2193,7 +2258,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   bool get _temFiltrosHistoricoAtivos =>
-      _periodoHistoricoSelecionado != _periodoHoje ||
+      _periodoHistoricoSelecionado != _periodoSessao ||
       _filtroHistoricoNatureza != null ||
       _filtroHistoricoStatus != null ||
       _filtroHistoricoTipo != null ||
@@ -2205,7 +2270,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   void _limparFiltrosHistorico() {
     setState(() {
       final DateTime hoje = _hojeNormalizado();
-      _periodoHistoricoSelecionado = _periodoHoje;
+      _periodoHistoricoSelecionado = _periodoSessao;
       _dataHistoricoInicial = hoje;
       _dataHistoricoFinal = hoje;
       _dataHistoricoInicioPersonalizada = hoje;
@@ -2215,14 +2280,15 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       _filtroHistoricoTipo = null;
       _filtroHistoricoForma = null;
     });
+    changePage(0);
   }
 
   List<MovimentoCaixa> _movimentosHistoricoFiltrados() {
     Iterable<MovimentoCaixa> movimentos = _movimentos;
-    final DateTimeRange periodo = _resolverPeriodoHistoricoSelecionado();
-    movimentos = movimentos.where(
-      (m) => _isWithinDateRange(m.dataHoraMovimento, periodo),
-    );
+    if (_periodoHistoricoSelecionado != _periodoSessao) {
+      final periodo = _resolverPeriodoHistoricoSelecionado();
+      movimentos = movimentos.where((m) => _isWithinDateRange(m.dataHoraMovimento, periodo));
+    }
 
     if (_filtroHistoricoNatureza != null) {
       movimentos = movimentos.where(
@@ -2269,7 +2335,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         return DateTimeRange(start: hoje, end: hoje);
       case _periodoUltimos7Dias:
         return DateTimeRange(
-          start: hoje.subtract(const Duration(days: 6)),
+          start: DateTime(hoje.year, hoje.month, hoje.day - 6),
           end: hoje,
         );
       case _periodoEsteMes:
@@ -2302,13 +2368,14 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       case _periodoUltimos30Dias:
       default:
         return DateTimeRange(
-          start: hoje.subtract(const Duration(days: 29)),
+          start: DateTime(hoje.year, hoje.month, hoje.day - 29),
           end: hoje,
         );
     }
   }
 
   void _sincronizarPeriodoHistoricoComDatas() {
+    if (_periodoHistoricoSelecionado == _periodoSessao) return;
     final DateTimeRange periodo = _resolverPeriodoHistoricoSelecionado();
     _dataHistoricoInicial = periodo.start;
     _dataHistoricoFinal = periodo.end;
@@ -2334,6 +2401,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       }
       _sincronizarPeriodoHistoricoComDatas();
     });
+    changePage(0);
   }
 
   Future<void> _selecionarDataHistoricoPersonalizada({
@@ -2370,10 +2438,13 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
       }
       _sincronizarPeriodoHistoricoComDatas();
     });
+    changePage(0);
   }
 
   String _historicoPeriodoItemLabel(String periodo) {
     switch (periodo) {
+      case _periodoSessao:
+        return context.t('cashDay.current');
       case _periodoHoje:
         return _txt('caixa.operacoes.historyPeriodToday', 'Hoje');
       case _periodoUltimos7Dias:
@@ -2409,12 +2480,12 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         return value;
       }
     }
-    return _periodoHoje;
+    return _periodoSessao;
   }
 
   List<_HistoricoFiltroOption> _opcoesFiltroHistoricoNatureza() {
     final Set<String> naturezas =
-        _movimentos
+        (historyPage?.options ?? _movimentos)
             .map((m) => _normalizeHistoricoFiltro(m.natureza))
             .where((value) => value.isNotEmpty)
             .toSet();
@@ -2431,7 +2502,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
 
   List<_HistoricoFiltroOption> _opcoesFiltroHistoricoStatus() {
     final Map<String, String> labels = <String, String>{};
-    for (final movimento in _movimentos) {
+    for (final movimento in (historyPage?.options ?? _movimentos)) {
       final value = _normalizeHistoricoFiltro(movimento.status);
       if (value.isEmpty || labels.containsKey(value)) continue;
       labels[value] = _labelStatusMovimento(movimento.status);
@@ -2463,7 +2534,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
 
   List<_HistoricoFiltroOption> _opcoesFiltroHistoricoTipo() {
     final Map<String, String> labels = <String, String>{};
-    for (final movimento in _movimentos) {
+    for (final movimento in (historyPage?.options ?? _movimentos)) {
       final value = _normalizeHistoricoFiltro(movimento.tipoMovimento);
       if (value.isEmpty || labels.containsKey(value)) continue;
       labels[value] = _labelTipo(movimento.tipoMovimento);
@@ -2481,7 +2552,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
 
   List<_HistoricoFiltroOption> _opcoesFiltroHistoricoForma() {
     final Map<String, String> labels = <String, String>{};
-    for (final movimento in _movimentos) {
+    for (final movimento in (historyPage?.options ?? _movimentos)) {
       final value = _chaveFiltroHistoricoForma(movimento);
       if (value.isEmpty || labels.containsKey(value)) continue;
       labels[value] = _descricaoTipoRecebimentoMovimento(movimento);
@@ -2749,6 +2820,11 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
         ),
       );
 
+      if (_caixaService is PagedCaixaService) {
+        historyIndex = 0;
+        await readHistory();
+        return;
+      }
       final List<MovimentoCaixa> movimentos = await _caixaService
           .listarMovimentacoes(sessaoAtual.idSessaoCaixa);
       final InformacoesCaixaComSomatorioResponse movimentosComSomatorio =
@@ -2799,6 +2875,11 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   }
 
   Future<void> _confirmarEncerramentoSessao() async {
+    if (_caixaService is PagedCaixaService &&
+        (historyError || _resumo == null || readingHistory)) {
+      _mostrarErro(context.t('cashAge.failed'));
+      return;
+    }
     if (!_temCaixaAberto) {
       _mostrarAvisoCaixaNaoAberto();
       return;
@@ -3323,13 +3404,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   String _formatDateTime(String? value) {
     if (value == null || value.isEmpty) return '--';
     try {
-      final dateTime = DateTime.parse(value);
-      final dd = dateTime.day.toString().padLeft(2, '0');
-      final mm = dateTime.month.toString().padLeft(2, '0');
-      final yyyy = dateTime.year.toString();
-      final hh = dateTime.hour.toString().padLeft(2, '0');
-      final min = dateTime.minute.toString().padLeft(2, '0');
-      return '$dd/$mm/$yyyy às $hh:$min';
+      return context.read<LocaleSettingsProvider>().formatDateTime(cashInstant(value)!);
     } catch (_) {
       return value;
     }
@@ -3338,7 +3413,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage> {
   bool _isWithinDateRange(String? value, DateTimeRange range) {
     if (value == null || value.isEmpty) return false;
     try {
-      final DateTime dateTime = DateTime.parse(value);
+      final dateTime = context.read<LocaleSettingsProvider>().instantInCompany(cashInstant(value)!);
       final DateTime current = DateTime(
         dateTime.year,
         dateTime.month,

@@ -252,6 +252,13 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _openMetric(WorkspaceHomeSection section, String key) async {
+    if (section == WorkspaceHomeSection.cash && key == 'today') {
+      final access = context.read<ColaboradorAutorizacoesProvider>();
+      if (WebNavigationPermissionAdapter.canApplySidebarFiltering(access) &&
+          !_navigationItemsContainDestination(_webNavigationItemsPermitidos(access), WebNavigationDestination.cash)) return;
+      await _abrirOperacoesCaixa(todayOnly: true);
+      return;
+    }
     final query = TodayQuery(section, key);
     if (section == WorkspaceHomeSection.stock) {
       try {
@@ -278,6 +285,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   ModuloCentralPDV? _moduloRetornoOperacoesCaixa;
   bool _abrindoCaixaParaVenda = false;
+  bool _cashTodayOnly = false;
 
   final _autorizada = VendaAutorizada();
   final List<Map<String, dynamic>> _produtosSelecionados =
@@ -1766,6 +1774,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   Future<void> _abrirOperacoesCaixa({
     ModuloCentralPDV retorno = ModuloCentralPDV.seletor,
     bool abrirParaVenda = false,
+    bool todayOnly = false,
   }) async {
     final ProcedureFlowResult result = await _procedureCoordinator.execute(
       context: context,
@@ -1774,6 +1783,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     if (!mounted || !result.shouldContinue) return;
     setState(() {
       _abrindoCaixaParaVenda = abrirParaVenda;
+      _cashTodayOnly = todayOnly;
       _moduloRetornoOperacoesCaixa = retorno;
       _moduloAtual = ModuloCentralPDV.operacoesCaixa;
     });
@@ -3297,6 +3307,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         return Expanded(
           child: OperacoesCaixaWebPage(
             key: ValueKey(aberturaPdv),
+            todayOnly: _cashTodayOnly,
             caixaService: _caixaService,
             onCaixaDisponivelParaVenda: aberturaPdv ? _voltarDeOperacoesCaixa : null,
             embedded: true,

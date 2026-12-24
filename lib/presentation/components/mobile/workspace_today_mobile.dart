@@ -212,7 +212,11 @@ class _MobileBlock extends StatelessWidget {
     final locale = context.watch<LocaleSettingsProvider>();
     final home = state.data;
     if (section == WorkspaceHomeSection.cash && home?.cash.dashboard != null) {
-      return CashTodayMobile(provider: provider, onOpen: onOpen);
+      return CashTodayMobile(
+        provider: provider,
+        onOpen: onOpen,
+        onToday: onMetric == null ? null : () => onMetric!('today'),
+      );
     }
 
     return Container(

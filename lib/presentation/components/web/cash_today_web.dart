@@ -10,9 +10,10 @@ import '../cash_atoms.dart';
 import '../today_visuals.dart';
 
 class CashTodayWeb extends StatelessWidget {
-  const CashTodayWeb({super.key, required this.provider, this.onOpen});
+  const CashTodayWeb({super.key, required this.provider, this.onOpen, this.onToday});
   final WorkspaceHomeProvider provider;
   final VoidCallback? onOpen;
+  final VoidCallback? onToday;
   @override
   Widget build(BuildContext context) {
     final block = provider.block(WorkspaceHomeSection.cash);
@@ -77,6 +78,12 @@ class CashTodayWeb extends StatelessWidget {
                                   const CloseButton(),
                                 ],
                               ),
+                              if (!fresh.session && onToday != null && selection.group == null &&
+                                  ['receipts', 'expenses', 'sales', 'reversals'].contains(key))
+                                TextButton(
+                                  onPressed: () { Navigator.pop(ctx); onToday!(); },
+                                  child: Text('${c.t("web.navigation.operations.cash")} · ${ui.t("today")}'),
+                                ),
                               const Divider(),
                               Flexible(
                                 child:
@@ -164,7 +171,7 @@ class CashTodayWeb extends StatelessWidget {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              "${oldest['operator']} · ${u.elapsed(oldest['minutes'])}",
+                              "${oldest['operator']} · ${u.age(oldest)}",
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: theme.mutedText),
                             ),

@@ -268,7 +268,13 @@ class _TodayCardState extends State<_TodayCard> {
     final section = widget.section;
     final home = state.data;
     if (section == WorkspaceHomeSection.cash && home?.cash.dashboard != null) {
-      return CashTodayWeb(provider: widget.provider, onOpen: widget.onOpen);
+      return CashTodayWeb(
+        provider: widget.provider,
+        onOpen: widget.onOpen,
+        onToday: widget.onMetric == null
+            ? null
+            : () => widget.onMetric!('today'),
+      );
     }
     final title = context.t('homeToday.${section.jsonKey}');
     final icon = todayIcon(section);

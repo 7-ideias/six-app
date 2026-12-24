@@ -1,3 +1,4 @@
+import 'cash_history_widgets.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -129,12 +130,16 @@ class CashUi {
         : '$m min';
   }
 
+  String age(CashRow row) => row['businessDays'] is int
+      ? cashAgeLabel(context, row['businessDays'] as int, locale.formatInteger(row['businessDays'] as int))
+      : "${t('age')} ${elapsed(row['minutes'])}";
+
   String alert(CashRow a) => [
     if ((a['name'] ?? '') != '') a['name'],
-    [
-      t(a['code']),
-      if (['age', 'idle'].contains(a['code'])) elapsed(a['minutes']),
-    ].join(' '),
+    if (a['code'] == 'age')
+      age(a)
+    else
+      [t(a['code']), if (a['code'] == 'idle') elapsed(a['minutes'])].join(' '),
   ].join(' · ');
   String label(String k) =>
       k == 'reversals' ? "${t(k)} (${view.period?['reversed']})" : t(k);
@@ -289,7 +294,7 @@ class CashUi {
       money(r[view.session ? 'current' : 'today']),
       detail:
           r['closed'] == null
-              ? "${t('age')} ${elapsed(r['minutes'])}"
+              ? age(r)
               : "${t('closed')} · ${date(r['closed'])}",
       tap: view.period == null ? null : tap,
     ),

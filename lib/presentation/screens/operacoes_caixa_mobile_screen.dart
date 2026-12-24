@@ -1,3 +1,6 @@
+import '../components/cash_calendar.dart';
+import '../components/cash_history_widgets.dart';
+import '../../data/models/cash_history.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
 import '../../data/services/caixa/caixa_api_client.dart' show CaixaApiException;
 import 'package:flutter/material.dart';
@@ -33,6 +36,7 @@ class OperacoesCaixaMobileScreen extends StatefulWidget {
     this.aberturaParaVenda = false,
     this.idCaixaInicial,
     this.idMovimentoInicial,
+    this.todayOnly = false,
     this.caixaService,
     this.usuarioAtualLoader,
     this.collaboratorNameProvider,
@@ -42,6 +46,7 @@ class OperacoesCaixaMobileScreen extends StatefulWidget {
   final bool aberturaParaVenda;
   final String? idCaixaInicial;
   final String? idMovimentoInicial;
+  final bool todayOnly;
   final CaixaService? caixaService;
   final OperacoesCaixaUsuarioLoader? usuarioAtualLoader;
   final OperacoesCaixaCollaboratorNameProvider? collaboratorNameProvider;
@@ -53,7 +58,7 @@ class OperacoesCaixaMobileScreen extends StatefulWidget {
 }
 
 class _OperacoesCaixaMobileScreenState
-    extends State<OperacoesCaixaMobileScreen> {
+    extends State<OperacoesCaixaMobileScreen> with CashCalendar<OperacoesCaixaMobileScreen> {
   static Color get _backgroundColor => SixMobilePalette.background;
   static Color get _primaryColor => SixMobilePalette.primary;
   static Color get _secondaryColor => SixMobilePalette.secondary;
@@ -156,6 +161,7 @@ class _OperacoesCaixaMobileScreenState
   @override
   void initState() {
     super.initState();
+    _mostrarApenasHoje = widget.todayOnly;
     _caixaService = widget.caixaService ?? CaixaModule.operacoes;
     _usuarioAtualLoader =
         widget.usuarioAtualLoader ??
@@ -293,13 +299,53 @@ class _OperacoesCaixaMobileScreenState
     }
   }
 
+  @override
+  CaixaService get historyService => _caixaService;
+
+  @override
+  CashHistoryQuery historyQuery(String zone) {
+    final range = _mobileRange;
+    return CashHistoryQuery(
+      historySessions,
+      zone,
+      page: historyIndex,
+      start: range?.start,
+      end: range?.end,
+    );
+  }
+
+  @override
+  void applyHistory(CashHistoryPage data) {
+    _movimentos = data.rows;
+    _movimentosComSomatorio = data.methods;
+    _resumo = data.summary;
+  }
+
+  @override
+  void finishHistory() {
+    _loadingMovimentos = _loadingSomatorio = _loadingResumo = false;
+  }
+
   Future<void> _abrirCaixaInicial() async {
     await _carregarDadosIniciais(idCaixaPreferencial: widget.idCaixaInicial);
     final id = widget.idMovimentoInicial;
     if (!mounted || id == null) return;
-    final movimento = _movimentos
+    var movimento = _movimentos
         .where((item) => item.idMovimento == id)
         .firstOrNull;
+    final service = _caixaService;
+    if (movimento == null &&
+        service is PagedCaixaService &&
+        historySessions.isNotEmpty) {
+      try {
+        final result = await service.history(CashHistoryQuery(historySessions,
+            context.read<LocaleSettingsProvider>().timeZone, movement: id));
+        movimento = result.rows.firstOrNull;
+      } catch (_) {
+        // The movement may no longer be available to this operator.
+      }
+      if (!mounted) return;
+    }
     if (movimento == null) {
       _snack(context.t('sale.movementUnavailable'));
       return;
@@ -308,6 +354,7 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Future<void> _carregarDadosIniciais({String? idCaixaPreferencial}) async {
+    resetHistory();
     final localeVersion = context.read<LocaleSettingsProvider>().configurationVersion;
     if (mounted) {
       setState(() {
@@ -479,7 +526,12 @@ class _OperacoesCaixaMobileScreenState
         }
       });
 
-      if (consolidado) {
+      historySessions = consolidado
+          ? _sessoesDoFiltro.map((s) => s.idSessaoCaixa).toList()
+          : [if (sessaoEmFoco != null) sessaoEmFoco.idSessaoCaixa];
+      if (_caixaService is PagedCaixaService && historySessions.isNotEmpty) {
+        await readHistory();
+      } else if (consolidado) {
         await _carregarMovimentosEResumoConsolidados(_sessoesDoFiltro);
       } else if (sessaoEmFoco != null) {
         await _carregarMovimentosEResumo(sessaoEmFoco.idSessaoCaixa);
@@ -1131,6 +1183,12 @@ class _OperacoesCaixaMobileScreenState
                   ),
                 ),
               ] else if (sessao != null && _temCaixaAberto) ...<Widget>[
+                const SizedBox(height: 10),
+                Material(
+                  color: Theme.of(context).colorScheme.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(padding: const EdgeInsets.symmetric(horizontal:12,vertical:8),
+                    child: cashAge(sessao.dataHoraAbertura))),
                 SizedBox(height: 10),
                 _CaixaHeroCarousel(
                   semanticLabel: _txt(
@@ -1845,7 +1903,7 @@ class _OperacoesCaixaMobileScreenState
           title: _txt('caixa.operacoes.mobile.cashOpen', 'Caixa aberto'),
         ),
         _checkItem(
-          checked: _movimentos.isNotEmpty,
+          checked: (historyPage?.sessionTotal ?? _movimentos.length) > 0,
           title: _txt(
             'caixa.operacoes.mobile.hasMovements',
             'Movimentações registradas',
@@ -2160,60 +2218,74 @@ class _OperacoesCaixaMobileScreenState
     );
   }
 
-  Widget _buildHistorico() {
-    final List<MovimentoCaixa> movimentosVisiveis =
-        _mostrarApenasHoje
-            ? _movimentos
-                .where(
-                  (MovimentoCaixa movimento) =>
-                      _isSameDay(movimento.dataHoraMovimento, _nowProvider()),
-                )
-                .toList(growable: false)
-            : _movimentos;
+  DateTimeRange? _customRange;
 
+  DateTimeRange? get _mobileRange {
+    if (!_mostrarApenasHoje) return _customRange;
+    final locale = context.read<LocaleSettingsProvider>();
+    final now = widget.nowProvider == null
+        ? locale.calendarNow
+        : _nowProvider();
+    final date = DateTime(now.year, now.month, now.day);
+    return DateTimeRange(start: date, end: date);
+  }
+
+  void _setPeriod({bool today = false, DateTimeRange? range}) {
+    _customRange = range;
+    _mostrarApenasHoje = today;
+    changePage(0);
+  }
+
+  Future<void> _pickPeriod() async {
+    final now = context.read<LocaleSettingsProvider>().calendarNow;
+    final chosen = await showDateRangePicker(context:context,firstDate:DateTime(1900),
+      lastDate:DateTime(now.year+1,12,31), currentDate:now, initialDateRange:_customRange);
+    if(mounted && chosen!=null) _setPeriod(range:chosen);
+  }
+
+  Widget _buildHistorico() {
+    final locale = context.watch<LocaleSettingsProvider>();
+    final range = _mobileRange;
+    final results =
+        historyPage?.rows ??
+        (range == null
+            ? _movimentos
+            : _movimentos.where((item) {
+                final instant = cashInstant(item.dataHoraMovimento);
+                if (instant == null) return false;
+                final time = locale.instantInCompany(instant);
+                final date = DateTime(time.year, time.month, time.day);
+                return !date.isBefore(range.start) && !date.isAfter(range.end);
+              }).toList());
+    final count = historyPage?.total ?? results.length;
+    final rows = historyPage == null
+        ? results.skip(historyIndex * 50).take(50)
+        : results;
     return _sectionCard(
-      icon: Icons.history_rounded,
-      title: _txt('caixa.operacoes.mobile.history', 'Histórico'),
-      subtitle:
-          _loadingMovimentos && movimentosVisiveis.isEmpty
-              ? _txt(
-                'caixa.operacoes.mobile.loadingMovements',
-                'Carregando movimentações.',
-              )
-              : '${movimentosVisiveis.length} ${_txt('caixa.operacoes.mobile.visibleRecords', 'registro(s) visível(is).')}',
-      trailing: FilterChip(
-        label: Text(_txt('caixa.operacoes.mobile.onlyToday', 'Hoje')),
-        selected: _mostrarApenasHoje,
-        onSelected:
-            _busy
-                ? null
-                : (bool value) => setState(() => _mostrarApenasHoje = value),
-      ),
-      child:
-          _loadingMovimentos && movimentosVisiveis.isEmpty
-              ? _historicoSkeleton()
-              : movimentosVisiveis.isEmpty
-              ? _stateMessage(
-                icon: Icons.receipt_long_outlined,
-                title: _txt(
-                  'caixa.operacoes.mobile.emptyHistoryTitle',
-                  'Nenhuma movimentação',
-                ),
-                message: _txt(
-                  'caixa.operacoes.mobile.emptyHistoryMessage',
-                  'Os lançamentos aparecerão aqui após a abertura do caixa.',
-                ),
-              )
-              : Column(
-                children: movimentosVisiveis
-                    .map(
-                      (MovimentoCaixa movimento) => Padding(
-                        padding: EdgeInsets.only(bottom: 10),
-                        child: _movimentoCard(movimento),
-                      ),
-                    )
-                    .toList(growable: false),
-              ),
+      icon:Icons.history_rounded,
+      title:_txt('caixa.operacoes.mobile.history','Histórico'),
+      subtitle:context.t('cashAge.visible').replaceAll('{n}',locale.formatInteger(count)),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(context.t('cashAge.scope')),
+        Wrap(spacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          ChoiceChip(label:Text(context.t('cashDay.today')),selected:_mostrarApenasHoje,
+            onSelected: _busy?null:(v)=>_setPeriod(today:v)),
+          ChoiceChip(label:Text(context.t('cashDay.current')),selected:range==null,
+            onSelected:_busy?null:(_)=>_setPeriod()),
+          ChoiceChip(label:Text(_customRange==null?context.t('caixa.operacoes.historyPeriodCustomRange'):
+            '${locale.formatDate(_customRange!.start)} – ${locale.formatDate(_customRange!.end)}'),
+            selected:_customRange!=null,onSelected:_busy?null:(_)=>_pickPeriod()),
+          if(range!=null)TextButton.icon(icon:const Icon(Icons.filter_alt_off_outlined),
+            onPressed:_busy?null:()=>_setPeriod(),label:Text(context.t('caixa.operacoes.historyClearFilters'))),
+        ]),
+        if(readingHistory || _loadingMovimentos) _historicoSkeleton()
+        else if(historyError) TextButton(onPressed:readHistory,child:Text(context.t('cashAge.failed')+' ↻'))
+        else if(rows.isEmpty) CashEmpty(historyPage?.sessionTotal ?? _movimentos.length, locale.formatInteger(historyPage?.sessionTotal ?? _movimentos.length),_mostrarApenasHoje,()=>_setPeriod())
+        else ...[
+          for(final item in rows) Padding(padding:const EdgeInsets.only(bottom:10),child:_movimentoCard(item)),
+          CashPages(historyIndex,count,changePage),
+        ]
+      ]),
     );
   }
 
@@ -3996,6 +4068,11 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Future<bool> _fecharCaixa() async {
+    if (_caixaService is PagedCaixaService &&
+        (historyError || _resumo == null || readingHistory)) {
+      _snack(context.t('cashAge.failed'));
+      return false;
+    }
     if (!_temCaixaAberto) {
       _snack(
         _txt(
@@ -4665,20 +4742,11 @@ class _OperacoesCaixaMobileScreenState
 
   String _formatarDataHora(String? value) {
     if (value == null || value.isEmpty) return '--';
-    final DateTime? dateTime = DateTime.tryParse(value);
+    final DateTime? dateTime = cashInstant(value);
     if (dateTime == null) return value;
     final LocaleSettingsProvider localeSettings =
         context.read<LocaleSettingsProvider>();
     return '${localeSettings.formatDate(dateTime)} ${localeSettings.formatTime(dateTime)}';
-  }
-
-  bool _isSameDay(String? value, DateTime other) {
-    if (value == null || value.isEmpty) return false;
-    final DateTime? dateTime = DateTime.tryParse(value);
-    if (dateTime == null) return false;
-    return dateTime.year == other.year &&
-        dateTime.month == other.month &&
-        dateTime.day == other.day;
   }
 
   String _mensagemErro(Object error) {
