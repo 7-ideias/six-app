@@ -497,7 +497,8 @@ void main() {
       ],
     );
 
-    expect(find.text('Editar produtos'), findsOneWidget);
+    expect(find.text('Editar produtos'), findsNothing);
+    expect(find.text('Produtos'), findsWidgets);
     expect(
       find.byKey(const ValueKey<String>('produto-web-quick-todos')),
       findsOneWidget,
@@ -568,6 +569,70 @@ void main() {
     expect(find.text('Carregador Turbo'), findsOneWidget);
     expect(find.text('Cabo USB-C'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('Produtos ordena, personaliza e abre detalhes ($theme)', (tester) async {
+      await _pumpCatalog(
+        tester,
+        size: const Size(1440, 900),
+        themeMode: theme,
+        viewMode: ModoDeExibicaoUsuario.lista,
+        products: [
+          _produto(id:'a', nome:'Adaptador', codigo:'990', categoria:'Cabos', preco:100, quantidadeEstoque:1),
+          _produto(id:'b', nome:'Bateria', codigo:'101', categoria:'Peças', preco:9, quantidadeEstoque:1),
+        ],
+        services: [],
+      );
+      Future<void> click(Finder target) async {
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+      double y(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(find.text('Ordenação'), findsNothing);
+      expect(find.text('Editar'), findsNothing);
+      expect(find.byTooltip('Editar'), findsNWidgets(2));
+      expect(y('Adaptador'), lessThan(y('Bateria')));
+      await click(find.byKey(const ValueKey('ordenar-price')));
+      expect(y('Bateria'), lessThan(y('Adaptador')));
+      await click(find.byKey(const ValueKey('ordenar-price')));
+      expect(y('Adaptador'), lessThan(y('Bateria')));
+      await click(find.text('Colunas'));
+      await click(find.byKey(const ValueKey('campo-price')));
+      await click(find.byKey(const ValueKey('campo-sku')));
+      await click(find.text('Aplicar'));
+      expect(find.text('SKU'), findsOneWidget);
+      expect(find.text('Preço'), findsNothing);
+      await click(find.text('Bateria'));
+      expect(find.text('Detalhes'), findsOneWidget);
+      expect(find.text('Editar'), findsOneWidget);
+      await click(find.descendant(of:find.byType(AlertDialog), matching:find.byIcon(Icons.close)));
+      await click(find.byTooltip('Detalhes').first);
+      expect(find.text('Detalhes'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Consulta sem edição mantém a busca e os filtros alinhados', (tester) async {
+    _preferencias(ModoDeExibicaoUsuario.lista);
+    await tester.binding.setSurfaceSize(const Size(1366, 768));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_buildTestApp(
+      products: [
+        _produto(id: 'a', nome: 'Adaptador', codigo: '01', categoria: 'Cabos', preco: 80, quantidadeEstoque: 1),
+      ],
+      child: const Scaffold(body: ProdutoListaBody(modoEdicao: true)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Editar'), findsNothing);
+    final center = tester.getCenter(find.byKey(const ValueKey('produto-web-search-field'))).dy;
+    for (final label in ['Categoria', 'Status', 'Marcadores']) {
+      expect(tester.getCenter(find.text(label).first).dy, closeTo(center, 18));
+    }
+    await tester.tap(find.text('Adaptador'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detalhes'), findsOneWidget);
+    expect(find.text('Editar'), findsNothing);
   });
 
   testWidgets('catalogo web renderiza sem excecao em larguras de referencia', (
@@ -811,7 +876,10 @@ Future<void> _pumpCatalog(
       themeMode: themeMode,
       products: products,
       services: services,
-      child: const Scaffold(body: ProdutoListaBody(modoEdicao: true)),
+      child: ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
+        create: (_) => _EditorCatalogo(),
+        child: const Scaffold(body: ProdutoListaBody(modoEdicao: true)),
+      ),
     ),
   );
 
@@ -998,4 +1066,9 @@ class _PermissoesDoPdv extends ColaboradorAutorizacoesProvider {
     notifyListeners();
     return true;
   }
+}
+
+class _EditorCatalogo extends ColaboradorAutorizacoesProvider {
+  @override
+  bool get podeEditarProduto => true;
 }
