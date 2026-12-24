@@ -1,3 +1,4 @@
+import '../components/web/six_web_recebimento_caixa_dialog.dart';
 import '../components/novo_acesso.dart' show registrarEspacoFinanceiroVisivel;
 import 'package:sixpos/presentation/components/today_page_items.dart';
 import 'package:sixpos/data/models/today_query.dart';
@@ -1652,6 +1653,9 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       if (mounted) setState(() => _executandoAcao = false);
     }
     if (!mounted) return;
+    final fluxo = fluxoWeb(context, consultar: _buscarIdSessaoCaixaAberta);
+    final exigeCaixa = !pagamento && _service.espacoFinanceiro == 'EMPRESA';
+    if (exigeCaixa && (!await fluxo.preparar() || !mounted)) return;
     final resultado = await SixWebRecebimentoDialog.show(
       context,
       destinosFinanceiros: destinosFinanceiros,
@@ -1668,58 +1672,78 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       contato: item['contato']?.toString(),
       valorAberto: dadosBaixa.valorAberto,
       pagamento: pagamento,
-      tipoInicial: parcialInicial
-          ? SixWebRecebimentoTipo.parcial
-          : SixWebRecebimentoTipo.total,
+      tipoInicial:
+          parcialInicial
+              ? SixWebRecebimentoTipo.parcial
+              : SixWebRecebimentoTipo.total,
       codigoTipoInicial: item['codigoTipoRecebimento']?.toString(),
       caixaApiClient: _caixaApiClient,
       dadosBaixa: dadosBaixa,
       agendaService: _service,
       fecharAoFalhar: recemSalvo,
       onConfirm: (resultado) async {
-        final dataLiquidacao = resultado.dataLiquidacao ??
+        final dataLiquidacao =
+            resultado.dataLiquidacao ??
             context.read<LocaleSettingsProvider>().calendarNow;
         final contaFinanceiraId =
             resultado.recebimentos.first.contaFinanceiraId;
-        final String? idSessaoCaixa = _service.espacoFinanceiro == 'PESSOAL'
-            ? null
-            : await _buscarIdSessaoCaixaAberta();
-        if (resultado.total) {
-          await _acoesService.executarTotal(
-            idLancamento: item['id'].toString(),
-            request: AgendaFinanceiraLiquidacaoRequest(
-              contaFinanceiraId: contaFinanceiraId,
-              tipoLiquidacao: 'TOTAL',
-              dataLiquidacao: dataLiquidacao,
-              classificacao: resultado.classificacao,
-              valorLiquidado: resultado.valor,
-              desconto: resultado.desconto,
-              acrescimo: resultado.acrescimo,
-              formaPagamentoRealizada: resultado.codigoTipoRecebimento,
-              recebimentos: resultado.recebimentos,
-              observacoes: resultado.observacao,
-              referenciaExterna: item['id']?.toString(),
-              idSessaoCaixa: idSessaoCaixa,
-            ),
-          );
-        } else {
-          await _acoesService.executarAbatimento(
-            idLancamento: item['id'].toString(),
-            request: AgendaFinanceiraParcialRequest(
-              contaFinanceiraId: contaFinanceiraId,
-              tipoLiquidacao: 'PARCIAL',
-              dataLiquidacao: dataLiquidacao,
-              classificacao: resultado.classificacao,
-              valorLiquidado: resultado.valor,
-              desconto: resultado.desconto,
-              acrescimo: resultado.acrescimo,
-              formaPagamentoRealizada: resultado.codigoTipoRecebimento,
-              recebimentos: resultado.recebimentos,
-              observacoes: resultado.observacao,
-              idSessaoCaixa: idSessaoCaixa,
-            ),
-          );
+        Future<void> enviar(String? idSessaoCaixa) async {
+          if (resultado.total) {
+            await _acoesService.executarTotal(
+              idLancamento: item['id'].toString(),
+              request: AgendaFinanceiraLiquidacaoRequest(
+                contaFinanceiraId: contaFinanceiraId,
+                tipoLiquidacao: 'TOTAL',
+                dataLiquidacao: dataLiquidacao,
+                classificacao: resultado.classificacao,
+                valorLiquidado: resultado.valor,
+                desconto: resultado.desconto,
+                acrescimo: resultado.acrescimo,
+                formaPagamentoRealizada: resultado.codigoTipoRecebimento,
+                recebimentos: resultado.recebimentos,
+                observacoes: resultado.observacao,
+                referenciaExterna: item['id']?.toString(),
+                idSessaoCaixa: idSessaoCaixa,
+              ),
+            );
+          } else {
+            await _acoesService.executarAbatimento(
+              idLancamento: item['id'].toString(),
+              request: AgendaFinanceiraParcialRequest(
+                contaFinanceiraId: contaFinanceiraId,
+                tipoLiquidacao: 'PARCIAL',
+                dataLiquidacao: dataLiquidacao,
+                classificacao: resultado.classificacao,
+                valorLiquidado: resultado.valor,
+                desconto: resultado.desconto,
+                acrescimo: resultado.acrescimo,
+                formaPagamentoRealizada: resultado.codigoTipoRecebimento,
+                recebimentos: resultado.recebimentos,
+                observacoes: resultado.observacao,
+                idSessaoCaixa: idSessaoCaixa,
+              ),
+            );
+          }
         }
+
+        if (!exigeCaixa) {
+          await enviar(null);
+          return;
+        }
+        await fluxo.executar(
+          referencia: 'AGENDA:${item["id"]}',
+          saldo: dadosBaixa!.valorAberto,
+          saldoAtual: () async {
+            final atual = await _service.buscarDetalheLancamento(
+              item['id'].toString(),
+            );
+            if (atual.isEmpty) return null;
+            return AgendaBaixaDados.encerrada(atual)
+                ? 0.0
+                : AgendaBaixaDados.fromDetalhe(atual, item).valorAberto;
+          },
+          enviar: enviar,
+        );
       },
     );
     if (!mounted) return;

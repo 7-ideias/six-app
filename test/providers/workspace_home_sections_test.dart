@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sixpos/core/services/connection_monitor.dart';
@@ -6,6 +7,28 @@ import 'package:sixpos/domain/services/workspace_home/workspace_home_service.dar
 import 'package:sixpos/providers/workspace_home_provider.dart';
 
 void main() {
+  test(
+    'cash-only loads never fan out and privacy stays on this user and device',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final service = _Sections()..automatic = true;
+      final first = WorkspaceHomeProvider(service: service, cashOnly: true);
+      await first.load();
+      expect(service.calls, [WorkspaceHomeSection.cash]);
+      await first.privacy();
+      first.dispose();
+      final second = WorkspaceHomeProvider(service: service, cashOnly: true);
+      addTearDown(second.dispose);
+      await second.load();
+      expect(second.hidden, isTrue);
+      await second.refreshCash(staleOnly: true);
+      expect(service.calls, hasLength(2));
+      service.scope = 'other|company-a';
+      await second.reload();
+      expect(second.hidden, isFalse);
+      expect(service.calls.toSet(), {WorkspaceHomeSection.cash});
+    },
+  );
   test(
     'sem acesso, reconexão e retorno dos atalhos não consultam Meu dia',
     () async {

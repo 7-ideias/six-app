@@ -21,6 +21,8 @@ class ConnectionMonitor extends ChangeNotifier {
   bool get blocked =>
       state == LinkState.unreachable || state == LinkState.unavailable;
   bool get paused => blocked || state == LinkState.checking;
+  static const _gracePeriod = Duration(seconds: 30);
+  DateTime? _socketFailureSince;
   bool _socketLost = false;
   bool _running = false;
   bool _checking = false;
@@ -55,6 +57,7 @@ class ConnectionMonitor extends ChangeNotifier {
   void start() {
     if (_running) return;
     _running = true;
+    _scheduleSocketNotice();
     check();
   }
 
@@ -67,18 +70,28 @@ class ConnectionMonitor extends ChangeNotifier {
   }
 
   void socket(bool lost) {
-    _socketGrace?.cancel();
     if (!lost) {
+      _socketGrace?.cancel();
+      _socketFailureSince = null;
       _socketLost = false;
       if (state == LinkState.limited) _set(LinkState.online);
       return;
     }
-    if (_socketLost) return;
-    _socketGrace = Timer(const Duration(seconds: 3), () {
+    // STOMP can report multiple errors for the same outage.
+    if (_socketFailureSince != null) return;
+    _socketFailureSince = now();
+    _scheduleSocketNotice();
+    if (!paused) check();
+  }
+
+  void _scheduleSocketNotice() {
+    final since = _socketFailureSince;
+    if (!_running || since == null || _socketLost) return;
+    final remaining = _gracePeriod - now().difference(since);
+    _socketGrace = Timer(remaining, () {
       _socketLost = true;
       if (!paused) _set(LinkState.limited);
     });
-    if (!paused) check();
   }
 
   void suspect() {

@@ -1,3 +1,4 @@
+import 'cash_today_web.dart';
 import 'package:sixpos/presentation/components/today_actions.dart';
 import '../../screens/operational_procedures_web_content.dart';
 import 'package:flutter/material.dart';
@@ -12,7 +13,7 @@ import 'package:sixpos/providers/workspace_home_provider.dart';
 import '../../theme/web_theme_tokens.dart';
 import '../six_backend_loading.dart';
 import '../procedure_completion_ring.dart';
-import '../workspace_refresh_status.dart';
+import '../today_visuals.dart';
 
 class WorkspaceTodayWeb extends StatelessWidget {
   const WorkspaceTodayWeb({
@@ -20,8 +21,10 @@ class WorkspaceTodayWeb extends StatelessWidget {
     required this.provider,
     required this.companyName,
     this.onMetric,
+    this.viewSwitch,
     required this.onOpen,
   });
+  final Widget? viewSwitch;
   final WorkspaceHomeProvider provider;
   final String companyName;
   final void Function(WorkspaceHomeSection, String)? onMetric;
@@ -34,32 +37,58 @@ class WorkspaceTodayWeb extends StatelessWidget {
         (context, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.t('homeToday.title'),
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
+            LayoutBuilder(
+              builder: (context, box) {
+                final wide =
+                    box.maxWidth >= MediaQuery.textScalerOf(context).scale(820);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.t('homeToday.title'),
+                                style: Theme.of(context).textTheme.headlineSmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              Text(
+                                '${context.t('homeToday.company')}: $companyName',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(context.t('homeToday.subtitle')),
+                            ],
+                          ),
+                        ),
+                        if (wide && viewSwitch != null) viewSwitch!,
+                        IconButton(
+                          tooltip: context.t('cashDay.privacy'),
+                          onPressed: provider.privacy,
+                          icon: Icon(
+                            provider.hidden
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: context.t('homeToday.refresh'),
+                          onPressed: provider.loading ? null : provider.reload,
+                          icon: const Icon(Icons.refresh_rounded),
+                        ),
+                      ],
+                    ),
+                    if (!wide && viewSwitch != null)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: viewSwitch!,
                       ),
-                      Text(
-                        '${context.t('homeToday.company')}: $companyName',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(context.t('homeToday.subtitle')),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: context.t('homeToday.refresh'),
-                  onPressed: provider.loading ? null : provider.reload,
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 18),
             LayoutBuilder(
@@ -76,10 +105,11 @@ class WorkspaceTodayWeb extends StatelessWidget {
                 return _TodayGrid(
                   columns: columns,
                   children: [
-                    for (final section in WorkspaceHomeSection.values)
+                    for (final section in todayDisplayOrder)
                       if (provider.block(section).data == null ||
                           provider.block(section).available(section))
                         _TodayCard(
+                          provider: provider,
                           key: ValueKey(section),
                           onMetric:
                               onMetric == null
@@ -192,7 +222,9 @@ class _CardGap extends StatelessWidget {
 }
 
 class _TodayCard extends StatefulWidget {
+  final WorkspaceHomeProvider provider;
   const _TodayCard({
+    required this.provider,
     super.key,
     required this.section,
     required this.state,
@@ -235,14 +267,17 @@ class _TodayCardState extends State<_TodayCard> {
     final state = widget.state;
     final section = widget.section;
     final home = state.data;
+    if (section == WorkspaceHomeSection.cash && home?.cash.dashboard != null) {
+      return CashTodayWeb(
+        provider: widget.provider,
+        onOpen: widget.onOpen,
+        onToday: widget.onMetric == null
+            ? null
+            : () => widget.onMetric!('today'),
+      );
+    }
     final title = context.t('homeToday.${section.jsonKey}');
-    final icon = switch (section) {
-      WorkspaceHomeSection.financial => Icons.account_balance_wallet_outlined,
-      WorkspaceHomeSection.technicalServices => Icons.handyman_outlined,
-      WorkspaceHomeSection.cash => Icons.point_of_sale_outlined,
-      WorkspaceHomeSection.stock => Icons.inventory_2_outlined,
-      WorkspaceHomeSection.reservations => Icons.shopping_bag_outlined,
-    };
+    final icon = todayIcon(section);
     final action = switch (section) {
       WorkspaceHomeSection.financial => 'openFinancial',
       WorkspaceHomeSection.technicalServices => 'openServices',
@@ -272,10 +307,10 @@ class _TodayCardState extends State<_TodayCard> {
                 children: [
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.only(top: 5),
                       child: Row(
                         children: [
-                          Icon(icon, color: tokens.primaryText),
+                          TodayIcon(icon),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -333,12 +368,14 @@ class _TodayCardState extends State<_TodayCard> {
                       style: TextStyle(color: tokens.secondaryText),
                     ),
                 ],
-                for (final metric in workspaceHomeInsights(section, home))
+                for (final (index, metric)
+                    in workspaceHomeInsights(section, home).indexed) ...[
+                  if (index > 0) Divider(height: 1, color: tokens.divider),
                   TodayMetricAction(
                     metric: metric,
                     onOpen: widget.onMetric,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -349,7 +386,7 @@ class _TodayCardState extends State<_TodayCard> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          Flexible(
+                          Expanded(
                             child: TweenAnimationBuilder<double>(
                               key: ValueKey(metric.key),
                               tween: Tween<double>(
@@ -368,7 +405,9 @@ class _TodayCardState extends State<_TodayCard> {
                                     metric.value == null
                                         ? '—'
                                         : metric.money
-                                        ? locale.formatCurrency(value)
+                                        ? widget.provider.hidden
+                                            ? '••••••'
+                                            : locale.formatCurrency(value)
                                         : locale.formatInteger(value.round()),
                                     textAlign: TextAlign.end,
                                     style: TextStyle(
@@ -387,6 +426,7 @@ class _TodayCardState extends State<_TodayCard> {
                       ),
                     ),
                   ),
+                ],
               ],
               if (state.failed) ...[
                 const SizedBox(height: 10),
@@ -406,27 +446,17 @@ class _TodayCardState extends State<_TodayCard> {
                 ),
               ],
               const _CardGap(),
-              if (state.updatedAt != null || (state.loading && home != null))
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: WorkspaceRefreshStatus(
-                    loading: state.loading,
-                    lastUpdate:
-                        state.updatedAt == null
-                            ? null
-                            : locale.formatDateTime(state.updatedAt!),
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: tokens.mutedText),
-                  ),
+              if (home != null)
+                TodayFooter(
+                  loading: state.loading,
+                  updated:
+                      state.updatedAt == null
+                          ? null
+                          : locale.formatDateTime(state.updatedAt!),
+                  label: context.t('homeToday.$action'),
+                  onOpen: widget.onOpen,
+                  muted: tokens.mutedText,
                 ),
-              if (home != null) ...[
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: widget.onOpen,
-                  child: Text(context.t('homeToday.$action')),
-                ),
-              ],
             ],
           ),
         ),
@@ -472,6 +502,8 @@ class _ProcedureSummaryCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    const TodayIcon(Icons.bar_chart_rounded),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -516,18 +548,22 @@ class _ProcedureSummaryCard extends StatelessWidget {
                 else
                   _metrics(context, data, colors, locale, theme),
                 const _CardGap(),
-                const SizedBox(height: 12),
-                TextButton.icon(
-                  onPressed:
-                      () => Navigator.of(context).push<void>(
-                        MaterialPageRoute<void>(
-                          builder:
-                              (_) =>
-                                  const OperationalProcedureAnalyticsWebScreen(),
+                const Divider(height: 14),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    iconAlignment: IconAlignment.end,
+                    onPressed:
+                        () => Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder:
+                                (_) =>
+                                    const OperationalProcedureAnalyticsWebScreen(),
+                          ),
                         ),
-                      ),
-                  icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                  label: Text(context.t('procedimentos.analyticsTitle')),
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                    label: Text(context.t('procedimentos.analyticsTitle')),
+                  ),
                 ),
               ],
             );

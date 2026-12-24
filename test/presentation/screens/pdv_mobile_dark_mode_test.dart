@@ -42,6 +42,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'accessToken': 'token-test',
       'idUnicoDaEmpresa': 'empresa-test',
+      'userData': '{"keycloakId":"operator-test"}',
     });
     SixThemeResolver().atualizarTema(TemaSistema.claro);
   });

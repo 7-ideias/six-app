@@ -1,3 +1,4 @@
+import '../../../data/services/caixa/caixa_api_client.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
 
@@ -107,6 +108,7 @@ class _SixWebCashSessionCloseDialogState
     super.dispose();
   }
 
+  bool _pendencias=false;
   Future<void> _confirm() async {
     if (_isBusy) return;
     setState(() => _state = _CashSessionCloseState.processing);
@@ -120,7 +122,8 @@ class _SixWebCashSessionCloseDialogState
         Duration(milliseconds: _reduceMotion ? 350 : 850),
       );
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (e) {
+      _pendencias=e is CaixaApiException && e.body.contains("CAIXA_COM_PENDENCIAS");
       if (!mounted) return;
       setState(() => _state = _CashSessionCloseState.error);
     }
@@ -292,7 +295,7 @@ class _SixWebCashSessionCloseDialogState
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      _txt(
+                      _pendencias ? context.t('receiptFlow.closeBlocked') : _txt(
                         'caixa.operacoes.closeDialogError',
                         'Não foi possível encerrar o caixa. Verifique sua conexão e tente novamente.',
                       ),

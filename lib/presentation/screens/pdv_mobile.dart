@@ -1,3 +1,6 @@
+import '../coordinators/fluxo_recebimento.dart' show RevisarRecebimento;
+import 'package:sixpos/core/services/controle_recebimento.dart';
+import '../components/mobile/recebimento_caixa_mobile.dart';
 import 'package:sixpos/core/utils/sale_amounts.dart';
 import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:sixpos/presentation/components/operator_lock_gate.dart';
@@ -306,12 +309,12 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     return sessao != null && _sessaoCaixaAberta(sessao);
   }
 
-  Future<bool> _garantirCaixaAbertoParaVenda() async {
+  Future<bool> _garantirCaixaAbertoParaVenda({bool consultado = false}) async {
     if (_caixaAbertoParaVenda) {
       return true;
     }
 
-    if (!_carregandoSessaoCaixa) {
+    if (!consultado && !_carregandoSessaoCaixa) {
       await _carregarSessaoCaixa();
       if (_caixaAbertoParaVenda) {
         return true;
@@ -322,6 +325,20 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       return false;
     }
 
+    if (_erroSessaoCaixa || _carregandoSessaoCaixa) {
+      await avisoRecebimentoMobile(
+        context, 'closed', context.t('receiptFlow.unavailable'), '', ['done'],
+      );
+      return false;
+    }
+    final acao = await avisoRecebimentoMobile(
+      context,
+      'closed',
+      context.t('receiptFlow.closed'),
+      context.t('receiptFlow.openInfo'),
+      ['cancel', 'open'],
+    );
+    if (!mounted || acao != 'open') return false;
     await _abrirOperacoesCaixaMobile(paraVenda: true);
     return mounted && _podeReceber && _caixaAbertoParaVenda;
   }
@@ -593,6 +610,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       await _enviarVenda(receberDepois:false,formasPagamento:const <FormaPagamentoSelecionada>[]);
       return;
     }
+    if (!await _garantirCaixaAbertoParaVenda() || !mounted) return;
     final SixMobileRecebimentoResultado? resultado =
         await _abrirRecebimentoBottomSheet();
     if (resultado == null || !mounted || !_podeReceber) return;
@@ -616,8 +634,36 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   Future<SixMobileRecebimentoResultado?> _abrirRecebimentoBottomSheet() {
     final VendaNaoLiquidadaModel? venda = widget.vendaNaoLiquidada;
+    var sessaoRevisada = _idSessaoCaixaAtual;
     return SixMobileRecebimentoBottomSheet.show(
       context,
+      onConfirm: venda == null ? null : (_) async {
+        if (!mounted || !_podeReceber) {
+          throw const RevisarRecebimento(fechar: true);
+        }
+        await _carregarSessaoCaixa();
+        if (!mounted || !_podeReceber) {
+          throw const RevisarRecebimento(fechar: true);
+        }
+        if (_erroSessaoCaixa || _carregandoSessaoCaixa) {
+          await avisoRecebimentoMobile(
+            context, 'closed', context.t('receiptFlow.unavailable'), '', ['done'],
+          );
+          throw const RevisarRecebimento();
+        }
+        if (!await _garantirCaixaAbertoParaVenda(consultado: true)) {
+          throw const RevisarRecebimento();
+        }
+        if (!mounted) throw const RevisarRecebimento(fechar: true);
+        if (sessaoRevisada != _idSessaoCaixaAtual) {
+          sessaoRevisada = _idSessaoCaixaAtual;
+          await avisoRecebimentoMobile(
+            context, 'changed', context.t('receiptFlow.changed'),
+            context.t('receiptFlow.review'), ['done'],
+          );
+          throw const RevisarRecebimento();
+        }
+      },
       destinosFinanceiros: true,
       titulo:
           _editandoVendaNaoLiquidada
@@ -831,17 +877,22 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     final venda = widget.vendaNaoLiquidada!;
     setState(() => _enviando = true);
     try {
-      await _vendaNaoLiquidadaApiClient.liquidar(
-        idRecebimento: venda.idRecebimento,
-        input: LiquidarVendaNaoLiquidadaInput(
-          codigoTipoRecebimento: resultado.codigoTipoRecebimento,
-          valorRecebido: resultado.valor,
-          recebimentos: resultado.recebimentos,
-          itens: _podeVender
-              ? _itens.map((item) => item.toVendaNaoLiquidadaItem()).toList(growable: false)
-              : [],
-          observacao: resultado.observacao ?? 'Recebido pelo PDV mobile',
-          idSessaoCaixa: _idSessaoCaixaAtual,
+      await ControleRecebimento.executar(
+        referencia: 'VENDA:${venda.idRecebimento}',
+        saldo: venda.valorAberto,
+        sessao: _idSessaoCaixaAtual ?? '',
+        enviar: () => _vendaNaoLiquidadaApiClient.liquidar(
+          idRecebimento: venda.idRecebimento,
+          input: LiquidarVendaNaoLiquidadaInput(
+            codigoTipoRecebimento: resultado.codigoTipoRecebimento,
+            valorRecebido: resultado.valor,
+            recebimentos: resultado.recebimentos,
+            itens: _podeVender
+                ? _itens.map((item) => item.toVendaNaoLiquidadaItem()).toList(growable: false)
+                : [],
+            observacao: resultado.observacao ?? 'Recebido pelo PDV mobile',
+            idSessaoCaixa: _idSessaoCaixaAtual,
+          ),
         ),
       );
       await _vincularExecucoesPendentesAVendaExistente(venda);
@@ -851,7 +902,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e) {
-      if (mounted) _mostrarSnack(e.toString().replaceAll('Exception: ', ''));
+      if (mounted) _mostrarSnack(ControleRecebimento.mensagemFalha(e, (key) => context.t(key)));
     } finally {
       if (mounted) setState(() => _enviando = false);
     }

@@ -335,6 +335,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       if (!confirmou || !mounted) return;
     }
 
+    if (!await _garantirSessaoCaixaParaRecebimento() || !mounted) return;
     final double valorParaReceber = _totalParaRecebimentoAtual;
 
     final SixWebRecebimentoResultado? resultado =
@@ -378,25 +379,30 @@ extension _PdvWeb on _PaginaPrincipalWebState {
       if (!vendaPermaneceAtual || !mounted) return;
 
       final String? idSessaoCaixa = _sessaoCaixaPdv?.idSessaoCaixa.trim();
-      await _vendaNaoLiquidadaApiClient.liquidar(
-        idRecebimento: venda.idRecebimento,
-        input: LiquidarVendaNaoLiquidadaInput(
-          codigoTipoRecebimento: resultado.codigoTipoRecebimento,
-          valorRecebido: resultado.valor,
-          recebimentos: resultado.recebimentos,
-          itens:
-              possuiAlteracoes
-                  ? itensRevisados
-                  : <VendaNaoLiquidadaItemModel>[],
-          observacao: resultado.observacao,
-          referencia:
-              venda.idOperacaoApp.isNotEmpty
-                  ? venda.idOperacaoApp
-                  : venda.idOperacaoFinanceira,
-          idSessaoCaixa:
-              idSessaoCaixa == null || idSessaoCaixa.isEmpty
-                  ? null
-                  : idSessaoCaixa,
+      await ControleRecebimento.executar(
+        referencia: 'VENDA:${venda.idRecebimento}',
+        saldo: venda.valorAberto,
+        sessao: idSessaoCaixa ?? '',
+        enviar: () => _vendaNaoLiquidadaApiClient.liquidar(
+          idRecebimento: venda.idRecebimento,
+          input: LiquidarVendaNaoLiquidadaInput(
+            codigoTipoRecebimento: resultado.codigoTipoRecebimento,
+            valorRecebido: resultado.valor,
+            recebimentos: resultado.recebimentos,
+            itens:
+                possuiAlteracoes
+                    ? itensRevisados
+                    : <VendaNaoLiquidadaItemModel>[],
+            observacao: resultado.observacao,
+            referencia:
+                venda.idOperacaoApp.isNotEmpty
+                    ? venda.idOperacaoApp
+                    : venda.idOperacaoFinanceira,
+            idSessaoCaixa:
+                idSessaoCaixa == null || idSessaoCaixa.isEmpty
+                    ? null
+                    : idSessaoCaixa,
+          ),
         ),
       );
 
@@ -411,7 +417,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
           'pdv.openSale.receiptErrorTitle',
           fallback: 'Não foi possível receber a venda',
         ),
-        e.toString().replaceAll('Exception: ', ''),
+        ControleRecebimento.mensagemFalha(e, (key) => context.t(key)),
       );
     } finally {
       if (mounted) {

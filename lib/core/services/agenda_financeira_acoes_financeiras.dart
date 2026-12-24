@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/controle_recebimento.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -56,7 +57,7 @@ class AgendaFinanceiraAcoesFinanceiras {
     required String idLancamento,
     required AgendaFinanceiraLiquidacaoRequest request,
   }) async {
-    final response = await _httpClient.post(
+    final response = await ControleRecebimento.enviar(_httpClient,
       Uri.parse(_endpoint(idLancamento, 'confirmar')),
       headers: await _buildHeaders(),
       body: jsonEncode(request.toJson()),
@@ -68,7 +69,7 @@ class AgendaFinanceiraAcoesFinanceiras {
     required String idLancamento,
     required AgendaFinanceiraParcialRequest request,
   }) async {
-    final response = await _httpClient.post(
+    final response = await ControleRecebimento.enviar(_httpClient,
       Uri.parse(_endpoint(idLancamento, 'abatimento')),
       headers: await _buildHeaders(),
       body: jsonEncode(request.toJson()),

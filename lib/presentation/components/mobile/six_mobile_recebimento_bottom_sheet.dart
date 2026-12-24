@@ -1,3 +1,4 @@
+import '../../coordinators/fluxo_recebimento.dart';
 import 'package:sixpos/data/models/agenda_financeira_baixa_model.dart';
 import 'package:sixpos/core/services/agenda_financeira_lancamento_service.dart';
 import 'agenda_centro_custo_mobile_field.dart';
@@ -208,8 +209,9 @@ class _SixMobileRecebimentoBottomSheetState
   late DateTime _dataLiquidacao =
       widget.dadosBaixa?.dataInicial ?? DateUtils.dateOnly(context.read<LocaleSettingsProvider>().calendarNow);
   bool _salvando = false;
+  late double _saldoRevisado = widget.valorAberto;
   double get _totalAjustado =>
-      (widget.valorAberto * 100 -
+      (_saldoRevisado * 100 -
               _parseValor(_desconto.text) * 100 +
               _parseValor(_acrescimo.text) * 100)
           .round() /
@@ -453,7 +455,7 @@ class _SixMobileRecebimentoBottomSheetState
     final region = context.read<LocaleSettingsProvider>();
     if (!region.validAdjustment(_desconto.text) ||
         !region.validAdjustment(_acrescimo.text) ||
-        _parseValor(_desconto.text) > widget.valorAberto ||
+        _parseValor(_desconto.text) > _saldoRevisado ||
         _totalAjustado <= 0) {
       setState(() => _erroValor = context.t('agenda.adjustments.invalid'));
       return;
@@ -567,6 +569,12 @@ class _SixMobileRecebimentoBottomSheetState
       });
       try {
         await widget.onConfirm!(resultado);
+       } on RevisarRecebimento catch(e) {
+        if(!mounted)return;
+        if(e.fechar){Navigator.of(context).pop();return;}
+        _saldoRevisado=e.saldo??_saldoRevisado;
+        setState((){_salvando=false;_erroValor=context.t('receiptFlow.review');});
+        return;
       } catch (_) {
         if (mounted && widget.fecharAoFalhar) {
           Navigator.of(context).pop();
@@ -1126,7 +1134,7 @@ class _SixMobileRecebimentoBottomSheetState
   Widget _resumoValor() {
     final double valorOriginal = _valorOriginalResumo;
     final double valorRecebidoNegativo = _valorJaRecebidoNegativoResumo;
-    final double valorAberto = _valorSeguro(widget.valorAberto);
+    final double valorAberto = _valorSeguro(_saldoRevisado);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1704,7 +1712,7 @@ class _SixMobileRecebimentoBottomSheetState
     if (informado != null && informado.isFinite && informado > 0) {
       return informado;
     }
-    return _valorSeguro(widget.valorAberto) + _valorJaRecebidoResumo;
+    return _valorSeguro(_saldoRevisado) + _valorJaRecebidoResumo;
   }
 
   double get _valorJaRecebidoResumo {
@@ -1714,7 +1722,7 @@ class _SixMobileRecebimentoBottomSheetState
     }
     final double? original = widget.valorOriginal;
     if (original == null || !original.isFinite) return 0;
-    final double recebido = original - _valorSeguro(widget.valorAberto);
+    final double recebido = original - _valorSeguro(_saldoRevisado);
     return recebido > 0 ? recebido : 0;
   }
 

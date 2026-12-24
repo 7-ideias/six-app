@@ -1,3 +1,4 @@
+import 'controle_recebimento.dart';
 import 'customer_review_service.dart';
 import 'customer_invite.dart';
 import 'connection_art.dart';
@@ -171,6 +172,8 @@ void _onConnect({
   }
 
   onStompConectado?.call();
+  ControleRecebimento.iniciar();
+  ControleRecebimento.invalidar();
   if (!kIsWeb) {
     unawaited(NotificacaoEventoSyncService().syncForLoggedUser());
   }
@@ -183,6 +186,7 @@ void _onConnect({
     '/topic/system/assets',
       '/user/queue/autorizacoes',
     '/user/queue/chat-suporte',
+    '/user/queue/financeiro',
     '/user/queue/permissoes',
     '/user/queue/auto-customer',
   ];
@@ -233,6 +237,14 @@ void _assinarDestino({
           if (jsonBody['tipoDeEvento'] == 'REGIONALIZACAO_ALTERADA') {
             _regionalChanges.add(company);
           }
+          return;
+        }
+        if (destination == '/user/queue/financeiro') {
+          final inbox=NotificacaoService().inbox;
+          if(inbox==null||jsonBody['notificationRecipient']!=inbox.user)return;
+          if(jsonBody['notificationCompany']!=inbox.company && jsonBody['etapa']!=4)return;
+          unawaited(NotificacaoService().registrarPayloadPersistente(jsonBody));
+          ControleRecebimento.invalidar();
           return;
         }
         final filaAutorizacoes = destination == '/user/queue/autorizacoes';

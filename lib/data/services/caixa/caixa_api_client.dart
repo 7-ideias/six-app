@@ -1,3 +1,5 @@
+import '../../../core/services/controle_recebimento.dart';
+import '../../models/cash_history.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../../core/config/app_config.dart';
@@ -34,6 +36,16 @@ abstract class CaixaApiClient {
 class HttpCaixaApiClient implements CaixaApiClient {
   HttpCaixaApiClient({http.Client? httpClient, this.espacoFinanceiro, this.incluirOperadores = false})
     : _httpClient = httpClient ?? createHttpClient();
+
+  Future<CashHistoryPage> history(CashHistoryQuery query) async {
+    final uri = Uri.parse('${AppConfig.baseUrl}/private/api/caixa/historico');
+    final response = await _httpClient.post(uri,
+        headers: await _getHeaders(), body: jsonEncode(query.toJson()));
+    if (response.statusCode != 200) {
+      throw CaixaApiException(statusCode: response.statusCode, body: response.body);
+    }
+    return CashHistoryPage.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+  }
 
   final bool incluirOperadores;
   final http.Client _httpClient;
@@ -171,7 +183,7 @@ class HttpCaixaApiClient implements CaixaApiClient {
     );
     final response = await _httpClient.get(uri, headers: await _getHeaders());
 
-    if (response.statusCode == 404 || response.body.isEmpty) {
+    if (response.statusCode == 404 || response.statusCode == 204 || (response.statusCode==200 && response.body.isEmpty)) {
       return null;
     }
 
@@ -296,12 +308,10 @@ class HttpCaixaApiClient implements CaixaApiClient {
   @override
   Future<void> registrarMovimento(RegistrarMovimentoRequest request) async {
     final uri = Uri.parse('${AppConfig.baseUrl}/private/api/caixa/movimentos');
-    final response = await _httpClient.post(
-      uri,
-      headers: await _getHeaders(),
-      body: jsonEncode(request.toJson()),
-    );
-
+    final response=await ControleRecebimento.executar(
+      referencia:'MOV:${request.idSessaoCaixa}:${request.tipoMovimento.codigoApi}:${request.valor.toStringAsFixed(2)}',
+      sessao:request.idSessaoCaixa,saldo:request.valor,
+      enviar:()async=>ControleRecebimento.enviar(_httpClient,uri,headers:await _getHeaders(),body:jsonEncode(request.toJson())));
     if (response.statusCode != 200 && response.statusCode != 201) {
       throw CaixaApiException(
         statusCode: response.statusCode,

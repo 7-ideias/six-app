@@ -1,3 +1,4 @@
+import '../components/web/cash_today_web.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:async';
 
@@ -207,6 +208,16 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
       });
     }
 
+    Widget viewSwitch() => _WorkspaceHomeViewSwitch(
+      selected: _selectedView,
+      onChanged: (_WorkspaceHomeView value) {
+        setState(() => _selectedView = value);
+        desempenho.setRealtimeActive(
+          value == _WorkspaceHomeView.performance,
+        );
+      },
+    );
+
     return Theme(
       data: webTheme,
       child: Consumer<WorkspaceHomeProvider>(
@@ -319,21 +330,35 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                             },
                           ),
                           SixWebPageShell.sectionGap,
-                          _WorkspaceHomeViewSwitch(
-                            selected: _selectedView,
-                            onChanged: (_WorkspaceHomeView value) {
-                              setState(() => _selectedView = value);
-                              desempenho.setRealtimeActive(
-                                value == _WorkspaceHomeView.performance,
-                              );
-                            },
-                          ),
-                          SixWebPageShell.sectionGap,
+                          if (!autorizacoes.podeVerMeuDia ||
+                              _selectedView != _WorkspaceHomeView.operational) ...[
+                            viewSwitch(),
+                            SixWebPageShell.sectionGap,
+                          ],
                         ],
+                        if (autorizacoes.ehColaborador &&
+                            !autorizacoes.podeVerMeuDia &&
+                            autorizacoes.podeReceberNoCaixa &&
+                            _selectedView == _WorkspaceHomeView.operational)
+                          ChangeNotifierProvider<WorkspaceHomeProvider>(
+                            key: ValueKey(
+                              'cash-${autorizacoes.idUnicoDoUsuarioCarregado}-'
+                              '${autorizacoes.empresaIdCarregada}-'
+                              '${autorizacoes.autorizacoes.permissoesAdicionais}',
+                            ),
+                            create: (_) => WorkspaceHomeProvider(cashOnly: true)..load(),
+                            child: Consumer<WorkspaceHomeProvider>(
+                              builder: (context, cash, _) => CashTodayWeb(
+                                provider: cash,
+                                onOpen: () => _resolve(context, WebNavigationDestination.cash),
+                              ),
+                            ),
+                          ),
                         if (autorizacoes.podeVerMeuDia &&
                             _selectedView ==
                                 _WorkspaceHomeView.operational) ...<Widget>[
                           WorkspaceTodayWeb(
+                            viewSwitch: isAdminUser || isCollaborator ? viewSwitch() : null,
                             onMetric: widget.onMetric == null ? null : (section, key) async {
                               await widget.onMetric!(section, key);
                               // The standard stock list is a dialog over the existing home.
