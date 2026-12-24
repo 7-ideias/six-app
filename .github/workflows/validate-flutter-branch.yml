@@ -11,6 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - target: caixa
+            os: ubuntu-latest
           - target: tests
             os: ubuntu-latest
           - target: web
@@ -18,7 +20,7 @@ jobs:
           - target: android
             os: ubuntu-latest
           - target: ios
-            os: macos-15
+            os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 65
     steps:
@@ -36,6 +38,8 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - if: matrix.target == 'caixa'
+        run: flutter test --no-pub --reporter expanded test/presentation/screens/operacoes_caixa_mobile_dark_mode_test.dart test/presentation/cash_mobile_parity_test.dart
       - if: matrix.target == 'tests'
         run: flutter test --no-pub --reporter expanded
       - if: matrix.target == 'web'
