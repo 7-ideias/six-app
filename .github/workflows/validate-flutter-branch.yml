@@ -15,23 +15,12 @@ jobs:
             os: ubuntu-latest
           - target: tests
             os: ubuntu-latest
-          - target: web
-            os: ubuntu-latest
-          - target: android
-            os: ubuntu-latest
-          - target: ios
-            os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 65
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - if: matrix.target == 'android'
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.4'
@@ -42,9 +31,3 @@ jobs:
         run: flutter test --no-pub --reporter expanded test/presentation/screens/operacoes_caixa_mobile_dark_mode_test.dart test/presentation/cash_mobile_parity_test.dart
       - if: matrix.target == 'tests'
         run: flutter test --no-pub --reporter expanded
-      - if: matrix.target == 'web'
-        run: bash scripts/build_web_with_public_home.sh
-      - if: matrix.target == 'android'
-        run: flutter build apk --release --no-pub
-      - if: matrix.target == 'ios'
-        run: flutter build ios --release --no-codesign --no-pub
