@@ -1,0 +1,46 @@
+name: Validação Flutter da branch
+on:
+  push:
+    branches: ['feature/20261222-melhorias-de-hoje']
+    paths: ['.github/workflows/validate-flutter-branch.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: tests
+            os: ubuntu-latest
+          - target: web
+            os: ubuntu-latest
+          - target: android
+            os: ubuntu-latest
+          - target: ios
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: matrix.target == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - if: matrix.target == 'tests'
+        run: flutter test --no-pub --reporter expanded
+      - if: matrix.target == 'web'
+        run: bash scripts/build_web_with_public_home.sh
+      - if: matrix.target == 'android'
+        run: flutter build apk --release --no-pub
+      - if: matrix.target == 'ios'
+        run: flutter build ios --release --no-codesign --no-pub
