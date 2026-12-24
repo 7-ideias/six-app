@@ -6,20 +6,41 @@ on:
 permissions:
   contents: read
 jobs:
-  chrome:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: tests
+            os: ubuntu-latest
+          - target: web
+            os: ubuntu-latest
+          - target: android
+            os: ubuntu-latest
+          - target: ios
+            os: macos-15
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - if: matrix.target == 'android'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.4'
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: >-
-          flutter test --platform chrome --no-pub --reporter expanded
-          test/presentation/components/web/six_web_modal_route_test.dart
-          test/design_system/components/auth_dark_mode_test.dart
+      - if: matrix.target == 'tests'
+        run: flutter test --no-pub --reporter expanded
+      - if: matrix.target == 'web'
+        run: bash scripts/build_web_with_public_home.sh
+      - if: matrix.target == 'android'
+        run: flutter build apk --release --no-pub
+      - if: matrix.target == 'ios'
+        run: flutter build ios --release --no-codesign --no-pub
