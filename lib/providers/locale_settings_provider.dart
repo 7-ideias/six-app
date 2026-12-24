@@ -135,8 +135,9 @@ class LocaleSettingsProvider extends ChangeNotifier
     active = this;
     WidgetsBinding.instance.addObserver(this);
     _subscription = changes.listen((company) async {
-      if (company == await AuthService().getEmpresaId())
+      if (company == await AuthService().getEmpresaId()) {
         await refreshCompanyConfig();
+      }
     });
     _recovery = Timer.periodic(const Duration(minutes: 1), (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
@@ -235,8 +236,9 @@ class LocaleSettingsProvider extends ChangeNotifier
       final config = _regionalizacaoService.converterResponseParaDominio(
         response,
       );
-      if (version != _version || session != AuthService.sessionRevision)
+      if (version != _version || session != AuthService.sessionRevision) {
         return _companyConfig;
+      }
       await _applyCompany(config);
       return _companyConfig;
     } catch (e) {
@@ -286,8 +288,9 @@ class LocaleSettingsProvider extends ChangeNotifier
       final configSalva = await _regionalizacaoService.salvarRegionalizacao(
         config,
       );
-      if (!_closed && session == AuthService.sessionRevision)
+      if (!_closed && session == AuthService.sessionRevision) {
         await _applyCompany(configSalva);
+      }
       return configSalva;
     } catch (e) {
       _regionalizacaoError = _normalizarErro(e);
@@ -487,8 +490,9 @@ class LocaleSettingsProvider extends ChangeNotifier
     bool showCurrencySymbol = true,
   }) {
     final String valor = formatDecimal(value);
-    if (showCurrencyCode)
+    if (showCurrencyCode) {
       return currentFormatting.withCurrencySymbol(valor, currencyCode);
+    }
     return showCurrencySymbol
         ? currentFormatting.withCurrencySymbol(valor, currencySymbol)
         : valor;
