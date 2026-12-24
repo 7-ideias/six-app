@@ -7,10 +7,16 @@ import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/providers/workspace_home_provider.dart';
 import '../cash_atoms.dart';
+import 'six_mobile_page_shell.dart';
 import '../today_visuals.dart';
 
 class CashTodayMobile extends StatelessWidget {
-  const CashTodayMobile({super.key, required this.provider, this.onOpen, this.onToday});
+  const CashTodayMobile({
+    super.key,
+    required this.provider,
+    this.onOpen,
+    this.onToday,
+  });
   final WorkspaceHomeProvider provider;
   final VoidCallback? onOpen;
   final VoidCallback? onToday;
@@ -175,125 +181,144 @@ class CashTodayMobile extends StatelessWidget {
     ListenableBuilder(
       listenable: provider,
       builder: (ctx, _) {
-        final v = CashView.from(
-          provider.block(WorkspaceHomeSection.cash).data?.cash,
-          provider.sessionMode,
-        );
-        if (provider.retired || scope != provider.scope || v == null) {
-          return Scaffold(appBar: AppBar());
-        }
-        final u = CashUi(ctx, provider, v);
         final colors = ctx.sixMobileColors;
+        final block = provider.block(WorkspaceHomeSection.cash);
+        final v = CashView.from(block.data?.cash, provider.sessionMode);
+        final available =
+            !provider.retired && scope == provider.scope && v != null;
+        final u = available ? CashUi(ctx, provider, v) : null;
         void open(String key, {String? group, String? id}) =>
             _sheet(ctx, CashSelection(key, group: group, id: id));
-        Widget section(List<Widget> items) => Card(
-          color: colors.surface,
-          margin: const EdgeInsets.only(top: 12),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: items,
-            ),
-          ),
-        );
-        return Scaffold(
+        return SixMobilePageShell(
+          title: ctx.t('cashDay.overview'),
+          leading: const BackButton(),
           backgroundColor: colors.background,
-          appBar: AppBar(
-            title: Text(u.t('overview')),
-            actions: [u.privacy, u.refresh],
-          ),
-          body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.all(14),
-              children: [
-                u.period,
-                LayoutBuilder(
-                  builder:
-                      (_, size) => Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final k in v.metrics.where(
-                            (k) => k != 'expected',
-                          ))
-                            SizedBox(
-                              width:
-                                  size.maxWidth < 290
-                                      ? size.maxWidth
-                                      : (size.maxWidth - 8) / 2,
-                              child: section([
-                                InkWell(
-                                  onTap: () => open(k),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(u.label(k)),
-                                      Text(
-                                        u.value(k),
-                                        style:
-                                            Theme.of(ctx).textTheme.titleLarge,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ]),
-                            ),
-                        ],
-                      ),
-                ),
-                for (final a in v.alerts)
-                  u.line(
-                    u.alert(a),
-                    u.t('check'),
-                    color: a['severity'] == 3 ? colors.error : colors.primary,
-                    tap:
-                        () => open(
-                          a['code'] == 'difference'
-                              ? 'closing'
-                              : a['code'] == 'unusual'
-                              ? 'reversals'
-                              : 'ledger',
-                          id: a['session'],
+          primaryColor: colors.primary,
+          secondaryColor: colors.secondary,
+          accentColor: colors.accent,
+          enableAnimatedBackground: false,
+          actions: [
+            if (u != null) ...[u.privacy, u.refresh],
+          ],
+          bodyBuilder:
+              (context, controller, top) => SafeArea(
+                top: false,
+                child: ListView(
+                  controller: controller,
+                  padding: EdgeInsets.fromLTRB(14, top + 8, 14, 24),
+                  children: [
+                    if (u == null || v == null)
+                      Text(ctx.t('homeToday.error'))
+                    else ...[
+                      u.period,
+                      if (block.failed)
+                        Text(
+                          ctx.t('homeToday.error'),
+                          style: TextStyle(color: colors.error),
                         ),
-                  ),
-                if (v.period != null)
-                  section([
-                    u.heading('methods'),
-                    ...u.groups('receipts', (g) => open('receipts', group: g)),
-                  ]),
-                section([
-                  u.heading('registers'),
-                  for (final r in v.registers)
-                    u.register(r, () => open('ledger', id: r['id'])),
-                ]),
-                if (v.drawer != null)
-                  section([
-                    u.line(
-                      u.t('expected'),
-                      u.money(v.drawer?['expected']),
-                      detail: u.t('full'),
-                    ),
-                    TextButton(
-                      onPressed: () => open('expected'),
-                      child: Text(u.t('calculation')),
-                    ),
-                  ]),
-                if (v.closing != null)
-                  section(u.closing(() => open('closing'))),
-                if (v.period != null)
-                  OutlinedButton.icon(
-                    onPressed: () => open('ledger'),
-                    icon: const Icon(Icons.receipt_long),
-                    label: Text(u.t('ledger')),
-                  ),
-              ],
-            ),
-          ),
+                      if (v.metrics.any((key) => key != 'expected'))
+                        _panel(ctx, [
+                          for (final k in v.metrics.where(
+                            (key) => key != 'expected',
+                          ))
+                            u.metric(
+                              k,
+                              () => open(k),
+                              height: 50,
+                              color: colors.titleText,
+                            ),
+                        ]),
+                      if (v.alerts.isNotEmpty)
+                        _panel(ctx, [
+                          u.heading('alerts'),
+                          for (final alert in v.alerts) _alert(u, alert),
+                        ]),
+                      if (v.period != null)
+                        _panel(ctx, [
+                          u.heading('methods'),
+                          ...u.groups(
+                            'receipts',
+                            (g) => open('receipts', group: g),
+                          ),
+                          if (v.groups('receipts').isEmpty) Text(u.t('empty')),
+                        ]),
+                      _panel(ctx, [u.heading('registers'), ..._registers(u)]),
+                      if (v.drawer != null)
+                        _panel(ctx, [
+                          ...u.calculation((key) => open(key)),
+                          TextButton.icon(
+                            onPressed: () => open('expected'),
+                            icon: const Icon(Icons.calculate_outlined),
+                            label: Text(u.t('calculation')),
+                          ),
+                        ]),
+                      if (v.closing != null || v.active.isEmpty)
+                        _panel(ctx, u.closing(() => open('closing'))),
+                      if (v.period != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: OutlinedButton.icon(
+                            onPressed: () => open('ledger'),
+                            icon: const Icon(Icons.receipt_long),
+                            label: Text(u.t('ledger')),
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
         );
       },
     ),
   );
+
+  Widget _panel(BuildContext context, List<Widget> items) {
+    final colors = context.sixMobileColors;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Material(
+        color: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: colors.border),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: items,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _alert(CashUi u, CashRow a) {
+    final colors = u.context.sixMobileColors;
+    return u.line(
+      u.alert(a),
+      u.t('check'),
+      color: a['severity'] == 3 ? colors.error : colors.accent,
+      tap:
+          () => _sheet(
+            u.context,
+            CashSelection(switch (a['code']) {
+              'difference' => 'closing',
+              'unusual' => 'reversals',
+              _ => 'ledger',
+            }, id: a['session']),
+          ),
+    );
+  }
+
+  List<Widget> _registers(CashUi u) => [
+    if (u.view.registers.isEmpty) Text(u.t('empty')),
+    for (final r in u.view.registers)
+      u.register(
+        r,
+        () => _sheet(u.context, CashSelection('ledger', id: r['id'])),
+      ),
+  ];
 
   void _sheet(BuildContext context, CashSelection s) {
     final scope = provider.scope;
@@ -302,6 +327,9 @@ class CashTodayMobile extends StatelessWidget {
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       backgroundColor: context.sixMobileColors.surface,
       builder:
           (ctx) => CashWatch(
@@ -318,6 +346,15 @@ class CashTodayMobile extends StatelessWidget {
                 }
                 final u = CashUi(c, provider, v);
                 final k = s.key;
+                final colors = c.sixMobileColors;
+                final block = provider.block(WorkspaceHomeSection.cash);
+                final register =
+                    v.registers
+                        .where((r) => s.id != null && r['id'] == s.id)
+                        .firstOrNull;
+                final fullSession =
+                    k == 'expected' || CashView.components.contains(k);
+
                 void open(String key, {String? group, String? id}) =>
                     _sheet(c, CashSelection(key, group: group, id: id));
                 final list =
@@ -336,8 +373,19 @@ class CashTodayMobile extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              Expanded(child: u.heading(k)),
+                              Expanded(
+                                child: Text(
+                                  u.t(s.title),
+                                  style: Theme.of(
+                                    c,
+                                  ).textTheme.titleMedium?.copyWith(
+                                    color: colors.titleText,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
                               u.privacy,
+                              u.refresh,
                               const CloseButton(),
                             ],
                           ),
@@ -346,42 +394,131 @@ class CashTodayMobile extends StatelessWidget {
                               shrinkWrap: true,
                               itemCount: list.length + 1,
                               itemBuilder: (_, i) {
-                                if (i > 0) return u.entry(list[i - 1]);
+                                if (i > 0) {
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: Material(
+                                      color: colors.softSurface,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                        side: BorderSide(color: colors.border),
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                        child: Theme(
+                                          data: Theme.of(c).copyWith(
+                                            dividerColor: Colors.transparent,
+                                          ),
+                                          child: u.entry(list[i - 1]),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
                                 return Column(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    if (!v.session && onToday != null && s.group == null &&
-                                        ['receipts', 'expenses', 'sales', 'reversals'].contains(k))
-                                      TextButton(
-                                        onPressed: () { Navigator.pop(ctx); onToday!(); },
-                                        child: Text('${c.t("caixa.operacoes.mobile.title")} · ${u.t("today")}'),
+                                    if (block.failed)
+                                      Text(
+                                        c.t('homeToday.error'),
+                                        style: TextStyle(color: colors.error),
                                       ),
-                                    if (k == 'alerts')
-                                      for (final a in v.alerts)
-                                        u.line(
-                                          u.alert(a),
-                                          u.t('check'),
-                                          tap:
-                                              () => open(
-                                                a['code'] == 'difference'
-                                                    ? 'closing'
-                                                    : a['code'] == 'unusual'
-                                                    ? 'reversals'
-                                                    : 'ledger',
-                                                id: a['session'],
+                                    if (k != 'closing' && k != 'alerts')
+                                      Container(
+                                        margin: const EdgeInsets.symmetric(
+                                          vertical: 10,
+                                        ),
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: colors.softAccentSurface,
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              fullSession
+                                                  ? Icons.calculate_outlined
+                                                  : Icons
+                                                      .calendar_today_outlined,
+                                              color: colors.accent,
+                                              size: 20,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                [
+                                                  if (register != null)
+                                                    register['name'],
+                                                  u.t(
+                                                    fullSession
+                                                        ? 'full'
+                                                        : v.session
+                                                        ? 'current'
+                                                        : 'today',
+                                                  ),
+                                                ].join(' · '),
+                                                style: TextStyle(
+                                                  color: colors.titleText,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                               ),
-                                        )
-                                    else if (k == 'registers')
-                                      for (final r in v.registers)
-                                        u.register(
-                                          r,
-                                          () => open('ledger', id: r['id']),
-                                        )
-                                    else if (k == 'expected')
-                                      ...u.calculation((key) => open(key))
-                                    else ...[
-                                      if (k == 'closing') ...u.closing(null),
+                                            ),
+                                            if (v.metrics.contains(k) &&
+                                                s.group == null &&
+                                                s.id == null)
+                                              Flexible(
+                                                child: Text(
+                                                  u.value(k),
+                                                  textAlign: TextAlign.end,
+                                                  style: TextStyle(
+                                                    color: colors.titleText,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    if (!v.session &&
+                                        onToday != null &&
+                                        s.group == null &&
+                                        [
+                                          'receipts',
+                                          'expenses',
+                                          'sales',
+                                          'reversals',
+                                        ].contains(k))
+                                      TextButton(
+                                        onPressed: () {
+                                          Navigator.pop(ctx);
+                                          onToday!();
+                                        },
+                                        child: Text(
+                                          '${c.t("caixa.operacoes.mobile.title")} · ${u.t("today")}',
+                                        ),
+                                      ),
+                                    if (k == 'alerts') ...[
+                                      if (v.alerts.isEmpty) Text(u.t('empty')),
+                                      for (final a in v.alerts) _alert(u, a),
+                                    ] else if (k == 'registers')
+                                      ..._registers(u)
+                                    else if (k == 'expected') ...[
+                                      if (v.drawer != null)
+                                        ...u
+                                            .calculation((key) => open(key))
+                                            .skip(1)
+                                      else
+                                        Text(u.t('empty')),
+                                    ] else ...[
+                                      if (k == 'closing')
+                                        ...u
+                                            .closing(null)
+                                            .skip(v.closing == null ? 0 : 1),
                                       if (s.group == null &&
                                           ['receipts', 'expenses'].contains(k))
                                         ...u.groups(
