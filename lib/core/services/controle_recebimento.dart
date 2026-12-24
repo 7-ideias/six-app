@@ -172,16 +172,32 @@ class ControleRecebimento {
         if (e.codigo != 'VERIFICANDO') {
           await prefs.remove(key);
         } else {
+          invalidar();
           _agendar();
         }
         rethrow;
       } catch (_) {
+        invalidar();
         _agendar();
         throw FalhaFinanceira('VERIFICANDO', id);
       }
     } finally {
       _ativas.remove(key);
     }
+  }
+
+  static String mensagemFalha(Object erro, String Function(String) traduzir) {
+    final falha = erro is FalhaFinanceira ? erro : null;
+    final chave = switch (falha?.codigo) {
+      'CAIXA_FECHADO' => 'openInfo',
+      'SALDO_ALTERADO' => 'balance',
+      'VERIFICANDO' => 'uncertain',
+      'CONFIRMADO' => 'paid',
+      'REJEITADO' => 'refused',
+      _ => 'error',
+    };
+    final texto = traduzir('receiptFlow.$chave');
+    return falha?.protocolo == null ? texto : '$texto · SX-${falha!.protocolo}';
   }
 
   static Timer? _timer;

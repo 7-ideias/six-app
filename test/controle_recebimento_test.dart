@@ -1,3 +1,5 @@
+import 'package:provider/provider.dart';
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,7 +8,71 @@ import 'package:sixpos/presentation/components/mobile/recebimento_caixa_mobile.d
 import 'package:sixpos/presentation/components/web/six_web_recebimento_caixa_dialog.dart';
 import 'package:sixpos/presentation/coordinators/fluxo_recebimento.dart';
 
+class _Acesso extends ColaboradorAutorizacoesProvider {
+  _Acesso(this.permitido);
+  final bool permitido;
+  @override
+  bool get podeReceberVendaPdv => permitido;
+}
+
 void main() {
+  for (final escolha in ['open', 'cancel', 'check']) {
+    testWidgets('valida abertura, permissão e sessão após $escolha', (
+      tester,
+    ) async {
+      final acesso = _Acesso(escolha != 'check');
+      addTearDown(acesso.dispose);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ColaboradorAutorizacoesProvider>.value(
+          value: acesso,
+          child: const MaterialApp(home: Scaffold(body: Text('Receber'))),
+        ),
+      );
+      ControleRecebimento.sessoes.invalidar();
+      String? sessao;
+      var aberturas = 0;
+      final avisos = <String>[];
+      final fluxo = FluxoRecebimento(
+        tester.element(find.text('Receber')),
+        (_, tipo, titulo, texto, acoes) async {
+          avisos.add(tipo);
+          if (tipo == 'changed') return 'done';
+          expect(acoes, ['cancel', acesso.permitido ? 'open' : 'check']);
+          if (escolha == 'check') sessao = 'S1';
+          return escolha;
+        },
+        (_) async {
+          aberturas++;
+          sessao = 'S1';
+        },
+        (_) async {},
+        consultar: () async => sessao,
+      );
+      expect(await fluxo.preparar(), escolha != 'cancel');
+      expect(aberturas, escolha == 'open' ? 1 : 0);
+      expect(avisos, [acesso.permitido ? 'closed' : 'denied']);
+      if (escolha != 'cancel') {
+        sessao = 'S2';
+        expect(await fluxo.preparar(confirmar: true), isFalse);
+        expect(avisos.last, 'changed');
+        expect(await fluxo.preparar(confirmar: true), isTrue);
+      }
+    });
+  }
+  test('oculta resposta interna e preserva protocolo', () {
+    expect(
+      ControleRecebimento.mensagemFalha(Exception('500 SQL'), (k) => k),
+      'receiptFlow.error',
+    );
+    expect(
+      ControleRecebimento.mensagemFalha(
+        const FalhaFinanceira('VERIFICANDO', '123'),
+        (k) => k,
+      ),
+      'receiptFlow.uncertain · SX-123',
+    );
+  });
+
   test(
     'deduplica consultas e não compartilha sessões entre operadores',
     () async {

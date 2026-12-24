@@ -1,3 +1,4 @@
+import 'core/services/controle_recebimento.dart';
 import 'presentation/components/web/six_web_recebimento_caixa_dialog.dart';
 import 'package:sixpos/presentation/components/web/web_realtime_status.dart';
 import 'package:sixpos/core/utils/sale_amounts.dart';
