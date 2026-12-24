@@ -1,3 +1,4 @@
+import 'cash_today_mobile.dart';
 import 'package:sixpos/presentation/components/today_actions.dart';
 import '../../screens/operational_procedure_analytics_mobile_screen.dart';
 import 'package:flutter/material.dart';
@@ -56,8 +57,17 @@ class WorkspaceTodayMobile extends StatelessWidget {
                 ),
               ),
               IconButton(
-                onPressed: provider.loading ? null : provider.reload,
+                tooltip: context.t('cashDay.privacy'),
+                onPressed: provider.privacy,
+                icon: Icon(
+                  provider.hidden
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                ),
+              ),
+              IconButton(
                 tooltip: context.t('homeToday.refresh'),
+                onPressed: provider.loading ? null : provider.reload,
                 icon: const Icon(Icons.refresh_rounded),
               ),
             ],
@@ -95,6 +105,7 @@ class WorkspaceTodayMobile extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _MobileBlock(
+                  provider: provider,
                   key: ValueKey(section),
                   onMetric:
                       onMetric == null
@@ -175,7 +186,9 @@ class _CardHeader extends StatelessWidget {
 }
 
 class _MobileBlock extends StatelessWidget {
+  final WorkspaceHomeProvider provider;
   const _MobileBlock({
+    required this.provider,
     super.key,
     required this.section,
     required this.state,
@@ -194,6 +207,9 @@ class _MobileBlock extends StatelessWidget {
     final colors = context.sixMobileColors;
     final locale = context.watch<LocaleSettingsProvider>();
     final home = state.data;
+    if (section == WorkspaceHomeSection.cash && home?.cash.dashboard != null) {
+      return CashTodayMobile(provider: provider, onOpen: onOpen);
+    }
     final financial = section == WorkspaceHomeSection.financial;
     return Container(
       padding: const EdgeInsets.all(18),
@@ -378,7 +394,9 @@ class _MobileBlock extends StatelessWidget {
           metric.value == null
               ? '—'
               : metric.money
-              ? locale.formatCurrency(value)
+              ? provider.hidden
+                  ? '••••••'
+                  : locale.formatCurrency(value)
               : locale.formatInteger(value.round()),
           style: TextStyle(
             fontSize: metric.money ? 18 : 20,

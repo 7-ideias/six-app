@@ -1,3 +1,4 @@
+import '../components/mobile/cash_today_mobile.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/core/services/produto_service.dart';
 import 'package:sixpos/data/models/produto_model.dart';
@@ -725,6 +726,24 @@ class _HomePageMobileState extends State<HomePageMobile> {
                 child: _buildHomeViewSwitch(context),
               ),
             ],
+            if (autorizacoes.ehColaborador &&
+                !autorizacoes.podeVerMeuDia &&
+                autorizacoes.podeReceberNoCaixa &&
+                _dashboardView == _HomeDashboardView.operational)
+              ChangeNotifierProvider<WorkspaceHomeProvider>(
+                key: ValueKey(
+                  'cash-${autorizacoes.idUnicoDoUsuarioCarregado}-'
+                  '${autorizacoes.empresaIdCarregada}-'
+                  '${autorizacoes.autorizacoes.permissoesAdicionais}',
+                ),
+                create: (_) => WorkspaceHomeProvider(cashOnly: true)..load(),
+                child: Consumer<WorkspaceHomeProvider>(
+                  builder: (context, cash, _) => CashTodayMobile(
+                    provider: cash,
+                    onOpen: () => _openTodaySection(WorkspaceHomeSection.cash),
+                  ),
+                ),
+              ),
             if (autorizacoes.podeVerMeuDia &&
                 _todayScope == todayScope &&
                 _dashboardView == _HomeDashboardView.operational) ...[

@@ -1,3 +1,4 @@
+import 'cash_today_web.dart';
 import 'package:sixpos/presentation/components/today_actions.dart';
 import '../../screens/operational_procedures_web_content.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +56,15 @@ class WorkspaceTodayWeb extends StatelessWidget {
                   ),
                 ),
                 IconButton(
+                  tooltip: context.t('cashDay.privacy'),
+                  onPressed: provider.privacy,
+                  icon: Icon(
+                    provider.hidden
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                  ),
+                ),
+                IconButton(
                   tooltip: context.t('homeToday.refresh'),
                   onPressed: provider.loading ? null : provider.reload,
                   icon: const Icon(Icons.refresh_rounded),
@@ -80,6 +90,7 @@ class WorkspaceTodayWeb extends StatelessWidget {
                       if (provider.block(section).data == null ||
                           provider.block(section).available(section))
                         _TodayCard(
+                          provider: provider,
                           key: ValueKey(section),
                           onMetric:
                               onMetric == null
@@ -192,7 +203,9 @@ class _CardGap extends StatelessWidget {
 }
 
 class _TodayCard extends StatefulWidget {
+  final WorkspaceHomeProvider provider;
   const _TodayCard({
+    required this.provider,
     super.key,
     required this.section,
     required this.state,
@@ -235,6 +248,9 @@ class _TodayCardState extends State<_TodayCard> {
     final state = widget.state;
     final section = widget.section;
     final home = state.data;
+    if (section == WorkspaceHomeSection.cash && home?.cash.dashboard != null) {
+      return CashTodayWeb(provider: widget.provider, onOpen: widget.onOpen);
+    }
     final title = context.t('homeToday.${section.jsonKey}');
     final icon = switch (section) {
       WorkspaceHomeSection.financial => Icons.account_balance_wallet_outlined,
@@ -368,7 +384,9 @@ class _TodayCardState extends State<_TodayCard> {
                                     metric.value == null
                                         ? '—'
                                         : metric.money
-                                        ? locale.formatCurrency(value)
+                                        ? widget.provider.hidden
+                                            ? '••••••'
+                                            : locale.formatCurrency(value)
                                         : locale.formatInteger(value.round()),
                                     textAlign: TextAlign.end,
                                     style: TextStyle(
