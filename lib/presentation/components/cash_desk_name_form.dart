@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/models/caixa_models.dart';
 import '../../domain/services/caixa/caixa_service.dart';
@@ -16,8 +17,15 @@ class CashDeskNameForm extends StatefulWidget {
 }
 
 class _CashDeskNameFormState extends State<CashDeskNameForm> {
+  static const _maxLength = 30;
+
   late String _name = widget.current?.nome ?? '';
-  bool get _canSave => !_saving && _name.trim().isNotEmpty && _name.trim() != widget.current?.nome.trim();
+  bool get _overLimit => _name.characters.length > _maxLength;
+  bool get _canSave =>
+      !_saving &&
+      !_overLimit &&
+      _name.trim().isNotEmpty &&
+      _name.trim() != widget.current?.nome.trim();
   String? _error;
   bool _saving = false;
 
@@ -59,6 +67,18 @@ class _CashDeskNameFormState extends State<CashDeskNameForm> {
           TextFormField(
             initialValue: widget.current?.nome,
             autofocus: true,
+            maxLength: _maxLength,
+            // Let users shorten legacy names without cutting off the suffix.
+            maxLengthEnforcement: _overLimit
+                ? MaxLengthEnforcement.none
+                : MaxLengthEnforcement.enforced,
+            inputFormatters: [
+              if (_overLimit)
+                TextInputFormatter.withFunction((oldValue, newValue) =>
+                    newValue.text.characters.length < oldValue.text.characters.length
+                        ? newValue
+                        : oldValue),
+            ],
             enabled: !_saving,
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(
