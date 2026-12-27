@@ -1,3 +1,5 @@
+import 'package:sixpos/data/models/operacao_models.dart'
+    show DetalhesPagamentoPdv;
 import 'package:sixpos/core/services/controle_recebimento.dart';
 import 'package:sixpos/core/services/lote_vendas_service.dart';
 import 'six_web_recebimento_caixa_dialog.dart';
@@ -79,6 +81,8 @@ class SixWebRecebimentoDialog extends StatefulWidget {
   const SixWebRecebimentoDialog({
     super.key,
     this.comercial = false,
+    this.pagamentosPdv,
+    this.detalhesPdv,
     this.operacao,
     this.lote,
     this.consultarSaldo,
@@ -114,6 +118,8 @@ class SixWebRecebimentoDialog extends StatefulWidget {
   final bool fecharAoFalhar;
   final Future<void> Function(SixWebRecebimentoResultado)? onConfirm;
   final bool comercial;
+  final Map<String, int>? pagamentosPdv;
+  final DetalhesPagamentoPdv? detalhesPdv;
   final LoteVendas? lote;
   final Future<double> Function()? consultarSaldo;
   final ContextoRecebimento? operacao;
@@ -141,6 +147,8 @@ class SixWebRecebimentoDialog extends StatefulWidget {
     bool fecharAoFalhar = false,
     bool permitirParcial = true,
     bool comercial = false,
+    Map<String, int>? pagamentosPdv,
+    DetalhesPagamentoPdv? detalhesPdv,
     LoteVendas? lote,
     Future<double> Function()? consultarSaldo,
     ContextoRecebimento? operacao,
@@ -183,6 +191,8 @@ class SixWebRecebimentoDialog extends StatefulWidget {
             onConfirm: onConfirm,
             fecharAoFalhar: fecharAoFalhar,
             comercial: comercial,
+            pagamentosPdv: pagamentosPdv,
+            detalhesPdv: detalhesPdv,
             lote: lote,
             consultarSaldo: consultarSaldo,
             operacao: operacao,
@@ -398,6 +408,27 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
           return;
         }
         if (opcoes.isNotEmpty) _opcoes = opcoes;
+        final anteriores = widget.pagamentosPdv;
+        if (anteriores != null &&
+            anteriores.isNotEmpty &&
+            !plano.alterado &&
+            anteriores.entries.every(
+              (e) => e.value > 0 && _opcoes.any((o) => o.codigoTipo == e.key),
+            )) {
+          final total = anteriores.values.fold<int>(0, (a, b) => a + b);
+          if (total <= plano.saldo) {
+            plano.valor(total);
+            plano.formas.addAll(anteriores);
+            final detalhe = widget.detalhesPdv;
+            if (detalhe != null) {
+              if (detalhe.troco > 0 && plano.dinheiro > 0)
+                plano.entregue = plano.dinheiro + (detalhe.troco * 100).round();
+              _observacaoController.text = detalhe.nota ?? '';
+              expandirNota = _observacaoController.text.isNotEmpty;
+              plano.publicar = detalhe.publicar;
+            }
+          }
+        }
         _sincronizarOpcoesDasFormas();
         _carregandoTipos = false;
       });
@@ -879,7 +910,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                               contentPadding: EdgeInsets.zero,
                               value: ids.contains(v.idRecebimento),
                               onChanged:
-                                  v == l.inicial
+                                  v.idRecebimento == l.inicial.idRecebimento
                                       ? null
                                       : (b) => refresh(() {
                                         if (b == true) {
@@ -889,7 +920,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                         }
                                       }),
                               title: Text(
-                                '#${v.codigoOperacao} · ${moeda(l.aberto(v))}',
+                                '${l.rotulo(v)} · ${moeda(l.aberto(v))}',
                               ),
                               subtitle: Text(
                                 [
@@ -935,7 +966,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       for (final v in l.itens)
         ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text('#${v.codigoOperacao} · ${moeda(l.aberto(v))}'),
+          title: Text('${l.rotulo(v)} · ${moeda(l.aberto(v))}'),
           subtitle: Text(
             '${tr("later")} · ${moeda(l.aberto(v) - partes[v.idRecebimento]!)}',
           ),
@@ -1229,7 +1260,8 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
         Text(
           [
             if (widget.contato?.isNotEmpty == true) widget.contato!,
-            if (info != null && info.numero.isNotEmpty) '#${info.numero}',
+            if (info != null && info.numero.isNotEmpty)
+              info.numero.startsWith('#') ? info.numero : '#${info.numero}',
             if (info?.data != null) reg.formatDateTime(info!.data!),
           ].join(' · '),
           maxLines: 2,
@@ -1253,7 +1285,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
               onPressed: selecionarOutras,
               icon: const Icon(Icons.receipt_long),
               label: Text(
-                '${tr("others")} · ${lote!.vendas.length - 1} · ${moeda(lote!.vendas.where((v) => v != lote!.inicial).fold<int>(0, (s, v) => s + lote!.aberto(v)))}',
+                '${tr("others")} · ${lote!.vendas.length - 1} · ${moeda(lote!.vendas.where((v) => v.idRecebimento != lote!.inicial.idRecebimento).fold<int>(0, (s, v) => s + lote!.aberto(v)))}',
               ),
             ),
             if (lote!.vendas.length <= 100)
@@ -1471,7 +1503,9 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
     icon: const Icon(Icons.payments_outlined),
     label: Text(
-      ocupado ? tr('loadingPayment') : '${tr("receive")} ${moeda(plano.agora)}',
+      ocupado
+          ? tr('loadingPayment')
+          : '${tr(widget.pagamentosPdv == null ? "receive" : "applyPayment")} ${moeda(plano.agora)}',
     ),
   );
   Widget comercial() {

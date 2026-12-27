@@ -50,6 +50,7 @@ class FluxoRecebimento {
   late final String origem;
   String? sessao;
   double? revisado;
+  String? _referenciaRevisada;
   ColaboradorAutorizacoesProvider? get acesso =>
       context.read<ColaboradorAutorizacoesProvider?>();
   String get escopo => jsonEncode([
@@ -132,6 +133,8 @@ class FluxoRecebimento {
     if (!ativo) throw const RevisarRecebimento(fechar: true);
     if (!await preparar(confirmar: true)) throw const RevisarRecebimento();
     try {
+      if (_referenciaRevisada != referencia) revisado = null;
+      _referenciaRevisada = referencia;
       saldo = revisado ?? saldo;
       final atual = await saldoAtual();
       if (!ativo) throw const RevisarRecebimento(fechar: true);
@@ -265,7 +268,7 @@ class FluxoRecebimento {
                         SimpleDialogOption(
                           onPressed: () => Navigator.pop(c, item.idRecebimento),
                           child: Text(
-                            '#${item.codigoOperacao} · ${valor(partes[item.idRecebimento]! / 100)}',
+                            '${lote.rotulo(item)} · ${valor(partes[item.idRecebimento]! / 100)}',
                           ),
                         ),
                   ],

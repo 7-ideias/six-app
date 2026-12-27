@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../data/models/venda_nao_liquidada_models.dart';
 import '../../data/models/atendimento_tecnico_models.dart';
 import '../../data/models/plano_recebimento.dart';
 import '../../data/models/recebimento_forma_input.dart';
@@ -21,6 +22,52 @@ class LoteVendasService {
     };
   }
 
+  static Future<List<VendaNaoLiquidadaModel>> opcoes(
+    String? cliente, {
+    bool validar = false,
+  }) async {
+    if (cliente == null ||
+        cliente.trim().isEmpty ||
+        const {
+          '0',
+          'NULL',
+          'CLIENTE_NAO_INFORMADO',
+        }.contains(cliente.trim().toUpperCase()))
+      return [];
+    final client = createHttpClient();
+    try {
+      final uri = Uri.parse(
+        '${AppConfig.baseUrl}$caminho/opcoes',
+      ).replace(queryParameters: {'cliente': cliente});
+      final r = await client
+          .get(uri, headers: await _headers())
+          .timeout(const Duration(seconds: 8));
+      if (r.statusCode != 200) throw const FalhaFinanceira('CONSULTA');
+      return (jsonDecode(utf8.decode(r.bodyBytes)) as List)
+          .map((v) => VendaNaoLiquidadaModel.fromJson(v))
+          .where((v) => v.idCliente == cliente && v.valorAberto > 0)
+          .toList();
+    } catch (_) {
+      if (validar) rethrow;
+      return [];
+    } finally {
+      client.close();
+    }
+  }
+
+  static Future<LoteVendas> daOrdem(AtendimentoTecnicoModel os) async {
+    final origem = VendaNaoLiquidadaModel.fromJson({
+      'idRecebimento': 'OS:${os.id}',
+      'codigoOperacao': 'OS ${os.referencia}',
+      'idCliente': os.idCliente,
+      'valorOriginal': os.valorTotalAtendimento,
+      'valorAberto': os.valorEmAberto,
+      'dataCompetencia': os.dataCadastro?.toIso8601String(),
+      'dataVencimento': os.dataVencimentoEm?.toIso8601String(),
+    });
+    return LoteVendas(origem, await opcoes(os.idCliente));
+  }
+
   static Future<void> registrar(
     LoteVendas lote,
     double valor,
@@ -29,6 +76,8 @@ class LoteVendasService {
     bool publicar,
     double troco,
   ) async {
+    if (lote.diferenca((valor * 100).round()) != 0)
+      throw const FalhaFinanceira("MUDOU");
     final partes = lote.distribuir((valor * 100).round());
     final client = createHttpClient();
     try {

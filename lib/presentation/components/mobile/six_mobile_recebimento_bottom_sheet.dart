@@ -1052,7 +1052,7 @@ class _SixMobileRecebimentoBottomSheetState
                               contentPadding: EdgeInsets.zero,
                               value: ids.contains(v.idRecebimento),
                               onChanged:
-                                  v == l.inicial
+                                  v.idRecebimento == l.inicial.idRecebimento
                                       ? null
                                       : (b) => refresh(() {
                                         if (b == true) {
@@ -1062,7 +1062,7 @@ class _SixMobileRecebimentoBottomSheetState
                                         }
                                       }),
                               title: Text(
-                                '#${v.codigoOperacao} · ${moeda(l.aberto(v))}',
+                                '${l.rotulo(v)} · ${moeda(l.aberto(v))}',
                               ),
                               subtitle: Text(
                                 [
@@ -1108,7 +1108,7 @@ class _SixMobileRecebimentoBottomSheetState
       for (final v in l.itens)
         ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text('#${v.codigoOperacao} · ${moeda(l.aberto(v))}'),
+          title: Text('${l.rotulo(v)} · ${moeda(l.aberto(v))}'),
           subtitle: Text(
             '${tr("later")} · ${moeda(l.aberto(v) - partes[v.idRecebimento]!)}',
           ),
@@ -1406,7 +1406,8 @@ class _SixMobileRecebimentoBottomSheetState
         Text(
           [
             if (widget.contato?.isNotEmpty == true) widget.contato!,
-            if (info != null && info.numero.isNotEmpty) '#${info.numero}',
+            if (info != null && info.numero.isNotEmpty)
+              info.numero.startsWith('#') ? info.numero : '#${info.numero}',
             if (info?.data != null) reg.formatDateTime(info!.data!),
           ].join(' · '),
           maxLines: 2,
@@ -1430,7 +1431,7 @@ class _SixMobileRecebimentoBottomSheetState
               onPressed: selecionarOutras,
               icon: const Icon(Icons.receipt_long),
               label: Text(
-                '${tr("others")} · ${lote!.vendas.length - 1} · ${moeda(lote!.vendas.where((v) => v != lote!.inicial).fold<int>(0, (s, v) => s + lote!.aberto(v)))}',
+                '${tr("others")} · ${lote!.vendas.length - 1} · ${moeda(lote!.vendas.where((v) => v.idRecebimento != lote!.inicial.idRecebimento).fold<int>(0, (s, v) => s + lote!.aberto(v)))}',
               ),
             ),
             if (lote!.vendas.length <= 100)

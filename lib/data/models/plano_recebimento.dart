@@ -146,6 +146,13 @@ class LoteVendas {
       vendas.where((v) => selecionadas.contains(v.idRecebimento));
   int get saldo => itens.fold(0, (a, v) => a + aberto(v));
   bool get agrupado => selecionadas.length > 1;
+  String rotulo(VendaNaoLiquidadaModel v) {
+    final codigo = v.codigoOperacao.trim();
+    if (codigo.startsWith('#') || v.idRecebimento.startsWith('OS:'))
+      return codigo;
+    return '#${codigo.isEmpty ? v.idRecebimento : codigo}';
+  }
+
   void selecionar(Set<String> ids) {
     if (!ids.contains(inicial.idRecebimento))
       throw ArgumentError('VENDA_ORIGEM');

@@ -491,9 +491,9 @@ void main() {
       await _tapScrollableButton<FilledButton>(tester, 'Receber');
 
       expect(find.text('Receber venda em aberto'), findsOneWidget);
-      expect(find.text('Venda PDV 1001'), findsWidgets);
-      expect(find.text(_longCustomerName), findsWidgets);
-      expect(find.text('Valor em aberto'), findsWidgets);
+      expect(find.text('Pix'), findsWidgets);
+      expect(find.textContaining(_longCustomerName), findsWidgets);
+      expect(find.text('Em aberto'), findsWidgets);
       expect(caixaApiClient.informacoesBasicasCalls, 1);
       expect(api.liquidarCalls, 0);
 
@@ -501,9 +501,10 @@ void main() {
         _sale(idRecebimento: 'recv-total', valorOriginal: 250,
             valorAberto: 180, cliente: 'Nome atualizado'),
       ];
-      await tester.tap(find.text('Total').last);
+      await tester.ensureVisible(find.text('Pix').last);
+      await tester.tap(find.text('Pix').last);
       await tester.pumpAndSettle();
-      await _tapScrollableButton<FilledButton>(tester, 'Receber total');
+      await _tapScrollableButton<FilledButton>(tester, 'Receber R\$ 180,00');
 
       expect(api.liquidarCalls, 1);
       expect(api.lastLiquidarId, 'recv-total');
@@ -554,14 +555,18 @@ void main() {
     await _openFirstSaleDetail(tester);
     await _tapScrollableButton<FilledButton>(tester, 'Receber');
 
-    await tester.tap(find.text('Parcial').last);
-    await tester.pump();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Valor da forma 1'),
-      '90,00',
-    );
-    await tester.pump();
-    await _tapScrollableButton<FilledButton>(tester, 'Receber parcial');
+    await tester.tap(find.text('Receber parte'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, '90,00');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Pix').last);
+    await tester.tap(find.text('Pix').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Receber R\$ 90,00'));
+    await tester.pumpAndSettle();
+    await _tapScrollableButton<FilledButton>(tester, 'Confirmar recebimento');
 
     expect(api.liquidarCalls, 0);
     expect(actions.abatimentoCalls, 1);
@@ -653,9 +658,10 @@ void main() {
       );
       await _openFirstSaleDetail(tester);
       await _tapScrollableButton<FilledButton>(tester, 'Receber');
-      await tester.tap(find.text('Total').last);
+      await tester.ensureVisible(find.text('Pix').last);
+      await tester.tap(find.text('Pix').last);
       await tester.pumpAndSettle();
-      await _tapScrollableButton<FilledButton>(tester, 'Receber total');
+      await _tapScrollableButton<FilledButton>(tester, 'Receber R\$ 180,00');
 
       expect(api.liquidarCalls, 1);
       expect(actions.abatimentoCalls, 0);
@@ -737,14 +743,18 @@ void main() {
     await _openFirstSaleDetail(tester);
     await _tapScrollableButton<FilledButton>(tester, 'Receber');
 
-    await tester.tap(find.text('Total').last);
+    await tester.ensureVisible(find.text('Pix').last);
+      await tester.tap(find.text('Pix').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Adicionar observação'));
+    await tester.tap(find.text('Adicionar observação'));
     await tester.pumpAndSettle();
     tester.view.viewInsets = const FakeViewPadding(bottom: 320);
     addTearDown(tester.view.resetViewInsets);
     await tester.pumpAndSettle();
     final Finder observationField = find.widgetWithText(
       TextField,
-      'Observação',
+      'Adicionar observação',
     );
     await Scrollable.ensureVisible(
       tester.element(observationField),
@@ -762,10 +772,10 @@ void main() {
 
     await _scrollUntilVisible(
       tester,
-      'Receber total',
+      'Receber R\$ 180,00',
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.widgetWithText(FilledButton, 'Receber total'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Receber R\$ 180,00'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
@@ -989,7 +999,7 @@ Future<void> _tapScrollableButton<T extends Widget>(
   await tester.pumpAndSettle();
   expect(button.hitTestable(), findsOneWidget);
   await tester.tap(button);
-  if (text == 'Receber parcial' || text == 'Receber total') {
+  if (text == 'Confirmar recebimento' || text == 'Receber R\$ 180,00') {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
     await tester.pump();

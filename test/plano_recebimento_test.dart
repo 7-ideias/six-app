@@ -26,6 +26,20 @@ VendaNaoLiquidadaModel venda(
   recebimentos: [],
 );
 void main() {
+  test('venda e OS do mesmo cliente preservam origem, saldo e centavos', () {
+    final lote = LoteVendas(venda('OS:9', 79.90, 10), [
+      venda('9', 120.10, 1),
+      venda('OS:3', 40, 2, cliente: 'outra'),
+    ]);
+    lote.selecionar({'OS:9', '9'});
+    expect(lote.saldo, 20000);
+    expect(lote.distribuir(15000), {'9': 12010, 'OS:9': 2990});
+    lote.fixadas['OS:9'] = 5000;
+    expect(lote.distribuir(15000), {'9': 10000, 'OS:9': 5000});
+    expect(lote.distribuir(lote.saldo)['OS:3'], isNull);
+    expect(() => lote.selecionar({'9'}), throwsArgumentError);
+  });
+
   test('total sem escolha, divisão, troco e parcial com revisão', () {
     final p = PlanoRecebimento(12000);
     expect(p.valido, isFalse);

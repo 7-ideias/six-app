@@ -19,6 +19,33 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/theme/web_theme_tokens.dart';
 
 void main() {
+  testWidgets(
+    'PDV web reabre parcial com Pix e dinheiro sem finalizar a venda',
+    (tester) async {
+      SixWebRecebimentoResultado? recebido;
+      await _pumpHarness(
+        tester,
+        comercial: true,
+        pagamentosPdv: {'tipo2': 5000, 'tipo1': 3000},
+        onResult: (r) => recebido = r,
+      );
+      for (final label in [
+        'Abrir recebimento',
+        'Aplicar pagamento R\$ 80,00',
+        'Confirmar recebimento',
+      ]) {
+        final alvo = find.text(label).last;
+        await tester.ensureVisible(alvo);
+        await tester.pumpAndSettle();
+        await tester.tap(alvo);
+        await tester.pumpAndSettle();
+      }
+      expect(recebido?.parcial, isTrue);
+      expect(recebido?.valor, 80);
+      expect(recebido?.recebimentos.map((f) => f.valor), [50, 30]);
+    },
+  );
+
   for (final mobile in [false, true]) {
     for (final dark in [false, true]) {
       testWidgets('Recebimento comercial mobile=$mobile dark=$dark', (
@@ -449,6 +476,7 @@ Future<void> _pumpHarness(
   ValueChanged<SixWebRecebimentoResultado?>? onResult,
   ThemeData? theme,
   bool comercial = false,
+  Map<String, int>? pagamentosPdv,
   bool mobile = false,
   bool permitirAjustes = false,
   bool pagamento = false,
@@ -499,6 +527,7 @@ Future<void> _pumpHarness(
                     dialogResult = await SixWebRecebimentoDialog.show(
                       context,
                       comercial: comercial,
+                      pagamentosPdv: pagamentosPdv,
                       titulo: 'Receber venda em aberto',
                       permitirAjustes: permitirAjustes,
                       pagamento: pagamento,

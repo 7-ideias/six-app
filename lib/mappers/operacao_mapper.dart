@@ -52,6 +52,8 @@ class OperacaoRequestMapper {
 
     return OperacaoInserirRequest(
       vendaLocal: input.vendaLocal,
+      idCliente: input.idCliente,
+      detalhesPagamento: input.detalhesPagamento,
       descricao: input.descricao,
       recebimentosFinanceiros:
           input.formasPagamento.isNotEmpty &&

@@ -37,6 +37,8 @@ Future<void> showRecebimentoPagamentoWebDialog({
   required String idColaborador,
   required String nomeColaborador,
   String? clienteNome,
+  String? idCliente,
+  DetalhesPagamentoPdv detalhesPagamento = const DetalhesPagamentoPdv(),
   Future<String?> Function()? relerCliente,
   String? numeroVenda,
   OperacaoService? operacaoService,
@@ -86,6 +88,8 @@ Future<void> showRecebimentoPagamentoWebDialog({
             valorTotalVenda: valorTotalVenda,
             itensResumo: itensResumo,
             clienteNome: nome,
+            idCliente: idCliente,
+            detalhesPagamento: detalhesPagamento,
             numeroVenda: numeroVenda,
             idColaborador: idColaborador,
             nomeColaborador: nomeColaborador,
@@ -130,6 +134,8 @@ class RecebimentoPagamentoWeb extends StatefulWidget {
     required this.idColaborador,
     required this.nomeColaborador,
     this.clienteNome,
+    this.idCliente,
+    this.detalhesPagamento = const DetalhesPagamentoPdv(),
     this.numeroVenda,
     this.operacaoService,
     this.embedded = false,
@@ -148,6 +154,8 @@ class RecebimentoPagamentoWeb extends StatefulWidget {
   final String idColaborador;
   final String nomeColaborador;
   final String? clienteNome;
+  final String? idCliente;
+  final DetalhesPagamentoPdv detalhesPagamento;
   final String? numeroVenda;
   final OperacaoService? operacaoService;
   final bool embedded;
@@ -1043,6 +1051,8 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
       final DateTime dataOperacao =
           context.read<LocaleSettingsProvider>().calendarNow;
       final OperacaoVendaInput input = OperacaoVendaInput(
+        idCliente: widget.idCliente,
+        detalhesPagamento: widget.detalhesPagamento,
         vendaLocal: _itensResumo.isEmpty ? null : _itensResumo.first['vendaLocal'] as String?,
         // O estado da venda e seu código são informações separadas da descrição.
         descricao: VendaDescricaoPadrao.valor,
@@ -1735,6 +1745,9 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             style: TextStyle(color: tokens.secondaryText),
           ),
           const SizedBox(height: 12),
+          if (widget.detalhesPagamento.troco > 0)
+            Text('${context.t("receiptFlow.returned")} · ${_formatarValor(widget.detalhesPagamento.troco)}'),
+          if (widget.detalhesPagamento.nota case final nota?) Text(nota),
           for (final forma in _formasPagamentoVisiveis())
             Padding(
               padding: const EdgeInsets.only(bottom: 12),

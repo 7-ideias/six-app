@@ -1,8 +1,31 @@
 import 'recebimento_forma_input.dart';
 
+class DetalhesPagamentoPdv {
+  const DetalhesPagamentoPdv({this.nota,this.publicar = false,this.troco = 0});
+  final String? nota;
+  final bool publicar;
+  final double troco;
+
+  Map<String,dynamic> toJson() => {
+    if (nota?.trim().isNotEmpty == true) ...{
+      'notaRecebimento': nota!.trim(),
+      'publicarNotaRecebimento': publicar,
+    },
+    if (troco > 0) 'troco': troco,
+  };
+
+  factory DetalhesPagamentoPdv.fromJson(Map dados) => DetalhesPagamentoPdv(
+    nota: dados['notaRecebimento'] as String?,
+    publicar: dados['publicarNotaRecebimento'] == true,
+    troco: (dados['troco'] as num?)?.toDouble() ?? 0,
+  );
+}
+
 class OperacaoInserirRequest {
   OperacaoInserirRequest({
     this.vendaLocal,
+    this.idCliente,
+    this.detalhesPagamento = const DetalhesPagamentoPdv(),
     required this.descricao,
     required this.dataOperacao,
     required this.tipoDeOperacaoEnum,
@@ -17,6 +40,8 @@ class OperacaoInserirRequest {
   });
 
   final String? vendaLocal;
+  final String? idCliente;
+  final DetalhesPagamentoPdv detalhesPagamento;
   final String descricao;
   final String dataOperacao;
   final String tipoDeOperacaoEnum;
@@ -31,7 +56,9 @@ class OperacaoInserirRequest {
 
   Map<String, dynamic> toJson() {
     return {
+      ...detalhesPagamento.toJson(),
       if(vendaLocal!=null) 'vendaLocal': vendaLocal,
+      if (idCliente?.trim().isNotEmpty == true) 'idCliente': idCliente!.trim(),
       'descricao': descricao,
       if (recebimentosFinanceiros != null)
         'recebimentosFinanceiros':
@@ -251,6 +278,8 @@ class ItemVendaAtual {
 class OperacaoVendaInput {
   OperacaoVendaInput({
     this.vendaLocal,
+    this.idCliente,
+    this.detalhesPagamento = const DetalhesPagamentoPdv(),
     required this.descricao,
     required this.idColaborador,
     required this.nomeColaborador,
@@ -261,6 +290,8 @@ class OperacaoVendaInput {
   });
 
   final String? vendaLocal;
+  final String? idCliente;
+  final DetalhesPagamentoPdv detalhesPagamento;
   final String descricao;
   final String idColaborador;
   final String nomeColaborador;

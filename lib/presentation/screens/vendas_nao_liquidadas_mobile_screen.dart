@@ -316,7 +316,11 @@ class _VendasNaoLiquidadasMobileScreenState
         if (!mounted || !fluxo.ativo) return;
       }
       venda = inicial;
-      final lote=LoteVendas(venda,disponiveis);
+      final outras = await LoteVendasService.opcoes(venda.idCliente);
+      if (!mounted || !fluxo.ativo) return;
+      final lote=LoteVendas(venda,[
+        ...disponiveis, ...outras.where((v)=>v.idRecebimento.startsWith('OS:')),
+      ]);
       var nomeConfirmacao = venda.nomeCliente;
       final SixMobileRecebimentoResultado?
       resultado = await SixMobileRecebimentoBottomSheet.show(
@@ -358,11 +362,15 @@ class _VendasNaoLiquidadasMobileScreenState
                     await fluxo.aviso('changed', fluxo.t('changed'), fluxo.t('review'), ['done']);
                     throw const RevisarRecebimento(fechar: true);
                   }
-                  lote.vendas[lote.vendas.indexOf(venda)] = atual;
+                  lote.vendas[lote.vendas.indexWhere((v)=>v.idRecebimento==atual.idRecebimento)] = atual;
                   venda = atual;
                   return atual.valorAberto;
                 }
-                final mapa={for(final v in disponiveis)v.idRecebimento:v};
+                final mapa={for(final v in disponiveis)if(v.idCliente==venda.idCliente)v.idRecebimento:v};
+                if (lote.itens.any((v)=>v.idRecebimento.startsWith('OS:'))) {
+                  final atuais=await LoteVendasService.opcoes(venda.idCliente,validar:true);
+                  mapa.addEntries(atuais.map((v)=>MapEntry(v.idRecebimento,v)));
+                }
                 if(lote.itens.any((v)=>mapa[v.idRecebimento]?.valorAberto!=v.valorAberto)){
                   await fluxo.aviso('balance',fluxo.t('balance'),fluxo.t('review'),['done']);
                   throw const RevisarRecebimento(fechar:true);

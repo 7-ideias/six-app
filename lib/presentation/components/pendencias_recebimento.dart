@@ -77,15 +77,26 @@ class _PendenciasState extends State<PendenciasRecebimento> {
     final fluxo = widget.fluxo(context);
     final locale = context.read<LocaleSettingsProvider>();
     final acesso = context.read<ColaboradorAutorizacoesProvider>();
+    final nivel = escopo;
+    bool ativo() =>
+        fluxo.ativo &&
+        nivel == escopo &&
+        nivel ==
+            '${acesso.ehAdministrador}:${acesso.autorizacoes.permissoesAdicionais}';
     final pode =
         acesso.ehAdministrador ||
         acesso.autorizacoes.permissoesAdicionais.contains('CAIXA_CONCILIAR');
     final chave = await showDialog<String>(
       context: context,
       builder: (c) {
-        c.watch<ColaboradorAutorizacoesProvider>();
-        if (!fluxo.ativo || acesso.empresaIdCarregada != empresa)
+        c.watch<ColaboradorAutorizacoesProvider?>();
+        if (!ativo() || acesso.empresaIdCarregada != empresa) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (c.mounted && ModalRoute.of(c)?.isCurrent == true)
+              Navigator.pop(c);
+          });
           return const SizedBox.shrink();
+        }
         return AlertDialog(
           title: Text(fluxo.t('pending')),
           scrollable: true,
@@ -141,7 +152,7 @@ class _PendenciasState extends State<PendenciasRecebimento> {
         );
       },
     );
-    if (!fluxo.ativo) return;
+    if (!ativo()) return;
     if (chave == 'help') {
       await fluxo.suporte(context);
       return;
@@ -194,7 +205,7 @@ class _PendenciasState extends State<PendenciasRecebimento> {
                   ),
             ),
       );
-      if (!fluxo.ativo || confirmado != true) return;
+      if (!ativo() || confirmado != true) return;
       try {
         await ControleRecebimento.consultar(
           empresa!,
