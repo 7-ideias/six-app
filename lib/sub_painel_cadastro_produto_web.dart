@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/grade_produto.dart';
 import 'package:sixpos/presentation/components/ajuste_foto_produto.dart';
 import 'package:sixpos/presentation/components/saida_cadastro_produto.dart';
 import 'package:sixpos/core/utils/entrada_produto.dart';
@@ -408,6 +409,119 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       chave: TextEditingController(),
   };
   final _obrigatorios = <String>{};
+  final _grade = GradeProduto();
+  int _revisaoGrade = 0;
+  bool get _comGrade => !_isModoEdicao && (_grade.texto.trim().isNotEmpty || _grade.linhas.isNotEmpty);
+  bool get _saldoVariacao => _controlaEstoque && _pode('ESTOQUE_INICIAL');
+
+  Widget _campoGrade(LinhaGrade linha, String chave) {
+    final moeda = chave == 'price' || chave == 'cost';
+    final codigo = chave == 'gtin' || chave == 'sku';
+    return SizedBox(width: 185, child: TextFormField(
+      key: ValueKey((linha.chave, chave, _revisaoGrade)),
+      initialValue: linha.campos[chave] ?? '',
+      enabled: !_isLoading && linha.produtoId == null,
+      maxLength: codigo ? 64 : 16,
+      keyboardType: codigo ? TextInputType.text : const TextInputType.numberWithOptions(decimal:true),
+      inputFormatters: moeda ? [EntradaMonetaria(_numberFormat())] :
+          codigo ? null : [EntradaProduto.quantidade.filtro(context)],
+      decoration: InputDecoration(labelText: _rotulo(chave),
+        hintText: chave == 'sku' ? _rotulo('autoSku') : null),
+      onChanged: (v) => linha.campos[chave] = v,
+    ));
+  }
+
+  Widget _variacoes() {
+    final grupo = (_recarregado ?? widget.produtoParaEdicao)?.objAgrupamento;
+    if (_isModoEdicao && grupo != null && grupo.atributos.isNotEmpty) {
+      return Wrap(spacing: 8, children: [
+        for (final e in grupo.atributos.entries) Chip(label: Text('${e.key} · ${e.value}')),
+      ]);
+    }
+    if (_isModoEdicao || _servicoAtual || widget.onCriado != null) return const SizedBox.shrink();
+    final conteudo = ExpansionTile(
+      key: ValueKey(('grade', _grade.id)), initiallyExpanded: _comGrade,
+      title: Text(_rotulo('gradeTitle')),
+      subtitle: _grade.linhas.isEmpty ? null : Text('${_grade.salvas} / ${_grade.linhas.length}'),
+      childrenPadding: const EdgeInsets.all(12),
+      children: [
+        Text(_rotulo('gradeHint')),
+        TextFormField(
+          key: ValueKey(_grade.id), initialValue: _grade.texto, minLines: 2, maxLines: 5,
+          enabled: !_isLoading && !_grade.iniciada, maxLength: 1500,
+          decoration: InputDecoration(labelText: _rotulo('gradeTitle'), hintText: _rotulo('gradeExample')),
+          onChanged: (v) => _grade.texto = v,
+        ),
+        Wrap(spacing: 12, children: [
+          if (!_grade.iniciada) OutlinedButton(
+            onPressed: _isLoading ? null : () {
+              try {
+                _grade.gerar();
+                setState(() { _alterado = true; _revisaoGrade++; });
+              } on FormatException catch (e) { _notificar(e.message); }
+            }, child: Text(_rotulo('gradeGenerate'))),
+          if (_grade.linhas.isNotEmpty && !_grade.iniciada)
+            TextButton(onPressed: _isLoading ? null : () => setState(() => _grade.recuperar(null)),
+              child: Text(_rotulo('cancel'))),
+          if (_grade.linhas.isNotEmpty) TextButton(
+            onPressed: _isLoading ? null : () => setState(() {
+              _grade.aplicar({
+                'price': _precoVendaController.text,
+                if (_custoEditavel) 'cost': _valorCustoController.text,
+                if (_saldoVariacao && _entrada) 'qty': _quantidadeEntradaController.text,
+              });
+              _alterado = true;
+              _revisaoGrade++;
+            }), child: Text(_rotulo('gradeBulk'))),
+        ]),
+        for (final linha in _grade.linhas)
+          Column(key: ValueKey(linha.chave), children: [
+            CheckboxListTile(
+              title: Text(linha.titulo),
+              secondary: linha.produtoId == null ? null : const Icon(Icons.check_circle_outline),
+              value: linha.selecionada,
+              onChanged: _isLoading || linha.produtoId != null ? null :
+                  (v) => setState(() => linha.selecionada = v == true),
+            ),
+            Wrap(spacing: 12, runSpacing: 8, children: [
+              _campoGrade(linha, 'sku'), _campoGrade(linha, 'gtin'),
+              _campoGrade(linha, 'price'),
+              if (_custoEditavel) _campoGrade(linha, 'cost'),
+              if (_saldoVariacao) _campoGrade(linha, 'qty'),
+            ]),
+            const Divider(),
+          ]),
+      ],
+    );
+    return conteudo;
+  }
+
+  Future<void> _salvarGrade(ProdutoModel base) async {
+    try {
+      if (_servicoAtual || widget.onCriado != null) throw const FormatException('gradeFormat');
+      final lote = _grade.preparar(base, _numberFormat(), custo: _custoEditavel,
+        estoque: _saldoVariacao, fracao: _permiteVendaFracionada,
+        gtin: _obrigatorios.contains('exigirGtin'));
+      var indice = 0;
+      await for (final cadastrado in _produtoService.cadastrarGrade(lote.map((par) => par.$2))) {
+        final linha = lote[indice++].$1;
+        if (!mounted) return;
+        linha.produtoId = cadastrado.id;
+        linha.campos['sku'] = cadastrado.sku;
+        setState(() => _revisaoGrade++);
+      }
+      if (_grade.salvas != _grade.linhas.length) throw StateError('gradeLocked');
+      if (mounted) await _sucesso(base, fechar: true);
+    } on FormatException catch (e) {
+      _notificar(e.message.startsWith('grade') || ['invalid','duplicados','exigirGtin'].contains(e.message)
+          ? e.message : 'retry');
+    } on CodigoProdutoDuplicado {
+      _notificar('duplicados');
+    } catch (_) {
+      _notificar(_grade.iniciada ? 'gradeLocked' : 'retry');
+    }
+  }
+
   bool _progressivo = false;
   final _buscaFoto = TextEditingController();
 
@@ -745,6 +859,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       _imagemSlots.any((slot) => slot.isLoading);
 
   Map<String, dynamic> _dadosCadastro() => {
+      if (_comGrade) 'grade': _grade.toJson(),
       'extras': _extras.map((k, v) => MapEntry(k, v.text)),
       'campos': _campos.map<String, String>((k, v) => MapEntry(k, v.text)),
       'ativo': _ativo, 'favorito': _favorito, 'catalogo': _disponivelParaCatalogo,
@@ -801,7 +916,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     final resposta = await _produtoService.catalogo('rascunhos', metodo: 'POST', dados: {
       'id': _rascunho, 'tipo': _tipoSelecionado, 'etapa': _etapaAtual,
       'nome': nome, 'dados': jsonEncode(dados),
-      'restrito': _custoEditavel && _valorCustoController.text.isNotEmpty,
+      'restrito': _grade.temCusto || (_custoEditavel && _valorCustoController.text.isNotEmpty),
     });
     final id = resposta['id'];
     if (id is! String || id.isEmpty) throw StateError('draft.missingId');
@@ -822,6 +937,11 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       final r = await _produtoService.catalogo('rascunhos/$id');
       if (!mounted) return;
       final d = jsonDecode(r['dados']);
+      if (widget.onCriado != null && d['grade'] != null) {
+        _notificar('gradeFormat');
+        return;
+      }
+      _grade.recuperar(d['grade']);
       for (final campo in _extras.entries) {
         campo.value.text = d['extras']?[campo.key] ?? '';
       }
@@ -1809,7 +1929,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       if (_obrigatorios.contains('exigirMarca') && _marcaController.text.trim().isEmpty) {
         _notificar('exigirMarca'); return;
       }
-      if (_obrigatorios.contains('exigirGtin') && campoCodigo.text.trim().isEmpty) {
+      if (!_comGrade && _obrigatorios.contains('exigirGtin') && campoCodigo.text.trim().isEmpty) {
         _notificar('exigirGtin'); return;
       }
     }
@@ -1835,6 +1955,10 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         if (!mounted || !await _verificarSku() || !mounted) return;
       }
       var produto = _montarProduto()..conflitoRevisado=_conflitoRevisado;
+      if (_comGrade) {
+        await _salvarGrade(produto);
+        return;
+      }
       if (_isModoEdicao) {
         await _produtoService.atualizarProduto(produto);
       } else {
@@ -3985,7 +4109,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         late final Widget conteudoEtapa;
         if (_progressivo) {
           final dados = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            dadosPrincipais, const SizedBox(height: 16), _comercialCatalogo(),
+            dadosPrincipais, const SizedBox(height: 16), _comercialCatalogo(), _variacoes(),
             ExpansionTile(title: Text(_rotulo('maisDetalhes')),
               initiallyExpanded: _obrigatorios.contains('exigirMarca'),
               children: [

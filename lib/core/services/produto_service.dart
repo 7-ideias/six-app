@@ -332,11 +332,26 @@ class ProdutoService {
       (await cadastrarComIdentificacao(produto)).id;
 
   Future<ProdutoModel> cadastrarComIdentificacao(ProdutoModel produto) async {
-    final url = Uri.parse(endpointCadastro);
-    final authService = AuthService();
-    final token = await authService.getAccessToken();
-    final empresaId = await authService.getEmpresaId();
+    final auth = AuthService();
+    return _inserir(produto, await auth.getAccessToken(), await auth.getEmpresaId());
+  }
 
+  Stream<ProdutoModel> cadastrarGrade(Iterable<ProdutoModel> itens) async* {
+    final auth = AuthService();
+    final empresa = await auth.getEmpresaId();
+    final autor = await auth.getUserId();
+    if (empresa == null || autor == null) throw StateError('catalogo.sessao');
+    for (final item in itens) {
+      final token = await auth.getAccessToken();
+      if (autor != await auth.getUserId() || empresa != await auth.getEmpresaId()) {
+        throw StateError('catalogo.sessao');
+      }
+      yield await _inserir(item, token, empresa);
+    }
+  }
+
+  Future<ProdutoModel> _inserir(ProdutoModel produto, String? token, String? empresaId) async {
+    final url = Uri.parse(endpointCadastro);
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'idUnicoDaEmpresa': empresaId ?? '',

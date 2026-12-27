@@ -234,6 +234,7 @@ class ProdutoModel {
     int? estoqueMaximo,
     int? estoqueMinimo,
     double? precoVenda,
+    double? custoVariacao,
     ObjComissao? objComissao,
     List<ObjEntradaSaidaProduto>? objEntradaSaidaProduto,
     List<ProdutoImagemModel>? imagens,
@@ -246,7 +247,7 @@ class ProdutoModel {
       versaoCatalogo: versaoCatalogo,
       precoPendente: precoVenda == null && precoPendente,
       alertaPreco: precoVenda == null && alertaPreco,
-      custoReferencia: custoReferencia,
+      custoReferencia: custoVariacao ?? custoReferencia,
       margemReduzida: margemReduzida,
       herdarRegras: herdarRegras,
       limitesInformados: limitesInformados,
@@ -501,13 +502,27 @@ class ObjCategoria {
 class ObjAgrupamento {
   final String grupoDoProduto;
 
-  ObjAgrupamento({required this.grupoDoProduto});
+  final String? gradeId;
+  final Map<String, String> atributos;
+  ObjAgrupamento({required this.grupoDoProduto, this.gradeId, this.atributos = const {}});
 
-  factory ObjAgrupamento.fromJson(Map<String, dynamic> json) {
-    return ObjAgrupamento(grupoDoProduto: json['grupoDoProduto'] ?? '');
-  }
+  factory ObjAgrupamento.fromJson(Map<String, dynamic> json) => ObjAgrupamento(
+    grupoDoProduto: json['grupoDoProduto'] ?? '',
+    gradeId: json['gradeId'],
+    atributos: {
+      for (final par in (json['atributos'] as List? ?? const []).whereType<Map>())
+        if (par['nome'] is String && par['valor'] is String)
+          par['nome'] as String: par['valor'] as String,
+    },
+  );
 
-  Map<String, dynamic> toJson() => {'grupoDoProduto': grupoDoProduto};
+  Map<String, dynamic> toJson() => {
+    'grupoDoProduto': grupoDoProduto,
+    if (gradeId != null) ...{
+      'gradeId': gradeId,
+      'atributos': [for (final par in atributos.entries) {'nome':par.key, 'valor':par.value}],
+    },
+  };
 }
 
 class ObjetoServico {

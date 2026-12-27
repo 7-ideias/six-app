@@ -70,6 +70,37 @@ void main() {
     expect(item.objEntradaSaidaProduto, isEmpty);
   });
 
+  testWidgets('grade cria apenas as combinações, sem produto base vendável', (tester) async {
+    final service = _FakeProdutoService();
+    await _pumpMobileForm(tester, produto: null, produtoService: service);
+    final scroll = find.byType(Scrollable).first;
+    final nome = find.byWidgetPredicate((w) =>
+        w is TextField && (w.decoration?.labelText ?? '').contains('Nome do produto'));
+    await tester.scrollUntilVisible(nome, 260, scrollable: scroll);
+    await tester.ensureVisible(nome);
+    await tester.enterText(nome, 'Cabo');
+    await tester.pumpAndSettle();
+    final grade = find.text('Variações');
+    await tester.scrollUntilVisible(grade, 260, scrollable: scroll);
+    await tester.ensureVisible(grade);
+    await tester.pumpAndSettle();
+    await tester.tap(grade);
+    await tester.pumpAndSettle();
+    final atributos = find.byWidgetPredicate((w) =>
+        w is TextField && w.decoration?.labelText == 'Variações');
+    await tester.enterText(atributos, 'Cor = Azul | Verde');
+    final gerar = find.text('Gerar combinações');
+    await tester.ensureVisible(gerar);
+    await tester.pumpAndSettle();
+    await tester.tap(gerar);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Salvar e fechar'));
+    await tester.pumpAndSettle();
+    expect(service.lastCreatedProduct, isNull);
+    expect(service.variacoes.map((p)=>p.nomeProduto), ['Cabo · Azul', 'Cabo · Verde']);
+    expect(service.variacoes.map((p)=>p.objAgrupamento!.gradeId).toSet(), hasLength(1));
+  });
+
   testWidgets('cadastro inicia com ambos os marcadores desativados', (
     WidgetTester tester,
   ) async {
@@ -623,6 +654,15 @@ class _FakeProdutoService extends ProdutoService {
 
   ProdutoModel? lastUpdatedProduct;
   ProdutoModel? lastCreatedProduct;
+  final variacoes = <ProdutoModel>[];
+
+  @override
+  Stream<ProdutoModel> cadastrarGrade(Iterable<ProdutoModel> itens) async* {
+    for (final p in itens) {
+      variacoes.add(p);
+      yield p.copyWith(id: 'id-${variacoes.length}');
+    }
+  }
   String? lastFavoriteProdutoId;
   bool? lastFavoriteAtivo;
   bool? lastFavoriteValue;
