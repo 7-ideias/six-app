@@ -748,6 +748,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       }
       setState(() => _enviando = true);
       try {
+        if (!await widget.conferirSaldo(context,cestaRevisada(venda.idOperacaoApp,
+            _itens.map((i)=>i.toInput()).toList())) || !mounted) { return; }
         await _vendaNaoLiquidadaApiClient.salvarItens(venda, _itens.map((i) => i.toVendaNaoLiquidadaItem()).toList());
         await _vincularExecucoesPendentesAVendaExistente(venda);
 
@@ -919,6 +921,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
     final venda = widget.vendaNaoLiquidada!;
     setState(() => _enviando = true);
     try {
+      if (_itensRevisados && (!await widget.conferirSaldo(context,cestaRevisada(venda.idOperacaoApp,
+          _itens.map((i)=>i.toInput()).toList())) || !mounted)) { return; }
       await ControleRecebimento.executar(
         referencia: lote?.agrupado == true ? 'LOTE:${venda.idCliente}' : 'VENDA:${venda.idRecebimento}',
         saldo: lote == null ? venda.valorAberto : lote.saldo/100,

@@ -590,14 +590,20 @@ Map<String,int> quantidadesDaVenda(OperacaoVendaInput input) {
   return itens;
 }
 
+OperacaoVendaInput cestaRevisada(String operacao,List<ItemVendaAtual> itens) =>
+    OperacaoVendaInput(vendaLocal:'aberta/$operacao',descricao:'',idColaborador:'',
+        nomeColaborador:'',itens:itens,formasPagamento:const []);
+
 Future<bool> conferirSaldoVenda(BuildContext c, OperacaoVendaInput input) async {
   final itens = quantidadesDaVenda(input);
   if (itens.isEmpty || input.vendaLocal == null) return true;
   final api = ProdutoService();
   final empresa = await AuthService().getEmpresaId();
-  Future<Map> enviar(bool solicitar) async => await api.catalogo('estoque/venda',
+  final venda=input.vendaLocal!;
+  final revisao=venda.startsWith('aberta/');
+  Future<Map> enviar(bool solicitar) async => await api.catalogo(revisao?'estoque/revisao':'estoque/venda',
       empresa: empresa, metodo: 'POST', dados: {
-        'venda': input.vendaLocal, 'itens': itens, 'solicitar': solicitar,
+        'venda': revisao?venda.substring(7):venda, 'itens': itens, 'solicitar': solicitar,
       }) as Map;
   try {
     var r = await enviar(false);

@@ -287,7 +287,7 @@ class _CadastroProdutoMobileScreenState
   Widget _saldoAtual() {
     final p=_recarregado??widget.produtoParaEdicao;
     if (!_isModoEdicao || p==null || !_podeConsultar || !_controlaEstoque ||
-        _servicoAtual || !_kit.simples) return const SizedBox.shrink();
+        _servicoAtual || !_kit.simples) { return const SizedBox.shrink(); }
     final saldo=p.objEntradaSaidaProduto?.fold<double>(0,(s,m)=>s+m.quantidade)??0;
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('${_rotulo("stockBalance")} · ${numeroCatalogo(saldo,_numberFormat())}',

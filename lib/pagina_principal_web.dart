@@ -2912,6 +2912,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     setState(() => _registrandoReceberDepois = true);
     try {
       if (_vendaNaoLiquidadaPossuiAlteracoesNosItens) {
+        if (!await conferirSaldoVenda(context,cestaRevisada(venda.idOperacaoApp,
+            _montarItensDaVendaParaOperacao())) || !mounted) { return; }
         await _vendaNaoLiquidadaApiClient.salvarItens(venda, _montarItensVendaNaoLiquidadaDoPdv());
       }
       if (!mounted) return;

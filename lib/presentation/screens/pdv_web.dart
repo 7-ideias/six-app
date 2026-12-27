@@ -334,6 +334,8 @@ extension _PdvWeb on _PaginaPrincipalWebState {
     if (possuiAlteracoes) {
       final bool confirmou = await _confirmarAlteracoesVendaNaoLiquidada(venda);
       if (!confirmou || !mounted) return;
+      if (!await conferirSaldoVenda(context,cestaRevisada(venda.idOperacaoApp,
+          _montarItensDaVendaParaOperacao())) || !mounted) { return; }
     }
 
     if (!await _garantirSessaoCaixaParaRecebimento() || !mounted) return;

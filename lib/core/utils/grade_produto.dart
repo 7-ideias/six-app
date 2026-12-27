@@ -133,8 +133,9 @@ class GradeProduto {
               .map((s) => s.trim())
               .where((s) => s.isNotEmpty)
               .toList();
-      if (extras.length > 32 || extras.any((c) => c.runes.length > 64))
+      if (extras.length > 32 || extras.any((c) => c.runes.length > 64)) {
         throw const FormatException('invalid');
+      }
       for (final codigo in [sku, barras, ...extras]) {
         if (codigo.isNotEmpty && !codigos.add(codigo.toLowerCase())) {
           throw const FormatException('duplicados');
@@ -185,8 +186,9 @@ class GradeProduto {
               : galeria
                   .where((f) => linha.fotos.contains(LinhaGrade.chaveFoto(f)))
                   .toList();
-      if (linha.fotos.isNotEmpty && fotos.length != linha.fotos.length)
+      if (linha.fotos.isNotEmpty && fotos.length != linha.fotos.length) {
         throw const FormatException('variantPhotoMissing');
+      }
       resultado.add((
         linha,
         base.copyWith(
