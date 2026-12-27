@@ -280,9 +280,25 @@ class ProdutoModel {
   }
 }
 
+class ModeloCompativel {
+  const ModeloCompativel(this.id, this.fabricante, this.modelo, this.global);
+  final String id, fabricante, modelo;
+  final bool global;
+  String get nome => '$fabricante · $modelo';
+
+  factory ModeloCompativel.fromJson(Map json) => ModeloCompativel(
+    json['id'] as String, json['fabricante'] as String, json['modelo'] as String,
+    json['global'] == true,
+  );
+  Map<String, dynamic> toJson() => {
+    'id': id, 'fabricante': fabricante, 'modelo': modelo, 'global': global,
+  };
+}
+
 class ProdutoDetalhesModel {
   const ProdutoDetalhesModel({
     this.descricao = '',
+    this.compatibilidades = const [],
     this.codigos = const [],
     this.referencias = const [],
     this.etiquetas = const [],
@@ -293,6 +309,7 @@ class ProdutoDetalhesModel {
   });
 
   final String descricao;
+  final List<ModeloCompativel> compatibilidades;
   final List<String> codigos;
   final List<String> referencias;
   final List<String> etiquetas;
@@ -304,6 +321,8 @@ class ProdutoDetalhesModel {
   factory ProdutoDetalhesModel.fromJson(Map<String, dynamic> json) {
     return ProdutoDetalhesModel(
       descricao: json['descricao']?.toString() ?? '',
+      compatibilidades: (json['compatibilidades'] as List? ?? const [])
+          .whereType<Map>().map(ModeloCompativel.fromJson).toList(),
       codigos: (json['codigos'] as List?)?.whereType<String>().toList() ?? const [],
       referencias: (json['referencias'] as List?)?.whereType<String>().toList() ?? const [],
       etiquetas: (json['etiquetas'] as List?)?.whereType<String>().toList() ?? const [],
@@ -316,6 +335,7 @@ class ProdutoDetalhesModel {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'descricao': descricao,
+    'compatibilidades': compatibilidades.map((m) => m.toJson()).toList(),
     'codigos': codigos,
     'referencias': referencias,
     'etiquetas': etiquetas,

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/modelo_compativel.dart';
 import 'package:sixpos/core/utils/grade_produto.dart';
 import 'package:sixpos/presentation/components/ajuste_foto_produto.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
@@ -428,6 +429,83 @@ class _CadastroProdutoMobileScreenState
     return null;
   }
 
+  final _modelos = <String, ModeloCompativel>{};
+  final _resultadosModelos = <String, ModeloCompativel>{};
+  bool _consultandoModelos = false;
+  String _termoModelo = '';
+
+  void _selecionarModelos(Set<String> ids) {
+    if (ids.length > 50) { _notificar('maxModelos'); return; }
+    final todos = {..._modelos, ..._resultadosModelos};
+    setState(() {
+      _modelos..clear()..addEntries(todos.entries.where((e) => ids.contains(e.key)));
+      _alterado = true;
+    });
+  }
+
+  Future<void> _consultarModelos({bool criar = false}) async {
+    if (_consultandoModelos || _ocupadoNaSaida) return;
+    setState(() => _consultandoModelos = true);
+    try {
+      if (criar) {
+        if (_modelos.length >= 50) { _notificar('maxModelos'); return; }
+        final dados = await novoModeloCompativel(context,
+            global: context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true);
+        if (dados == null || !mounted) return;
+        final item = ModeloCompativel.fromJson(await _produtoService.catalogo(
+          'compatibilidade', metodo: 'POST', dados: dados));
+        if (mounted) setState(() { _modelos[item.id] = item; _alterado = true; });
+      } else {
+        final termo = _termoModelo;
+        final dados = await _produtoService.catalogo('compatibilidade',
+          consulta: {'busca': termo}) as List;
+        final itens = dados.whereType<Map>().map(ModeloCompativel.fromJson);
+        if (!mounted || termo != _termoModelo) return;
+        setState(() {
+          _resultadosModelos..clear()..addEntries(itens.map((m) => MapEntry(m.id, m)));
+        });
+        if (dados.isEmpty) _notificar('empty');
+      }
+    } catch (_) { _notificar('retry'); }
+    finally { if (mounted) setState(() => _consultandoModelos = false); }
+  }
+
+  Widget _compatibilidade() {
+    final opcoes = {..._modelos, ..._resultadosModelos};
+    final nomes = _modelos.isEmpty ? _rotulo('semModelos') : _modelos.values.map((m)=>m.nome).join(', ');
+    return ExpansionTile(title: Text(_rotulo('compativeis')),
+      subtitle: Text(nomes, maxLines: 1, overflow: TextOverflow.ellipsis),
+      childrenPadding: const EdgeInsets.all(12), children: [
+        TextField(maxLength: 80, onChanged: (v) => _termoModelo = v,
+          decoration: InputDecoration(labelText: context.t('common.search'),
+            suffixIcon: IconButton(tooltip: context.t('common.search'),
+              onPressed: _consultandoModelos ? null : _consultarModelos, icon: const Icon(Icons.search))),
+          onSubmitted: (_) => _consultarModelos()),
+        if (_consultandoModelos) const LinearProgressIndicator(),
+        if (opcoes.isNotEmpty) SixMobileSelectionField(
+            label: _rotulo('compativeis'), value: nomes, icon: Icons.devices_outlined,
+            onTap: () async {
+              if (_ocupadoNaSaida) return;
+              final ids = await showSixMobileMultiSelectionSheet<String>(
+                context: context, title: _rotulo('compativeis'),
+                selectedValues: _modelos.keys.toSet(), allLabel: _rotulo('semModelos'),
+                emptyTitle: _rotulo('empty'), searchHint: context.t('common.search'),
+                options: [for (final m in opcoes.values) SixMobileSelectionOption(
+                  value: m.id, title: m.nome, subtitle: _rotulo(m.global ? 'global' : 'local'))],
+              );
+              if (mounted && ids != null) _selecionarModelos(ids);
+            },
+          ),
+        Wrap(spacing: 8, children: [
+          for (final m in _modelos.values)
+            InputChip(label: Text(m.nome), onDeleted: _ocupadoNaSaida ? null :
+              () => setState(() { _modelos.remove(m.id); _alterado = true; })),
+        ]),
+        TextButton.icon(icon: const Icon(Icons.add), label: Text(_rotulo('novoModelo')),
+          onPressed: _consultandoModelos ? null : () => _consultarModelos(criar: true)),
+      ]);
+  }
+
   Widget _fichaDaCategoria() {
     final categoria = _categoriaSelecionadaEncontrada;
     if (categoria == null || _servicoAtual) return const SizedBox.shrink();
@@ -761,6 +839,7 @@ class _CadastroProdutoMobileScreenState
       _imagemSlots.any((slot) => slot.isLoading);
 
   Map<String, dynamic> _dadosCadastro() => {
+      'modelos': _modelos.values.map((m) => m.toJson()).toList(),
       if (_comGrade) 'grade': _grade.toJson(),
       'extras': _extras.map((k, v) => MapEntry(k, v.text)),
       'campos': _campos.map<String, String>((k, v) => MapEntry(k, v.text)),
@@ -842,6 +921,11 @@ class _CadastroProdutoMobileScreenState
       if (widget.onCriado != null && d['grade'] != null) {
         _notificar('gradeFormat');
         return;
+      }
+      _modelos.clear();
+      for (final dados in (d['modelos'] as List? ?? const []).whereType<Map>()) {
+        final item = ModeloCompativel.fromJson(dados);
+        _modelos[item.id] = item;
       }
       _grade.recuperar(d['grade']);
       _versaoFicha++;
@@ -928,6 +1012,8 @@ class _CadastroProdutoMobileScreenState
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('done')))]));
       }
       if (acao == 'again') {
+        _modelos.clear();
+        _resultadosModelos.clear();
         _buscaFoto.clear();
         for (final campo in [..._campos.values, ..._extras.values]) { campo.clear(); }
         if (_progressivo) _unidadeMedidaController.text = 'UN';
@@ -1114,6 +1200,8 @@ class _CadastroProdutoMobileScreenState
     final ProdutoDetalhesModel? detalhes = produto.detalhes;
     _descricaoController.text = detalhes?.descricao ?? '';
     _codigoInternoController.text = detalhes?.codigoInterno ?? '';
+    _modelos..clear()..addEntries((detalhes?.compatibilidades ?? const <ModeloCompativel>[])
+        .map((m) => MapEntry(m.id, m)));
     _extras['codigos']!.text = detalhes?.codigos.join('\n') ?? '';
     _extras['referencias']!.text = detalhes?.referencias.join('\n') ?? '';
     _extras['etiquetas']!.text = detalhes?.etiquetas.join('\n') ?? '';
@@ -1334,6 +1422,7 @@ class _CadastroProdutoMobileScreenState
         numberFormat: _numberFormat(),
         tipoCadastro: _tipoCadastro,
         descricao: _descricaoController.text,
+        compatibilidades: _servicoAtual ? const [] : _modelos.values.toList(),
         codigos: _linhas('codigos'),
         referencias: _linhas('referencias'),
         etiquetas: _linhas('etiquetas'),
@@ -3486,6 +3575,7 @@ class _CadastroProdutoMobileScreenState
           builder: (_, nome, __) => nome.text.trim().isEmpty ? const SizedBox.shrink() : Column(children: [_refinarFotos(), _sugestoesCard()])),
         const SizedBox(height: 16), _buildDadosPrincipaisCard(),
         const SizedBox(height: 16), _comercialCatalogo(), _variacoes(),
+            if (!_servicoAtual) _compatibilidade(),
         _catalogCard(child: ExpansionTile(title: Text(_rotulo('maisDetalhes')),
           initiallyExpanded: _obrigatorios.contains('exigirMarca'),
           children: [_buildDetalhesComplementaresCard(), _fichaDaCategoria(), for (final k in _extras.keys) _lista(k)])),
