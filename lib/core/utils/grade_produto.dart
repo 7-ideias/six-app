@@ -1,3 +1,4 @@
+import '../../data/models/produto_imagem_model.dart';
 import 'dart:convert';
 import 'package:uuid/uuid.dart';
 import '../../data/models/produto_model.dart';
@@ -7,6 +8,9 @@ import 'produto_cadastro_form_utils.dart';
 class LinhaGrade {
   LinhaGrade(this.atributos);
   final Map<String, String> atributos;
+  final fotos = <String>{};
+  static String chaveFoto(ProdutoImagemModel foto) =>
+      foto.id ?? 'pexels/${foto.sugestaoId ?? foto.url}';
   final campos = <String, String>{};
   bool selecionada = true;
   String? produtoId;
@@ -15,6 +19,7 @@ class LinhaGrade {
   Map<String, dynamic> toJson() => {
     'atributos': atributos,
     'campos': campos,
+    'fotos': fotos.toList(),
     'produtoId': produtoId,
     'selecionada': selecionada,
   };
@@ -42,6 +47,7 @@ class GradeProduto {
     for (final l in dados?['linhas'] ?? []) {
       linhas.add(
         LinhaGrade(Map<String, String>.from(l['atributos']))
+          ..fotos.addAll((l['fotos'] as List? ?? const []).whereType<String>())
           ..campos.addAll(Map<String, String>.from(l['campos']))
           ..selecionada = l['selecionada'] == true
           ..produtoId = l['produtoId'],
@@ -121,7 +127,15 @@ class GradeProduto {
       if ((gtin || barras.isNotEmpty) && !gtinValido(barras)) {
         throw const FormatException('exigirGtin');
       }
-      for (final codigo in [sku, barras]) {
+      final extras =
+          (linha.campos['variantCodes'] ?? '')
+              .split(',')
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toList();
+      if (extras.length > 32 || extras.any((c) => c.runes.length > 64))
+        throw const FormatException('invalid');
+      for (final codigo in [sku, barras, ...extras]) {
         if (codigo.isNotEmpty && !codigos.add(codigo.toLowerCase())) {
           throw const FormatException('duplicados');
         }
@@ -157,16 +171,27 @@ class GradeProduto {
       final detalhes = ProdutoDetalhesModel.fromJson({
         ...?base.detalhes?.toJson(),
         'codigoInterno': sku,
+        'codigos': extras,
       });
       final grupo = ObjAgrupamento(
         grupoDoProduto: base.objAgrupamento?.grupoDoProduto ?? '',
         gradeId: id,
         atributos: linha.atributos,
       );
+      final galeria = base.imagens ?? const <ProdutoImagemModel>[];
+      final fotos =
+          linha.fotos.isEmpty
+              ? galeria
+              : galeria
+                  .where((f) => linha.fotos.contains(LinhaGrade.chaveFoto(f)))
+                  .toList();
+      if (linha.fotos.isNotEmpty && fotos.length != linha.fotos.length)
+        throw const FormatException('variantPhotoMissing');
       resultado.add((
         linha,
         base.copyWith(
           nomeProduto: nome,
+          imagens: fotos,
           codigoDeBarras: barras,
           detalhes: detalhes,
           objAgrupamento: grupo,

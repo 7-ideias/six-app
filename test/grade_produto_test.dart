@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/produto_imagem_model.dart';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sixpos/core/utils/grade_produto.dart';
@@ -20,6 +21,37 @@ void main() {
     estoque: true,
     fracao: false,
     gtin: false,
+  );
+
+  test(
+    'códigos próprios e fotos por combinação sobrevivem a reordenação e rascunho',
+    () {
+      final g =
+          GradeProduto()
+            ..texto = 'Cor = Azul | Preto'
+            ..gerar();
+      g.linhas.first.campos['variantCodes'] = '0001, 0002';
+      g.linhas.first.fotos.add('azul');
+      final fotos = [
+        ProdutoImagemModel(origem: 'UPLOAD', id: 'preto'),
+        ProdutoImagemModel(origem: 'UPLOAD', id: 'azul'),
+      ];
+      final copia =
+          GradeProduto()..recuperar(jsonDecode(jsonEncode(g.toJson())));
+      final lote = copia.preparar(
+        base.copyWith(imagens: fotos),
+        formato,
+        custo: true,
+        estoque: false,
+        fracao: false,
+        gtin: false,
+      );
+      expect(lote.first.$2.imagens!.single.id, 'azul');
+      expect(lote.last.$2.imagens, hasLength(2));
+      expect(lote.first.$2.detalhes!.codigos, ['0001', '0002']);
+      copia.linhas.last.campos['sku'] = '0001';
+      expect(() => montar(copia), throwsFormatException);
+    },
   );
 
   test('produto cartesiano conserva códigos e edição selecionada', () {

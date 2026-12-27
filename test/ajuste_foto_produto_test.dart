@@ -5,6 +5,27 @@ import 'package:sixpos/data/models/produto_imagem_model.dart';
 import 'package:sixpos/presentation/components/ajuste_foto_produto.dart';
 
 void main() {
+  test('referência privada substitui o arquivo bruto no catálogo', () {
+    final foto = ProdutoImagemModel(
+      origem: 'UPLOAD',
+      originalId: 'ref',
+      originalBase64: 'privado',
+      imagemBase64: 'foto',
+    );
+    expect(foto.toJson().containsKey('originalBase64'), isFalse);
+    expect(
+      ProdutoImagemModel.fromJson(foto.toJson()).copyWith().originalId,
+      'ref',
+    );
+  });
+  test('editor remoto só aceita o host de fotos da integração', () {
+    bool aceita(String url) =>
+        ajustavel(ProdutoImagemModel(origem: 'SUGESTAO', url: url));
+    expect(aceita('https://images.pexels.com/photos/1/a.jpeg'), isTrue);
+    expect(aceita('https://example.org/foto'), isFalse);
+    expect(aceita('http://images.pexels.com/foto'), isFalse);
+  });
+
   final imagem = img.Image(width: 8, height: 4);
   for (final pixel in imagem) {
     pixel.r = pixel.x * 10;

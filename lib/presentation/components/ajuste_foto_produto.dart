@@ -1,3 +1,6 @@
+import 'package:uuid/uuid.dart';
+import 'package:http/http.dart' as http;
+import 'package:sixpos/core/services/produto_service.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
@@ -15,32 +18,125 @@ Future<List<ProdutoImagemModel>> adicionarFotos(
   if (vagas <= 0) return const [];
   final arquivos =
       vagas == 1
-          ? [
-            await picker.pickImage(
-              source: ImageSource.gallery,
-              maxWidth: 1600,
-              imageQuality: 82,
-            ),
-          ]
-          : await picker.pickMultiImage(
-            maxWidth: 1600,
-            imageQuality: 82,
-            limit: vagas,
-          );
+          ? [await picker.pickImage(source: ImageSource.gallery)]
+          : await picker.pickMultiImage(limit: vagas);
   if (arquivos.length > vagas) throw const FormatException('photos.limit');
   final fotos = <ProdutoImagemModel>[];
   for (final arquivo in arquivos.whereType<XFile>()) {
-    final bytes = await arquivo.readAsBytes();
-    if (bytes.isEmpty) throw const FormatException('photos.empty');
-    fotos.add(
-      ProdutoImagemModel(
-        origem: 'UPLOAD',
-        nomeArquivo: arquivo.name,
-        imagemBase64: base64Encode(bytes),
+    fotos.add(await prepararFotoProduto(arquivo));
+  }
+  return fotos;
+}
+
+Uint8List previaProduto(Uint8List bytes) {
+  final imagem = img.decodeImage(bytes);
+  if (imagem == null) throw const FormatException('photos.invalid');
+  final original = img.bakeOrientation(imagem);
+  final maior = math.max(original.width, original.height);
+  final menor =
+      maior <= 1280
+          ? original
+          : img.copyResize(
+            original,
+            width: original.width >= original.height ? 1280 : null,
+            height: original.height > original.width ? 1280 : null,
+          );
+  // A prévia compartilhada não leva localização ou outros metadados do arquivo.
+  final limpa = img.Image.fromBytes(
+    width: menor.width,
+    height: menor.height,
+    bytes: menor.getBytes(order: img.ChannelOrder.rgba).buffer,
+    numChannels: 4,
+  );
+  if (limpa.hasAlpha && imagem.hasAlpha) {
+    final png = img.encodePng(limpa);
+    if (png.length <= 900000) return png;
+    return img.encodePng(
+      img.copyResize(
+        limpa,
+        width: limpa.width >= limpa.height ? 440 : null,
+        height: limpa.height > limpa.width ? 440 : null,
       ),
     );
   }
-  return fotos;
+  final jpg = img.encodeJpg(limpa, quality: 86);
+  return jpg.length <= 900000 ? jpg : img.encodeJpg(limpa, quality: 65);
+}
+
+Future<ProdutoImagemModel> prepararFotoProduto(XFile arquivo) async {
+  if (await arquivo.length() > 10 * 1024 * 1024) {
+    throw const FormatException('photos.limit');
+  }
+  final bytes = await arquivo.readAsBytes();
+  if (bytes.isEmpty) throw const FormatException('photos.empty');
+  final previa =
+      bytes.length <= 32768
+          ? previaProduto(bytes)
+          : await compute(previaProduto, bytes);
+  return ProdutoImagemModel(
+    id: const Uuid().v4(),
+    origem: 'UPLOAD',
+    nomeArquivo: arquivo.name,
+    originalBase64: base64Encode(bytes),
+    imagemBase64: base64Encode(previa),
+  );
+}
+
+Future<ProdutoImagemModel> guardarOriginalProduto(
+  ProdutoImagemModel foto,
+  ProdutoService api,
+  String tipo,
+) async {
+  if (foto.originalBase64 == null || foto.originalId != null) return foto;
+  final r = await api.catalogo(
+    'originais',
+    metodo: 'POST',
+    consulta: {'tipo': tipo},
+    dados: {'conteudo': foto.originalBase64!.split(',').last},
+  );
+  if (r is! Map || r['id'] is! String || (r['id'] as String).isEmpty) {
+    throw const FormatException('photos.invalid');
+  }
+  return ProdutoImagemModel.fromJson(
+    {...foto.toJson(), 'originalId': r['id']}..remove('originalBase64'),
+  );
+}
+
+bool ajustavel(ProdutoImagemModel? foto) {
+  if (foto == null) return false;
+  final url = Uri.tryParse(foto.url ?? '');
+  return foto.imagemBase64 != null ||
+      foto.originalId != null ||
+      url != null &&
+          url.scheme == 'https' &&
+          url.host == 'images.pexels.com' &&
+          url.userInfo.isEmpty &&
+          url.port == 443;
+}
+
+Future<String?> _fonte(
+  ProdutoImagemModel foto,
+  ProdutoService? api,
+  String tipo,
+) async {
+  if (foto.originalBase64 != null) return foto.originalBase64;
+  if (foto.originalId != null && api != null) {
+    final r = await api.catalogo(
+      'originais/${foto.originalId}',
+      consulta: {'tipo': tipo},
+    );
+    return r['conteudo'] as String;
+  }
+  if (foto.imagemBase64 != null) return foto.imagemBase64;
+  if (!ajustavel(foto)) return null;
+  final resposta = await http
+      .get(Uri.parse(foto.url!))
+      .timeout(const Duration(seconds: 15));
+  if (resposta.statusCode != 200 ||
+      resposta.bodyBytes.length > 10 * 1024 * 1024) {
+    throw const FormatException('photos.invalid');
+  }
+  return base64Encode(resposta.bodyBytes);
 }
 
 typedef RecorteProduto =
@@ -65,17 +161,28 @@ Uint8List recortarProduto(RecorteProduto dados) {
     width: lado,
     height: lado,
   );
-  return img.encodePng(
-    corte.width > 960 ? img.copyResize(corte, width: 960) : corte,
+  final recorte = corte.width > 960 ? img.copyResize(corte, width: 960) : corte;
+  final limpa = img.Image.fromBytes(
+    width: recorte.width,
+    height: recorte.height,
+    bytes: recorte.getBytes(order: img.ChannelOrder.rgba).buffer,
+    numChannels: 4,
   );
+  final png = img.encodePng(limpa);
+  if (png.length <= 900000) return png;
+  return corte.hasAlpha
+      ? img.encodePng(img.copyResize(limpa, width: 440))
+      : img.encodeJpg(limpa, quality: 85);
 }
 
 Future<ProdutoImagemModel?> ajustarFotoProduto(
   BuildContext context,
-  ProdutoImagemModel foto,
-) async {
-  final original = foto.originalBase64 ?? foto.imagemBase64;
-  if (original == null) return null;
+  ProdutoImagemModel foto, {
+  ProdutoService? api,
+  String tipo = 'PRODUTO',
+}) async {
+  final original = await _fonte(foto, api, tipo);
+  if (!context.mounted || original == null) return null;
   final bytes = base64Decode(original.split(',').last);
   final recorte = await showCatalogDialog<RecorteProduto>(
     context: context,
@@ -89,7 +196,8 @@ Future<ProdutoImagemModel?> ajustarFotoProduto(
     id: foto.id,
     sugestaoId: foto.sugestaoId,
     imagemBase64: base64Encode(resultado),
-    originalBase64: original,
+    originalId: foto.originalId,
+    originalBase64: foto.originalId == null ? original : null,
   );
 }
 

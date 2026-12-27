@@ -140,7 +140,10 @@ void main() {
     final fotos = service.lastUpdatedProduct!.imagens!;
     expect(fotos, hasLength(2));
     expect(fotos.first.nomeArquivo, 'nova.png');
-    expect(fotos.first.toJson()['imagemBase64'], _png);
+    expect(service.original, _png);
+    expect(fotos.first.originalId, 'original-da-loja');
+    expect(fotos.first.toJson()['originalBase64'], isNull);
+    expect(base64Decode(fotos.first.imagemBase64!),isNotEmpty);
     expect(fotos.last.id, 'outra-foto');
     expect(service.lastUpdatedProduct?.favorito, isTrue);
     expect(service.lastUpdatedProduct?.disponivelParaCatalogo, isTrue);
@@ -199,6 +202,7 @@ class _FotoSelecionada extends XFile {
 }
 
 class _FakeProdutoService extends ProdutoService {
+  String? original;
   @override
   Future<dynamic> catalogo(String caminho, {
     String metodo = 'GET',
@@ -206,6 +210,10 @@ class _FakeProdutoService extends ProdutoService {
     Map<String, dynamic>? dados,
     String? empresa,
   }) async {
+    if (caminho == 'originais' && metodo == 'POST') {
+      original=dados?['conteudo'];
+      return {'id':'original-da-loja'};
+    }
     if (caminho == 'regras') return <String, dynamic>{};
     return <dynamic>[];
   }

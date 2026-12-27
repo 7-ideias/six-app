@@ -575,8 +575,11 @@ String _faltas(BuildContext context, Map dados) {
   final locale = context.read<LocaleSettingsProvider>();
   String numero(dynamic n) => locale.formatDecimal(num.tryParse('$n') ?? 0);
   return (dados['faltas'] as List? ?? []).whereType<Map>().map((item) =>
-    '${item["nome"]} · ${context.t("six.stockBalance")} ${numero(item["saldo"])} · '
-    '${context.t("six.stockNeeded")} ${numero(item["quantidade"])}').join('\n');
+    [
+      item['nome'],
+      if (item['saldo'] != null) '${context.t("six.stockBalance")} ${numero(item["saldo"])}',
+      '${context.t("six.stockNeeded")} ${numero(item["quantidade"])}',
+    ].join(' · ')).join('\n');
 }
 
 Map<String,int> quantidadesDaVenda(OperacaoVendaInput input) {

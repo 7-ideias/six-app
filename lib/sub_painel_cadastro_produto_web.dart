@@ -704,7 +704,29 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
               _campoGrade(linha, 'price'),
               if (_custoEditavel) _campoGrade(linha, 'cost'),
               if (_saldoVariacao) _campoGrade(linha, 'qty'),
+              SizedBox(width:310,child:TextFormField(
+                key:ValueKey((linha.chave,'variantCodes')),initialValue:linha.campos['variantCodes'],
+                enabled:!_isLoading && linha.produtoId==null,maxLength:2079,
+                decoration:InputDecoration(labelText:_rotulo('variantCodes')),
+                onChanged:(v){linha.campos['variantCodes']=v;_alterado=true;},
+              )),
             ]),
+            if (_imagensParaEnvio.isNotEmpty || linha.fotos.isNotEmpty) ...[
+              Text(_rotulo('variantPhotos')),
+              Wrap(spacing:8,runSpacing:4,children:[
+                for (final (i,foto) in _imagensParaEnvio.indexed)
+                  FilterChip(label:Text('${i+1}'),tooltip:foto.nomeArquivo,
+                    selected:linha.fotos.contains(LinhaGrade.chaveFoto(foto)),
+                    onSelected:_isLoading || linha.produtoId!=null?null:(v)=>setState((){
+                      final k=LinhaGrade.chaveFoto(foto);
+                      if(v){linha.fotos.add(k);}else{linha.fotos.remove(k);}
+                      _alterado=true;
+                    })),
+                if (linha.fotos.isNotEmpty && linha.produtoId==null)
+                  IconButton(tooltip:_rotulo('cancel'),icon:const Icon(Icons.restart_alt),
+                    onPressed:()=>setState((){linha.fotos.clear();_alterado=true;})),
+              ]),
+            ],
             const Divider(),
           ]),
       ],
@@ -1232,6 +1254,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     }
     if (_nomeProdutoController.text.trim() != nome) _nomeProdutoController.text = nome;
     if (!_validarTamanhos()) throw StateError('draft.invalid');
+    await _guardarOriginais();
     final dados = _dadosCadastro()
       ..['imagens'] = _imagensParaEnvio.map((i) => i.toJson()).toList();
     final resposta = await _produtoService.catalogo('rascunhos', metodo: 'POST', dados: {
@@ -2130,16 +2153,11 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     final slot = _imagemSlots[slotIndex];
     setState(() => slot.isLoading = true);
     try {
-      final arquivo = await ImagePicker().pickImage(source: origem, imageQuality: 82, maxWidth: 1600);
+      final arquivo = await ImagePicker().pickImage(source: origem);
       if (arquivo == null || !mounted) return;
-      final bytes = await arquivo.readAsBytes();
+      final imagem = await prepararFotoProduto(arquivo);
       if (!mounted) return;
-      if (bytes.isEmpty) throw const FormatException('Empty image');
-      final imagem = ProdutoImagemModel(
-        origem: 'UPLOAD',
-        nomeArquivo: arquivo.name,
-        imagemBase64: base64Encode(bytes),
-      );
+      final bytes = base64Decode(imagem.imagemBase64!);
       setState(() {
         _slotSelecionadoIndex = slotIndex;
         slot.image = imagem;
@@ -2187,12 +2205,23 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     }
   }
 
+  Future<void> _guardarOriginais() async {
+    for (final slot in _imagemSlots) {
+      final foto=slot.image;
+      if (foto==null || foto.originalBase64==null || foto.originalId!=null) continue;
+      final salva=await guardarOriginalProduto(foto,_produtoService,_servicoAtual?'SERVICO':'PRODUTO');
+      if (!mounted || !identical(foto,slot.image)) throw StateError('photos.changed');
+      slot.image=salva;
+    }
+  }
+
   Future<void> _ajustarFoto() async {
     if (_ocupadoNaSaida) return;
     final slot = _slotSelecionado;
     setState(() => slot.isLoading = true);
     try {
-      final foto = await ajustarFotoProduto(context, slot.image!);
+      final foto = await ajustarFotoProduto(context, slot.image!,api:_produtoService,
+          tipo:_servicoAtual?'SERVICO':'PRODUTO');
       if (foto != null && mounted) {
         setState(() {
           slot.image = foto;
@@ -2297,6 +2326,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         if (!_servicoAtual && !await validarAntesDeAvancar()) return;
         if (!mounted || !await _verificarSku() || !mounted) return;
       }
+      await _guardarOriginais();
+      if (!mounted) return;
       var produto = _montarProduto()..conflitoRevisado=_conflitoRevisado;
       if (_comGrade) {
         await _salvarGrade(produto);
@@ -2826,7 +2857,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
             TextButton.icon(icon:const Icon(Icons.star_outline),label:Text(_rotulo('setPrimary')),
               onPressed: _ocupadoNaSaida ? null : () => _moverFoto(0)),
           Wrap(children: [
-            if (_slotSelecionado.image?.imagemBase64 != null)
+            if (ajustavel(_slotSelecionado.image))
               TextButton.icon(onPressed: _ocupadoNaSaida ? null : _ajustarFoto,
                 icon: const Icon(Icons.crop), label: Text(_rotulo('ajustarFoto'))),
             if (_slotSelecionado.image != null && _slotSelecionadoIndex > 0)
