@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/operacao_models.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/catalog_dialog.dart';
 import 'catalog_price_choice.dart';
@@ -122,7 +123,7 @@ class VendaAutorizada {
   bool _ocupado=false;
 
   String? aberta;
-  bool corresponde(PedidoPreco d)=>d['meu']==true && d['arquivado']!=true &&
+  bool corresponde(PedidoPreco d)=>d['estoque']!=true && d['meu']==true && d['arquivado']!=true &&
       (aberta!=null ? d['aberta']==aberta : d['venda']==id && d['aberta']==null);
 
   void retomar(String operacao){
@@ -134,7 +135,7 @@ class VendaAutorizada {
     id=_idVenda();
     especiais.clear();
     _lotesPendentes.clear();
-    if(!manter && aberta==null && produtos.isNotEmpty) unawaited(_expirar(anterior));
+    if(!manter && aberta==null) unawaited(_expirar(anterior));
     aberta=null;
     produtos.clear();
   }
@@ -501,6 +502,7 @@ mixin EstadoCentral<T extends StatefulWidget> on State<T> {
     final data = DateTime.tryParse((d['decidido'] ?? d['criado'] ?? '').toString());
     final valor = double.tryParse((d['valor'] ?? d['sugestao'] ?? '').toString());
     return [
+      if (d['estoque'] == true) _faltas(context, d),
       d['autor'], d['motivo'], d['resposta'], d['decisor'],
       if (data != null) locale.formatDateTime(data),
       if (pendente(d) && data != null) '${max(0, DateTime.now().difference(data).inMinutes)} min',
@@ -546,7 +548,8 @@ mixin EstadoCentral<T extends StatefulWidget> on State<T> {
         if(acao=='free')valor=0;
       }
       if (!mounted || !mesmoPerfil) return;
-      await ProdutoService().catalogo('autorizacoes/${d["pedido"]}',empresa:d['empresa'],metodo:'PUT',
+      await ProdutoService().catalogo(d['estoque']==true
+          ? 'estoque/decisoes/${d["pedido"]}' : 'autorizacoes/${d["pedido"]}',empresa:d['empresa'],metodo:'PUT',
         dados:{'acao':acao,'valor':valor,'motivo':motivo,'demais':demais});
       if (!mounted || !mesmoPerfil) return;
       setState(() {
@@ -563,4 +566,54 @@ mixin EstadoCentral<T extends StatefulWidget> on State<T> {
       }
     }
   }
+}
+
+String tituloPedido(BuildContext context, PedidoPreco d) => d['estoque'] == true
+    ? context.t('six.stockShort') : '${d["nome"]} × ${d["quantidade"]}';
+
+String _faltas(BuildContext context, Map dados) {
+  final locale = context.read<LocaleSettingsProvider>();
+  String numero(dynamic n) => locale.formatDecimal(num.tryParse('$n') ?? 0);
+  return (dados['faltas'] as List? ?? []).whereType<Map>().map((item) =>
+    '${item["nome"]} · ${context.t("six.stockBalance")} ${numero(item["saldo"])} · '
+    '${context.t("six.stockNeeded")} ${numero(item["quantidade"])}').join('\n');
+}
+
+Map<String,int> quantidadesDaVenda(OperacaoVendaInput input) {
+  final itens = <String,int>{};
+  for (final i in input.itens.where((i) => !i.ehServico)) {
+    itens.update(i.idProduto, (n) => n+i.quantidade, ifAbsent: () => i.quantidade);
+  }
+  return itens;
+}
+
+Future<bool> conferirSaldoVenda(BuildContext c, OperacaoVendaInput input) async {
+  final itens = quantidadesDaVenda(input);
+  if (itens.isEmpty || input.vendaLocal == null) return true;
+  final api = ProdutoService();
+  final empresa = await AuthService().getEmpresaId();
+  Future<Map> enviar(bool solicitar) async => await api.catalogo('estoque/venda',
+      empresa: empresa, metodo: 'POST', dados: {
+        'venda': input.vendaLocal, 'itens': itens, 'solicitar': solicitar,
+      }) as Map;
+  try {
+    var r = await enviar(false);
+    if (!c.mounted) return false;
+    if (r['estado'] == 'solicitar') {
+      if (!await confirmarCatalogo(c, '${c.t("six.stockShort")}\n${_faltas(c,r)}\n${c.t("six.stockAsk")}') ||
+          !c.mounted) { return false; }
+      r = await enviar(true);
+    }
+    if (empresa != await AuthService().getEmpresaId() || !c.mounted) return false;
+    if (r['estado'] == 'ok') return true;
+    final msg = switch (r['estado']) {
+      'wait' => 'wait', 'rejected' => 'rejected', 'cancel' => 'cancel',
+      _ => 'stockShort',
+    };
+    ScaffoldMessenger.maybeOf(c)?.showSnackBar(SnackBar(
+        content: Text('${c.t("six.$msg")}\n${_faltas(c,r)}')));
+  } catch (_) {
+    if (c.mounted) _aviso(c,'retry');
+  }
+  return false;
 }

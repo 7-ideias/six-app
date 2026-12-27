@@ -298,6 +298,8 @@ class ModeloCompativel {
 class ProdutoDetalhesModel {
   const ProdutoDetalhesModel({
     this.descricao = '',
+    this.estrutura = 'SIMPLES',
+    this.componentes = const [],
     this.compatibilidades = const [],
     this.codigos = const [],
     this.referencias = const [],
@@ -309,6 +311,8 @@ class ProdutoDetalhesModel {
   });
 
   final String descricao;
+  final String estrutura;
+  final List<Map<String,dynamic>> componentes;
   final List<ModeloCompativel> compatibilidades;
   final List<String> codigos;
   final List<String> referencias;
@@ -321,6 +325,8 @@ class ProdutoDetalhesModel {
   factory ProdutoDetalhesModel.fromJson(Map<String, dynamic> json) {
     return ProdutoDetalhesModel(
       descricao: json['descricao']?.toString() ?? '',
+      estrutura: json['estrutura']?.toString() ?? 'SIMPLES',
+      componentes: (json['componentes'] as List? ?? const []).whereType<Map>().map((e) => Map<String,dynamic>.from(e)).toList(),
       compatibilidades: (json['compatibilidades'] as List? ?? const [])
           .whereType<Map>().map(ModeloCompativel.fromJson).toList(),
       codigos: (json['codigos'] as List?)?.whereType<String>().toList() ?? const [],
@@ -335,6 +341,8 @@ class ProdutoDetalhesModel {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'descricao': descricao,
+    'estrutura': estrutura,
+    'componentes': componentes,
     'compatibilidades': compatibilidades.map((m) => m.toJson()).toList(),
     'codigos': codigos,
     'referencias': referencias,

@@ -86,9 +86,15 @@ Future<void> regrasDoCatalogo(BuildContext context) async {
         icon: const Icon(Icons.settings_outlined),
         scrollable: true,title: Text(t('settings')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            for (final e in {'estoque':'track','limites':'limits','negativo':'negative','fracionada':'fraction','exigirMarca':'exigirMarca','exigirCategoria':'exigirCategoria','exigirGtin':'exigirGtin'}.entries)
+            for (final e in {'estoque':'track','limites':'limits','negativo':'negative','bloquearFalta':'stockBlock','fracionada':'fraction','exigirMarca':'exigirMarca','exigirCategoria':'exigirCategoria','exigirGtin':'exigirGtin'}.entries)
               SwitchListTile(title: Text(t(e.value)), value: r[e.key] == true,
-                onChanged: (v) => atualizar(() => r[e.key] = v)),
+                onChanged: (v) => atualizar(() {
+                  r[e.key] = v;
+                  if (v && e.key == 'negativo') r['bloquearFalta'] = false;
+                  if (v && e.key == 'bloquearFalta') r['negativo'] = false;
+                })),
+            if (r['estoque'] == true && r['negativo'] != true && r['bloquearFalta'] != true)
+              Text(t('stockDefault')),
           ]), actions: [
             TextButton(onPressed: () => Navigator.pop(ctx),child: Text(t('cancel'))),
             FilledButton(onPressed: () => Navigator.pop(ctx,true),child: Text(t('done'))),

@@ -3067,6 +3067,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         receberDepois: true,
       );
 
+      if (!mounted || !await conferirSaldoVenda(context,input) || !mounted) return;
       await _operacaoService.finalizarVenda(input);
       _autorizada.encerrar(manter:true);
 

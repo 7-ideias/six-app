@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/central_autorizacoes.dart' show conferirSaldoVenda;
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/nomes_atuais.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
@@ -1064,6 +1065,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
         receberDepois: _recebimentoParcial,
       );
 
+      if (!mounted || !await conferirSaldoVenda(context,input) || !mounted) return;
       final OperacaoInserirResponse response = await _operacaoService
           .finalizarVenda(input);
 

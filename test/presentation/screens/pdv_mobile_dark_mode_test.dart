@@ -835,6 +835,10 @@ Future<void> _pumpPdv(
     productFetch: (_) async => <ProdutoModel>[],
     child: pdv_base.PdvMobileScreen(
       vendaNaoLiquidada: vendaNaoLiquidada,
+      conferirSaldo: (_, input) async {
+        expect(input.itens, isNotEmpty);
+        return true;
+      },
       operacaoService: operacaoService ?? _FakeOperacaoService(),
       caixaService: CaixaService(apiClient: effectiveCaixaApiClient),
       vendaNaoLiquidadaApiClient:

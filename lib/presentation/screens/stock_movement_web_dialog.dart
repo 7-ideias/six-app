@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/catalogo_comercial.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -14,12 +15,13 @@ Future<bool?> showStockMovementWebDialog({
   required BuildContext context,
   required StockMovementType type,
   required ProdutoService produtoService,
+  ProdutoModel? produto,
 }) {
   return showSixWebDialog<bool>(
     context: context,
     barrierDismissible: false,
     builder: (BuildContext dialogContext) =>
-        _StockMovementWebDialog(type: type, produtoService: produtoService),
+        _StockMovementWebDialog(type: type, produtoService: produtoService, produto: produto),
   );
 }
 
@@ -27,10 +29,12 @@ class _StockMovementWebDialog extends StatefulWidget {
   const _StockMovementWebDialog({
     required this.type,
     required this.produtoService,
+    this.produto,
   });
 
   final StockMovementType type;
   final ProdutoService produtoService;
+  final ProdutoModel? produto;
 
   @override
   State<_StockMovementWebDialog> createState() =>
@@ -67,8 +71,10 @@ class _StockMovementWebDialogState extends State<_StockMovementWebDialog> {
 
   Future<void> _loadProducts() async {
     try {
-      final products = (await widget.produtoService
-          .buscarProdutosAtivosParaEstoque()).toList();
+      final products = widget.produto!=null ? [widget.produto!] : (await widget.produtoService
+          .buscarProdutosAtivosParaEstoque()).where((p) =>
+            !const {'VIRTUAL','DIGITAL'}.contains(p.detalhes?.estrutura) &&
+            (!_isEntry || p.detalhes?.estrutura != 'MONTADO')).toList();
       if (!mounted) return;
       products.sort(
         (ProdutoModel first, ProdutoModel second) => first.nomeProduto
@@ -318,7 +324,7 @@ class _StockMovementWebDialogState extends State<_StockMovementWebDialog> {
                                   },
                                 ),
                               ),
-                              if (_isEntry) ...<Widget>[
+                              if (_isEntry && permiteCatalogo(context,'CUSTO_VER') && permiteCatalogo(context,'CUSTO_EDITAR')) ...<Widget>[
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: TextFormField(

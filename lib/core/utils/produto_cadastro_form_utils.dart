@@ -43,6 +43,8 @@ class ProdutoCadastroFormData {
     required this.numberFormat,
     this.tipoCadastro = 'RESUMIDO',
     this.descricao = '',
+    this.estrutura = 'SIMPLES',
+    this.componentes = const [],
     this.compatibilidades = const [],
     this.codigos = const [],
     this.referencias = const [],
@@ -97,6 +99,8 @@ class ProdutoCadastroFormData {
   final ProdutoCadastroNumberFormat numberFormat;
   final String tipoCadastro;
   final String descricao;
+  final String estrutura;
+  final List<Map<String,dynamic>> componentes;
   final List<ModeloCompativel> compatibilidades;
   final List<String> codigos;
   final List<String> referencias;
@@ -406,6 +410,8 @@ class ProdutoCadastroFormUtils {
           : 'RESUMIDO',
       detalhes: ProdutoDetalhesModel(
         descricao: data.descricao.trim(),
+        estrutura: data.estrutura,
+        componentes: data.componentes,
         compatibilidades: data.compatibilidades,
         codigos: data.codigos,
         referencias: data.referencias,

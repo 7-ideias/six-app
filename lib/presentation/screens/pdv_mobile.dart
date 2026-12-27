@@ -73,6 +73,7 @@ class PdvMobileScreen extends StatefulWidget {
     super.key,
     this.vendaNaoLiquidada,
     this.operacaoService,
+    this.conferirSaldo = conferirSaldoVenda,
     this.caixaService,
     this.vendaNaoLiquidadaApiClient,
     this.productSelectionLauncher,
@@ -89,6 +90,7 @@ class PdvMobileScreen extends StatefulWidget {
 
   final VendaNaoLiquidadaModel? vendaNaoLiquidada;
   final OperacaoService? operacaoService;
+  final Future<bool> Function(BuildContext, OperacaoVendaInput) conferirSaldo;
   final CaixaService? caixaService;
   final VendaNaoLiquidadaApiClient? vendaNaoLiquidadaApiClient;
   final PdvMobileProductSelectionLauncher? productSelectionLauncher;
@@ -890,6 +892,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
         receberDepois: receberDepois,
       );
 
+      if (!mounted || !await widget.conferirSaldo(context,input) || !mounted) return;
       await _operacaoService.finalizarVenda(input);
       if (!mounted) return;
       await widget.onSaleCompleted?.call();
