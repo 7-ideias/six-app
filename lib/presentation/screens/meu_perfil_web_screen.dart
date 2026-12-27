@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/operator_lock_gate.dart';
 import 'meus_comercios_web.dart';
 import '../../l10n/comercios_conta_texts.dart';
@@ -332,6 +333,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
   }
 
   Widget _buildTextField({
+    required int limite,
     required BuildContext context,
     required TextEditingController controller,
     required String label,
@@ -341,6 +343,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
     TextCapitalization textCapitalization = TextCapitalization.none,
   }) {
     return TextFormField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       readOnly: readOnly,
       keyboardType: keyboardType,
@@ -851,6 +854,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 _ProfileFormItem(
                   span: 2,
                   child: _buildTextField(
+                    limite: LimiteEntrada.nome,
                     context: context,
                     controller: _nomeController,
                     label: 'Primeiro nome',
@@ -861,6 +865,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 _ProfileFormItem(
                   span: 2,
                   child: _buildTextField(
+                    limite: LimiteEntrada.nome,
                     context: context,
                     controller: _sobrenomeController,
                     label: 'Sobrenome',
@@ -871,6 +876,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 _ProfileFormItem(
                   span: 2,
                   child: _buildTextField(
+                    limite: 80,
                     context: context,
                     controller: _nomeDeGuerraController,
                     label: 'Nome de guerra',
@@ -880,6 +886,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 ),
                 _ProfileFormItem(
                   child: _buildTextField(
+                    limite: 32,
                     context: context,
                     controller: _cpfController,
                     label: 'CPF',
@@ -889,6 +896,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 ),
                 _ProfileFormItem(
                   child: _buildTextField(
+                    limite: 32,
                     context: context,
                     controller: _rgController,
                     label: 'RG',
@@ -898,6 +906,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 ),
                 _ProfileFormItem(
                   child: _buildTextField(
+                    limite: LimiteEntrada.data,
                     context: context,
                     controller: _dataNascimentoController,
                     label: 'Data de nascimento',
@@ -907,6 +916,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 ),
                 _ProfileFormItem(
                   child: _buildTextField(
+                    limite: LimiteEntrada.telefone,
                     context: context,
                     controller: _celularController,
                     label: 'Celular',
@@ -917,6 +927,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 _ProfileFormItem(
                   span: 2,
                   child: _buildTextField(
+                    limite: 64,
                     context: context,
                     controller: _registroController,
                     label: 'Registro profissional',
@@ -926,6 +937,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 _ProfileFormItem(
                   span: 4,
                   child: _buildTextField(
+                    limite: LimiteEntrada.email,
                     context: context,
                     controller: _emailController,
                     label: context.t('perfil.email', fallback: 'E-mail'),
@@ -948,6 +960,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
               items: <_ProfileFormItem>[
                 _ProfileFormItem(
                   child: _buildTextField(
+                    limite: 20,
                     context: context,
                     controller: _cepController,
                     label: 'CEP',
@@ -958,6 +971,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 _ProfileFormItem(
                   span: 3,
                   child: _buildTextField(
+                    limite: 200,
                     context: context,
                     controller: _logradouroController,
                     label: 'Logradouro',
@@ -968,6 +982,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 _ProfileFormItem(
                   span: 2,
                   child: _buildTextField(
+                    limite: 120,
                     context: context,
                     controller: _complementoController,
                     label: 'Complemento',
@@ -977,6 +992,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 ),
                 _ProfileFormItem(
                   child: _buildTextField(
+                    limite: 100,
                     context: context,
                     controller: _bairroController,
                     label: 'Bairro',
@@ -986,6 +1002,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 ),
                 _ProfileFormItem(
                   child: _buildTextField(
+                    limite: 100,
                     context: context,
                     controller: _localidadeController,
                     label: 'Localidade',
@@ -995,6 +1012,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 ),
                 _ProfileFormItem(
                   child: _buildTextField(
+                    limite: 80,
                     context: context,
                     controller: _ufController,
                     label: 'UF',

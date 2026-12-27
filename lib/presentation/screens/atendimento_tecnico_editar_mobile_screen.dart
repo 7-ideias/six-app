@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/assistencia_numero_copiavel.dart';
 import '../../core/utils/assistencia_limites.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
@@ -41,7 +43,12 @@ class AtendimentoTecnicoEditarMobileScreen extends StatefulWidget {
 }
 
 class _AtendimentoTecnicoEditarMobileScreenState
-    extends State<AtendimentoTecnicoEditarMobileScreen> {
+    extends State<AtendimentoTecnicoEditarMobileScreen> with NomesAtuais<AtendimentoTecnicoEditarMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (!_salvando) await _carregarCadastros();
+  }
+
   static Color get _backgroundColor => SixMobilePalette.background;
   static Color get _primaryColor => SixMobilePalette.primary;
   static Color get _secondaryColor => SixMobilePalette.secondary;
@@ -1966,6 +1973,7 @@ class _SelectorShell extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 18),
                   child: TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                     controller: searchController,
                     onChanged: onSearchChanged,
                     decoration: InputDecoration(

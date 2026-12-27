@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../../core/services/connection_monitor.dart';
 import '../../core/utils/numero_publico.dart';
 import 'dart:math';
@@ -44,13 +46,28 @@ class DevolucoesProdutosJornada extends StatefulWidget {
       _DevolucoesProdutosJornadaState();
 }
 
-class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
+class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> with NomesAtuais<DevolucoesProdutosJornada> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.colaborador || _salvando) return;
+    final anterior = _venda;
+    final numero = _identificadorController.text.trim();
+    await _recarregarRecentes();
+    if (!mounted || anterior == null || !identical(_venda, anterior) || _salvando) return;
+    final atual = await _service.localizarVenda(numero);
+    if (mounted && identical(_venda, anterior) && anterior.idOperacao == atual.idOperacao &&
+        anterior.idCliente == atual.idCliente && atual.nomeCliente.trim().isNotEmpty) {
+      setState(() => _nomeAtual = (anterior, atual.nomeCliente.trim()));
+    }
+  }
+
   final TextEditingController _identificadorController =
       TextEditingController();
   final TextEditingController _observacoesController = TextEditingController();
 
   late final DevolucaoProdutoService _service;
 
+  (VendaElegivelDevolucao, String)? _nomeAtual;
   VendaElegivelDevolucao? _venda;
   TipoDevolucaoProduto _tipo = TipoDevolucaoProduto.devolucao;
   final Map<String, _ItemDevolucaoEdicao> _itens =
@@ -830,6 +847,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
 
   Widget _buildResumoVenda() {
     final VendaElegivelDevolucao venda = _venda!;
+    final nomeCliente = identical(_nomeAtual?.$1, venda) ? _nomeAtual!.$2 : venda.nomeCliente;
     return _SectionCard(
       title: 'Venda encontrada',
       child: Wrap(
@@ -844,9 +862,9 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
           _InfoChip(
             icon: Icons.person_outline_rounded,
             label:
-                venda.nomeCliente.isEmpty
+                nomeCliente.isEmpty
                     ? 'Cliente não identificado'
-                    : venda.nomeCliente,
+                    : nomeCliente,
           ),
           _InfoChip(
             icon: Icons.payments_outlined,
@@ -938,6 +956,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                 final bool empilhar = constraints.maxWidth < 720;
                 final List<Widget> campos = <Widget>[
                   TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)],
                     controller: edicao.quantidadeController,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -1184,6 +1203,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                   SizedBox(
                     width: 110,
                     child: TextField(
+                      inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)],
                       controller: edicao.quantidadeController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,

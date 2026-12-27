@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/data/models/saldo_estoque.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart' show permiteCatalogo;
@@ -36,6 +37,12 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 
 import '../../data/models/produto_model.dart';
 import '../../providers/produtos_list_provider.dart';
+
+import '../../data/services/produtos/listagem_produtos_web.dart';
+import '../../l10n/pessoas_web.dart';
+import '../components/web/six_web_modal_route.dart';
+
+part 'produto_tabela_web.dart';
 
 enum _ProdutoResumoRapidoFiltro {
   todos,
@@ -286,6 +293,13 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       <String, LoteProdutoPdvWeb>{};
 
   String termoBusca = '';
+  bool get _catalogoWeb => widget.modoEdicao && !widget.isSelecao &&
+      !widget.exibirInformacoesEstoque && widget.today == null;
+  final _horizontalCatalogo = ScrollController();
+  ListagemProdutosWeb? _preferenciasTabela;
+  Set<String> _visiveis = _padraoProdutos;
+  String _coluna = 'product';
+  bool _desc = false;
   bool _manualOrder = false;
   String ordenacao = 'nomeAsc';
   String tipoSelecionado = 'PRODUTO';
@@ -370,6 +384,8 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
 
   @override
   void dispose() {
+    _horizontalCatalogo.dispose();
+    _preferenciasTabela?.dispose();
     final bool temSalvamentoPendente =
         _debouncePreferenciasEstoque?.isActive ?? false;
     _debouncePreferenciasEstoque?.cancel();
@@ -390,6 +406,10 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   }
 
   Future<void> _inicializarTela() async {
+    if (_catalogoWeb) {
+      _preferenciasTabela = ListagemProdutosWeb();
+      unawaited(_restaurarTabela());
+    }
     if (_usarPreferenciasEstoqueWeb) {
       await _restaurarPreferenciasEstoqueWebDoCache();
     }
@@ -1703,7 +1723,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
                   'produto.webList.selection.titleOne',
                   fallback: 'Selecionar item',
                 )
-            : widget.modoEdicao
+            : widget.modoEdicao && !_catalogoWeb
             ? context.t(
               'produto.webList.edit.title',
               fallback: 'Editar produtos',
@@ -1792,6 +1812,10 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       crossAxisAlignment: WrapCrossAlignment.center,
       alignment: WrapAlignment.end,
       children: <Widget>[
+        if (_catalogoWeb)
+          IconButton(tooltip: context.t('common.refresh'), onPressed: _recarregar,
+            icon: const Icon(Icons.refresh_rounded))
+        else
         _headerButton(
           context,
           Icons.refresh_rounded,
@@ -1857,9 +1881,9 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         isCompact ? 14 : 18,
       ),
       decoration: BoxDecoration(
-        color: tokens.surfaceMuted,
+        color: _catalogoWeb ? tokens.surfaceElevated : tokens.surfaceMuted,
         border: Border(bottom: BorderSide(color: tokens.cardBorder)),
-        boxShadow: <BoxShadow>[
+        boxShadow: _catalogoWeb ? null : <BoxShadow>[
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.10),
             blurRadius: 16,
@@ -1881,16 +1905,16 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
               )
               : Row(
                 children: <Widget>[
-                  Expanded(child: titleBlock),
+                  Expanded(flex: _catalogoWeb ? 2 : 1, child: titleBlock),
                   if (!catalogoVazio) ...[
                     const SizedBox(width: 16),
-                    Flexible(child: Align(alignment: Alignment.centerRight, child: actions)),
+                    Flexible(flex: _catalogoWeb ? 3 : 1, child: Align(alignment: Alignment.centerRight, child: actions)),
                   ],
                   const SizedBox(width: 10),
                   _closeButton(context),
                 ],
               ),
-          if (widget.modoEdicao && !widget.isSelecao && !catalogoVazio) ...<Widget>[
+          if (!_catalogoWeb && widget.modoEdicao && !widget.isSelecao && !catalogoVazio) ...<Widget>[
             const SizedBox(height: 12),
             _editBanner(context, totalItens),
           ],
@@ -1937,6 +1961,13 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
   }
 
   Widget _closeButton(BuildContext context) {
+    if (_catalogoWeb) {
+      return IconButton(
+        tooltip: context.t('common.close', fallback: 'Fechar'),
+        onPressed: () => Navigator.of(context).maybePop(),
+        icon: const Icon(Icons.close_rounded, size: 21),
+      );
+    }
     final OutlinedBorder shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
     );
@@ -2088,6 +2119,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
     final Color accent = tokens.info;
 
     final search = TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
       autofocus: _selecaoPdv,
       focusNode: _atalhosPdv ? _buscaPdv : null,
       controller: _controllerBusca,
@@ -2549,6 +2581,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
 
   List<ProdutoModel> _ordenarProdutos(List<ProdutoModel> itens) {
     final List<ProdutoModel> ordenados = <ProdutoModel>[...itens];
+    if (_catalogoWeb) return _ordenarTabela(ordenados);
     if (!_manualOrder && widget.today?.indicator != null) {
       final key = widget.today!.indicator;
       if (key == 'negative' || key == 'belowMinimum') {
@@ -2582,7 +2615,10 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       children: <Widget>[
         _buildCatalogSearchAndFilters(context, isCompact),
         const SizedBox(height: 10),
-        _buildResumoRapidoBar(context, snapshot),
+        if (_catalogoWeb)
+          _opcoesTabela(_buildResumoRapidoBar(context, snapshot))
+        else
+          _buildResumoRapidoBar(context, snapshot),
       ],
     );
   }
@@ -2591,6 +2627,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
 
     final Widget searchField = TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
       key: const ValueKey<String>('produto-web-search-field'),
       controller: _controllerBusca,
       style: TextStyle(color: tokens.primaryText),
@@ -2636,10 +2673,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
       },
     );
 
-    final Widget filters = Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: <Widget>[
+    final campos = <Widget>[
         _buildMenuFiltro<String?>(
           context: context,
           icon: Icons.category_outlined,
@@ -2799,6 +2833,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
             });
           },
         ),
+        if (!_catalogoWeb)
         _buildMenuFiltro<String>(
           context: context,
           icon: Icons.swap_vert_rounded,
@@ -2836,12 +2871,14 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
             });
           },
         ),
+        if (!_catalogoWeb)
         SizedBox(
           width: isCompact ? double.infinity : 220,
           child: _buildModoExibicaoSelector(context, expand: true),
         ),
-      ],
-    );
+    ];
+    if (_catalogoWeb) return _barraTabela(searchField, campos);
+    final filters = Wrap(spacing: 10, runSpacing: 10, children: campos);
 
     return Container(
       width: double.infinity,
@@ -2902,6 +2939,15 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
     required ValueChanged<T> onSelected,
     double minWidth = 150,
   }) {
+    if (_catalogoWeb && T != int) {
+      return SixWebSelectField(
+        label: label, value: items.indexWhere((i) => i.value == selectedValue).toString(),
+        displayValue: value, icon: icon, compact: true,
+        items: [for (var i = 0; i < items.length; i++) '$i'],
+        itemLabel: (index) => items[int.parse(index)].label,
+        onSelected: (index) => onSelected(items[int.parse(index)].value),
+      );
+    }
     if (_selecaoPdv) {
       return SixWebSelectField(
         label: label,
@@ -3221,7 +3267,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         baseBorderColor: tokens.cardBorder,
         hoverColor: tokens.surfaceMuted,
         hoverBorderColor: tokens.info.withValues(alpha: 0.22),
-        onTap: () => _abrirCadastroParaEdicao(produto),
+        onTap: () => _catalogoWeb ? _detalhesProduto(produto) : _abrirCadastroParaEdicao(produto),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -3341,7 +3387,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
               const SizedBox(height: 14),
               Align(
                 alignment: Alignment.centerRight,
-                child: _actionButton(context, produto, compact: true),
+                child: _catalogoWeb ? _acoesProduto(produto) : _actionButton(context, produto, compact: true),
               ),
             ],
           ),
@@ -3356,6 +3402,12 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
     required List<ProdutoModel> itens,
     required double availableWidth,
   }) {
+    if (_catalogoWeb) {
+      return LayoutBuilder(
+        key: key,
+        builder: (_, box) => _tabelaProdutos(itens, box.maxWidth),
+      );
+    }
     final bool showWideColumns = availableWidth >= 1060;
 
     return Column(
@@ -3784,6 +3836,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         _atualizarCatalogo(() {
           _itensPorPagina = value;
         });
+        if (_catalogoWeb) _salvarTabela();
       },
     );
   }
@@ -4928,7 +4981,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
         border: Border.all(color: color.withValues(alpha: 0.18)),
       ),
       child: Text(
-        active ? 'Ativo' : 'Inativo',
+        context.t(active ? 'common.active' : 'common.inactive'),
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w800,

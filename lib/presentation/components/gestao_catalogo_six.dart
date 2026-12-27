@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/catalog_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -125,7 +126,7 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
                 Text(t('estimate')),
                 if(itens.any((p)=>p.custoReferencia==null))Text(t('incomplete')),
               ],
-              TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search)),
+              TextField(inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)], decoration: const InputDecoration(prefixIcon: Icon(Icons.search)),
                 onChanged: (s) => atualizar(() => termo = s.trim().toLowerCase())),
               Wrap(spacing: 6, children: [
                 for (final k in ['noPrice', if (ver) ...['noCost','below','reduced']])
@@ -213,7 +214,7 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
         icon: const Icon(Icons.history), width: 640,
         title: Text(t(acao)), scrollable: true, content: SizedBox(width: 530,child: Column(children: [
           if (lista.isEmpty) Text(t('empty')),
-          if(!lixo) TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search)),
+          if(!lixo) TextField(inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)], decoration:const InputDecoration(prefixIcon:Icon(Icons.search)),
             onChanged:(v)=>atualizar(()=>filtroHistorico=v.trim().toLowerCase())),
           for (final x in lista.reversed.where((e)=>e.toString().toLowerCase().contains(filtroHistorico)))
             if (lixo) ListTile(title: Text(x['nomeProduto']), subtitle: Text(x['excluidoEm'] ?? ''),

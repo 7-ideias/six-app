@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:intl/intl.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -360,7 +361,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
       final motivo = await showDialog<String>(context: context, builder: (ctx) =>
         AlertDialog(
           title: Text(context.t('interface.cancelarCompra', fallback: 'Cancelar compra')),
-          content: TextField(controller: reason,
+          content: TextField(inputFormatters: [const LimiteEntrada(500)], controller: reason,
             decoration: InputDecoration(labelText: context.t('interface.motivoObrigatorio', fallback: 'Motivo obrigatório'),),),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.t('interface.voltar', fallback: 'Voltar')),),
@@ -410,11 +411,11 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
                     if (match.isNotEmpty) descricao.text = match.first.nomeProduto;
                   }),
                 ),
-                TextField(controller: descricao,
+                TextField(inputFormatters: [const LimiteEntrada(255)], controller: descricao,
                   decoration: InputDecoration(labelText: context.t('interface.descricao', fallback: 'Descrição'),),),
-                TextField(controller: quantidade, keyboardType: TextInputType.number,
+                TextField(inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)], controller: quantidade, keyboardType: TextInputType.number,
                   decoration: InputDecoration(labelText: context.t('interface.quantidade', fallback: 'Quantidade'),),),
-                TextField(controller: custo, keyboardType: TextInputType.number,
+                TextField(inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)], controller: custo, keyboardType: TextInputType.number,
                   decoration: InputDecoration(labelText: context.t('interface.custoUnitario', fallback: 'Custo unitário'),),),
                 const SizedBox(height: 12),
                 FilledButton(onPressed: () {
@@ -441,8 +442,9 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
     }
   }
 
-  Widget _field(TextEditingController c, String title,
+  Widget _field(int limite, TextEditingController c, String title,
       {bool mandatory = false, TextInputType? keyboard,}) => TextFormField(
+    inputFormatters: [LimiteEntrada(limite)],
     controller: c, enabled: !readOnly,
     keyboardType: keyboard,
     decoration: InputDecoration(labelText: title, border: const OutlineInputBorder(),),
@@ -470,7 +472,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
             onChanged: readOnly ? null : (v) => setState(() => fornecedorId = v),
           ),
           const SizedBox(height: 12),
-          _field(documento, context.t('compras.field.documentNumber', fallback: 'Número do documento fiscal')),
+          _field(100, documento, context.t('compras.field.documentNumber', fallback: 'Número do documento fiscal')),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             value: moeda,
@@ -488,7 +490,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
           ),
           if (moeda != moedaContabil) ...[
             const SizedBox(height: 12),
-            _field(cotacao, '${context.t('purchases.rate', fallback: 'Cotação')} · $moedaContabil', mandatory: true,
+            _field(LimiteEntrada.valor, cotacao, '${context.t('purchases.rate', fallback: 'Cotação')} · $moedaContabil', mandatory: true,
               keyboard: const TextInputType.numberWithOptions(decimal: true,),),
           ],
           const SizedBox(height: 16),
@@ -505,11 +507,11 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
                 onPressed: () => setState(() => itens.removeAt(i)),),
             ),),
           const SizedBox(height: 16),
-          _field(frete, context.t('compras.field.freight', fallback: 'Frete'), keyboard: TextInputType.number),
+          _field(LimiteEntrada.valor, frete, context.t('compras.field.freight', fallback: 'Frete'), keyboard: TextInputType.number),
           const SizedBox(height: 12),
-          _field(desconto, context.t('compras.field.generalDiscount', fallback: 'Desconto geral'), keyboard: TextInputType.number,),
+          _field(LimiteEntrada.valor, desconto, context.t('compras.field.generalDiscount', fallback: 'Desconto geral'), keyboard: TextInputType.number,),
           const SizedBox(height: 12),
-          _field(acrescimos, context.t('compras.field.otherAdditions', fallback: 'Outros acréscimos'), keyboard: TextInputType.number,),
+          _field(LimiteEntrada.valor, acrescimos, context.t('compras.field.otherAdditions', fallback: 'Outros acréscimos'), keyboard: TextInputType.number,),
           SwitchListTile.adaptive(
             title: Text(context.t('interface.previsaoDeContasAPagar', fallback: 'Previsão de contas a pagar')),
             subtitle: Text(context.t('purchases.payments', fallback: 'Ao confirmar, gera títulos na Agenda. Registre os pagamentos na Agenda Financeira.')),
@@ -517,15 +519,15 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
               (v) => setState(() => gerarContaPagar = v),
           ),
           if (gerarContaPagar) ...[
-            _field(parcelas, context.t('compras.field.installments', fallback: 'Quantidade de parcelas'), keyboard: TextInputType.number,),
+            _field(2, parcelas, context.t('compras.field.installments', fallback: 'Quantidade de parcelas'), keyboard: TextInputType.number,),
             const SizedBox(height: 12),
-            TextFormField(controller: vencimento, enabled: !readOnly,
+            TextFormField(inputFormatters: [const LimiteEntrada(LimiteEntrada.data)], controller: vencimento, enabled: !readOnly,
               decoration: InputDecoration(labelText: context.t('compras.field.firstDueDate', fallback: 'Primeiro vencimento'),
                 hintText: region.dateFormat, border: const OutlineInputBorder()),
               validator: (_) => _dueDate() == null ? region.dateFormat : null),
           ],
           const SizedBox(height: 12),
-          _field(observacoes, context.t('compras.field.notes', fallback: 'Observações')),
+          _field(2000, observacoes, context.t('compras.field.notes', fallback: 'Observações')),
           const SizedBox(height: 24),
           if (!readOnly) ...[
             OutlinedButton(onPressed: busy ? null : _salvar, child: Text(context.t('interface.salvarRascunho', fallback: 'Salvar rascunho')),),

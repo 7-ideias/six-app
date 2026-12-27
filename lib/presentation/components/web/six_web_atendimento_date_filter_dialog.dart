@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../theme/six_web_action_styles.dart';
 import '../../../providers/locale_settings_provider.dart';
 import 'package:provider/provider.dart';import 'package:flutter/material.dart';
@@ -417,6 +418,7 @@ class _SixWebAtendimentoDateFilterDialogState
     required TextInputAction textInputAction,
   }) {
     return TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.data)],
       key: key,
       controller: controller,
       keyboardType: TextInputType.datetime,

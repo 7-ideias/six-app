@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../../core/utils/assistencia_limites.dart';
 import '../../domain/services/atendimento_tecnico/rascunhos_atendimento.dart';
 import '../components/rascunhos_atendimento_lista.dart';
@@ -51,7 +53,12 @@ class AtendimentosTecnicosWebPage extends StatefulWidget {
 }
 
 class _AtendimentosTecnicosWebPageState
-    extends State<AtendimentosTecnicosWebPage> {
+    extends State<AtendimentosTecnicosWebPage> with NomesAtuais<AtendimentosTecnicosWebPage> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (!_salvando) _recarregar();
+  }
+
   late final AtendimentoTecnicoService _service =
       widget.service ?? AtendimentoTecnicoService();
   late final ClienteUsuarioApiClient _clienteApiClient =
@@ -226,6 +233,9 @@ class _AtendimentosTecnicosWebPageState
       _service.regraCliente(),
     ]);
     _exigirCliente = results[3] as bool;
+    final clientes = (results[1] as ClienteUsuarioListResponse).clientes;
+    _clienteSelecionado = clientes.where((c) => c.id == _clienteSelecionado?.id).firstOrNull ??
+        _clienteSelecionado;
     final List<_ResponsavelTecnicoWeb> responsaveis = _montarResponsaveis(
       results[2] as List<ColaboradorUsuarioResumo>,
     );
@@ -233,7 +243,7 @@ class _AtendimentosTecnicosWebPageState
 
     return _AtendimentoTecnicoViewState(
       dominios: results[0] as AtendimentoTecnicoDominiosBaseModel,
-      clientes: (results[1] as ClienteUsuarioListResponse).clientes,
+      clientes: clientes,
       responsaveis: responsaveis,
     );
   }
@@ -633,6 +643,7 @@ class _AtendimentosTecnicosWebPageState
         if (_pendentes.isNotEmpty) {
           return SingleChildScrollView(padding: const EdgeInsets.all(24),
             child: RascunhosAtendimentoLista(itens: _pendentes,
+                nomesClientes: {for (final c in state.clientes) c.id: c.nome},
               retomar: (item) => _retomarRascunho(item, state.clientes, state.responsaveis),
               novo: () => setState(() => _pendentes = [])));
         }
@@ -2514,6 +2525,7 @@ class _ResponsavelTecnicoWebSelectorDialogState
               ),
               const SizedBox(height: 16),
               TextField(
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                 controller: _searchController,
                 onChanged: (String value) => setState(() => _filter = value),
                 decoration: InputDecoration(

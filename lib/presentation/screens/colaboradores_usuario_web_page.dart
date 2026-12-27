@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../providers/empresa_provider.dart';
 import '../components/web/pessoas_tabela_web.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
@@ -694,6 +695,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                           ),
                         );
                         final busca = TextField(
+                          inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                           controller: _buscaPermissao,
                           onChanged: (_) => setState(() {}),
                           decoration: InputDecoration(

@@ -1,3 +1,8 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
+import '../components/mobile/recebimento_caixa_mobile.dart';
+import '../../core/services/agenda_venda_comprovante_service.dart';
+import '../../data/models/atendimento_tecnico_models.dart';
 import 'package:sixpos/core/services/configuracao_financeira_service.dart';
 import '../components/mobile/perda_venda_mobile.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
@@ -57,7 +62,13 @@ class VendasNaoLiquidadasMobileScreen extends StatefulWidget {
 }
 
 class _VendasNaoLiquidadasMobileScreenState
-    extends State<VendasNaoLiquidadasMobileScreen> {
+    extends State<VendasNaoLiquidadasMobileScreen> with NomesAtuais<VendasNaoLiquidadasMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo != CadastroAlterado.cliente) unawaited(_carregarVendedores());
+    await _carregar();
+  }
+
   static const Duration _stateTransitionDuration = Duration(milliseconds: 240);
   static const String _todoPeriodo = 'TODOS';
   static const String _periodoHoje = 'HOJE';
@@ -268,109 +279,150 @@ class _VendasNaoLiquidadasMobileScreenState
     }
   }
 
+  String? _verificando;
+  bool _recebendo = false;
   Future<void> _receberVenda(VendaNaoLiquidadaModel venda) async {
-    if (_cancelando) return;
-
-    setState(() => _cancelando = true);
+    if (_recebendo || _cancelando) return;
+    _recebendo = true;
+    final atraso = Timer(const Duration(milliseconds: 300), () {
+      if (mounted && ModalRoute.of(context)?.isCurrent != false)
+        setState(() => _verificando = venda.idRecebimento);
+    });
+    final fluxo = fluxoMobile(context, consultar: _buscarIdSessaoCaixaAberta);
+    Future<VendaNaoLiquidadaModel?> atualizar() async =>
+        (await _api.listar())
+            .where((v) => v.idRecebimento == venda.idRecebimento)
+            .firstOrNull;
     try {
-      final sessaoInicial = await _buscarIdSessaoCaixaAberta();
-      if (!mounted) return;
-      if (sessaoInicial == null) {
-        _snack(context.t('pdv.openForPayment'));
+      if (!await fluxo.preparar() || !mounted) return;
+      final inicial = await atualizar();
+      if (!mounted || !fluxo.ativo) return;
+      if (inicial == null || inicial.valorAberto <= 0) {
+        await fluxo.aviso('paid', fluxo.t('paid'), '', ['done']);
+        if (mounted) await _carregar();
         return;
       }
-      final SixMobileRecebimentoResultado? resultado =
-          await SixMobileRecebimentoBottomSheet.show(
-            context,
-            destinosFinanceiros: true,
-            contaService: widget.contaService,
-            titulo: _txt(
-              'vendasNaoLiquidadas.receberTitulo',
-              'Receber venda em aberto',
-            ),
-            descricao: venda.descricao,
-            contato:
-                venda.nomeCliente.trim().isEmpty
-                    ? null
-                    : venda.nomeCliente.trim(),
-            valorOriginal: venda.valorOriginal,
-            valorJaRecebido: _valorJaRecebido(venda),
-            valorAberto: venda.valorAberto,
-            codigoTipoInicial: venda.codigoTipoRecebimento,
-            idUnicoDaOperacao:
-                venda.idOperacaoApp.trim().isNotEmpty
-                    ? venda.idOperacaoApp
-                    : venda.idOperacaoFinanceira,
-            dataOperacao: venda.dataCompetencia,
-            permitirParcial: true,
-            observacaoInicial: 'Recebimento realizado no PDV mobile.',
-            caixaApiClient: _caixaApiClient,
-          );
+      if (inicial.valorAberto != venda.valorAberto) {
+        await fluxo.aviso(
+          'balance',
+          fluxo.t('balance'),
+          '${fluxo.valor(venda.valorAberto)} → ${fluxo.valor(inicial.valorAberto)}',
+          ['done'],
+        );
+        if (!mounted || !fluxo.ativo) return;
+      }
+      venda = inicial;
+      var nomeConfirmacao = venda.nomeCliente;
+      final SixMobileRecebimentoResultado?
+      resultado = await SixMobileRecebimentoBottomSheet.show(
+        context,
+        destinosFinanceiros: true,
+        contaService: widget.contaService,
+        titulo: _txt(
+          'vendasNaoLiquidadas.receberTitulo',
+          'Receber venda em aberto',
+        ),
+        descricao: venda.descricao,
+        contato:
+            venda.nomeCliente.trim().isEmpty ? null : venda.nomeCliente.trim(),
+        valorOriginal: venda.valorOriginal,
+        valorJaRecebido: _valorJaRecebido(venda),
+        valorAberto: venda.valorAberto,
+        codigoTipoInicial: venda.codigoTipoRecebimento,
+        idUnicoDaOperacao:
+            venda.idOperacaoApp.trim().isNotEmpty
+                ? venda.idOperacaoApp
+                : venda.idOperacaoFinanceira,
+        dataOperacao: venda.dataCompetencia,
+        permitirParcial: true,
+        observacaoInicial: 'Recebimento realizado no PDV mobile.',
+        caixaApiClient: _caixaApiClient,
 
-      if (resultado == null || !mounted) return;
-      final dataLiquidacao = context.read<LocaleSettingsProvider>().calendarNow;
-      final idSessaoCaixa = await _buscarIdSessaoCaixaAberta();
-      if (!mounted) return;
-      if (idSessaoCaixa != sessaoInicial) {
-        _snack(context.t('pdv.openForPayment'));
-        return;
-      }
-      if (resultado.total) {
-        await _api.liquidar(
-          idRecebimento: venda.idRecebimento,
-          input: LiquidarVendaNaoLiquidadaInput(
-            codigoTipoRecebimento: resultado.codigoTipoRecebimento,
-            valorRecebido: resultado.valor,
-            itens: venda.itens,
-            recebimentos: resultado.recebimentos,
-            observacao:
-                resultado.observacao ??
-                'Recebimento total realizado no PDV mobile.',
-            referencia:
-                venda.idOperacaoApp.isNotEmpty
-                    ? venda.idOperacaoApp
-                    : venda.idOperacaoFinanceira,
-            idSessaoCaixa: idSessaoCaixa,
-          ),
-        );
-        if (mounted) {
-          _snack(
-            _txt(
-              'vendasNaoLiquidadas.recebidaSucesso',
-              'Venda recebida com sucesso.',
+        onConfirm:
+            (resultado) => fluxo.executar(
+              referencia: 'VENDA:${venda.idRecebimento}',
+              saldo: venda.valorAberto,
+              saldoAtual: () async {
+                final atual = await atualizar();
+                if (atual != null) {
+                  nomeConfirmacao = venda.nomeClienteRevalidado([atual]) ?? nomeConfirmacao;
+                }
+                return atual?.valorAberto ?? 0;
+              },
+              enviar: (idSessaoCaixa) async {
+                final dataLiquidacao =
+                    context.read<LocaleSettingsProvider>().calendarNow;
+                if (resultado.total) {
+                  await _api.liquidar(
+                    idRecebimento: venda.idRecebimento,
+                    input: LiquidarVendaNaoLiquidadaInput(
+                      codigoTipoRecebimento: resultado.codigoTipoRecebimento,
+                      valorRecebido: resultado.valor,
+                      itens: venda.itens,
+                      recebimentos: resultado.recebimentos,
+                      observacao:
+                          resultado.observacao ??
+                          'Recebimento total realizado no PDV mobile.',
+                      referencia:
+                          venda.idOperacaoApp.isNotEmpty
+                              ? venda.idOperacaoApp
+                              : venda.idOperacaoFinanceira,
+                      idSessaoCaixa: idSessaoCaixa,
+                    ),
+                  );
+                } else {
+                  await _acoesFinanceiras.executarAbatimento(
+                    idLancamento: venda.idOperacaoFinanceira,
+                    request: AgendaFinanceiraParcialRequest(
+                      tipoLiquidacao: 'PARCIAL',
+                      dataLiquidacao: dataLiquidacao,
+                      valorLiquidado: resultado.valor,
+                      formaPagamentoRealizada: resultado.formaPagamentoBackend,
+                      recebimentos: resultado.recebimentos,
+                      observacoes:
+                          resultado.observacao ??
+                          'Recebimento parcial realizado no PDV mobile.',
+                      idSessaoCaixa: idSessaoCaixa,
+                    ),
+                  );
+                }
+              },
             ),
-          );
-        }
-      } else {
-        await _acoesFinanceiras.executarAbatimento(
-          idLancamento: venda.idOperacaoFinanceira,
-          request: AgendaFinanceiraParcialRequest(
-            tipoLiquidacao: 'PARCIAL',
-            dataLiquidacao: dataLiquidacao,
-            valorLiquidado: resultado.valor,
-            formaPagamentoRealizada: resultado.formaPagamentoBackend,
-            recebimentos: resultado.recebimentos,
-            observacoes:
-                resultado.observacao ??
-                'Recebimento parcial realizado no PDV mobile.',
-            idSessaoCaixa: idSessaoCaixa,
-          ),
+      );
+      if (!mounted || !fluxo.ativo) return;
+      if (resultado != null) {
+        await fluxo.sucesso(
+          nomeConfirmacao,
+          resultado.valor,
+          resultado.total
+              ? 0
+              : (fluxo.revisado ?? venda.valorAberto) - resultado.valor,
+          resultado.descricaoTipoRecebimento,
+          () async {
+            final d = await AgendaVendaComprovanteService().gerar(
+              venda.idOperacaoApp,
+            );
+            return AtendimentoTecnicoPdfResponseModel(
+              fileName: d.nomeArquivo,
+              mimeType: d.mimeType,
+              base64: d.arquivoBase64,
+              sizeBytes: d.tamanhoBytes,
+              generatedAt: d.geradoEm,
+            );
+          },
         );
-        if (mounted) {
-          _snack(
-            _txt(
-              'vendasNaoLiquidadas.parcialSucesso',
-              'Parcial recebida com sucesso.',
-            ),
-          );
-        }
       }
-      await _carregar();
-    } catch (e) {
-      if (!mounted) return;
-      _snack(e.toString().replaceAll('Exception: ', ''));
+      if (fluxo.ativo) await _carregar();
+    } catch (_) {
+      if (fluxo.ativo)
+        await fluxo.aviso('error', fluxo.t('unavailable'), '', [
+          'help',
+          'done',
+        ]);
     } finally {
-      if (mounted) setState(() => _cancelando = false);
+      atraso.cancel();
+      _recebendo = false;
+      if (mounted && _verificando != null) setState(() => _verificando = null);
     }
   }
 
@@ -1440,6 +1492,7 @@ class _VendasNaoLiquidadasMobileScreenState
           ),
           const SizedBox(height: 10),
           TextField(
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
             key: ValueKey<String>('vendas-a-receber-busca'),
             controller: _buscaController,
             textInputAction: TextInputAction.search,
@@ -1654,7 +1707,7 @@ class _VendasNaoLiquidadasMobileScreenState
           'Ver detalhes da venda',
         ),
         onPressed: _cancelando ? null : () => _abrirDetalhesVenda(venda),
-        icon: Icon(Icons.chevron_right, size: 22),
+        icon: _verificando==venda.idRecebimento?Tooltip(message:context.t('receiptFlow.wait'),child:const SizedBox.square(dimension:20,child:CircularProgressIndicator(strokeWidth:2))):Icon(Icons.chevron_right, size: 22),
       ),
     );
   }
@@ -1673,10 +1726,19 @@ class _VendasNaoLiquidadasMobileScreenState
           maxChildSize: 0.94,
           expand: false,
           builder: (BuildContext context, ScrollController scrollController) {
-            return _vendaDetalhesSheet(
-              sheetContext: sheetContext,
-              scrollController: scrollController,
-              venda: venda,
+            return DetalheComNomesAtuais<VendaNaoLiquidadaModel>(
+              inicial: venda,
+              reler: (_) async {
+                if (venda.idRecebimento.isEmpty) return null;
+                final lista = await (_verPerdas ? _api.listarPerdas() : _api.listar());
+                return lista.where((v) => v.idRecebimento == venda.idRecebimento &&
+                    v.idCliente == venda.idCliente).firstOrNull;
+              },
+              builder: (_, atual) => _vendaDetalhesSheet(
+                sheetContext: sheetContext,
+                scrollController: scrollController,
+                venda: atual,
+              ),
             );
           },
         );
@@ -3054,6 +3116,7 @@ class _VendasNaoLiquidadasFilterSheetState
                           children: <Widget>[
                             Expanded(
                               child: TextField(
+                                inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                                 controller: _valorMinimoController,
                                 keyboardType: TextInputType.numberWithOptions(
                                   decimal: true,
@@ -3074,6 +3137,7 @@ class _VendasNaoLiquidadasFilterSheetState
                             SizedBox(width: 10),
                             Expanded(
                               child: TextField(
+                                inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                                 controller: _valorMaximoController,
                                 keyboardType: TextInputType.numberWithOptions(
                                   decimal: true,

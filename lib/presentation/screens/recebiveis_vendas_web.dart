@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -86,6 +87,7 @@ class _RecebiveisVendasWebState extends State<RecebiveisVendasWeb> {
           const SizedBox(height: 16),
           if (item.status == 'PREVISTO') ...[
             TextField(
+              inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
               controller: valor,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,

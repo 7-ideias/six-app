@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../l10n/password_recovery_texts.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/design_system/tokens/auth_tokens.dart';
@@ -136,6 +137,7 @@ class _EsqueceuSenhaMobileState extends State<EsqueceuSenhaMobile> {
                 )
               else
                 TextField(
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.email)],
                   controller: _emailCtrl,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.done,

@@ -52,6 +52,18 @@ class VendaNaoLiquidadaModel {
   final DateTime? dataPerda;
   final String motivoPerda;
 
+  // Uma releitura dos nomes não pode substituir saldos ou itens em edição.
+  String? nomeClienteRevalidado(Iterable<VendaNaoLiquidadaModel> vendas) {
+    if (idRecebimento.trim().isEmpty || idCliente.trim().isEmpty) return null;
+    for (final atual in vendas) {
+      if (atual.idRecebimento == idRecebimento &&
+          atual.idCliente == idCliente && atual.nomeCliente.trim().isNotEmpty) {
+        return atual.nomeCliente.trim();
+      }
+    }
+    return null;
+  }
+
   bool get parcialmenteRecebida =>
       status.toUpperCase().contains('PARCIAL') || valorOriginal > valorAberto;
 

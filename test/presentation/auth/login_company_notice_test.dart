@@ -57,6 +57,38 @@ void main() {
     expect(result, isFalse);
   });
   for (final brightness in Brightness.values) {
+    testWidgets('compact web login shows the selected business: $brightness', (tester) async {
+      tester.view.physicalSize = const Size(340, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final longName = 'Assistência Técnica de Celulares e Computadores do Centro';
+      final selected = <String>[];
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(brightness: brightness),
+        home: Scaffold(body: Builder(builder: (context) => TextButton(
+          onPressed: () => showLoginCompanyWebDialog(context,
+              load: () async => [company('a', longName, 'ADMINISTRADOR'), b],
+              select: (id) async { selected.add(id); }),
+          child: const Text('Login'),
+        ))),
+      ));
+      await tester.tap(find.text('Login'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsWidgets);
+      expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+      await tester.ensureVisible(find.text(longName));
+      await tester.tap(find.text(longName));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+      expect(selected, isEmpty);
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(selected, ['a']);
+      expect(tester.takeException(), isNull);
+    });
     testWidgets('header only switches between owned businesses: $brightness', (tester) async {
       final c = company('c', 'Central', 'ADMINISTRADOR');
       final selected = <String>[];

@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/mobile/perda_venda_mobile.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
@@ -41,7 +43,13 @@ class ConsultaVendasMobileScreen extends StatefulWidget {
 }
 
 class _ConsultaVendasMobileScreenState
-    extends State<ConsultaVendasMobileScreen> {
+    extends State<ConsultaVendasMobileScreen> with NomesAtuais<ConsultaVendasMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo != CadastroAlterado.cliente) unawaited(_carregarVendedores());
+    await _consultar();
+  }
+
   static const String _periodoHoje = 'HOJE';
   static const String _periodoUltimos7Dias = 'ULTIMOS_7_DIAS';
   static const String _periodoUltimos30Dias = 'ULTIMOS_30_DIAS';
@@ -1002,6 +1010,7 @@ class _ConsultaVendasMobileScreenState
           ),
           const SizedBox(height: 12),
           TextField(
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
             controller: _buscaController,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _aplicarBusca(),
@@ -2925,6 +2934,7 @@ class _ConsultaVendasFilterSheetState
                           children: <Widget>[
                             Expanded(
                               child: TextField(
+                                inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                                 controller: _valorMinimoController,
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
@@ -2950,6 +2960,7 @@ class _ConsultaVendasFilterSheetState
                             const SizedBox(width: 10),
                             Expanded(
                               child: TextField(
+                                inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                                 controller: _valorMaximoController,
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
@@ -3175,7 +3186,12 @@ class _VendaDetalheMobileSheet extends StatefulWidget {
       _VendaDetalheMobileSheetState();
 }
 
-class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> {
+class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> with NomesAtuais<_VendaDetalheMobileSheet> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    await _carregar();
+  }
+
   VendaDetalheResponse? _detalhe;
   String? _erro;
   bool _carregando = true;

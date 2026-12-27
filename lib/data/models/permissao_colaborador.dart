@@ -202,6 +202,9 @@ enum PermissaoColaborador {
       'six.AUTORIZAR_HISTORICO', 'six.permissionHint'),
   perdas(GrupoPermissao.atendimento, 'VENDAS_GERENCIAR_PERDAS', Icons.money_off,
     'loss.permission','loss.permissionHint'),
+  cashLedger(GrupoPermissao.atendimento,'CAIXA_VER_MOVIMENTOS',Icons.receipt_long,'cashDay.allowLedger','cashDay.ledgerHint'),
+  cashBalance(GrupoPermissao.atendimento,'CAIXA_VER_DINHEIRO',Icons.payments,'cashDay.allowCash','cashDay.cashHint'),
+  cashDifference(GrupoPermissao.atendimento,'CAIXA_VER_DIVERGENCIAS',Icons.balance,'cashDay.allowDiff','cashDay.diffHint'),
   estornar(GrupoPermissao.atendimento, 'CAIXA_ESTORNAR_RECEBIMENTOS', Icons.undo_rounded,
     'staff.pos.reverse', 'receipt.reverseHint'),
   resumo(

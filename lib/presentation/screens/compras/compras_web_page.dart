@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/six_visual_asset_shimmer.dart';
 import 'package:sixpos/presentation/components/web_dashboard_widgets.dart' show SixWebLoadingBlock;
@@ -721,6 +722,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
         builder: (BuildContext context, BoxConstraints constraints) {
           final bool narrow = constraints.maxWidth < 760;
           final Widget busca = TextField(
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
             controller: _buscaController,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(

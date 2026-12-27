@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
@@ -216,6 +217,7 @@ class _EtiquetasWebPageState extends State<EtiquetasWebPage> {
   Widget _searchBar() {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     return TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
       controller: _searchController,
       onChanged: (String value) => setState(() => _query = value),
       decoration: InputDecoration(

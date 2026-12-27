@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -399,6 +400,7 @@ class _MobileHeader extends StatelessWidget {
                             ),
                             const SizedBox(height: 14),
                             TextField(
+                              inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                               onChanged:
                                   (String value) =>
                                       setSheetState(() => query = value),

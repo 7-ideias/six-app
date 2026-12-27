@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -76,7 +77,34 @@ class _Confirmacao extends StatefulWidget {
   State<_Confirmacao> createState() => _ConfirmacaoState();
 }
 
-class _ConfirmacaoState extends State<_Confirmacao> {
+class _ConfirmacaoState extends State<_Confirmacao> with NomesAtuais<_Confirmacao> {
+  String? _nomeCliente;
+
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (processando || concluido) return;
+    if (tipo != CadastroAlterado.colaborador && widget.ordem.idCliente != null) {
+      final atual = await widget.service.buscarPorId(widget.ordem.id);
+      if (!mounted || processando || concluido) return;
+      if (atual.idCliente == widget.ordem.idCliente &&
+          atual.nomeClienteSnapshot?.trim().isNotEmpty == true) {
+        setState(() => _nomeCliente = atual.nomeClienteSnapshot);
+      }
+    }
+    if (tipo != CadastroAlterado.cliente && tecnicos != null &&
+        context.read<ColaboradorAutorizacoesProvider>().temAcaoOs('ATRIBUIR')) {
+      final lista = await HttpColaboradorUsuarioApiClient().listarTecnicosAssistenciaTecnica();
+      if (!mounted || processando || concluido) return;
+      setState(() {
+        for (final c in lista) {
+          if (tecnicos!.containsKey(c.idUnicoPessoal)) {
+            tecnicos![c.idUnicoPessoal] = c.nomeDeGuerra.isEmpty ? c.nome : c.nomeDeGuerra;
+          }
+        }
+      });
+    }
+  }
+
   bool processando = false;
   bool concluido = false;
   String motivo = '';
@@ -128,7 +156,7 @@ class _ConfirmacaoState extends State<_Confirmacao> {
         title: Text(titulo),
         scrollable: true,
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text([widget.ordem.numero, widget.ordem.nomeClienteSnapshot].whereType<String>().join(' · ')),
+          Text([widget.ordem.numero, _nomeCliente ?? widget.ordem.nomeClienteSnapshot].whereType<String>().join(' · ')),
           const SizedBox(height: 12),
           Text(context.t(concluido ? 'staff.os.sucesso' : widget.restaurar ? 'staff.os.confirmarRestauracao' : 'staff.os.confirmarCancelamento')),
           if (!widget.restaurar && !concluido)
@@ -190,7 +218,10 @@ mixin ConsultaAssistenciasCanceladas<T extends StatefulWidget> on State<T> {
 
 }
 
-class _CanceladasState extends State<_Canceladas> with ConsultaAssistenciasCanceladas<_Canceladas> {
+class _CanceladasState extends State<_Canceladas> with ConsultaAssistenciasCanceladas<_Canceladas>, NomesAtuais<_Canceladas> {
+  @override
+  void atualizarNomes(CadastroAlterado tipo) => recarregar();
+
   @override
   AtendimentoTecnicoService get service => widget.service;
 

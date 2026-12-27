@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import '../components/central_autorizacoes.dart';
 import '../components/mobile/six_mobile_selection_sheet.dart';
@@ -148,7 +149,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen>
             icon: Icons.storefront_outlined, onTap: _escolherLoja),
           const SizedBox(height: 10),
         ],
-        TextField(controller: busca, onChanged: (_) => setState(() {}),
+        TextField(inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)], controller: busca, onChanged: (_) => setState(() {}),
           decoration: InputDecoration(prefixIcon: const Icon(Icons.search),
             hintText: context.t('inbox.search'), border: const OutlineInputBorder())),
       ],

@@ -1,3 +1,13 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
+import '../components/pendencias_recebimento.dart';
+import '../components/mobile/recebimento_caixa_mobile.dart';
+import '../components/mobile/cash_history_filters_mobile.dart';
+import '../components/date_selector_mobile_bottom_sheet.dart';
+import '../components/cash_calendar.dart';
+import 'consulta_vendas_mobile_screen.dart' show showVendaDetalheMobileSheet;
+import '../components/cash_history_widgets.dart';
+import '../../data/models/cash_history.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
 import '../../data/services/caixa/caixa_api_client.dart' show CaixaApiException;
 import 'package:flutter/material.dart';
@@ -33,6 +43,7 @@ class OperacoesCaixaMobileScreen extends StatefulWidget {
     this.aberturaParaVenda = false,
     this.idCaixaInicial,
     this.idMovimentoInicial,
+    this.todayOnly = false,
     this.caixaService,
     this.usuarioAtualLoader,
     this.collaboratorNameProvider,
@@ -42,6 +53,7 @@ class OperacoesCaixaMobileScreen extends StatefulWidget {
   final bool aberturaParaVenda;
   final String? idCaixaInicial;
   final String? idMovimentoInicial;
+  final bool todayOnly;
   final CaixaService? caixaService;
   final OperacoesCaixaUsuarioLoader? usuarioAtualLoader;
   final OperacoesCaixaCollaboratorNameProvider? collaboratorNameProvider;
@@ -53,7 +65,18 @@ class OperacoesCaixaMobileScreen extends StatefulWidget {
 }
 
 class _OperacoesCaixaMobileScreenState
-    extends State<OperacoesCaixaMobileScreen> {
+    extends State<OperacoesCaixaMobileScreen> with CashCalendar<OperacoesCaixaMobileScreen>, NomesAtuais<OperacoesCaixaMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.cliente || widget.aberturaParaVenda) return;
+    if (_loading) return;
+    if (_caixaService is PagedCaixaService && historySessions.isNotEmpty) {
+      await Future.wait<void>([readHistory(), _atualizarOcupacao().then<void>((_) {})]);
+    } else {
+      await _carregarDadosIniciais(idCaixaPreferencial: _caixaSelecionado?.id);
+    }
+  }
+
   static Color get _backgroundColor => SixMobilePalette.background;
   static Color get _primaryColor => SixMobilePalette.primary;
   static Color get _secondaryColor => SixMobilePalette.secondary;
@@ -156,6 +179,7 @@ class _OperacoesCaixaMobileScreenState
   @override
   void initState() {
     super.initState();
+    _mostrarApenasHoje = widget.todayOnly;
     _caixaService = widget.caixaService ?? CaixaModule.operacoes;
     _usuarioAtualLoader =
         widget.usuarioAtualLoader ??
@@ -293,13 +317,57 @@ class _OperacoesCaixaMobileScreenState
     }
   }
 
+  @override
+  CaixaService get historyService => _caixaService;
+
+  @override
+  CashHistoryQuery historyQuery(String zone) {
+    final range = _mobileRange;
+    return CashHistoryQuery(
+      historySessions,
+      zone,
+      page: historyIndex,
+      nature: _filters[CashHistoryField.nature],
+      status: _filters[CashHistoryField.status],
+      type: _filters[CashHistoryField.operation],
+      method: _filters[CashHistoryField.method],
+      start: range?.start,
+      end: range?.end,
+    );
+  }
+
+  @override
+  void applyHistory(CashHistoryPage data) {
+    _movimentos = data.rows;
+    _movimentosComSomatorio = data.methods;
+    _resumo = data.summary;
+  }
+
+  @override
+  void finishHistory() {
+    _loadingMovimentos = _loadingSomatorio = _loadingResumo = false;
+  }
+
   Future<void> _abrirCaixaInicial() async {
     await _carregarDadosIniciais(idCaixaPreferencial: widget.idCaixaInicial);
     final id = widget.idMovimentoInicial;
     if (!mounted || id == null) return;
-    final movimento = _movimentos
+    var movimento = _movimentos
         .where((item) => item.idMovimento == id)
         .firstOrNull;
+    final service = _caixaService;
+    if (movimento == null &&
+        service is PagedCaixaService &&
+        historySessions.isNotEmpty) {
+      try {
+        final result = await service.history(CashHistoryQuery(historySessions,
+            context.read<LocaleSettingsProvider>().timeZone, movement: id));
+        movimento = result.rows.firstOrNull;
+      } catch (_) {
+        // The movement may no longer be available to this operator.
+      }
+      if (!mounted) return;
+    }
     if (movimento == null) {
       _snack(context.t('sale.movementUnavailable'));
       return;
@@ -308,6 +376,7 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Future<void> _carregarDadosIniciais({String? idCaixaPreferencial}) async {
+    resetHistory();
     final localeVersion = context.read<LocaleSettingsProvider>().configurationVersion;
     if (mounted) {
       setState(() {
@@ -479,7 +548,12 @@ class _OperacoesCaixaMobileScreenState
         }
       });
 
-      if (consolidado) {
+      historySessions = consolidado
+          ? _sessoesDoFiltro.map((s) => s.idSessaoCaixa).toList()
+          : [if (sessaoEmFoco != null) sessaoEmFoco.idSessaoCaixa];
+      if (_caixaService is PagedCaixaService && historySessions.isNotEmpty) {
+        await readHistory();
+      } else if (consolidado) {
         await _carregarMovimentosEResumoConsolidados(_sessoesDoFiltro);
       } else if (sessaoEmFoco != null) {
         await _carregarMovimentosEResumo(sessaoEmFoco.idSessaoCaixa);
@@ -716,6 +790,7 @@ class _OperacoesCaixaMobileScreenState
           physics: AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(16, topInset + 10, 16, 28),
           children: <Widget>[
+            if(!widget.aberturaParaVenda) PendenciasRecebimento((c)=>fluxoMobile(c)),
             AnimatedSwitcher(
               duration: reduceMotion ? Duration.zero : _transitionDuration,
               switchInCurve: Curves.easeOutCubic,
@@ -1131,6 +1206,12 @@ class _OperacoesCaixaMobileScreenState
                   ),
                 ),
               ] else if (sessao != null && _temCaixaAberto) ...<Widget>[
+                const SizedBox(height: 10),
+                Material(
+                  color: Theme.of(context).colorScheme.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(padding: const EdgeInsets.symmetric(horizontal:12,vertical:8),
+                    child: cashAge(sessao.dataHoraAbertura))),
                 SizedBox(height: 10),
                 _CaixaHeroCarousel(
                   semanticLabel: _txt(
@@ -1417,6 +1498,7 @@ class _OperacoesCaixaMobileScreenState
               _caixasDisponiveis.any((c) => !_ocupados.contains(c.id))) ...[
             SizedBox(height: 12),
             _textField(
+              limite: LimiteEntrada.valor,
               label: widget.aberturaParaVenda
                   ? context.t('cashDesk.sale.change')
                   : _txt('caixa.operacoes.mobile.initialChange', 'Troco inicial'),
@@ -1601,6 +1683,7 @@ class _OperacoesCaixaMobileScreenState
         ),
         SizedBox(height: 12),
         _textField(
+          limite: LimiteEntrada.valor,
           label: _txt('caixa.operacoes.mobile.amount', 'Valor'),
           controller: _valorController,
           hint: _formatarDecimalDigitavel(0),
@@ -1628,6 +1711,7 @@ class _OperacoesCaixaMobileScreenState
         ),
         SizedBox(height: 12),
         _textField(
+          limite: 120,
           label: _txt(
             'caixa.operacoes.mobile.reference',
             'Referência / comprovante',
@@ -1638,6 +1722,7 @@ class _OperacoesCaixaMobileScreenState
         ),
         SizedBox(height: 12),
         _textField(
+          limite: 1000,
           label: _txt('caixa.operacoes.mobile.note', 'Observação'),
           controller: _observacaoController,
           hint: _txt(
@@ -1845,7 +1930,7 @@ class _OperacoesCaixaMobileScreenState
           title: _txt('caixa.operacoes.mobile.cashOpen', 'Caixa aberto'),
         ),
         _checkItem(
-          checked: _movimentos.isNotEmpty,
+          checked: (historyPage?.sessionTotal ?? _movimentos.length) > 0,
           title: _txt(
             'caixa.operacoes.mobile.hasMovements',
             'Movimentações registradas',
@@ -2043,6 +2128,7 @@ class _OperacoesCaixaMobileScreenState
         ),
         SizedBox(height: 12),
         _textField(
+          limite: 1000,
           label: _txt(
             'caixa.operacoes.mobile.closingNote',
             'Observação do fechamento',
@@ -2116,6 +2202,7 @@ class _OperacoesCaixaMobileScreenState
     required double expectedValue,
   }) {
     return _textField(
+      limite: LimiteEntrada.valor,
       label: label,
       controller: controller,
       hint: _formatarDecimalDigitavel(expectedValue),
@@ -2160,60 +2247,171 @@ class _OperacoesCaixaMobileScreenState
     );
   }
 
-  Widget _buildHistorico() {
-    final List<MovimentoCaixa> movimentosVisiveis =
-        _mostrarApenasHoje
-            ? _movimentos
-                .where(
-                  (MovimentoCaixa movimento) =>
-                      _isSameDay(movimento.dataHoraMovimento, _nowProvider()),
-                )
-                .toList(growable: false)
-            : _movimentos;
+  DateTimeRange? _customRange;
 
+  DateTimeRange? get _mobileRange {
+    if (!_mostrarApenasHoje) return _customRange;
+    final locale = context.read<LocaleSettingsProvider>();
+    final now = widget.nowProvider == null
+        ? locale.calendarNow
+        : _nowProvider();
+    final date = DateTime(now.year, now.month, now.day);
+    return DateTimeRange(start: date, end: date);
+  }
+
+  void _setPeriod({bool today = false, DateTimeRange? range}) {
+    _customRange = range;
+    _mostrarApenasHoje = today;
+    changePage(0);
+  }
+
+  final _filters = <CashHistoryField, String>{};
+
+  void _clearHistoryFilters() {
+    _filters.clear();
+    _setPeriod();
+  }
+
+  Future<void> _pickPeriod() async {
+    final now = context.read<LocaleSettingsProvider>().calendarNow;
+    Future<DateTime?> pick(String key, DateTime initial, DateTime first) =>
+        showModalBottomSheet<DateTime>(
+          context: context,
+          useSafeArea: true,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder:
+              (ctx) => DateSelectorMobileBottomSheet(
+                title: ctx.t('caixa.operacoes.$key'),
+                firstDate: first,
+                lastDate: DateTime(now.year + 1, 12, 31),
+                initialDate: initial,
+              ),
+        );
+    final start = await pick(
+      'historyStartDate',
+      _customRange?.start ?? now,
+      DateTime(1900),
+    );
+    if (!mounted || start == null) return;
+    final end = await pick('historyEndDate', _customRange?.end ?? now, start);
+    if (!mounted || end == null) return;
+    _setPeriod(range: DateTimeRange(start: start, end: end));
+  }
+
+  Widget _buildHistorico() {
+    final locale = context.watch<LocaleSettingsProvider>();
+    final range = _mobileRange;
+    final results =
+        historyPage?.rows ??
+        _movimentos.where((item) {
+          for (final filter in _filters.entries) {
+            if (filter.key.code(item, _descricaoTipoRecebimentoMovimento) !=
+                filter.value)
+              return false;
+          }
+          if (range == null) return true;
+          final instant = cashInstant(item.dataHoraMovimento);
+          if (instant == null) return false;
+          final time = locale.instantInCompany(instant);
+          final date = DateTime(time.year, time.month, time.day);
+          return !date.isBefore(range.start) && !date.isAfter(range.end);
+        }).toList();
+    final count = historyPage?.total ?? results.length;
+    final rows =
+        historyPage == null
+            ? results.skip(historyIndex * 50).take(50)
+            : results;
     return _sectionCard(
       icon: Icons.history_rounded,
       title: _txt('caixa.operacoes.mobile.history', 'Histórico'),
-      subtitle:
-          _loadingMovimentos && movimentosVisiveis.isEmpty
-              ? _txt(
-                'caixa.operacoes.mobile.loadingMovements',
-                'Carregando movimentações.',
-              )
-              : '${movimentosVisiveis.length} ${_txt('caixa.operacoes.mobile.visibleRecords', 'registro(s) visível(is).')}',
-      trailing: FilterChip(
-        label: Text(_txt('caixa.operacoes.mobile.onlyToday', 'Hoje')),
-        selected: _mostrarApenasHoje,
-        onSelected:
-            _busy
-                ? null
-                : (bool value) => setState(() => _mostrarApenasHoje = value),
-      ),
-      child:
-          _loadingMovimentos && movimentosVisiveis.isEmpty
-              ? _historicoSkeleton()
-              : movimentosVisiveis.isEmpty
-              ? _stateMessage(
-                icon: Icons.receipt_long_outlined,
-                title: _txt(
-                  'caixa.operacoes.mobile.emptyHistoryTitle',
-                  'Nenhuma movimentação',
-                ),
-                message: _txt(
-                  'caixa.operacoes.mobile.emptyHistoryMessage',
-                  'Os lançamentos aparecerão aqui após a abertura do caixa.',
-                ),
-              )
-              : Column(
-                children: movimentosVisiveis
-                    .map(
-                      (MovimentoCaixa movimento) => Padding(
-                        padding: EdgeInsets.only(bottom: 10),
-                        child: _movimentoCard(movimento),
-                      ),
-                    )
-                    .toList(growable: false),
+      subtitle: context
+          .t('cashAge.visible')
+          .replaceAll('{n}', locale.formatInteger(count)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.t('cashAge.scope')),
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ChoiceChip(
+                label: Text(context.t('cashDay.today')),
+                selected: _mostrarApenasHoje,
+                onSelected: _busy ? null : (v) => _setPeriod(today: v),
               ),
+              ChoiceChip(
+                label: Text(context.t('cashDay.current')),
+                selected: range == null,
+                onSelected: _busy ? null : (_) => _setPeriod(),
+              ),
+              ChoiceChip(
+                label: Text(
+                  _customRange == null
+                      ? context.t('caixa.operacoes.historyPeriodCustomRange')
+                      : '${locale.formatDate(_customRange!.start)} – ${locale.formatDate(_customRange!.end)}',
+                ),
+                selected: _customRange != null,
+                onSelected: _busy ? null : (_) => _pickPeriod(),
+              ),
+              if (range != null || _filters.isNotEmpty)
+                TextButton.icon(
+                  icon: const Icon(Icons.filter_alt_off_outlined),
+                  onPressed: _busy ? null : _clearHistoryFilters,
+                  label: Text(context.t('caixa.operacoes.historyClearFilters')),
+                ),
+            ],
+          ),
+          CashHistoryFiltersMobile(
+            rows: historyPage?.options ?? _movimentos,
+            filters: _filters,
+            enabled: !_busy && !readingHistory,
+            methodLabel: _descricaoTipoRecebimentoMovimento,
+            label:
+                (field, row) => switch (field) {
+                  CashHistoryField.nature => _labelNatureza(row.natureza),
+                  CashHistoryField.status => _labelStatusMovimento(row.status),
+                  CashHistoryField.operation => _labelTipo(row.tipoMovimento),
+                  CashHistoryField.method => _descricaoTipoRecebimentoMovimento(
+                    row,
+                  ),
+                },
+            onChanged: (field, value) {
+              if (value == null) {
+                _filters.remove(field);
+              } else {
+                _filters[field] = value;
+              }
+              changePage(0);
+            },
+          ),
+          if (readingHistory || _loadingMovimentos)
+            _historicoSkeleton()
+          else if (historyError)
+            TextButton(
+              onPressed: readHistory,
+              child: Text(context.t('cashAge.failed') + ' ↻'),
+            )
+          else if (rows.isEmpty)
+            CashEmpty(
+              historyPage?.sessionTotal ?? _movimentos.length,
+              locale.formatInteger(
+                historyPage?.sessionTotal ?? _movimentos.length,
+              ),
+              _mostrarApenasHoje && _filters.isEmpty,
+              _clearHistoryFilters,
+            )
+          else ...[
+            for (final item in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _movimentoCard(item),
+              ),
+            CashPages(historyIndex, count, changePage),
+          ],
+        ],
+      ),
     );
   }
 
@@ -2381,6 +2579,9 @@ class _OperacoesCaixaMobileScreenState
       context.t('cashDesk.movement.unknownDesk');
 
   Future<void> _abrirDetalhesMovimentoSheet(MovimentoCaixa movimento) async {
+    final sale = movimento.identificadorVendaVinculada;
+    final company =
+        context.read<ColaboradorAutorizacoesProvider?>()?.empresaIdCarregada;
     final Color color = _corPorNatureza(movimento.natureza);
     final String forma = _descricaoTipoRecebimentoMovimento(movimento);
     final bool cancelada = movimento.status.toLowerCase() == 'cancelada';
@@ -2393,7 +2594,7 @@ class _OperacoesCaixaMobileScreenState
             ? _txt('caixa.operacoes.mobile.noNote', 'Sem observação informada.')
             : movimento.observacao;
 
-    await showModalBottomSheet<void>(
+    final openSale = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -2524,7 +2725,11 @@ class _OperacoesCaixaMobileScreenState
                     SizedBox(height: 16),
                     _movementDetailTile(
                       icon: Icons.store_outlined,
-                      label: context.t(movimento.ehRecebimento ? 'cashDesk.movement.receivingDesk' : 'caixa.operacoes.closeDialogCashDesk'),
+                      label: context.t(
+                        movimento.ehRecebimento
+                            ? 'cashDesk.movement.receivingDesk'
+                            : 'caixa.operacoes.closeDialogCashDesk',
+                      ),
                       value: _caixaDoMovimento(movimento),
                     ),
                     SizedBox(height: 10),
@@ -2578,7 +2783,41 @@ class _OperacoesCaixaMobileScreenState
                       value: observacao,
                       multiline: true,
                     ),
-                    if (!cancelada && (movimento.estornoDisponivel ? context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarDe(movimento.idColaborador) == true : !movimento.recebimentoVinculadoAoFinanceiro && !_somenteEstorno && (!movimento.ehRecebimento || context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarDe(movimento.idColaborador) == true))) ...<Widget>[
+                    if (sale != null &&
+                        sheetContext
+                                .watch<ColaboradorAutorizacoesProvider?>()
+                                ?.podeConsultarVendas ==
+                            true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: OutlinedButton.icon(
+                          onPressed:
+                              _busy
+                                  ? null
+                                  : () => Navigator.pop(sheetContext, true),
+                          icon: const Icon(Icons.receipt_long_outlined),
+                          label: Text(
+                            sheetContext.t('cashDesk.movement.openSale'),
+                          ),
+                        ),
+                      ),
+                    if (!cancelada &&
+                        (movimento.estornoDisponivel
+                            ? context
+                                    .watch<ColaboradorAutorizacoesProvider?>()
+                                    ?.podeEstornarDe(movimento.idColaborador) ==
+                                true
+                            : !movimento.recebimentoVinculadoAoFinanceiro &&
+                                !_somenteEstorno &&
+                                (!movimento.ehRecebimento ||
+                                    context
+                                            .watch<
+                                              ColaboradorAutorizacoesProvider?
+                                            >()
+                                            ?.podeEstornarDe(
+                                              movimento.idColaborador,
+                                            ) ==
+                                        true))) ...<Widget>[
                       SizedBox(height: 16),
                       OutlinedButton.icon(
                         onPressed:
@@ -2589,7 +2828,11 @@ class _OperacoesCaixaMobileScreenState
                                   await _cancelarMovimento(movimento);
                                 },
                         icon: Icon(Icons.cancel_outlined),
-                        label: Text(movimento.estornoDisponivel ? context.t('receipt.reverse') : _txt('common.cancel', 'Cancelar')),
+                        label: Text(
+                          movimento.estornoDisponivel
+                              ? context.t('receipt.reverse')
+                              : _txt('common.cancel', 'Cancelar'),
+                        ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: SixMobilePalette.error,
                           minimumSize: Size.fromHeight(48),
@@ -2606,6 +2849,25 @@ class _OperacoesCaixaMobileScreenState
             },
           ),
         );
+      },
+    );
+    if (!mounted ||
+        openSale != true ||
+        sale == null ||
+        company !=
+            context
+                .read<ColaboradorAutorizacoesProvider?>()
+                ?.empresaIdCarregada ||
+        context.read<ColaboradorAutorizacoesProvider?>()?.podeConsultarVendas !=
+            true)
+      return;
+    await showVendaDetalheMobileSheet(
+      context: context,
+      identificador: sale,
+      title: sale,
+      onEstorno: () {
+        if (mounted)
+          _carregarDadosIniciais(idCaixaPreferencial: _caixaSelecionado?.id);
       },
     );
   }
@@ -2645,10 +2907,8 @@ class _OperacoesCaixaMobileScreenState
                   ),
                 ),
                 SizedBox(height: 3),
-                Text(
+                SelectableText(
                   value,
-                  maxLines: multiline ? 5 : 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: SixMobilePalette.titleText,
                     height: 1.3,
@@ -2794,6 +3054,7 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Widget _textField({
+    required int limite,
     required String label,
     required TextEditingController controller,
     required String hint,
@@ -2803,6 +3064,7 @@ class _OperacoesCaixaMobileScreenState
     int maxLines = 1,
   }) {
     return TextField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       enabled: !_busy,
       keyboardType: keyboardType,
@@ -3118,6 +3380,8 @@ class _OperacoesCaixaMobileScreenState
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: SixMobilePalette.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       isDismissible: false,
       enableDrag: false,
       builder: (sheetContext) => Padding(
@@ -3546,13 +3810,9 @@ class _OperacoesCaixaMobileScreenState
 
   Future<void> _abrirFormularioMovimentoSheet() async {
     if (!_temCaixaAberto) {
-      _snack(
-        _txt(
-          'caixa.operacoes.mobile.cashRequired',
-          'Antes de lançar operações, faça a abertura do caixa.',
-        ),
-      );
-      return;
+      if(!await fluxoMobile(context,consultar:()async=>(await _caixaService.buscarSessaoAtual())?.idSessaoCaixa).preparar()||!mounted)return;
+      await _carregarDadosIniciais();
+      if(!mounted||!_temCaixaAberto)return;
     }
     if (!_garantirSessaoEspecificaSelecionada()) {
       return;
@@ -3996,6 +4256,11 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Future<bool> _fecharCaixa() async {
+    if (_caixaService is PagedCaixaService &&
+        (historyError || _resumo == null || readingHistory)) {
+      _snack(context.t('cashAge.failed'));
+      return false;
+    }
     if (!_temCaixaAberto) {
       _snack(
         _txt(
@@ -4033,7 +4298,7 @@ class _OperacoesCaixaMobileScreenState
       );
       return true;
     } catch (error) {
-      if (mounted) _snack(_mensagemErro(error));
+      if (mounted) _snack(error is CaixaApiException && error.body.contains('CAIXA_COM_PENDENCIAS') ? context.t('receiptFlow.closeBlocked') : _mensagemErro(error));
       return false;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -4534,6 +4799,8 @@ class _OperacoesCaixaMobileScreenState
     }
     if (tipoStr == null) return '--';
     switch (tipoStr) {
+      case 'VENDA':
+        return context.t('receivables.sale');
       case 'ATENDIMENTO_TECNICO':
         return context.t('receipt.serviceOrder');
       case 'aberturaCaixa':
@@ -4665,20 +4932,11 @@ class _OperacoesCaixaMobileScreenState
 
   String _formatarDataHora(String? value) {
     if (value == null || value.isEmpty) return '--';
-    final DateTime? dateTime = DateTime.tryParse(value);
+    final DateTime? dateTime = cashInstant(value);
     if (dateTime == null) return value;
     final LocaleSettingsProvider localeSettings =
         context.read<LocaleSettingsProvider>();
     return '${localeSettings.formatDate(dateTime)} ${localeSettings.formatTime(dateTime)}';
-  }
-
-  bool _isSameDay(String? value, DateTime other) {
-    if (value == null || value.isEmpty) return false;
-    final DateTime? dateTime = DateTime.tryParse(value);
-    if (dateTime == null) return false;
-    return dateTime.year == other.year &&
-        dateTime.month == other.month &&
-        dateTime.day == other.day;
   }
 
   String _mensagemErro(Object error) {
@@ -4955,6 +5213,7 @@ class _OperacoesCaixaMobileSelectorSheetState<T>
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 18),
                   child: TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                     controller: _searchController,
                     onChanged: (String value) => setState(() => _query = value),
                     decoration: InputDecoration(

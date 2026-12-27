@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../core/utils/company_time.dart';import 'dart:async';
@@ -2566,6 +2567,7 @@ class _UploadAssetDialogState extends State<_UploadAssetDialog> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: TextField(
+                        inputFormatters: [const LimiteEntrada(80)],
                         controller: _timeZoneController,
                         readOnly: widget.scope == 'EMPRESA',
                         decoration: InputDecoration(
@@ -2957,6 +2959,7 @@ class _ReuseDialogState extends State<_ReuseDialog> {
               ),
               const SizedBox(height: 12),
               TextField(
+                inputFormatters: [const LimiteEntrada(80)],
                 controller: _zone,
                 readOnly: widget.company != null,
                 decoration: InputDecoration(
@@ -3098,6 +3101,26 @@ class _VisualAssetsTexts {
       return '${context.t('staff.groups.atendimento')} · ${context.t(acao)}';
     }
     final labels = <String, List<String>>{
+      'PDV_FRENTE_WEB_FLOW_CLOSED': ['Web · Seu caixa está fechado', 'Web · Your register is closed', 'Web · Tu caja está cerrada'],
+      'PDV_FRENTE_WEB_FLOW_DENIED': ['Web · Solicite a abertura ao administrador ou a um responsável autorizado.', 'Web · Ask an administrator or an authorized operator to open the register.', 'Web · Solicita la apertura al administrador o a un responsable autorizado.'],
+      'PDV_FRENTE_WEB_FLOW_CHANGED': ['Web · A sessão do caixa mudou', 'Web · The register session changed', 'Web · La sesión de caja cambió'],
+      'PDV_FRENTE_WEB_FLOW_BALANCE': ['Web · O saldo foi atualizado', 'Web · Balance updated', 'Web · Saldo actualizado'],
+      'PDV_FRENTE_WEB_FLOW_PAID': ['Web · Pagamento já concluído', 'Web · Payment already completed', 'Web · Pago ya completado'],
+      'PDV_FRENTE_WEB_FLOW_SUCCESS': ['Web · Recebimento realizado!', 'Web · Payment received!', 'Web · ¡Pago recibido!'],
+      'PDV_FRENTE_WEB_FLOW_UNCERTAIN': ['Web · Estamos verificando o pagamento. Não repita a operação até a confirmação.', 'Web · We are checking this payment. Do not repeat it until confirmed.', 'Web · Estamos verificando el pago. No repitas la operación hasta la confirmación.'],
+      'PDV_FRENTE_WEB_FLOW_ANALYZE': ['Web · Analisar operação', 'Web · Review operation', 'Web · Analizar operación'],
+      'PDV_FRENTE_WEB_FLOW_CLOSEBLOCKED': ['Web · Resolva as operações pendentes antes de fechar o caixa.', 'Web · Resolve pending operations before closing the register.', 'Web · Resuelve las operaciones pendientes antes de cerrar la caja.'],
+      'PDV_FRENTE_WEB_FLOW_READY': ['Web · O equipamento está pronto para retirada. Deseja registrar a entrega agora?', 'Web · The device is ready for pickup. Record the handover now?', 'Web · El equipo está listo para retirar. ¿Registrar la entrega ahora?'],
+      'PDV_FRENTE_MOBILE_FLOW_CLOSED': ['Mobile · Seu caixa está fechado', 'Mobile · Your register is closed', 'Mobile · Tu caja está cerrada'],
+      'PDV_FRENTE_MOBILE_FLOW_DENIED': ['Mobile · Solicite a abertura ao administrador ou a um responsável autorizado.', 'Mobile · Ask an administrator or an authorized operator to open the register.', 'Mobile · Solicita la apertura al administrador o a un responsable autorizado.'],
+      'PDV_FRENTE_MOBILE_FLOW_CHANGED': ['Mobile · A sessão do caixa mudou', 'Mobile · The register session changed', 'Mobile · La sesión de caja cambió'],
+      'PDV_FRENTE_MOBILE_FLOW_BALANCE': ['Mobile · O saldo foi atualizado', 'Mobile · Balance updated', 'Mobile · Saldo actualizado'],
+      'PDV_FRENTE_MOBILE_FLOW_PAID': ['Mobile · Pagamento já concluído', 'Mobile · Payment already completed', 'Mobile · Pago ya completado'],
+      'PDV_FRENTE_MOBILE_FLOW_SUCCESS': ['Mobile · Recebimento realizado!', 'Mobile · Payment received!', 'Mobile · ¡Pago recibido!'],
+      'PDV_FRENTE_MOBILE_FLOW_UNCERTAIN': ['Mobile · Estamos verificando o pagamento. Não repita a operação até a confirmação.', 'Mobile · We are checking this payment. Do not repeat it until confirmed.', 'Mobile · Estamos verificando el pago. No repitas la operación hasta la confirmación.'],
+      'PDV_FRENTE_MOBILE_FLOW_ANALYZE': ['Mobile · Analisar operação', 'Mobile · Review operation', 'Mobile · Analizar operación'],
+      'PDV_FRENTE_MOBILE_FLOW_CLOSEBLOCKED': ['Mobile · Resolva as operações pendentes antes de fechar o caixa.', 'Mobile · Resolve pending operations before closing the register.', 'Mobile · Resuelve las operaciones pendientes antes de cerrar la caja.'],
+      'PDV_FRENTE_MOBILE_FLOW_READY': ['Mobile · O equipamento está pronto para retirada. Deseja registrar a entrega agora?', 'Mobile · The device is ready for pickup. Record the handover now?', 'Mobile · El equipo está listo para retirar. ¿Registrar la entrega ahora?'],
       'PDV_FRENTE_WEB_NOVA_VENDA': ['Web · Nova venda', 'Web · New sale', 'Web · Nueva venta'],
       'PDV_FRENTE_WEB_NOVA_ASSISTENCIA': ['Web · Nova assistência técnica', 'Web · New repair order', 'Web · Nueva asistencia técnica'],
       'PDV_FRENTE_WEB_VENDAS_A_RECEBER': ['Web · Vendas a receber', 'Web · Sales receivables', 'Web · Ventas por cobrar'],

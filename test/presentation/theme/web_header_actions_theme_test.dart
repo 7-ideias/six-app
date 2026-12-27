@@ -1,6 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sixpos/core/services/connection_monitor.dart';
+import 'package:sixpos/presentation/components/web/web_realtime_status.dart';
+import 'package:sixpos/presentation/theme/web_theme_tokens.dart';
 
 void main() {
   group('Web header actions theme isolation', () {
@@ -8,8 +12,14 @@ void main() {
       final String source =
           File('lib/pagina_principal_web.dart').readAsStringSync();
 
+      expect(source, contains('WebRealtimeStatus('));
+      final indicator =
+          File(
+            'lib/presentation/components/web/web_realtime_status.dart',
+          ).readAsStringSync();
+      expect(indicator, isNot(contains('_pdvTheme')));
+
       for (final String methodName in <String>[
-        '_buildIndicadorComunicacaoBackend',
         '_buildIAAssistente',
         '_buildUserMenuButton',
         '_buildNotificationBellButton',
@@ -22,20 +32,51 @@ void main() {
       }
     });
 
-    test('status backend usa tokens semanticos Web', () {
-      final String source =
-          File('lib/pagina_principal_web.dart').readAsStringSync();
-      final String method = _methodSource(source, '_corStatusBackend');
+    for (final brightness in Brightness.values) {
+      testWidgets('status usa cores semânticas Web em $brightness', (
+        tester,
+      ) async {
+        final monitor = ConnectionMonitor(
+          probe: () async => ProbeResult.ready,
+          now: tester.binding.clock.now,
+        )..start();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(brightness: brightness),
+            home: Scaffold(
+              appBar: AppBar(
+                actions: [WebRealtimeStatus(connected: true, monitor: monitor)],
+              ),
+            ),
+          ),
+        );
+        final status = find.byType(WebRealtimeStatus);
+        final tokens = WebThemeTokens.of(tester.element(status));
+        Color? dotColor() {
+          final dot = find.descendant(
+            of: status,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is DecoratedBox &&
+                  widget.decoration is BoxDecoration &&
+                  (widget.decoration as BoxDecoration).shape == BoxShape.circle,
+            ),
+          );
+          return (tester.widget<DecoratedBox>(dot).decoration as BoxDecoration)
+              .color;
+        }
 
-      expect(method, contains('tokens.success'));
-      expect(method, contains('tokens.warning'));
-      expect(
-        method,
-        contains(
-          'case StatusComunicacaoBackend.desconectado:\n        return tokens.warning;',
-        ),
-      );
-    });
+        expect(dotColor(), tokens.success);
+        monitor.socket(true);
+        await tester.pump(const Duration(seconds: 30));
+        expect(dotColor(), tokens.warning);
+        monitor.socket(false);
+        await tester.pump();
+        expect(dotColor(), tokens.success);
+        await tester.pumpWidget(const SizedBox());
+        monitor.dispose();
+      });
+    }
   });
 }
 

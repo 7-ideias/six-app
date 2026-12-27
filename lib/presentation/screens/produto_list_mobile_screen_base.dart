@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/data/models/saldo_estoque.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart' show permiteCatalogo;
@@ -1275,6 +1276,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
         ],
       ),
       child: TextField(
+        inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
         controller: _controllerBusca,
         focusNode: _focusBusca,
         cursorColor: _accentColor,
@@ -3256,6 +3258,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                           keyboardType: TextInputType.number,
                           textInputAction: TextInputAction.done,
                           inputFormatters: <TextInputFormatter>[
+                            const LimiteEntrada(LimiteEntrada.quantidade),
                             FilteringTextInputFormatter.digitsOnly,
                           ],
                           onChanged: (_) {
@@ -4246,6 +4249,7 @@ class _ProdutolistMobileScreenState extends State<ProdutolistMobileScreen> {
                         border: Border.all(color: _borderColor),
                       ),
                       child: TextField(
+                        inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                         cursorColor: _accentColor,
                         onChanged:
                             (String value) =>

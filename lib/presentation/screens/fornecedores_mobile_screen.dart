@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../design_system/themes/six_mobile_color_scheme.dart';
 import '../components/mobile/six_mobile_selection_sheet.dart';
 import '../components/mobile_motion.dart';
@@ -801,6 +802,7 @@ class _FornecedoresMobileScreenState extends State<FornecedoresMobileScreen> {
         border: Border.all(color: _colors.border),
       ),
       child: TextField(
+        inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
         key: const Key('fornecedor-busca'),
         controller: _busca,
 

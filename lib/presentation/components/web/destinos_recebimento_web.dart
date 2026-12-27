@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -155,6 +156,7 @@ class _DestinosRecebimentoWebState extends State<DestinosRecebimentoWeb> {
     }
     final fields = <Widget>[
       TextFormField(
+        inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
         key: ValueKey('valor-$index-${_drafts.length}'),
         initialValue: locale.formatDecimal(d.valor),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -199,6 +201,7 @@ class _DestinosRecebimentoWebState extends State<DestinosRecebimentoWeb> {
           },
         ),
       TextFormField(
+        inputFormatters: [const LimiteEntrada(10)],
         initialValue: locale.formatDecimal(d.taxa),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(labelText: context.t('machine.fee')),

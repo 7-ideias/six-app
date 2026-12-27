@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import 'six_web_catalog_dialog.dart';
 import 'package:flutter/material.dart';
@@ -163,7 +164,7 @@ class _CentralWebState extends State<_CentralWeb> with EstadoCentral<_CentralWeb
             onSelected: (e) => setState(() => empresa = e)),
           const SizedBox(height: 12),
         ],
-        TextField(controller: busca, onChanged: (_) => setState(() {}),
+        TextField(inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)], controller: busca, onChanged: (_) => setState(() {}),
           decoration: InputDecoration(prefixIcon: const Icon(Icons.search),
             hintText: context.t('inbox.search'), border: const OutlineInputBorder())),
       ],

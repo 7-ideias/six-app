@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -752,6 +753,7 @@ class _SixWebOperationalProcedureExecutionDialogState
               item.configuration.requireTextWhenNo) ...<Widget>[
             const SizedBox(height: 12),
             TextFormField(
+              inputFormatters: [const LimiteEntrada(2000)],
               initialValue: response?.textValue,
               enabled: !_isBusy,
               decoration: InputDecoration(
@@ -774,7 +776,13 @@ class _SixWebOperationalProcedureExecutionDialogState
     if (item.responseType == ProcedureResponseType.freeText ||
         item.responseType == ProcedureResponseType.barcode ||
         item.responseType == ProcedureResponseType.imei) {
+      final limite = switch (item.responseType) {
+        ProcedureResponseType.imei => 16,
+        ProcedureResponseType.barcode => 256,
+        _ => 2000,
+      };
       return TextFormField(
+        inputFormatters: [LimiteEntrada(limite)],
         initialValue: response?.textValue,
         enabled: !_isBusy,
         decoration: InputDecoration(
@@ -796,6 +804,7 @@ class _SixWebOperationalProcedureExecutionDialogState
     }
     if (item.responseType == ProcedureResponseType.number) {
       return TextFormField(
+        inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
         initialValue: response?.numberValue?.toString(),
         enabled: !_isBusy,
         decoration: InputDecoration(

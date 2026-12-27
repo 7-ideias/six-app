@@ -1,3 +1,8 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
+import 'core/services/controle_recebimento.dart';
+import 'presentation/components/web/six_web_recebimento_caixa_dialog.dart';
+import 'package:sixpos/presentation/components/web/web_realtime_status.dart';
 import 'package:sixpos/core/utils/sale_amounts.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/data/models/workspace_home_model.dart';
@@ -95,6 +100,7 @@ import 'package:syncfusion_flutter_gauges/gauges.dart';
 import 'package:sixpos/l10n/app_localizations.dart';
 
 import 'data/models/cliente_usuario_model.dart';
+import 'data/services/cliente_usuario/cliente_usuario_api_client.dart';
 import 'data/models/caixa_models.dart';
 import 'data/models/produto_model.dart';
 import 'data/models/produto_imagem_model.dart';
@@ -150,7 +156,16 @@ class _PdvItemMutationResult {
 }
 
 class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, NomesAtuais<PaginaPrincipalWeb> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo != CadastroAlterado.colaborador) await _revalidarClientePdv();
+    if (mounted && tipo != CadastroAlterado.cliente && _moduloAtual == ModuloCentralPDV.vendas &&
+        _podeReceberPdv && !_recebendoVendaNaoLiquidada) {
+      await _carregarSessaoCaixaPdv();
+    }
+  }
+
   StatusComunicacaoBackend _statusComunicacaoBackend =
       StatusComunicacaoBackend.conectando;
   Timer? _monitoramentoComunicacaoTimer;
@@ -251,6 +266,13 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _openMetric(WorkspaceHomeSection section, String key) async {
+    if (section == WorkspaceHomeSection.cash && key == 'today') {
+      final access = context.read<ColaboradorAutorizacoesProvider>();
+      if (WebNavigationPermissionAdapter.canApplySidebarFiltering(access) &&
+          !_navigationItemsContainDestination(_webNavigationItemsPermitidos(access), WebNavigationDestination.cash)) return;
+      await _abrirOperacoesCaixa(todayOnly: true);
+      return;
+    }
     final query = TodayQuery(section, key);
     if (section == WorkspaceHomeSection.stock) {
       try {
@@ -277,6 +299,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
   ModuloCentralPDV? _moduloRetornoOperacoesCaixa;
   bool _abrindoCaixaParaVenda = false;
+  bool _cashTodayOnly = false;
 
   final _autorizada = VendaAutorizada();
   final List<Map<String, dynamic>> _produtosSelecionados =
@@ -580,6 +603,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         return;
       }
 
+      final aberta = _vendaNaoLiquidadaEmConsulta;
+      if (aberta != null) _aplicarNomeVendaAberta(aberta, vendas);
       final int total = vendas.length;
       if (_totalVendasAReceberPendentes != total) {
         setState(() {
@@ -725,17 +750,6 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     }
   }
 
-  Color _corStatusBackend(WebThemeTokens tokens) {
-    switch (_statusComunicacaoBackend) {
-      case StatusComunicacaoBackend.conectado:
-        return tokens.success;
-      case StatusComunicacaoBackend.conectando:
-        return tokens.warning;
-      case StatusComunicacaoBackend.desconectado:
-        return tokens.warning;
-    }
-  }
-
   Color _webHeaderAccentColor(ColorScheme colorScheme, WebThemeTokens tokens) {
     return colorScheme.brightness == Brightness.dark
         ? tokens.info
@@ -761,58 +775,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     });
   }
 
-  Widget _buildIndicadorComunicacaoBackend() {
-    final ThemeData theme = Theme.of(context);
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final Color corStatus = _corStatusBackend(tokens);
-    return Container(
-      key: const Key('web-header-backend-status'),
-      height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: tokens.surfaceMuted,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: corStatus,
-              shape: BoxShape.circle,
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: corStatus.withValues(alpha: 0.30),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            switch (_statusComunicacaoBackend) {
-              StatusComunicacaoBackend.conectado => 'online',
-              StatusComunicacaoBackend.desconectado => context.t('link.limitedShort'),
-              StatusComunicacaoBackend.conectando => context.t('common.loading'),
-            },
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: tokens.primaryText,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   List<Widget> _buildWebShellHeaderActions() {
     return <Widget>[
       _buildIAAssistente(),
-      _buildIndicadorComunicacaoBackend(),
+      WebRealtimeStatus(
+        connected: _statusComunicacaoBackend == StatusComunicacaoBackend.conectado,
+      ),
       _buildNotificationBellButton(),
       _buildUserMenuButton(),
     ];
@@ -1013,7 +981,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         'idOperacaoFinanceira': aberta.idOperacaoFinanceira, 'codigoOperacao': aberta.codigoOperacao,
         'descricao': aberta.descricao, 'status': aberta.status, 'permiteRevisao': aberta.permiteRevisao,
         'valorOriginal': aberta.valorOriginal, 'valorAberto': aberta.valorAberto,
-        'idCliente': aberta.idCliente, 'nomeCliente': aberta.nomeCliente,
+        'idCliente': aberta.idCliente, 'nomeCliente': _clienteIdentificadoController.text,
         'codigoTipoRecebimento': aberta.codigoTipoRecebimento,
         'formaPagamentoRealizada': aberta.formaPagamentoRealizada,
         'nomeColaboradorCriacao': aberta.nomeColaboradorCriacao,
@@ -1055,6 +1023,48 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       _procedimentoVendaWebJaAvaliado = _produtosSelecionados.isNotEmpty;
       _atualizarCamposDerivados();
     });
+    unawaited(_revalidarClientePdv());
+  }
+
+  int _consultaNomePdv = 0;
+
+  Future<void> _revalidarClientePdv() async {
+    final escopo = _escopoContador;
+    final cliente = _clienteIdentificado;
+    final aberta = _vendaNaoLiquidadaEmConsulta;
+    if (escopo == null || (cliente == null && aberta == null)) return;
+    final versao = ++_consultaNomePdv;
+    try {
+      if (aberta != null && _podeReceberPdv) {
+        final vendas = await _vendaNaoLiquidadaApiClient.listar();
+        if (!mounted || versao != _consultaNomePdv || escopo != _escopoContador) return;
+        _aplicarNomeVendaAberta(aberta, vendas);
+      } else if (cliente != null && cliente.id.isNotEmpty &&
+          cliente.idUnicoDaEmpresa == escopo.$1 &&
+          context.read<ColaboradorAutorizacoesProvider>().podeAcessarClientes) {
+        final lista = await HttpClienteUsuarioApiClient().listarClientesUsuario();
+        if (!mounted || versao != _consultaNomePdv || escopo != _escopoContador ||
+            !identical(cliente, _clienteIdentificado) || lista.idUnicoDaEmpresa != escopo.$1) return;
+        final atual = lista.clientes.where((c) => c.id == cliente.id &&
+            c.idUnicoDaEmpresa == escopo.$1 && c.nome.trim().isNotEmpty).firstOrNull;
+        if (atual != null) {
+          setState(() {
+            _clienteIdentificado = atual;
+            _clienteIdentificadoController.text = atual.nome.trim();
+          });
+        }
+      }
+    } on Exception {
+      // Mantém o carrinho e a identificação anterior se a leitura falhar.
+    }
+  }
+
+  void _aplicarNomeVendaAberta(VendaNaoLiquidadaModel aberta, List<VendaNaoLiquidadaModel> vendas) {
+    if (!identical(aberta, _vendaNaoLiquidadaEmConsulta)) return;
+    final nome = aberta.nomeClienteRevalidado(vendas);
+    if (nome != null && nome != _clienteIdentificadoController.text) {
+      setState(() => _clienteIdentificadoController.text = nome);
+    }
   }
 
   bool get _possuiVendaEmAndamentoParaRetomar {
@@ -1822,6 +1832,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   Future<void> _abrirOperacoesCaixa({
     ModuloCentralPDV retorno = ModuloCentralPDV.seletor,
     bool abrirParaVenda = false,
+    bool todayOnly = false,
   }) async {
     final ProcedureFlowResult result = await _procedureCoordinator.execute(
       context: context,
@@ -1830,6 +1841,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     if (!mounted || !result.shouldContinue) return;
     setState(() {
       _abrindoCaixaParaVenda = abrirParaVenda;
+      _cashTodayOnly = todayOnly;
       _moduloRetornoOperacoesCaixa = retorno;
       _moduloAtual = ModuloCentralPDV.operacoesCaixa;
     });
@@ -1973,7 +1985,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       }
     }
 
-    return false;
+    if(!mounted||_erroSessaoCaixaPdv)return false;
+    final fluxo=fluxoWeb(context,consultar:()async=>(await _caixaService.buscarSessaoAtual())?.idSessaoCaixa);
+    if(!await fluxo.preparar()||!mounted)return false;
+    await _carregarSessaoCaixaPdv();
+    return mounted&&_podeReceberPdv&&_pdvTemSessaoCaixaAberta;
+
   }
 
   bool get _atalhosContextuaisDisponiveis {
@@ -3149,7 +3166,15 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     try {
       final vendedorId = await AuthService().getUserId();
       if (!mounted || !_podeReceberPdv) return;
+      final escopo = _escopoContador;
+      final clienteId = _clienteIdentificado?.id;
       await showRecebimentoPagamentoWebDialog(
+        relerCliente: () async {
+          if (!mounted || escopo != _escopoContador || clienteId == null) return null;
+          await _revalidarClientePdv();
+          if (!mounted || escopo != _escopoContador || clienteId != _clienteIdentificado?.id) return null;
+          return _clienteIdentificado?.nome.trim();
+        },
         context: context,
         somenteSelecao: somenteSelecao,
         formasPagamentoIniciais: _formasPagamentoConfirmadas,
@@ -3319,8 +3344,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                     ? _clienteIdentificado!.nome.trim()
                     : _clienteIdentificadoController.text.trim(),
             numeroVenda: '',
-            idColaborador: 'idUnicoDoColaborador',
-            nomeColaborador: 'Nome do colaborador',
+            idColaborador: context.read<ColaboradorAutorizacoesProvider>().idUnicoDoUsuarioCarregado ?? '',
+            nomeColaborador: _nomeVendedorPdv,
             operacaoService: _operacaoService,
             procedureCoordinator: _procedureCoordinator,
           ),
@@ -3353,6 +3378,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         return Expanded(
           child: OperacoesCaixaWebPage(
             key: ValueKey(aberturaPdv),
+            todayOnly: _cashTodayOnly,
             caixaService: _caixaService,
             onCaixaDisponivelParaVenda: aberturaPdv ? _voltarDeOperacoesCaixa : null,
             embedded: true,

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/config/app_config.dart';
 
-const frenteCaixaImageKeys = ['NOVA_VENDA', 'NOVA_ASSISTENCIA', 'VENDAS_A_RECEBER', 'ASSISTENCIAS_A_RECEBER'];
+const frenteCaixaImageKeys = ['FLOW_CLOSED', 'FLOW_DENIED', 'FLOW_CHANGED', 'FLOW_BALANCE', 'FLOW_PAID', 'FLOW_SUCCESS', 'FLOW_UNCERTAIN', 'FLOW_ANALYZE', 'FLOW_CLOSEBLOCKED', 'FLOW_READY', 'NOVA_VENDA', 'NOVA_ASSISTENCIA', 'VENDAS_A_RECEBER', 'ASSISTENCIAS_A_RECEBER'];
 
 Map<String, String> pdvSelecaoUrls(
   Map<String, dynamic> source, {

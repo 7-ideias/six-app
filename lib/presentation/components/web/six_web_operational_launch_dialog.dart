@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -430,6 +431,7 @@ class _SixWebOperationalLaunchDialogState
               SizedBox(
                 width: 220,
                 child: TextField(
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                   key: const ValueKey<String>(
                     'operational-launch-amount-field',
                   ),
@@ -476,6 +478,7 @@ class _SixWebOperationalLaunchDialogState
               SizedBox(
                 width: 260,
                 child: TextField(
+                  inputFormatters: [const LimiteEntrada(120)],
                   key: const ValueKey<String>(
                     'operational-launch-reference-field',
                   ),
@@ -498,6 +501,9 @@ class _SixWebOperationalLaunchDialogState
           ),
           const SizedBox(height: 12),
           TextField(
+            maxLength: 1000,
+            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+            inputFormatters: [const LimiteEntrada(1000)],
             key: const ValueKey<String>('operational-launch-observation-field'),
             controller: _observationController,
             minLines: 4,

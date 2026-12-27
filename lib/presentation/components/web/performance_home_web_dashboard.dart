@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 
@@ -314,6 +315,7 @@ class _DashboardHeader extends StatelessWidget {
                 child: Column(
                   children: <Widget>[
                     TextField(
+                      inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                       onChanged:
                           (String value) => setDialogState(() => query = value),
                       decoration: InputDecoration(

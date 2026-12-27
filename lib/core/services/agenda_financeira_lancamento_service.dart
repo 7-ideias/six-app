@@ -74,7 +74,7 @@ class AgendaFinanceiraLancamentoService {
       );
     }
 
-    final dynamic decoded = jsonDecode(response.body);
+    final dynamic decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! Map<String, dynamic>) {
       return LancamentoAgendaFinanceiraResponse(
         id: request.uuidOperacaoApp,
@@ -107,7 +107,7 @@ class AgendaFinanceiraLancamentoService {
       return <String, dynamic>{};
     }
 
-    final dynamic decoded = jsonDecode(response.body);
+    final dynamic decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! Map<String, dynamic>) {
       return <String, dynamic>{};
     }
@@ -137,7 +137,7 @@ class AgendaFinanceiraLancamentoService {
       return <String, dynamic>{};
     }
 
-    final dynamic decoded = jsonDecode(response.body);
+    final dynamic decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! Map<String, dynamic>) {
       return <String, dynamic>{};
     }
@@ -222,7 +222,7 @@ class AgendaFinanceiraLancamentoService {
       return <String, dynamic>{};
     }
 
-    final dynamic decoded = jsonDecode(response.body);
+    final dynamic decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! Map<String, dynamic>) {
       return <String, dynamic>{};
     }

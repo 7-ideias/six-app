@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -423,6 +424,7 @@ class _UsersFilter extends StatelessWidget {
         border: Border.all(color: AdminPalette.border),
       ),
       child: TextField(
+        inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
         controller: controller,
         onChanged: onChanged,
         decoration: InputDecoration(

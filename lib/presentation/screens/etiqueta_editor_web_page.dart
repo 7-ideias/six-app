@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -280,6 +281,9 @@ class _EtiquetaEditorWebPageState extends State<EtiquetaEditorWebPage> {
             ),
             const SizedBox(height: 12),
             TextField(
+              maxLength: 120,
+              maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+              inputFormatters: [const LimiteEntrada(120)],
               controller: _nameController,
               decoration: _inputDecoration(
                 _tr(
@@ -294,6 +298,9 @@ class _EtiquetaEditorWebPageState extends State<EtiquetaEditorWebPage> {
             ),
             const SizedBox(height: 10),
             TextField(
+              maxLength: 500,
+              maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+              inputFormatters: [const LimiteEntrada(500)],
               controller: _descriptionController,
               minLines: 1,
               maxLines: 2,
@@ -848,6 +855,7 @@ class _EtiquetaEditorWebPageState extends State<EtiquetaEditorWebPage> {
           const SizedBox(height: 10),
           if (element.bindingKey == 'FREE_TEXT')
             TextField(
+              inputFormatters: [const LimiteEntrada(1000)],
               key: ValueKey<String>(
                 'free-text-${element.id}-${element.propriedades['text']}',
               ),
@@ -2354,6 +2362,7 @@ class _LiveNumberFieldState extends State<_LiveNumberField> {
   @override
   Widget build(BuildContext context) {
     return TextFormField(
+      inputFormatters: [const LimiteEntrada(16)],
       controller: _controller,
       focusNode: _focusNode,
       enabled: widget.enabled,
@@ -2430,6 +2439,7 @@ class _LiveIntFieldState extends State<_LiveIntField> {
   @override
   Widget build(BuildContext context) {
     return TextFormField(
+      inputFormatters: [const LimiteEntrada(16)],
       controller: _controller,
       focusNode: _focusNode,
       keyboardType: TextInputType.number,

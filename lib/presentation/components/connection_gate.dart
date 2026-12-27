@@ -91,7 +91,7 @@ class _ConnectionGateState extends State<ConnectionGate>
     final locked = monitor.blocked || OperationCheck.queue.value.isNotEmpty;
     final notice = switch (monitor.state) {
       LinkState.checking => 'link.checking',
-      LinkState.limited => 'link.limited',
+      LinkState.limited => null,
       _ => _restored ? 'link.restored' : null,
     };
     return Stack(

@@ -65,6 +65,7 @@ class WorkspaceHomeCash {
     this.sessionId,
     this.openedAt,
     this.responsibleName,
+    this.dashboard,
   });
 
   factory WorkspaceHomeCash.fromJson(Map<String, dynamic> json) {
@@ -73,6 +74,7 @@ class WorkspaceHomeCash {
       open: _asNullableBool(json['open']),
       sessionId: json['sessionId']?.toString(),
       openedAt: _parseNullableDateTime(json['openedAt']),
+      dashboard: json['dashboard'] is Map ? _asMap(json['dashboard']) : null,
       responsibleName: json['responsibleName']?.toString(),
     );
   }
@@ -82,6 +84,7 @@ class WorkspaceHomeCash {
   final String? sessionId;
   final DateTime? openedAt;
   final String? responsibleName;
+  final Map<String,dynamic>? dashboard;
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
@@ -89,6 +92,7 @@ class WorkspaceHomeCash {
       if (open != null) 'open': open,
       if (sessionId != null) 'sessionId': sessionId,
       if (openedAt != null) 'openedAt': openedAt!.toIso8601String(),
+      if (dashboard != null) 'dashboard': dashboard,
       if (responsibleName != null) 'responsibleName': responsibleName,
     };
   }

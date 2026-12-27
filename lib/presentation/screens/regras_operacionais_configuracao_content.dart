@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/components/operator_lock_settings.dart';
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
@@ -412,12 +413,14 @@ class _RegrasOperacionaisConfiguracaoContentState
                 },
               ),
               _buildTextBox(
+                limite: 120,
                 theme: theme,
                 label: 'Nome público do catálogo',
                 controller: _nomeCatalogoController,
                 enabled: _permitirVendaCatalogoPorLink,
               ),
               _buildTextBox(
+                limite: 120,
                 theme: theme,
                 label: 'Identificador do link',
                 controller: _slugCatalogoController,
@@ -642,6 +645,7 @@ class _RegrasOperacionaisConfiguracaoContentState
                 },
               ),
               _buildTextBox(
+                limite: 20,
                 theme: theme,
                 label: 'Prefixo de identificação',
                 controller: _prefixoMesaController,
@@ -649,6 +653,7 @@ class _RegrasOperacionaisConfiguracaoContentState
                 enabled: _vendaPorMesa,
               ),
               _buildTextBox(
+                limite: 5,
                 theme: theme,
                 label: 'Quantidade inicial de mesas',
                 controller: _quantidadeMesasController,
@@ -880,6 +885,7 @@ class _RegrasOperacionaisConfiguracaoContentState
                 },
               ),
               _buildTextBox(
+                limite: 5,
                 theme: theme,
                 label: 'Dias de tolerância para bloqueio',
                 controller: _diasBloqueioAtrasoController,
@@ -1237,6 +1243,7 @@ class _RegrasOperacionaisConfiguracaoContentState
   }
 
   Widget _buildTextBox({
+    required int limite,
     required ThemeData theme,
     required String label,
     required TextEditingController controller,
@@ -1250,6 +1257,7 @@ class _RegrasOperacionaisConfiguracaoContentState
       child: SizedBox(
         width: 430,
         child: TextField(
+          inputFormatters: [LimiteEntrada(limite)],
           controller: controller,
           enabled: enabled,
           keyboardType: keyboardType,

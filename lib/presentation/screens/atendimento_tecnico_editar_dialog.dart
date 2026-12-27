@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/assistencia_numero_copiavel.dart';
 import '../../core/utils/assistencia_limites.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
@@ -75,7 +77,16 @@ class AtendimentoTecnicoEditarDialog extends StatefulWidget {
 }
 
 class _AtendimentoTecnicoEditarDialogState
-    extends State<AtendimentoTecnicoEditarDialog> {
+    extends State<AtendimentoTecnicoEditarDialog> with NomesAtuais<AtendimentoTecnicoEditarDialog> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (_salvando) return;
+    await Future.wait([
+      if (tipo != CadastroAlterado.colaborador) _carregarClientes(),
+      if (tipo != CadastroAlterado.cliente) _carregarResponsaveis(),
+    ]);
+  }
+
   late final AtendimentoTecnicoService _service =
       widget.service ?? AtendimentoTecnicoService();
   late final ClienteUsuarioApiClient _clienteApiClient =
@@ -600,7 +611,7 @@ class _AtendimentoTecnicoEditarDialogState
         widget.atendimento.nomeTecnicoResponsavelSnapshot?.trim() ?? '';
     final String novoId = responsavel?.id.trim() ?? '';
     final String novoNome = responsavel?.nome.trim() ?? '';
-    return atualId != novoId || atualNome != novoNome;
+    return atualId != novoId || (atualId.isEmpty && atualNome != novoNome);
   }
 
   String? _montarObservacaoAuditoria({
@@ -2211,6 +2222,7 @@ class _ClienteAtendimentoEditarWebDialogState
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
               child: TextField(
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                 controller: _searchController,
                 onChanged: (String value) => setState(() => _filter = value),
                 decoration: InputDecoration(

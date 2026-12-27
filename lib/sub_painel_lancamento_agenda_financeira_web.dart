@@ -1,3 +1,6 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_lancamento.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/components/web/compra_cartao_web_editor.dart';
@@ -202,7 +205,25 @@ class _LancamentoAgendaFinanceiraWebBody extends StatefulWidget {
 }
 
 class _LancamentoAgendaFinanceiraWebBodyState
-    extends State<_LancamentoAgendaFinanceiraWebBody> {
+    extends State<_LancamentoAgendaFinanceiraWebBody> with NomesAtuais<_LancamentoAgendaFinanceiraWebBody> {
+  String get _origemNomes => widget.modoEdicao ? _idLancamentoEdicao ?? '' : widget.lancamentoInicial?['idOrigemParaConsulta']?.toString() ?? '';
+  final _nomes = NomesLancamento();
+  void _registrarNomes() =>
+      _nomes.registrar(_contatoController.text, _responsavelController.text);
+
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    final id = _origemNomes;
+    if (id.isEmpty) return;
+    final detalhe = await _service.buscarDetalheLancamento(id);
+    if (!mounted || id != _origemNomes) return;
+    _nomes.atualizar(detalhe,
+      idContato: _idContatoController.text,
+      contato: _contatoController,
+      responsavel: _responsavelController,
+    );
+  }
+
   final String _uuidCriacao = 'web-${DateTime.now().microsecondsSinceEpoch}';
   AgendaFinanceiraRecorrencia _recorrencia = AgendaFinanceiraRecorrencia();
 
@@ -541,6 +562,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
     _valorController.text = _formatarValorParaCampo(valorOriginal);
     _valorConfirmadoController.text = _formatarValorParaCampo(valorConfirmado);
     _responsavelController.text = item['responsavel']?.toString() ?? '';
+    _registrarNomes();
     _observacoesController.text = item['observacoes']?.toString() ?? '';
     _referenciaController.text = item['referenciaExterna']?.toString() ?? '';
     _documentoFiscalController.text = item['documentoFiscal']?.toString() ?? '';
@@ -1155,6 +1177,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
   }
 
   Widget _buildTextField({
+    required int limite,
     required TextEditingController controller,
     required String label,
     String? hintText,
@@ -1165,6 +1188,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
     IconData? icon,
   }) {
     return TextFormField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       onChanged: !widget.modoEdicao && widget.lancamentoInicial != null && controller == _contatoController
           ? (_) => _idContatoController.clear() : null,
@@ -1582,6 +1606,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
                   ),
                 ),
               _buildTextField(
+                limite: 255,
                 controller: _descricaoController,
                 label: _label('description'),
                 requiredField: true,
@@ -1590,6 +1615,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
             const SizedBox(height: 22),
             _fields([
               _buildTextField(
+                limite: LimiteEntrada.valor,
                 controller: _valorController,
                 label: _label('amount'),
                 requiredField: true,
@@ -1715,6 +1741,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
           _section('classification', [
             _fields([
               _buildTextField(
+                limite: 255,
                 controller: _contatoController,
                 label: _label(receber ? 'customer' : 'supplier'),
                 enabled:
@@ -1801,6 +1828,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
           if (widget.modoEdicao) ...[
             const SizedBox(height: 20),
             _buildTextField(
+              limite: 255,
               controller: _responsavelController,
               label: _label('responsible'),
               requiredField: false,
@@ -1839,6 +1867,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
                 ),
                 const SizedBox(height: 16),
                 _buildTextField(
+                  limite: 255,
                   controller: _responsavelController,
                   label: _label('responsible'),
                 ),
@@ -1866,14 +1895,17 @@ class _LancamentoAgendaFinanceiraWebBodyState
                   ),
 
                 _buildTextField(
+                  limite: 120,
                   controller: _documentoFiscalController,
                   label: _label('document'),
                 ),
                 _buildTextField(
+                  limite: 120,
                   controller: _referenciaController,
                   label: _label('reference'),
                 ),
                 _buildTextField(
+                  limite: 120,
                   controller: _idContatoController,
                   label: _label(receber ? 'customerId' : 'supplierId'),
                 ),
@@ -1883,6 +1915,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
           ),
           const SizedBox(height: 8),
           _buildTextField(
+            limite: LimiteEntrada.observacao,
             controller: _observacoesController,
             label: _label('notes'),
             maxLines: 2,

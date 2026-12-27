@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'dart:convert';
 
@@ -22,7 +24,12 @@ class AtendimentoTecnicoAssinaturaPublicaPage extends StatefulWidget {
 }
 
 class _AtendimentoTecnicoAssinaturaPublicaPageState
-    extends State<AtendimentoTecnicoAssinaturaPublicaPage> {
+    extends State<AtendimentoTecnicoAssinaturaPublicaPage> with NomesAtuais<AtendimentoTecnicoAssinaturaPublicaPage> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (!_salvando && tipo == CadastroAlterado.ambos) _recarregarAssinatura();
+  }
+
   final AtendimentoTecnicoService _service = AtendimentoTecnicoService();
   final TextEditingController _nomeController = TextEditingController();
   final TextEditingController _documentoController = TextEditingController();
@@ -329,11 +336,17 @@ class _AtendimentoTecnicoAssinaturaPublicaPageState
           ),
           const SizedBox(height: 12),
           TextField(
+            maxLength: LimiteEntrada.nome,
+            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.nome)],
             controller: _nomeController,
             decoration: InputDecoration(labelText: context.t('interface.nomeDoAssinante', fallback: 'Nome do assinante')),
           ),
           const SizedBox(height: 12),
           TextField(
+            maxLength: LimiteEntrada.documento,
+            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.documento)],
             controller: _documentoController,
             decoration: InputDecoration(
               labelText: context.t('interface.documentoDoAssinante', fallback: 'Documento do assinante'),
@@ -341,6 +354,9 @@ class _AtendimentoTecnicoAssinaturaPublicaPageState
           ),
           const SizedBox(height: 12),
           TextField(
+            maxLength: 1000,
+            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+            inputFormatters: [const LimiteEntrada(1000)],
             controller: _observacaoController,
             minLines: 2,
             maxLines: 4,

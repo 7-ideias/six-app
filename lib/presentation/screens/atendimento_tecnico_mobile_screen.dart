@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../../core/utils/assistencia_limites.dart';
 import '../../domain/services/atendimento_tecnico/rascunhos_atendimento.dart';
 import '../components/rascunhos_atendimento_lista.dart';
@@ -51,7 +53,12 @@ class AtendimentoTecnicoMobileScreen extends StatefulWidget {
 }
 
 class _AtendimentoTecnicoMobileScreenState
-    extends State<AtendimentoTecnicoMobileScreen> {
+    extends State<AtendimentoTecnicoMobileScreen> with NomesAtuais<AtendimentoTecnicoMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (!_salvando) await _carregarDados();
+  }
+
   static Color get _backgroundColor => SixMobilePalette.background;
   static Color get _primaryColor => SixMobilePalette.primary;
   static Color get _secondaryColor => SixMobilePalette.secondary;
@@ -269,6 +276,10 @@ class _AtendimentoTecnicoMobileScreenState
         _clientes =
             response.clientes.where((cliente) => cliente.ativo).toList();
         _responsaveis = responsaveis;
+        _clienteSelecionado = _clientes.where((c) => c.id == _clienteSelecionado?.id).firstOrNull ??
+            _clienteSelecionado;
+        _responsavelSelecionado = responsaveis.where((r) => r.id == _responsavelSelecionado?.id).firstOrNull ??
+            _responsavelSelecionado;
         _carregando = false;
       });
     } catch (error) {
@@ -785,6 +796,7 @@ class _AtendimentoTecnicoMobileScreenState
               _buildErrorCard()
             else if (_pendentes.isNotEmpty)
               RascunhosAtendimentoLista(itens: _pendentes,
+                nomesClientes: {for (final c in _clientes) c.id: c.nome},
                 retomar: (item) => _retomarRascunho(item, _clientes, _responsaveis),
                 novo: () => setState(() => _pendentes = []))
             else
@@ -2588,6 +2600,7 @@ class _AtendimentoTecnicoResponsavelSelectorMobileState
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 18),
                   child: TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                     controller: _searchController,
                     onChanged:
                         (String value) => setState(() => _filter = value),
@@ -2940,6 +2953,7 @@ class _AtendimentoTecnicoClienteSelectorMobileState
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 18),
                   child: TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                     controller: _searchController,
                     onChanged:
                         (String value) => setState(() => _filter = value),

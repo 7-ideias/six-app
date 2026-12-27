@@ -62,5 +62,13 @@ class RascunhoAtendimento {
 
   final String chave;
   final Map<String, dynamic> dados;
+  String? nomeClienteAtual(Map<String, String> nomes) {
+    final id = dados['cliente']?.toString().trim() ?? '';
+    final atual = id.isEmpty ? null : nomes[id]?.trim();
+    if (atual != null && atual.isNotEmpty) return atual;
+    final salvo = dados['nomeCliente']?.toString().trim();
+    return salvo == null || salvo.isEmpty ? null : salvo;
+  }
+
   String get atualizadoEm => dados['atualizadoEm'] as String;
 }

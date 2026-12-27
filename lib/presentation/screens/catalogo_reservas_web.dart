@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -30,7 +31,14 @@ class CatalogoReservasWebPage extends StatefulWidget {
       _CatalogoReservasWebPageState();
 }
 
-class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> {
+class _CatalogoReservasWebPageState extends State<CatalogoReservasWebPage> with NomesAtuais<CatalogoReservasWebPage> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (!_atualizandoStatus && !_convertendo && tipo != CadastroAlterado.colaborador) {
+      await _carregar(pagina: _pagina?.pagina ?? 0, selecionarId: _idSelecionado);
+    }
+  }
+
   static const String _periodoHoje = 'Hoje';
   static const String _periodoProximos7Dias = 'Próximos 7 dias';
   static const String _periodoEsteMes = 'Este mês';

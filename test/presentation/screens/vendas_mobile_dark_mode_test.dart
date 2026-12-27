@@ -38,6 +38,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'accessToken': 'token-test',
+      'userData': '{"id":"colab-1"}',
       'idUnicoDaEmpresa': 'empresa-test',
     });
     SixThemeResolver().atualizarTema(TemaSistema.claro);
@@ -496,6 +497,10 @@ void main() {
       expect(caixaApiClient.informacoesBasicasCalls, 1);
       expect(api.liquidarCalls, 0);
 
+      api.vendas = [
+        _sale(idRecebimento: 'recv-total', valorOriginal: 250,
+            valorAberto: 180, cliente: 'Nome atualizado'),
+      ];
       await tester.tap(find.text('Total').last);
       await tester.pumpAndSettle();
       await _tapScrollableButton<FilledButton>(tester, 'Receber total');
@@ -515,7 +520,8 @@ void main() {
       );
       expect(caixaApiClient.sessaoAtualCalls, 2);
       expect(actions.abatimentoCalls, 0);
-      expect(find.text('Venda recebida com sucesso.'), findsOneWidget);
+      expect(find.text('Recebimento realizado!'), findsWidgets);
+      expect(find.textContaining('Nome atualizado'), findsWidgets);
       expect(tester.takeException(), isNull);
     },
   );
@@ -568,7 +574,7 @@ void main() {
     expect(actions.lastParcialRequest?.recebimentos?.single.codigo, 'tipo2');
     expect(actions.lastParcialRequest?.recebimentos?.single.valor, 90);
     expect(caixaApiClient.sessaoAtualCalls, 2);
-    expect(find.text('Parcial recebida com sucesso.'), findsOneWidget);
+    expect(find.text('Recebimento realizado!'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -653,7 +659,11 @@ void main() {
 
       expect(api.liquidarCalls, 1);
       expect(actions.abatimentoCalls, 0);
-      expect(find.text('falha ao liquidar venda'), findsOneWidget);
+      expect(find.textContaining('Estamos verificando o pagamento'), findsWidgets);
+      await tester.tap(find.text('Concluir').last);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 9));
+      expect(api.liquidarCalls, 1);
       expect(tester.takeException(), isNull);
     },
   );
@@ -994,6 +1004,10 @@ Future<void> _tapScrollableButton<T extends Widget>(
     await tester.pump(const Duration(milliseconds: 450));
     await tester.pump();
     await tester.tap(find.byType(FilledButton).last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    return;
   }
   await tester.pumpAndSettle();
 }

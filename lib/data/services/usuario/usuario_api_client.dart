@@ -47,7 +47,7 @@ class HttpUsuarioApiClient implements UsuarioApiClient {
       throw UsuarioApiException(statusCode: response.statusCode);
     }
 
-    return _decodeUsuario(response.body);
+    return _decodeUsuario(utf8.decode(response.bodyBytes));
   }
 
   @override
@@ -66,7 +66,7 @@ class HttpUsuarioApiClient implements UsuarioApiClient {
       throw UsuarioApiException(statusCode: response.statusCode);
     }
 
-    return _decodeUsuario(response.body);
+    return _decodeUsuario(utf8.decode(response.bodyBytes));
   }
 
   @override

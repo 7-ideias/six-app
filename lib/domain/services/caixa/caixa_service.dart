@@ -1,3 +1,4 @@
+import '../../../data/models/cash_history.dart';
 import '../../../data/models/caixa_completo_movimentos_models.dart';
 import '../../../data/models/caixa_models.dart';
 import '../../../data/services/caixa/caixa_api_client.dart';
@@ -88,4 +89,11 @@ class CaixaService {
   Future<void> fecharCaixa(FecharCaixaRequest request) {
     return _apiClient.fecharCaixa(request);
   }
+}
+
+class PagedCaixaService extends CaixaService {
+  PagedCaixaService(this.client) : super(apiClient: client);
+  final HttpCaixaApiClient client;
+  Future<CashHistoryPage> history(CashHistoryQuery query) =>
+      client.history(query);
 }

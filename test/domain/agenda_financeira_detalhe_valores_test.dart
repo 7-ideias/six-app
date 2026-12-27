@@ -2,6 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sixpos/data/models/agenda_financeira_detalhe_valores.dart';
 
 void main() {
+  test('nomes do detalhe prevalecem sobre o card e vazios mantêm o resumo', () {
+    final resumo = {'contato': 'Antigo', 'responsavel': 'Anterior'};
+    final resultado = AgendaFinanceiraDetalheValores.combinar(resumo, {
+      'contato': {'nome': 'Atual'},
+      'responsavel': {'nome': 'José'},
+    });
+    expect(resultado['contato'], 'Atual');
+    expect(resultado['responsavel'], 'José');
+    expect(AgendaFinanceiraDetalheValores.combinar(resumo, {
+      'contato': {'nome': ' '},
+    })['contato'], 'Antigo');
+  });
+
   test('dois parciais de 10 e 85 preservam total original 150', () {
     final resumo = <String, dynamic>{
       'id': 'venda-1',

@@ -9,6 +9,10 @@ import 'package:sixpos/core/services/connection_monitor.dart';
 import 'package:sixpos/presentation/components/connection_gate.dart';
 import 'package:sixpos/presentation/components/web/web_connection_panel.dart';
 
+import 'package:sixpos/presentation/components/mobile/mobile_realtime_status.dart';
+import 'package:sixpos/presentation/components/web/web_realtime_status.dart';
+import 'package:sixpos/l10n/six_i18n.dart';
+
 void main() {
   test(
     'Suppress duplicate in-flight payments and leave financial queries alone',
@@ -49,13 +53,87 @@ void main() {
   ) async {
     final m = ConnectionMonitor(probe: () async => ProbeResult.ready)..start();
     m.socket(true);
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 20));
+    m.socket(true);
+    await tester.pump(const Duration(milliseconds: 9999));
+    expect(m.state, LinkState.online);
+    await tester.pump(const Duration(milliseconds: 1));
     expect(m.state, LinkState.limited);
     expect(m.paused, isFalse);
     m.socket(false);
     expect(m.state, LinkState.online);
     m.dispose();
   });
+  testWidgets(
+    'Recovery cancels the pending warning and resume preserves elapsed time',
+    (tester) async {
+      final m = ConnectionMonitor(
+        probe: () async => ProbeResult.ready,
+        now: tester.binding.clock.now,
+      )..start();
+      m.socket(true);
+      await tester.pump(const Duration(seconds: 29));
+      m.socket(false);
+      await tester.pump(const Duration(seconds: 5));
+      expect(m.state, LinkState.online);
+      m.socket(true);
+      await tester.pump(const Duration(seconds: 10));
+      m.stop();
+      await tester.pump(const Duration(seconds: 15));
+      m.start();
+      await tester.pump(const Duration(seconds: 4));
+      expect(m.state, LinkState.online);
+      await tester.pump(const Duration(seconds: 1));
+      expect(m.state, LinkState.limited);
+      m.dispose();
+    },
+  );
+  for (final dark in [true, false]) {
+    testWidgets('Only headers show sustained socket loss dark=$dark', (
+      tester,
+    ) async {
+      final m = ConnectionMonitor(
+        probe: () async => ProbeResult.ready,
+        now: tester.binding.clock.now,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: dark ? ThemeData.dark() : ThemeData.light(),
+          builder: (_, child) => ConnectionGate(monitor: m, child: child!),
+          home: Scaffold(
+            appBar: AppBar(
+              actions: [
+                WebRealtimeStatus(connected: false, monitor: m),
+                MobileRealtimeStatus(monitor: m),
+              ],
+            ),
+          ),
+        ),
+      );
+      final context = tester.element(find.byType(Scaffold));
+      final short = context.t('link.limitedShort');
+      final icon = find.byIcon(Icons.sync_disabled_rounded);
+      expect(find.byKey(const Key('web-header-backend-status')), findsNothing);
+      m.socket(true);
+      await tester.pump(const Duration(seconds: 29));
+      expect(icon, findsNothing);
+      expect(find.text(short), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.text(short), findsOneWidget);
+      expect(icon, findsOneWidget);
+      expect(find.byTooltip(short), findsOneWidget);
+      expect(find.text(context.t('link.limited')), findsNothing);
+      expect(find.byKey(const ValueKey('connection-block')), findsNothing);
+      m.socket(false);
+      await tester.pump();
+      expect(icon, findsNothing);
+      expect(find.text(short), findsNothing);
+      expect(find.text(context.t('link.restored')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      m.dispose();
+    });
+  }
   test(
     'Single flight and isolated failure do not trigger reload loop',
     () async {

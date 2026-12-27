@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/services/connection_monitor.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sixpos/data/models/operational_procedure_persistence_models.dart';
@@ -26,9 +27,9 @@ class WorkspaceHomeProvider extends ChangeNotifier {
   WorkspaceHomeProvider({
     WorkspaceHomeService? service,
     this.segmented = true,
+    this.cashOnly = false,
     this.canLoad,
-  })
-    : _service = service ?? DefaultWorkspaceHomeService() {
+  }) : _service = service ?? DefaultWorkspaceHomeService() {
     ConnectionMonitor.instance.recovered.addListener(_recover);
   }
 
@@ -39,8 +40,51 @@ class WorkspaceHomeProvider extends ChangeNotifier {
     _procedureSummary = null;
     await reload();
   }
+
   final WorkspaceHomeService _service;
   final bool segmented;
+  final bool cashOnly;
+  bool sessionMode = false;
+  bool hidden = false;
+  bool get retired => _disposed;
+  String? get scope => _scope;
+  String get _privacyKey => 'six.today.private.${_scope?.split('|').first}';
+  void period(bool session) {
+    sessionMode = session;
+    _notify();
+  }
+
+  Future<void> privacy() async {
+    hidden = !hidden;
+    _notify();
+    if (_scope == null) return;
+    final key = _privacyKey;
+    final value = hidden;
+    try {
+      await (await SharedPreferences.getInstance()).setBool(key, value);
+    } catch (_) {
+      /* Keep the session preference. */
+    }
+  }
+
+  Future<void> refreshCash({bool staleOnly = false}) async {
+    final generation = _generation;
+    await _pending;
+    if (generation != _generation ||
+        _disposed ||
+        !_allowed ||
+        ConnectionMonitor.instance.paused) {
+      return;
+    }
+    final last = block(WorkspaceHomeSection.cash).updatedAt;
+    if (staleOnly &&
+        last != null &&
+        DateTime.now().difference(last).inSeconds < 60) {
+      return;
+    }
+    await reloadSection(WorkspaceHomeSection.cash);
+  }
+
   final bool Function()? canLoad;
   bool get _allowed => canLoad?.call() ?? true;
   final Map<WorkspaceHomeSection, WorkspaceHomeBlock> _blocks = {};
@@ -54,7 +98,7 @@ class WorkspaceHomeProvider extends ChangeNotifier {
 
   Future<OperationalProcedureAnalytics>? procedureSummary(String locale) {
     final scope = _scope;
-    if (scope == null) return null;
+    if (scope == null || cashOnly) return null;
     if (_procedureLocale != locale) _procedureSummary = null;
     _procedureLocale = locale;
     return _procedureSummary ??= _fetchProcedureSummary(scope, locale);
@@ -103,7 +147,11 @@ class WorkspaceHomeProvider extends ChangeNotifier {
 
   Future<void> load({Set<WorkspaceHomeSection>? sections}) {
     if (_disposed || !_allowed) return Future.value();
-    return _pending ??= _load(sections ?? WorkspaceHomeSection.values.toSet());
+    return _pending ??= _load(
+      cashOnly
+          ? {WorkspaceHomeSection.cash}
+          : sections ?? WorkspaceHomeSection.values.toSet(),
+    );
   }
 
   Future<void> _load(Set<WorkspaceHomeSection> sections) async {
@@ -146,11 +194,24 @@ class WorkspaceHomeProvider extends ChangeNotifier {
           _home = null;
           _blocks.clear();
           // A new account/company must load every block, including on single-block retry.
-          sections = WorkspaceHomeSection.values.toSet();
+          sections =
+              cashOnly
+                  ? {WorkspaceHomeSection.cash}
+                  : WorkspaceHomeSection.values.toSet();
           for (final section in sections) {
             _blocks[section] = const WorkspaceHomeBlock(loading: true);
           }
           _scope = scope;
+          sessionMode = false;
+          hidden = true;
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            if (!active()) return;
+            hidden = prefs.getBool(_privacyKey) ?? false;
+          } catch (_) {
+            if (!active()) return;
+            hidden = false;
+          }
         }
         _notify();
         final queue = sections.toList();
@@ -249,6 +310,8 @@ class WorkspaceHomeProvider extends ChangeNotifier {
 
   void clear() {
     _generation++;
+    hidden = true;
+    sessionMode = false;
     _procedureSummary = null;
     _pending = null;
     _home = null;
@@ -267,6 +330,9 @@ class WorkspaceHomeProvider extends ChangeNotifier {
   void dispose() {
     ConnectionMonitor.instance.recovered.removeListener(_recover);
     _disposed = true;
+    _blocks.clear();
+    _home = null;
+    _scope = null;
     _generation++;
     super.dispose();
   }

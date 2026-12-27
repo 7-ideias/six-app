@@ -52,6 +52,7 @@ class ConnectionClient extends http.BaseClient {
   ConnectionClient(this.inner, this.monitor);
   final http.Client inner;
   final ConnectionMonitor monitor;
+  static final cashChanged = ValueNotifier<int>(0);
   static final _critical = RegExp(
     r'^/(operacao/inserir|private/api/(caixa/(abrir|fechar|movimentos|vendas-nao-liquidadas)|agenda-financeira/(lancamentos2?|recebiveis-vendas)|produto/estoque/movimentacoes|devolucoes-produtos))(/|$)',
   );
@@ -113,6 +114,10 @@ class ConnectionClient extends http.BaseClient {
       if (response.statusCode >= 500) {
         monitor.check();
         operation?.enqueue();
+      }
+      if (private && write && response.statusCode >= 200 && response.statusCode < 300 &&
+          RegExp(r'^/(operacao/inserir|private/api/(caixa|agenda-financeira/(lancamentos2?|recebiveis-vendas)|devolucoes-produtos|atendimentos-tecnicos))(/|$)').hasMatch(request.url.path)) {
+        cashChanged.value++;
       }
       if (operation == null) return response;
       // A dropped response body is as ambiguous as lost headers.

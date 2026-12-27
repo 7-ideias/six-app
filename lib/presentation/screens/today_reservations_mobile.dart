@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/catalogo_reserva_service.dart';
@@ -28,10 +29,16 @@ class TodayReservationsMobile extends StatefulWidget {
       _TodayReservationsMobileState();
 }
 
-class _TodayReservationsMobileState extends State<TodayReservationsMobile> {
+class _TodayReservationsMobileState extends State<TodayReservationsMobile> with NomesAtuais<TodayReservationsMobile> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo != CadastroAlterado.colaborador) refresh(_paginaAtual);
+  }
+
   final service = CatalogoReservaService();
   CatalogoReservaStatus? status;
   bool oldest = true;
+  int _paginaAtual = 0;
   int version = 0;
   late Future<CatalogoReservaPaginaModel> results;
 
@@ -59,6 +66,7 @@ class _TodayReservationsMobileState extends State<TodayReservationsMobile> {
     );
     if (mounted && current == version) {
       if (page > 0 && data.reservas.isEmpty) return load(page - 1);
+      _paginaAtual = page;
       widget.today.report(data.totalElementos);
     }
     return data;
@@ -222,7 +230,14 @@ class _Detail extends StatefulWidget {
   State<_Detail> createState() => _DetailState();
 }
 
-class _DetailState extends State<_Detail> {
+class _DetailState extends State<_Detail> with NomesAtuais<_Detail> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (!busy && tipo != CadastroAlterado.colaborador) {
+      setState(() => detail = widget.service.consultar(widget.id));
+    }
+  }
+
   late Future<CatalogoReservaDetalheModel> detail = widget.service.consultar(
     widget.id,
   );

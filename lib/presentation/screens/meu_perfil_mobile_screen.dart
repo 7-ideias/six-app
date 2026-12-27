@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/operator_lock_gate.dart';
 import 'meus_comercios_mobile.dart';
 import '../../l10n/comercios_conta_texts.dart';
@@ -409,6 +410,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
   }
 
   Widget _buildTextField({
+    required int limite,
     required BuildContext context,
     required TextEditingController controller,
     required String label,
@@ -418,6 +420,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
     TextCapitalization textCapitalization = TextCapitalization.none,
   }) {
     return TextFormField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       readOnly: readOnly,
       enabled: !_salvando,
@@ -726,6 +729,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
             children: <Widget>[
               _fieldSpacing(
                 _buildTextField(
+                  limite: LimiteEntrada.nome,
                   context: context,
                   controller: _nomeController,
                   label: _t('perfil.firstName', 'Primeiro nome'),
@@ -735,6 +739,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
               ),
               _fieldSpacing(
                 _buildTextField(
+                  limite: LimiteEntrada.nome,
                   context: context,
                   controller: _sobrenomeController,
                   label: _t('perfil.lastName', 'Sobrenome'),
@@ -744,6 +749,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
               ),
               _fieldSpacing(
                 _buildTextField(
+                  limite: 80,
                   context: context,
                   controller: _nomeDeGuerraController,
                   label: _t('perfil.nickname', 'Nome de guerra'),
@@ -753,6 +759,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
               ),
               _fieldSpacing(
                 _buildTextField(
+                  limite: 32,
                   context: context,
                   controller: _cpfController,
                   label: _t('perfil.cpf', 'CPF'),
@@ -762,6 +769,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
               ),
               _fieldSpacing(
                 _buildTextField(
+                  limite: 32,
                   context: context,
                   controller: _rgController,
                   label: _t('perfil.rg', 'RG'),
@@ -771,6 +779,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
               ),
               _fieldSpacing(
                 _buildTextField(
+                  limite: LimiteEntrada.data,
                   context: context,
                   controller: _dataNascimentoController,
                   label: _t('perfil.birthDate', 'Data de nascimento'),
@@ -780,6 +789,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
               ),
               _fieldSpacing(
                 _buildTextField(
+                  limite: LimiteEntrada.telefone,
                   context: context,
                   controller: _celularController,
                   label: _t('perfil.mobilePhone', 'Celular'),
@@ -789,6 +799,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
               ),
               _fieldSpacing(
                 _buildTextField(
+                  limite: 64,
                   context: context,
                   controller: _registroController,
                   label: _t(
@@ -799,6 +810,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
                 ),
               ),
               _buildTextField(
+                limite: LimiteEntrada.email,
                 context: context,
                 controller: _emailController,
                 label: _t('perfil.email', 'E-mail'),
@@ -820,6 +832,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
             children: <Widget>[
               _fieldSpacing(
                 _buildTextField(
+                  limite: 20,
                   context: context,
                   controller: _cepController,
                   label: _t('perfil.zipCode', 'CEP'),
@@ -829,6 +842,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
               ),
               _fieldSpacing(
                 _buildTextField(
+                  limite: 200,
                   context: context,
                   controller: _logradouroController,
                   label: _t('perfil.street', 'Logradouro'),
@@ -838,6 +852,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
               ),
               _fieldSpacing(
                 _buildTextField(
+                  limite: 120,
                   context: context,
                   controller: _complementoController,
                   label: _t('perfil.addressComplement', 'Complemento'),
@@ -847,6 +862,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
               ),
               _fieldSpacing(
                 _buildTextField(
+                  limite: 100,
                   context: context,
                   controller: _bairroController,
                   label: _t('perfil.neighborhood', 'Bairro'),
@@ -856,6 +872,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
               ),
               _fieldSpacing(
                 _buildTextField(
+                  limite: 100,
                   context: context,
                   controller: _localidadeController,
                   label: _t('perfil.city', 'Localidade'),
@@ -864,6 +881,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
                 ),
               ),
               _buildTextField(
+                limite: 80,
                 context: context,
                 controller: _ufController,
                 label: _t('perfil.state', 'UF'),

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -1043,6 +1044,9 @@ class _AiAssistantComposer extends StatelessWidget {
             const SizedBox(width: 4),
             Expanded(
               child: TextField(
+                maxLength: 4000,
+                maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                inputFormatters: [const LimiteEntrada(4000)],
                 controller: controller,
                 textInputAction: TextInputAction.send,
                 minLines: 1,

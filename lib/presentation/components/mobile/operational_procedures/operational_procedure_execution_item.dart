@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../../../providers/locale_settings_provider.dart';
 import 'package:provider/provider.dart';import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/operational_procedure_models.dart';
@@ -194,6 +195,9 @@ class OperationalProcedureExecutionItem extends StatelessWidget {
             ),
       ),
       ProcedureResponseType.freeText => TextFormField(
+        maxLength: 2000,
+        maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+        inputFormatters: [const LimiteEntrada(2000)],
         initialValue: response?.textValue ?? '',
         minLines: 2,
         maxLines: 4,
@@ -211,6 +215,7 @@ class OperationalProcedureExecutionItem extends StatelessWidget {
                 _emit(completed: value.trim().isNotEmpty, textValue: value),
       ),
       ProcedureResponseType.number => TextFormField(
+        inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
         initialValue:
             response?.numberValue == null
                 ? ''
@@ -462,6 +467,9 @@ class _YesNoControl extends StatelessWidget {
                     key: ValueKey<String>('negative-text'),
                     padding: EdgeInsets.only(top: 12),
                     child: TextFormField(
+                      maxLength: 2000,
+                      maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                      inputFormatters: [const LimiteEntrada(2000)],
                       initialValue: negativeTextValue,
                       minLines: 2,
                       maxLines: 4,
@@ -623,6 +631,7 @@ class _ImeiControl extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         TextFormField(
+          inputFormatters: [const LimiteEntrada(16)],
           initialValue: value,
           keyboardType: TextInputType.number,
           decoration: InputDecoration(

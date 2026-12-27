@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -26,7 +27,8 @@ abstract class ServicosAReceber extends StatefulWidget {
       equipamento,
       situacao,
       tecnico;
-  final ValueChanged<AtendimentoTecnicoModel>? receber, entregar;
+  final FutureOr<void> Function(AtendimentoTecnicoModel)? receber;
+  final ValueChanged<AtendimentoTecnicoModel>? entregar;
 }
 
 abstract class EstadoServicosAReceber<T extends ServicosAReceber>
@@ -90,13 +92,28 @@ abstract class EstadoServicosAReceber<T extends ServicosAReceber>
     );
   }
 
+  String? verificando;
+  bool recebendo=false;
+  Future<void> receber(AtendimentoTecnicoModel ordem) async {
+    if(recebendo)return;
+    recebendo=true;
+    final timer=Timer(const Duration(milliseconds:300),(){
+      if(mounted && ModalRoute.of(context)?.isCurrent!=false)setState(()=>verificando=ordem.id);
+    });
+    try{await widget.receber!(ordem);}
+    finally{
+      timer.cancel();
+      recebendo=false;
+      if(mounted && verificando!=null)setState(()=>verificando=null);
+    }
+  }
   Widget acoes(AtendimentoTecnicoModel ordem) => Wrap(
     spacing: 4,
     children: [
       if (widget.receber != null && ordem.temSaldoAReceber)
         TextButton.icon(
-          onPressed: () => widget.receber!(ordem),
-          icon: const Icon(Icons.payments_outlined),
+          onPressed: recebendo ? null : () => receber(ordem),
+          icon: verificando==ordem.id?Tooltip(message:context.t('receiptFlow.wait'),child:const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2))):const Icon(Icons.payments_outlined),
           label: Text(context.t('pos.services.receive')),
         ),
       if (widget.entregar != null && pronta(ordem))

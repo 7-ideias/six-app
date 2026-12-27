@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/web/card_regra_operacional.dart';
 import 'regras_assistencia_web.dart';
 import 'perfil_negocio_web_dialog.dart';
@@ -330,11 +331,15 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                     ),
                     const SizedBox(height: 16),
                     TextField(
+                      maxLength: LimiteEntrada.caixa,
+                      maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                      inputFormatters: [const LimiteEntrada(LimiteEntrada.caixa)],
                       controller: controller,
                       autofocus: true,
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) {
                         final nomeNormalizado = controller.text.trim();
+                        if (controller.text.characters.length > LimiteEntrada.caixa) return;
                         if (nomeNormalizado.isEmpty) {
                           setDialogState(() {
                             erro = 'Informe um nome para continuar.';
@@ -376,6 +381,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                 FilledButton(
                   onPressed: () {
                     final nomeNormalizado = controller.text.trim();
+                    if (controller.text.characters.length > LimiteEntrada.caixa) return;
                     if (nomeNormalizado.isEmpty) {
                       setDialogState(() {
                         erro = 'Informe um nome para continuar.';
@@ -1489,6 +1495,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   Widget _buildTextField({
+    required int limite,
     required String label,
     required TextEditingController controller,
     String? hint,
@@ -1519,6 +1526,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
           Semantics(
             label: label,
             child: TextField(
+              inputFormatters: [LimiteEntrada(limite)],
               controller: controller,
               enabled: enabled,
               maxLines: maxLines,
@@ -1873,6 +1881,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                   SizedBox(
                     width: fieldWidth,
                     child: _buildTextField(
+                      limite: LimiteEntrada.nome,
                       label: _i18n(
                         'configuracoes.companyName',
                         'Nome da empresa',
@@ -1884,6 +1893,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                   SizedBox(
                     width: fieldWidth,
                     child: _buildTextField(
+                      limite: LimiteEntrada.nome,
                       label: _i18n('configuracoes.tradeName', 'Nome fantasia'),
                       controller: _nomeFantasiaController,
                       marcarAlteracaoGeral: true,
@@ -1892,6 +1902,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                   SizedBox(
                     width: fieldWidth,
                     child: _buildTextField(
+                      limite: 64,
                       label: _i18n(
                         'configuracoes.taxDocument',
                         'Documento fiscal',
@@ -1904,6 +1915,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                   SizedBox(
                     width: fieldWidth,
                     child: _buildTextField(
+                      limite: LimiteEntrada.telefone,
                       label: _i18n('configuracoes.phone', 'Telefone'),
                       controller: _telefoneController,
                       keyboardType: TextInputType.phone,
@@ -1913,6 +1925,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                   SizedBox(
                     width: fieldWidth,
                     child: _buildTextField(
+                      limite: LimiteEntrada.telefone,
                       label: _i18n('configuracoes.whatsapp', 'WhatsApp'),
                       controller: _whatsAppController,
                       keyboardType: TextInputType.phone,
@@ -1922,6 +1935,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                   SizedBox(
                     width: fieldWidth,
                     child: _buildTextField(
+                      limite: LimiteEntrada.email,
                       label: _i18n('configuracoes.mainEmail', 'Email principal'),
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
@@ -1931,6 +1945,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                   SizedBox(
                     width: fieldWidth,
                     child: _buildTextField(
+                      limite: 2048,
                       label: _i18n('configuracoes.website', 'Site'),
                       controller: _siteController,
                       keyboardType: TextInputType.url,
@@ -1940,6 +1955,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                   SizedBox(
                     width: wideFieldWidth,
                     child: _buildTextField(
+                      limite: 500,
                       label: _i18n('configuracoes.address', 'Endereço'),
                       controller: _enderecoController,
                       marcarAlteracaoGeral: true,
@@ -2996,6 +3012,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 460,
                 child: _buildTextField(
+                  limite: 500,
                   label: 'Assinatura padrão',
                   controller: _assinaturaMensagemController,
                   maxLines: 3,
@@ -3004,6 +3021,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 460,
                 child: _buildTextField(
+                  limite: 2000,
                   label: 'Mensagem - ordem criada',
                   controller: _mensagemOrdemCriadaController,
                   maxLines: 3,
@@ -3012,6 +3030,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 460,
                 child: _buildTextField(
+                  limite: 2000,
                   label: 'Mensagem - pronto para retirada',
                   controller: _mensagemProntoRetiradaController,
                   maxLines: 3,
@@ -3360,6 +3379,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }) {
     final tokens = WebThemeTokens.of(context);
     return TextField(
+      maxLength: 80,
+      maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+      inputFormatters: [const LimiteEntrada(80)],
       controller: controller,
       enabled: !_salvandoStatusAtendimento,
       onChanged: (_) => _marcarAlteracaoStatusAtendimento(),
@@ -3571,6 +3593,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 420,
                 child: _buildTextField(
+                  limite: 120,
                   label: 'Nome público do catálogo',
                   controller: _nomeCatalogoController,
                   enabled: _permitirVendaCatalogoPorLink,
@@ -3579,6 +3602,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 420,
                 child: _buildTextField(
+                  limite: 120,
                   label: 'Identificador do link',
                   controller: _slugCatalogoController,
                   helperText: 'Exemplo futuro: /catalogo/oficina-central',
@@ -3799,6 +3823,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 420,
                 child: _buildTextField(
+                  limite: 20,
                   label: 'Prefixo de identificação',
                   controller: _prefixoMesaController,
                   helperText: 'Exemplo: Mesa 01, Balcão 02 ou Comanda 15',
@@ -3808,6 +3833,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 420,
                 child: _buildTextField(
+                  limite: 5,
                   label: 'Quantidade inicial de mesas',
                   controller: _quantidadeMesasController,
                   keyboardType: TextInputType.number,
@@ -4076,6 +4102,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               SizedBox(
                 width: 420,
                 child: _buildTextField(
+                  limite: 5,
                   label: 'Dias de tolerância para bloqueio',
                   controller: _diasBloqueioAtrasoController,
                   helperText: 'Exemplo: bloquear após 7 dias de atraso',

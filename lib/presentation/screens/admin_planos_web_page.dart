@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -944,6 +945,9 @@ class _PlanoEditorDialogState extends State<_PlanoEditorDialog> {
                                       padding: const EdgeInsets.only(top: 18),
                                       children: <Widget>[
                                         TextField(
+                                          maxLength: 80,
+                                          maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                                          inputFormatters: [const LimiteEntrada(80)],
                                           controller: draft.name,
                                           decoration: InputDecoration(
                                             labelText: widget.texts.name,
@@ -951,6 +955,9 @@ class _PlanoEditorDialogState extends State<_PlanoEditorDialog> {
                                         ),
                                         const SizedBox(height: 14),
                                         TextField(
+                                          maxLength: 500,
+                                          maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                                          inputFormatters: [const LimiteEntrada(500)],
                                           controller: draft.description,
                                           minLines: 2,
                                           maxLines: 3,
@@ -960,6 +967,9 @@ class _PlanoEditorDialogState extends State<_PlanoEditorDialog> {
                                         ),
                                         const SizedBox(height: 14),
                                         TextField(
+                                          maxLength: 80,
+                                          maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                                          inputFormatters: [const LimiteEntrada(80)],
                                           controller: draft.cta,
                                           decoration: InputDecoration(
                                             labelText: widget.texts.cta,
@@ -967,6 +977,9 @@ class _PlanoEditorDialogState extends State<_PlanoEditorDialog> {
                                         ),
                                         const SizedBox(height: 14),
                                         TextField(
+                                          maxLength: 4000,
+                                          maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                                          inputFormatters: [const LimiteEntrada(4000)],
                                           controller: draft.features,
                                           minLines: 5,
                                           maxLines: 7,
@@ -1034,6 +1047,7 @@ class _PlanoEditorDialogState extends State<_PlanoEditorDialog> {
     return SizedBox(
       width: width,
       child: TextField(
+        inputFormatters: [LimiteEntrada(numeric ? LimiteEntrada.valor : 80)],
         controller: controller,
         keyboardType:
             numeric

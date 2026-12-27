@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../../core/services/connection_monitor.dart';
 import '../../core/utils/numero_publico.dart';
 import 'dart:math';
@@ -39,12 +41,27 @@ class DevolucoesProdutosMobileScreen extends StatefulWidget {
 }
 
 class _DevolucoesProdutosMobileScreenState
-    extends State<DevolucoesProdutosMobileScreen> {
+    extends State<DevolucoesProdutosMobileScreen> with NomesAtuais<DevolucoesProdutosMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.colaborador || _salvando) return;
+    final anterior = _venda;
+    final numero = _identificadorController.text.trim();
+    await _recarregarRecentes();
+    if (!mounted || anterior == null || !identical(_venda, anterior) || _salvando) return;
+    final atual = await _service.localizarVenda(numero);
+    if (mounted && identical(_venda, anterior) && anterior.idOperacao == atual.idOperacao &&
+        anterior.idCliente == atual.idCliente && atual.nomeCliente.trim().isNotEmpty) {
+      setState(() => _nomeAtual = (anterior, atual.nomeCliente.trim()));
+    }
+  }
+
   final TextEditingController _identificadorController =
       TextEditingController();
   final TextEditingController _observacoesController = TextEditingController();
 
   late final DevolucaoProdutoService _service;
+  (VendaElegivelDevolucao, String)? _nomeAtual;
   VendaElegivelDevolucao? _venda;
   TipoDevolucaoProduto _tipo = TipoDevolucaoProduto.devolucao;
   final Map<String, _ItemDevolucaoMobileEdicao> _itens =
@@ -820,6 +837,7 @@ class _DevolucoesProdutosMobileScreenState
 
   Widget _buildResumoVenda() {
     final VendaElegivelDevolucao venda = _venda!;
+    final nomeCliente = identical(_nomeAtual?.$1, venda) ? _nomeAtual!.$2 : venda.nomeCliente;
     final String codigo = numeroPublico(venda.codigoOperacao, venda.idOperacao);
     return _MobileSectionCard(
       icon: Icons.receipt_long_rounded,
@@ -842,9 +860,9 @@ class _DevolucoesProdutosMobileScreenState
           _MobileInfoRow(
             icon: Icons.person_outline_rounded,
             label: _t('common.customer'),
-            value: venda.nomeCliente.isEmpty
+            value: nomeCliente.isEmpty
                 ? _t('devolucao.mobile.unidentifiedCustomer')
-                : venda.nomeCliente,
+                : nomeCliente,
           ),
           const SizedBox(height: 10),
           _MobileInfoRow(
@@ -1040,6 +1058,7 @@ class _DevolucoesProdutosMobileScreenState
                     child: Column(
                       children: <Widget>[
                         TextField(
+                          inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)],
                           controller: edicao.quantidadeController,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
@@ -1209,6 +1228,7 @@ class _DevolucoesProdutosMobileScreenState
           ),
           const SizedBox(height: 10),
           TextField(
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)],
             controller: edicao.quantidadeController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(_invalidarChave),

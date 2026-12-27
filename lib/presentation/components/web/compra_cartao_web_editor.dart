@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -356,6 +357,7 @@ class CompraCartaoWebEditorState extends State<CompraCartaoWebEditor> {
                   context,
                 ).textTheme.titleLarge?.copyWith(fontSize: 20),
                 inputFormatters: [
+                  const LimiteEntrada(16),
                   TextInputFormatter.withFunction((oldValue, newValue) {
                     if (!newValue.composing.isCollapsed) return newValue;
                     // Also accept the decimal key on a numeric keypad in comma locales.
@@ -465,7 +467,7 @@ class CompraCartaoWebEditorState extends State<CompraCartaoWebEditor> {
         ]),
         if(_parcelada)...[
           const SizedBox(height:12),Text(context.t('invoices.installments.hint')),
-          TextFormField(controller:_quantidade,enabled:!_bloqueado,keyboardType:TextInputType.number,
+          TextFormField(inputFormatters: [const LimiteEntrada(2)], controller:_quantidade,enabled:!_bloqueado,keyboardType:TextInputType.number,
             decoration:InputDecoration(labelText:context.t('invoices.installments.count')),
             onChanged:(_)=>setState(_invalidarPlano),validator:(_){final n=int.tryParse(_quantidade.text);return n==null||n<2||n>48?context.t('invoices.installments.invalid'):null;}),
         ],

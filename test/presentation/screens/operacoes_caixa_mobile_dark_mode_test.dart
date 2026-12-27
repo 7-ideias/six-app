@@ -194,11 +194,14 @@ void main() {
         await tester.tap(find.byTooltip('Nova movimentação'));
         await tester.pumpAndSettle();
         expect(
-          find.text('Antes de lançar operações, faça a abertura do caixa.'),
+          find.text('Seu caixa está fechado'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
 
+        expect(find.text('Verificar novamente'), findsOneWidget);
+        await tester.tap(find.text('Cancelar').last);
+        await tester.pumpAndSettle();
         final _FakeCaixaApiClient errorFake = _FakeCaixaApiClient(
           infoError: CaixaApiException(statusCode: 403, body: 'forbidden'),
         );
@@ -354,6 +357,11 @@ void main() {
 
         await _openMovementDetail(tester, 'Suprimento');
         expect(find.text('Entrada'), findsOneWidget);
+        await _scrollUntilVisible(
+          tester,
+          'SUP-777',
+          scrollable: find.byType(Scrollable).last,
+        );
         expect(find.text('SUP-777'), findsOneWidget);
         await _scrollUntilVisible(tester, 'Suprimento operacional para reforço do caixa', scrollable: find.byType(Scrollable).last);
         expect(
@@ -435,6 +443,11 @@ void main() {
 
       await _openMovementDetail(tester, 'Sangria');
       expect(find.text('Saída'), findsOneWidget);
+      await _scrollUntilVisible(
+        tester,
+        'SAN-001',
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('SAN-001'), findsOneWidget);
       await _scrollUntilVisible(tester, 'Sangria para depósito seguro no fim do turno', scrollable: find.byType(Scrollable).last);
       expect(
@@ -511,11 +524,18 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('Carregando movimentações.'), findsWidgets);
+      final loadingHistory = find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.liveRegion == true &&
+            widget.properties.label == 'Carregando movimentações.',
+      );
+      expect(loadingHistory, findsOneWidget);
       movementsCompleter.complete(<MovimentoCaixa>[]);
       await tester.pumpAndSettle();
 
-      expect(find.text('Nenhuma movimentação'), findsOneWidget);
+      expect(loadingHistory, findsNothing);
+      expect(find.text('Nenhuma movimentação nesta sessão.'), findsOneWidget);
 
       final _FakeCaixaApiClient filteredFake = _FakeCaixaApiClient(
         movements: <MovimentoCaixa>[
@@ -540,7 +560,10 @@ void main() {
       expect(find.text('Suprimento'), findsOneWidget);
       expect(find.text('Sangria'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilterChip, 'Hoje'));
+      final today = find.widgetWithText(ChoiceChip, 'Hoje');
+      await tester.ensureVisible(today);
+      await tester.pumpAndSettle();
+      await tester.tap(today);
       await tester.pumpAndSettle();
       expect(find.text('Suprimento'), findsOneWidget);
       expect(find.text('Sangria'), findsNothing);

@@ -1,3 +1,6 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
+import '../components/mobile/recebimento_caixa_mobile.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import '../../domain/services/atendimento_tecnico/ordenacao_assistencia.dart';
 import '../components/mobile/servicos_a_receber_mobile.dart';
@@ -236,7 +239,12 @@ class AtendimentosTecnicosMobileScreen extends StatefulWidget {
 }
 
 class _AtendimentosTecnicosMobileScreenState
-    extends State<AtendimentosTecnicosMobileScreen> {
+    extends State<AtendimentosTecnicosMobileScreen> with NomesAtuais<AtendimentosTecnicosMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    await _recarregar();
+  }
+
   bool _manualOrder = false;
   final _ordem = OrdenacaoAssistencia();
 
@@ -366,10 +374,13 @@ class _AtendimentosTecnicosMobileScreenState
     );
   }
 
+  int _versaoLista = 0;
+
   Future<_AtendimentosTecnicosMobileState> _carregarECachear() async {
+    final versao = ++_versaoLista;
     final escopo = _escopoCarregado;
     final state = await _carregar();
-    if (mounted && escopo == _escopoCarregado) {
+    if (mounted && versao == _versaoLista && escopo == _escopoCarregado) {
       // O botão de filtros fica fora do FutureBuilder da lista.
       setState(() => _lastLoadedState = state);
     }
@@ -906,6 +917,7 @@ class _AtendimentosTecnicosMobileScreenState
 
   Widget _querySearchBar() {
     return TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
       controller: _searchController,
       decoration: InputDecoration(
         hintText: _t(
@@ -1212,31 +1224,36 @@ class _AtendimentosTecnicosMobileScreenState
                         snapshot.connectionState != ConnectionState.done &&
                         !snapshot.hasData;
                     final bool falhou = snapshot.hasError && !snapshot.hasData;
-                    return _atendimentoDetalhesSheet(
-                      sheetContext: sheetContext,
-                      scrollController: scrollController,
-                      atendimento: detalhes,
-                      statusDisponiveis: statusDisponiveis,
-                      carregandoDetalhes: carregando,
-                      erroDetalhes: falhou,
-                      gerandoPdf: gerandoPdf,
-                      onCompartilharPdf:
-                          falhou
-                              ? null
-                              : (BuildContext originContext) async {
-                                if (gerandoPdf) return;
-                                setSheetState(() => gerandoPdf = true);
-                                try {
-                                  await _compartilharPdfAtendimento(
-                                    detalhes,
-                                    originContext: originContext,
-                                  );
-                                } finally {
-                                  if (mounted && sheetAberto) {
-                                    setSheetState(() => gerandoPdf = false);
+                    return DetalheComNomesAtuais<AtendimentoTecnicoModel>(
+                      key: ObjectKey(detalhes),
+                      inicial: detalhes,
+                      reler: (_) => _service.buscarPorId(atendimento.id),
+                      builder: (_, detalhes) => _atendimentoDetalhesSheet(
+                        sheetContext: sheetContext,
+                        scrollController: scrollController,
+                        atendimento: detalhes,
+                        statusDisponiveis: statusDisponiveis,
+                        carregandoDetalhes: carregando,
+                        erroDetalhes: falhou,
+                        gerandoPdf: gerandoPdf,
+                        onCompartilharPdf:
+                            falhou
+                                ? null
+                                : (BuildContext originContext) async {
+                                  if (gerandoPdf) return;
+                                  setSheetState(() => gerandoPdf = true);
+                                  try {
+                                    await _compartilharPdfAtendimento(
+                                      detalhes,
+                                      originContext: originContext,
+                                    );
+                                  } finally {
+                                    if (mounted && sheetAberto) {
+                                      setSheetState(() => gerandoPdf = false);
+                                    }
                                   }
-                                }
-                              },
+                                },
+                      ),
                     );
                   },
                 );
@@ -2502,55 +2519,118 @@ class _AtendimentosTecnicosMobileScreenState
     }
   }
 
+  bool _recebendo = false;
   Future<void> _abrirRecebimento(AtendimentoTecnicoModel atendimento) async {
-    if (_processandoAcao) return;
-    if (atendimento.operacaoLiquidada || atendimento.valorEmAberto <= 0) {
-      _mostrarMensagem('Este atendimento já está liquidado.');
-      return;
-    }
-
-    final SixMobileRecebimentoResultado? resultado =
-        await SixMobileRecebimentoBottomSheet.show(
-          context,
-          titulo: 'Receber atendimento técnico',
-          descricao: _equipamentoTitulo(atendimento),
-          contato: _clienteLabel(atendimento),
-          valorOriginal: atendimento.valorTotalAtendimento,
-          valorJaRecebido: atendimento.valorRecebido,
-          valorAberto: atendimento.valorEmAberto,
-          codigoTipoInicial: _codigoTipoRecebimentoInicial(atendimento),
-          permitirParcial: true,
-          observacaoInicial:
-              'Recebimento realizado no atendimento técnico mobile.',
-          caixaApiClient: widget.caixaApiClient,
-        );
-
-    if (resultado == null || !mounted) return;
-    setState(() => _processandoAcao = true);
+    if (_recebendo || !atendimento.temSaldoAReceber) return;
+    _recebendo = true;
+    final fluxo = fluxoMobile(
+      context,
+      consultar:
+          widget.caixaApiClient == null
+              ? null
+              : () async =>
+                  (await widget.caixaApiClient!.getSessaoAtual())
+                      ?.idSessaoCaixa,
+    );
     try {
-      await _service.receber(
-        id: atendimento.id,
-        input: AtendimentoTecnicoRecebimentoInput(
-          codigoFormaRecebimento: resultado.codigoTipoRecebimento,
-          nomeFormaRecebimento: resultado.descricaoTipoRecebimento,
-          valor: resultado.valor,
-          recebimentos: resultado.recebimentos,
-          observacao:
-              resultado.observacao ?? _observacaoRecebimentoPadrao(resultado),
-        ),
+      if (!await fluxo.preparar() || !mounted) return;
+      final inicial = await _service.buscarPorId(atendimento.id);
+      if (!mounted || !fluxo.ativo) return;
+      if (!inicial.temSaldoAReceber) {
+        await fluxo.aviso('paid', fluxo.t('paid'), '', ['done']);
+        if (mounted) _recarregar();
+        return;
+      }
+      if (inicial.valorEmAberto != atendimento.valorEmAberto) {
+        await fluxo.aviso(
+          'balance',
+          fluxo.t('balance'),
+          '${fluxo.valor(atendimento.valorEmAberto)} → ${fluxo.valor(inicial.valorEmAberto)}',
+          ['done'],
+        );
+        if (!mounted || !fluxo.ativo) return;
+      }
+      atendimento = inicial;
+      AtendimentoTecnicoModel? confirmado;
+      final SixMobileRecebimentoResultado? resultado =
+          await SixMobileRecebimentoBottomSheet.show(
+            context,
+            titulo: fluxo.t('service'),
+            descricao: _equipamentoTitulo(atendimento),
+            contato: _clienteLabel(atendimento),
+            valorOriginal: atendimento.valorTotalAtendimento,
+            valorJaRecebido: atendimento.valorRecebido,
+            valorAberto: atendimento.valorEmAberto,
+            codigoTipoInicial: _codigoTipoRecebimentoInicial(atendimento),
+            permitirParcial: true,
+            observacaoInicial:
+                'Recebimento realizado no atendimento técnico mobile.',
+            caixaApiClient: widget.caixaApiClient,
+
+            onConfirm:
+                (resultado) => fluxo.executar(
+                  referencia: 'OS:${atendimento.id}',
+                  saldo: atendimento.valorEmAberto,
+                  saldoAtual:
+                      () async =>
+                          (await _service.buscarPorId(
+                            atendimento.id,
+                          )).valorEmAberto,
+                  enviar: (_) async {
+                    confirmado = await _service.receber(
+                      id: atendimento.id,
+                      input: AtendimentoTecnicoRecebimentoInput(
+                        codigoFormaRecebimento: resultado.codigoTipoRecebimento,
+                        nomeFormaRecebimento:
+                            resultado.descricaoTipoRecebimento,
+                        valor: resultado.valor,
+                        recebimentos: resultado.recebimentos,
+                        observacao:
+                            resultado.observacao ??
+                            _observacaoRecebimentoPadrao(resultado),
+                      ),
+                    );
+                  },
+                ),
+          );
+      if (!mounted || !fluxo.ativo) return;
+      final atual = confirmado;
+      if (resultado == null || atual == null) {
+        _recarregar();
+        return;
+      }
+      final status = (await _future).dominios.statusAtendimentoTecnico;
+      final entregue =
+          status
+              .where((s) => const {'DELIVERED', 'ENTREGUE'}.contains(s.codigo))
+              .firstOrNull;
+      if (!mounted || !fluxo.ativo) return;
+      final pronto =
+          atual.valorEmAberto <= 0 &&
+          const {
+            'READY_FOR_PICKUP',
+            'PRONTO_PARA_RETIRADA',
+          }.contains(atual.statusCodigo.toUpperCase()) &&
+          entregue != null &&
+          _acessoOs.temAcaoOs('ENTREGAR');
+      final entregar = await fluxo.sucesso(
+        _clienteLabel(atendimento),
+        resultado.valor,
+        atual.valorEmAberto,
+        resultado.descricaoTipoRecebimento,
+        () => _service.gerarPdf(id: atual.id),
+        entregar: pronto,
       );
-      if (!mounted) return;
-      await _recarregar();
-      _mostrarMensagem(
-        resultado.total
-            ? 'Atendimento recebido com sucesso.'
-            : 'Parcial recebida com sucesso.',
-      );
-    } catch (error) {
-      if (!mounted) return;
-      _mostrarMensagem('Não foi possível lançar o recebimento: $error');
+      if (!mounted || !fluxo.ativo) return;
+      if (entregar && entregue != null && _acessoOs.temAcaoOs('ENTREGAR')) {
+        await _abrirAlterarStatus(atual, [entregue]);
+      }
+      if (mounted) _recarregar();
+    } catch (_) {
+      if (fluxo.ativo)
+        await fluxo.aviso('error', fluxo.t('error'), '', ['help', 'done']);
     } finally {
-      if (mounted) setState(() => _processandoAcao = false);
+      _recebendo = false;
     }
   }
 
@@ -2938,6 +3018,7 @@ class _AtendimentosTecnicosMobileScreenState
           barrierColor: Color(0x66000000),
           builder: (BuildContext sheetContext) {
             return _AssinaturaDispositivoMobileSheet(
+              service: _service,
               atendimento: atendimento,
               statusLabel: _statusOptionLabel(status),
             );
@@ -4632,6 +4713,7 @@ class _FiltrosAvancadosAtendimentosTecnicosMobileSheetState
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 18),
           child: TextField(
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
             controller: _tecnicoSearchController,
             onChanged: (String value) => setState(() => _tecnicoSearch = value),
             decoration: InputDecoration(
@@ -5823,6 +5905,7 @@ class _TecnicoFiltroMobileSheetState extends State<_TecnicoFiltroMobileSheet> {
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 18),
                   child: TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                     controller: _searchController,
                     onChanged:
                         (String value) => setState(() => _filter = value),
@@ -5992,10 +6075,12 @@ class _AssinaturaDispositivoMobileResult {
 
 class _AssinaturaDispositivoMobileSheet extends StatefulWidget {
   const _AssinaturaDispositivoMobileSheet({
+    required this.service,
     required this.atendimento,
     required this.statusLabel,
   });
 
+  final AtendimentoTecnicoService service;
   final AtendimentoTecnicoModel atendimento;
   final String statusLabel;
 
@@ -6005,7 +6090,20 @@ class _AssinaturaDispositivoMobileSheet extends StatefulWidget {
 }
 
 class _AssinaturaDispositivoMobileSheetState
-    extends State<_AssinaturaDispositivoMobileSheet> {
+    extends State<_AssinaturaDispositivoMobileSheet> with NomesAtuais<_AssinaturaDispositivoMobileSheet> {
+  String? _nomeAtual;
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.colaborador || widget.atendimento.idCliente == null) return;
+    final atual = await widget.service.buscarPorId(widget.atendimento.id);
+    final nome = atual.nomeClienteSnapshot?.trim() ?? '';
+    if (!mounted || nome.isEmpty || atual.idCliente != widget.atendimento.idCliente) return;
+    final anterior = _nomeAtual ?? widget.atendimento.nomeClienteSnapshot?.trim() ?? '';
+    if (_nomeController.text != anterior || _signatureController.isNotEmpty) return;
+    _nomeAtual = nome;
+    _nomeController.text = nome;
+  }
+
   late final TextEditingController _nomeController;
   final TextEditingController _documentoController = TextEditingController();
   final TextEditingController _observacaoController = TextEditingController();
@@ -6170,6 +6268,9 @@ class _AssinaturaDispositivoMobileSheetState
                 ),
                 SizedBox(height: 16),
                 TextField(
+                  maxLength: LimiteEntrada.nome,
+                  maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.nome)],
                   controller: _nomeController,
                   textInputAction: TextInputAction.next,
                   decoration: _decoration(
@@ -6181,6 +6282,9 @@ class _AssinaturaDispositivoMobileSheetState
                 ),
                 SizedBox(height: 10),
                 TextField(
+                  maxLength: LimiteEntrada.documento,
+                  maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.documento)],
                   controller: _documentoController,
                   textInputAction: TextInputAction.next,
                   decoration: _decoration(
@@ -6228,6 +6332,9 @@ class _AssinaturaDispositivoMobileSheetState
                   ),
                 ),
                 TextField(
+                  maxLength: 1000,
+                  maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                  inputFormatters: [const LimiteEntrada(1000)],
                   controller: _observacaoController,
                   minLines: 2,
                   maxLines: 3,
@@ -6475,6 +6582,7 @@ class _StatusAtendimentoMobileSheetState
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 18),
                   child: TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                     controller: _searchController,
                     onChanged:
                         (String value) => setState(() => _filter = value),
@@ -6528,6 +6636,9 @@ class _StatusAtendimentoMobileSheetState
                 Padding(
                   padding: EdgeInsets.fromLTRB(18, 0, 18, 12),
                   child: TextField(
+                    maxLength: 1000,
+                    maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                    inputFormatters: [const LimiteEntrada(1000)],
                     controller: _observacaoController,
                     minLines: 2,
                     maxLines: 3,

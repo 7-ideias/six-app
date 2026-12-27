@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -488,6 +489,7 @@ class _EmpresaConfiguracaoMobileState extends State<EmpresaConfiguracaoMobile> {
             ),
             SizedBox(height: 14),
             _EmpresaMobileTextField(
+              limite: LimiteEntrada.nome,
               controller: _nomeEmpresaController,
               label: context.t(
                 'empresa.configuracao.legalName',
@@ -502,6 +504,7 @@ class _EmpresaConfiguracaoMobileState extends State<EmpresaConfiguracaoMobile> {
             ),
             SizedBox(height: 12),
             _EmpresaMobileTextField(
+              limite: LimiteEntrada.nome,
               controller: _nomeFantasiaController,
               label: context.t(
                 'empresa.configuracao.tradeName',
@@ -515,6 +518,7 @@ class _EmpresaConfiguracaoMobileState extends State<EmpresaConfiguracaoMobile> {
             ),
             SizedBox(height: 12),
             _EmpresaMobileTextField(
+              limite: LimiteEntrada.documento,
               controller: _documentoController,
               label: context.t(
                 'empresa.configuracao.document',
@@ -1063,6 +1067,7 @@ Uint8List? _decodeLogoBytes(String? value) {
 
 class _EmpresaMobileTextField extends StatelessWidget {
   const _EmpresaMobileTextField({
+    required this.limite,
     required this.controller,
     required this.label,
     required this.hint,
@@ -1071,6 +1076,7 @@ class _EmpresaMobileTextField extends StatelessWidget {
     this.keyboardType,
   });
 
+  final int limite;
   final TextEditingController controller;
   final String label;
   final String hint;
@@ -1081,6 +1087,7 @@ class _EmpresaMobileTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TextFormField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       keyboardType: keyboardType,
       textInputAction: TextInputAction.next,

@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/web/perda_venda_web.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_web.dart';
@@ -123,7 +125,13 @@ Future<void> showVendaDetalheWebDialog({
   );
 }
 
-class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
+class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> with NomesAtuais<ConsultaVendasWebPage> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo != CadastroAlterado.cliente) unawaited(_carregarVendedores());
+    await _carregar();
+  }
+
   static const String _periodoHoje = 'Hoje';
   static const String _periodoUltimos7Dias = 'Últimos 7 dias';
   static const String _periodoUltimos30Dias = 'Últimos 30 dias';
@@ -1121,6 +1129,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                 ),
                 children: <Widget>[
                   TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                     key: const ValueKey('sales-filter-search'),
                     controller: _buscaController,
                     decoration: decoration.copyWith(
@@ -1362,6 +1371,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                     },
                   ),
                   TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                     key: const ValueKey('sales-filter-min'),
                     controller: _valorMinimoController,
                     keyboardType: const TextInputType.numberWithOptions(
@@ -1380,6 +1390,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> {
                     ),
                   ),
                   TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                     key: const ValueKey('sales-filter-max'),
                     controller: _valorMaximoController,
                     keyboardType: const TextInputType.numberWithOptions(
@@ -2526,7 +2537,12 @@ class _VendaDetalheDialog extends StatefulWidget {
   State<_VendaDetalheDialog> createState() => _VendaDetalheDialogState();
 }
 
-class _VendaDetalheDialogState extends State<_VendaDetalheDialog> {
+class _VendaDetalheDialogState extends State<_VendaDetalheDialog> with NomesAtuais<_VendaDetalheDialog> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    await _carregar();
+  }
+
   VendaDetalheResponse? _detalhe;
   String? _erro;
 

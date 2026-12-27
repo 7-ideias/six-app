@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -352,6 +353,7 @@ class _CadastroColaboradorWebBodyState
   }
 
   Widget _buildTextField({
+    required int limite,
     required BuildContext context,
     required TextEditingController controller,
     required String label,
@@ -364,6 +366,7 @@ class _CadastroColaboradorWebBodyState
     VoidCallback? onTap,
   }) {
     return TextFormField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       keyboardType: keyboardType,
       obscureText: obscureText,
@@ -1046,6 +1049,7 @@ class _CadastroColaboradorWebBodyState
           ),
           const SizedBox(height: 16),
           _buildTextField(
+            limite: 2048,
             context: context,
             controller: _fotoController,
             label: 'URL da foto',
@@ -1060,6 +1064,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: 260,
                 child: _buildTextField(
+                  limite: LimiteEntrada.telefone,
                   context: context,
                   controller: _celularDeAcessoController,
                   label: 'Celular de acesso',
@@ -1071,6 +1076,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: 260,
                 child: _buildTextField(
+                  limite: LimiteEntrada.senha,
                   context: context,
                   controller: _senhaAcessoController,
                   label: 'Senha para permitir acesso',
@@ -1089,6 +1095,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: 210,
                 child: _buildTextField(
+                  limite: 120,
                   context: context,
                   controller: _modoCapturaFotoController,
                   label: 'Modo captura',
@@ -1099,6 +1106,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: 270,
                 child: _buildTextField(
+                  limite: 256,
                   context: context,
                   controller: _hashFotoController,
                   label: 'Hash arquivo foto',
@@ -1278,6 +1286,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 240 : (telaMedia ? 240 : double.infinity),
                 child: _buildTextField(
+                  limite: 256,
                   context: context,
                   controller: _idUnicoDoUsuarioController,
                   label: 'ID único do usuário',
@@ -1289,6 +1298,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 280 : (telaMedia ? 280 : double.infinity),
                 child: _buildTextField(
+                  limite: 256,
                   context: context,
                   controller: _idUnicoDaEmpresaController,
                   label: 'ID único da empresa',
@@ -1299,6 +1309,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 300 : (telaMedia ? 300 : double.infinity),
                 child: _buildTextField(
+                  limite: 256,
                   context: context,
                   controller: _idDeQuemCadastrouController,
                   label: 'ID de quem cadastrou',
@@ -1319,6 +1330,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                 child: _buildTextField(
+                  limite: 64,
                   context: context,
                   controller: _idiomaPreferencialController,
                   label: 'Idioma (locale)',
@@ -1330,6 +1342,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 200 : (telaMedia ? 200 : double.infinity),
                 child: _buildTextField(
+                  limite: 120,
                   context: context,
                   controller: _statusController,
                   label: 'Status',
@@ -1341,6 +1354,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                 child: _buildTextField(
+                  limite: 256,
                   context: context,
                   controller: _idColaboradorAtualizacaoController,
                   label: 'ID colaborador (PUT)',
@@ -1366,6 +1380,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                 child: _buildTextField(
+                  limite: 1000,
                   context: context,
                   controller: _atencaoController,
                   label: 'Atenção',
@@ -1376,6 +1391,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 340 : (telaMedia ? 320 : double.infinity),
                 child: _buildTextField(
+                  limite: LimiteEntrada.nome,
                   context: context,
                   controller: _nomeController,
                   label: 'Nome completo',
@@ -1386,6 +1402,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 260 : (telaMedia ? 260 : double.infinity),
                 child: _buildTextField(
+                  limite: 80,
                   context: context,
                   controller: _nomeDeGuerraController,
                   label: 'Nome de guerra',
@@ -1395,6 +1412,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 240 : (telaMedia ? 220 : double.infinity),
                 child: _buildTextField(
+                  limite: LimiteEntrada.telefone,
                   context: context,
                   controller: _celularController,
                   label: 'Celular',
@@ -1405,6 +1423,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 260 : (telaMedia ? 260 : double.infinity),
                 child: _buildTextField(
+                  limite: LimiteEntrada.email,
                   context: context,
                   controller: _emailController,
                   label: 'E-mail',
@@ -1416,6 +1435,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                 child: _buildTextField(
+                  limite: 32,
                   context: context,
                   controller: _cpfController,
                   label: 'CPF',
@@ -1426,6 +1446,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 320 : (telaMedia ? 320 : double.infinity),
                 child: _buildTextField(
+                  limite: LimiteEntrada.documento,
                   context: context,
                   controller: _documentoUnicoEmpresaController,
                   label: 'Documento único da empresa',
@@ -1436,6 +1457,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                 child: _buildTextField(
+                  limite: 32,
                   context: context,
                   controller: _rgController,
                   label: 'RG',
@@ -1455,6 +1477,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 240 : (telaMedia ? 220 : double.infinity),
                 child: _buildTextField(
+                  limite: LimiteEntrada.senha,
                   context: context,
                   controller: _senhaPessoaController,
                   label: 'Senha da pessoa',
@@ -1479,6 +1502,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 190 : (telaMedia ? 190 : double.infinity),
                 child: _buildTextField(
+                  limite: 20,
                   context: context,
                   controller: _cepController,
                   label: 'CEP',
@@ -1488,6 +1512,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 340 : (telaMedia ? 320 : double.infinity),
                 child: _buildTextField(
+                  limite: 200,
                   context: context,
                   controller: _logradouroController,
                   label: 'Logradouro',
@@ -1497,6 +1522,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 260 : (telaMedia ? 240 : double.infinity),
                 child: _buildTextField(
+                  limite: 120,
                   context: context,
                   controller: _complementoController,
                   label: 'Complemento',
@@ -1506,6 +1532,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                 child: _buildTextField(
+                  limite: 100,
                   context: context,
                   controller: _bairroController,
                   label: 'Bairro',
@@ -1515,6 +1542,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                 child: _buildTextField(
+                  limite: 100,
                   context: context,
                   controller: _localidadeController,
                   label: 'Localidade',
@@ -1524,6 +1552,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 120 : (telaMedia ? 120 : double.infinity),
                 child: _buildTextField(
+                  limite: 80,
                   context: context,
                   controller: _ufController,
                   label: 'UF',
@@ -1533,6 +1562,7 @@ class _CadastroColaboradorWebBodyState
               SizedBox(
                 width: telaGrande ? 120 : (telaMedia ? 120 : double.infinity),
                 child: _buildTextField(
+                  limite: 80,
                   context: context,
                   controller: _paisController,
                   label: 'País',
@@ -1571,6 +1601,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                     child: _buildTextField(
+                      limite: 18,
                       context: context,
                       controller: _salarioController,
                       label: 'Salário',
@@ -1584,6 +1615,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                     child: _buildTextField(
+                      limite: 100,
                       context: context,
                       controller: _cargoController,
                       label: 'Cargo',
@@ -1621,6 +1653,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 240 : (telaMedia ? 240 : double.infinity),
                     child: _buildTextField(
+                      limite: 100,
                       context: context,
                       controller: _departamentoController,
                       label: 'Departamento',
@@ -1631,6 +1664,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 180 : (telaMedia ? 180 : double.infinity),
                     child: _buildTextField(
+                      limite: 120,
                       context: context,
                       controller: _tipoContratoController,
                       label: 'Tipo contrato',
@@ -1641,6 +1675,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 240 : (telaMedia ? 240 : double.infinity),
                     child: _buildTextField(
+                      limite: 120,
                       context: context,
                       controller: _centroDeCustoController,
                       label: 'Centro de custo',
@@ -1792,6 +1827,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 260 : (telaMedia ? 260 : double.infinity),
                     child: _buildTextField(
+                      limite: 10,
                       context: context,
                       controller: _comissaoProdutosController,
                       label: 'Comissão em produtos',
@@ -1817,6 +1853,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 260 : (telaMedia ? 260 : double.infinity),
                     child: _buildTextField(
+                      limite: 10,
                       context: context,
                       controller: _comissaoVendasController,
                       label: 'Comissão de vendas',
@@ -1854,6 +1891,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 260 : (telaMedia ? 260 : double.infinity),
                     child: _buildTextField(
+                      limite: 10,
                       context: context,
                       controller: _comissaoAssistenciaController,
                       label: 'Comissão de assistência',
@@ -1885,6 +1923,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 180 : (telaMedia ? 180 : double.infinity),
                     child: _buildTextField(
+                      limite: 80,
                       context: context,
                       controller: _tipoDocumentoGlobalController,
                       label: 'Tipo documento',
@@ -1895,6 +1934,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 240 : (telaMedia ? 240 : double.infinity),
                     child: _buildTextField(
+                      limite: LimiteEntrada.documento,
                       context: context,
                       controller: _numeroDocumentoGlobalController,
                       label: 'Documento global',
@@ -1905,6 +1945,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 120 : (telaMedia ? 120 : double.infinity),
                     child: _buildTextField(
+                      limite: 80,
                       context: context,
                       controller: _paisDocumentoController,
                       label: 'País doc.',
@@ -1915,6 +1956,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                     child: _buildTextField(
+                      limite: 100,
                       context: context,
                       controller: _nacionalidadeController,
                       label: 'Nacionalidade',
@@ -1925,6 +1967,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 120 : (telaMedia ? 120 : double.infinity),
                     child: _buildTextField(
+                      limite: 80,
                       context: context,
                       controller: _paisResidenciaController,
                       label: 'País residência',
@@ -1942,6 +1985,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 140 : (telaMedia ? 140 : double.infinity),
                     child: _buildTextField(
+                      limite: 64,
                       context: context,
                       controller: _moedaPagamentoController,
                       label: 'Moeda',
@@ -1952,6 +1996,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 180 : (telaMedia ? 180 : double.infinity),
                     child: _buildTextField(
+                      limite: 120,
                       context: context,
                       controller: _periodicidadePagamentoController,
                       label: 'Periodicidade',
@@ -1962,6 +2007,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 170 : (telaMedia ? 170 : double.infinity),
                     child: _buildTextField(
+                      limite: 18,
                       context: context,
                       controller: _valorBasePagamentoController,
                       label: 'Valor base',
@@ -1972,6 +2018,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                     child: _buildTextField(
+                      limite: 120,
                       context: context,
                       controller: _metodoPagamentoController,
                       label: 'Método pagamento',
@@ -1982,6 +2029,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 120 : (telaMedia ? 120 : double.infinity),
                     child: _buildTextField(
+                      limite: 2,
                       context: context,
                       controller: _diaPagamentoController,
                       label: 'Dia pgto',
@@ -1992,6 +2040,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                     child: _buildTextField(
+                      limite: 100,
                       context: context,
                       controller: _bancoController,
                       label: 'Banco',
@@ -2002,6 +2051,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 160 : (telaMedia ? 160 : double.infinity),
                     child: _buildTextField(
+                      limite: 20,
                       context: context,
                       controller: _agenciaController,
                       label: 'Agência',
@@ -2012,6 +2062,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 200 : (telaMedia ? 200 : double.infinity),
                     child: _buildTextField(
+                      limite: 34,
                       context: context,
                       controller: _contaController,
                       label: 'Conta',
@@ -2022,6 +2073,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 240 : (telaMedia ? 240 : double.infinity),
                     child: _buildTextField(
+                      limite: 34,
                       context: context,
                       controller: _ibanController,
                       label: 'IBAN',
@@ -2032,6 +2084,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                     child: _buildTextField(
+                      limite: 64,
                       context: context,
                       controller: _swiftController,
                       label: 'SWIFT/BIC',
@@ -2042,6 +2095,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 220 : (telaMedia ? 220 : double.infinity),
                     child: _buildTextField(
+                      limite: 254,
                       context: context,
                       controller: _pixController,
                       label: 'Chave PIX',
@@ -2052,6 +2106,7 @@ class _CadastroColaboradorWebBodyState
                     width:
                         telaGrande ? 200 : (telaMedia ? 200 : double.infinity),
                     child: _buildTextField(
+                      limite: 1000,
                       context: context,
                       controller: _escopoDadosController,
                       label: 'Escopo de dados',

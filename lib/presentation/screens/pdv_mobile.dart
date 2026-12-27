@@ -1,3 +1,8 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
+import '../coordinators/fluxo_recebimento.dart' show RevisarRecebimento;
+import 'package:sixpos/core/services/controle_recebimento.dart';
+import '../components/mobile/recebimento_caixa_mobile.dart';
 import 'package:sixpos/core/utils/sale_amounts.dart';
 import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:sixpos/presentation/components/operator_lock_gate.dart';
@@ -99,7 +104,19 @@ class PdvMobileScreen extends StatefulWidget {
   State<PdvMobileScreen> createState() => _PdvMobileScreenState();
 }
 
-class _PdvMobileScreenState extends State<PdvMobileScreen> {
+class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    final venda = widget.vendaNaoLiquidada;
+    if (venda == null || !_editandoVendaNaoLiquidada || _enviando ||
+        tipo == CadastroAlterado.colaborador || !_podeReceber) return;
+    final escopo = _escopoContador;
+    final nome = venda.nomeClienteRevalidado(await _vendaNaoLiquidadaApiClient.listar());
+    if (mounted && escopo == _escopoContador && identical(venda, widget.vendaNaoLiquidada) && nome != null) {
+      setState(() => _clienteRevalidado = (venda, nome));
+    }
+  }
+
   static const double _cardRadius = 22;
   static const double _initialHeroRadius = 30;
   static const double _initialActionsRadius = 26;
@@ -112,6 +129,10 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   late final OperacaoService _operacaoService;
   late final CaixaService _caixaService;
+  (VendaNaoLiquidadaModel, String)? _clienteRevalidado;
+  String _nomeCliente(VendaNaoLiquidadaModel venda) =>
+      identical(_clienteRevalidado?.$1, venda) ? _clienteRevalidado!.$2 : venda.nomeCliente.trim();
+
   late final VendaNaoLiquidadaApiClient _vendaNaoLiquidadaApiClient;
   late final OperationalProcedureFlowCoordinator _procedureCoordinator;
   late final OperationalProcedureService _operationalProcedureService;
@@ -306,12 +327,12 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     return sessao != null && _sessaoCaixaAberta(sessao);
   }
 
-  Future<bool> _garantirCaixaAbertoParaVenda() async {
+  Future<bool> _garantirCaixaAbertoParaVenda({bool consultado = false}) async {
     if (_caixaAbertoParaVenda) {
       return true;
     }
 
-    if (!_carregandoSessaoCaixa) {
+    if (!consultado && !_carregandoSessaoCaixa) {
       await _carregarSessaoCaixa();
       if (_caixaAbertoParaVenda) {
         return true;
@@ -322,6 +343,20 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       return false;
     }
 
+    if (_erroSessaoCaixa || _carregandoSessaoCaixa) {
+      await avisoRecebimentoMobile(
+        context, 'closed', context.t('receiptFlow.unavailable'), '', ['done'],
+      );
+      return false;
+    }
+    final acao = await avisoRecebimentoMobile(
+      context,
+      'closed',
+      context.t('receiptFlow.closed'),
+      context.t('receiptFlow.openInfo'),
+      ['cancel', 'open'],
+    );
+    if (!mounted || acao != 'open') return false;
     await _abrirOperacoesCaixaMobile(paraVenda: true);
     return mounted && _podeReceber && _caixaAbertoParaVenda;
   }
@@ -593,6 +628,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       await _enviarVenda(receberDepois:false,formasPagamento:const <FormaPagamentoSelecionada>[]);
       return;
     }
+    if (!await _garantirCaixaAbertoParaVenda() || !mounted) return;
     final SixMobileRecebimentoResultado? resultado =
         await _abrirRecebimentoBottomSheet();
     if (resultado == null || !mounted || !_podeReceber) return;
@@ -616,8 +652,36 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   Future<SixMobileRecebimentoResultado?> _abrirRecebimentoBottomSheet() {
     final VendaNaoLiquidadaModel? venda = widget.vendaNaoLiquidada;
+    var sessaoRevisada = _idSessaoCaixaAtual;
     return SixMobileRecebimentoBottomSheet.show(
       context,
+      onConfirm: venda == null ? null : (_) async {
+        if (!mounted || !_podeReceber) {
+          throw const RevisarRecebimento(fechar: true);
+        }
+        await _carregarSessaoCaixa();
+        if (!mounted || !_podeReceber) {
+          throw const RevisarRecebimento(fechar: true);
+        }
+        if (_erroSessaoCaixa || _carregandoSessaoCaixa) {
+          await avisoRecebimentoMobile(
+            context, 'closed', context.t('receiptFlow.unavailable'), '', ['done'],
+          );
+          throw const RevisarRecebimento();
+        }
+        if (!await _garantirCaixaAbertoParaVenda(consultado: true)) {
+          throw const RevisarRecebimento();
+        }
+        if (!mounted) throw const RevisarRecebimento(fechar: true);
+        if (sessaoRevisada != _idSessaoCaixaAtual) {
+          sessaoRevisada = _idSessaoCaixaAtual;
+          await avisoRecebimentoMobile(
+            context, 'changed', context.t('receiptFlow.changed'),
+            context.t('receiptFlow.review'), ['done'],
+          );
+          throw const RevisarRecebimento();
+        }
+      },
       destinosFinanceiros: true,
       titulo:
           _editandoVendaNaoLiquidada
@@ -638,8 +702,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       contato:
           _editandoVendaNaoLiquidada &&
                   venda != null &&
-                  venda.nomeCliente.trim().isNotEmpty
-              ? venda.nomeCliente.trim()
+                  _nomeCliente(venda).isNotEmpty
+              ? _nomeCliente(venda)
               : null,
       valorOriginal: venda != null && !_podeVender ? venda.valorOriginal : _total,
       valorJaRecebido: venda != null && !_podeVender ? venda.valorOriginal - venda.valorAberto : 0,
@@ -831,17 +895,22 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
     final venda = widget.vendaNaoLiquidada!;
     setState(() => _enviando = true);
     try {
-      await _vendaNaoLiquidadaApiClient.liquidar(
-        idRecebimento: venda.idRecebimento,
-        input: LiquidarVendaNaoLiquidadaInput(
-          codigoTipoRecebimento: resultado.codigoTipoRecebimento,
-          valorRecebido: resultado.valor,
-          recebimentos: resultado.recebimentos,
-          itens: _podeVender
-              ? _itens.map((item) => item.toVendaNaoLiquidadaItem()).toList(growable: false)
-              : [],
-          observacao: resultado.observacao ?? 'Recebido pelo PDV mobile',
-          idSessaoCaixa: _idSessaoCaixaAtual,
+      await ControleRecebimento.executar(
+        referencia: 'VENDA:${venda.idRecebimento}',
+        saldo: venda.valorAberto,
+        sessao: _idSessaoCaixaAtual ?? '',
+        enviar: () => _vendaNaoLiquidadaApiClient.liquidar(
+          idRecebimento: venda.idRecebimento,
+          input: LiquidarVendaNaoLiquidadaInput(
+            codigoTipoRecebimento: resultado.codigoTipoRecebimento,
+            valorRecebido: resultado.valor,
+            recebimentos: resultado.recebimentos,
+            itens: _podeVender
+                ? _itens.map((item) => item.toVendaNaoLiquidadaItem()).toList(growable: false)
+                : [],
+            observacao: resultado.observacao ?? 'Recebido pelo PDV mobile',
+            idSessaoCaixa: _idSessaoCaixaAtual,
+          ),
         ),
       );
       await _vincularExecucoesPendentesAVendaExistente(venda);
@@ -851,7 +920,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (e) {
-      if (mounted) _mostrarSnack(e.toString().replaceAll('Exception: ', ''));
+      if (mounted) _mostrarSnack(ControleRecebimento.mensagemFalha(e, (key) => context.t(key)));
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
@@ -2529,6 +2598,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                           keyboardType: TextInputType.number,
                           textInputAction: TextInputAction.done,
                           inputFormatters: <TextInputFormatter>[
+                            const LimiteEntrada(LimiteEntrada.quantidade),
                             FilteringTextInputFormatter.digitsOnly,
                           ],
                           onChanged: (_) {

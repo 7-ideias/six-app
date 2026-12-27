@@ -1,3 +1,6 @@
+import 'domain/services/usuario/usuario_service.dart';
+import 'providers/usuario_provider.dart';
+import 'presentation/components/nomes_atuais.dart';
 import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:sixpos/presentation/components/operator_lock_gate.dart';
 import 'presentation/components/connection_gate.dart';
@@ -148,7 +151,16 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver, NomesAtuais<MyApp> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.cliente || UsuarioProvider().usuario == null ||
+        _revokedLogout != null || OperatorLock.instance.blocked) return;
+    final acesso = context.read<ColaboradorAutorizacoesProvider?>();
+    if (acesso?.empresaIdCarregada == null) return;
+    await UsuarioService().buscarDadosDoUsuario_atualizaProviders();
+  }
+
   @override
   Future<bool> didPopRoute() async => OperatorLock.instance.blocked || ConnectionGate.locked;
 

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -528,6 +529,7 @@ class SixoAppAuthField extends StatelessWidget {
   Widget build(BuildContext context) {
     final SixMobileColorScheme colors = context.sixMobileColors;
     return TextField(
+      inputFormatters: [LimiteEntrada(keyboardType == TextInputType.emailAddress ? LimiteEntrada.email : LimiteEntrada.senha)],
       controller: controller,
       focusNode: focusNode,
       obscureText: obscure,

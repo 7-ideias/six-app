@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
@@ -85,7 +86,7 @@ class _AtendimentoTecnicoReceberDialogState extends State<AtendimentoTecnicoRece
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
-      _mostrarMensagem('Não foi possível lançar o recebimento: $error');
+      _mostrarMensagem(context.t('receiptFlow.error'));
     } finally {
       if (mounted) setState(() => _salvando = false);
     }
@@ -136,12 +137,16 @@ class _AtendimentoTecnicoReceberDialogState extends State<AtendimentoTecnicoRece
             ),
             const SizedBox(height: 12),
             TextField(
+              inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
               controller: _valorController,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(labelText: context.t('interface.valorRecebido', fallback: 'Valor recebido')),
             ),
             const SizedBox(height: 12),
             TextField(
+              maxLength: 1000,
+              maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+              inputFormatters: [const LimiteEntrada(1000)],
               controller: _observacaoController,
               minLines: 2,
               maxLines: 4,

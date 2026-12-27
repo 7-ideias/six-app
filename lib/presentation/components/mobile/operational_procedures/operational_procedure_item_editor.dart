@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/operational_procedure_models.dart';
 import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
@@ -70,6 +71,9 @@ class _OperationalProcedureItemEditorSheetState
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             TextFormField(
+              maxLength: 120,
+              maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+              inputFormatters: [const LimiteEntrada(120)],
               controller: _titleController,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
@@ -90,6 +94,9 @@ class _OperationalProcedureItemEditorSheetState
             ),
             SizedBox(height: 12),
             TextFormField(
+              maxLength: 2000,
+              maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+              inputFormatters: [const LimiteEntrada(2000)],
               controller: _guidanceController,
               minLines: 2,
               maxLines: 4,
@@ -271,6 +278,9 @@ class _TypeSpecificFields extends StatelessWidget {
       children.addAll(<Widget>[
         SizedBox(height: 12),
         TextFormField(
+          maxLength: 200,
+          maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+          inputFormatters: [const LimiteEntrada(200)],
           controller: placeholderController,
           decoration: InputDecoration(
             labelText: context.t(
@@ -285,6 +295,9 @@ class _TypeSpecificFields extends StatelessWidget {
       children.addAll(<Widget>[
         SizedBox(height: 12),
         TextFormField(
+          maxLength: 30,
+          maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+          inputFormatters: [const LimiteEntrada(30)],
           controller: unitController,
           decoration: InputDecoration(
             labelText: context.t(
@@ -438,6 +451,9 @@ class _ChoiceOptionsEditorState extends State<_ChoiceOptionsEditor> {
                 children: <Widget>[
                   Expanded(
                     child: TextField(
+                      maxLength: 200,
+                      maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                      inputFormatters: [const LimiteEntrada(200)],
                       controller: entry.value,
                       decoration: InputDecoration(
                         labelText: OperationalProcedureI18n.optionNumber(

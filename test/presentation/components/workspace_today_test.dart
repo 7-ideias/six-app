@@ -85,6 +85,23 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(find.text('Meu dia'), findsOneWidget);
+            final order = tester
+                .widgetList<Widget>(
+                  find.byWidgetPredicate(
+                    (w) => w.key is ValueKey<WorkspaceHomeSection>,
+                  ),
+                )
+                .map((w) => (w.key as ValueKey<WorkspaceHomeSection>).value);
+            expect(order, [
+              WorkspaceHomeSection.cash,
+              WorkspaceHomeSection.financial,
+              WorkspaceHomeSection.technicalServices,
+              WorkspaceHomeSection.stock,
+              WorkspaceHomeSection.reservations,
+            ]);
+            if (mobile) {
+              expect(find.byType(ActionChip), findsNWidgets(3));
+            }
             expect(find.text('A receber hoje'), findsOneWidget);
             expect(find.text('Recebimentos atrasados'), findsOneWidget);
             expect(find.text('Caixa aberto'), findsOneWidget);

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../../core/services/alteracoes_pessoas.dart';
+
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:http/http.dart' as http;
 
@@ -114,7 +116,7 @@ class HttpColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
       return const <ColaboradorUsuarioResumo>[];
     }
 
-    final dynamic data = jsonDecode(response.body);
+    final dynamic data = jsonDecode(utf8.decode(response.bodyBytes));
     final List<dynamic> rawList;
     if (data is List<dynamic>) {
       rawList = data;
@@ -248,7 +250,7 @@ class HttpColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
       );
     }
 
-    final dynamic data = jsonDecode(response.body);
+    final dynamic data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data is! Map<String, dynamic>) {
       throw ColaboradorUsuarioApiException(
         statusCode: response.statusCode,
@@ -343,7 +345,7 @@ class HttpColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
       );
     }
 
-    final dynamic data = jsonDecode(response.body);
+    final dynamic data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data is Map<String, dynamic>) {
       return data;
     }
@@ -400,6 +402,7 @@ class HttpColaboradorUsuarioApiClient implements ColaboradorUsuarioApiClient {
         body: response.body,
       );
     }
+    AlteracoesPessoas.informar(headers['idUnicoDaEmpresa'], CadastroAlterado.colaborador);
     final enviadas = payload['objAutorizacoes'];
     if (enviadas is Map<String, dynamic>) {
       final id =

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -190,6 +191,9 @@ class _DocumentoEditorWebPageState extends State<DocumentoEditorWebPage> {
           ),
           const SizedBox(height: 16),
           TextField(
+            maxLength: 120,
+            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+            inputFormatters: [const LimiteEntrada(120)],
             controller: _nomeController,
             decoration: InputDecoration(
               labelText: _t(
@@ -202,6 +206,9 @@ class _DocumentoEditorWebPageState extends State<DocumentoEditorWebPage> {
           ),
           const SizedBox(height: 12),
           TextField(
+            maxLength: 500,
+            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+            inputFormatters: [const LimiteEntrada(500)],
             controller: _descricaoController,
             maxLines: 2,
             decoration: InputDecoration(
@@ -709,6 +716,9 @@ class _DocumentoEditorWebPageState extends State<DocumentoEditorWebPage> {
                     ChaveVinculoDocumento.textoLivre) ...<Widget>[
               const SizedBox(height: 12),
               TextFormField(
+                maxLength: 4000,
+                maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                inputFormatters: [const LimiteEntrada(4000)],
                 key: ValueKey<String>('texto-${elemento.id}'),
                 initialValue: elemento.propriedades['texto']?.toString() ?? '',
                 maxLines: 3,
@@ -841,6 +851,7 @@ class _DocumentoEditorWebPageState extends State<DocumentoEditorWebPage> {
               ),
               const SizedBox(height: 12),
               TextFormField(
+                inputFormatters: [const LimiteEntrada(9)],
                 key: ValueKey<String>(
                   'cor-${elemento.id}-${elemento.propriedades['cor']}',
                 ),
@@ -943,6 +954,7 @@ class _DocumentoEditorWebPageState extends State<DocumentoEditorWebPage> {
     required double valor,
     required ValueChanged<double> aoAlterar,
   }) => TextFormField(
+    inputFormatters: [const LimiteEntrada(16)],
     key: ValueKey<String>('$label-${valor.toStringAsFixed(2)}'),
     initialValue: valor.toStringAsFixed(1),
     keyboardType: const TextInputType.numberWithOptions(decimal: true),

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -364,6 +365,7 @@ class _AgendaCentroCustoCreateDialogState
                     ),
                     const SizedBox(height: 22),
                     _buildTextField(
+                      limite: 120,
                       controller: _nomeController,
                       focusNode: _nomeFocusNode,
                       label: context.t(
@@ -375,6 +377,7 @@ class _AgendaCentroCustoCreateDialogState
                     ),
                     const SizedBox(height: 12),
                     _buildTextField(
+                      limite: 30,
                       controller: _codigoController,
                       label: context.t(
                         'agenda.costCenter.codeLabel',
@@ -474,6 +477,7 @@ class _AgendaCentroCustoCreateDialogState
   }
 
   Widget _buildTextField({
+    required int limite,
     required TextEditingController controller,
     required String label,
     required IconData icon,
@@ -483,6 +487,7 @@ class _AgendaCentroCustoCreateDialogState
   }) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     return TextField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       focusNode: focusNode,
       autofocus: autofocus,

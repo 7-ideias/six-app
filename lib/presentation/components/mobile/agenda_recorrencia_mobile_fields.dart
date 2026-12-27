@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/agenda_financeira_recorrencia.dart';
@@ -194,6 +195,7 @@ class AgendaRecorrenciaMobileFields extends StatelessWidget {
             ),
             if (config.termino == 'QUANTIDADE')
               TextFormField(
+                inputFormatters: [const LimiteEntrada(5)],
                 initialValue: config.quantidade.toString(),
                 enabled: enabled,
                 keyboardType: TextInputType.number,

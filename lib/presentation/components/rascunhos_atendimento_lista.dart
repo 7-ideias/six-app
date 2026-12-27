@@ -9,11 +9,13 @@ class RascunhosAtendimentoLista extends StatelessWidget {
   const RascunhosAtendimentoLista({
     super.key,
     required this.itens,
+    this.nomesClientes = const {},
     required this.retomar,
     required this.novo,
   });
 
   final List<RascunhoAtendimento> itens;
+  final Map<String, String> nomesClientes;
   final ValueChanged<RascunhoAtendimento> retomar;
   final VoidCallback novo;
 
@@ -27,7 +29,7 @@ class RascunhosAtendimentoLista extends StatelessWidget {
         for (final item in itens)
           ListTile(
             leading: const Icon(Icons.edit_note),
-            title: Text(item.dados['nomeCliente'] as String? ?? context.t('os.draft.unnamed')),
+            title: Text(item.nomeClienteAtual(nomesClientes) ?? context.t('os.draft.unnamed')),
             subtitle: Text([
               '${context.t('os.draft.step')} ${(item.dados['etapa'] as int) + 1}/5',
               formatos.formatDateTime(DateTime.parse(item.atualizadoEm)),

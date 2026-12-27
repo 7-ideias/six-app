@@ -384,6 +384,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                 required: true,
                 flex: 2,
                 child: TextFormField(
+                  inputFormatters: [const LimiteEntrada(100)],
                   key: ValueKey<String>(
                     'documento-${compra.id}-${compra.numeroDocumento}',
                   ),
@@ -404,6 +405,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
               _buildLabeledField(
                 label: context.comprasT('compras.field.series'),
                 child: TextFormField(
+                  inputFormatters: [const LimiteEntrada(30)],
                   key: ValueKey<String>(
                     'serie-${compra.id}-${compra.serieDocumento}',
                   ),
@@ -451,6 +453,9 @@ extension _ComprasWebEditor on _ComprasWebPageState {
           const SizedBox(height: 16),
           _CompraFieldLabel(text: context.comprasT('compras.field.notes')),
           TextFormField(
+            maxLength: 2000,
+            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+            inputFormatters: [const LimiteEntrada(2000)],
             key: ValueKey<String>('notas-${compra.id}-${compra.observacoes}'),
             initialValue: compra.observacoes,
             enabled: editavel,
@@ -792,6 +797,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                     decimal: true,
                   ),
                   inputFormatters: <TextInputFormatter>[
+                    const LimiteEntrada(LimiteEntrada.quantidade),
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                   ],
                   decoration: _inputDecoration(tokens),
@@ -979,6 +985,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                     style: theme.textTheme.titleSmall),
                 const SizedBox(height: 8),
                 TextFormField(
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                   key: ValueKey('cotacao-${compra.id}-${compra.moeda}'),
                   initialValue: compra.cotacaoInformada ? _numeroEditavel(compra.cotacao) : '',
                   enabled: editavel,
@@ -1154,6 +1161,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                         enabled: editavel && !compra.jaPago,
                         keyboardType: TextInputType.number,
                         inputFormatters: <TextInputFormatter>[
+                          const LimiteEntrada(3),
                           FilteringTextInputFormatter.digitsOnly,
                         ],
                         decoration: _inputDecoration(tokens),
@@ -1206,6 +1214,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                       label: context.comprasT('compras.field.financialNotes'),
                       flex: 3,
                       child: TextFormField(
+                        inputFormatters: [const LimiteEntrada(1000)],
                         key: ValueKey<String>(
                           'financeiro-notas-${compra.id}-${compra.observacaoFinanceira}',
                         ),
@@ -2044,6 +2053,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
       enabled: enabled,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: <TextInputFormatter>[
+        const LimiteEntrada(LimiteEntrada.valor),
         FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
       ],
       decoration: _inputDecoration(tokens).copyWith(
@@ -2091,6 +2101,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                   child: Column(
                     children: <Widget>[
                       TextField(
+                        inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                         controller: busca,
                         autofocus: true,
                         onChanged: (_) => setDialogState(() {}),
@@ -2250,6 +2261,9 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     TextFormField(
+                      maxLength: LimiteEntrada.nome,
+                      maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                      inputFormatters: [const LimiteEntrada(LimiteEntrada.nome)],
                       controller: nome,
                       autofocus: true,
                       decoration: InputDecoration(
@@ -2264,6 +2278,9 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
+                      maxLength: LimiteEntrada.documento,
+                      maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                      inputFormatters: [const LimiteEntrada(LimiteEntrada.documento)],
                       controller: documento,
                       decoration: InputDecoration(
                         labelText: context.comprasT(
@@ -2277,6 +2294,9 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                       children: <Widget>[
                         Expanded(
                           child: TextFormField(
+                            maxLength: LimiteEntrada.email,
+                            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                            inputFormatters: [const LimiteEntrada(LimiteEntrada.email)],
                             controller: email,
                             keyboardType: TextInputType.emailAddress,
                             decoration: InputDecoration(
@@ -2290,6 +2310,9 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                         const SizedBox(width: 12),
                         Expanded(
                           child: TextFormField(
+                            maxLength: LimiteEntrada.telefone,
+                            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                            inputFormatters: [const LimiteEntrada(LimiteEntrada.telefone)],
                             controller: telefone,
                             keyboardType: TextInputType.phone,
                             decoration: InputDecoration(
@@ -2395,6 +2418,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                   child: Column(
                     children: <Widget>[
                       TextField(
+                        inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                         controller: busca,
                         autofocus: true,
                         onChanged: (_) => setDialogState(() {}),
@@ -2575,6 +2599,9 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         TextFormField(
+                          maxLength: 255,
+                          maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                          inputFormatters: [const LimiteEntrada(255)],
                           controller: descricao,
                           autofocus: true,
                           decoration: InputDecoration(
@@ -2591,6 +2618,9 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
+                          maxLength: 80,
+                          maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                          inputFormatters: [const LimiteEntrada(80)],
                           controller: codigo,
                           decoration: InputDecoration(
                             labelText: context.comprasT(
@@ -2610,6 +2640,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                                       decimal: true,
                                     ),
                                 inputFormatters: <TextInputFormatter>[
+                                  const LimiteEntrada(LimiteEntrada.quantidade),
                                   FilteringTextInputFormatter.allow(
                                     RegExp(r'[0-9.,]'),
                                   ),
@@ -2662,6 +2693,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                                       decimal: true,
                                     ),
                                 inputFormatters: <TextInputFormatter>[
+                                  const LimiteEntrada(LimiteEntrada.valor),
                                   FilteringTextInputFormatter.allow(
                                     RegExp(r'[0-9.,]'),
                                   ),
@@ -2767,6 +2799,9 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                   Text(context.comprasT('compras.cancel.description')),
                   const SizedBox(height: 14),
                   TextField(
+                    maxLength: 500,
+                    maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                    inputFormatters: [const LimiteEntrada(500)],
                     controller: motivo,
                     autofocus: true,
                     minLines: 3,

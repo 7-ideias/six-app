@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -25,7 +26,12 @@ class AtendimentoTecnicoStatusPublicoPage extends StatefulWidget {
 }
 
 class _AtendimentoTecnicoStatusPublicoPageState
-    extends State<AtendimentoTecnicoStatusPublicoPage> {
+    extends State<AtendimentoTecnicoStatusPublicoPage> with NomesAtuais<AtendimentoTecnicoStatusPublicoPage> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.ambos) _recarregar();
+  }
+
   static const List<String> _diasSemanaAtendimentoPublico = <String>[
     'MONDAY',
     'TUESDAY',

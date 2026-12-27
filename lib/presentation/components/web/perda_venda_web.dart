@@ -4,7 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../../l10n/six_i18n.dart';
 import '../../../providers/locale_settings_provider.dart';
 import '../../../data/models/venda_nao_liquidada_models.dart';
-import '../../../data/services/caixa/caixa_api_client.dart';
+import 'six_web_recebimento_caixa_dialog.dart';
 import '../../../data/services/caixa/venda_nao_liquidada_api_client.dart';
 import 'six_web_modal_route.dart';
 import 'six_web_recebimento_dialog.dart';
@@ -23,14 +23,8 @@ Future<bool> alterarPerdaWeb(
   final erro = context.t('loss.failed');
   try {
     if (acao == 'RECUPERAR_PERDA') {
-      final sessao = await HttpCaixaApiClient().getSessaoAtual();
-      if (!context.mounted) return false;
-      if (sessao == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.t('pdv.openForPayment'))),
-        );
-        return false;
-      }
+      final fluxo=fluxoWeb(context);
+      if(!await fluxo.preparar()||!context.mounted)return false;
       final resultado = await SixWebRecebimentoDialog.show(
         context,
         titulo: label,
@@ -48,7 +42,7 @@ Future<bool> alterarPerdaWeb(
                 valorRecebido: r.valor,
                 codigoTipoRecebimento: r.codigoTipoRecebimento,
                 recebimentos: r.recebimentos,
-                idSessaoCaixa: sessao.idSessaoCaixa,
+                idSessaoCaixa: fluxo.sessao!,
                 observacao: r.observacao,
               ),
             ),

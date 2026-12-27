@@ -1,3 +1,5 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
+import '../../coordinators/fluxo_recebimento.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -204,6 +206,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
   String _centroCustoNome = '';
   bool _centroAlterado = false;
   bool _sucesso = false;
+  late double _saldoRevisado = widget.valorAberto;
   double get _totalInformado =>
       _formas.fold(0, (sum, f) => sum + _parseValor(f.controller.text));
   bool get _valoresValidos =>
@@ -225,7 +228,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       widget.permitirAjustes ? _parseValor(_acrescimoController.text) : 0;
   int _centavos(double valor) => (valor * 100).round();
   double get _valorAjustado =>
-      (_centavos(widget.valorAberto) +
+      (_centavos(_saldoRevisado) +
           _centavos(_acrescimo) -
           _centavos(_desconto)) /
       100;
@@ -316,7 +319,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
         opcao: _resolverInicial(_opcoes),
         controller: TextEditingController(
           text: _tipo == SixWebRecebimentoTipo.total
-              ? _formatarValorDigitavel(widget.valorAberto)
+              ? _formatarValorDigitavel(_saldoRevisado)
               : '',
         ),
       ),
@@ -582,7 +585,13 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
         ),
       );
       if (mounted) Navigator.of(context).pop(resultado);
-    } catch (_) {
+     } on RevisarRecebimento catch(e) {
+        if(!mounted)return;
+        if(e.fechar){Navigator.of(context).pop();return;}
+        _saldoRevisado=e.saldo??_saldoRevisado;
+        setState((){_processando=false;_erroValor=context.t('receiptFlow.review');});
+        return;
+      } catch (_) {
       if (mounted && widget.fecharAoFalhar) {
         Navigator.of(context).pop();
         return;
@@ -985,6 +994,9 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                           ],
                                           const SizedBox(height: 14),
                                           TextField(
+                                            maxLength: LimiteEntrada.observacao,
+                                            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                                            inputFormatters: [const LimiteEntrada(LimiteEntrada.observacao)],
                                             controller: _observacaoController,
                                             minLines: 2,
                                             maxLines: 3,
@@ -1149,7 +1161,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
             'recebimento.valorEmAberto',
             fallback: 'Valor em aberto',
           ),
-          value: _formatarMoeda(widget.valorAberto),
+          value: _formatarMoeda(_saldoRevisado),
         ),
         _buildSummaryPill(
           theme: theme,
@@ -1377,6 +1389,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
             children: <Widget>[
               Expanded(
                 child: TextField(
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                   key: ValueKey('settlement-method-$index'),
                   controller: forma.controller,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -1648,6 +1661,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       (sum, f) => sum + _parseValor(f.controller.text),
     );
     Widget campo(String key, TextEditingController controller) => TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
       key: ValueKey('settlement-$key'),
       controller: controller,
       enabled: !_processando,

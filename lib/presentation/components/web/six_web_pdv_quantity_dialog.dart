@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
 
@@ -377,6 +378,7 @@ class _SixWebPdvQuantityDialogState extends State<SixWebPdvQuantityDialog>
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
             inputFormatters: <TextInputFormatter>[
+              const LimiteEntrada(LimiteEntrada.quantidade),
               FilteringTextInputFormatter.digitsOnly,
             ],
             onChanged: (_) {
