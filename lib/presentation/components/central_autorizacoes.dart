@@ -86,6 +86,12 @@ Future<(String,int,double?)?> _detalhes(BuildContext c, {required String nome, b
     ]));
 }
 
+bool precoAutorizadoValido(ProdutoModel produto, PedidoPreco pedido) {
+  final valor = double.tryParse(pedido['valor'].toString());
+  return valor != null && valor.isFinite &&
+      (valor > 0 || (produto.tipoProduto == 'SERVICO' && valor == 0));
+}
+
 class VendaAutorizada {
   String id = _idVenda();
   final Map<String,PedidoPreco> especiais = {};
@@ -159,6 +165,10 @@ class VendaAutorizada {
     try {
       final k=p.id??p.codigoDeBarras;
       var d=especiais[k];
+      if (d != null && !precoAutorizadoValido(p, d)) {
+        especiais.remove(k);
+        d = null;
+      }
       if(d!=null && qt>(d['quantidade'] as int)){
         if(!await confirmarCatalogo(c,c.t('six.over')) || !c.mounted) return null;
         d=null;
@@ -166,7 +176,7 @@ class VendaAutorizada {
       if(d==null && (p.precoPendente || p.precoVenda<=0 || especiais.containsKey(k))){
         final acesso=c.read<ColaboradorAutorizacoesProvider?>();
         final opcoes=[
-          if(permiteCatalogo(c,'VENDA_GRATIS')) 'free',
+          if(p.tipoProduto == 'SERVICO' && permiteCatalogo(c,'VENDA_GRATIS')) 'free',
           if(permiteCatalogo(c,'VENDA_PRECO')) 'saleOnly',
           if(acesso?.podeCadastrarTipo(p.tipoProduto)==true) 'permanent',
           'request',
@@ -206,6 +216,10 @@ class VendaAutorizada {
           _aviso(c, 'wait');
           return null;
         }
+        if (!precoAutorizadoValido(p, d)) {
+          _aviso(c, 'invalid');
+          return null;
+        }
         especiais[k]=d;
         if(d['alerta']==true && p.custoReferencia==null && !await confirmarCatalogo(c,c.t('six.confirmBelow')))return null;
         return p.copyWith(precoVenda:double.parse(d['valor'].toString()));
@@ -237,6 +251,10 @@ Future<void> abrirAutorizacoes(BuildContext c, {String? pedido, VendaAutorizada?
     }catch(_){if(c.mounted)_aviso(c,'retry');return;}
   }
   if(!c.mounted || !venda.corresponde(d))return;
+  if (!precoAutorizadoValido(produto, d)) {
+    _aviso(c, 'invalid');
+    return;
+  }
   if(!await confirmarCatalogo(c,c.t('six.include')) || !venda.corresponde(d) || !c.mounted) return;
   venda.especiais[d['produto'] as String]=d;
   await incluir(produto);
