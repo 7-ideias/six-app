@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/data/models/instituicao_open_finance_model.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
@@ -79,6 +80,7 @@ class _MarcaFinanceiraMobileSelectorState
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: TextField(
+              inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
               key: const ValueKey('financial-brand-mobile-search'),
               controller: _busca,
               autofocus: true,

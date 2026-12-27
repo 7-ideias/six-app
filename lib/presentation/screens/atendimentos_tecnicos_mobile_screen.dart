@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import '../../domain/services/atendimento_tecnico/ordenacao_assistencia.dart';
@@ -907,6 +908,7 @@ class _AtendimentosTecnicosMobileScreenState
 
   Widget _querySearchBar() {
     return TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
       controller: _searchController,
       decoration: InputDecoration(
         hintText: _t(
@@ -4696,6 +4698,7 @@ class _FiltrosAvancadosAtendimentosTecnicosMobileSheetState
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 18),
           child: TextField(
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
             controller: _tecnicoSearchController,
             onChanged: (String value) => setState(() => _tecnicoSearch = value),
             decoration: InputDecoration(
@@ -5887,6 +5890,7 @@ class _TecnicoFiltroMobileSheetState extends State<_TecnicoFiltroMobileSheet> {
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 18),
                   child: TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                     controller: _searchController,
                     onChanged:
                         (String value) => setState(() => _filter = value),
@@ -6234,6 +6238,9 @@ class _AssinaturaDispositivoMobileSheetState
                 ),
                 SizedBox(height: 16),
                 TextField(
+                  maxLength: LimiteEntrada.nome,
+                  maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.nome)],
                   controller: _nomeController,
                   textInputAction: TextInputAction.next,
                   decoration: _decoration(
@@ -6245,6 +6252,9 @@ class _AssinaturaDispositivoMobileSheetState
                 ),
                 SizedBox(height: 10),
                 TextField(
+                  maxLength: LimiteEntrada.documento,
+                  maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.documento)],
                   controller: _documentoController,
                   textInputAction: TextInputAction.next,
                   decoration: _decoration(
@@ -6292,6 +6302,9 @@ class _AssinaturaDispositivoMobileSheetState
                   ),
                 ),
                 TextField(
+                  maxLength: 1000,
+                  maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                  inputFormatters: [const LimiteEntrada(1000)],
                   controller: _observacaoController,
                   minLines: 2,
                   maxLines: 3,
@@ -6539,6 +6552,7 @@ class _StatusAtendimentoMobileSheetState
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 18),
                   child: TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                     controller: _searchController,
                     onChanged:
                         (String value) => setState(() => _filter = value),
@@ -6592,6 +6606,9 @@ class _StatusAtendimentoMobileSheetState
                 Padding(
                   padding: EdgeInsets.fromLTRB(18, 0, 18, 12),
                   child: TextField(
+                    maxLength: 1000,
+                    maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                    inputFormatters: [const LimiteEntrada(1000)],
                     controller: _observacaoController,
                     minLines: 2,
                     maxLines: 3,

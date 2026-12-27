@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -155,6 +156,7 @@ class AgendaRecorrenciaWebFields extends StatelessWidget {
                   SizedBox(
                     width: 250,
                     child: TextFormField(
+                      inputFormatters: [const LimiteEntrada(5)],
                       initialValue: config.quantidade.toString(),
                       enabled: enabled,
                       keyboardType: TextInputType.number,

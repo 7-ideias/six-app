@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -367,6 +368,9 @@ class _StatusAtendimentoTecnicoConfigWebPageState
   ) {
     final fields = <Widget>[
       TextField(
+        maxLength: 80,
+        maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+        inputFormatters: [const LimiteEntrada(80)],
         controller: _ptControllers[item.statusCodigo],
         decoration: InputDecoration(
           labelText: context.t('interface.nomeEmPortugues', fallback: 'Nome em português'),
@@ -374,6 +378,9 @@ class _StatusAtendimentoTecnicoConfigWebPageState
         ),
       ),
       TextField(
+        maxLength: 80,
+        maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+        inputFormatters: [const LimiteEntrada(80)],
         controller: _enControllers[item.statusCodigo],
         decoration: InputDecoration(
           labelText: context.t('interface.nomeEmIngles', fallback: 'Nome em inglês'),
@@ -381,6 +388,9 @@ class _StatusAtendimentoTecnicoConfigWebPageState
         ),
       ),
       TextField(
+        maxLength: 80,
+        maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+        inputFormatters: [const LimiteEntrada(80)],
         controller: _esControllers[item.statusCodigo],
         decoration: InputDecoration(
           labelText: context.t('interface.nomeEmEspanhol', fallback: 'Nome em espanhol'),

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../coordinators/fluxo_recebimento.dart';
 import 'package:sixpos/data/models/agenda_financeira_baixa_model.dart';
 import 'package:sixpos/core/services/agenda_financeira_lancamento_service.dart';
@@ -650,6 +651,7 @@ class _SixMobileRecebimentoBottomSheetState
           children: [
             Expanded(
               child: TextField(
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                 key: const ValueKey('agenda-discount'),
                 controller: _desconto,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -664,6 +666,7 @@ class _SixMobileRecebimentoBottomSheetState
             const SizedBox(width: 12),
             Expanded(
               child: TextField(
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                 key: const ValueKey('agenda-surcharge'),
                 controller: _acrescimo,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -711,6 +714,7 @@ class _SixMobileRecebimentoBottomSheetState
               onChanged: (centro) => setState(() => _centroId = centro?.id),
             ),
             TextField(
+              inputFormatters: [const LimiteEntrada(255)],
               controller: _contato,
               readOnly: !dados.contatoEditavel,
               decoration: InputDecoration(
@@ -746,6 +750,9 @@ class _SixMobileRecebimentoBottomSheetState
                 '${context.t('agenda.settlementEdit.competence')}: ${MaterialLocalizations.of(context).formatMonthYear(dados.competencia!)}',
               ),
             TextField(
+              maxLength: LimiteEntrada.observacao,
+              maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+              inputFormatters: [const LimiteEntrada(LimiteEntrada.observacao)],
               controller: _notaLancamento,
               maxLines: 3,
               decoration: InputDecoration(
@@ -881,6 +888,9 @@ class _SixMobileRecebimentoBottomSheetState
                                 _formasRecebimentoSection(),
                                 const SizedBox(height: 14),
                                 TextField(
+                                  maxLength: LimiteEntrada.observacao,
+                                  maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                                  inputFormatters: [const LimiteEntrada(LimiteEntrada.observacao)],
                                   controller: _observacaoController,
                                   minLines: 2,
                                   maxLines: 3,
@@ -1506,6 +1516,7 @@ class _SixMobileRecebimentoBottomSheetState
             children: <Widget>[
               Expanded(
                 child: TextField(
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                   controller: forma.controller,
                   focusNode: forma.focusNode,
                   keyboardType: const TextInputType.numberWithOptions(

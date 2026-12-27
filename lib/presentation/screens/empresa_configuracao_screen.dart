@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -450,6 +451,7 @@ class _EmpresaConfiguracaoFormState extends State<EmpresaConfiguracaoForm> {
                 SizedBox(
                   width: larguraCampo,
                   child: _buildTextField(
+                    limite: LimiteEntrada.nome,
                     controller: _nomeEmpresaController,
                     label: context.t(
                       'empresa.configuracao.legalName',
@@ -475,6 +477,7 @@ class _EmpresaConfiguracaoFormState extends State<EmpresaConfiguracaoForm> {
                 SizedBox(
                   width: larguraCampo,
                   child: _buildTextField(
+                    limite: LimiteEntrada.nome,
                     controller: _nomeFantasiaController,
                     label: context.t(
                       'empresa.configuracao.tradeName',
@@ -490,6 +493,7 @@ class _EmpresaConfiguracaoFormState extends State<EmpresaConfiguracaoForm> {
                 SizedBox(
                   width: larguraCampo,
                   child: _buildTextField(
+                    limite: LimiteEntrada.documento,
                     controller: _documentoController,
                     label: context.t(
                       'empresa.configuracao.document',
@@ -553,6 +557,7 @@ class _EmpresaConfiguracaoFormState extends State<EmpresaConfiguracaoForm> {
   }
 
   Widget _buildTextField({
+    required int limite,
     required TextEditingController controller,
     required String label,
     required String hint,
@@ -561,6 +566,7 @@ class _EmpresaConfiguracaoFormState extends State<EmpresaConfiguracaoForm> {
     TextInputType? keyboardType,
   }) {
     return TextFormField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       keyboardType: keyboardType,
       textInputAction: TextInputAction.next,

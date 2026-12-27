@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/data/models/permissao_colaborador.dart';
@@ -1232,6 +1233,7 @@ class _ColaboradorConviteWebBodyState extends State<ColaboradorConviteWebBody> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
+          inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
           controller: _buscaPermissao,
           onChanged: (_) => setState(() {}),
           decoration: _decoration(

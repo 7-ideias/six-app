@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/pendencias_recebimento.dart';
 import '../components/web/six_web_recebimento_caixa_dialog.dart';
 import '../components/cash_calendar.dart';
@@ -1869,6 +1870,9 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage>
             width: double.infinity,
             label: 'Observação do fechamento',
             child: TextField(
+              maxLength: 1000,
+              maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+              inputFormatters: [const LimiteEntrada(1000)],
               controller: _fechamentoObservacaoController,
               maxLines: 3,
               decoration: _inputDecoration(
@@ -2112,6 +2116,7 @@ class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage>
     String? prefix,
   }) {
     return TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
       controller: controller,
       decoration: _inputDecoration(theme, hint: hint, prefixText: prefix),
     );

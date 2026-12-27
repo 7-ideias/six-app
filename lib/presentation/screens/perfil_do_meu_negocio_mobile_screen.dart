@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/config/app_config.dart';
@@ -392,12 +393,14 @@ class _PerfilDoMeuNegocioMobileScreenState
         _buildLogoCard(),
         const SizedBox(height: 14),
         _buildTextField(
+          limite: LimiteEntrada.nome,
           controller: _nomeEmpresaController,
           label: 'Nome da empresa',
           icon: Icons.store_mall_directory_outlined,
         ),
         const SizedBox(height: 12),
         _buildTextField(
+          limite: 32,
           controller: _cnpjController,
           label: 'CNPJ',
           icon: Icons.receipt_long_outlined,
@@ -405,6 +408,7 @@ class _PerfilDoMeuNegocioMobileScreenState
         ),
         const SizedBox(height: 12),
         _buildTextField(
+          limite: LimiteEntrada.nome,
           controller: _razaoSocialController,
           label: 'Razão social',
           icon: Icons.business_outlined,
@@ -437,11 +441,13 @@ class _PerfilDoMeuNegocioMobileScreenState
         ),
         const SizedBox(height: 14),
         _buildTextField(
+          limite: 160,
           label: 'Qual é o slogan da sua empresa?',
           icon: Icons.campaign_outlined,
         ),
         const SizedBox(height: 12),
         _buildTextField(
+          limite: 4000,
           label: 'Qual é a história da sua empresa?',
           icon: Icons.history_edu_outlined,
           maxLines: 3,
@@ -449,6 +455,7 @@ class _PerfilDoMeuNegocioMobileScreenState
         ),
         const SizedBox(height: 12),
         _buildTextField(
+          limite: 500,
           label: 'Qual é a sua mensagem de agradecimento?',
           icon: Icons.volunteer_activism_outlined,
         ),
@@ -544,6 +551,7 @@ class _PerfilDoMeuNegocioMobileScreenState
   }
 
   Widget _buildTextField({
+    required int limite,
     TextEditingController? controller,
     required String label,
     required IconData icon,
@@ -551,6 +559,7 @@ class _PerfilDoMeuNegocioMobileScreenState
     int maxLines = 1,
   }) {
     return TextField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       keyboardType: keyboardType,
       maxLines: maxLines,

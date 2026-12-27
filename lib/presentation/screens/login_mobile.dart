@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
 import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
@@ -705,6 +706,7 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
                         child: Semantics(
                           label: emailLabel,
                           child: TextField(
+                            inputFormatters: [const LimiteEntrada(LimiteEntrada.email)],
                             controller: _loginController,
                             focusNode: _emailFocusNode,
                             cursorColor: SixMobilePalette.brandBlue,
@@ -746,6 +748,7 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
                 child: Semantics(
                   label: passwordLabel,
                   child: TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.senha)],
                     controller: _passwordController,
                     focusNode: _passwordFocusNode,
                     cursorColor: SixMobilePalette.brandBlue,

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -777,6 +778,9 @@ class _TipoRecebimentoEditDialogState
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
+                  maxLength: 120,
+                  maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                  inputFormatters: [const LimiteEntrada(120)],
                   controller: _descricaoController,
                   decoration: InputDecoration(
                     labelText: context.t('interface.descricaoDeExibicao', fallback: 'Descrição de exibição'),
@@ -793,6 +797,7 @@ class _TipoRecebimentoEditDialogState
                   children: <Widget>[
                     Expanded(
                       child: TextFormField(
+                        inputFormatters: [const LimiteEntrada(5)],
                         controller: _ordemController,
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
@@ -804,6 +809,7 @@ class _TipoRecebimentoEditDialogState
                     const SizedBox(width: 12),
                     Expanded(
                       child: TextFormField(
+                        inputFormatters: [const LimiteEntrada(9)],
                         controller: _corController,
                         decoration: InputDecoration(
                           labelText: context.t('interface.corHex', fallback: 'Cor HEX'),

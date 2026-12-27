@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:io' show Platform;
 
 import 'package:flutter/cupertino.dart';
@@ -21,6 +22,7 @@ class CustomTextFormField extends StatelessWidget {
   Widget build(BuildContext context) {
     if (Platform.isIOS) {
       return CupertinoTextField(
+        inputFormatters: [LimiteEntrada(isPassword ? LimiteEntrada.senha : LimiteEntrada.email)],
         controller: controller,
         placeholder: label,
         obscureText: isPassword,
@@ -37,6 +39,7 @@ class CustomTextFormField extends StatelessWidget {
     }
 
     return TextFormField(
+      inputFormatters: [LimiteEntrada(isPassword ? LimiteEntrada.senha : LimiteEntrada.email)],
       controller: controller,
       obscureText: isPassword,
       decoration: InputDecoration(

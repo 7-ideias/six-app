@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../core/services/customer_review_service.dart';
 import '../../l10n/customer_review.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
@@ -1069,6 +1070,7 @@ class _ClientesUsuarioMobileScreenState
         border: Border.all(color: _borderColor),
       ),
       child: TextField(
+        inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
         controller: _search,
         onChanged: (String value) => setState(() => _filter = value),
         decoration: InputDecoration(

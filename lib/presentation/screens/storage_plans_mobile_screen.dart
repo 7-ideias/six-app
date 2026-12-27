@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -76,6 +77,7 @@ class _StoragePlansMobileScreenState extends State<StoragePlansMobileScreen> {
                 ),
                 const SizedBox(height: 12),
                 TextField(
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                   decoration: InputDecoration(
                     labelText: storageText(sheet, 'searchPlans'),
                     prefixIcon: const Icon(Icons.search),
@@ -423,6 +425,7 @@ class _QuotaEditorMobileState extends State<_QuotaEditorMobile> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 18),
                   child: TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                     controller: entry.$2,
                     enabled: !c.saving,
                     keyboardType: const TextInputType.numberWithOptions(

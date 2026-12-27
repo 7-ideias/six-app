@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -359,12 +360,14 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
   }
 
   Widget _tf(
+    int limite,
     TextEditingController controller,
     String label,
     IconData icon, {
     int maxLines = 1,
   }) {
     return TextField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       maxLines: maxLines,
       onChanged: (_) => setState(() {}),
@@ -422,6 +425,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
               children: <Widget>[
                 Expanded(
                   child: _tf(
+                    120,
                     _numeroController,
                     'Número do orçamento',
                     Icons.tag_outlined,
@@ -430,6 +434,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: _tf(
+                    200,
                     _responsavelComercialController,
                     'Responsável comercial',
                     Icons.person_pin_outlined,
@@ -442,6 +447,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
               children: <Widget>[
                 Expanded(
                   child: _tf(
+                    LimiteEntrada.nome,
                     _clienteNomeController,
                     'Nome do cliente',
                     Icons.person_outline,
@@ -450,6 +456,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: _tf(
+                    LimiteEntrada.documento,
                     _clienteDocumentoController,
                     'CPF / Documento',
                     Icons.badge_outlined,
@@ -462,6 +469,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
               children: <Widget>[
                 Expanded(
                   child: _tf(
+                    LimiteEntrada.telefone,
                     _clienteTelefoneController,
                     'Telefone / WhatsApp',
                     Icons.phone_outlined,
@@ -470,6 +478,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: _tf(
+                    LimiteEntrada.email,
                     _clienteEmailController,
                     'E-mail',
                     Icons.email_outlined,
@@ -551,6 +560,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
               children: <Widget>[
                 Expanded(
                   child: _tf(
+                    500,
                     _equipamentoController,
                     'Descrição do equipamento',
                     Icons.devices_other_outlined,
@@ -559,6 +569,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: _tf(
+                    100,
                     _serialController,
                     'Serial / IMEI / Patrimônio',
                     Icons.confirmation_number_outlined,
@@ -571,6 +582,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
               children: <Widget>[
                 Expanded(
                   child: _tf(
+                    80,
                     _marcaController,
                     'Marca',
                     Icons.business_outlined,
@@ -579,6 +591,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: _tf(
+                    120,
                     _modeloController,
                     'Modelo / Versão',
                     Icons.category_outlined,
@@ -588,6 +601,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
             ),
             const SizedBox(height: 14),
             _tf(
+              500,
               _acessoriosController,
               'Acessórios entregues',
               Icons.cable_outlined,
@@ -651,6 +665,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
         child: Column(
           children: <Widget>[
             _tf(
+              1000,
               _defeitoController,
               'Defeito relatado pelo cliente',
               Icons.report_problem_outlined,
@@ -658,6 +673,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
             ),
             const SizedBox(height: 14),
             _tf(
+              1000,
               _observacoesTecnicasController,
               'Observações técnicas iniciais',
               Icons.engineering_outlined,
@@ -878,6 +894,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
               children: <Widget>[
                 Expanded(
                   child: _tf(
+                    120,
                     _prazoController,
                     'Prazo estimado',
                     Icons.schedule_outlined,
@@ -886,6 +903,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: _tf(
+                    120,
                     _garantiaController,
                     'Garantia',
                     Icons.verified_outlined,
@@ -918,6 +936,7 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
             ),
             const SizedBox(height: 14),
             _tf(
+              1000,
               _observacoesFinaisController,
               'Observações finais',
               Icons.note_alt_outlined,

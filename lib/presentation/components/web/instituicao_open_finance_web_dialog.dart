@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -161,6 +162,7 @@ class _InstituicaoOpenFinanceWebDialogState
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                       child: TextField(
+                        inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                         key: const ValueKey('openfinance-web-search'),
                         controller: _busca,
                         autofocus: true,

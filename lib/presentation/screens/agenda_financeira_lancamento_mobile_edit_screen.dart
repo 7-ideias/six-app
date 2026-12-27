@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/agenda_financeira_status_labels.dart';
 import 'package:sixpos/data/models/competencia_financeira.dart';
 import 'package:sixpos/presentation/components/competencia_mes_ano_picker.dart';
@@ -879,6 +880,7 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
                     icon: Icons.receipt_long_outlined,
                     children: <Widget>[
                       _textField(
+                        limite: 255,
                         controller: _descricaoController,
                         label: 'Descrição',
                         icon: Icons.notes_outlined,
@@ -949,6 +951,7 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
                       icon: Icons.account_balance_wallet_outlined,
                       children: <Widget>[
                         _textField(
+                          limite: LimiteEntrada.valor,
                           controller: _valorController,
                           label: 'Valor original',
                           icon: Icons.attach_money_rounded,
@@ -1065,6 +1068,7 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
                     icon: Icons.person_outline,
                     children: <Widget>[
                       _textField(
+                        limite: 255,
                         controller: _contatoController,
                         label: _tipoSelecionado == 'Receber'
                             ? 'Cliente'
@@ -1076,12 +1080,14 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
                       ),
                       const SizedBox(height: 12),
                       _textField(
+                        limite: 120,
                         controller: _categoriaController,
                         label: 'Categoria',
                         icon: Icons.sell_outlined,
                       ),
                       const SizedBox(height: 12),
                       _textField(
+                        limite: 255,
                         controller: _responsavelController,
                         label: 'Responsável',
                         icon: Icons.badge_outlined,
@@ -1143,6 +1149,7 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
                     children: <Widget>[
                       if (_codigoOperacaoController.text.trim().isNotEmpty) ...[
                         _textField(
+                          limite: 120,
                           controller: _codigoOperacaoController,
                           label: 'Código da operação',
                           icon: Icons.confirmation_number_outlined,
@@ -1152,6 +1159,7 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
                       ],
                       if (_referenciaTecnicaPersistida == null) ...[
                         _textField(
+                          limite: 120,
                           controller: _referenciaController,
                           label: 'Referência',
                           icon: Icons.tag_outlined,
@@ -1159,12 +1167,14 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
                         const SizedBox(height: 12),
                       ],
                       _textField(
+                        limite: 120,
                         controller: _documentoFiscalController,
                         label: 'Documento fiscal',
                         icon: Icons.description_outlined,
                       ),
                       const SizedBox(height: 12),
                       _textField(
+                        limite: LimiteEntrada.observacao,
                         controller: _observacoesController,
                         label: 'Observações',
                         icon: Icons.notes_outlined,
@@ -1363,6 +1373,7 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
   }
 
   Widget _textField({
+    required int limite,
     required TextEditingController controller,
     required String label,
     required IconData icon,
@@ -1373,6 +1384,7 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
     bool readOnly = false,
   }) {
     return TextFormField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       readOnly: readOnly,
       keyboardType: keyboardType,

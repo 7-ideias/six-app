@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
@@ -1056,6 +1057,7 @@ class _ColaboradoresUsuarioMobileScreenState
         border: Border.all(color: _borderColor),
       ),
       child: TextField(
+        inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
         controller: _search,
         onChanged: (String value) => setState(() => _filter = value),
         decoration: InputDecoration(
@@ -1798,6 +1800,7 @@ class _EditarColaboradorMobileSheetState
                     onChanged: !_editando ? null : (value) => setState(() => _ativo = value),
                   ),
                 TextField(
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                   controller: _buscaPermissao,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(

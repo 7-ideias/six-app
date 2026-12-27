@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import '../../core/services/auth_service.dart';
 import '../../l10n/password_recovery_texts.dart';
@@ -145,6 +146,7 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
                 ),
               ),
               TextField(
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.senha)],
                 controller: _senhaCtrl,
                 obscureText: _obscureSenha,
                 textInputAction: TextInputAction.next,
@@ -208,6 +210,7 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
                 ),
               ),
               TextField(
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.senha)],
                 controller: _confirmarCtrl,
                 obscureText: _obscureConfirmar,
                 textInputAction: TextInputAction.done,

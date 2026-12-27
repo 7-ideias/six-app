@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -271,6 +272,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
   }
 
   Widget _buildTextField({
+    required int limite,
     required BuildContext context,
     required TextEditingController controller,
     required String label,
@@ -283,6 +285,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
     VoidCallback? onTap,
   }) {
     return TextFormField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       keyboardType: keyboardType,
       readOnly: readOnly,
@@ -864,6 +867,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 220 : (telaMedia ? 240 : double.infinity),
                 child: _buildTextField(
+                  limite: 64,
                   context: context,
                   controller: _idExternoController,
                   label: 'ID cliente (interno)',
@@ -885,6 +889,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 200 : (telaMedia ? 220 : double.infinity),
                 child: _buildTextField(
+                  limite: 80,
                   context: context,
                   controller: _tipoPessoaController,
                   label: 'Tipo pessoa',
@@ -896,6 +901,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 320 : (telaMedia ? 300 : double.infinity),
                 child: _buildTextField(
+                  limite: LimiteEntrada.nome,
                   context: context,
                   controller: _nomeController,
                   label: 'Nome completo / Razão social',
@@ -906,6 +912,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 280 : (telaMedia ? 280 : double.infinity),
                 child: _buildTextField(
+                  limite: LimiteEntrada.nome,
                   context: context,
                   controller: _nomeFantasiaController,
                   label: 'Nome fantasia / Apelido',
@@ -915,6 +922,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 240 : (telaMedia ? 260 : double.infinity),
                 child: _buildTextField(
+                  limite: LimiteEntrada.documento,
                   context: context,
                   controller: _documentoController,
                   label: 'CPF/CNPJ',
@@ -925,6 +933,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 240 : (telaMedia ? 260 : double.infinity),
                 child: _buildTextField(
+                  limite: 80,
                   context: context,
                   controller: _inscricaoEstadualController,
                   label: 'Inscrição estadual',
@@ -960,6 +969,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                     width:
                         telaGrande ? 250 : (telaMedia ? 260 : double.infinity),
                     child: _buildTextField(
+                      limite: LimiteEntrada.telefone,
                       context: context,
                       controller: _telefoneController,
                       label: 'Telefone principal',
@@ -971,6 +981,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                     width:
                         telaGrande ? 250 : (telaMedia ? 260 : double.infinity),
                     child: _buildTextField(
+                      limite: LimiteEntrada.telefone,
                       context: context,
                       controller: _whatsappController,
                       label: 'WhatsApp',
@@ -981,6 +992,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                     width:
                         telaGrande ? 360 : (telaMedia ? 320 : double.infinity),
                     child: _buildTextField(
+                      limite: LimiteEntrada.email,
                       context: context,
                       controller: _emailController,
                       label: 'E-mail',
@@ -1055,6 +1067,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 200 : (telaMedia ? 220 : double.infinity),
                 child: _buildTextField(
+                  limite: 20,
                   context: context,
                   controller: _cepController,
                   label: 'CEP',
@@ -1065,6 +1078,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 360 : (telaMedia ? 340 : double.infinity),
                 child: _buildTextField(
+                  limite: 200,
                   context: context,
                   controller: _logradouroController,
                   label: 'Logradouro',
@@ -1075,6 +1089,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 150 : (telaMedia ? 160 : double.infinity),
                 child: _buildTextField(
+                  limite: 20,
                   context: context,
                   controller: _numeroController,
                   label: 'Número',
@@ -1085,6 +1100,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 280 : (telaMedia ? 320 : double.infinity),
                 child: _buildTextField(
+                  limite: 120,
                   context: context,
                   controller: _complementoController,
                   label: 'Complemento',
@@ -1094,6 +1110,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 260 : (telaMedia ? 260 : double.infinity),
                 child: _buildTextField(
+                  limite: 100,
                   context: context,
                   controller: _bairroController,
                   label: 'Bairro',
@@ -1104,6 +1121,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 280 : (telaMedia ? 280 : double.infinity),
                 child: _buildTextField(
+                  limite: 100,
                   context: context,
                   controller: _cidadeController,
                   label: 'Cidade',
@@ -1114,6 +1132,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 140 : (telaMedia ? 140 : double.infinity),
                 child: _buildTextField(
+                  limite: 80,
                   context: context,
                   controller: _ufController,
                   label: 'UF',
@@ -1124,6 +1143,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
               SizedBox(
                 width: telaGrande ? 180 : (telaMedia ? 180 : double.infinity),
                 child: _buildTextField(
+                  limite: 80,
                   context: context,
                   controller: _paisController,
                   label: 'País',
@@ -1150,6 +1170,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                     width:
                         telaGrande ? 250 : (telaMedia ? 260 : double.infinity),
                     child: _buildTextField(
+                      limite: 18,
                       context: context,
                       controller: _limiteCreditoController,
                       label: 'Limite de crédito (${context.read<LocaleSettingsProvider>().currencyCode})',
@@ -1162,6 +1183,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                     width:
                         telaGrande ? 230 : (telaMedia ? 230 : double.infinity),
                     child: _buildTextField(
+                      limite: 4,
                       context: context,
                       controller: _prazoPagamentoController,
                       label: 'Prazo pagamento (dias)',
@@ -1174,6 +1196,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                     width:
                         telaGrande ? 230 : (telaMedia ? 230 : double.infinity),
                     child: _buildTextField(
+                      limite: 10,
                       context: context,
                       controller: _descontoPadraoController,
                       label: 'Desconto padrão (%)',
@@ -1185,6 +1208,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
                     width:
                         telaGrande ? 190 : (telaMedia ? 200 : double.infinity),
                     child: _buildTextField(
+                      limite: 10,
                       context: context,
                       controller: _scoreCreditoController,
                       label: 'Score de crédito',
@@ -1235,6 +1259,7 @@ class _CadastroClienteWebBodyState extends State<CadastroClienteWebBody> {
           subtitle: 'Notas internas para atendimento e pós-venda.',
           icon: Icons.notes_outlined,
           child: _buildTextField(
+            limite: 1000,
             context: context,
             controller: _observacoesController,
             label: 'Observações',

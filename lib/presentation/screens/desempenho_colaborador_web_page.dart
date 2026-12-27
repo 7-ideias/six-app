@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../providers/locale_settings_provider.dart';
@@ -965,6 +966,7 @@ class _GoalFormState extends State<_GoalForm> {
                 children: <Widget>[
                   Expanded(
                     child: TextFormField(
+                      inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                       controller: _valorController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
@@ -977,6 +979,7 @@ class _GoalFormState extends State<_GoalForm> {
                   SizedBox(
                     width: 120,
                     child: TextFormField(
+                      inputFormatters: [const LimiteEntrada(10)],
                       controller: _pesoController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
@@ -992,6 +995,7 @@ class _GoalFormState extends State<_GoalForm> {
                 children: <Widget>[
                   Expanded(
                     child: TextFormField(
+                      inputFormatters: [const LimiteEntrada(LimiteEntrada.data)],
                       controller: _inicioController,
                       decoration: _inputDecoration(
                         labelText: context.t('interface.inicio', fallback: 'Início'),
@@ -1003,6 +1007,7 @@ class _GoalFormState extends State<_GoalForm> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: TextFormField(
+                      inputFormatters: [const LimiteEntrada(LimiteEntrada.data)],
                       controller: _fimController,
                       decoration: _inputDecoration(
                         labelText: context.t('interface.fim', fallback: 'Fim'),

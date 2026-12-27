@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/assistencia_numero_copiavel.dart';
 import '../../core/utils/assistencia_limites.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
@@ -1966,6 +1967,7 @@ class _SelectorShell extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 18),
                   child: TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                     controller: searchController,
                     onChanged: onSearchChanged,
                     decoration: InputDecoration(

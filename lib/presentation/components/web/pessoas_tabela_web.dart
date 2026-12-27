@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -507,6 +508,7 @@ class PessoasTabelaState extends State<PessoasTabelaWeb> {
 
   Widget _toolbar(double w) {
     final search = TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
       controller: _text,
       key: Key('$singular-busca'),
       onChanged: _search,

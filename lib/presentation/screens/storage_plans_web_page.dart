@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
@@ -390,6 +391,7 @@ class _QuotaEditorWebState extends State<_QuotaEditorWeb> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
                       child: TextField(
+                        inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                         controller: entry.$2,
                         enabled: !c.saving,
                         keyboardType: const TextInputType.numberWithOptions(

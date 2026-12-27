@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -157,6 +158,7 @@ class _DestinosRecebimentoMobileState extends State<DestinosRecebimentoMobile> {
     }
     final fields = <Widget>[
       TextFormField(
+        inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
         key: ValueKey('valor-$index-${_drafts.length}'),
         initialValue: locale.formatDecimal(d.valor),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -210,6 +212,7 @@ class _DestinosRecebimentoMobileState extends State<DestinosRecebimentoMobile> {
           },
         ),
       TextFormField(
+        inputFormatters: [const LimiteEntrada(10)],
         initialValue: locale.formatDecimal(d.taxa),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(labelText: context.t('machine.fee')),

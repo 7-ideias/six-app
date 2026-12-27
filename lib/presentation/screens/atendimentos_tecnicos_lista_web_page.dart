@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/web/six_web_recebimento_caixa_dialog.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import '../components/web/six_web_cadastro_size.dart';
@@ -1929,6 +1930,7 @@ class _AtendimentosTecnicosListaWebPageState
           final searchField = SizedBox(
             width: searchWidth,
             child: TextField(
+              inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
               controller: _buscaController,
               decoration: InputDecoration(
                 hintText:
@@ -3849,6 +3851,9 @@ class _AssinaturaDispositivoWebDialogState
               ),
               const SizedBox(height: 16),
               TextField(
+                maxLength: LimiteEntrada.nome,
+                maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.nome)],
                 controller: _nomeController,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
@@ -3860,6 +3865,9 @@ class _AssinaturaDispositivoWebDialogState
               ),
               const SizedBox(height: 10),
               TextField(
+                maxLength: LimiteEntrada.documento,
+                maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.documento)],
                 controller: _documentoController,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
@@ -3905,6 +3913,9 @@ class _AssinaturaDispositivoWebDialogState
                 ),
               ),
               TextField(
+                maxLength: 1000,
+                maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                inputFormatters: [const LimiteEntrada(1000)],
                 controller: _observacaoController,
                 minLines: 2,
                 maxLines: 3,
@@ -4215,6 +4226,9 @@ class _AlterarStatusAtendimentoWebDialogState
                             ),
                             const SizedBox(height: 14),
                             TextField(
+                              maxLength: 1000,
+                              maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                              inputFormatters: [const LimiteEntrada(1000)],
                               controller: _observacaoController,
                               enabled: !_salvando,
                               minLines: 3,

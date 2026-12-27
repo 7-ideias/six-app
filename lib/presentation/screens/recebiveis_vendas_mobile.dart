@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/recebivel_venda_service.dart';
@@ -82,6 +83,7 @@ class _RecebiveisVendasMobileState extends State<RecebiveisVendasMobile> {
           const SizedBox(height: 16),
           if (item.status == 'PREVISTO') ...[
             TextField(
+              inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
               controller: valor,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,

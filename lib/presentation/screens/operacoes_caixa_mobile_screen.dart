@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/pendencias_recebimento.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
 import '../components/mobile/cash_history_filters_mobile.dart';
@@ -1485,6 +1486,7 @@ class _OperacoesCaixaMobileScreenState
               _caixasDisponiveis.any((c) => !_ocupados.contains(c.id))) ...[
             SizedBox(height: 12),
             _textField(
+              limite: LimiteEntrada.valor,
               label: widget.aberturaParaVenda
                   ? context.t('cashDesk.sale.change')
                   : _txt('caixa.operacoes.mobile.initialChange', 'Troco inicial'),
@@ -1669,6 +1671,7 @@ class _OperacoesCaixaMobileScreenState
         ),
         SizedBox(height: 12),
         _textField(
+          limite: LimiteEntrada.valor,
           label: _txt('caixa.operacoes.mobile.amount', 'Valor'),
           controller: _valorController,
           hint: _formatarDecimalDigitavel(0),
@@ -1696,6 +1699,7 @@ class _OperacoesCaixaMobileScreenState
         ),
         SizedBox(height: 12),
         _textField(
+          limite: 120,
           label: _txt(
             'caixa.operacoes.mobile.reference',
             'Referência / comprovante',
@@ -1706,6 +1710,7 @@ class _OperacoesCaixaMobileScreenState
         ),
         SizedBox(height: 12),
         _textField(
+          limite: 1000,
           label: _txt('caixa.operacoes.mobile.note', 'Observação'),
           controller: _observacaoController,
           hint: _txt(
@@ -2111,6 +2116,7 @@ class _OperacoesCaixaMobileScreenState
         ),
         SizedBox(height: 12),
         _textField(
+          limite: 1000,
           label: _txt(
             'caixa.operacoes.mobile.closingNote',
             'Observação do fechamento',
@@ -2184,6 +2190,7 @@ class _OperacoesCaixaMobileScreenState
     required double expectedValue,
   }) {
     return _textField(
+      limite: LimiteEntrada.valor,
       label: label,
       controller: controller,
       hint: _formatarDecimalDigitavel(expectedValue),
@@ -3035,6 +3042,7 @@ class _OperacoesCaixaMobileScreenState
   }
 
   Widget _textField({
+    required int limite,
     required String label,
     required TextEditingController controller,
     required String hint,
@@ -3044,6 +3052,7 @@ class _OperacoesCaixaMobileScreenState
     int maxLines = 1,
   }) {
     return TextField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       enabled: !_busy,
       keyboardType: keyboardType,
@@ -5192,6 +5201,7 @@ class _OperacoesCaixaMobileSelectorSheetState<T>
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 18),
                   child: TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                     controller: _searchController,
                     onChanged: (String value) => setState(() => _query = value),
                     decoration: InputDecoration(

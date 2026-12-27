@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 
 import 'package:provider/provider.dart';
@@ -1361,6 +1362,7 @@ class _GoalFormMobileState extends State<_GoalFormMobile> {
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                     controller: _valorController,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -1377,6 +1379,7 @@ class _GoalFormMobileState extends State<_GoalFormMobile> {
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
+                    inputFormatters: [const LimiteEntrada(10)],
                     controller: _pesoController,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,

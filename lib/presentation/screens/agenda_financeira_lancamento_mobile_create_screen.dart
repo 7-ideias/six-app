@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'compra_cartao_mobile_screen.dart';
 import 'package:sixpos/data/models/fatura_cartao_model.dart';
 import 'package:sixpos/presentation/components/mobile/agenda_financeira_lancamento_card_mobile.dart';
@@ -438,6 +439,7 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
       icon: Icons.receipt_long_outlined,
       children: <Widget>[
         _textField(
+          limite: 255,
           controller: _descricaoController,
           label: 'Descrição',
           icon: Icons.notes_outlined,
@@ -476,6 +478,7 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
       icon: Icons.account_balance_wallet_outlined,
       children: <Widget>[
         _textField(
+          limite: LimiteEntrada.valor,
           controller: _valorController,
           label: 'Valor total',
           icon: Icons.attach_money_rounded,
@@ -568,6 +571,7 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
       icon: Icons.person_outline,
       children: <Widget>[
         _textField(
+          limite: 255,
           controller: _contatoController,
           onChanged: (_) => _idContato = null,
           label: _tipoSelecionado == 'Receber' ? 'Cliente' : 'Fornecedor',
@@ -575,6 +579,7 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
         ),
         SizedBox(height: 12),
         _textField(
+          limite: 255,
           controller: _responsavelController,
           label: 'Responsável',
           icon: Icons.badge_outlined,
@@ -627,18 +632,21 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
       icon: Icons.more_horiz_outlined,
       children: <Widget>[
         _textField(
+          limite: 120,
           controller: _referenciaController,
           label: 'Referência',
           icon: Icons.tag_outlined,
         ),
         SizedBox(height: 12),
         _textField(
+          limite: 120,
           controller: _documentoFiscalController,
           label: 'Documento fiscal',
           icon: Icons.description_outlined,
         ),
         SizedBox(height: 12),
         _textField(
+          limite: LimiteEntrada.observacao,
           controller: _observacoesController,
           label: 'Observações',
           icon: Icons.notes_outlined,
@@ -721,6 +729,7 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
   }
 
   Widget _textField({
+    required int limite,
     required TextEditingController controller,
     required String label,
     required IconData icon,
@@ -731,6 +740,7 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
     int maxLines = 1,
   }) {
     return TextFormField(
+      inputFormatters: [LimiteEntrada(limite)],
       controller: controller,
       keyboardType: keyboardType,
       validator: validator,

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../coordinators/fluxo_recebimento.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -993,6 +994,9 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                           ],
                                           const SizedBox(height: 14),
                                           TextField(
+                                            maxLength: LimiteEntrada.observacao,
+                                            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                                            inputFormatters: [const LimiteEntrada(LimiteEntrada.observacao)],
                                             controller: _observacaoController,
                                             minLines: 2,
                                             maxLines: 3,
@@ -1385,6 +1389,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
             children: <Widget>[
               Expanded(
                 child: TextField(
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                   key: ValueKey('settlement-method-$index'),
                   controller: forma.controller,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -1656,6 +1661,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       (sum, f) => sum + _parseValor(f.controller.text),
     );
     Widget campo(String key, TextEditingController controller) => TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
       key: ValueKey('settlement-$key'),
       controller: controller,
       enabled: !_processando,

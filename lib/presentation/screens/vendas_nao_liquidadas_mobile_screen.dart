@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
 import '../../core/services/agenda_venda_comprovante_service.dart';
 import '../../data/models/atendimento_tecnico_models.dart';
@@ -1477,6 +1478,7 @@ class _VendasNaoLiquidadasMobileScreenState
           ),
           const SizedBox(height: 10),
           TextField(
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
             key: ValueKey<String>('vendas-a-receber-busca'),
             controller: _buscaController,
             textInputAction: TextInputAction.search,
@@ -3091,6 +3093,7 @@ class _VendasNaoLiquidadasFilterSheetState
                           children: <Widget>[
                             Expanded(
                               child: TextField(
+                                inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                                 controller: _valorMinimoController,
                                 keyboardType: TextInputType.numberWithOptions(
                                   decimal: true,
@@ -3111,6 +3114,7 @@ class _VendasNaoLiquidadasFilterSheetState
                             SizedBox(width: 10),
                             Expanded(
                               child: TextField(
+                                inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                                 controller: _valorMaximoController,
                                 keyboardType: TextInputType.numberWithOptions(
                                   decimal: true,

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:convert';
 
 import 'package:sixpos/core/utils/browser_location.dart';
@@ -217,6 +218,9 @@ class _WebTrialOnboardingPageState extends State<WebTrialOnboardingPage> {
           _buildTeamSlider(copy),
           const SizedBox(height: 14),
           TextField(
+            maxLength: LimiteEntrada.nome,
+            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.nome)],
             controller: _businessNameController,
             style: const TextStyle(color: Colors.white),
             decoration: InputDecoration(

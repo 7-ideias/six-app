@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/catalog_dialog.dart';
 import 'catalog_price_choice.dart';
 import 'package:sixpos/presentation/screens/notificacoes_mobile_screen.dart';
@@ -64,7 +65,7 @@ Future<(String,int,double?)?> _detalhes(BuildContext c, {required String nome, b
         const SizedBox(height: 18),
       ],
       if (!recusa) ...[
-        TextField(controller:quantidade, keyboardType:TextInputType.number,
+        TextField(inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)], controller:quantidade, keyboardType:TextInputType.number,
           decoration:InputDecoration(labelText:ctx.t('six.quantity'))),
         const SizedBox(height: 16),
         TextField(controller:valor, inputFormatters:[EntradaMonetaria(formato)],

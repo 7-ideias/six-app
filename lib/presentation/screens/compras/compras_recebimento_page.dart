@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:math';
@@ -147,6 +148,7 @@ class _ComprasRecebimentoPageState extends State<ComprasRecebimentoPage> {
                       style: theme.textTheme.bodySmall),
                     const SizedBox(height: 8),
                     TextField(
+                      inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)],
                       key: Key('recebimento-quantidade-$id'),
                       controller: _quantidades[id],
                       enabled: !_salvando && pendente > 0,
@@ -162,6 +164,9 @@ class _ComprasRecebimentoPageState extends State<ComprasRecebimentoPage> {
               );
             }),
           TextField(
+            maxLength: 1000,
+            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+            inputFormatters: [const LimiteEntrada(1000)],
             controller: _observacoes,
             enabled: !_salvando,
             maxLines: 2,

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/presentation/components/ultimo_login_pill.dart';
@@ -225,6 +226,7 @@ class _UsuariosSixoWebPageState extends State<UsuariosSixoWebPage> {
         border: Border.all(color: tokens.cardBorder),
       ),
       child: TextField(
+        inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
         controller: _searchController,
         decoration: InputDecoration(
           hintText: context.t(

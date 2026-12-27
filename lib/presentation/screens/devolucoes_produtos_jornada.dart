@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../core/services/connection_monitor.dart';
 import '../../core/utils/numero_publico.dart';
 import 'dart:math';
@@ -938,6 +939,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                 final bool empilhar = constraints.maxWidth < 720;
                 final List<Widget> campos = <Widget>[
                   TextField(
+                    inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)],
                     controller: edicao.quantidadeController,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -1184,6 +1186,7 @@ class _DevolucoesProdutosJornadaState extends State<DevolucoesProdutosJornada> {
                   SizedBox(
                     width: 110,
                     child: TextField(
+                      inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)],
                       controller: edicao.quantidadeController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../core/utils/assistencia_limites.dart';
 import '../../domain/services/atendimento_tecnico/rascunhos_atendimento.dart';
 import '../components/rascunhos_atendimento_lista.dart';
@@ -2514,6 +2515,7 @@ class _ResponsavelTecnicoWebSelectorDialogState
               ),
               const SizedBox(height: 16),
               TextField(
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                 controller: _searchController,
                 onChanged: (String value) => setState(() => _filter = value),
                 decoration: InputDecoration(

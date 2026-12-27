@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -1514,6 +1515,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             children: <Widget>[
               Expanded(
                 child: TextField(
+                  inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                   focusNode: primeira ? _primeiroValorFocus : null,
                   controller: controller,
                   enabled: !_salvandoOperacao,

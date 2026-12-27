@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -368,6 +369,7 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
   }) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     return TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.nome)],
       controller: controller,
       style: TextStyle(color: tokens.primaryText, fontWeight: FontWeight.w600),
       decoration: InputDecoration(

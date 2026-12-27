@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -355,6 +356,7 @@ class _OnboardingInicialMobileScreenState
   }) {
     final SixMobileColorScheme colors = context.sixMobileColors;
     return TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.nome)],
       controller: controller,
       style: TextStyle(color: colors.titleText, fontWeight: FontWeight.w700),
       decoration: InputDecoration(

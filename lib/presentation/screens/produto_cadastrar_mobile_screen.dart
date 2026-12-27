@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/saida_cadastro_produto.dart';
 import 'package:sixpos/core/utils/entrada_produto.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
@@ -3795,6 +3796,7 @@ class _CategoriaSelectorSheetState extends State<_CategoriaSelectorSheet> {
           ),
           SizedBox(height: 14),
           TextField(
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
             controller: _searchController,
             onChanged: (String value) => setState(() => _query = value),
             textInputAction: TextInputAction.search,

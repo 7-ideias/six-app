@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -371,6 +372,7 @@ class _CustomerIdentificationDialogState
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
       child: TextField(
+        inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
         key: const ValueKey('customer-identification-search-field'),
         controller: _buscaController,
         autofocus: true,

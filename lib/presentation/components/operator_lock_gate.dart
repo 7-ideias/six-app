@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
@@ -256,10 +257,10 @@ class _LockScreenState extends State<_LockScreen> {
         if (creating) _pin(repeat, 'repeat'),
         if (reset && !useGoogle) ...[
           const SizedBox(height: 16),
-          TextField(controller: email, enabled: !_lock.busy, keyboardType: TextInputType.emailAddress,
+          TextField(inputFormatters: [const LimiteEntrada(LimiteEntrada.email)], controller: email, enabled: !_lock.busy, keyboardType: TextInputType.emailAddress,
             decoration: InputDecoration(labelText: t('login'), border: const OutlineInputBorder())),
           const SizedBox(height: 12),
-          TextField(controller: password, enabled: !_lock.busy, obscureText: true,
+          TextField(inputFormatters: [const LimiteEntrada(LimiteEntrada.senha)], controller: password, enabled: !_lock.busy, obscureText: true,
             decoration: InputDecoration(labelText: t('password'), border: const OutlineInputBorder())),
         ],
         const SizedBox(height: 16),

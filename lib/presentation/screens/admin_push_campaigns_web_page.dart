@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -493,6 +494,7 @@ class _CampaignState extends State<AdminPushCampaignsWebPage> {
         Text(t('companyRule')),
         const SizedBox(height: 12),
         TextField(
+          inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
           controller: _search,
           decoration: InputDecoration(
             labelText: t('search'),

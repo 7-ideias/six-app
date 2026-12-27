@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/data/models/saldo_estoque.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/core/utils/catalogo_comercial.dart' show permiteCatalogo;
@@ -2118,6 +2119,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
     final Color accent = tokens.info;
 
     final search = TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
       autofocus: _selecaoPdv,
       focusNode: _atalhosPdv ? _buscaPdv : null,
       controller: _controllerBusca,
@@ -2625,6 +2627,7 @@ class _ProdutoListaBodyState extends State<ProdutoListaBody> {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
 
     final Widget searchField = TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
       key: const ValueKey<String>('produto-web-search-field'),
       controller: _controllerBusca,
       style: TextStyle(color: tokens.primaryText),

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/admin_portal_service.dart';
@@ -866,6 +867,7 @@ class _InfrastructureRequestsFilterSheetState
                 ),
                 SizedBox(height: 8),
                 TextField(
+                  inputFormatters: [const LimiteEntrada(10)],
                   controller: controller,
                   keyboardType: TextInputType.number,
                   style: TextStyle(

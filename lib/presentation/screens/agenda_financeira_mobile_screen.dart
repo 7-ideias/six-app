@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
 import '../components/novo_acesso.dart' show registrarEspacoFinanceiroVisivel;
 import 'package:sixpos/presentation/components/today_page_items.dart';
@@ -1854,6 +1855,7 @@ class _AgendaFinanceiraMobileScreenState
   Widget _buildFiltrosContas() => Column(
     children: [
       TextField(
+        inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
         key: const ValueKey('contas-mobile-search'),
         onChanged: (v) => setState(() => _buscaContas = v.trim().toLowerCase()),
         decoration: InputDecoration(

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/mobile/perda_venda_mobile.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/presentation/components/estorno_recebimento_mobile.dart';
@@ -1002,6 +1003,7 @@ class _ConsultaVendasMobileScreenState
           ),
           const SizedBox(height: 12),
           TextField(
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
             controller: _buscaController,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _aplicarBusca(),
@@ -2925,6 +2927,7 @@ class _ConsultaVendasFilterSheetState
                           children: <Widget>[
                             Expanded(
                               child: TextField(
+                                inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                                 controller: _valorMinimoController,
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
@@ -2950,6 +2953,7 @@ class _ConsultaVendasFilterSheetState
                             const SizedBox(width: 10),
                             Expanded(
                               child: TextField(
+                                inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                                 controller: _valorMaximoController,
                                 keyboardType:
                                     const TextInputType.numberWithOptions(

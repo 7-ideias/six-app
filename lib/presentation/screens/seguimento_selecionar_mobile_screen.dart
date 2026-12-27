@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -166,6 +167,7 @@ class _SeguimentoSelecionarMobileScreenState
           Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(
+              inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
               controller: _searchController,
               decoration: InputDecoration(
                 hintText: context.t('interface.buscarAlternativo', fallback: 'Buscar'),

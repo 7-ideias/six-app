@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 
 import '../../../l10n/six_i18n.dart';
@@ -378,6 +379,7 @@ class _SixWebMultiSelectMenuEntryState
             ),
             const SizedBox(height: 10),
             TextField(
+              inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
               controller: _searchController,
               autofocus: widget.options.length > 8,
               onChanged: (String value) => setState(() => _query = value),

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/six_backend_loading.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -722,6 +723,9 @@ class _ProcedureWebEditorState extends State<_ProcedureWebEditor> {
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
+                  maxLength: 120,
+                  maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                  inputFormatters: [const LimiteEntrada(120)],
                   controller: _name,
                   decoration: InputDecoration(
                     labelText: context.t(
@@ -738,6 +742,9 @@ class _ProcedureWebEditorState extends State<_ProcedureWebEditor> {
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
+                  maxLength: 2000,
+                  maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                  inputFormatters: [const LimiteEntrada(2000)],
                   controller: _description,
                   maxLines: 2,
                   decoration: InputDecoration(
@@ -843,6 +850,9 @@ class _ProcedureWebEditorState extends State<_ProcedureWebEditor> {
                       children: <Widget>[
                         Expanded(
                           child: TextFormField(
+                            maxLength: 500,
+                            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                            inputFormatters: [const LimiteEntrada(500)],
                             controller: entry.value,
                             decoration: InputDecoration(
                               labelText:

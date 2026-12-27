@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 
 import '../../../l10n/six_i18n.dart';
@@ -72,6 +73,7 @@ class SettingsDirectory extends StatelessWidget {
           borderSide: BorderSide(color: tokens.warning),
         );
         return TextField(
+          inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
           controller: busca,
           decoration: InputDecoration(
             hintText: context.t('settingsDirectory.search'),

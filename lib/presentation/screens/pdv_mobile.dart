@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../coordinators/fluxo_recebimento.dart' show RevisarRecebimento;
 import 'package:sixpos/core/services/controle_recebimento.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
@@ -2580,6 +2581,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
                           keyboardType: TextInputType.number,
                           textInputAction: TextInputAction.done,
                           inputFormatters: <TextInputFormatter>[
+                            const LimiteEntrada(LimiteEntrada.quantidade),
                             FilteringTextInputFormatter.digitsOnly,
                           ],
                           onChanged: (_) {

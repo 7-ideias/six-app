@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/design_system/tokens/auth_tokens.dart';
 import 'package:flutter/material.dart';
 
@@ -58,6 +59,7 @@ class SixAuthInput extends StatelessWidget {
         SizedBox(
           height: SixAuthTokens.heightInput,
           child: TextField(
+            inputFormatters: [LimiteEntrada(keyboardType == TextInputType.emailAddress ? LimiteEntrada.email : LimiteEntrada.senha)],
             controller: controller,
             focusNode: focusNode,
             obscureText: obscure,

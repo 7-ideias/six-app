@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/models/admin_visual_assets_models.dart';
@@ -111,6 +112,7 @@ class _VisualAssetSearchWebState extends State<VisualAssetSearchWeb> {
       ],
     );
     final field = TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
       controller: _input,
       focusNode: _focus,
       textInputAction: TextInputAction.search,

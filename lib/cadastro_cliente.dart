@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:flutter/material.dart';
 
@@ -36,23 +37,27 @@ class CadastroClienteScreenState extends State<CadastroClienteScreen> {
           child: ListView(
             children: [
               TextFormField(
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.nome)],
                 controller: _nomeController,
                 decoration: InputDecoration(labelText: context.t('interface.nomeCompleto', fallback: 'Nome Completo')),
                 validator: (value) => value!.isEmpty ? 'Digite o nome' : null,
               ),
               TextFormField(
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.documento)],
                 controller: _cpfCnpjController,
                 decoration: InputDecoration(labelText: 'CPF/CNPJ'),
                 keyboardType: TextInputType.number,
                 validator: (value) => value!.isEmpty ? 'Digite o CPF/CNPJ' : null,
               ),
               TextFormField(
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.telefone)],
                 controller: _telefoneController,
                 decoration: InputDecoration(labelText: context.t('interface.telefone', fallback: 'Telefone')),
                 keyboardType: TextInputType.phone,
                 validator: (value) => value!.isEmpty ? 'Digite o telefone' : null,
               ),
               TextFormField(
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.email)],
                 controller: _emailController,
                 decoration: InputDecoration(labelText: 'E-mail'),
                 keyboardType: TextInputType.emailAddress,
@@ -60,16 +65,19 @@ class CadastroClienteScreenState extends State<CadastroClienteScreen> {
                 value!.isEmpty || !value.contains('@') ? 'E-mail inválido' : null,
               ),
               TextFormField(
+                inputFormatters: [const LimiteEntrada(500)],
                 controller: _enderecoController,
                 decoration: InputDecoration(labelText: context.t('interface.endereco', fallback: 'Endereço')),
                 validator: (value) => value!.isEmpty ? 'Digite o endereço' : null,
               ),
               TextFormField(
+                inputFormatters: [const LimiteEntrada(100)],
                 controller: _cidadeController,
                 decoration: InputDecoration(labelText: context.t('interface.cidade', fallback: 'Cidade')),
                 validator: (value) => value!.isEmpty ? 'Digite a cidade' : null,
               ),
               TextFormField(
+                inputFormatters: [const LimiteEntrada(80)],
                 controller: _estadoController,
                 decoration: InputDecoration(labelText: context.t('interface.estado', fallback: 'Estado')),
                 validator: (value) => value!.isEmpty ? 'Digite o estado' : null,

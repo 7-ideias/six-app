@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -285,6 +286,7 @@ class _StockMovementWebDialogState extends State<_StockMovementWebDialog> {
                             children: <Widget>[
                               Expanded(
                                 child: TextFormField(
+                                  inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)],
                                   controller: _quantityController,
                                   enabled: !_submitting,
                                   keyboardType:
@@ -320,6 +322,7 @@ class _StockMovementWebDialogState extends State<_StockMovementWebDialog> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: TextFormField(
+                                    inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                                     controller: _costController,
                                     enabled: !_submitting,
                                     keyboardType:

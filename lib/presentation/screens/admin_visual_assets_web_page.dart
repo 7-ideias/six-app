@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../../core/utils/company_time.dart';import 'dart:async';
@@ -2566,6 +2567,7 @@ class _UploadAssetDialogState extends State<_UploadAssetDialog> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: TextField(
+                        inputFormatters: [const LimiteEntrada(80)],
                         controller: _timeZoneController,
                         readOnly: widget.scope == 'EMPRESA',
                         decoration: InputDecoration(
@@ -2957,6 +2959,7 @@ class _ReuseDialogState extends State<_ReuseDialog> {
               ),
               const SizedBox(height: 12),
               TextField(
+                inputFormatters: [const LimiteEntrada(80)],
                 controller: _zone,
                 readOnly: widget.company != null,
                 decoration: InputDecoration(

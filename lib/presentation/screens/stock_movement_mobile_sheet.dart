@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/core/services/produto_service.dart';
@@ -294,6 +295,7 @@ class _StockMovementMobileSheetState extends State<_StockMovementMobileSheet> {
                         ],
                         const SizedBox(height: 14),
                         TextFormField(
+                          inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)],
                           controller: _quantityController,
                           enabled: !_saving,
                           keyboardType: const TextInputType.numberWithOptions(
@@ -324,6 +326,7 @@ class _StockMovementMobileSheetState extends State<_StockMovementMobileSheet> {
                         if (_isEntry) ...<Widget>[
                           const SizedBox(height: 14),
                           TextFormField(
+                            inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
                             controller: _costController,
                             enabled: !_saving,
                             keyboardType: const TextInputType.numberWithOptions(

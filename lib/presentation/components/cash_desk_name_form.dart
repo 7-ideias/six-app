@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -17,7 +18,7 @@ class CashDeskNameForm extends StatefulWidget {
 }
 
 class _CashDeskNameFormState extends State<CashDeskNameForm> {
-  static const _maxLength = 30;
+  static const _maxLength = LimiteEntrada.caixa;
 
   late String _name = widget.current?.nome ?? '';
   bool get _overLimit => _name.characters.length > _maxLength;

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/data/models/operational_procedure_models.dart';
@@ -284,6 +285,9 @@ class _OperationalProcedureEditorMobileScreenState
                       child: Column(
                         children: <Widget>[
                           TextFormField(
+                            maxLength: 120,
+                            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                            inputFormatters: [const LimiteEntrada(120)],
                             controller: _nameController,
                             textInputAction: TextInputAction.next,
                             cursorColor: colors.accent,
@@ -313,6 +317,9 @@ class _OperationalProcedureEditorMobileScreenState
                           ),
                           SizedBox(height: 12),
                           TextFormField(
+                            maxLength: 2000,
+                            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                            inputFormatters: [const LimiteEntrada(2000)],
                             controller: _descriptionController,
                             minLines: 2,
                             maxLines: 4,
@@ -1621,6 +1628,9 @@ class _StageEditorSheetState extends State<_StageEditorSheet> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             TextFormField(
+              maxLength: 120,
+              maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+              inputFormatters: [const LimiteEntrada(120)],
               controller: _titleController,
               cursorColor: colors.accent,
               style: TextStyle(
@@ -1646,6 +1656,9 @@ class _StageEditorSheetState extends State<_StageEditorSheet> {
             ),
             SizedBox(height: 12),
             TextFormField(
+              maxLength: 2000,
+              maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+              inputFormatters: [const LimiteEntrada(2000)],
               controller: _descriptionController,
               minLines: 2,
               maxLines: 4,

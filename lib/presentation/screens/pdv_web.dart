@@ -1400,6 +1400,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
 
   Widget _buildCampoLeitura(AppLocalizations? l10n) {
     return TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
       controller: _codigoBarrasController,
       focusNode: _codigoBarrasFocusNode,
       autofocus: true,

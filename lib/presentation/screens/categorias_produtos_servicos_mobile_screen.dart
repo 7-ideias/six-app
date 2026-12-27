@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/core/utils/entrada_produto.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart';
@@ -609,6 +610,7 @@ class _CategoriasProdutosServicosMobileScreenState
           ),
           SizedBox(height: 14),
           TextField(
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
             controller: _buscaController,
             onChanged: (String value) => setState(() => _busca = value),
             textInputAction: TextInputAction.search,
@@ -1228,6 +1230,9 @@ class _CategoriaCatalogoFormSheetState
                   ),
                   SizedBox(height: 12),
                   TextFormField(
+                    maxLength: 500,
+                    maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+                    inputFormatters: [const LimiteEntrada(500)],
                     controller: _descricaoController,
                     maxLines: 2,
                     textCapitalization: TextCapitalization.sentences,

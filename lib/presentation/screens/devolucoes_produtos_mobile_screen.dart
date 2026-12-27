@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../core/services/connection_monitor.dart';
 import '../../core/utils/numero_publico.dart';
 import 'dart:math';
@@ -1040,6 +1041,7 @@ class _DevolucoesProdutosMobileScreenState
                     child: Column(
                       children: <Widget>[
                         TextField(
+                          inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)],
                           controller: edicao.quantidadeController,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
@@ -1209,6 +1211,7 @@ class _DevolucoesProdutosMobileScreenState
           ),
           const SizedBox(height: 10),
           TextField(
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.quantidade)],
             controller: edicao.quantidadeController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(_invalidarChave),

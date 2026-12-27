@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/presentation/components/ultimo_login_pill.dart';
@@ -284,6 +285,7 @@ class _UsuariosSixoMobileScreenState extends State<UsuariosSixoMobileScreen> {
   Widget _buildSearch(BuildContext context) {
     final SixMobileColorScheme colors = context.sixMobileColors;
     return TextField(
+      inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
       controller: _searchController,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(

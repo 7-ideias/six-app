@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/assistencia_numero_copiavel.dart';
 import '../../core/utils/assistencia_limites.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
@@ -2211,6 +2212,7 @@ class _ClienteAtendimentoEditarWebDialogState
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
               child: TextField(
+                inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
                 controller: _searchController,
                 onChanged: (String value) => setState(() => _filter = value),
                 decoration: InputDecoration(

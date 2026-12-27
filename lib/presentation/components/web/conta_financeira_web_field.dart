@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'configuracao_financeira_web_editor.dart';
 import 'package:flutter/material.dart';
@@ -71,6 +72,7 @@ Future<String?> selecionarContaWeb(
           Text(context.t('space.' + espaco)),
           const SizedBox(height: 16),
           TextField(
+            inputFormatters: [const LimiteEntrada(LimiteEntrada.busca)],
             decoration: InputDecoration(
               labelText: context.t('agenda.category.search'),
               prefixIcon: const Icon(Icons.search),
