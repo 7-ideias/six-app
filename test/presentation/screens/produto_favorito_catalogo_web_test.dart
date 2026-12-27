@@ -22,10 +22,9 @@ import 'package:sixpos/sub_painel_cadastro_produto_web.dart';
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      'accessToken': 'token-test',
-      'idUnicoDaEmpresa': 'empresa-test',
-    });
+    // Os serviços do formulário são injetados. Uma sessão global aqui faria
+    // o cabeçalho tentar renovar um token pela rede no navegador.
+    SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
   Future<_FakeProdutoService> montarFormulario(
