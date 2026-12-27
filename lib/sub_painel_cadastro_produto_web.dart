@@ -392,8 +392,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   }
 
   String _categoriaDisplayName(CategoriaCatalogoModel categoria) {
-    if (categoria.ativo) return categoria.nome;
-    return '${categoria.nome} (${_t('common.inactive', 'Inativa')})';
+    final caminho = categoria.caminho(_categoriasCatalogo);
+    if (categoria.ativo) return caminho;
+    return '$caminho (${_t('common.inactive', 'Inativa')})';
   }
 
   bool _entrada = false;
@@ -411,6 +412,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   final _obrigatorios = <String>{};
   final _grade = GradeProduto();
   int _revisaoGrade = 0;
+  int _versaoFicha = 0;
+  int _versaoCampoGrade = 0;
   bool get _comGrade => !_isModoEdicao && (_grade.texto.trim().isNotEmpty || _grade.linhas.isNotEmpty);
   bool get _saldoVariacao => _controlaEstoque && _pode('ESTOQUE_INICIAL');
 
@@ -446,8 +449,19 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       childrenPadding: const EdgeInsets.all(12),
       children: [
         Text(_rotulo('gradeHint')),
+        if (!_grade.iniciada && _categoriaSelecionadaEncontrada != null)
+          Wrap(spacing: 8, children: [
+            for (final nome in _categoriaSelecionadaEncontrada!.ficha(_categoriasCatalogo))
+              ActionChip(tooltip: _rotulo('atributoGrade'), label: Text(nome),
+                onPressed: _isLoading ? null : () => setState(() {
+                  final inicio = _grade.texto.trim();
+                  _grade.texto = [if (inicio.isNotEmpty) inicio, '$nome = '].join('\n');
+                  _versaoCampoGrade++;
+                  _alterado = true;
+                })),
+          ]),
         TextFormField(
-          key: ValueKey(_grade.id), initialValue: _grade.texto, minLines: 2, maxLines: 5,
+          key: ValueKey((_grade.id, _versaoCampoGrade)), initialValue: _grade.texto, minLines: 2, maxLines: 5,
           enabled: !_isLoading && !_grade.iniciada, maxLength: 1500,
           decoration: InputDecoration(labelText: _rotulo('gradeTitle'), hintText: _rotulo('gradeExample')),
           onChanged: (v) => _grade.texto = v,
@@ -530,6 +544,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     FocusScope.of(context).unfocus();
     setState(() {
       _preencherCamposSeModoEdicao();
+      _versaoFicha++;
       _tipoCadastro = 'COMPLETO';
       _etapaAtual = 0;
       _erroSku = null;
@@ -563,9 +578,31 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     return null;
   }
 
+  Widget _fichaDaCategoria() {
+    final categoria = _categoriaSelecionadaEncontrada;
+    if (categoria == null || _servicoAtual) return const SizedBox.shrink();
+    final nomes = categoria.ficha(_categoriasCatalogo);
+    if (nomes.isEmpty) return const SizedBox.shrink();
+    return Wrap(spacing: 12, runSpacing: 8, children: [
+      for (final nome in nomes)
+        SizedBox(width: 260, child: TextFormField(
+          key: ValueKey((categoria.id, nome, _versao, _versaoFicha)),
+          initialValue: _linhas('ficha').where((s) => s.startsWith('$nome = '))
+              .firstOrNull?.substring(nome.length + 3),
+          maxLength: 130,
+          decoration: InputDecoration(labelText: nome),
+          onChanged: (valor) {
+            final linhas = _linhas('ficha').where((s) => !s.startsWith('$nome = '));
+            _extras['ficha']!.text = [...linhas, if (valor.trim().isNotEmpty) '$nome = ${valor.trim()}'].join('\n');
+          },
+        )),
+    ]);
+  }
+
   Widget _lista(String chave) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: TextFormField(
+      onChanged: chave == 'ficha' ? (_) => setState(() => _versaoFicha++) : null,
       controller: _extras[chave], minLines: 1, maxLines: 5,
       decoration: InputDecoration(labelText: _rotulo(chave),
         helperText: _rotulo(chave == 'ficha' ? 'linhasFicha' : 'linhas'),
@@ -942,6 +979,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         return;
       }
       _grade.recuperar(d['grade']);
+      _versaoFicha++;
       for (final campo in _extras.entries) {
         campo.value.text = d['extras']?[campo.key] ?? '';
       }
@@ -1647,7 +1685,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     final categoria = await showSixWebDialog<CategoriaCatalogoModel>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => NovaCategoriaProdutoDialog(api: _categoriaApiClient, tipo: _tipoSelecionado),
+      builder: (_) => NovaCategoriaProdutoDialog(api: _categoriaApiClient, tipo: _tipoSelecionado, pai: _categoriaSelecionadaEncontrada),
     );
     if (!mounted || categoria == null) return;
     setState(() {
@@ -4114,6 +4152,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
               initiallyExpanded: _obrigatorios.contains('exigirMarca'),
               children: [
                 _buildDetalhesComplementares(context, telaGrande: telaGrande, telaMedia: telaMedia),
+                _fichaDaCategoria(),
                 Wrap(spacing: 16, children: [
                   for (final k in _extras.keys) SizedBox(width: 310, child: _lista(k)),
                 ]),

@@ -7,6 +7,8 @@ class CategoriaCatalogoModel {
     required this.tipo,
     required this.ativo,
     required this.itensVinculados,
+    this.categoriaPaiId,
+    this.camposTecnicos = const [],
     this.criadoEm,
     this.atualizadoEm,
   });
@@ -17,10 +19,40 @@ class CategoriaCatalogoModel {
   final String tipo;
   final bool ativo;
   final int itensVinculados;
+  final String? categoriaPaiId;
+  final List<String> camposTecnicos;
+
+  List<CategoriaCatalogoModel> hierarquia(
+    Iterable<CategoriaCatalogoModel> lista,
+  ) {
+    final indice = {
+      for (final c in lista)
+        if (c.idUnicoDaEmpresa == idUnicoDaEmpresa) c.id: c,
+    };
+    final visitadas = <String>{};
+    final caminho = <CategoriaCatalogoModel>[];
+    CategoriaCatalogoModel? atual = this;
+    while (atual != null && visitadas.add(atual.id)) {
+      caminho.add(atual);
+      atual = indice[atual.categoriaPaiId];
+    }
+    return caminho.reversed.toList();
+  }
+
+  String caminho(Iterable<CategoriaCatalogoModel> lista) =>
+      hierarquia(lista).map((c) => c.nome).join(' › ');
+
+  List<String> ficha(Iterable<CategoriaCatalogoModel> lista) =>
+      hierarquia(lista).expand((c) => c.camposTecnicos).toSet().toList();
+
   final DateTime? criadoEm;
   final DateTime? atualizadoEm;
   factory CategoriaCatalogoModel.fromJson(Map<String, dynamic> json) {
     return CategoriaCatalogoModel(
+      categoriaPaiId: json['categoriaPaiId']?.toString(),
+      camposTecnicos:
+          (json['camposTecnicos'] as List?)?.whereType<String>().toList() ??
+          const [],
       id: json['id']?.toString() ?? json['idCategoria']?.toString() ?? '',
       idUnicoDaEmpresa: json['idUnicoDaEmpresa']?.toString() ?? '',
       nome: json['nome']?.toString() ?? '',
@@ -95,13 +127,19 @@ class CategoriaCatalogoRequest {
     required this.descricao,
     required this.tipo,
     required this.ativo,
+    this.categoriaPaiId,
+    this.camposTecnicos,
   });
   final String nome;
   final String descricao;
   final String tipo;
   final bool ativo;
+  final String? categoriaPaiId;
+  final List<String>? camposTecnicos;
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
+      if (categoriaPaiId != null) 'categoriaPaiId': categoriaPaiId,
+      if (camposTecnicos != null) 'camposTecnicos': camposTecnicos,
       'nome': nome,
       'descricao': descricao,
       'tipo': tipo,
