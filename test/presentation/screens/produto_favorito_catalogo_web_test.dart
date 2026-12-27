@@ -86,7 +86,7 @@ void main() {
     final escolha = find.text('Selecione a unidade de medida');
     expect(escolha, findsOneWidget);
     expect(find.text('Unidade (UN)'), findsNothing);
-    await tester.enterText(find.byType(TextFormField).at(1), 'Teste');
+    await tester.enterText(find.byType(TextFormField).first, 'Teste');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
@@ -111,39 +111,22 @@ void main() {
     expect(find.text('Unidade (UN)'), findsWidgets);
     expect(find.byTooltip('Marcar como favorito'), findsOneWidget);
     expect(find.byTooltip('Disponibilizar para catálogo'), findsOneWidget);
-    expect(find.text('Qualidade do cadastro'), findsOneWidget);
+    expect(find.text('Mais detalhes'), findsOneWidget);
     expect(find.text('Pronto para envio'), findsNothing);
 
     await tester.tap(find.byTooltip('Marcar como favorito'));
     await tester.pump();
     expect(find.text('Favorito ativado'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
 
     await tester.tap(find.byTooltip('Disponibilizar para catálogo'));
     await tester.pump();
     expect(find.text('Disponível para catálogo ativado'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
 
-    await tester.tap(find.text('Continuar'));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.byKey(const ValueKey<String>('produto-tipo-cadastro-compacto-web')),
-      findsOneWidget,
-    );
+    expect(find.text('Continuar'), findsNothing);
     expect(find.text('Como deseja cadastrar?'), findsNothing);
-
-    await tester.tap(
-      find.byKey(const ValueKey<String>('produto-tipo-cadastro-compacto-web')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cadastro completo'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Etapa 1 de 5'), findsWidgets);
-
-    for (int etapa = 0; etapa < 4; etapa++) {
-      await tester.tap(find.text('Continuar'));
-      await tester.pumpAndSettle();
-    }
+    expect(find.text('Dados fiscais e contábeis'), findsOneWidget);
     final originalPicker = ImagePickerPlatform.instance;
     addTearDown(() => ImagePickerPlatform.instance = originalPicker);
     ImagePickerPlatform.instance = _GaleriaProduto();

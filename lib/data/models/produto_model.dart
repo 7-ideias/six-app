@@ -13,7 +13,7 @@ class ProdutoModel {
   final double? limiteMaximo;
   String get sku => detalhes?.codigoInterno.trim() ?? '';
   bool correspondeCodigo(String valor) => valor.trim().isNotEmpty &&
-      [codigoDeBarras, sku].any((s) => s.trim().toLowerCase() == valor.trim().toLowerCase());
+      [codigoDeBarras, sku, ...?detalhes?.codigos].any((s) => s.trim().toLowerCase() == valor.trim().toLowerCase());
   bool get abaixoDoCusto => !precoPendente && (alertaPreco || (custoReferencia != null && precoVenda < custoReferencia!));
   final String? id;
   final bool ativo;
@@ -282,12 +282,20 @@ class ProdutoModel {
 class ProdutoDetalhesModel {
   const ProdutoDetalhesModel({
     this.descricao = '',
+    this.codigos = const [],
+    this.referencias = const [],
+    this.etiquetas = const [],
+    this.ficha = const [],
     this.codigoInterno = '',
     this.marca = '',
     this.fabricante = '',
   });
 
   final String descricao;
+  final List<String> codigos;
+  final List<String> referencias;
+  final List<String> etiquetas;
+  final List<String> ficha;
   final String codigoInterno;
   final String marca;
   final String fabricante;
@@ -295,6 +303,10 @@ class ProdutoDetalhesModel {
   factory ProdutoDetalhesModel.fromJson(Map<String, dynamic> json) {
     return ProdutoDetalhesModel(
       descricao: json['descricao']?.toString() ?? '',
+      codigos: (json['codigos'] as List?)?.whereType<String>().toList() ?? const [],
+      referencias: (json['referencias'] as List?)?.whereType<String>().toList() ?? const [],
+      etiquetas: (json['etiquetas'] as List?)?.whereType<String>().toList() ?? const [],
+      ficha: (json['ficha'] as List?)?.whereType<String>().toList() ?? const [],
       codigoInterno: json['codigoInterno']?.toString() ?? '',
       marca: json['marca']?.toString() ?? '',
       fabricante: json['fabricante']?.toString() ?? '',
@@ -303,6 +315,10 @@ class ProdutoDetalhesModel {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'descricao': descricao,
+    'codigos': codigos,
+    'referencias': referencias,
+    'etiquetas': etiquetas,
+    'ficha': ficha,
     'codigoInterno': codigoInterno,
     'marca': marca,
     'fabricante': fabricante,

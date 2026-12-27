@@ -6,6 +6,7 @@ class ProdutoImagemModel {
     required this.origem,
     this.nomeArquivo,
     this.imagemBase64,
+    this.originalBase64,
     this.sugestaoId,
   });
 
@@ -15,6 +16,7 @@ class ProdutoImagemModel {
   final String origem;
   final String? nomeArquivo;
   final String? imagemBase64;
+  final String? originalBase64;
   final int? sugestaoId;
 
   factory ProdutoImagemModel.fromJson(Map<String, dynamic> json) {
@@ -31,6 +33,7 @@ class ProdutoImagemModel {
       origem: _stringOrNull(json['origem']) ?? 'UPLOAD',
       nomeArquivo: _stringOrNull(json['nomeArquivo']),
       imagemBase64: imagemBase64,
+      originalBase64: _stringOrNull(json['originalBase64']),
       sugestaoId: json['sugestaoId'] != null
           ? int.tryParse(json['sugestaoId'].toString())
           : null,
@@ -72,6 +75,7 @@ class ProdutoImagemModel {
     }
     if (urlMiniatura != null) data['urlMiniatura'] = urlMiniatura;
     if (nomeArquivo != null) data['nomeArquivo'] = nomeArquivo;
+    if (originalBase64 != null) data['originalBase64'] = originalBase64;
     if (imagemBase64 != null) data['imagemBase64'] = imagemBase64;
     if (sugestaoId != null) data['sugestaoId'] = sugestaoId;
     return data;
@@ -93,6 +97,7 @@ class ProdutoImagemModel {
       origem: origem ?? this.origem,
       nomeArquivo: nomeArquivo ?? this.nomeArquivo,
       imagemBase64: imagemBase64 ?? this.imagemBase64,
+      originalBase64: originalBase64,
       sugestaoId: sugestaoId ?? this.sugestaoId,
     );
   }

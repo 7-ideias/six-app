@@ -328,7 +328,10 @@ class ProdutoService {
     return null;
   }
 
-  Future<String?> cadastrarProduto(ProdutoModel produto) async {
+  Future<String?> cadastrarProduto(ProdutoModel produto) async =>
+      (await cadastrarComIdentificacao(produto)).id;
+
+  Future<ProdutoModel> cadastrarComIdentificacao(ProdutoModel produto) async {
     final url = Uri.parse(endpointCadastro);
     final authService = AuthService();
     final token = await authService.getAccessToken();
@@ -356,16 +359,14 @@ class ProdutoService {
         throw Exception('Erro ao cadastrar produto: ${response.statusCode}');
       }
 
-      if (response.body.isEmpty) {
-        return null;
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map || decoded['id'] is! String || (decoded['id'] as String).isEmpty) {
+        throw const FormatException('catalogo.id');
       }
-
-      final dynamic decoded = jsonDecode(response.body);
-      if (decoded is Map<String, dynamic>) {
-        return decoded['id']?.toString();
-      }
-
-      return null;
+      return produto.copyWith(id: decoded['id'], detalhes: ProdutoDetalhesModel.fromJson({
+        ...?produto.detalhes?.toJson(),
+        'codigoInterno': decoded['sku'] ?? produto.sku,
+      }));
     } catch (e) {
       print('❌ Erro no cadastro: $e');
       rethrow;

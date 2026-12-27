@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/ajuste_foto_produto.dart';
 import 'package:sixpos/presentation/components/saida_cadastro_produto.dart';
 import 'package:sixpos/core/utils/entrada_produto.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
@@ -402,7 +403,71 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   bool _alterado = false;
   bool _estoquePadrao=true,_fracaoPadrao=false,_negativoPadrao=false;
   bool _avancado = false;
-  bool _gerando = false;
+  final _extras = {
+    for (final chave in const ['codigos', 'referencias', 'etiquetas', 'ficha'])
+      chave: TextEditingController(),
+  };
+  final _obrigatorios = <String>{};
+  bool _progressivo = false;
+  final _buscaFoto = TextEditingController();
+
+  void _desfazer() {
+    if (_ocupadoNaSaida || !_isModoEdicao) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _preencherCamposSeModoEdicao();
+      _tipoCadastro = 'COMPLETO';
+      _etapaAtual = 0;
+      _erroSku = null;
+      _alterado = false;
+      _herdar = (_recarregado ?? widget.produtoParaEdicao)?.herdarRegras ?? true;
+      _slotSelecionadoIndex = 0;
+      _marcarInicio();
+    });
+  }
+
+  Widget _refinarFotos() => TextField(
+    controller: _buscaFoto,
+    maxLength: 100,
+    decoration: InputDecoration(prefixIcon: const Icon(Icons.search),
+        labelText: _rotulo('refinar')),
+    onChanged: (_) => _onCamposSugestoesAlterados(),
+  );
+
+  List<String> _linhas(String chave) => _extras[chave]!.text
+      .split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+
+  String? _erroExtras(String chave) {
+    final linhas = _linhas(chave);
+    final limite = const {'codigos': 64, 'referencias': 100, 'etiquetas': 40, 'ficha': 180}[chave]!;
+    if (linhas.length > 32 || linhas.toSet().length != linhas.length ||
+        linhas.any((linha) => linha.runes.length > limite)) {
+      return '${_rotulo('limiteLista')} $limite';
+    }
+    if (chave == 'codigos' && (linhas.contains(campoCodigo.text.trim()) ||
+        linhas.contains(_codigoInternoController.text.trim()))) return _rotulo('duplicados');
+    return null;
+  }
+
+  Widget _lista(String chave) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: TextFormField(
+      controller: _extras[chave], minLines: 1, maxLines: 5,
+      decoration: InputDecoration(labelText: _rotulo(chave),
+        helperText: _rotulo(chave == 'ficha' ? 'linhasFicha' : 'linhas'),
+        helperMaxLines: 3, errorMaxLines: 3),
+      validator: (_) => _erroExtras(chave),
+    ),
+  );
+
+  Future<void> _recuperar() async {
+    try {
+      final lista = await _produtoService.catalogo('rascunhos') as List;
+      if (!mounted || _alterado || _ocupadoNaSaida) return;
+      if (lista.isEmpty) { _notificar('drafts.empty'); return; }
+      await _abrirRascunhos(lista);
+    } on Exception { _notificar('retry'); }
+  }
   int? _versao;
   bool _conflitoRevisado=false;
   ProdutoModel? _recarregado;
@@ -421,7 +486,14 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   }
 
   Future<void> _iniciarCatalogo() async {
-    _jornadaIniciada = widget.produtoParaEdicao != null;
+    _progressivo = !_servicoAtual;
+    if (_progressivo) {
+      _tipoCadastro = 'COMPLETO';
+      if (!_isModoEdicao && _unidadeMedidaController.text.isEmpty) {
+        _unidadeMedidaController.text = 'UN';
+      }
+    }
+    _jornadaIniciada = _progressivo || widget.produtoParaEdicao != null;
     _seletorTipoCadastroExpandido = !_jornadaIniciada;
     _avancado = _cadastroCompleto;
     _versao = _isModoEdicao ? widget.produtoParaEdicao?.versaoCatalogo ?? 0 : null;
@@ -447,6 +519,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       final regras = await _produtoService.catalogo('regras');
       if (!mounted) return;
       setState(() {
+        for (final k in ['exigirMarca', 'exigirGtin', 'exigirCategoria']) {
+          if (regras[k] == true) _obrigatorios.add(k);
+        }
         _limites = regras['limites'] == true;
         _estoquePadrao=regras['estoque']==true;
         _negativoPadrao=regras['negativo']==true;
@@ -477,28 +552,17 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     } on Exception { return true; }
   }
 
-  Future<void> _gerarSku() async {
-    setState(() => _gerando = true);
-    final tipo = _tipoSelecionado;
-    try {
-      final data = await _produtoService.catalogo('sku', metodo: 'POST', consulta: {'tipo': tipo});
-      if (mounted && tipo == _tipoSelecionado) setState(() {
-        _codigoInternoController.text = data['sku'];
-        _erroSku = null;
-        _alterado = true;
-      });
-    } on Exception { _notificar('retry'); }
-    finally { if (mounted) setState(() => _gerando = false); }
-  }
-
   Widget _campoSku() => TextFormField(
     controller: _codigoInternoController, focusNode: _focoSku,
     maxLength: EntradaProduto.sku.limite,
     buildCounter: EntradaProduto.sku.contador(_codigoInternoController),
     inputFormatters: [EntradaProduto.sku.filtro(context)],
-    enabled: !_gerando,
+    enabled: !_isLoading,
     decoration: InputDecoration(labelText: _rotulo('sku'), errorText: _erroSku, errorMaxLines: 4,
-      suffixIcon: IconButton(tooltip: _rotulo('generate'), onPressed: _gerando ? null : _gerarSku,
+      hintText: _rotulo('autoSku'),
+      suffixIcon: IconButton(tooltip: _rotulo('autoSku'), onPressed: () => setState(() {
+        _codigoInternoController.clear(); _erroSku = null; _alterado = true;
+      }),
         icon: const Icon(Icons.auto_awesome_outlined))),
     validator: (s) => CodigoProduto.excedeLimite(s) ? context.t('productCode.tooLong') : null,
     onChanged: (_) => setState(() => _erroSku = null),
@@ -677,10 +741,11 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   late String _estadoInicial;
   late List<ProdutoImagemModel> _fotosIniciais;
 
-  bool get _ocupadoNaSaida => _isLoading || _gerando ||
+  bool get _ocupadoNaSaida => _isLoading ||
       _imagemSlots.any((slot) => slot.isLoading);
 
   Map<String, dynamic> _dadosCadastro() => {
+      'extras': _extras.map((k, v) => MapEntry(k, v.text)),
       'campos': _campos.map<String, String>((k, v) => MapEntry(k, v.text)),
       'ativo': _ativo, 'favorito': _favorito, 'catalogo': _disponivelParaCatalogo,
       'modo': _tipoCadastro, 'avancado':_avancado, 'categoria': _categoriaSelecionadaId,
@@ -757,14 +822,17 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       final r = await _produtoService.catalogo('rascunhos/$id');
       if (!mounted) return;
       final d = jsonDecode(r['dados']);
+      for (final campo in _extras.entries) {
+        campo.value.text = d['extras']?[campo.key] ?? '';
+      }
       final campos = _campos;
       for (final entry in campos.entries) { entry.value.text = d['campos'][entry.key] ?? ''; }
       setState(() {
         _rascunho = id;
         _tipoSelecionado = r['tipo'];
-        _tipoCadastro = d['modo'];
+        _tipoCadastro = _progressivo ? 'COMPLETO' : d['modo'];
         _avancado = _cadastroCompleto || d['avancado']==true;
-        _etapaAtual = r['etapa'];
+        _etapaAtual = _progressivo ? 0 : r['etapa'];
         _jornadaIniciada = true;
         _seletorTipoCadastroExpandido = false;
         _ativo = d['ativo']; _favorito = d['favorito']; _disponivelParaCatalogo = d['catalogo'];
@@ -813,13 +881,13 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     }
   }
 
-  Future<void> _sucesso(ProdutoModel produto) async {
+  Future<void> _sucesso(ProdutoModel produto, {required bool fechar}) async {
     if (_rascunho != null) {
       try { await _produtoService.catalogo('rascunhos/$_rascunho', metodo: 'DELETE'); }
       on Exception { _notificar('retry'); }
     }
     if (!mounted) return;
-    if (widget.onCriado == null && !_isModoEdicao) {
+    if (!fechar && widget.onCriado == null && !_isModoEdicao) {
       final acao = await showSixWebAnimatedDialog<String>(context: context, barrierDismissible: false,
           builder: (ctx) => SixWebCatalogDialog(accent: WebThemeTokens.of(ctx).success, scrollable: true, icon: const Icon(Icons.check_circle_outline),
             title: Text(_rotulo('saved')), content: Text(produto.nomeProduto), actions: [
@@ -837,7 +905,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('done')))]));
       }
       if (acao == 'again') {
-        for (final campo in _campos.values) { campo.clear(); }
+        _buscaFoto.clear();
+        for (final campo in [..._campos.values, ..._extras.values]) { campo.clear(); }
+        if (_progressivo) _unidadeMedidaController.text = 'UN';
         for (final slot in _imagemSlots) { slot.reset(); }
         codigoAlterado('');
         setState(() {
@@ -968,6 +1038,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     _valorCustoController.dispose();
     _descricaoController.dispose();
     _codigoInternoController.dispose();
+    for (final campo in _extras.values) { campo.dispose(); }
+    _buscaFoto.dispose();
     _marcaController.dispose();
     _fabricanteController.dispose();
     _unidadeMedidaController.dispose();
@@ -1121,7 +1193,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     ].where((String value) => value.isNotEmpty).join(' | ');
 
     return ImagemSugestaoRequest(
-      titulo: _nomeProdutoController.text.trim(),
+      titulo: _buscaFoto.text.trim().isEmpty ? _nomeProdutoController.text.trim() : _buscaFoto.text.trim(),
       descricao: descricao,
       categoria:
           _categoriaSelecionadaNome ?? _grupoProdutoController.text.trim(),
@@ -1211,9 +1283,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       return;
     }
 
-    final bool slotAtivoLivre = _slotSelecionado.image == null;
+
     final int slotIndex =
-        slotAtivoLivre ? _slotSelecionadoIndex : _indicePrimeiroSlotLivre;
+        _indicePrimeiroSlotLivre;
     setState(() {
       final slot = _imagemSlots[slotIndex];
       slot.image = ProdutoImagemModel(
@@ -1272,6 +1344,10 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     final ProdutoDetalhesModel? detalhes = produto.detalhes;
     _descricaoController.text = detalhes?.descricao ?? '';
     _codigoInternoController.text = detalhes?.codigoInterno ?? '';
+    _extras['codigos']!.text = detalhes?.codigos.join('\n') ?? '';
+    _extras['referencias']!.text = detalhes?.referencias.join('\n') ?? '';
+    _extras['etiquetas']!.text = detalhes?.etiquetas.join('\n') ?? '';
+    _extras['ficha']!.text = detalhes?.ficha.join('\n') ?? '';
     _marcaController.text = detalhes?.marca ?? '';
     _fabricanteController.text = detalhes?.fabricante ?? '';
 
@@ -1565,6 +1641,10 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         numberFormat: _numberFormat(),
         tipoCadastro: _tipoCadastro,
         descricao: _descricaoController.text,
+        codigos: _linhas('codigos'),
+        referencias: _linhas('referencias'),
+        etiquetas: _linhas('etiquetas'),
+        ficha: _linhas('ficha'),
         codigoInterno: _codigoInternoController.text,
         marca: _marcaController.text,
         fabricante: _fabricanteController.text,
@@ -1602,6 +1682,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         imagemBase64: base64Encode(bytes),
       );
       setState(() {
+        _slotSelecionadoIndex = slotIndex;
         slot.image = imagem;
         _alterado=true;
         slot.previewBytes = bytes;
@@ -1619,21 +1700,83 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     }
   }
 
+  int get _livre => _imagemSlots.indexWhere((s) => s.image == null);
+
+  Future<void> _adicionarFotos() async {
+    if (_ocupadoNaSaida || _livre < 0) return;
+    final inicio = _livre;
+    final slot = _imagemSlots[inicio];
+    setState(() => slot.isLoading = true);
+    try {
+      final novas = await adicionarFotos(ImagePicker(), _imagemSlots.where((s) => s.image == null).length);
+      if (!mounted || novas.isEmpty) return;
+      setState(() {
+        for (final foto in novas) {
+          final destino = _imagemSlots[_livre];
+          destino.image = foto;
+          destino.previewBytes = base64Decode(foto.imagemBase64!);
+        }
+        _slotSelecionadoIndex = inicio;
+        _alterado = true;
+      });
+    } on FormatException {
+      _notificar('fotosLimite');
+    } catch (_) {
+      _notificar('retry');
+    } finally {
+      if (mounted) setState(() => slot.isLoading = false);
+    }
+  }
+
+  Future<void> _ajustarFoto() async {
+    if (_ocupadoNaSaida) return;
+    final slot = _slotSelecionado;
+    setState(() => slot.isLoading = true);
+    try {
+      final foto = await ajustarFotoProduto(context, slot.image!);
+      if (foto != null && mounted) {
+        setState(() {
+          slot.image = foto;
+          slot.previewBytes = base64Decode(foto.imagemBase64!);
+          _alterado = true;
+        });
+      }
+    } catch (_) {
+      _notificar('retry');
+    } finally {
+      if (mounted) setState(() => slot.isLoading = false);
+    }
+  }
+
+  void _moverFoto(int destino) {
+    if (_ocupadoNaSaida) return;
+    setState(() {
+      final ordem = _imagemSlots.toList();
+      ordem.insert(destino, ordem.removeAt(_slotSelecionadoIndex));
+      _imagemSlots.setAll(0, ordem);
+      _slotSelecionadoIndex = destino;
+      _alterado = true;
+    });
+  }
+
   void _removerImagemDoSlot(int slotIndex) {
+    if (_ocupadoNaSaida) return;
     if (_isLoading || slotIndex < 0 || slotIndex >= _maxImageSlots) {
       return;
     }
 
     setState(() {
       _alterado=true;
-      _imagemSlots[slotIndex].reset();
+      final ordem = _imagemSlots.toList()..removeAt(slotIndex);
+      _imagemSlots.setAll(0, [...ordem, _ProdutoImagemSlot()]);
+      if (_slotSelecionado.image == null && _slotSelecionadoIndex > 0) _slotSelecionadoIndex--;
       if (_slotSelecionadoIndex >= _maxImageSlots) {
         _slotSelecionadoIndex = 0;
       }
     });
   }
 
-  Future<void> _salvarProduto() async {
+  Future<void> _salvarProduto({bool fechar = false}) async {
     if (!_validarTamanhos()) return;
     if (_lendoFoto || _isLoading) return;
     if (_nomeProdutoController.text.trim().isEmpty ||
@@ -1652,6 +1795,24 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     if(_produtoTemComissaoEspecial && (_numero(_valorComissaoController)??0)<=0){
       setState((){_tipoCadastro='COMPLETO';_etapaAtual=2;});_notificar('invalid');return;
     }
+    for (final chave in _extras.keys) {
+      final erro = _erroExtras(chave);
+      if (erro != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_rotulo(chave)} · $erro')));
+        return;
+      }
+    }
+    if (!_isModoEdicao && !_servicoAtual) {
+      if (_obrigatorios.contains('exigirCategoria') && (_categoriaSelecionadaId ?? '').isEmpty) {
+        _notificar('exigirCategoria'); return;
+      }
+      if (_obrigatorios.contains('exigirMarca') && _marcaController.text.trim().isEmpty) {
+        _notificar('exigirMarca'); return;
+      }
+      if (_obrigatorios.contains('exigirGtin') && campoCodigo.text.trim().isEmpty) {
+        _notificar('exigirGtin'); return;
+      }
+    }
     if (!await _confirmarInativacao() || !mounted) return;
     if (!_formKey.currentState!.validate() || !_validarUnidade()) {
       return;
@@ -1669,18 +1830,21 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         throw StateError(context.t('pdv.empty.askAdmin'));
       }
       if (catalogo == null || erroUnidades) throw StateError(context.t('units.retry'));
-      final produto = _montarProduto()..conflitoRevisado=_conflitoRevisado;
+      if (_progressivo) {
+        if (!_servicoAtual && !await validarAntesDeAvancar()) return;
+        if (!mounted || !await _verificarSku() || !mounted) return;
+      }
+      var produto = _montarProduto()..conflitoRevisado=_conflitoRevisado;
       if (_isModoEdicao) {
         await _produtoService.atualizarProduto(produto);
       } else {
-        final id = await _produtoService.cadastrarProduto(produto);
-        if (id != null && mounted)
-          widget.onCriado?.call(produto.copyWith(id: id));
+        produto = await _produtoService.cadastrarComIdentificacao(produto);
+        if (mounted) widget.onCriado?.call(produto);
       }
 
       if (!mounted) return;
 
-      await _sucesso(produto);
+      await _sucesso(produto, fechar: fechar);
     } on ProdutoVinculado {
       if(!mounted)return;
       final duplicar=await showSixWebAnimatedDialog<bool>(context:context,builder:(ctx)=>SixWebCatalogDialog(
@@ -1691,7 +1855,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       if(duplicar==true&&mounted){
         final p=_montarProduto();
         final copia=ProdutoModel.fromJson({...p.toJson(),'id':null,'objEntradaSaidaProduto':[],
-          'codigoDeBarras':'','detalhes':{...?p.detalhes?.toJson(),'codigoInterno':''},'imagens':[]});
+          'codigoDeBarras':'','detalhes':{...?p.detalhes?.toJson(),'codigoInterno':'','codigos':[]},'imagens':[]});
         final salvo=await showSubPainelCadastroProduto(context,_rotulo('duplicate'),produtoParaEdicao:copia,tipoInicial:p.tipoProduto);
         if(salvo==true&&mounted){_saiu=true;Navigator.pop(context,true);}
       }
@@ -1716,7 +1880,11 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       if(!mounted)return;
       if(!await _verificarSku()){
         if(mounted){setState(()=>_etapaAtual=0);_focoSku.requestFocus();}
-      }else{await corrigirConflito(conflito);}
+      } else if (_linhas('codigos').isNotEmpty) {
+        _notificar('duplicados');
+      } else {
+        await corrigirConflito(conflito);
+      }
     } catch (e) {
       if (!mounted) return;
 
@@ -2189,32 +2357,32 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
           _buildImagemAtiva(context, slotAtivo),
           if(_slotSelecionadoIndex>0 && slotAtivo.image!=null)
             TextButton.icon(icon:const Icon(Icons.star_outline),label:Text(_rotulo('setPrimary')),
-              onPressed:()=>setState((){
-                final primeiro=_imagemSlots.first;
-                _imagemSlots[0]=_imagemSlots[_slotSelecionadoIndex];
-                _imagemSlots[_slotSelecionadoIndex]=primeiro;
-                _slotSelecionadoIndex=0;_alterado=true;
-              })),
+              onPressed: _ocupadoNaSaida ? null : () => _moverFoto(0)),
+          Wrap(children: [
+            if (_slotSelecionado.image?.imagemBase64 != null)
+              TextButton.icon(onPressed: _ocupadoNaSaida ? null : _ajustarFoto,
+                icon: const Icon(Icons.crop), label: Text(_rotulo('ajustarFoto'))),
+            if (_slotSelecionado.image != null && _slotSelecionadoIndex > 0)
+              IconButton(tooltip: _rotulo('esquerda'), icon: const Icon(Icons.arrow_back),
+                onPressed: _ocupadoNaSaida ? null : () => _moverFoto(_slotSelecionadoIndex-1)),
+            if (_slotSelecionado.image != null && _slotSelecionadoIndex + 1 < _imagensParaEnvio.length)
+              IconButton(tooltip: _rotulo('direita'), icon: const Icon(Icons.arrow_forward),
+                onPressed: _ocupadoNaSaida ? null : () => _moverFoto(_slotSelecionadoIndex+1)),
+          ]),
           const SizedBox(height: 12),
           Wrap(
             spacing: 10,
             runSpacing: 10,
             children: <Widget>[
-              FilledButton.icon(
-                onPressed:
-                    _isLoading || _lendoFoto
-                        ? null
-                        : () => _selecionarFotoParaSlot(_slotSelecionadoIndex),
-                icon: const Icon(Icons.upload_file_outlined),
-                label: Text(
-                  slotAtivo.image == null
-                      ? context.t('produto.catalogo.addPhoto')
-                      : _t('produto.web.changeImage', 'Trocar imagem'),
-                ),
-              ),
+              FilledButton.icon(onPressed: _ocupadoNaSaida || _livre < 0 ? null : _adicionarFotos,
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                label: Text(context.t('produto.catalogo.addPhoto'))),
+              if (slotAtivo.image != null)
+                OutlinedButton.icon(onPressed: _ocupadoNaSaida ? null : () => _selecionarFotoParaSlot(_slotSelecionadoIndex),
+                  icon: const Icon(Icons.swap_horiz), label: Text(_t('produto.web.changeImage', 'Trocar imagem'))),
               OutlinedButton.icon(
-                  onPressed: _isLoading || _lendoFoto ? null : () =>
-                      _selecionarFotoParaSlot(_slotSelecionadoIndex, origem: ImageSource.camera),
+                  onPressed: _ocupadoNaSaida || _livre < 0 ? null : () =>
+                      _selecionarFotoParaSlot(_livre, origem: ImageSource.camera),
                   icon: const Icon(Icons.photo_camera_outlined),
                   label: Text(context.t('procedimentos.previewTakePhoto')),
                 ),
@@ -2603,10 +2771,10 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   Widget _buildSugestoesImagemCard(BuildContext context) {
     return _buildSectionCard(
       context: context,
-      title: 'Sugestões por IA',
-      subtitle: 'Sugestões automáticas com base no título e tipo do cadastro.',
+      title: _rotulo('refinar'),
+      subtitle: 'Pexels',
       icon: Icons.auto_awesome_outlined,
-      child: ImagemSugestoesSection(
+      child: Column(children: [_refinarFotos(), ImagemSugestoesSection(
         isLoading: _isSugestoesLoading,
         hasSearched: _jaBuscouSugestoes,
         canGenerate: _camposMinimosParaSugestao && !_isLoading,
@@ -2615,7 +2783,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         usedSuggestionIds: _sugestoesAplicadasIds,
         onGerarSugestoes: () => _buscarSugestoesImagem(manual: true),
         onSelecionarSugestao: _aplicarSugestaoEmSlot,
-      ),
+      )]),
     );
   }
 
@@ -3598,7 +3766,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
 
   void _voltarEtapa() {
     FocusScope.of(context).unfocus();
-    if (_etapaAtual > 0) {
+    if (!_progressivo && _etapaAtual > 0) {
       setState(() => _etapaAtual--);
     } else {
       _sair();
@@ -3630,7 +3798,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         spacing: 16,
         runSpacing: 16,
         children: <Widget>[
-          Text(
+          if (!_progressivo) Text(
             '${_t('produto.journey.step', 'Etapa')} ${_etapaAtual + 1} '
             '${_t('produto.journey.of', 'de')} $_totalEtapas · ${_rotulosEtapas[_etapaAtual]}',
             style: TextStyle(
@@ -3643,10 +3811,16 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
             spacing: 12,
             runSpacing: 12,
             children: <Widget>[
+              if (_progressivo && _isModoEdicao)
+                TextButton.icon(onPressed: _ocupadoNaSaida ? null : _desfazer,
+                  icon: const Icon(Icons.undo), label: Text(_rotulo('desfazer'))),
+              if (_progressivo && !_isModoEdicao && widget.onCriado == null)
+                OutlinedButton(onPressed: _ocupadoNaSaida ? null : () => _salvarProduto(fechar: true),
+                  child: Text(_rotulo('fecharCadastro'))),
               OutlinedButton(
                 onPressed: _isLoading ? null : _voltarEtapa,
                 child: Text(
-                  _etapaAtual == 0
+                  _progressivo || _etapaAtual == 0
                       ? _t('common.cancel', 'Cancelar')
                       : _t('common.back', 'Voltar'),
                 ),
@@ -3661,7 +3835,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                 onPressed:
                     _isLoading || _lendoFoto
                         ? null
-                        : (_etapaAtual == _totalEtapas - 1
+                        : (_progressivo || _etapaAtual == _totalEtapas - 1
                             ? _salvarProduto
                             : _avancarEtapa),
                 icon:
@@ -3672,7 +3846,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                         : Icon(
-                          _etapaAtual == _totalEtapas - 1
+                          _progressivo || _etapaAtual == _totalEtapas - 1
                               ? Icons.save_outlined
                               : Icons.arrow_forward_rounded,
                         ),
@@ -3684,7 +3858,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                             'Salvando alteração...',
                           )
                           : _t('produto.web.saving', 'Salvando...'))
-                      : (_etapaAtual < _totalEtapas - 1
+                      : (!_progressivo && _etapaAtual < _totalEtapas - 1
                           ? _t('common.continue', 'Continuar')
                           : (_isModoEdicao
                               ? _t('produto.web.saveUpdate', 'Salvar alteração')
@@ -3748,6 +3922,19 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
             spacing: 16,
             runSpacing: 16,
             children: <Widget>[
+              SizedBox(
+                width: telaGrande ? 390 : (telaMedia ? 320 : double.infinity),
+                child: _buildTextField(
+                  context: context,
+                  controller: _nomeProdutoController,
+                  label: _servicoAtual ? _rotulo('serviceName') : _t('produto.web.productNameLabel', 'Nome do produto'),
+                  hintText: _t(
+                    'produto.web.productNameHint',
+                    'Descreva seu produto aqui',
+                  ),
+                  requiredField: true,
+                ),
+              ),
           SizedBox(width: 300, child: _campoSku()),
           if (!_servicoAtual)
               SizedBox(
@@ -3762,19 +3949,6 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
               ),
           if (!_servicoAtual && campoCodigo.text.isNotEmpty && !gtinValido(campoCodigo.text.trim()) && _codigoInternoController.text.isEmpty) _moverCodigo(),
           if (_nomeIgual != null) ConsultaNomesCatalogo(itens: _nomeIgual!),
-              SizedBox(
-                width: telaGrande ? 390 : (telaMedia ? 320 : double.infinity),
-                child: _buildTextField(
-                  context: context,
-                  controller: _nomeProdutoController,
-                  label: _servicoAtual ? _rotulo('serviceName') : _t('produto.web.productNameLabel', 'Nome do produto'),
-                  hintText: _t(
-                    'produto.web.productNameHint',
-                    'Descreva seu produto aqui',
-                  ),
-                  requiredField: true,
-                ),
-              ),
               _buildTipoDropdown(
                 context,
                 telaGrande ? 190 : (telaMedia ? 180 : double.infinity),
@@ -3809,7 +3983,36 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
 
 
         late final Widget conteudoEtapa;
-        if (_etapaAtual == 0) {
+        if (_progressivo) {
+          final dados = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            dadosPrincipais, const SizedBox(height: 16), _comercialCatalogo(),
+            ExpansionTile(title: Text(_rotulo('maisDetalhes')),
+              initiallyExpanded: _obrigatorios.contains('exigirMarca'),
+              children: [
+                _buildDetalhesComplementares(context, telaGrande: telaGrande, telaMedia: telaMedia),
+                Wrap(spacing: 16, children: [
+                  for (final k in _extras.keys) SizedBox(width: 310, child: _lista(k)),
+                ]),
+              ]),
+            _regrasDoItem(_expansivel('produto.journey.operationalRulesTitle',
+                _buildRegrasOperacionais(context, telaGrande: telaGrande, telaMedia: telaMedia))),
+            _expansivel('produto.journey.fiscalTitle',
+                _buildDadosFiscais(context, telaGrande: telaGrande, telaMedia: telaMedia)),
+          ]);
+          final fotos = Column(children: [
+            _buildFotoCard(context),
+            ValueListenableBuilder(valueListenable: _nomeProdutoController,
+              builder: (_, __, ___) => _camposMinimosParaSugestao
+                  ? _buildSugestoesImagemCard(context) : const SizedBox.shrink()),
+            _buildResumoCard(context),
+          ]);
+          conteudoEtapa = telaGrande
+              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(flex: 7, child: dados), const SizedBox(width: 20),
+                  Expanded(flex: 4, child: fotos),
+                ])
+              : Column(children: [dados, fotos]);
+        } else if (_etapaAtual == 0) {
           conteudoEtapa = Column(
             children: <Widget>[
                 if (telaGrande)
@@ -3880,7 +4083,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                       constraints: const BoxConstraints(maxWidth: 1320),
                       child: Column(
                         children: <Widget>[
-                      if (_jornadaIniciada)
+                      if (!_progressivo && _jornadaIniciada)
                           AnimatedBuilder(
                             animation: _qualidadeListenable,
                             builder:
@@ -3888,7 +4091,11 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                                     _buildJourneyProgress(context),
                           ),
                           const SizedBox(height: 20),
-                          _buildTipoCadastroControl(context),
+                          if (!_progressivo) _buildTipoCadastroControl(context)
+                          else if (!_isModoEdicao && !_alterado)
+                            Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                              onPressed: _recuperar, icon: const Icon(Icons.history),
+                              label: Text(_rotulo('drafts')))),
                           const SizedBox(height: 20),
                       if (_jornadaIniciada)
                           AnimatedSwitcher(

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/ajuste_foto_produto.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/saida_cadastro_produto.dart';
 import 'package:sixpos/core/utils/entrada_produto.dart';
@@ -252,7 +253,71 @@ class _CadastroProdutoMobileScreenState
   bool _alterado = false;
   bool _estoquePadrao=true,_fracaoPadrao=false,_negativoPadrao=false;
   bool _avancado = false;
-  bool _gerando = false;
+  final _extras = {
+    for (final chave in const ['codigos', 'referencias', 'etiquetas', 'ficha'])
+      chave: TextEditingController(),
+  };
+  final _obrigatorios = <String>{};
+  bool _progressivo = false;
+  final _buscaFoto = TextEditingController();
+
+  void _desfazer() {
+    if (_ocupadoNaSaida || !_isModoEdicao) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _preencherCamposSeModoEdicao();
+      _tipoCadastro = 'COMPLETO';
+      _etapaAtual = 0;
+      _erroSku = null;
+      _alterado = false;
+      _herdar = (_recarregado ?? widget.produtoParaEdicao)?.herdarRegras ?? true;
+      _slotSelecionadoIndex = 0;
+      _marcarInicio();
+    });
+  }
+
+  Widget _refinarFotos() => TextField(
+    controller: _buscaFoto,
+    maxLength: 100,
+    decoration: InputDecoration(prefixIcon: const Icon(Icons.search),
+        labelText: _rotulo('refinar')),
+    onChanged: (_) => setState(() => _sugestoes = []),
+  );
+
+  List<String> _linhas(String chave) => _extras[chave]!.text
+      .split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+
+  String? _erroExtras(String chave) {
+    final linhas = _linhas(chave);
+    final limite = const {'codigos': 64, 'referencias': 100, 'etiquetas': 40, 'ficha': 180}[chave]!;
+    if (linhas.length > 32 || linhas.toSet().length != linhas.length ||
+        linhas.any((linha) => linha.runes.length > limite)) {
+      return '${_rotulo('limiteLista')} $limite';
+    }
+    if (chave == 'codigos' && (linhas.contains(campoCodigo.text.trim()) ||
+        linhas.contains(_codigoInternoController.text.trim()))) return _rotulo('duplicados');
+    return null;
+  }
+
+  Widget _lista(String chave) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: TextFormField(
+      controller: _extras[chave], minLines: 1, maxLines: 5,
+      decoration: InputDecoration(labelText: _rotulo(chave),
+        helperText: _rotulo(chave == 'ficha' ? 'linhasFicha' : 'linhas'),
+        helperMaxLines: 3, errorMaxLines: 3),
+      validator: (_) => _erroExtras(chave),
+    ),
+  );
+
+  Future<void> _recuperar() async {
+    try {
+      final lista = await _produtoService.catalogo('rascunhos') as List;
+      if (!mounted || _alterado || _ocupadoNaSaida) return;
+      if (lista.isEmpty) { _notificar('drafts.empty'); return; }
+      await _abrirRascunhos(lista);
+    } on Exception { _notificar('retry'); }
+  }
   int? _versao;
   bool _conflitoRevisado=false;
   ProdutoModel? _recarregado;
@@ -271,7 +336,14 @@ class _CadastroProdutoMobileScreenState
   }
 
   Future<void> _iniciarCatalogo() async {
-    _jornadaIniciada = widget.produtoParaEdicao != null;
+    _progressivo = !_servicoAtual;
+    if (_progressivo) {
+      _tipoCadastro = 'COMPLETO';
+      if (!_isModoEdicao && _unidadeMedidaController.text.isEmpty) {
+        _unidadeMedidaController.text = 'UN';
+      }
+    }
+    _jornadaIniciada = _progressivo || widget.produtoParaEdicao != null;
     _seletorTipoCadastroExpandido = !_jornadaIniciada;
     _avancado = _cadastroCompleto;
     _versao = _isModoEdicao ? widget.produtoParaEdicao?.versaoCatalogo ?? 0 : null;
@@ -297,6 +369,9 @@ class _CadastroProdutoMobileScreenState
       final regras = await _produtoService.catalogo('regras');
       if (!mounted) return;
       setState(() {
+        for (final k in ['exigirMarca', 'exigirGtin', 'exigirCategoria']) {
+          if (regras[k] == true) _obrigatorios.add(k);
+        }
         _limites = regras['limites'] == true;
         _estoquePadrao=regras['estoque']==true;
         _negativoPadrao=regras['negativo']==true;
@@ -327,28 +402,17 @@ class _CadastroProdutoMobileScreenState
     } on Exception { return true; }
   }
 
-  Future<void> _gerarSku() async {
-    setState(() => _gerando = true);
-    final tipo = _tipoSelecionado;
-    try {
-      final data = await _produtoService.catalogo('sku', metodo: 'POST', consulta: {'tipo': tipo});
-      if (mounted && tipo == _tipoSelecionado) setState(() {
-        _codigoInternoController.text = data['sku'];
-        _erroSku = null;
-        _alterado = true;
-      });
-    } on Exception { _notificar('retry'); }
-    finally { if (mounted) setState(() => _gerando = false); }
-  }
-
   Widget _campoSku() => TextFormField(
     controller: _codigoInternoController, focusNode: _focoSku,
     maxLength: EntradaProduto.sku.limite,
     buildCounter: EntradaProduto.sku.contador(_codigoInternoController),
     inputFormatters: [EntradaProduto.sku.filtro(context)],
-    enabled: !_gerando,
+    enabled: !_isLoading,
     decoration: InputDecoration(labelText: _rotulo('sku'), errorText: _erroSku, errorMaxLines: 4,
-      suffixIcon: IconButton(tooltip: _rotulo('generate'), onPressed: _gerando ? null : _gerarSku,
+      hintText: _rotulo('autoSku'),
+      suffixIcon: IconButton(tooltip: _rotulo('autoSku'), onPressed: () => setState(() {
+        _codigoInternoController.clear(); _erroSku = null; _alterado = true;
+      }),
         icon: const Icon(Icons.auto_awesome_outlined))),
     validator: (s) => CodigoProduto.excedeLimite(s) ? context.t('productCode.tooLong') : null,
     onChanged: (_) => setState(() => _erroSku = null),
@@ -542,10 +606,11 @@ class _CadastroProdutoMobileScreenState
   late String _estadoInicial;
   late List<ProdutoImagemModel> _fotosIniciais;
 
-  bool get _ocupadoNaSaida => _isLoading || _gerando ||
+  bool get _ocupadoNaSaida => _isLoading ||
       _imagemSlots.any((slot) => slot.isLoading);
 
   Map<String, dynamic> _dadosCadastro() => {
+      'extras': _extras.map((k, v) => MapEntry(k, v.text)),
       'campos': _campos.map<String, String>((k, v) => MapEntry(k, v.text)),
       'ativo': _ativo, 'favorito': _favorito, 'catalogo': _disponivelParaCatalogo,
       'modo': _tipoCadastro, 'avancado':_avancado, 'categoria': _categoriaSelecionadaId,
@@ -622,14 +687,17 @@ class _CadastroProdutoMobileScreenState
       final r = await _produtoService.catalogo('rascunhos/$id');
       if (!mounted) return;
       final d = jsonDecode(r['dados']);
+      for (final campo in _extras.entries) {
+        campo.value.text = d['extras']?[campo.key] ?? '';
+      }
       final campos = _campos;
       for (final entry in campos.entries) { entry.value.text = d['campos'][entry.key] ?? ''; }
       setState(() {
         _rascunho = id;
         _tipoSelecionado = r['tipo'];
-        _tipoCadastro = d['modo'];
+        _tipoCadastro = _progressivo ? 'COMPLETO' : d['modo'];
         _avancado = _cadastroCompleto || d['avancado']==true;
-        _etapaAtual = r['etapa'];
+        _etapaAtual = _progressivo ? 0 : r['etapa'];
         _jornadaIniciada = true;
         _seletorTipoCadastroExpandido = false;
         _ativo = d['ativo']; _favorito = d['favorito']; _disponivelParaCatalogo = d['catalogo'];
@@ -678,13 +746,13 @@ class _CadastroProdutoMobileScreenState
     }
   }
 
-  Future<void> _sucesso(ProdutoModel produto) async {
+  Future<void> _sucesso(ProdutoModel produto, {required bool fechar}) async {
     if (_rascunho != null) {
       try { await _produtoService.catalogo('rascunhos/$_rascunho', metodo: 'DELETE'); }
       on Exception { _notificar('retry'); }
     }
     if (!mounted) return;
-    if (widget.onCriado == null && !_isModoEdicao) {
+    if (!fechar && widget.onCriado == null && !_isModoEdicao) {
       final acao = await showDialog<String>(context: context, barrierDismissible: false,
           builder: (ctx) => catalogDialog(scrollable: true, icon: const Icon(Icons.check_circle_outline),
             title: Text(_rotulo('saved')), content: Text(produto.nomeProduto), actions: [
@@ -702,7 +770,9 @@ class _CadastroProdutoMobileScreenState
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('done')))]));
       }
       if (acao == 'again') {
-        for (final campo in _campos.values) { campo.clear(); }
+        _buscaFoto.clear();
+        for (final campo in [..._campos.values, ..._extras.values]) { campo.clear(); }
+        if (_progressivo) _unidadeMedidaController.text = 'UN';
         for (final slot in _imagemSlots) { slot.reset(); }
         codigoAlterado('');
         setState(() {
@@ -826,6 +896,8 @@ class _CadastroProdutoMobileScreenState
     _valorCustoController.dispose();
     _descricaoController.dispose();
     _codigoInternoController.dispose();
+    for (final campo in _extras.values) { campo.dispose(); }
+    _buscaFoto.dispose();
     _marcaController.dispose();
     _fabricanteController.dispose();
     _unidadeMedidaController.dispose();
@@ -884,6 +956,10 @@ class _CadastroProdutoMobileScreenState
     final ProdutoDetalhesModel? detalhes = produto.detalhes;
     _descricaoController.text = detalhes?.descricao ?? '';
     _codigoInternoController.text = detalhes?.codigoInterno ?? '';
+    _extras['codigos']!.text = detalhes?.codigos.join('\n') ?? '';
+    _extras['referencias']!.text = detalhes?.referencias.join('\n') ?? '';
+    _extras['etiquetas']!.text = detalhes?.etiquetas.join('\n') ?? '';
+    _extras['ficha']!.text = detalhes?.ficha.join('\n') ?? '';
     _marcaController.text = detalhes?.marca ?? '';
     _fabricanteController.text = detalhes?.fabricante ?? '';
 
@@ -1100,6 +1176,10 @@ class _CadastroProdutoMobileScreenState
         numberFormat: _numberFormat(),
         tipoCadastro: _tipoCadastro,
         descricao: _descricaoController.text,
+        codigos: _linhas('codigos'),
+        referencias: _linhas('referencias'),
+        etiquetas: _linhas('etiquetas'),
+        ficha: _linhas('ficha'),
         codigoInterno: _codigoInternoController.text,
         marca: _marcaController.text,
         fabricante: _fabricanteController.text,
@@ -1122,7 +1202,8 @@ class _CadastroProdutoMobileScreenState
     );
   }
 
-  Future<void> _salvar() async {
+  Future<void> _salvar({bool fechar = false}) async {
+    if (_ocupadoNaSaida) return;
     if (!_validarTamanhos()) return;
     if (_nomeController.text.trim().isEmpty ||
         (!_servicoAtual && campoCodigo.text.trim().isNotEmpty && campoCodigo.text.trim()!=codigoOriginal && !gtinValido(campoCodigo.text.trim()))) {
@@ -1139,6 +1220,24 @@ class _CadastroProdutoMobileScreenState
     }
     if(_produtoTemComissaoEspecial && (_numero(_valorComissaoController)??0)<=0){
       setState((){_tipoCadastro='COMPLETO';_etapaAtual=2;});_notificar('invalid');return;
+    }
+    for (final chave in _extras.keys) {
+      final erro = _erroExtras(chave);
+      if (erro != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_rotulo(chave)} · $erro')));
+        return;
+      }
+    }
+    if (!_isModoEdicao && !_servicoAtual) {
+      if (_obrigatorios.contains('exigirCategoria') && (_categoriaSelecionadaId ?? '').isEmpty) {
+        _notificar('exigirCategoria'); return;
+      }
+      if (_obrigatorios.contains('exigirMarca') && _marcaController.text.trim().isEmpty) {
+        _notificar('exigirMarca'); return;
+      }
+      if (_obrigatorios.contains('exigirGtin') && campoCodigo.text.trim().isEmpty) {
+        _notificar('exigirGtin'); return;
+      }
     }
     if (!await _confirmarInativacao() || !mounted) return;
     if (!_formKey.currentState!.validate() || !_validarUnidade()) {
@@ -1159,18 +1258,21 @@ class _CadastroProdutoMobileScreenState
         throw StateError(context.t('pdv.empty.askAdmin'));
       }
       if (catalogo == null || erroUnidades) throw StateError(context.t('units.retry'));
-      final produto = _montarProduto()..conflitoRevisado=_conflitoRevisado;
+      if (_progressivo) {
+        if (!_servicoAtual && !await validarAntesDeAvancar()) return;
+        if (!mounted || !await _verificarSku() || !mounted) return;
+      }
+      var produto = _montarProduto()..conflitoRevisado=_conflitoRevisado;
       if (_isModoEdicao) {
         await _produtoService.atualizarProduto(produto);
       } else {
-        final id = await _produtoService.cadastrarProduto(produto);
-        if (id != null && mounted)
-          widget.onCriado?.call(produto.copyWith(id: id));
+        produto = await _produtoService.cadastrarComIdentificacao(produto);
+        if (mounted) widget.onCriado?.call(produto);
       }
 
       if (!mounted) return;
 
-      await _sucesso(produto);
+      await _sucesso(produto, fechar: fechar);
     } on ProdutoVinculado {
       if(!mounted)return;
       final duplicar=await showDialog<bool>(context:context,builder:(ctx)=>catalogDialog(
@@ -1181,7 +1283,7 @@ class _CadastroProdutoMobileScreenState
       if(duplicar==true&&mounted){
         final p=_montarProduto();
         final copia=ProdutoModel.fromJson({...p.toJson(),'id':null,'objEntradaSaidaProduto':[],
-          'codigoDeBarras':'','detalhes':{...?p.detalhes?.toJson(),'codigoInterno':''},'imagens':[]});
+          'codigoDeBarras':'','detalhes':{...?p.detalhes?.toJson(),'codigoInterno':'','codigos':[]},'imagens':[]});
         final salvo=await Navigator.of(context).push<bool>(MaterialPageRoute(builder:(_)=>CadastroProdutoMobileScreen(produtoParaEdicao:copia,tipoInicial:p.tipoProduto)));
         if(salvo==true&&mounted){_saiu=true;Navigator.pop(context,true);}
       }
@@ -1206,7 +1308,11 @@ class _CadastroProdutoMobileScreenState
       if(!mounted)return;
       if(!await _verificarSku()){
         if(mounted){setState(()=>_etapaAtual=0);_focoSku.requestFocus();}
-      }else{await corrigirConflito(conflito);}
+      } else if (_linhas('codigos').isNotEmpty) {
+        _notificar('duplicados');
+      } else {
+        await corrigirConflito(conflito);
+      }
     } catch (e) {
       if (!mounted) return;
 
@@ -1334,6 +1440,7 @@ class _CadastroProdutoMobileScreenState
           : arquivo.name.trim();
 
       setState(() {
+        _slotSelecionadoIndex = slotIndex;
         final slot = _imagemSlots[slotIndex];
         _alterado=true;
         slot.previewBytes = bytes;
@@ -1365,18 +1472,82 @@ class _CadastroProdutoMobileScreenState
     }
   }
 
+  int get _livre => _imagemSlots.indexWhere((s) => s.image == null);
+
+  Future<void> _adicionarFotos() async {
+    if (_ocupadoNaSaida || _livre < 0) return;
+    final inicio = _livre;
+    final slot = _imagemSlots[inicio];
+    setState(() => slot.isLoading = true);
+    try {
+      final novas = await adicionarFotos(ImagePicker(), _imagemSlots.where((s) => s.image == null).length);
+      if (!mounted || novas.isEmpty) return;
+      setState(() {
+        for (final foto in novas) {
+          final destino = _imagemSlots[_livre];
+          destino.image = foto;
+          destino.previewBytes = base64Decode(foto.imagemBase64!);
+        }
+        _slotSelecionadoIndex = inicio;
+        _alterado = true;
+      });
+    } on FormatException {
+      _notificar('fotosLimite');
+    } catch (_) {
+      _notificar('retry');
+    } finally {
+      if (mounted) setState(() => slot.isLoading = false);
+    }
+  }
+
+  Future<void> _ajustarFoto() async {
+    if (_ocupadoNaSaida) return;
+    final slot = _slotSelecionado;
+    setState(() => slot.isLoading = true);
+    try {
+      final foto = await ajustarFotoProduto(context, slot.image!);
+      if (foto != null && mounted) {
+        setState(() {
+          slot.image = foto;
+          slot.previewBytes = base64Decode(foto.imagemBase64!);
+          _alterado = true;
+        });
+      }
+    } catch (_) {
+      _notificar('retry');
+    } finally {
+      if (mounted) setState(() => slot.isLoading = false);
+    }
+  }
+
+  void _moverFoto(int destino) {
+    if (_ocupadoNaSaida) return;
+    setState(() {
+      final ordem = _imagemSlots.toList();
+      ordem.insert(destino, ordem.removeAt(_slotSelecionadoIndex));
+      _imagemSlots.setAll(0, ordem);
+      _slotSelecionadoIndex = destino;
+      _alterado = true;
+    });
+  }
+
   void _removerImagemDoSlot(int slotIndex) {
+    if (_ocupadoNaSaida) return;
     if (_isLoading || slotIndex < 0 || slotIndex >= _maxImageSlots) {
       return;
     }
 
     setState(() {
       _alterado=true;
-      _imagemSlots[slotIndex].reset();
+      final ordem = _imagemSlots.toList()..removeAt(slotIndex);
+      _imagemSlots.setAll(0, [...ordem, _ProdutoImagemSlot()]);
+      if (_slotSelecionado.image == null && _slotSelecionadoIndex > 0) _slotSelecionadoIndex--;
     });
   }
 
   void _abrirOpcoesImagem() {
+    if (_ocupadoNaSaida) return;
+    if (_slotSelecionado.image == null) { _adicionarFotos(); return; }
     final slot = _slotSelecionado;
 
     showModalBottomSheet<void>(
@@ -1407,7 +1578,7 @@ class _CadastroProdutoMobileScreenState
                 SizedBox(height: 12),
                 _ImageActionTile(
                   icon: Icons.photo_camera_outlined,
-                  title: _t('produto.mobile.takePhoto', 'Tirar foto'),
+                  title: _t('produto.mobile.changeImage', 'Trocar'),
                   subtitle: _t(
                     'produto.mobile.takePhotoSubtitle',
                     'Usar a câmera do dispositivo.',
@@ -1423,10 +1594,7 @@ class _CadastroProdutoMobileScreenState
                 SizedBox(height: 10),
                 _ImageActionTile(
                   icon: Icons.upload_file_outlined,
-                  title: _t(
-                    'produto.mobile.uploadFromGallery',
-                    'Enviar da galeria',
-                  ),
+                  title: _t('produto.web.changeImage', 'Trocar imagem'),
                   subtitle: _t(
                     'produto.mobile.uploadFromGallerySubtitle',
                     'Escolher uma imagem salva no aparelho.',
@@ -1956,41 +2124,32 @@ class _CadastroProdutoMobileScreenState
           _buildImagemAtiva(slot),
           if(_slotSelecionadoIndex>0 && slot.image!=null)
             TextButton.icon(icon:const Icon(Icons.star_outline),label:Text(_rotulo('setPrimary')),
-              onPressed:()=>setState((){
-                final primeiro=_imagemSlots.first;
-                _imagemSlots[0]=_imagemSlots[_slotSelecionadoIndex];
-                _imagemSlots[_slotSelecionadoIndex]=primeiro;
-                _slotSelecionadoIndex=0;_alterado=true;
-              })),
+              onPressed: _ocupadoNaSaida ? null : () => _moverFoto(0)),
+          Wrap(children: [
+            if (_slotSelecionado.image?.imagemBase64 != null)
+              TextButton.icon(onPressed: _ocupadoNaSaida ? null : _ajustarFoto,
+                icon: const Icon(Icons.crop), label: Text(_rotulo('ajustarFoto'))),
+            if (_slotSelecionado.image != null && _slotSelecionadoIndex > 0)
+              IconButton(tooltip: _rotulo('esquerda'), icon: const Icon(Icons.arrow_back),
+                onPressed: _ocupadoNaSaida ? null : () => _moverFoto(_slotSelecionadoIndex-1)),
+            if (_slotSelecionado.image != null && _slotSelecionadoIndex + 1 < _imagensParaEnvio.length)
+              IconButton(tooltip: _rotulo('direita'), icon: const Icon(Icons.arrow_forward),
+                onPressed: _ocupadoNaSaida ? null : () => _moverFoto(_slotSelecionadoIndex+1)),
+          ]),
           SizedBox(height: 12),
           Wrap(
             spacing: 10,
             runSpacing: 10,
             children: [
-              FilledButton.icon(
-                onPressed: _isLoading || slot.isLoading
-                    ? null
-                    : () => _selecionarImagem(
-                        ImageSource.camera,
-                        _slotSelecionadoIndex,
-                      ),
-                icon: Icon(Icons.photo_camera_outlined),
-                label: Text(_t('produto.mobile.takePhoto', 'Tirar foto')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _isLoading || slot.isLoading
-                    ? null
-                    : () => _selecionarImagem(
-                        ImageSource.gallery,
-                        _slotSelecionadoIndex,
-                      ),
-                icon: Icon(Icons.upload_file_outlined),
-                label: Text(
-                  slot.image == null
-                      ? _t('produto.mobile.uploadShort', 'Upload')
-                      : _t('produto.mobile.changeImage', 'Trocar'),
-                ),
-              ),
+              FilledButton.icon(onPressed: _ocupadoNaSaida || _livre < 0 ? null : _adicionarFotos,
+                icon: const Icon(Icons.add_photo_alternate_outlined), label: Text(context.t('produto.catalogo.addPhoto'))),
+              OutlinedButton.icon(onPressed: _ocupadoNaSaida || _livre < 0 ? null :
+                () => _selecionarImagem(ImageSource.camera, _livre),
+                icon: const Icon(Icons.photo_camera_outlined), label: Text(_t('produto.mobile.takePhoto', 'Tirar foto'))),
+              if (slot.image != null)
+                OutlinedButton.icon(onPressed: _ocupadoNaSaida ? null :
+                  () => _selecionarImagem(ImageSource.gallery, _slotSelecionadoIndex),
+                  icon: const Icon(Icons.swap_horiz), label: Text(_t('produto.mobile.changeImage', 'Trocar'))),
               if (slot.image != null)
                 TextButton.icon(
                   onPressed: _isLoading || slot.isLoading
@@ -2022,13 +2181,14 @@ class _CadastroProdutoMobileScreenState
   Future<void> _buscarArte() async {
     final nome=_nomeController.text.trim();
     if(nome.isEmpty||_buscandoArte)return;
+    final termo = _buscaFoto.text.trim();
     final client=createHttpClient();
     setState(()=>_buscandoArte=true);
     try{
       final r=await HttpImagemSugestaoApiClient().buscarSugestoes(ImagemSugestaoRequest(
-        titulo:nome,descricao:_modeloController.text.trim(),categoria:_categoriaSelecionadaNome??_grupoController.text.trim(),
+        titulo:termo.isEmpty ? nome : termo,descricao:_modeloController.text.trim(),categoria:_categoriaSelecionadaNome??_grupoController.text.trim(),
         tipo:_servicoAtual?'servico':'produto',quantidade:6),httpClient:client);
-      if(mounted&&nome==_nomeController.text.trim())setState(()=>_sugestoes=r.imagens);
+      if(mounted && nome==_nomeController.text.trim() && termo==_buscaFoto.text.trim())setState(()=>_sugestoes=r.imagens);
     }catch(_){if(mounted)_notificar('retry');}
     finally{client.close();if(mounted)setState(()=>_buscandoArte=false);}
   }
@@ -2038,7 +2198,7 @@ class _CadastroProdutoMobileScreenState
     canGenerate:!_isLoading&&_nomeController.text.trim().isNotEmpty,
     sugestoes:_sugestoes,errorMessage:null,usedSuggestionIds:_imagemSlots.map((s)=>s.image?.sugestaoId).whereType<int>().toSet(),
     onGerarSugestoes:_buscarArte,onSelecionarSugestao:(s)async{
-      if(!await _confirmarFoto(s.urlAlta)||!mounted)return;
+      if(!await _confirmarFoto(s.urlAlta)||!mounted||_ocupadoNaSaida)return;
       final i=_imagemSlots.indexWhere((slot)=>slot.image==null);
       if(i<0){_notificar('invalid');return;}
       setState((){
@@ -3155,6 +3315,22 @@ class _CadastroProdutoMobileScreenState
   }
 
   List<Widget> _conteudoDaEtapa() {
+    if (_progressivo) {
+      return [
+        if (!_isModoEdicao && !_alterado) TextButton.icon(onPressed: _recuperar,
+          icon: const Icon(Icons.history), label: Text(_rotulo('drafts'))),
+        _buildFotoCard(),
+        ValueListenableBuilder(valueListenable: _nomeController,
+          builder: (_, nome, __) => nome.text.trim().isEmpty ? const SizedBox.shrink() : Column(children: [_refinarFotos(), _sugestoesCard()])),
+        const SizedBox(height: 16), _buildDadosPrincipaisCard(),
+        const SizedBox(height: 16), _comercialCatalogo(),
+        _catalogCard(child: ExpansionTile(title: Text(_rotulo('maisDetalhes')),
+          initiallyExpanded: _obrigatorios.contains('exigirMarca'),
+          children: [_buildDetalhesComplementaresCard(), for (final k in _extras.keys) _lista(k)])),
+        _regrasDoItem(_expansivel('produto.journey.operationalRulesTitle', _buildRegrasOperacionaisCard())),
+        _expansivel('produto.journey.fiscalTitle', _buildDadosFiscaisCard()),
+      ];
+    }
     if (_etapaAtual == 0) {
       return <Widget>[
         _buildFotoCard(), const SizedBox(height: 16),
@@ -3210,7 +3386,7 @@ class _CadastroProdutoMobileScreenState
 
   void _voltarEtapa() {
     FocusScope.of(context).unfocus();
-    if (_etapaAtual > 0) {
+    if (!_progressivo && _etapaAtual > 0) {
       setState(() => _etapaAtual--);
     } else {
       _sair();
@@ -3303,7 +3479,7 @@ class _CadastroProdutoMobileScreenState
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 112),
                   children: [
-                      if (_jornadaIniciada)
+                      if (!_progressivo && _jornadaIniciada)
                     _buildStaggeredEntry(
                       delay: Duration(milliseconds: 60),
                       child: AnimatedBuilder(
@@ -3313,7 +3489,7 @@ class _CadastroProdutoMobileScreenState
                       ),
                     ),
                     SizedBox(height: 16),
-                    _buildStaggeredEntry(
+                    if (!_progressivo) _buildStaggeredEntry(
                       delay: Duration(milliseconds: 110),
                       child: _buildTipoCadastroControl(),
                     ),
@@ -3374,19 +3550,25 @@ class _CadastroProdutoMobileScreenState
                   child: OutlinedButton(
                     onPressed: _isLoading ? null : _voltarEtapa,
                     child: Text(
-                      _etapaAtual == 0
+                      _progressivo || _etapaAtual == 0
                           ? _t('common.cancel', 'Cancelar')
                           : _t('common.back', 'Voltar'),
                     ),
                   ),
                 ),
+                if (_progressivo && _isModoEdicao)
+                  IconButton(tooltip: _rotulo('desfazer'), icon: const Icon(Icons.undo),
+                    onPressed: _ocupadoNaSaida ? null : _desfazer)
+                else if (_progressivo && widget.onCriado == null)
+                  IconButton(tooltip: _rotulo('fecharCadastro'), icon: const Icon(Icons.save_alt),
+                    onPressed: _ocupadoNaSaida ? null : () => _salvar(fechar: true)),
                 SizedBox(width: 12),
                 Expanded(
                   flex: 2,
                   child: FilledButton.icon(
                     onPressed: _isLoading
                         ? null
-                        : (_etapaAtual == _totalEtapas - 1
+                        : (_progressivo || _etapaAtual == _totalEtapas - 1
                               ? _salvar
                               : _avancarEtapa),
                     icon: _isLoading
@@ -3399,14 +3581,14 @@ class _CadastroProdutoMobileScreenState
                             ),
                           )
                         : Icon(
-                            _etapaAtual == _totalEtapas - 1
+                            _progressivo || _etapaAtual == _totalEtapas - 1
                                 ? Icons.save_outlined
                                 : Icons.arrow_forward_rounded,
                           ),
                     label: Text(
                       _isLoading
                           ? _t('common.saving', 'Salvando...')
-                          : (_etapaAtual < _totalEtapas - 1
+                          : (!_progressivo && _etapaAtual < _totalEtapas - 1
                                 ? _t('common.continue', 'Continuar')
                                 : (_isModoEdicao
                                       ? _t(

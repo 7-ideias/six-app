@@ -322,7 +322,7 @@ void main() {
 
     expect(_scaffoldBackground(tester), SixMobileColorScheme.dark.background);
     expect(find.text('Cadastrar produto'), findsOneWidget);
-    await tester.tap(find.text('Cadastro resumido'));
+    expect(find.text('Cadastro resumido'), findsNothing);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Dados principais', skipOffstage: false),
@@ -410,7 +410,7 @@ void main() {
 
     expect(_scaffoldBackground(tester), SixMobileColorScheme.light.background);
     expect(find.text('Cadastrar produto'), findsOneWidget);
-    await tester.tap(find.text('Cadastro resumido'));
+    expect(find.text('Cadastro resumido'), findsNothing);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Dados principais', skipOffstage: false),
