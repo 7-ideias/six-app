@@ -7,6 +7,33 @@ import 'package:sixpos/data/models/operacao_models.dart';
 import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 
 void main() {
+  test(
+    'rascunho e contrato digital contêm apenas a forma, sem conteúdo da entrega',
+    () {
+      final cadastro =
+          ComposicaoProduto()
+            ..tipo = 'DIGITAL'
+            ..entrega = 'LINK';
+      final copia =
+          ComposicaoProduto()
+            ..recuperar(jsonDecode(jsonEncode(cadastro.rascunho())));
+      expect(copia.entrega, 'LINK');
+      final detalhes = ProdutoDetalhesModel.fromJson({
+        'estrutura': 'DIGITAL',
+        'entregaDigital': 'LICENCA',
+        'conteudo': 'NAO-PERSISTIR',
+      });
+      expect(detalhes.toJson()['entregaDigital'], 'LICENCA');
+      expect(jsonEncode(detalhes.toJson()), isNot(contains('NAO-PERSISTIR')));
+      expect(
+        ProdutoDetalhesModel.fromJson({
+          'entregaDigital': 'LINK',
+        }).toJson().containsKey('entregaDigital'),
+        isFalse,
+      );
+    },
+  );
+
   const formato = ProdutoCadastroNumberFormat(
     decimalSeparator: ',',
     thousandSeparator: '.',

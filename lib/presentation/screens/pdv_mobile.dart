@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
 import 'package:sixpos/core/services/lote_vendas_service.dart';
 import 'package:sixpos/data/models/plano_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
@@ -596,6 +597,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
     _itens.add(
       _VendaItemMobile(
         idProduto: idProduto,
+        digital: produto.detalhes?.estrutura=='DIGITAL',
         nome: produto.nomeProduto,
         valorUnitario: produto.precoVenda,
         quantidade: 1,
@@ -893,7 +895,13 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       );
 
       if (!mounted || !await widget.conferirSaldo(context,input) || !mounted) return;
-      await _operacaoService.finalizarVenda(input);
+      final concluida = await _operacaoService.finalizarVenda(input);
+      if (!receberDepois) {
+        for (final item in _itens.where((i)=>i.digital).toList()) {
+          if (!mounted) return;
+          await entregarProdutoDigital(context,item.idProduto,item.nome,concluida.uuid);
+        }
+      }
       if (!mounted) return;
       await widget.onSaleCompleted?.call();
       if (!mounted) return;
@@ -3202,6 +3210,7 @@ class _VendaItemMobile {
     required this.quantidade,
     required this.ehServico,
     this.imagemProduto,
+    this.digital=false,
   });
 
   factory _VendaItemMobile.fromVendaNaoLiquidadaItem(
@@ -3222,6 +3231,7 @@ class _VendaItemMobile {
   final double valorUnitario;
   final int quantidade;
   final bool ehServico;
+  final bool digital;
   final String? imagemProduto;
 
 
@@ -3229,6 +3239,7 @@ class _VendaItemMobile {
     return _VendaItemMobile(
       idProduto: idProduto,
       nome: nome,
+      digital: digital,
       valorUnitario: preco ?? valorUnitario,
       quantidade: quantidade ?? this.quantidade,
       ehServico: ehServico,

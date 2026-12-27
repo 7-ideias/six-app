@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
 import 'package:sixpos/presentation/components/central_autorizacoes.dart' show conferirSaldoVenda;
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/nomes_atuais.dart';
@@ -1074,6 +1075,13 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
       _operacaoConcluida = true;
       final String uuidOperacao = response.uuid.trim();
       if (uuidOperacao.isNotEmpty) {
+        if (!_recebimentoParcial) {
+          for (final item in _itensResumo.where((e)=>e['digital']==true)) {
+            if (!mounted) return;
+            await entregarProdutoDigital(context,item['id'].toString(),item['nome'].toString(),uuidOperacao);
+          }
+        }
+        if (!mounted) return;
         final _DecisaoImpressao decisao =
             await _perguntarImpressaoAposConclusao(uuidOperacao: uuidOperacao);
 

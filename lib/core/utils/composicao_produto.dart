@@ -5,6 +5,7 @@ import 'produto_cadastro_form_utils.dart';
 
 class ComposicaoProduto {
   String tipo = 'SIMPLES';
+  String entrega = 'LICENCA';
   final nomes = <String, String>{};
   final quantidades = <String, String>{};
   String busca = '';
@@ -15,11 +16,13 @@ class ComposicaoProduto {
 
   Map<String, dynamic> rascunho() => {
     'tipo': tipo,
+    'entrega': entrega,
     'nomes': nomes,
     'quantidades': quantidades,
   };
 
   void recuperar(Map? dados) {
+    entrega = dados?['entrega'] ?? 'LICENCA';
     tipo = dados?['tipo'] ?? 'SIMPLES';
     nomes
       ..clear()
@@ -33,6 +36,7 @@ class ComposicaoProduto {
 
   void editar(ProdutoDetalhesModel? d, ProdutoCadastroNumberFormat formato) {
     recuperar(null);
+    entrega = d?.entregaDigital ?? 'LICENCA';
     tipo = d?.estrutura ?? 'SIMPLES';
     for (final item in d?.componentes ?? const <Map<String, dynamic>>[]) {
       final id = item['produto'].toString();

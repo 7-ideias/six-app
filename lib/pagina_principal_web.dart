@@ -3302,6 +3302,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
       return <String, dynamic>{
         'vendaLocal':_autorizada.id,
+        'digital': produto['produtoOriginal'] is ProdutoModel &&
+            (produto['produtoOriginal'] as ProdutoModel).detalhes?.estrutura=='DIGITAL',
         'id': produto['id'],
         'codigo': produto['codigo'],
         'nome': produto['nome'] ?? '',

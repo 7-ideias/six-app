@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
 import 'package:sixpos/presentation/screens/stock_movement_web_dialog.dart';
 import 'package:sixpos/data/models/stock_movement_model.dart';
 import 'package:sixpos/core/utils/composicao_produto.dart';
@@ -488,9 +489,72 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     }
   }
 
+  final _conteudoDigital = TextEditingController();
+  String _vendaDigital = '';
+  Map? _estadoDigital;
+  bool _digitalOcupado=false;
+
+  Future<void> _gerenciarEntrega({bool salvar=false}) async {
+    if (_digitalOcupado || _ocupadoNaSaida || !_isModoEdicao) return;
+    final id=widget.produtoParaEdicao!.id;
+    if (salvar && _conteudoDigital.text.trim().isEmpty) { _notificar('invalid');return; }
+    setState(()=>_digitalOcupado=true);
+    try {
+      final r=await _produtoService.catalogo('digital/$id',metodo:salvar?'PUT':'GET',
+        dados:salvar?{'versao':_estadoDigital?['versao'],'conteudo':_conteudoDigital.text.trim()}:null);
+      if (!mounted) return;
+      setState(()=>_estadoDigital=r as Map);
+      if (salvar) {
+        _conteudoDigital.clear();
+        _notificar('digitalSaved');
+      }
+    } catch (_) {
+      if (mounted) _notificar(salvar?'digitalInvalid':'retry');
+    } finally { if(mounted) setState(()=>_digitalOcupado=false); }
+  }
+
+  Widget _digital() {
+    final formas={for(final t in ['LICENCA','LINK','INSTRUCOES']) _rotulo(t):t};
+    void selecionar(String forma)=>setState((){_kit.entrega=forma;_alterado=true;});
+    final admin=context.read<ColaboradorAutorizacoesProvider?>()?.ehAdministrador==true;
+    final codigos=_kit.entrega=='LICENCA';
+    return Padding(padding:const EdgeInsets.only(top:12),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        if (!_isModoEdicao) SixWebSelectField(label:_rotulo('deliveryMode'),value:_rotulo(_kit.entrega),
+          icon:Icons.key_outlined, items:formas.keys.toList(),enabled:!_isLoading,
+          onSelected:(v)=>selecionar(formas[v]!))
+        else Text(_rotulo(_kit.entrega)),
+        Text(_rotulo('digitalAfter')),
+        if (_isModoEdicao && admin) ...[
+          OutlinedButton.icon(onPressed:_digitalOcupado?null:()=>_gerenciarEntrega(),
+            icon:const Icon(Icons.key),label:Text(_rotulo('digitalManager'))),
+          if (_digitalOcupado) const LinearProgressIndicator(),
+          if (_estadoDigital?['habilitado']==false) Text(_rotulo('digitalDisabled')),
+          if (_estadoDigital?['habilitado']==true) ...[
+            if (codigos) Text('${_rotulo("digitalLicenseCount")} · ${_estadoDigital!["disponiveis"]}')
+            else if (_estadoDigital?['configurado']==true) Text(_rotulo('digitalSaved')),
+            TextField(controller:_conteudoDigital,autocorrect:false,enableSuggestions:false,
+              enabled:!_digitalOcupado,maxLines:codigos?5:3,maxLength:codigos?100000:2048,
+              decoration:InputDecoration(labelText:_rotulo(codigos?'licenseLines':_kit.entrega))),
+            FilledButton(onPressed:_digitalOcupado?null:()=>_gerenciarEntrega(salvar:true),
+              child:Text(_rotulo('digitalUpdate'))),
+          ],
+        ],
+        if (_isModoEdicao) ...[
+          TextField(maxLength:64,decoration:InputDecoration(labelText:_rotulo('digitalOrder')),
+            onChanged:(v)=>_vendaDigital=v.trim()),
+          OutlinedButton(onPressed:(){
+            if(_vendaDigital.isEmpty){_notificar('invalid');return;}
+            final p=widget.produtoParaEdicao!;
+            entregarProdutoDigital(context,p.id!,p.nomeProduto,_vendaDigital);
+          },child:Text(_rotulo('digitalIssue'))),
+        ],
+      ]));
+  }
+
   Widget _estruturaProduto() {
     if (_servicoAtual || _comGrade || (_isModoEdicao && _kit.simples)) return const SizedBox.shrink();
-    final tipos = {for (final t in ['SIMPLES','VIRTUAL','MONTADO']) _rotulo(t):t};
+    final tipos = {for (final t in ['SIMPLES','VIRTUAL','MONTADO','DIGITAL']) _rotulo(t):t};
     void selecionar(String tipo) => setState(() {
       _kit.tipo=tipo;
       _alterado=true;
@@ -502,6 +566,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
           icon: Icons.category_outlined, items: tipos.keys.toList(), enabled: !_isLoading,
           onSelected: (v) => selecionar(tipos[v]!))
       else Text(_rotulo(_kit.tipo),style:Theme.of(context).textTheme.titleMedium),
+      if (_kit.tipo=='DIGITAL') _digital(),
       if (_kit.kit) ...[
         const SizedBox(height:12),
         Text(_rotulo('kit${_kit.tipo}')),
@@ -1403,6 +1468,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
 
   @override
   void dispose() {
+    _conteudoDigital.dispose();
     _debounceSugestoesTimer?.cancel();
     _sugestoesHttpClient?.close();
     _focoSku.dispose();
@@ -2030,6 +2096,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
         numberFormat: _numberFormat(),
         tipoCadastro: _tipoCadastro,
         descricao: _descricaoController.text,
+        entregaDigital: _kit.tipo=='DIGITAL'?_kit.entrega:null,
         estrutura: _servicoAtual ? 'SIMPLES' : _kit.tipo,
         componentes: _servicoAtual ? const [] : _kit.componentes(_numberFormat()),
         compatibilidades: _servicoAtual ? const [] : _modelos.values.toList(),
