@@ -341,6 +341,8 @@ extension _PdvWeb on _PaginaPrincipalWebState {
     final SixWebRecebimentoResultado? resultado =
         await SixWebRecebimentoDialog.show(
           context,
+        comercial: true,
+        operacao: ContextoRecebimento.venda(venda),
           destinosFinanceiros: true,
           titulo: context.t(
             'pdv.openSale.receiveTitle',

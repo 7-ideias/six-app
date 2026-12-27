@@ -1,0 +1,176 @@
+import 'atendimento_tecnico_models.dart';
+import 'venda_nao_liquidada_models.dart';
+
+typedef LinhaHistorico =
+    ({
+      DateTime? data,
+      double valor,
+      String forma,
+      String? nota,
+      String? operador,
+    });
+
+class ContextoRecebimento {
+  final String numero, responsavel;
+  final double original;
+  final DateTime? data;
+  final List<({String nome, num qtd, double unitario})> itens;
+  final List<LinhaHistorico> historico;
+
+  ContextoRecebimento.venda(VendaNaoLiquidadaModel v)
+    : numero = v.codigoOperacao.isEmpty ? v.idOperacaoApp : v.codigoOperacao,
+      responsavel = v.nomeColaboradorCriacao,
+      original = v.valorOriginal,
+      data = v.dataCompetencia,
+      itens = [
+        for (final i in v.itens)
+          (nome: i.nome, qtd: i.quantidade, unitario: i.valorUnitario),
+      ],
+      historico = [
+        for (final r in v.recebimentos)
+          (
+            data: r.registradoEm ?? r.dataLiquidacao,
+            valor: r.valorLiquidado,
+            forma: r.descricaoTipoRecebimento,
+            nota: r.observacoes,
+            operador: r.idOperador,
+          ),
+      ];
+
+  ContextoRecebimento.os(AtendimentoTecnicoModel a)
+    : numero = a.referencia,
+      responsavel = a.nomeTecnicoResponsavelSnapshot ?? '',
+      original = a.valorTotalAtendimento,
+      data = a.dataCadastro,
+      itens = [
+        for (final i in a.itens)
+          (
+            nome: i.descricaoSnapshot,
+            qtd: i.quantidade,
+            unitario: i.valorUnitario,
+          ),
+      ],
+      historico = [
+        for (final r in a.recebimentos)
+          (
+            data: r.dataHora,
+            valor: r.valor,
+            forma: r.nomeFormaRecebimento,
+            nota: r.observacao,
+            operador: r.idUsuario,
+          ),
+      ];
+}
+
+class PlanoRecebimento {
+  PlanoRecebimento(this.saldo) : agora = saldo;
+  final int saldo;
+  int agora;
+  int? entregue;
+  bool publicar = false;
+  final formas = <String, int>{};
+  int get falta => agora - formas.values.fold(0, (s, v) => s + v);
+  int get restante => saldo - agora;
+  int get dinheiro => formas['tipo1'] ?? 0;
+  int get troco => (entregue ?? dinheiro) - dinheiro;
+  bool get valido =>
+      agora > 0 &&
+      restante >= 0 &&
+      falta == 0 &&
+      troco >= 0 &&
+      formas.values.every((v) => v > 0);
+  bool get revisar => restante > 0 || formas.length > 1 || troco > 0;
+  bool get alterado => agora != saldo || formas.isNotEmpty;
+  void valor(int novo) {
+    if (novo <= 0 || novo > saldo) throw ArgumentError.value(novo);
+    agora = novo;
+    if (formas.length == 1) formas[formas.keys.first] = novo;
+    entregue = null;
+  }
+
+  void escolher(String codigo) {
+    if (formas.containsKey(codigo) || falta <= 0) return;
+    formas[codigo] = falta;
+  }
+
+  void ajustar(String codigo, int valor) {
+    if (valor <= 0 ||
+        !formas.containsKey(codigo) ||
+        valor > formas[codigo]! + falta)
+      throw ArgumentError.value(valor);
+    formas[codigo] = valor;
+    if (codigo == 'tipo1') entregue = null;
+  }
+
+  void remover(String codigo) {
+    formas.remove(codigo);
+    if (codigo == 'tipo1') entregue = null;
+  }
+}
+
+/// Mantém valores em centavos e nunca usa o nome como chave de cliente.
+class LoteVendas {
+  LoteVendas(this.inicial, Iterable<VendaNaoLiquidadaModel> disponiveis) {
+    final cliente = inicial.idCliente.trim();
+    vendas = [
+      inicial,
+      if (cliente.isNotEmpty &&
+          !{'CLIENTE_NAO_INFORMADO', 'null', '0'}.contains(cliente))
+        ...disponiveis.where(
+          (v) =>
+              v.idCliente == cliente &&
+              v.valorAberto > 0 &&
+              v.idRecebimento != inicial.idRecebimento,
+        ),
+    ];
+    vendas.sort((a, b) {
+      final fim = DateTime(9999);
+      final venc = (a.dataVencimento ?? fim).compareTo(b.dataVencimento ?? fim);
+      if (venc != 0) return venc;
+      final criacao = (a.dataCompetencia ?? fim).compareTo(
+        b.dataCompetencia ?? fim,
+      );
+      return criacao == 0
+          ? a.idRecebimento.compareTo(b.idRecebimento)
+          : criacao;
+    });
+    selecionar({inicial.idRecebimento});
+  }
+  final VendaNaoLiquidadaModel inicial;
+  late final List<VendaNaoLiquidadaModel> vendas;
+  final selecionadas = <String>{};
+  final fixadas = <String, int>{};
+  String? protocolo;
+  int aberto(VendaNaoLiquidadaModel v) => (v.valorAberto * 100).round();
+  Iterable<VendaNaoLiquidadaModel> get itens =>
+      vendas.where((v) => selecionadas.contains(v.idRecebimento));
+  int get saldo => itens.fold(0, (a, v) => a + aberto(v));
+  bool get agrupado => selecionadas.length > 1;
+  void selecionar(Set<String> ids) {
+    if (!ids.contains(inicial.idRecebimento))
+      throw ArgumentError('VENDA_ORIGEM');
+    selecionadas
+      ..clear()
+      ..addAll(ids);
+    fixadas.clear();
+  }
+
+  Map<String, int> distribuir(int valor) {
+    var falta = valor - fixadas.values.fold<int>(0, (a, v) => a + v);
+    final partes = <String, int>{};
+    for (final v in itens) {
+      final id = v.idRecebimento;
+      if (fixadas.containsKey(id)) {
+        partes[id] = fixadas[id]!;
+        continue;
+      }
+      final parcela = falta.clamp(0, aberto(v));
+      partes[id] = parcela;
+      falta -= parcela;
+    }
+    return partes;
+  }
+
+  int diferenca(int valor) =>
+      valor - distribuir(valor).values.fold<int>(0, (a, v) => a + v);
+}

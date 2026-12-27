@@ -449,11 +449,14 @@ void main() {
     await tester.pumpAndSettle();
     await _openPayment(tester);
     await _selectPayment(tester, 'Pix');
-    await _tapText(tester, 'Adicionar forma');
+    await _tapText(tester,'Dividir entre formas');
     await tester.pumpAndSettle();
-    await _selectPayment(tester, 'Dinheiro');
-    await _enterPaymentValue(tester, index: 0, value: '90,50');
-    await _enterPaymentValue(tester, index: 1, value: '99,50');
+    await tester.enterText(find.byType(TextFormField).last,'90,50');
+    await tester.pumpAndSettle();
+    await _tapText(tester,'Continuar');
+    await tester.pumpAndSettle();
+    await _selectPayment(tester,'Dinheiro');
+    expect(find.textContaining('99,50'),findsWidgets);
 
     await _confirmPix(tester);
 
@@ -529,16 +532,18 @@ void main() {
     await tester.pumpAndSettle();
     await _openPayment(tester);
     await _selectPayment(tester, 'Pix');
-    await _enterPaymentValue(tester, index: 0, value: '1,00');
-    await _tapText(tester, 'Receber total');
+    await _tapText(tester,'Dividir entre formas');
     await tester.pumpAndSettle();
-
+    await tester.enterText(find.byType(TextFormField).last,'1,00');
+    await tester.pumpAndSettle();
+    await _tapText(tester,'Continuar');
+    await tester.pumpAndSettle();
     expect(operacaoService.finalizarCalls, 0);
-    expect(
-      find.text('Para total, o valor precisa quitar o saldo aberto.'),
-      findsOneWidget,
-    );
+    expect(find.text('Falta distribuir'),findsWidgets);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Receber R\$ 120,00')).onPressed,isNull);
     await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await _tapText(tester,'Descartar');
     await tester.pumpAndSettle();
     expect(find.text(_longProductName), findsOneWidget);
 
@@ -704,8 +709,7 @@ void main() {
         MediaQuery.textScalerOf(tester.element(pix)).scale(10),
         closeTo(13, 0.01),
       );
-      await _scrollUntilVisible(tester, 'Receber total');
-      expect(find.text('Receber total').hitTestable(), findsOneWidget);
+      expect(find.textContaining('Receber R\$').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
   });
@@ -729,10 +733,9 @@ void main() {
     await _openPayment(tester);
     await _selectPayment(tester, 'Pix');
 
-    final Finder paymentField = find.widgetWithText(
-      TextField,
-      'Valor da forma 1',
-    );
+    await _tapText(tester,'Receber parte');
+    await tester.pumpAndSettle();
+    final paymentField=find.byType(TextFormField);
     await Scrollable.ensureVisible(
       tester.element(paymentField.first),
       alignment: 0.5,
@@ -750,8 +753,10 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
 
-    await _scrollUntilVisible(tester, 'Receber total');
-    expect(find.text('Receber total').hitTestable(), findsOneWidget);
+    expect(find.text('Continuar').hitTestable(),findsOneWidget);
+    await _tapText(tester,'Continuar');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Receber R\$').hitTestable(),findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
@@ -1000,11 +1005,7 @@ Future<void> _openPayment(
             : 'Receber venda',
       );
       await tester.pumpAndSettle();
-      final total = find.byIcon(Icons.done_all_rounded).last;
-      await tester.ensureVisible(total);
-      await tester.pump();
-      await tester.tap(total);
-      await tester.pumpAndSettle();
+      expect(find.text('Como o cliente vai pagar?'),findsOneWidget);
     },
     () => MockClient((request) async {
       if (!request.url.path.endsWith('/caixa/informacoes-basicas')) {
@@ -1029,7 +1030,9 @@ Future<void> _pumpDestinationTransition(WidgetTester tester) async {
 Future<void> _confirmPix(WidgetTester tester) async {
   await http.runWithClient(
     () async {
-      await _tapText(tester, 'Receber total');
+      await _tapText(tester,'Receber R\$ 190,00');
+      await _pumpDestinationTransition(tester);
+      if(find.text('Confirmar recebimento').evaluate().isNotEmpty)await _tapText(tester,'Confirmar recebimento');
       await _pumpDestinationTransition(tester);
       expect(find.text('Conta prevista: Não informada'), findsOneWidget);
       await _tapText(tester, 'Conta prevista: Não informada');
@@ -1059,23 +1062,6 @@ Future<void> _selectPayment(WidgetTester tester, String label) async {
   await _scrollUntilVisible(tester, label);
   await tester.tap(find.text(label).first);
   await tester.pumpAndSettle();
-}
-
-Future<void> _enterPaymentValue(
-  WidgetTester tester, {
-  required int index,
-  required String value,
-}) async {
-  final Finder field = find.widgetWithText(
-    TextField,
-    'Valor da forma ${index + 1}',
-  );
-  await Scrollable.ensureVisible(tester.element(field), alignment: 0.5);
-  await tester.pump();
-  await tester.enterText(field, value);
-  await tester.pump(const Duration(milliseconds: 200));
-  await tester.pumpAndSettle();
-  await tester.pump();
 }
 
 Color? _scaffoldBackground(WidgetTester tester) {

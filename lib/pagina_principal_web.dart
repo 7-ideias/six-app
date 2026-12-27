@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/plano_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'core/services/controle_recebimento.dart';

@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/plano_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
@@ -2555,6 +2556,8 @@ class _AtendimentosTecnicosMobileScreenState
       final SixMobileRecebimentoResultado? resultado =
           await SixMobileRecebimentoBottomSheet.show(
             context,
+        comercial: true,consultarSaldo:()async=>fluxo.ativo?(await _service.buscarPorId(atendimento.id)).valorEmAberto:0,
+        operacao: ContextoRecebimento.os(atendimento),
             titulo: fluxo.t('service'),
             descricao: _equipamentoTitulo(atendimento),
             contato: _clienteLabel(atendimento),
@@ -2584,7 +2587,7 @@ class _AtendimentosTecnicosMobileScreenState
                         nomeFormaRecebimento:
                             resultado.descricaoTipoRecebimento,
                         valor: resultado.valor,
-                        recebimentos: resultado.recebimentos,
+                        recebimentos: resultado.recebimentos,publicarObservacao:resultado.publicar,troco:resultado.troco,
                         observacao:
                             resultado.observacao ??
                             _observacaoRecebimentoPadrao(resultado),
@@ -2617,7 +2620,7 @@ class _AtendimentosTecnicosMobileScreenState
         _clienteLabel(atendimento),
         resultado.valor,
         atual.valorEmAberto,
-        resultado.descricaoTipoRecebimento,
+        [for(final f in resultado.recebimentos)'${f.descricao} · ${fluxo.valor(f.valor)}',if(resultado.troco>0)'${fluxo.t("returned")} · ${fluxo.valor(resultado.troco)}'].join('\n'),
         () => _service.gerarPdf(id: atual.id),
         entregar: pronto,
       );

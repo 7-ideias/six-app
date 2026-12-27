@@ -1,0 +1,74 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sixpos/data/models/plano_recebimento.dart';
+import 'package:sixpos/data/models/venda_nao_liquidada_models.dart';
+
+VendaNaoLiquidadaModel venda(
+  String id,
+  double valor,
+  int? dia, {
+  String cliente = 'a',
+}) => VendaNaoLiquidadaModel(
+  idRecebimento: id,
+  idOperacaoFinanceira: id,
+  idOperacaoApp: id,
+  descricao: id,
+  valorOriginal: valor,
+  valorAberto: valor,
+  status: 'PENDENTE',
+  codigoTipoRecebimento: 'tipo2',
+  dataCompetencia: DateTime(2026, 12, 1),
+  dataVencimento: dia == null ? null : DateTime(2026, 12, dia),
+  idCliente: cliente,
+  nomeCliente: 'Cliente',
+  idColaboradorCriacao: '1',
+  nomeColaboradorCriacao: 'Operador',
+  itens: [],
+  recebimentos: [],
+);
+void main() {
+  test('total sem escolha, divisão, troco e parcial com revisão', () {
+    final p = PlanoRecebimento(12000);
+    expect(p.valido, isFalse);
+    p.escolher('tipo2');
+    expect(p.revisar, isFalse);
+    p.valor(8000);
+    p.ajustar('tipo2', 5000);
+    expect(p.falta, 3000);
+    expect(p.restante, 4000);
+    expect(p.valido, isFalse);
+    p.escolher('tipo1');
+    p.entregue = 5000;
+    expect(p.troco, 2000);
+    expect(p.valido, isTrue);
+    expect(p.revisar, isTrue);
+    p.remover('tipo1');
+    expect(p.entregue, isNull);
+    expect(p.valido, isFalse);
+    expect(() => p.valor(12001), throwsArgumentError);
+  });
+  test('cliente e vencimento, edição, excesso e restauração', () {
+    final inicial = venda('3', 150, null);
+    final lote = LoteVendas(inicial, [
+      inicial,
+      venda('1', 100, 10),
+      venda('2', 200, 15),
+      venda('4', 200, 1, cliente: 'b'),
+    ]);
+    expect(lote.vendas.map((v) => v.idRecebimento), ['1', '2', '3']);
+    lote.selecionar({'1', '2', '3'});
+    expect(lote.distribuir(25000), {'1': 10000, '2': 15000, '3': 0});
+    lote.fixadas['1'] = 5000;
+    expect(lote.distribuir(25000), {'1': 5000, '2': 20000, '3': 0});
+    expect(lote.diferenca(4000), -1000);
+    lote.fixadas.clear();
+    expect(lote.diferenca(4000), 0);
+  });
+  test('não agrupa clientes avulsos', () {
+    expect(
+      LoteVendas(venda('x', 1, null, cliente: ''), [
+        venda('y', 1, null, cliente: ''),
+      ]).vendas.length,
+      1,
+    );
+  });
+}

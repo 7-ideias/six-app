@@ -1527,21 +1527,21 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, 'Receber'));
         await tester.pumpAndSettle();
         expect(find.text('Receber atendimento técnico'), findsOneWidget);
-        expect(find.text('Smartphone Six Pro Max'), findsWidgets);
         expect(find.textContaining('Cliente Six'), findsWidgets);
-        expect(find.text('Valor em aberto'), findsWidgets);
         expect(find.textContaining('180'), findsWidgets);
         expect(caixaApiClient.informacoesBasicasCalls, 1);
         expect(service.receiveCalls, 0);
         expect(service.lastReceiveId, isNull);
         expect(service.lastReceiveInput, isNull);
-
-        await tester.tap(find.text('Total').last);
+        await tester.tap(find.text('Ver detalhes'));
         await tester.pumpAndSettle();
-        final Finder receiveTotalButton = find.widgetWithText(
-          FilledButton,
-          'Receber total',
-        );
+        expect(find.text('Smartphone Six Pro Max'),findsWidgets);
+        await tester.tap(find.text('Ver detalhes'));
+        await tester.pumpAndSettle();
+        final receiveTotalButton=find.widgetWithText(FilledButton,'Receber R\$ 180,00');
+        expect(tester.widget<FilledButton>(receiveTotalButton).onPressed,isNull);
+        await tester.tap(find.text('Pix'));
+        await tester.pumpAndSettle();
         await Scrollable.ensureVisible(
           tester.element(receiveTotalButton),
           alignment: 0.85,

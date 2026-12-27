@@ -1,3 +1,4 @@
+import '../components/pendencias_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
@@ -1758,6 +1759,7 @@ class _AgendaFinanceiraMobileScreenState
           physics: AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(16, topInset + 10, 16, 28),
           children: <Widget>[
+if(_service.espacoFinanceiro=='EMPRESA') PendenciasRecebimento((c)=>fluxoMobile(c)),
             SixStaggeredEntry(
               delay: Duration(milliseconds: 60),
               child: _buildFilterCard(),

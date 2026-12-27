@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/mobile/six_mobile_recebimento_bottom_sheet.dart';
 import 'dart:async';
 import 'package:sixpos/data/models/agenda_financeira_baixa_model.dart';
 import 'package:sixpos/data/models/agenda_financeira_lancamento_model.dart';
@@ -18,6 +19,63 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/theme/web_theme_tokens.dart';
 
 void main() {
+  for (final mobile in [false, true]) {
+    for (final dark in [false, true]) {
+      testWidgets('Recebimento comercial mobile=$mobile dark=$dark', (
+        tester,
+      ) async {
+        await _pumpHarness(
+          tester,
+          comercial: true,
+          mobile: mobile,
+          theme: dark ? ThemeData.dark() : ThemeData.light(),
+        );
+        if (mobile) tester.view.physicalSize = const Size(360, 740);
+        Future<void> tap(String s) async {
+          final f = find.text(s).last;
+          await tester.ensureVisible(f);
+          await tester.pumpAndSettle();
+          await tester.tap(f);
+          await tester.pumpAndSettle();
+        }
+
+        await tap('Abrir recebimento');
+        expect(find.text('Pix'), findsOneWidget);
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Receber R\$ 99,00'),
+              )
+              .onPressed,
+          isNull,
+        );
+        await tap('Receber parte');
+        await tester.enterText(find.byType(TextFormField).last, '80');
+        await tester.pumpAndSettle();
+        await tap('Continuar');
+        await tap('Pix');
+        await tap('Dividir entre formas');
+        await tester.enterText(find.byType(TextFormField).last, '50');
+        await tester.pumpAndSettle();
+        await tap('Continuar');
+        await tap('Dinheiro');
+        await tap('Calcular troco');
+        await tester.enterText(find.byType(TextFormField).last, '50');
+        await tester.pumpAndSettle();
+        await tap('Continuar');
+        await tap('Receber R\$ 80,00');
+        expect(find.text('Confirmar recebimento'), findsOneWidget);
+        expect(find.text('R\$ 20,00'), findsWidgets);
+        await tap('Cancelar');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('Descartar alterações?'), findsOneWidget);
+        await tap('Descartar');
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
   });
@@ -67,7 +125,9 @@ void main() {
     WidgetTester tester,
   ) async {
     const alert = Color(0xFFAE3688);
-    final theme = ThemeData(colorScheme: ThemeData.light().colorScheme.copyWith(error: alert));
+    final theme = ThemeData(
+      colorScheme: ThemeData.light().colorScheme.copyWith(error: alert),
+    );
     await _pumpHarness(tester, theme: theme);
 
     await tester.tap(find.text('Abrir recebimento'));
@@ -388,6 +448,8 @@ Future<void> _pumpHarness(
   WidgetTester tester, {
   ValueChanged<SixWebRecebimentoResultado?>? onResult,
   ThemeData? theme,
+  bool comercial = false,
+  bool mobile = false,
   bool permitirAjustes = false,
   bool pagamento = false,
   AgendaBaixaDados? dadosBaixa,
@@ -422,9 +484,21 @@ Future<void> _pumpHarness(
               return Center(
                 child: FilledButton(
                   onPressed: () async {
+                    if (mobile) {
+                      await SixMobileRecebimentoBottomSheet.show(
+                        context,
+                        comercial: true,
+                        titulo: 'Receber venda',
+                        descricao: 'Venda',
+                        valorAberto: 99,
+                        caixaApiClient: _FakeCaixaApiClient(),
+                      );
+                      return;
+                    }
                     final SixWebRecebimentoResultado?
                     dialogResult = await SixWebRecebimentoDialog.show(
                       context,
+                      comercial: comercial,
                       titulo: 'Receber venda em aberto',
                       permitirAjustes: permitirAjustes,
                       pagamento: pagamento,

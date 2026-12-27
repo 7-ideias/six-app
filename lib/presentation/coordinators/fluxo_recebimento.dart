@@ -1,3 +1,6 @@
+import 'package:sixpos/core/utils/print_receipt.dart';
+import 'package:sixpos/data/models/plano_recebimento.dart';
+import 'package:sixpos/core/services/lote_vendas_service.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -182,6 +185,41 @@ class FluxoRecebimento {
     }
   }
 
+  Future<void> documento(
+    Future<AtendimentoTecnicoPdfResponseModel> Function() gerar,
+  ) async {
+    final acao = await aviso('success', t('view'), '', [
+      'view',
+      'share',
+      'printReceipt',
+      'done',
+    ]);
+    if (!ativo || acao == null || acao == 'done') return;
+    try {
+      final doc = await gerar();
+      if (!ativo) return;
+      if (acao == 'printReceipt') {
+        await printReceipt(base64Decode(doc.base64));
+        return;
+      }
+      if (acao == 'view' &&
+          iniciarDownloadPdf(
+            bytes: base64Decode(doc.base64),
+            nomeArquivo: doc.fileName,
+            mimeType: doc.mimeType,
+          ))
+        return;
+      final box = context.findRenderObject() as RenderBox?;
+      await const PdfFileShareService().sharePdfResponse(
+        doc,
+        sharePositionOrigin:
+            box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+      );
+    } catch (_) {
+      if (ativo) await aviso('error', t('receiptError'), '', ['done']);
+    }
+  }
+
   Future<bool> sucesso(
     String cliente,
     double pago,
@@ -189,6 +227,7 @@ class FluxoRecebimento {
     String forma,
     Future<AtendimentoTecnicoPdfResponseModel> Function() pdf, {
     bool entregar = false,
+    LoteVendas? lote,
   }) async {
     if (!ativo) return false;
     unawaited(context.read<WorkspaceHomeProvider?>()?.reload());
@@ -200,15 +239,49 @@ class FluxoRecebimento {
       if (entregar) t('ready'),
     ].where((x) => x.trim().isNotEmpty).join('\n');
     while (ativo) {
-      final acao = await aviso(
-        entregar ? 'ready' : 'success',
-        t('success'),
-        resumo,
-        ['share', 'view', 'done', if (entregar) 'deliver'],
-      );
-      if (!ativo || acao != 'share' && acao != 'view') return acao == 'deliver';
+      final acao =
+          await aviso(entregar ? 'ready' : 'success', t('success'), resumo, [
+            'share',
+            'view',
+            'printReceipt',
+            if (lote?.protocolo != null && lote!.agrupado) 'individual',
+            'done',
+            if (entregar) 'deliver',
+          ]);
+      if (!ativo ||
+          !{'individual', 'share', 'view', 'printReceipt'}.contains(acao))
+        return acao == 'deliver';
       try {
+        if (acao == 'individual' && lote != null) {
+          final partes = lote.distribuir((pago * 100).round());
+          final v = await showDialog<String>(
+            context: context,
+            builder:
+                (c) => SimpleDialog(
+                  title: Text(t('individual')),
+                  children: [
+                    for (final item in lote.itens)
+                      if (partes[item.idRecebimento]! > 0)
+                        SimpleDialogOption(
+                          onPressed: () => Navigator.pop(c, item.idRecebimento),
+                          child: Text(
+                            '#${item.codigoOperacao} · ${valor(partes[item.idRecebimento]! / 100)}',
+                          ),
+                        ),
+                  ],
+                ),
+          );
+          if (v != null && ativo)
+            await documento(
+              () => LoteVendasService.comprovante(lote.protocolo!, venda: v),
+            );
+          continue;
+        }
         final arquivo = await pdf();
+        if (ativo && acao == 'printReceipt') {
+          await printReceipt(base64Decode(arquivo.base64));
+          continue;
+        }
         if (!ativo) return false;
         if (acao == 'view' &&
             iniciarDownloadPdf(

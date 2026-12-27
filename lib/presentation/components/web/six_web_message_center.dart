@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/pendencias_recebimento.dart';
+import 'package:sixpos/presentation/components/web/six_web_recebimento_caixa_dialog.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import 'six_web_catalog_dialog.dart';
@@ -72,6 +74,7 @@ class _CentralWebState extends State<_CentralWeb> with EstadoCentral<_CentralWeb
               icon: const Icon(Icons.close)),
           ])),
           const Divider(height: 1),
+           PendenciasRecebimento((c)=>fluxoWeb(c)),
           Expanded(child: Flex(direction: compacto ? Axis.vertical : Axis.horizontal, children: [
             SizedBox(width: compacto ? null : 242, height: compacto ? 66 : null,
               child: ListView(scrollDirection: compacto ? Axis.horizontal : Axis.vertical,

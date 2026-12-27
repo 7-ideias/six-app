@@ -17,7 +17,7 @@ class PendenciasRecebimento extends StatefulWidget {
 class _PendenciasState extends State<PendenciasRecebimento> {
   static final _consultas = <String, Future<List<Map<String, dynamic>>>>{};
   List<Map<String, dynamic>> registros = [];
-  String? empresa, usuario;
+  String? empresa, usuario, escopo;
   Timer? timer;
   int versao = 0;
   @override
@@ -31,9 +31,13 @@ class _PendenciasState extends State<PendenciasRecebimento> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final acesso = context.watch<ColaboradorAutorizacoesProvider?>();
-    if (empresa == acesso?.empresaIdCarregada &&
+    final nivel =
+        '${acesso?.ehAdministrador}:${acesso?.autorizacoes.permissoesAdicionais}';
+    if (escopo == nivel &&
+        empresa == acesso?.empresaIdCarregada &&
         usuario == acesso?.idUnicoDoUsuarioCarregado)
       return;
+    escopo = nivel;
     empresa = acesso?.empresaIdCarregada;
     usuario = acesso?.idUnicoDoUsuarioCarregado;
     registros = [];
@@ -45,7 +49,7 @@ class _PendenciasState extends State<PendenciasRecebimento> {
     final seq = ++versao;
     final e = empresa, u = usuario;
     if (e == null || u == null) return;
-    final key = '$e:$u';
+    final key = '$e:$u:$escopo';
     try {
       final lista = await _consultas.putIfAbsent(
         key,
@@ -72,42 +76,137 @@ class _PendenciasState extends State<PendenciasRecebimento> {
   Future<void> detalhes() async {
     final fluxo = widget.fluxo(context);
     final locale = context.read<LocaleSettingsProvider>();
-    final admin =
-        context.read<ColaboradorAutorizacoesProvider?>()?.ehAdministrador ==
-        true;
-    final analisar =
-        admin && registros.any((r) => (r['etapa'] as num? ?? 0) >= 3);
-    final resumo = registros
-        .map((r) {
-          final data = DateTime.tryParse(r['criado'].toString());
-          final momento = data == null ? '' : locale.formatDateTime(data);
-          return '${r["origem"]} · ${fluxo.valor(r["valor"] as num)}\n$momento · ${r["operador"]}\nSX-${r["chave"]}';
-        })
-        .join('\n\n');
-    final acao = await fluxo.aviso('analyze', fluxo.t('pending'), resumo, [
-      'done',
-      'help',
-      if (analisar) 'analyze',
-      'check',
-    ]);
+    final acesso = context.read<ColaboradorAutorizacoesProvider>();
+    final pode =
+        acesso.ehAdministrador ||
+        acesso.autorizacoes.permissoesAdicionais.contains('CAIXA_CONCILIAR');
+    final chave = await showDialog<String>(
+      context: context,
+      builder: (c) {
+        c.watch<ColaboradorAutorizacoesProvider>();
+        if (!fluxo.ativo || acesso.empresaIdCarregada != empresa)
+          return const SizedBox.shrink();
+        return AlertDialog(
+          title: Text(fluxo.t('pending')),
+          scrollable: true,
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  fluxo.valor(
+                    registros.fold<num>(0, (s, r) => s + (r['valor'] as num)),
+                  ),
+                  style: Theme.of(c).textTheme.titleLarge,
+                ),
+                for (final row in registros) ...[
+                  const Divider(),
+                  Text(
+                    '${row["origem"]} · ${fluxo.valor(row["valor"] as num)}',
+                    style: Theme.of(c).textTheme.titleMedium,
+                  ),
+                  if (DateTime.tryParse(row['criado'].toString())
+                      case final data?)
+                    Text(locale.formatDateTime(data)),
+                  SelectableText(
+                    '${row["referencia"]}\n${row["operador"]}\nSX-${row["chave"]}',
+                  ),
+                  if (pode && (row['etapa'] as num? ?? 0) >= 3)
+                    TextButton.icon(
+                      onPressed:
+                          () => Navigator.pop(c, row['chave'].toString()),
+                      icon: const Icon(Icons.fact_check_outlined),
+                      label: Text(fluxo.t('analyze')),
+                    ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, 'help'),
+              child: Text(fluxo.t('help')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, 'check'),
+              child: Text(fluxo.t('check')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c),
+              child: Text(fluxo.t('done')),
+            ),
+          ],
+        );
+      },
+    );
     if (!fluxo.ativo) return;
-    if (acao == 'analyze') {
-      for (final row in registros.where(
-        (r) => (r['etapa'] as num? ?? 0) >= 3,
-      )) {
-        if (!fluxo.ativo) return;
-        try {
-          await ControleRecebimento.consultar(
-            empresa!,
-            usuario!,
-            protocolo: row['chave'].toString(),
-            acao: 'conciliar',
-          );
-        } catch (_) {
-          if (fluxo.ativo)
-            await fluxo.aviso('error', fluxo.t('error'), '', ['help', 'done']);
-          break;
-        }
+    if (chave == 'help') {
+      await fluxo.suporte(context);
+      return;
+    }
+    if (chave != null && chave != 'check' && pode) {
+      String motivo = '', prova = '';
+      final confirmado = await showDialog<bool>(
+        context: context,
+        builder:
+            (c) => StatefulBuilder(
+              builder:
+                  (c, refresh) => AlertDialog(
+                    title: Text(fluxo.t('analyze')),
+                    scrollable: true,
+                    content: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('SX-$chave'),
+                        TextField(
+                          maxLength: 500,
+                          maxLines: 2,
+                          decoration: InputDecoration(
+                            labelText: fluxo.t('audit'),
+                          ),
+                          onChanged: (v) => refresh(() => motivo = v.trim()),
+                        ),
+                        TextField(
+                          maxLength: 500,
+                          maxLines: 2,
+                          decoration: InputDecoration(
+                            labelText: fluxo.t('proof'),
+                          ),
+                          onChanged: (v) => refresh(() => prova = v.trim()),
+                        ),
+                      ],
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(c),
+                        child: Text(fluxo.t('cancel')),
+                      ),
+                      FilledButton(
+                        onPressed:
+                            motivo.isEmpty || prova.isEmpty
+                                ? null
+                                : () => Navigator.pop(c, true),
+                        child: Text(fluxo.t('check')),
+                      ),
+                    ],
+                  ),
+            ),
+      );
+      if (!fluxo.ativo || confirmado != true) return;
+      try {
+        await ControleRecebimento.consultar(
+          empresa!,
+          usuario!,
+          protocolo: chave,
+          acao: 'conciliar',
+          revisao: {'justificativa': motivo, 'evidencia': prova},
+        );
+        ControleRecebimento.invalidar();
+      } catch (_) {
+        if (fluxo.ativo)
+          await fluxo.aviso('error', fluxo.t('error'), '', ['help', 'done']);
       }
     }
     if (mounted) await atualizar();

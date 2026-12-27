@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/plano_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/web/six_web_recebimento_caixa_dialog.dart';
@@ -1147,6 +1148,8 @@ class _AtendimentosTecnicosListaWebPageState
       final SixWebRecebimentoResultado?
       resultado = await SixWebRecebimentoDialog.show(
         context,
+        comercial: true,consultarSaldo:()async=>fluxo.ativo?(await _service.buscarPorId(atendimento.id)).valorEmAberto:0,
+        operacao: ContextoRecebimento.os(atendimento),
         titulo: fluxo.t('service'),
         descricao: _equipamentoTitulo(atendimento),
         contato: _clienteLabelAtendimento(atendimento),
@@ -1171,7 +1174,7 @@ class _AtendimentosTecnicosListaWebPageState
                     codigoFormaRecebimento: resultado.codigoTipoRecebimento,
                     nomeFormaRecebimento: resultado.descricaoTipoRecebimento,
                     valor: resultado.valor,
-                    recebimentos: resultado.recebimentos,
+                    recebimentos: resultado.recebimentos,publicarObservacao:resultado.publicar,troco:resultado.troco,
                     observacao:
                         resultado.observacao ??
                         _observacaoRecebimentoPadrao(resultado),
@@ -1204,7 +1207,7 @@ class _AtendimentosTecnicosListaWebPageState
         _clienteLabelAtendimento(atendimento),
         resultado.valor,
         atual.valorEmAberto,
-        resultado.descricaoTipoRecebimento,
+        [for(final f in resultado.recebimentos)'${f.descricao} · ${fluxo.valor(f.valor)}',if(resultado.troco>0)'${fluxo.t("returned")} · ${fluxo.valor(resultado.troco)}'].join('\n'),
         () => _service.gerarPdf(id: atual.id),
         entregar: pronto,
       );

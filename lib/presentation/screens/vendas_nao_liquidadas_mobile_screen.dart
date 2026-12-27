@@ -1,3 +1,6 @@
+import '../coordinators/fluxo_recebimento.dart';
+import 'package:sixpos/core/services/lote_vendas_service.dart';
+import 'package:sixpos/data/models/plano_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
@@ -289,10 +292,11 @@ class _VendasNaoLiquidadasMobileScreenState
         setState(() => _verificando = venda.idRecebimento);
     });
     final fluxo = fluxoMobile(context, consultar: _buscarIdSessaoCaixaAberta);
-    Future<VendaNaoLiquidadaModel?> atualizar() async =>
-        (await _api.listar())
-            .where((v) => v.idRecebimento == venda.idRecebimento)
-            .firstOrNull;
+    late List<VendaNaoLiquidadaModel> disponiveis;
+    Future<VendaNaoLiquidadaModel?> atualizar() async {
+      disponiveis=await _api.listar();
+      return disponiveis.where((v)=>v.idRecebimento==venda.idRecebimento).firstOrNull;
+    }
     try {
       if (!await fluxo.preparar() || !mounted) return;
       final inicial = await atualizar();
@@ -312,10 +316,13 @@ class _VendasNaoLiquidadasMobileScreenState
         if (!mounted || !fluxo.ativo) return;
       }
       venda = inicial;
+      final lote=LoteVendas(venda,disponiveis);
       var nomeConfirmacao = venda.nomeCliente;
       final SixMobileRecebimentoResultado?
       resultado = await SixMobileRecebimentoBottomSheet.show(
         context,
+        comercial: true,lote:lote,consultarSaldo:()async=>fluxo.ativo?(await atualizar())?.valorAberto??0:0,
+        operacao: ContextoRecebimento.venda(venda),
         destinosFinanceiros: true,
         contaService: widget.contaService,
         titulo: _txt(
@@ -340,16 +347,34 @@ class _VendasNaoLiquidadasMobileScreenState
 
         onConfirm:
             (resultado) => fluxo.executar(
-              referencia: 'VENDA:${venda.idRecebimento}',
-              saldo: venda.valorAberto,
-              saldoAtual: () async {
-                final atual = await atualizar();
-                if (atual != null) {
-                  nomeConfirmacao = venda.nomeClienteRevalidado([atual]) ?? nomeConfirmacao;
+              referencia:lote.agrupado?'LOTE:${venda.idCliente}':'VENDA:${venda.idRecebimento}',
+              saldo:lote.saldo/100,
+              saldoAtual:()async{
+                final atual=await atualizar();
+                if(atual!=null)nomeConfirmacao=venda.nomeClienteRevalidado([atual])??nomeConfirmacao;
+                if (!lote.agrupado) {
+                  if (atual == null) return 0;
+                  if (atual.idCliente != venda.idCliente) {
+                    await fluxo.aviso('changed', fluxo.t('changed'), fluxo.t('review'), ['done']);
+                    throw const RevisarRecebimento(fechar: true);
+                  }
+                  lote.vendas[lote.vendas.indexOf(venda)] = atual;
+                  venda = atual;
+                  return atual.valorAberto;
                 }
-                return atual?.valorAberto ?? 0;
+                final mapa={for(final v in disponiveis)v.idRecebimento:v};
+                if(lote.itens.any((v)=>mapa[v.idRecebimento]?.valorAberto!=v.valorAberto)){
+                  await fluxo.aviso('balance',fluxo.t('balance'),fluxo.t('review'),['done']);
+                  throw const RevisarRecebimento(fechar:true);
+                }
+                return lote.saldo/100;
               },
-              enviar: (idSessaoCaixa) async {
+              enviar:(sessao)async{
+                if(lote.agrupado||resultado.observacao!=null||resultado.troco>0){
+                  await LoteVendasService.registrar(lote,resultado.valor,resultado.recebimentos,resultado.observacao,resultado.publicar,resultado.troco);
+                  return;
+                }
+                final idSessaoCaixa=sessao;
                 final dataLiquidacao =
                     context.read<LocaleSettingsProvider>().calendarNow;
                 if (resultado.total) {
@@ -396,9 +421,10 @@ class _VendasNaoLiquidadasMobileScreenState
           resultado.valor,
           resultado.total
               ? 0
-              : (fluxo.revisado ?? venda.valorAberto) - resultado.valor,
-          resultado.descricaoTipoRecebimento,
+              : (fluxo.revisado ?? lote.saldo/100) - resultado.valor,
+          [for(final f in resultado.recebimentos)'${f.descricao} · ${fluxo.valor(f.valor)}',if(resultado.troco>0)'${fluxo.t("returned")} · ${fluxo.valor(resultado.troco)}'].join('\n'),
           () async {
+            if(lote.protocolo!=null)return LoteVendasService.comprovante(lote.protocolo!);
             final d = await AgendaVendaComprovanteService().gerar(
               venda.idOperacaoApp,
             );
@@ -409,7 +435,7 @@ class _VendasNaoLiquidadasMobileScreenState
               sizeBytes: d.tamanhoBytes,
               generatedAt: d.geradoEm,
             );
-          },
+          },lote:lote,
         );
       }
       if (fluxo.ativo) await _carregar();

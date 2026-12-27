@@ -1,3 +1,5 @@
+import 'package:sixpos/core/services/lote_vendas_service.dart';
+import 'package:sixpos/data/models/plano_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../coordinators/fluxo_recebimento.dart' show RevisarRecebimento;
@@ -655,6 +657,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
     var sessaoRevisada = _idSessaoCaixaAtual;
     return SixMobileRecebimentoBottomSheet.show(
       context,
+        comercial: true,
+        operacao: venda==null?null:ContextoRecebimento.venda(venda),
       onConfirm: venda == null ? null : (_) async {
         if (!mounted || !_podeReceber) {
           throw const RevisarRecebimento(fechar: true);
@@ -705,9 +709,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
                   _nomeCliente(venda).isNotEmpty
               ? _nomeCliente(venda)
               : null,
-      valorOriginal: venda != null && !_podeVender ? venda.valorOriginal : _total,
-      valorJaRecebido: venda != null && !_podeVender ? venda.valorOriginal - venda.valorAberto : 0,
-      valorAberto: venda != null && !_podeVender ? venda.valorAberto : _total,
+      valorOriginal: venda != null && (!_podeVender || !_itensRevisados) ? venda.valorOriginal : _total,
+      valorJaRecebido: venda != null && (!_podeVender || !_itensRevisados) ? venda.valorOriginal - venda.valorAberto : 0,
+      valorAberto: venda != null && (!_podeVender || !_itensRevisados) ? venda.valorAberto : _total,
       codigoTipoInicial: venda?.codigoTipoRecebimento,
       idUnicoDaOperacao:
           venda == null
@@ -716,7 +720,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
                   ? venda.idOperacaoApp
                   : venda.idOperacaoFinanceira),
       dataOperacao: venda?.dataCompetencia,
-      permitirParcial: true,
+      permitirParcial: venda == null || !_itensRevisados,
       observacaoInicial:
           _editandoVendaNaoLiquidada
               ? 'Recebimento realizado pelo PDV mobile.'
@@ -899,7 +903,15 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
         referencia: 'VENDA:${venda.idRecebimento}',
         saldo: venda.valorAberto,
         sessao: _idSessaoCaixaAtual ?? '',
-        enviar: () => _vendaNaoLiquidadaApiClient.liquidar(
+        enviar: () async {
+          if (resultado.parcial || (!_itensRevisados && (resultado.observacao != null || resultado.troco > 0))) {
+            await LoteVendasService.registrar(
+              LoteVendas(venda, const []), resultado.valor, resultado.recebimentos,
+              resultado.observacao, resultado.publicar, resultado.troco,
+            );
+            return;
+          }
+          await _vendaNaoLiquidadaApiClient.liquidar(
           idRecebimento: venda.idRecebimento,
           input: LiquidarVendaNaoLiquidadaInput(
             codigoTipoRecebimento: resultado.codigoTipoRecebimento,
@@ -911,7 +923,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
             observacao: resultado.observacao ?? 'Recebido pelo PDV mobile',
             idSessaoCaixa: _idSessaoCaixaAtual,
           ),
-        ),
+          );
+        },
       );
       await _vincularExecucoesPendentesAVendaExistente(venda);
 
