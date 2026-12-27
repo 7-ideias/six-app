@@ -1,16 +1,22 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:provider/provider.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/screens/produto_lista_sub_painel_web.dart';
-import 'package:sixpos/sub_painel_cadastro_cliente.dart';
-import 'package:sixpos/sub_painel_cadastro_colaborador.dart';
+import 'cliente_usuario_cadastro_web_dialog.dart';
+import 'colaboradores_usuario_web_page.dart' show showNovoColaboradorWebDialog;
 import 'package:flutter/material.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 
 import '../../data/models/produto_model.dart';
-import '../../mock_cadastros_store.dart';
+import '../../data/models/cliente_usuario_model.dart';
+import '../../data/models/colaborador_usuario_model.dart';
+import '../../data/services/cliente_usuario/cliente_usuario_api_client.dart';
+import '../../data/services/colaborador_usuario/colaborador_usuario_api_client.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
+import '../components/web/six_web_customer_identification_dialog.dart';
 
 class OrcamentoWeb extends StatefulWidget {
   const OrcamentoWeb({super.key, this.embedded = false, this.onBack});
@@ -22,24 +28,53 @@ class OrcamentoWeb extends StatefulWidget {
   State<OrcamentoWeb> createState() => _OrcamentoWebState();
 }
 
-class _OrcamentoWebState extends State<OrcamentoWeb> {
+class _OrcamentoWebState extends State<OrcamentoWeb> with NomesAtuais<OrcamentoWeb> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    final cliente = _cliente;
+    final responsavel = _responsavel;
+    if (cliente != null && tipo != CadastroAlterado.colaborador &&
+        _clienteNomeController.text == cliente.nome && _acesso.podeAcessarClientes) {
+      final lista = await HttpClienteUsuarioApiClient().listarClientesUsuario();
+      if (!mounted) return;
+      final atual = lista.clientes.where((c) => c.id == cliente.id &&
+          c.idUnicoDaEmpresa == cliente.idUnicoDaEmpresa && c.nome.trim().isNotEmpty).firstOrNull;
+      if (atual != null && identical(_cliente, cliente) && _clienteNomeController.text == cliente.nome) {
+        setState(() {
+          _cliente = atual;
+          _clienteNomeController.text = atual.nome;
+        });
+      }
+    }
+    if (responsavel != null && _acesso.ehAdministrador && tipo != CadastroAlterado.cliente &&
+        _responsavelComercialController.text == _nome(responsavel)) {
+      final empresa = _acesso.empresaIdCarregada;
+      final lista = await HttpColaboradorUsuarioApiClient().listarColaboradores();
+      if (!mounted || empresa != _acesso.empresaIdCarregada || !identical(responsavel, _responsavel)) return;
+      final atual = lista.where((c) => c.idUnicoPessoal == responsavel.idUnicoPessoal &&
+          c.idUnicoPessoal.isNotEmpty).firstOrNull;
+      if (atual != null && _responsavelComercialController.text == _nome(responsavel)) {
+        setState(() {
+          _responsavel = atual;
+          _responsavelComercialController.text = _nome(atual);
+        });
+      }
+    }
+  }
+
   final PageController _pageController = PageController();
 
   final TextEditingController _numeroController = TextEditingController(
     text: 'ORC-2026-00127',
   );
-  final TextEditingController _clienteNomeController = TextEditingController(
-    text: 'Marina Oliveira',
-  );
-  final TextEditingController _clienteTelefoneController =
-      TextEditingController(text: '(47) 99999-0001');
-  final TextEditingController _clienteEmailController = TextEditingController(
-    text: 'marina.oliveira@email.com',
-  );
-  final TextEditingController _clienteDocumentoController =
-      TextEditingController(text: '123.456.789-00');
-  final TextEditingController _responsavelComercialController =
-      TextEditingController(text: 'Juliana Rocha');
+  ClienteUsuario? _cliente;
+  ColaboradorUsuarioResumo? _responsavel;
+  ColaboradorAutorizacoesProvider get _acesso => context.read<ColaboradorAutorizacoesProvider>();
+  final _clienteNomeController = TextEditingController();
+  final _clienteTelefoneController = TextEditingController();
+  final _clienteEmailController = TextEditingController();
+  final _clienteDocumentoController = TextEditingController();
+  final _responsavelComercialController = TextEditingController();
   final TextEditingController _equipamentoController = TextEditingController(
     text: 'iPhone 13 128GB',
   );
@@ -258,29 +293,67 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
   double _sinalSugerido() => _requerSinal ? _totalSelecionado() * 0.30 : 0;
 
   Future<void> _selecionarCliente() async {
-    final ClienteMock? cliente = await showSelecaoClienteDialog(context);
-    if (cliente == null) {
-      return;
-    }
+    final resultado = await showSixWebCustomerIdentificationDialog(
+      context: context,
+      clienteAtual: _cliente,
+    );
+    if (!mounted || resultado == null) return;
+    _aplicarCliente(resultado.limpar ? null : resultado.cliente);
+  }
+
+  void _aplicarCliente(ClienteUsuario? cliente) {
     setState(() {
-      _clienteNomeController.text = cliente.nome;
-      _clienteTelefoneController.text = cliente.telefone;
-      _clienteEmailController.text = cliente.email;
-      _clienteDocumentoController.text = cliente.documento;
-      _observacoesFinaisController.text = cliente.observacoes;
+      _cliente = cliente;
+      _clienteNomeController.text = cliente?.nome ?? '';
+      _clienteTelefoneController.text = cliente?.telefone ?? '';
+      _clienteEmailController.text = cliente?.email ?? '';
+      _clienteDocumentoController.text = cliente?.documento ?? '';
     });
   }
 
+  String _nome(ColaboradorUsuarioResumo pessoa) => pessoa.nomeDeGuerra.trim().isNotEmpty
+      ? pessoa.nomeDeGuerra.trim() : pessoa.nome.trim();
+
   Future<void> _selecionarResponsavel() async {
-    final ColaboradorMock? colaborador = await showSelecaoColaboradorDialog(
-      context,
-      titulo: 'Selecionar responsável comercial',
-    );
-    if (colaborador == null) {
+    final empresa = _acesso.empresaIdCarregada;
+    final List<ColaboradorUsuarioResumo> pessoas;
+    try {
+      pessoas = (await HttpColaboradorUsuarioApiClient().listarColaboradores())
+          .where((c) => c.ativo && _nome(c).isNotEmpty).toList();
+    } on Exception {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.t('colaboradores.loadListError'))),
+      );
       return;
     }
+    if (!mounted || empresa != _acesso.empresaIdCarregada) return;
+    final selecionado = await showSixWebDialog<ColaboradorUsuarioResumo>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: SixWebAlertTitle(
+          onClose: () => Navigator.pop(ctx),
+          child: Text(context.t('interface.selecionarResponsavelComercial')),
+        ),
+        content: SizedBox(
+          width: 560,
+          child: pessoas.isEmpty
+              ? Text(context.t('interface.nenhumColaboradorAtivoNesteComercio'))
+              : ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: pessoas.length,
+                  itemBuilder: (_, i) => ListTile(
+                    title: Text(_nome(pessoas[i])),
+                    subtitle: _nome(pessoas[i]) == pessoas[i].nome ? null : Text(pessoas[i].nome),
+                    onTap: () => Navigator.pop(ctx, pessoas[i]),
+                  ),
+                ),
+        ),
+      ),
+    );
+    if (!mounted || selecionado == null || empresa != _acesso.empresaIdCarregada) return;
     setState(() {
-      _responsavelComercialController.text = colaborador.nome;
+      _responsavel = selecionado;
+      _responsavelComercialController.text = _nome(selecionado);
     });
   }
 
@@ -391,30 +464,27 @@ class _OrcamentoWebState extends State<OrcamentoWeb> {
               runSpacing: 12,
               children: <Widget>[
                 FilledButton.icon(
-                  onPressed: _selecionarCliente,
+                  onPressed: _acesso.podeAcessarClientes ? _selecionarCliente : null,
                   icon: const Icon(Icons.person_search_outlined),
                   label: Text(context.t('interface.selecionarClienteCadastrado', fallback: 'Selecionar cliente cadastrado')),
                 ),
                 OutlinedButton.icon(
-                  onPressed:
-                      () => showSubPainelCadastroCliente(
-                        context,
-                        'Cadastro de Clientes',
-                      ),
+                  onPressed: _acesso.ehAdministrador || _acesso.podeEditarCliente ? () async {
+                    final cliente = await showClienteUsuarioCadastroWebDialog(context);
+                    if (mounted && cliente != null) _aplicarCliente(cliente);
+                  } : null,
                   icon: const Icon(Icons.person_add_alt_1_outlined),
                   label: Text(context.t('interface.novoCliente', fallback: 'Novo cliente')),
                 ),
                 OutlinedButton.icon(
-                  onPressed: _selecionarResponsavel,
+                  onPressed: _acesso.ehAdministrador ? _selecionarResponsavel : null,
                   icon: const Icon(Icons.badge_outlined),
                   label: Text(context.t('interface.selecionarResponsavelComercial', fallback: 'Selecionar responsável comercial')),
                 ),
                 OutlinedButton.icon(
-                  onPressed:
-                      () => showSubPainelCadastroColaborador(
-                        context,
-                        'Cadastro de Colaboradores',
-                      ),
+                  onPressed: _acesso.ehAdministrador ? () => showNovoColaboradorWebDialog(
+                    context, context.t('interface.novoColaborador'),
+                  ) : null,
                   icon: const Icon(Icons.group_add_outlined),
                   label: Text(context.t('interface.novoColaborador', fallback: 'Novo colaborador')),
                 ),

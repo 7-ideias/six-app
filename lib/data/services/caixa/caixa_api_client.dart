@@ -85,7 +85,7 @@ class HttpCaixaApiClient implements CaixaApiClient {
       );
     }
 
-    return InformacoesBasicasCaixaResponse.fromJson(jsonDecode(response.body));
+    return InformacoesBasicasCaixaResponse.fromJson(jsonDecode(utf8.decode(response.bodyBytes)));
   }
 
   @override
@@ -106,7 +106,7 @@ class HttpCaixaApiClient implements CaixaApiClient {
       return const <TiposRecebimento>[];
     }
 
-    final dynamic data = jsonDecode(response.body);
+    final dynamic data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data is! List) {
       throw CaixaApiException(
         statusCode: response.statusCode,
@@ -150,7 +150,7 @@ class HttpCaixaApiClient implements CaixaApiClient {
       return payload;
     }
 
-    final dynamic data = jsonDecode(response.body);
+    final dynamic data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data is! Map) {
       throw CaixaApiException(
         statusCode: response.statusCode,
@@ -194,7 +194,7 @@ class HttpCaixaApiClient implements CaixaApiClient {
       );
     }
 
-    return CaixaSessao.fromJson(jsonDecode(response.body));
+    return CaixaSessao.fromJson(jsonDecode(utf8.decode(response.bodyBytes)));
   }
 
   @override
@@ -215,7 +215,7 @@ class HttpCaixaApiClient implements CaixaApiClient {
       return const <CaixaSessao>[];
     }
 
-    final dynamic data = jsonDecode(response.body);
+    final dynamic data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data is! List) {
       throw CaixaApiException(
         statusCode: response.statusCode,
@@ -334,7 +334,7 @@ class HttpCaixaApiClient implements CaixaApiClient {
       );
     }
 
-    final List<dynamic> list = jsonDecode(response.body) as List<dynamic>;
+    final List<dynamic> list = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
     return list
         .map(
           (item) => MovimentoCaixa.fromJson(
@@ -360,7 +360,7 @@ class HttpCaixaApiClient implements CaixaApiClient {
     }
 
     final Map<String, dynamic> data =
-        jsonDecode(response.body) as Map<String, dynamic>;
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     return InformacoesCaixaComSomatorioResponse.fromJson(data);
   }
 
@@ -378,7 +378,7 @@ class HttpCaixaApiClient implements CaixaApiClient {
       );
     }
 
-    return ResumoCaixa.fromJson(jsonDecode(response.body));
+    return ResumoCaixa.fromJson(jsonDecode(utf8.decode(response.bodyBytes)));
   }
 
   @override

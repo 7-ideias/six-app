@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../coordinators/fluxo_recebimento.dart' show RevisarRecebimento;
 import 'package:sixpos/core/services/controle_recebimento.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
@@ -103,7 +104,19 @@ class PdvMobileScreen extends StatefulWidget {
   State<PdvMobileScreen> createState() => _PdvMobileScreenState();
 }
 
-class _PdvMobileScreenState extends State<PdvMobileScreen> {
+class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    final venda = widget.vendaNaoLiquidada;
+    if (venda == null || !_editandoVendaNaoLiquidada || _enviando ||
+        tipo == CadastroAlterado.colaborador || !_podeReceber) return;
+    final escopo = _escopoContador;
+    final nome = venda.nomeClienteRevalidado(await _vendaNaoLiquidadaApiClient.listar());
+    if (mounted && escopo == _escopoContador && identical(venda, widget.vendaNaoLiquidada) && nome != null) {
+      setState(() => _clienteRevalidado = (venda, nome));
+    }
+  }
+
   static const double _cardRadius = 22;
   static const double _initialHeroRadius = 30;
   static const double _initialActionsRadius = 26;
@@ -116,6 +129,10 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
 
   late final OperacaoService _operacaoService;
   late final CaixaService _caixaService;
+  (VendaNaoLiquidadaModel, String)? _clienteRevalidado;
+  String _nomeCliente(VendaNaoLiquidadaModel venda) =>
+      identical(_clienteRevalidado?.$1, venda) ? _clienteRevalidado!.$2 : venda.nomeCliente.trim();
+
   late final VendaNaoLiquidadaApiClient _vendaNaoLiquidadaApiClient;
   late final OperationalProcedureFlowCoordinator _procedureCoordinator;
   late final OperationalProcedureService _operationalProcedureService;
@@ -685,8 +702,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> {
       contato:
           _editandoVendaNaoLiquidada &&
                   venda != null &&
-                  venda.nomeCliente.trim().isNotEmpty
-              ? venda.nomeCliente.trim()
+                  _nomeCliente(venda).isNotEmpty
+              ? _nomeCliente(venda)
               : null,
       valorOriginal: venda != null && !_podeVender ? venda.valorOriginal : _total,
       valorJaRecebido: venda != null && !_podeVender ? venda.valorOriginal - venda.valorAberto : 0,

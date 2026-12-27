@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -26,7 +27,12 @@ class AtendimentosTecnicosPendentesPagamentoMobileScreen
 }
 
 class _AtendimentosTecnicosPendentesPagamentoMobileScreenState
-    extends State<AtendimentosTecnicosPendentesPagamentoMobileScreen> {
+    extends State<AtendimentosTecnicosPendentesPagamentoMobileScreen> with NomesAtuais<AtendimentosTecnicosPendentesPagamentoMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    await _recarregar();
+  }
+
   static const Color _accentColor = Color(0xFF0F766E);
 
   late final AtendimentoTecnicoService _service;

@@ -1,4 +1,6 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_lancamento.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:sixpos/presentation/components/agenda_financeira_status_labels.dart';
 import 'package:sixpos/data/models/competencia_financeira.dart';
 import 'package:sixpos/presentation/components/competencia_mes_ano_picker.dart';
@@ -42,7 +44,26 @@ class AgendaFinanceiraLancamentoMobileEditScreen extends StatefulWidget {
 }
 
 class _AgendaFinanceiraLancamentoMobileEditScreenState
-    extends State<AgendaFinanceiraLancamentoMobileEditScreen> {
+    extends State<AgendaFinanceiraLancamentoMobileEditScreen> with NomesAtuais<AgendaFinanceiraLancamentoMobileEditScreen> {
+  String get _origemNomes => _idLancamento;
+  final _nomes = NomesLancamento();
+  void _registrarNomes() =>
+      _nomes.registrar(_contatoController.text, _responsavelController.text);
+
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    final id = _origemNomes;
+    if (id.isEmpty) return;
+    final detalhe = await _service.buscarDetalheLancamento(id);
+    if (!mounted || id != _origemNomes) return;
+    _nomes.atualizar(detalhe,
+      idContato: _idContato,
+      contato: _contatoController,
+      responsavel: _responsavelController,
+    );
+    if (_idCliente != null && _idCliente == _idContato) _nomeCliente = _contatoController.text;
+  }
+
   static Color get _backgroundColor => SixMobilePalette.background;
   static Color get _primaryColor => SixMobilePalette.primary;
   static Color get _secondaryColor => SixMobilePalette.secondary;
@@ -235,6 +256,7 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
     _contaFinanceiraId = item['contaFinanceiraId']?.toString();
     _categoriaController.text = _texto(item['categoria']);
     _responsavelController.text = _texto(item['responsavel']);
+    _registrarNomes();
     _valorController.text = _formatarValorParaCampo(valorOriginal);
     _observacoesController.text = _texto(item['observacoes']);
     _codigoOperacaoController.text = _texto(item['codigoOperacao']);
@@ -400,6 +422,7 @@ class _AgendaFinanceiraLancamentoMobileEditScreenState
       responsavel['nome'],
       fallback: _responsavelController.text,
     );
+    _registrarNomes();
     _observacoesController.text = _texto(
       detalhe['observacoes'],
       fallback: _observacoesController.text,

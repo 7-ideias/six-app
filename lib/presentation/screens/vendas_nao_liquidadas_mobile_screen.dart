@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
 import '../../core/services/agenda_venda_comprovante_service.dart';
 import '../../data/models/atendimento_tecnico_models.dart';
@@ -61,7 +62,13 @@ class VendasNaoLiquidadasMobileScreen extends StatefulWidget {
 }
 
 class _VendasNaoLiquidadasMobileScreenState
-    extends State<VendasNaoLiquidadasMobileScreen> {
+    extends State<VendasNaoLiquidadasMobileScreen> with NomesAtuais<VendasNaoLiquidadasMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo != CadastroAlterado.cliente) unawaited(_carregarVendedores());
+    await _carregar();
+  }
+
   static const Duration _stateTransitionDuration = Duration(milliseconds: 240);
   static const String _todoPeriodo = 'TODOS';
   static const String _periodoHoje = 'HOJE';
@@ -305,6 +312,7 @@ class _VendasNaoLiquidadasMobileScreenState
         if (!mounted || !fluxo.ativo) return;
       }
       venda = inicial;
+      var nomeConfirmacao = venda.nomeCliente;
       final SixMobileRecebimentoResultado?
       resultado = await SixMobileRecebimentoBottomSheet.show(
         context,
@@ -334,7 +342,13 @@ class _VendasNaoLiquidadasMobileScreenState
             (resultado) => fluxo.executar(
               referencia: 'VENDA:${venda.idRecebimento}',
               saldo: venda.valorAberto,
-              saldoAtual: () async => (await atualizar())?.valorAberto ?? 0,
+              saldoAtual: () async {
+                final atual = await atualizar();
+                if (atual != null) {
+                  nomeConfirmacao = venda.nomeClienteRevalidado([atual]) ?? nomeConfirmacao;
+                }
+                return atual?.valorAberto ?? 0;
+              },
               enviar: (idSessaoCaixa) async {
                 final dataLiquidacao =
                     context.read<LocaleSettingsProvider>().calendarNow;
@@ -378,7 +392,7 @@ class _VendasNaoLiquidadasMobileScreenState
       if (!mounted || !fluxo.ativo) return;
       if (resultado != null) {
         await fluxo.sucesso(
-          venda.nomeCliente,
+          nomeConfirmacao,
           resultado.valor,
           resultado.total
               ? 0
@@ -1712,10 +1726,19 @@ class _VendasNaoLiquidadasMobileScreenState
           maxChildSize: 0.94,
           expand: false,
           builder: (BuildContext context, ScrollController scrollController) {
-            return _vendaDetalhesSheet(
-              sheetContext: sheetContext,
-              scrollController: scrollController,
-              venda: venda,
+            return DetalheComNomesAtuais<VendaNaoLiquidadaModel>(
+              inicial: venda,
+              reler: (_) async {
+                if (venda.idRecebimento.isEmpty) return null;
+                final lista = await (_verPerdas ? _api.listarPerdas() : _api.listar());
+                return lista.where((v) => v.idRecebimento == venda.idRecebimento &&
+                    v.idCliente == venda.idCliente).firstOrNull;
+              },
+              builder: (_, atual) => _vendaDetalhesSheet(
+                sheetContext: sheetContext,
+                scrollController: scrollController,
+                venda: atual,
+              ),
             );
           },
         );

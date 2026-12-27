@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import '../../domain/services/atendimento_tecnico/ordenacao_assistencia.dart';
@@ -238,7 +239,12 @@ class AtendimentosTecnicosMobileScreen extends StatefulWidget {
 }
 
 class _AtendimentosTecnicosMobileScreenState
-    extends State<AtendimentosTecnicosMobileScreen> {
+    extends State<AtendimentosTecnicosMobileScreen> with NomesAtuais<AtendimentosTecnicosMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    await _recarregar();
+  }
+
   bool _manualOrder = false;
   final _ordem = OrdenacaoAssistencia();
 
@@ -368,10 +374,13 @@ class _AtendimentosTecnicosMobileScreenState
     );
   }
 
+  int _versaoLista = 0;
+
   Future<_AtendimentosTecnicosMobileState> _carregarECachear() async {
+    final versao = ++_versaoLista;
     final escopo = _escopoCarregado;
     final state = await _carregar();
-    if (mounted && escopo == _escopoCarregado) {
+    if (mounted && versao == _versaoLista && escopo == _escopoCarregado) {
       // O botão de filtros fica fora do FutureBuilder da lista.
       setState(() => _lastLoadedState = state);
     }
@@ -1215,31 +1224,36 @@ class _AtendimentosTecnicosMobileScreenState
                         snapshot.connectionState != ConnectionState.done &&
                         !snapshot.hasData;
                     final bool falhou = snapshot.hasError && !snapshot.hasData;
-                    return _atendimentoDetalhesSheet(
-                      sheetContext: sheetContext,
-                      scrollController: scrollController,
-                      atendimento: detalhes,
-                      statusDisponiveis: statusDisponiveis,
-                      carregandoDetalhes: carregando,
-                      erroDetalhes: falhou,
-                      gerandoPdf: gerandoPdf,
-                      onCompartilharPdf:
-                          falhou
-                              ? null
-                              : (BuildContext originContext) async {
-                                if (gerandoPdf) return;
-                                setSheetState(() => gerandoPdf = true);
-                                try {
-                                  await _compartilharPdfAtendimento(
-                                    detalhes,
-                                    originContext: originContext,
-                                  );
-                                } finally {
-                                  if (mounted && sheetAberto) {
-                                    setSheetState(() => gerandoPdf = false);
+                    return DetalheComNomesAtuais<AtendimentoTecnicoModel>(
+                      key: ObjectKey(detalhes),
+                      inicial: detalhes,
+                      reler: (_) => _service.buscarPorId(atendimento.id),
+                      builder: (_, detalhes) => _atendimentoDetalhesSheet(
+                        sheetContext: sheetContext,
+                        scrollController: scrollController,
+                        atendimento: detalhes,
+                        statusDisponiveis: statusDisponiveis,
+                        carregandoDetalhes: carregando,
+                        erroDetalhes: falhou,
+                        gerandoPdf: gerandoPdf,
+                        onCompartilharPdf:
+                            falhou
+                                ? null
+                                : (BuildContext originContext) async {
+                                  if (gerandoPdf) return;
+                                  setSheetState(() => gerandoPdf = true);
+                                  try {
+                                    await _compartilharPdfAtendimento(
+                                      detalhes,
+                                      originContext: originContext,
+                                    );
+                                  } finally {
+                                    if (mounted && sheetAberto) {
+                                      setSheetState(() => gerandoPdf = false);
+                                    }
                                   }
-                                }
-                              },
+                                },
+                      ),
                     );
                   },
                 );
@@ -3004,6 +3018,7 @@ class _AtendimentosTecnicosMobileScreenState
           barrierColor: Color(0x66000000),
           builder: (BuildContext sheetContext) {
             return _AssinaturaDispositivoMobileSheet(
+              service: _service,
               atendimento: atendimento,
               statusLabel: _statusOptionLabel(status),
             );
@@ -6060,10 +6075,12 @@ class _AssinaturaDispositivoMobileResult {
 
 class _AssinaturaDispositivoMobileSheet extends StatefulWidget {
   const _AssinaturaDispositivoMobileSheet({
+    required this.service,
     required this.atendimento,
     required this.statusLabel,
   });
 
+  final AtendimentoTecnicoService service;
   final AtendimentoTecnicoModel atendimento;
   final String statusLabel;
 
@@ -6073,7 +6090,20 @@ class _AssinaturaDispositivoMobileSheet extends StatefulWidget {
 }
 
 class _AssinaturaDispositivoMobileSheetState
-    extends State<_AssinaturaDispositivoMobileSheet> {
+    extends State<_AssinaturaDispositivoMobileSheet> with NomesAtuais<_AssinaturaDispositivoMobileSheet> {
+  String? _nomeAtual;
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.colaborador || widget.atendimento.idCliente == null) return;
+    final atual = await widget.service.buscarPorId(widget.atendimento.id);
+    final nome = atual.nomeClienteSnapshot?.trim() ?? '';
+    if (!mounted || nome.isEmpty || atual.idCliente != widget.atendimento.idCliente) return;
+    final anterior = _nomeAtual ?? widget.atendimento.nomeClienteSnapshot?.trim() ?? '';
+    if (_nomeController.text != anterior || _signatureController.isNotEmpty) return;
+    _nomeAtual = nome;
+    _nomeController.text = nome;
+  }
+
   late final TextEditingController _nomeController;
   final TextEditingController _documentoController = TextEditingController();
   final TextEditingController _observacaoController = TextEditingController();

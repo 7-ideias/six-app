@@ -1,4 +1,6 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_lancamento.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'compra_cartao_mobile_screen.dart';
 import 'package:sixpos/data/models/fatura_cartao_model.dart';
 import 'package:sixpos/presentation/components/mobile/agenda_financeira_lancamento_card_mobile.dart';
@@ -46,7 +48,26 @@ class AgendaFinanceiraLancamentoMobileCreateScreen extends StatefulWidget {
 }
 
 class _AgendaFinanceiraLancamentoMobileCreateScreenState
-    extends State<AgendaFinanceiraLancamentoMobileCreateScreen> {
+    extends State<AgendaFinanceiraLancamentoMobileCreateScreen> with NomesAtuais<AgendaFinanceiraLancamentoMobileCreateScreen> {
+  String get _origemNomes => widget.lancamentoInicial?['idOrigemParaConsulta']?.toString() ?? '';
+  final _nomes = NomesLancamento();
+  void _registrarNomes() =>
+      _nomes.registrar(_contatoController.text, _responsavelController.text);
+
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    final id = _origemNomes;
+    if (id.isEmpty) return;
+    final detalhe = await _service.buscarDetalheLancamento(id);
+    if (!mounted || id != _origemNomes) return;
+    _nomes.atualizar(detalhe,
+      idContato: _idContato,
+      contato: _contatoController,
+      responsavel: _responsavelController,
+    );
+  }
+
+
   static Color get _backgroundColor => SixMobilePalette.background;
   static Color get _primaryColor => SixMobilePalette.primary;
   static Color get _secondaryColor => SixMobilePalette.secondary;
@@ -132,6 +153,7 @@ class _AgendaFinanceiraLancamentoMobileCreateScreenState
       _centroCustoId = copia['centroCustoId']?.toString();
       _contaFinanceiraId = copia['contaFinanceiraId']?.toString();
       _responsavelController.text = copia['responsavel']?.toString() ?? '';
+      _registrarNomes();
       _observacoesController.text = copia['observacoes']?.toString() ?? '';
       _valorController.text = context.read<LocaleSettingsProvider>().formatDecimal(
         num.parse('${copia['valorOriginal']}'));

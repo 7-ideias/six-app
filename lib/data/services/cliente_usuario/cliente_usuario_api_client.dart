@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../../core/services/alteracoes_pessoas.dart';
+
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/app_config.dart';
@@ -60,7 +62,7 @@ class HttpClienteUsuarioApiClient implements ClienteUsuarioApiClient {
       );
     }
 
-    final dynamic data = jsonDecode(response.body);
+    final dynamic data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data is! Map<String, dynamic>) {
       throw ClienteUsuarioApiException(
         statusCode: response.statusCode,
@@ -90,13 +92,16 @@ class HttpClienteUsuarioApiClient implements ClienteUsuarioApiClient {
     final uri = Uri.parse(
       '${AppConfig.baseUrl}/private/api/cliente-usuario/atualizacao/$idCliente',
     );
+    final headers = await _getHeaders();
     final response = await _httpClient.put(
       uri,
-      headers: await _getHeaders(),
+      headers: headers,
       body: jsonEncode(request.toJson()),
     );
 
-    return _parseClienteResponse(response);
+    final cliente = _parseClienteResponse(response);
+    AlteracoesPessoas.informar(headers['idUnicoDaEmpresa'], CadastroAlterado.cliente);
+    return cliente;
   }
 
   ClienteUsuario _parseClienteResponse(http.Response response) {
@@ -107,7 +112,7 @@ class HttpClienteUsuarioApiClient implements ClienteUsuarioApiClient {
       );
     }
 
-    final dynamic data = jsonDecode(response.body);
+    final dynamic data = jsonDecode(utf8.decode(response.bodyBytes));
     if (data is! Map<String, dynamic>) {
       throw ClienteUsuarioApiException(
         statusCode: response.statusCode,

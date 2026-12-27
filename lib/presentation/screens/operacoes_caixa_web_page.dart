@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/pendencias_recebimento.dart';
 import '../components/web/six_web_recebimento_caixa_dialog.dart';
 import '../components/cash_calendar.dart';
@@ -55,7 +56,18 @@ class OperacoesCaixaWebPage extends StatefulWidget {
 }
 
 class _OperacoesCaixaWebPageState extends State<OperacoesCaixaWebPage>
-    with CashCalendar<OperacoesCaixaWebPage> {
+    with CashCalendar<OperacoesCaixaWebPage>, NomesAtuais<OperacoesCaixaWebPage> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.cliente || widget.onCaixaDisponivelParaVenda != null) return;
+    if (_isLoading) return;
+    if (_caixaService is PagedCaixaService && historySessions.isNotEmpty) {
+      await Future.wait<void>([readHistory(), _atualizarOcupacao().then<void>((_) {})]);
+    } else {
+      await _carregarDadosIniciais(idCaixaPreferencial: _caixaSelecionado?.id);
+    }
+  }
+
   static const String _historicoTodosKey = '__all__';
   static const String _periodoSessao = 'session';
   static const String _periodoHoje = 'Hoje';

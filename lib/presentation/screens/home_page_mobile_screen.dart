@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/mobile/cash_today_mobile.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import 'package:sixpos/core/services/produto_service.dart';
@@ -78,7 +79,19 @@ class HomePageMobile extends StatefulWidget {
 
 enum _HomeDashboardView { operational, performance }
 
-class _HomePageMobileState extends State<HomePageMobile> {
+class _HomePageMobileState extends State<HomePageMobile> with NomesAtuais<HomePageMobile> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    final acesso = context.read<ColaboradorAutorizacoesProvider>();
+    if (_dashboardView == _HomeDashboardView.performance &&
+        (acesso.ehAdministrador || acesso.ehColaborador)) {
+      if (tipo != CadastroAlterado.cliente) await _desempenhoProvider.reload();
+    } else if (acesso.ehColaborador &&
+        (acesso.podeVerQuantoVendeu || acesso.podeAcompanharAssistenciaTecnica || acesso.podeFazerVenda)) {
+      await _reloadOperational(acesso);
+    }
+  }
+
   static const double _profileAvatarFadeDistance = 96;
   static const double _profileAvatarFadeStart = 0.10;
   static const Duration _profileAvatarFadeDuration = Duration(
@@ -400,11 +413,7 @@ class _HomePageMobileState extends State<HomePageMobile> {
   void _onUsuarioChanged() {
     if (!mounted) return;
     final String foto = _usuarioProvider.usuario?.foto.trim() ?? '';
-    if (foto.isEmpty) {
-      return;
-    }
-
-    setState(() => _fotoPerfilSincronizada = foto);
+    setState(() => _fotoPerfilSincronizada = foto.isEmpty ? null : foto);
   }
 
   void _configurarWebSocketMobile() {

@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -66,7 +67,12 @@ class _CustomerIdentificationDialog extends StatefulWidget {
 
 class _CustomerIdentificationDialogState
     extends State<_CustomerIdentificationDialog>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, NomesAtuais<_CustomerIdentificationDialog> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo != CadastroAlterado.colaborador) await _carregarClientes();
+  }
+
   late final ClienteUsuarioService _clienteUsuarioService;
   late final AnimationController _iconController;
   final TextEditingController _buscaController = TextEditingController();
@@ -113,7 +119,10 @@ class _CustomerIdentificationDialogState
     super.dispose();
   }
 
+  int _versaoClientes = 0;
+
   Future<void> _carregarClientes() async {
+    final versao = ++_versaoClientes;
     setState(() {
       _loading = true;
       _loadFailed = false;
@@ -122,13 +131,13 @@ class _CustomerIdentificationDialogState
     try {
       final List<ClienteUsuario> clientes =
           await _clienteUsuarioService.listarClientesAtivos();
-      if (!mounted) return;
+      if (!mounted || versao != _versaoClientes) return;
       setState(() {
         _clientes = clientes;
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || versao != _versaoClientes) return;
       setState(() {
         _loading = false;
         _loadFailed = true;
@@ -306,7 +315,9 @@ class _CustomerIdentificationDialogState
   }
 
   Widget _buildHeader(ThemeData theme, WebThemeTokens tokens) {
-    final current = widget.clienteAtual;
+    final anterior = widget.clienteAtual;
+    final current = _clientes.where((c) => c.id.isNotEmpty && c.id == anterior?.id &&
+        c.idUnicoDaEmpresa == anterior?.idUnicoDaEmpresa).firstOrNull ?? anterior;
     return Container(
       decoration: BoxDecoration(
         color: tokens.surfaceMuted,

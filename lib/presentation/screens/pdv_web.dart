@@ -348,9 +348,9 @@ extension _PdvWeb on _PaginaPrincipalWebState {
           ),
           descricao: venda.descricao,
           contato:
-              venda.nomeCliente.trim().isEmpty
+              _clienteIdentificadoController.text.trim().isEmpty
                   ? null
-                  : venda.nomeCliente.trim(),
+                  : _clienteIdentificadoController.text.trim(),
           valorAberto: valorParaReceber,
           permitirParcial: false,
           observacaoInicial: context.t(

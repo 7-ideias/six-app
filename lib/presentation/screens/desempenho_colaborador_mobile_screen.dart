@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:flutter/material.dart';
 
 import 'package:provider/provider.dart';
@@ -27,7 +28,12 @@ class DesempenhoColaboradorMobileScreen extends StatefulWidget {
 enum _SituacaoParticipanteMobile { ativos, inativos, todos }
 
 class _DesempenhoColaboradorMobileScreenState
-    extends State<DesempenhoColaboradorMobileScreen> {
+    extends State<DesempenhoColaboradorMobileScreen> with NomesAtuais<DesempenhoColaboradorMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo != CadastroAlterado.cliente) await _load();
+  }
+
   static const Color _success = Color(0xFF15803D);
   static const Color _warning = Color(0xFFB45309);
 

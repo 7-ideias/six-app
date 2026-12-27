@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/web/six_web_recebimento_caixa_dialog.dart';
 import '../components/novo_acesso.dart' show registrarEspacoFinanceiroVisivel;
 import 'package:sixpos/presentation/components/today_page_items.dart';
@@ -80,7 +81,12 @@ class AgendaFinanceiraWeb extends StatefulWidget {
   State<AgendaFinanceiraWeb> createState() => _AgendaFinanceiraWebState();
 }
 
-class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
+class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> with NomesAtuais<AgendaFinanceiraWeb> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    await _consultar();
+  }
+
   List<TiposRecebimento> _tiposPagamentoEditaveis = [];
   bool _podeEditarTiposPagamento = false;
   bool _editandoTipoPagamento = false;
@@ -1400,23 +1406,31 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
       overlayColor: const Color(0xC20B1324),
       overlayBlurSigma: 12,
       transitionDuration: const Duration(milliseconds: 320),
-      builder: (dialogContext) => _LancamentoDetalhesDialog(
-        item: item,
-        detalhe: detalhe,
-        fallback: fallback,
-        formatarMoeda: _formatarMoeda,
-        formatarData: _formatarDataFlexivel,
-        onEditarLancamento: () {
-          editar = true;
-          Navigator.of(dialogContext).pop(false);
+      builder: (_) => DetalheComNomesAtuais<Map<String, dynamic>>(
+        inicial: detalhe,
+        reler: (_) async {
+          if (id.isEmpty) return null;
+          final atual = await _service.buscarDetalheLancamento(id);
+          return atual.isEmpty ? null : atual;
         },
-        onBaixarComprovante: (formato) => _baixarComprovanteVenda(
-          detalhe['idOperacaoComprovante']?.toString() ?? '',
-          formato,
+        builder: (dialogContext, detalhe) => _LancamentoDetalhesDialog(
+          item: item,
+          detalhe: detalhe,
+          fallback: fallback && detalhe.isEmpty,
+          formatarMoeda: _formatarMoeda,
+          formatarData: _formatarDataFlexivel,
+          onEditarLancamento: () {
+            editar = true;
+            Navigator.of(dialogContext).pop(false);
+          },
+          onBaixarComprovante: (formato) => _baixarComprovanteVenda(
+            detalhe['idOperacaoComprovante']?.toString() ?? '',
+            formato,
+          ),
+          onExcluirLancamento: () => _confirmarExcluirLancamentoDetalhe(item),
+          onExcluirLiquidacao: (liquidacao) =>
+              _confirmarExcluirLiquidacaoDetalhe(item, liquidacao),
         ),
-        onExcluirLancamento: () => _confirmarExcluirLancamentoDetalhe(item),
-        onExcluirLiquidacao: (liquidacao) =>
-            _confirmarExcluirLiquidacaoDetalhe(item, liquidacao),
       ),
     );
     if (editar && mounted) {
@@ -1794,7 +1808,9 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> {
     } finally {
       if (mounted) setState(() => _executandoAcao = false);
     }
-    if (mounted && copia != null) await _novoLancamento(copia: copia);
+    if (mounted && copia != null) await _novoLancamento(
+      copia: {...copia, 'idOrigemParaConsulta': origem['id']},
+    );
   }
 
   Future<void> _novoLancamento({Map<String, dynamic>? copia}) async {

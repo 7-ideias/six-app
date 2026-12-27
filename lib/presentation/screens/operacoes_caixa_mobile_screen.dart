@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/pendencias_recebimento.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
 import '../components/mobile/cash_history_filters_mobile.dart';
@@ -64,7 +65,18 @@ class OperacoesCaixaMobileScreen extends StatefulWidget {
 }
 
 class _OperacoesCaixaMobileScreenState
-    extends State<OperacoesCaixaMobileScreen> with CashCalendar<OperacoesCaixaMobileScreen> {
+    extends State<OperacoesCaixaMobileScreen> with CashCalendar<OperacoesCaixaMobileScreen>, NomesAtuais<OperacoesCaixaMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.cliente || widget.aberturaParaVenda) return;
+    if (_loading) return;
+    if (_caixaService is PagedCaixaService && historySessions.isNotEmpty) {
+      await Future.wait<void>([readHistory(), _atualizarOcupacao().then<void>((_) {})]);
+    } else {
+      await _carregarDadosIniciais(idCaixaPreferencial: _caixaSelecionado?.id);
+    }
+  }
+
   static Color get _backgroundColor => SixMobilePalette.background;
   static Color get _primaryColor => SixMobilePalette.primary;
   static Color get _secondaryColor => SixMobilePalette.secondary;

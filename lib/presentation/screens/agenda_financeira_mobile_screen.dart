@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
 import '../components/novo_acesso.dart' show registrarEspacoFinanceiroVisivel;
 import 'package:sixpos/presentation/components/today_page_items.dart';
@@ -88,7 +89,12 @@ class AgendaFinanceiraMobileScreen extends StatefulWidget {
 }
 
 class _AgendaFinanceiraMobileScreenState
-    extends State<AgendaFinanceiraMobileScreen> {
+    extends State<AgendaFinanceiraMobileScreen> with NomesAtuais<AgendaFinanceiraMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    await _consultar();
+  }
+
   List<TiposRecebimento> _tiposPagamentoEditaveis = [];
   bool _podeEditarTiposPagamento = false;
   bool _editandoTipoPagamento = false;
@@ -1238,7 +1244,9 @@ class _AgendaFinanceiraMobileScreenState
     } finally {
       if (mounted) setState(() => _executandoAcao = false);
     }
-    if (mounted && copia != null) await _novoLancamento(copia: copia);
+    if (mounted && copia != null) await _novoLancamento(
+      copia: {...copia, 'idOrigemParaConsulta': origem['id']},
+    );
   }
 
   Future<void> _novoLancamento({Map<String, dynamic>? copia}) async {
@@ -3780,206 +3788,217 @@ class _AgendaFinanceiraMobileScreenState
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
-        return Container(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            MediaQuery.of(context).viewInsets.bottom + 18,
-          ),
-          decoration: BoxDecoration(
-            color: _surfaceColor,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Center(
-                    child: Container(
-                      width: 42,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: _strongBorderColor,
-                        borderRadius: BorderRadius.circular(999),
+      builder: (_) => DetalheComNomesAtuais<Map<String, dynamic>>(
+        inicial: item,
+        reler: (_) async {
+          if (id.isEmpty) return null;
+          final detalhe = await _service.buscarDetalheLancamento(id);
+          if (detalhe.isEmpty) return null;
+          return AgendaFinanceiraDetalheValores.combinar(item, detalhe);
+        },
+        builder: _conteudoDetalhe,
+      ),
+    );
+  }
+
+  Widget _conteudoDetalhe(BuildContext context, Map<String, dynamic> item) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 18,
+      ),
+      decoration: BoxDecoration(
+        color: _surfaceColor,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: _strongBorderColor,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              SizedBox(height: 18),
+              Text(
+                descricaoSemHashAssistencia(item['descricao']?.toString() ?? 'Detalhes', item['codigoOperacao']),
+                style: TextStyle(
+                  color: _titleTextColor,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              SizedBox(height: 14),
+              if (AgendaImpostoRenda.fromJson(item).marcado ||
+                  AgendaImpostoRenda.fromJson(item).comprovantes.isNotEmpty)
+                AgendaImpostoRendaMobileFields(
+                  draft: AgendaImpostoRenda.fromJson(item),
+                  enabled: false,
+                  onChanged: () {},
+                ),
+              if (AgendaFinanceiraResumoVisual.contatoInformado(
+                    item['contato'],
+                  ) !=
+                  null)
+                _detalheLinha(
+                  'Contato',
+                  AgendaFinanceiraResumoVisual.contatoInformado(
+                    item['contato'],
+                  )!,
+                ),
+              _detalheLinha(
+                'Vencimento',
+                item['vencimento']?.toString() ?? '-',
+              ),
+              _detalheLinha('Status', item['status']?.toString() ?? '-'),
+              if ((item['codigoOperacao']?.toString().trim() ?? '')
+                  .isNotEmpty)
+                _detalheLinha(
+                  'Código da operação',
+                  item['codigoOperacao'].toString(),
+                ),
+              if ((item['centroDeCusto']?.toString().trim() ?? '')
+                  .isNotEmpty)
+                _detalheLinha(
+                  'Centro de custos',
+                  item['centroDeCusto'].toString(),
+                ),
+              if (AgendaFinanceiraResumoVisual.formaRealizada(item) != null)
+                _detalheLinha(
+                  'Forma realizada',
+                  AgendaFinanceiraResumoVisual.formaRealizada(item)!,
+                ),
+              for (final campo in ['liquidacoes', 'liquidacoesEstornadas'])
+                for (final baixa in _mapearLiquidacoes(item[campo])) ...[
+                  const Divider(),
+                  if (campo == 'liquidacoes' && AgendaItensVendaResumo.ehVenda(item) && sessaoDaBaixaFechada(baixa))
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.lock_outline_rounded),
+                      title: Text(context.t('receipt.reversalClosed')),
+                    )
+                  else if (campo == 'liquidacoes' && AgendaItensVendaResumo.ehVenda(item) &&
+                      (baixa['idMovimentoCaixa']?.toString() ?? '').isNotEmpty &&
+                      context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)
+                    TextButton.icon(icon: const Icon(Icons.undo_rounded), label: Text(context.t('receipt.reverse')),
+                      onPressed: () async {
+                        final concluiu = await revisarEstornoMobile(context, baixa['idMovimentoCaixa'].toString(),
+                            item['codigoOperacao']?.toString() ?? '');
+                        if (concluiu && context.mounted) {
+                          Navigator.pop(context);
+                          if (mounted) await _consultar();
+                        }
+                      }),
+                  if (campo == 'liquidacoesEstornadas')
+                    Text(context.t('agenda.adjustments.reversed')),
+                  _detalheLinha(context.t('caixa.operacoes.cancelDialogAmount'),
+                      _formatarMoeda(_toDouble(baixa['valorLiquidado']))),
+                  _detalheLinha(context.t(item['tipo']?.toString().toUpperCase() == 'PAGAR'
+                      ? 'cashDesk.movement.paidBy' : 'cashDesk.movement.receivedBy'),
+                      baixa['nomeOperadorBaixa']?.toString() ?? context.t('cashDesk.movement.unknownOperator')),
+                  _detalheLinha(context.t(item['tipo']?.toString().toUpperCase() == 'PAGAR'
+                      ? 'caixa.operacoes.closeDialogCashDesk' : 'cashDesk.movement.receivingDesk'),
+                      baixa['nomeCaixaBaixa']?.toString() ?? context.t('cashDesk.movement.unknownDesk')),
+                  if ((baixa['contaFinanceiraNome']?.toString() ?? '').isNotEmpty)
+                    _detalheLinha(context.t('space.actualAccount'), baixa['contaFinanceiraNome'].toString()),
+                ],
+              _detalheLinha(
+                'Valor original',
+                _formatarMoeda(_toDouble(item['valorOriginal'])),
+              ),
+              _detalheLinha(
+                'Valor confirmado',
+                _formatarMoeda(_toDouble(item['valorConfirmado'])),
+              ),
+              _detalheLinha(
+                'Valor em aberto',
+                _formatarMoeda(_toDouble(item['valorRestante'])),
+              ),
+              if (AgendaItensVendaResumo.ehVenda(item)) ...[
+                const SizedBox(height: 16),
+                AgendaItensVendaResumo(
+                  itens: AgendaItensVendaResumo.lerItens(item),
+                  formatarMoeda: _formatarMoeda,
+                  mostrarVazio: true,
+                ),
+              ],
+              if (item['comprovanteVendaDisponivel'] == true) ...[
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: PopupMenuButton<FormatoImpressaoOperacao>(
+                    tooltip: context.t('agenda.saleItems.sharePdf'),
+                    onSelected: (formato) => _compartilharComprovanteVenda(
+                      item['idOperacaoComprovante']?.toString() ?? '',
+                      formato,
+                    ),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: FormatoImpressaoOperacao.a4,
+                        child: Text(context.t('agenda.saleItems.pdfA4'),),
                       ),
-                    ),
-                  ),
-                  SizedBox(height: 18),
-                  Text(
-                    descricaoSemHashAssistencia(item['descricao']?.toString() ?? 'Detalhes', item['codigoOperacao']),
-                    style: TextStyle(
-                      color: _titleTextColor,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  SizedBox(height: 14),
-                  if (AgendaImpostoRenda.fromJson(item).marcado ||
-                      AgendaImpostoRenda.fromJson(item).comprovantes.isNotEmpty)
-                    AgendaImpostoRendaMobileFields(
-                      draft: AgendaImpostoRenda.fromJson(item),
-                      enabled: false,
-                      onChanged: () {},
-                    ),
-                  if (AgendaFinanceiraResumoVisual.contatoInformado(
-                        item['contato'],
-                      ) !=
-                      null)
-                    _detalheLinha(
-                      'Contato',
-                      AgendaFinanceiraResumoVisual.contatoInformado(
-                        item['contato'],
-                      )!,
-                    ),
-                  _detalheLinha(
-                    'Vencimento',
-                    item['vencimento']?.toString() ?? '-',
-                  ),
-                  _detalheLinha('Status', item['status']?.toString() ?? '-'),
-                  if ((item['codigoOperacao']?.toString().trim() ?? '')
-                      .isNotEmpty)
-                    _detalheLinha(
-                      'Código da operação',
-                      item['codigoOperacao'].toString(),
-                    ),
-                  if ((item['centroDeCusto']?.toString().trim() ?? '')
-                      .isNotEmpty)
-                    _detalheLinha(
-                      'Centro de custos',
-                      item['centroDeCusto'].toString(),
-                    ),
-                  if (AgendaFinanceiraResumoVisual.formaRealizada(item) != null)
-                    _detalheLinha(
-                      'Forma realizada',
-                      AgendaFinanceiraResumoVisual.formaRealizada(item)!,
-                    ),
-                  for (final campo in ['liquidacoes', 'liquidacoesEstornadas'])
-                    for (final baixa in _mapearLiquidacoes(item[campo])) ...[
-                      const Divider(),
-                      if (campo == 'liquidacoes' && AgendaItensVendaResumo.ehVenda(item) && sessaoDaBaixaFechada(baixa))
-                        ListTile(
-                          dense: true,
-                          leading: const Icon(Icons.lock_outline_rounded),
-                          title: Text(context.t('receipt.reversalClosed')),
-                        )
-                      else if (campo == 'liquidacoes' && AgendaItensVendaResumo.ehVenda(item) &&
-                          (baixa['idMovimentoCaixa']?.toString() ?? '').isNotEmpty &&
-                          context.watch<ColaboradorAutorizacoesProvider?>()?.podeEstornarRecebimentos == true)
-                        TextButton.icon(icon: const Icon(Icons.undo_rounded), label: Text(context.t('receipt.reverse')),
-                          onPressed: () async {
-                            final concluiu = await revisarEstornoMobile(context, baixa['idMovimentoCaixa'].toString(),
-                                item['codigoOperacao']?.toString() ?? '');
-                            if (concluiu && context.mounted) {
-                              Navigator.pop(context);
-                              if (mounted) await _consultar();
-                            }
-                          }),
-                      if (campo == 'liquidacoesEstornadas')
-                        Text(context.t('agenda.adjustments.reversed')),
-                      _detalheLinha(context.t('caixa.operacoes.cancelDialogAmount'),
-                          _formatarMoeda(_toDouble(baixa['valorLiquidado']))),
-                      _detalheLinha(context.t(item['tipo']?.toString().toUpperCase() == 'PAGAR'
-                          ? 'cashDesk.movement.paidBy' : 'cashDesk.movement.receivedBy'),
-                          baixa['nomeOperadorBaixa']?.toString() ?? context.t('cashDesk.movement.unknownOperator')),
-                      _detalheLinha(context.t(item['tipo']?.toString().toUpperCase() == 'PAGAR'
-                          ? 'caixa.operacoes.closeDialogCashDesk' : 'cashDesk.movement.receivingDesk'),
-                          baixa['nomeCaixaBaixa']?.toString() ?? context.t('cashDesk.movement.unknownDesk')),
-                      if ((baixa['contaFinanceiraNome']?.toString() ?? '').isNotEmpty)
-                        _detalheLinha(context.t('space.actualAccount'), baixa['contaFinanceiraNome'].toString()),
+                      PopupMenuItem(
+                        value: FormatoImpressaoOperacao.cupomTermico,
+                        child: Text(context.t('agenda.saleItems.pdfCupom'),),
+                      ),
                     ],
-                  _detalheLinha(
-                    'Valor original',
-                    _formatarMoeda(_toDouble(item['valorOriginal'])),
-                  ),
-                  _detalheLinha(
-                    'Valor confirmado',
-                    _formatarMoeda(_toDouble(item['valorConfirmado'])),
-                  ),
-                  _detalheLinha(
-                    'Valor em aberto',
-                    _formatarMoeda(_toDouble(item['valorRestante'])),
-                  ),
-                  if (AgendaItensVendaResumo.ehVenda(item)) ...[
-                    const SizedBox(height: 16),
-                    AgendaItensVendaResumo(
-                      itens: AgendaItensVendaResumo.lerItens(item),
-                      formatarMoeda: _formatarMoeda,
-                      mostrarVazio: true,
-                    ),
-                  ],
-                  if (item['comprovanteVendaDisponivel'] == true) ...[
-                    const SizedBox(height: 18),
-                    SizedBox(
-                      width: double.infinity,
-                      child: PopupMenuButton<FormatoImpressaoOperacao>(
-                        tooltip: context.t('agenda.saleItems.sharePdf'),
-                        onSelected: (formato) => _compartilharComprovanteVenda(
-                          item['idOperacaoComprovante']?.toString() ?? '',
-                          formato,
-                        ),
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: FormatoImpressaoOperacao.a4,
-                            child: Text(context.t('agenda.saleItems.pdfA4'),),
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.all(15),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: _accentColor),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.picture_as_pdf_outlined,
+                            color: _accentColor,
                           ),
-                          PopupMenuItem(
-                            value: FormatoImpressaoOperacao.cupomTermico,
-                            child: Text(context.t('agenda.saleItems.pdfCupom'),),
+                          const SizedBox(width: 8),
+                          Text(
+                            context.t('agenda.saleItems.sharePdf'),
+                            style: TextStyle(
+                              color: _accentColor,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ],
-                        child: Container(
-                          alignment: Alignment.center,
-                          padding: const EdgeInsets.all(15),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: _accentColor),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.picture_as_pdf_outlined,
-                                color: _accentColor,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                context.t('agenda.saleItems.sharePdf'),
-                                style: TextStyle(
-                                  color: _accentColor,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ),
-                  ],
-                  if ((item['observacoes']?.toString() ?? '').isNotEmpty)
-                    _detalheLinha(
-                      'Observações',
-                      item['observacoes'].toString(),
-                    ),
-                  SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      style: _filledCtaStyle(),
-                      child: Text(context.t('interface.fechar', fallback: 'Fechar')),
-                    ),
                   ),
-                ],
+                ),
+              ],
+              if ((item['observacoes']?.toString() ?? '').isNotEmpty)
+                _detalheLinha(
+                  'Observações',
+                  item['observacoes'].toString(),
+                ),
+              SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: _filledCtaStyle(),
+                  child: Text(context.t('interface.fechar', fallback: 'Fechar')),
+                ),
               ),
-            ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 

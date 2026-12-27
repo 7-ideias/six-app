@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import '../components/nomes_atuais.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/theme/six_web_action_styles.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -36,6 +37,7 @@ Future<void> showRecebimentoPagamentoWebDialog({
   required String idColaborador,
   required String nomeColaborador,
   String? clienteNome,
+  Future<String?> Function()? relerCliente,
   String? numeroVenda,
   OperacaoService? operacaoService,
   List<FormaPagamentoSelecionada> formasPagamentoIniciais =
@@ -63,26 +65,33 @@ Future<void> showRecebimentoPagamentoWebDialog({
       return _RecebimentoPagamentoRouteSurface(
         animation: animation,
         reduceMotion: reduceMotion,
-        child: RecebimentoPagamentoWeb(
-          embedded: true,
-          somenteSelecao: somenteSelecao,
-          formasPagamentoIniciais: formasPagamentoIniciais,
-          descricoesFormasIniciais: descricoesFormasIniciais,
-          recebimentoParcialInicial: recebimentoParcialInicial,
-          onBack: () => Navigator.of(routeContext).maybePop(),
-          onSelecaoConfirmada: onSelecaoConfirmada,
-          onSuccess: () {
-            onSuccess?.call();
-            Navigator.of(routeContext).maybePop();
+        child: DetalheComNomesAtuais<String?>(
+          inicial: clienteNome,
+          reler: (tipo) async {
+            if (tipo == CadastroAlterado.colaborador) return null;
+            return relerCliente?.call();
           },
-          valorTotalVenda: valorTotalVenda,
-          itensResumo: itensResumo,
-          clienteNome: clienteNome,
-          numeroVenda: numeroVenda,
-          idColaborador: idColaborador,
-          nomeColaborador: nomeColaborador,
-          operacaoService: operacaoService,
-          procedureCoordinator: procedureCoordinator,
+          builder: (_, nome) => RecebimentoPagamentoWeb(
+            embedded: true,
+            somenteSelecao: somenteSelecao,
+            formasPagamentoIniciais: formasPagamentoIniciais,
+            descricoesFormasIniciais: descricoesFormasIniciais,
+            recebimentoParcialInicial: recebimentoParcialInicial,
+            onBack: () => Navigator.of(routeContext).maybePop(),
+            onSelecaoConfirmada: onSelecaoConfirmada,
+            onSuccess: () {
+              onSuccess?.call();
+              Navigator.of(routeContext).maybePop();
+            },
+            valorTotalVenda: valorTotalVenda,
+            itensResumo: itensResumo,
+            clienteNome: nome,
+            numeroVenda: numeroVenda,
+            idColaborador: idColaborador,
+            nomeColaborador: nomeColaborador,
+            operacaoService: operacaoService,
+            procedureCoordinator: procedureCoordinator,
+          ),
         ),
       );
     },

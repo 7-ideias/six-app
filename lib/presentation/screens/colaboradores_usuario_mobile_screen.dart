@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import '../components/pessoa_foto_campo.dart';
 import 'package:sixpos/l10n/acesso_colaborador_text.dart';
@@ -40,7 +41,12 @@ class ColaboradoresUsuarioMobileScreen extends StatefulWidget {
 }
 
 class _ColaboradoresUsuarioMobileScreenState
-    extends State<ColaboradoresUsuarioMobileScreen> {
+    extends State<ColaboradoresUsuarioMobileScreen> with NomesAtuais<ColaboradoresUsuarioMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.ambos) await _reload();
+  }
+
   SixMobileColorScheme get _colors => context.sixMobileColors;
   Color get _backgroundColor => _colors.background;
   Color get _surfaceColor => _colors.surface;

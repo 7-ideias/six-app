@@ -79,7 +79,7 @@ class HttpDesempenhoColaboradorApiClient
       );
     }
 
-    final dynamic data = jsonDecode(response.body);
+    final dynamic data = jsonDecode(utf8.decode(response.bodyBytes));
     final List<dynamic> rawList = data is List<dynamic> ? data : <dynamic>[];
     final List<ColaboradorUsuarioResumo> participantes = rawList
         .whereType<Map<String, dynamic>>()
@@ -111,7 +111,7 @@ class HttpDesempenhoColaboradorApiClient
       );
     }
 
-    final dynamic data = jsonDecode(response.body);
+    final dynamic data = jsonDecode(utf8.decode(response.bodyBytes));
     final List<dynamic> rawList = data is List<dynamic> ? data : <dynamic>[];
     return rawList
         .whereType<Map<String, dynamic>>()
@@ -138,7 +138,7 @@ class HttpDesempenhoColaboradorApiClient
     }
 
     return MetaColaboradorModel.fromJson(
-      jsonDecode(response.body) as Map<String, dynamic>,
+      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
     );
   }
 
@@ -164,7 +164,7 @@ class HttpDesempenhoColaboradorApiClient
     }
 
     return MetaColaboradorModel.fromJson(
-      jsonDecode(response.body) as Map<String, dynamic>,
+      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
     );
   }
 
@@ -210,7 +210,7 @@ class HttpDesempenhoColaboradorApiClient
     }
 
     return DesempenhoColaboradorResumoModel.fromJson(
-      jsonDecode(response.body) as Map<String, dynamic>,
+      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
     );
   }
 

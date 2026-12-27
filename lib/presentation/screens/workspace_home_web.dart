@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/web/cash_today_web.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'dart:async';
@@ -126,7 +127,25 @@ class _WorkspaceHomeContent extends StatefulWidget {
   State<_WorkspaceHomeContent> createState() => _WorkspaceHomeContentState();
 }
 
-class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
+class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> with NomesAtuais<_WorkspaceHomeContent> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    final acesso = context.read<ColaboradorAutorizacoesProvider>();
+    if (_selectedView == _WorkspaceHomeView.performance &&
+        (acesso.ehAdministrador || acesso.ehColaborador)) {
+      if (tipo != CadastroAlterado.cliente) {
+        await context.read<DesempenhoColaboradorHomeProvider>().reload();
+      }
+    } else if (acesso.ehColaborador &&
+        (acesso.podeVerQuantoVendeu || acesso.podeAcompanharAssistenciaTecnica || acesso.podeFazerVenda)) {
+      await context.read<ColaboradorHomeOperacionalProvider>().reload(
+        canAccessSales: acesso.podeVerQuantoVendeu,
+        canAccessServices: acesso.podeAcompanharAssistenciaTecnica,
+        canAccessReservations: acesso.podeFazerVenda,
+      );
+    }
+  }
+
   _WorkspaceHomeView _selectedView = _WorkspaceHomeView.operational;
   DesempenhoColaboradorHomeProvider? _boundDesempenhoProvider;
 
@@ -245,74 +264,77 @@ class _WorkspaceHomeContentState extends State<_WorkspaceHomeContent> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        _WorkspaceHomeHeader(
-                          userName: _resolveUserName(context),
-                          companyName: _resolveCompanyName(context, empresa),
-                          home: isCollaborator ? null : home,
-                          regionalizacao: regionalizacao,
-                          loading:
-                              _selectedView == _WorkspaceHomeView.performance
-                                  ? desempenho.loading
-                                  : isCollaborator
-                                  ? hasOperationalAccess && operacional.loading
-                                  : provider.loading,
-                          onRefresh: () async {
-                            final ColaboradorAutorizacoesProvider
-                            refreshedAutorizacoes =
-                                context.read<ColaboradorAutorizacoesProvider>();
-                            await refreshedAutorizacoes
-                                .carregarAutorizacoesDoUsuarioLogado(
-                                  force: true,
-                                );
-                            if (!context.mounted) {
-                              return;
-                            }
+                        ListenableBuilder(
+                          listenable: UsuarioProvider(),
+                          builder: (context, _) => _WorkspaceHomeHeader(
+                            userName: _resolveUserName(context),
+                            companyName: _resolveCompanyName(context, empresa),
+                            home: isCollaborator ? null : home,
+                            regionalizacao: regionalizacao,
+                            loading:
+                                _selectedView == _WorkspaceHomeView.performance
+                                    ? desempenho.loading
+                                    : isCollaborator
+                                    ? hasOperationalAccess && operacional.loading
+                                    : provider.loading,
+                            onRefresh: () async {
+                              final ColaboradorAutorizacoesProvider
+                              refreshedAutorizacoes =
+                                  context.read<ColaboradorAutorizacoesProvider>();
+                              await refreshedAutorizacoes
+                                  .carregarAutorizacoesDoUsuarioLogado(
+                                    force: true,
+                                  );
+                              if (!context.mounted) {
+                                return;
+                              }
 
-                            final bool refreshedIsCollaborator =
-                                refreshedAutorizacoes.ehColaborador;
-                            final bool refreshedIsAdmin =
-                                refreshedAutorizacoes.ehAdministrador;
-                            desempenho.configureRole(isAdmin: refreshedIsAdmin);
-                            final bool refreshedCanAccessSales =
-                                refreshedIsCollaborator &&
-                                refreshedAutorizacoes.podeVerQuantoVendeu;
-                            final bool refreshedCanAccessServices =
-                                refreshedIsCollaborator &&
-                                refreshedAutorizacoes
-                                    .podeAcompanharAssistenciaTecnica;
-                            final bool refreshedCanAccessReservations =
-                                refreshedIsCollaborator &&
-                                refreshedAutorizacoes.podeFazerVenda;
-                            final bool refreshedHasOperationalAccess =
-                                refreshedCanAccessSales ||
-                                refreshedCanAccessServices ||
-                                refreshedCanAccessReservations;
+                              final bool refreshedIsCollaborator =
+                                  refreshedAutorizacoes.ehColaborador;
+                              final bool refreshedIsAdmin =
+                                  refreshedAutorizacoes.ehAdministrador;
+                              desempenho.configureRole(isAdmin: refreshedIsAdmin);
+                              final bool refreshedCanAccessSales =
+                                  refreshedIsCollaborator &&
+                                  refreshedAutorizacoes.podeVerQuantoVendeu;
+                              final bool refreshedCanAccessServices =
+                                  refreshedIsCollaborator &&
+                                  refreshedAutorizacoes
+                                      .podeAcompanharAssistenciaTecnica;
+                              final bool refreshedCanAccessReservations =
+                                  refreshedIsCollaborator &&
+                                  refreshedAutorizacoes.podeFazerVenda;
+                              final bool refreshedHasOperationalAccess =
+                                  refreshedCanAccessSales ||
+                                  refreshedCanAccessServices ||
+                                  refreshedCanAccessReservations;
 
-                            if (_selectedView ==
-                                    _WorkspaceHomeView.performance &&
-                                (refreshedIsAdmin || refreshedIsCollaborator)) {
-                              await desempenho.reload();
-                            } else if (refreshedIsCollaborator) {
-                              await Future.wait<void>(<Future<void>>[
-                                if (refreshedHasOperationalAccess)
-                                  operacional.reload(
-                                    canAccessSales: refreshedCanAccessSales,
-                                    canAccessServices:
-                                        refreshedCanAccessServices,
-                                    canAccessReservations:
-                                        refreshedCanAccessReservations,
-                                  ),
-                              ]);
-                            } else {
-                              await provider.reload();
-                            }
-                            if (context.mounted &&
-                                (refreshedIsAdmin || refreshedIsCollaborator)) {
-                              await context
-                                  .read<HomeBannersProvider>()
-                                  .carregar(force: true);
-                            }
-                          },
+                              if (_selectedView ==
+                                      _WorkspaceHomeView.performance &&
+                                  (refreshedIsAdmin || refreshedIsCollaborator)) {
+                                await desempenho.reload();
+                              } else if (refreshedIsCollaborator) {
+                                await Future.wait<void>(<Future<void>>[
+                                  if (refreshedHasOperationalAccess)
+                                    operacional.reload(
+                                      canAccessSales: refreshedCanAccessSales,
+                                      canAccessServices:
+                                          refreshedCanAccessServices,
+                                      canAccessReservations:
+                                          refreshedCanAccessReservations,
+                                    ),
+                                ]);
+                              } else {
+                                await provider.reload();
+                              }
+                              if (context.mounted &&
+                                  (refreshedIsAdmin || refreshedIsCollaborator)) {
+                                await context
+                                    .read<HomeBannersProvider>()
+                                    .carregar(force: true);
+                              }
+                            },
+                          ),
                         ),
                         SixWebPageShell.sectionGap,
                         if (isAdminUser || isCollaborator) ...<Widget>[

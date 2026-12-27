@@ -14,6 +14,36 @@ import 'package:sixpos/presentation/screens/clientes_usuario_mobile_screen.dart'
 import 'package:sixpos/providers/locale_settings_provider.dart';
 
 void main() {
+  testWidgets('detalhe aberto e lista refletem renomeação ao retomar', (tester) async {
+    final clientes = [
+      ClienteUsuario.fromJson({'id': 'c1', 'idUnicoDaEmpresa': 'empresa-1', 'nome': 'Anterior'}),
+    ];
+    await _pumpClients(tester, apiClient: _FakeClienteUsuarioApiClient(
+      response: ClienteUsuarioListResponse(
+        idUnicoDaEmpresa: 'empresa-1', total: 1, clientes: clientes,
+      ),
+    ));
+    await tester.tap(find.text('Anterior').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Telefone'), findsOneWidget);
+    clientes[0] = ClienteUsuario.fromJson({
+      'id': 'c1', 'idUnicoDaEmpresa': 'empresa-1', 'nome': 'João Atual',
+    });
+    for (final estado in [
+      AppLifecycleState.inactive, AppLifecycleState.hidden,
+      AppLifecycleState.paused, AppLifecycleState.hidden,
+      AppLifecycleState.inactive, AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(estado);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('João Atual'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Telefone'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('João Atual'), findsOneWidget);
+    expect(find.text('Anterior'), findsNothing);
+  });
+
   tearDown(() {
     SixThemeResolver().atualizarTema(TemaSistema.claro);
   });

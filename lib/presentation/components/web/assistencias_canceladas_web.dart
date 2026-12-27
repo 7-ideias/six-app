@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../data/models/atendimento_tecnico_models.dart';
@@ -35,7 +36,10 @@ class _CanceladasWeb extends StatefulWidget {
 }
 
 class _CanceladasWebState extends State<_CanceladasWeb>
-    with ConsultaAssistenciasCanceladas<_CanceladasWeb> {
+    with ConsultaAssistenciasCanceladas<_CanceladasWeb>, NomesAtuais<_CanceladasWeb> {
+  @override
+  void atualizarNomes(CadastroAlterado tipo) => recarregar();
+
   @override
   AtendimentoTecnicoService get service => widget.service;
 

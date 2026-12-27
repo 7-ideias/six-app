@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../../core/services/customer_review_service.dart';
 import '../../l10n/customer_review.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
@@ -34,7 +35,12 @@ class ClientesUsuarioMobileScreen extends StatefulWidget {
 enum _ClienteStatusFilter { todos, ativos, inativos }
 
 class _ClientesUsuarioMobileScreenState
-    extends State<ClientesUsuarioMobileScreen> {
+    extends State<ClientesUsuarioMobileScreen> with NomesAtuais<ClientesUsuarioMobileScreen> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.ambos) await _reload();
+  }
+
   SixMobileColorScheme get _colors => context.sixMobileColors;
   Color get _backgroundColor => _colors.background;
   Color get _primaryColor => _colors.primary;
@@ -1325,207 +1331,219 @@ class _ClientesUsuarioMobileScreenState
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       barrierColor: Color(0x47000000),
-      builder: (BuildContext bottomSheetContext) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: 0.82,
-            minChildSize: 0.58,
-            maxChildSize: 0.94,
-            builder: (BuildContext context, ScrollController controller) {
-              return Container(
-                decoration: BoxDecoration(
-                  color: _surfaceColor,
-                  borderRadius: BorderRadius.circular(28),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: _navigationShadowColor,
-                      blurRadius: 28,
-                      offset: Offset(0, 12),
-                    ),
-                  ],
+      builder: (_) => DetalheComNomesAtuais<ClienteUsuario>(
+        inicial: cliente,
+        reler: (tipo) async {
+          if (tipo == CadastroAlterado.colaborador || cliente.id.isEmpty) return null;
+          final lista = await _api.listarClientesUsuario();
+          if (lista.idUnicoDaEmpresa != _response?.idUnicoDaEmpresa) return null;
+          return lista.clientes.where((c) => c.id == cliente.id &&
+              c.idUnicoDaEmpresa == cliente.idUnicoDaEmpresa).firstOrNull;
+        },
+        builder: _historicoCliente,
+      ),
+    );
+  }
+
+  Widget _historicoCliente(BuildContext bottomSheetContext, ClienteUsuario cliente) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.82,
+        minChildSize: 0.58,
+        maxChildSize: 0.94,
+        builder: (BuildContext context, ScrollController controller) {
+          return Container(
+            decoration: BoxDecoration(
+              color: _surfaceColor,
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: _navigationShadowColor,
+                  blurRadius: 28,
+                  offset: Offset(0, 12),
                 ),
-                child: ListView(
-                  controller: controller,
-                  padding: EdgeInsets.fromLTRB(20, 12, 20, 24),
+              ],
+            ),
+            child: ListView(
+              controller: controller,
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 24),
+              children: <Widget>[
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: _strongBorderColor,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Center(
-                      child: Container(
-                        width: 42,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: _strongBorderColor,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
+                    CircleAvatar(
+                      radius: 25,
+                      backgroundColor: _softAccentColor,
+                      child:
+                          cliente.foto.isEmpty
+                              ? Text(
+                                  _initials(cliente.nome),
+                                  style: TextStyle(
+                                    color: _accentColor,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                )
+                              : UserProfileAvatarImage(
+                                  imageValue: cliente.foto,
+                                  size: 50,
+                                  circle: true,
+                                  fallbackIcon: Icons.person_outline,
+                                  fallbackIconSize: 24,
+                                  fallbackColor: _accentColor,
+                                ),
                     ),
-                    SizedBox(height: 16),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        CircleAvatar(
-                          radius: 25,
-                          backgroundColor: _softAccentColor,
-                          child:
-                              cliente.foto.isEmpty
-                                  ? Text(
-                                      _initials(cliente.nome),
-                                      style: TextStyle(
-                                        color: _accentColor,
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    )
-                                  : UserProfileAvatarImage(
-                                      imageValue: cliente.foto,
-                                      size: 50,
-                                      circle: true,
-                                      fallbackIcon: Icons.person_outline,
-                                      fallbackIconSize: 24,
-                                      fallbackColor: _accentColor,
-                                    ),
-                        ),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                cliente.nome.isEmpty ? 'Cliente' : cliente.nome,
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.w900),
-                              ),
-                              SizedBox(height: 8),
-                              _status(cliente.ativo),
-                            ],
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            cliente.nome.isEmpty ? 'Cliente' : cliente.nome,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w900),
                           ),
-                        ),
-                        if (_canEdit) NovoAcesso(PermissaoColaborador.clientes, child: IconButton(
-                          tooltip: context.t('interface.editarCliente', fallback: 'Editar cliente'),
-                          onPressed: () {
-                            Navigator.of(bottomSheetContext).pop();
-                            _openForm(cliente: cliente);
-                          },
-                          icon: Icon(Icons.edit_outlined),
-                        )),
-                      ],
-                    ),
-                    SizedBox(height: 18),
-                    if (_reviews.enabled) ...[
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.pop(bottomSheetContext);
-                          Navigator.of(context).push(MaterialPageRoute<void>(
-                            builder: (_) => CustomerReviewMobile(cliente),
-                          ));
-                        },
-                        icon: const Icon(Icons.manage_accounts_outlined),
-                        label: Text(context.review(_reviews.pending.contains(cliente.id) ? 'review' :
-                            _reviews.active.contains(cliente.id) ? 'open' : _reviews.canRequest ? 'request' : 'history')),
+                          SizedBox(height: 8),
+                          _status(cliente.ativo),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                    ],
-                    _detailSection(
-                      title: 'Contato e identificação',
-                      children: <Widget>[
-                        _historyRow(
-                          'Documento',
-                          _valueOrDash(cliente.documento),
-                        ),
-                        _historyRow('Telefone', _valueOrDash(cliente.telefone)),
-                        _historyRow('E-mail', _valueOrDash(cliente.email)),
-                        _historyRow(
-                          'Qualidade',
-                          '${_formatInt(cliente.percentualQualidadeCadastro)}%',
-                        ),
-                        _historyRow(
-                          'Foto',
-                          cliente.foto.trim().isNotEmpty
-                              ? 'Foto cadastrada'
-                              : 'Sem foto',
-                        ),
-                      ],
                     ),
-                    SizedBox(height: 12),
-                    _detailSection(
-                      title: 'Endereço',
-                      children: <Widget>[
-                        _historyRow('CEP', _valueOrDash(cliente.cep)),
-                        _historyRow(
-                          'Logradouro',
-                          _valueOrDash(cliente.logradouro),
-                        ),
-                        _historyRow('Número', _valueOrDash(cliente.numero)),
-                        _historyRow(
-                          'Complemento',
-                          _valueOrDash(cliente.complemento),
-                        ),
-                        _historyRow('Bairro', _valueOrDash(cliente.bairro)),
-                        _historyRow('Cidade', _valueOrDash(cliente.cidade)),
-                        _historyRow('UF', _valueOrDash(cliente.uf)),
-                        _historyRow('Completo', _address(cliente)),
-                      ],
+                    if (_canEdit) NovoAcesso(PermissaoColaborador.clientes, child: IconButton(
+                      tooltip: context.t('interface.editarCliente', fallback: 'Editar cliente'),
+                      onPressed: () {
+                        Navigator.of(bottomSheetContext).pop();
+                        _openForm(cliente: cliente);
+                      },
+                      icon: Icon(Icons.edit_outlined),
+                    )),
+                  ],
+                ),
+                SizedBox(height: 18),
+                if (_reviews.enabled) ...[
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(bottomSheetContext);
+                      Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => CustomerReviewMobile(cliente),
+                      ));
+                    },
+                    icon: const Icon(Icons.manage_accounts_outlined),
+                    label: Text(context.review(_reviews.pending.contains(cliente.id) ? 'review' :
+                        _reviews.active.contains(cliente.id) ? 'open' : _reviews.canRequest ? 'request' : 'history')),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                _detailSection(
+                  title: 'Contato e identificação',
+                  children: <Widget>[
+                    _historyRow(
+                      'Documento',
+                      _valueOrDash(cliente.documento),
                     ),
-                    SizedBox(height: 12),
-                    _detailSection(
-                      title: 'Fiado',
-                      children: <Widget>[
-                        _historyRow(
-                          'Liberado',
-                          _boolLabel(cliente.permiteCompraFiado),
-                        ),
-                        _historyRow(
-                          'Limite',
-                          _formatMoney(cliente.limiteFiado),
-                        ),
-                        _historyRow(
-                          'Em aberto',
-                          _formatMoney(cliente.saldoFiado),
-                        ),
-                        _historyRow(
-                          'Prazo',
-                          '${_formatInt(cliente.prazoPagamentoDias)} dias',
-                        ),
-                        _historyRow(
-                          'Bloqueado',
-                          _boolLabel(cliente.bloqueadoFiado),
-                        ),
-                      ],
+                    _historyRow('Telefone', _valueOrDash(cliente.telefone)),
+                    _historyRow('E-mail', _valueOrDash(cliente.email)),
+                    _historyRow(
+                      'Qualidade',
+                      '${_formatInt(cliente.percentualQualidadeCadastro)}%',
                     ),
-                    SizedBox(height: 12),
-                    _detailSection(
-                      title: 'Cadastro',
-                      children: <Widget>[
-                        _historyRow(
-                          'Origem',
-                          _registrationOriginLabel(cliente.origemAutoCadastro),
-                        ),
-                        _historyRow(
-                          'Criado em',
-                          _formatDateTime(cliente.criadoEm),
-                        ),
-                        _historyRow(
-                          'Atualizado em',
-                          _formatDateTime(cliente.atualizadoEm),
-                        ),
-                        _historyRow(
-                          'Enviado em',
-                          _formatDateTime(cliente.enviadoEm),
-                        ),
-                        _historyRow(
-                          'Observações',
-                          _valueOrDash(cliente.observacoes),
-                        ),
-                      ],
+                    _historyRow(
+                      'Foto',
+                      cliente.foto.trim().isNotEmpty
+                          ? 'Foto cadastrada'
+                          : 'Sem foto',
                     ),
                   ],
                 ),
-              );
-            },
-          ),
-        );
-      },
+                SizedBox(height: 12),
+                _detailSection(
+                  title: 'Endereço',
+                  children: <Widget>[
+                    _historyRow('CEP', _valueOrDash(cliente.cep)),
+                    _historyRow(
+                      'Logradouro',
+                      _valueOrDash(cliente.logradouro),
+                    ),
+                    _historyRow('Número', _valueOrDash(cliente.numero)),
+                    _historyRow(
+                      'Complemento',
+                      _valueOrDash(cliente.complemento),
+                    ),
+                    _historyRow('Bairro', _valueOrDash(cliente.bairro)),
+                    _historyRow('Cidade', _valueOrDash(cliente.cidade)),
+                    _historyRow('UF', _valueOrDash(cliente.uf)),
+                    _historyRow('Completo', _address(cliente)),
+                  ],
+                ),
+                SizedBox(height: 12),
+                _detailSection(
+                  title: 'Fiado',
+                  children: <Widget>[
+                    _historyRow(
+                      'Liberado',
+                      _boolLabel(cliente.permiteCompraFiado),
+                    ),
+                    _historyRow(
+                      'Limite',
+                      _formatMoney(cliente.limiteFiado),
+                    ),
+                    _historyRow(
+                      'Em aberto',
+                      _formatMoney(cliente.saldoFiado),
+                    ),
+                    _historyRow(
+                      'Prazo',
+                      '${_formatInt(cliente.prazoPagamentoDias)} dias',
+                    ),
+                    _historyRow(
+                      'Bloqueado',
+                      _boolLabel(cliente.bloqueadoFiado),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 12),
+                _detailSection(
+                  title: 'Cadastro',
+                  children: <Widget>[
+                    _historyRow(
+                      'Origem',
+                      _registrationOriginLabel(cliente.origemAutoCadastro),
+                    ),
+                    _historyRow(
+                      'Criado em',
+                      _formatDateTime(cliente.criadoEm),
+                    ),
+                    _historyRow(
+                      'Atualizado em',
+                      _formatDateTime(cliente.atualizadoEm),
+                    ),
+                    _historyRow(
+                      'Enviado em',
+                      _formatDateTime(cliente.enviadoEm),
+                    ),
+                    _historyRow(
+                      'Observações',
+                      _valueOrDash(cliente.observacoes),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 

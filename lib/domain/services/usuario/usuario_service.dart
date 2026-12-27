@@ -1,3 +1,4 @@
+import '../../../core/services/alteracoes_pessoas.dart';
 import 'dart:convert';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/recent_request.dart';
@@ -243,10 +244,21 @@ class UsuarioService {
 
   Future<void> atualizarDadosDoUsuario(UsuarioModel usuario) async {
     try {
+      final anterior = UsuarioProvider().usuario;
+      final revisao = AuthService.sessionRevision;
       final UsuarioModel? usuarioAtualizado = await _apiClient
           .atualizarDadosPessoais(usuario);
       final UsuarioModel usuarioSincronizado = usuarioAtualizado ?? usuario;
+      if (revisao != AuthService.sessionRevision) return;
       UsuarioProvider().setUsuario(usuarioSincronizado);
+      if (anterior?.nome != usuarioSincronizado.nome ||
+          anterior?.sobrenome != usuarioSincronizado.sobrenome ||
+          anterior?.nomeDeGuerra != usuarioSincronizado.nomeDeGuerra) {
+        final empresa = await AuthService().getEmpresaId();
+        if (revisao == AuthService.sessionRevision) {
+          AlteracoesPessoas.informar(empresa, CadastroAlterado.colaborador);
+        }
+      }
       await salvarPreferenciasIndividuaisNoCache(
         usuarioSincronizado.preferenciasIndividuaisDoUsuario,
       );

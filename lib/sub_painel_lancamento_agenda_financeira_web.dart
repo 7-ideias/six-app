@@ -1,4 +1,6 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_lancamento.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/presentation/components/web/compra_cartao_web_editor.dart';
@@ -203,7 +205,25 @@ class _LancamentoAgendaFinanceiraWebBody extends StatefulWidget {
 }
 
 class _LancamentoAgendaFinanceiraWebBodyState
-    extends State<_LancamentoAgendaFinanceiraWebBody> {
+    extends State<_LancamentoAgendaFinanceiraWebBody> with NomesAtuais<_LancamentoAgendaFinanceiraWebBody> {
+  String get _origemNomes => widget.modoEdicao ? _idLancamentoEdicao ?? '' : widget.lancamentoInicial?['idOrigemParaConsulta']?.toString() ?? '';
+  final _nomes = NomesLancamento();
+  void _registrarNomes() =>
+      _nomes.registrar(_contatoController.text, _responsavelController.text);
+
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    final id = _origemNomes;
+    if (id.isEmpty) return;
+    final detalhe = await _service.buscarDetalheLancamento(id);
+    if (!mounted || id != _origemNomes) return;
+    _nomes.atualizar(detalhe,
+      idContato: _idContatoController.text,
+      contato: _contatoController,
+      responsavel: _responsavelController,
+    );
+  }
+
   final String _uuidCriacao = 'web-${DateTime.now().microsecondsSinceEpoch}';
   AgendaFinanceiraRecorrencia _recorrencia = AgendaFinanceiraRecorrencia();
 
@@ -542,6 +562,7 @@ class _LancamentoAgendaFinanceiraWebBodyState
     _valorController.text = _formatarValorParaCampo(valorOriginal);
     _valorConfirmadoController.text = _formatarValorParaCampo(valorConfirmado);
     _responsavelController.text = item['responsavel']?.toString() ?? '';
+    _registrarNomes();
     _observacoesController.text = item['observacoes']?.toString() ?? '';
     _referenciaController.text = item['referenciaExterna']?.toString() ?? '';
     _documentoFiscalController.text = item['documentoFiscal']?.toString() ?? '';

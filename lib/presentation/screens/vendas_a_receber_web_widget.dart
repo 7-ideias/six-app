@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/web/six_web_recebimento_caixa_dialog.dart';
 import '../../core/services/agenda_venda_comprovante_service.dart';
 import '../../data/models/atendimento_tecnico_models.dart';
@@ -39,7 +40,12 @@ class VendasAReceberWebWidget extends StatefulWidget {
       _VendasAReceberWebWidgetState();
 }
 
-class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
+class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> with NomesAtuais<VendasAReceberWebWidget> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    await _carregar();
+  }
+
   late final _api = widget.apiClient ?? VendaNaoLiquidadaApiClient();
   final AgendaFinanceiraAcoesFinanceiras _acoesFinanceiras =
       AgendaFinanceiraAcoesFinanceiras();
@@ -181,6 +187,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
         if (!mounted || !fluxo.ativo) return;
       }
       venda = inicial;
+      var nomeConfirmacao = venda.nomeCliente;
       final String observacaoTotalPadrao = context.t(
         'vendasAReceber.defaultTotalReceiptNote',
         fallback: 'Recebimento total realizado no frente de caixa web.',
@@ -209,7 +216,13 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
             (resultado) => fluxo.executar(
               referencia: 'VENDA:${venda.idRecebimento}',
               saldo: venda.valorAberto,
-              saldoAtual: () async => (await atualizar())?.valorAberto ?? 0,
+              saldoAtual: () async {
+                final atual = await atualizar();
+                if (atual != null) {
+                  nomeConfirmacao = venda.nomeClienteRevalidado([atual]) ?? nomeConfirmacao;
+                }
+                return atual?.valorAberto ?? 0;
+              },
               enviar: (idSessaoCaixa) async {
                 final dataLiquidacao =
                     context.read<LocaleSettingsProvider>().calendarNow;
@@ -250,7 +263,7 @@ class _VendasAReceberWebWidgetState extends State<VendasAReceberWebWidget> {
       if (!mounted || !fluxo.ativo) return;
       if (resultado != null) {
         await fluxo.sucesso(
-          venda.nomeCliente,
+          nomeConfirmacao,
           resultado.valor,
           resultado.total
               ? 0

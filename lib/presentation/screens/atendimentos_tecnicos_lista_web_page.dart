@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/web/six_web_recebimento_caixa_dialog.dart';
 import 'package:sixpos/data/models/today_query.dart';
 import '../components/web/six_web_cadastro_size.dart';
@@ -74,7 +75,12 @@ class AtendimentosTecnicosListaWebPage extends StatefulWidget {
 }
 
 class _AtendimentosTecnicosListaWebPageState
-    extends State<AtendimentosTecnicosListaWebPage> {
+    extends State<AtendimentosTecnicosListaWebPage> with NomesAtuais<AtendimentosTecnicosListaWebPage> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    _recarregar();
+  }
+
   bool _manualOrder = false;
   final _ordem = OrdenacaoAssistencia();
 
@@ -1303,6 +1309,7 @@ class _AtendimentosTecnicosListaWebPageState
           barrierDismissible: !_alterandoStatus,
           builder:
               (_) => _AssinaturaDispositivoWebDialog(
+                service: _service,
                 atendimento: atendimento,
                 statusLabel: _statusOptionLabel(status),
               ),
@@ -1487,6 +1494,7 @@ class _AtendimentosTecnicosListaWebPageState
       barrierDismissible: false,
       builder: (dialogContext) {
         return _AlterarStatusAtendimentoWebDialog(
+          service: _service,
           atendimento: atendimento,
           status: status.where((s) => _acessoOs.podeAlterarStatusOs(atendimento.idTecnicoResponsavel, s.codigo)).toList(),
           statusAtual: _statusAtual(atendimento, status),
@@ -3728,10 +3736,12 @@ class _AssinaturaDispositivoWebResult {
 
 class _AssinaturaDispositivoWebDialog extends StatefulWidget {
   const _AssinaturaDispositivoWebDialog({
+    required this.service,
     required this.atendimento,
     required this.statusLabel,
   });
 
+  final AtendimentoTecnicoService service;
   final AtendimentoTecnicoModel atendimento;
   final String statusLabel;
 
@@ -3741,7 +3751,20 @@ class _AssinaturaDispositivoWebDialog extends StatefulWidget {
 }
 
 class _AssinaturaDispositivoWebDialogState
-    extends State<_AssinaturaDispositivoWebDialog> {
+    extends State<_AssinaturaDispositivoWebDialog> with NomesAtuais<_AssinaturaDispositivoWebDialog> {
+  String? _nomeAtual;
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.colaborador || widget.atendimento.idCliente == null) return;
+    final atual = await widget.service.buscarPorId(widget.atendimento.id);
+    final nome = atual.nomeClienteSnapshot?.trim() ?? '';
+    if (!mounted || nome.isEmpty || atual.idCliente != widget.atendimento.idCliente) return;
+    final anterior = _nomeAtual ?? widget.atendimento.nomeClienteSnapshot?.trim() ?? '';
+    if (_nomeController.text != anterior || _signatureController.isNotEmpty) return;
+    _nomeAtual = nome;
+    _nomeController.text = nome;
+  }
+
   late final TextEditingController _nomeController;
   final TextEditingController _documentoController = TextEditingController();
   final TextEditingController _observacaoController = TextEditingController();
@@ -4010,6 +4033,7 @@ int _svgColorChannel(double value) {
 
 class _AlterarStatusAtendimentoWebDialog extends StatefulWidget {
   const _AlterarStatusAtendimentoWebDialog({
+    required this.service,
     required this.atendimento,
     required this.status,
     required this.statusAtual,
@@ -4019,6 +4043,7 @@ class _AlterarStatusAtendimentoWebDialog extends StatefulWidget {
     this.destinoLabel,
   });
 
+  final AtendimentoTecnicoService service;
   final AtendimentoTecnicoModel atendimento;
   final List<DominioOpcaoModel> status;
   final DominioOpcaoModel? statusAtual;
@@ -4033,7 +4058,17 @@ class _AlterarStatusAtendimentoWebDialog extends StatefulWidget {
 }
 
 class _AlterarStatusAtendimentoWebDialogState
-    extends State<_AlterarStatusAtendimentoWebDialog> {
+    extends State<_AlterarStatusAtendimentoWebDialog> with NomesAtuais<_AlterarStatusAtendimentoWebDialog> {
+  String? _nomeAtual;
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if (tipo == CadastroAlterado.colaborador || widget.atendimento.idCliente == null) return;
+    final atual = await widget.service.buscarPorId(widget.atendimento.id);
+    final nome = atual.nomeClienteSnapshot?.trim() ?? '';
+    if (!mounted || nome.isEmpty || atual.idCliente != widget.atendimento.idCliente) return;
+    setState(() => _nomeAtual = nome);
+  }
+
   late DominioOpcaoModel? _statusSelecionado = widget.destino ?? widget.statusAtual;
   final TextEditingController _observacaoController = TextEditingController();
   bool _salvando = false;
@@ -4061,7 +4096,7 @@ class _AlterarStatusAtendimentoWebDialogState
   }
 
   String get _cliente {
-    final nome = widget.atendimento.nomeClienteSnapshot?.trim() ?? '';
+    final nome = _nomeAtual ?? widget.atendimento.nomeClienteSnapshot?.trim() ?? '';
     return nome.isEmpty ? 'Cliente não informado' : nome;
   }
 

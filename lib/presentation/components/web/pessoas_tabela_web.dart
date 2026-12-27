@@ -1,4 +1,5 @@
 import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -43,7 +44,13 @@ class PessoasTabelaWeb extends StatefulWidget {
   PessoasTabelaState createState() => PessoasTabelaState();
 }
 
-class PessoasTabelaState extends State<PessoasTabelaWeb> {
+class PessoasTabelaState extends State<PessoasTabelaWeb> with NomesAtuais<PessoasTabelaWeb> {
+  @override
+  Future<void> atualizarNomes(CadastroAlterado tipo) async {
+    if ((client && tipo != CadastroAlterado.colaborador) ||
+        (staff && tipo != CadastroAlterado.cliente)) await reload();
+  }
+
   final _text = TextEditingController();
   final _scroll = ScrollController();
   late final _api = PessoasWebApi(widget.lista);

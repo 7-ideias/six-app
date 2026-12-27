@@ -43,7 +43,7 @@ class VendaNaoLiquidadaApiClient {
       );
     }
 
-    final decoded = jsonDecode(response.body);
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! List) return <VendaNaoLiquidadaModel>[];
 
     return decoded
@@ -73,7 +73,7 @@ class VendaNaoLiquidadaApiClient {
         );
       }
 
-      final decoded = jsonDecode(response.body);
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! Map<String, dynamic>) {
         throw VendaNaoLiquidadaApiException(
           statusCode: response.statusCode,
