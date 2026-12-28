@@ -6,6 +6,7 @@ Antes de editar, identifique as plataformas e os componentes envolvidos. Abra as
 
 | Alteração | Skills a consultar |
 | --- | --- |
+| Qualquer implementação ou alteração de interface Web, Android ou iOS, inclusive comportamento, texto ou componente compartilhado | Consulte **primeiro** [ux-design-principles](.agents/skills/ux-design-principles/SKILL.md) antes de editar. Aplique também as demais linhas pertinentes. |
 | Tela, modal, painel ou componente visual Web | [sixapp-web-ui](.agents/skills/sixapp-web-ui/SKILL.md) e [sixapp-web-colors](.agents/skills/sixapp-web-colors/SKILL.md) |
 | Tela, bottom sheet ou componente visual Android/iOS | [sixapp-mobile-ui](.agents/skills/sixapp-mobile-ui/SKILL.md) e [sixapp-mobile-colors](.agents/skills/sixapp-mobile-colors/SKILL.md) |
 | Seleção de valor, entidade, categoria, período ou filtro com opções | [sixapp-dropdown-pattern](.agents/skills/sixapp-dropdown-pattern/SKILL.md) |
