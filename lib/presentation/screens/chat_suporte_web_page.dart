@@ -1,3 +1,5 @@
+import '../components/ai_assistant/help_center.dart';
+import '../components/ai_assistant/idle_keyboard.dart';
 import '../components/support_atoms.dart';
 import 'support_desk_web.dart';
 import '../components/chat_suporte_avaliacao.dart';
@@ -74,6 +76,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   static const int _maxImages = 5;
   bool _preparandoImagens = false;
 
+  final _keyboard = IdleKeyboard();
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _messageScrollController = ScrollController();
   final ImagePicker _imagePicker = ImagePicker();
@@ -89,7 +92,14 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _rota = ModalRoute.of(context);
+    final wasActive = _telaAtiva;
     _telaAtiva = TickerMode.valuesOf(context).enabled;
+    _provider.leituraAtiva = _telaAtiva;
+    if (!wasActive && _telaAtiva && _provider.conversaSelecionada != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_provider.atualizar());
+      });
+    }
   }
 
   String? _conversaVisivel() =>
@@ -123,6 +133,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
     VisibilidadeChatSuporte.remover(_conversaVisivel);
     _provider.removeListener(_onProviderChanged);
     _provider.dispose();
+    _keyboard.dispose();
     _messageController.dispose();
     _messageScrollController.dispose();
     super.dispose();
@@ -639,6 +650,8 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                     : (nota, comentario) =>
                         _provider.avaliar(conversa, nota, comentario),
           ),
+        if (!_provider.ehSuper && !_provider.enviando)
+          IncludeCida(_messageController),
         if (_provider.ehSuper && !canSend)
           _buildSuperAction(context, tokens, conversa)
         else
@@ -1191,6 +1204,9 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
               Expanded(
                 child: TextField(
                   controller: _messageController,
+                  focusNode: _keyboard,
+                  onTap: _keyboard.restart,
+                  onChanged: (_) => _keyboard.restart(),
                   enabled: !_provider.enviando && !_provider.executandoAcao,
                   minLines: 1,
                   maxLines: 5,

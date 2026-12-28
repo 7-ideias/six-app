@@ -16,10 +16,73 @@ class AppLocalizationsPt extends AppLocalizations {
       'Atendimento rápido no caixa, inclusão de itens e fechamento da venda.';
 
   @override
-  String get aiAssistantAsk => 'Perguntar à IA';
+  String get helpTitle => 'Central de ajuda';
 
   @override
-  String get aiAssistantHint => 'Como posso te ajudar hoje?';
+  String get helpWelcome => 'Como podemos ajudar?';
+
+  @override
+  String get helpAi => 'CIDA · IA';
+
+  @override
+  String get helpTeam => 'Suporte humano';
+
+  @override
+  String get helpAsk => 'Perguntar à CIDA';
+
+  @override
+  String get helpContact => 'Falar com a equipe';
+
+  @override
+  String get helpAiInfo => 'Tire dúvidas sobre o SixoApp com a nossa IA.';
+
+  @override
+  String get helpTeamInfo => 'Converse diretamente com uma pessoa da equipe.';
+
+  @override
+  String get helpAvailable => 'Equipe disponível';
+
+  @override
+  String get helpAway => 'Equipe ausente. Deixe sua mensagem.';
+
+  @override
+  String get helpUnknown => 'Disponibilidade não confirmada';
+
+  @override
+  String get helpRecent => 'Conversas recentes';
+
+  @override
+  String get helpShare => 'Incluir conversa com a CIDA no rascunho';
+
+  @override
+  String get helpMe => 'Você';
+
+  @override
+  String get helpGuide => 'Guia';
+
+  @override
+  String get helpGuidePdf => 'Compartilhar PDF';
+
+  @override
+  String get helpGuideService => 'Atendimento técnico';
+
+  @override
+  String get helpGuideProducts => 'Produtos e serviços';
+
+  @override
+  String get helpGuideClients => 'Clientes';
+
+  @override
+  String get helpGuideFinance => 'Financeiro';
+
+  @override
+  String get helpGuidePermissions => 'Permissões';
+
+  @override
+  String get aiAssistantAsk => 'Central de ajuda';
+
+  @override
+  String get aiAssistantHint => 'Perguntar à CIDA';
 
   @override
   String get aiAssistantSending => 'Enviando...';
@@ -55,14 +118,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get aiAssistantFeedbackThanks => 'Feedback registrado.';
 
   @override
-  String get aiAssistantWelcomeTitle => 'Olá! Sou a Lis';
+  String get aiAssistantWelcomeTitle => 'Olá! Sou a CIDA';
 
   @override
   String get aiAssistantWelcomeSubtitle =>
       'Estou aqui para ajudar em suas solicitações e tirar dúvidas sobre o SixoApp.';
 
   @override
-  String get aiAssistantAvatarLabel => 'Avatar da assistente Lis';
+  String get aiAssistantAvatarLabel => 'Avatar da assistente CIDA';
 
   @override
   String get aiAssistantExpand => 'Expandir assistente';
@@ -77,7 +140,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get aiAssistantMinimize => 'Minimizar';
 
   @override
-  String get aiAssistantMinimizedLabel => 'Lis minimizada';
+  String get aiAssistantMinimizedLabel => 'CIDA minimizada';
 
   @override
   String get aiAssistantMinimizedTooltip => 'Abrir assistente minimizado';
@@ -92,7 +155,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get aiAssistantSend => 'Enviar';
 
   @override
-  String get aiAssistantThinkingTitle => 'Lis está analisando';
+  String get aiAssistantThinkingTitle => 'CIDA está analisando';
 
   @override
   String get aiAssistantThinkingSubtitle =>
@@ -1270,10 +1333,73 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get appTitle => 'SixoApp';
 
   @override
-  String get aiAssistantAsk => 'Perguntar à IA';
+  String get helpTitle => 'Central de ajuda';
 
   @override
-  String get aiAssistantHint => 'Como posso te ajudar hoje?';
+  String get helpWelcome => 'Como podemos ajudar?';
+
+  @override
+  String get helpAi => 'CIDA · IA';
+
+  @override
+  String get helpTeam => 'Suporte humano';
+
+  @override
+  String get helpAsk => 'Perguntar à CIDA';
+
+  @override
+  String get helpContact => 'Falar com a equipe';
+
+  @override
+  String get helpAiInfo => 'Tire dúvidas sobre o SixoApp com a nossa IA.';
+
+  @override
+  String get helpTeamInfo => 'Converse diretamente com uma pessoa da equipe.';
+
+  @override
+  String get helpAvailable => 'Equipe disponível';
+
+  @override
+  String get helpAway => 'Equipe ausente. Deixe sua mensagem.';
+
+  @override
+  String get helpUnknown => 'Disponibilidade não confirmada';
+
+  @override
+  String get helpRecent => 'Conversas recentes';
+
+  @override
+  String get helpShare => 'Incluir conversa com a CIDA no rascunho';
+
+  @override
+  String get helpMe => 'Você';
+
+  @override
+  String get helpGuide => 'Guia';
+
+  @override
+  String get helpGuidePdf => 'Compartilhar PDF';
+
+  @override
+  String get helpGuideService => 'Atendimento técnico';
+
+  @override
+  String get helpGuideProducts => 'Produtos e serviços';
+
+  @override
+  String get helpGuideClients => 'Clientes';
+
+  @override
+  String get helpGuideFinance => 'Financeiro';
+
+  @override
+  String get helpGuidePermissions => 'Permissões';
+
+  @override
+  String get aiAssistantAsk => 'Central de ajuda';
+
+  @override
+  String get aiAssistantHint => 'Perguntar à CIDA';
 
   @override
   String get aiAssistantSending => 'Enviando...';
@@ -1309,14 +1435,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get aiAssistantFeedbackThanks => 'Feedback registrado.';
 
   @override
-  String get aiAssistantWelcomeTitle => 'Olá! Sou a Lis';
+  String get aiAssistantWelcomeTitle => 'Olá! Sou a CIDA';
 
   @override
   String get aiAssistantWelcomeSubtitle =>
       'Estou aqui para ajudar em suas solicitações e tirar dúvidas sobre o SixoApp.';
 
   @override
-  String get aiAssistantAvatarLabel => 'Avatar da assistente Lis';
+  String get aiAssistantAvatarLabel => 'Avatar da assistente CIDA';
 
   @override
   String get aiAssistantExpand => 'Expandir assistente';
@@ -1331,7 +1457,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get aiAssistantMinimize => 'Minimizar';
 
   @override
-  String get aiAssistantMinimizedLabel => 'Lis minimizada';
+  String get aiAssistantMinimizedLabel => 'CIDA minimizada';
 
   @override
   String get aiAssistantMinimizedTooltip => 'Abrir assistente minimizado';
@@ -1346,7 +1472,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get aiAssistantSend => 'Enviar';
 
   @override
-  String get aiAssistantThinkingTitle => 'Lis está analisando';
+  String get aiAssistantThinkingTitle => 'CIDA está analisando';
 
   @override
   String get aiAssistantThinkingSubtitle =>

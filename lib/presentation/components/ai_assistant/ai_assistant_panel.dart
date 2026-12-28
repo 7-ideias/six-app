@@ -1,3 +1,6 @@
+import 'help_center.dart';
+import 'idle_keyboard.dart';
+import '../../theme/web_theme_tokens.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:math' as math;
 
@@ -46,29 +49,78 @@ class AiAssistantPanel extends StatefulWidget {
 }
 
 class _AiAssistantPanelState extends State<AiAssistantPanel> {
-  bool _showingSupport = false;
+  late final center = HelpController(widget.supportContentBuilder != null);
+  GlobalKey<AiAssistantConversationBodyState> get conversation =>
+      GlobalObjectKey<AiAssistantConversationBodyState>(center.session);
+  @override
+  void didUpdateWidget(AiAssistantPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    center.configure(widget.supportContentBuilder != null);
+  }
 
-  bool get _canOpenSupport =>
-      widget.supportContentBuilder != null || widget.onOpenSupport != null;
+  @override
+  void dispose() {
+    center.dispose();
+    super.dispose();
+  }
 
-  void _openSupport() {
+  void support() {
     if (widget.supportContentBuilder == null) {
       widget.onOpenSupport?.call();
       return;
     }
-    setState(() => _showingSupport = true);
+    center.show(HelpView.support);
   }
 
-  void _showLis() {
-    setState(() => _showingSupport = false);
-  }
-
-  @override
-  void didUpdateWidget(covariant AiAssistantPanel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (_showingSupport && widget.supportContentBuilder == null) {
-      _showingSupport = false;
-    }
+  Widget webHome(BuildContext context, bool compact) {
+    final t = helpText(context);
+    final tokens = WebThemeTokens.of(context);
+    final ai = HelpChoice(
+      team: false,
+      onTap: () => center.show(HelpView.ai),
+      color: tokens.info,
+      foreground: tokens.onInfo,
+    );
+    final human = HelpChoice(
+      team: true,
+      onTap: support,
+      color: tokens.success,
+      foreground: tokens.onSuccess,
+    );
+    return ListView(
+      padding: EdgeInsets.all(compact ? 16 : 28),
+      children: [
+        Text(
+          t.helpWelcome,
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 22),
+        if (widget.supportContentBuilder == null &&
+            widget.onOpenSupport == null)
+          ai
+        else if (compact) ...[
+          ai,
+          const SizedBox(height: 14),
+          human,
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: ai),
+              const SizedBox(width: 16),
+              Expanded(child: human),
+            ],
+          ),
+        RecentHelp(
+          onResume: (e) {
+            conversation.currentState?.resume(e);
+            center.show(HelpView.ai);
+          },
+        ),
+      ],
+    );
   }
 
   @override
@@ -121,47 +173,62 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
           child: SizedBox(
             width: panelWidth,
             height: panelHeight,
-            child: Column(
-              children: <Widget>[
-                _AiAssistantPanelToolbar(
-                  expanded: widget.expanded,
-                  showingSupport: _showingSupport,
-                  compact: compact,
-                  l10n: l10n,
-                  onToggleExpanded: widget.onToggleExpanded,
-                  onOpenSupport:
-                      !_canOpenSupport
-                          ? null
-                          : _showingSupport
-                          ? _showLis
-                          : _openSupport,
-                  onMinimize: widget.onMinimize ?? widget.onClose,
-                  onClose: widget.onClose,
-                ),
-                Expanded(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 260),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    child:
-                        _showingSupport
-                            ? KeyedSubtree(
-                              key: const ValueKey<String>(
-                                'ai-assistant-support',
+            child: HelpScope(
+              controller: center,
+              child: Builder(
+                builder: (context) {
+                  final c = HelpScope.of(context)!;
+                  final hasSupport =
+                      widget.supportContentBuilder != null ||
+                      widget.onOpenSupport != null;
+                  return Column(
+                    children: [
+                      _AiAssistantPanelToolbar(
+                        expanded: widget.expanded,
+                        compact: compact,
+                        l10n: l10n,
+                        onToggleExpanded: widget.onToggleExpanded,
+                        onBack:
+                            c.view == HelpView.home
+                                ? null
+                                : () => c.show(HelpView.home),
+                        onMinimize: widget.onMinimize ?? widget.onClose,
+                        onClose: widget.onClose,
+                      ),
+                      if (c.view != HelpView.home && hasSupport)
+                        HelpTabs(
+                          teamColor: WebThemeTokens.of(context).success,
+                          openSupport: support,
+                        ),
+                      Expanded(
+                        child: IndexedStack(
+                          key: ValueKey(c.session),
+                          index: c.view.index,
+                          children: [
+                            webHome(context, compact),
+                            HelpPane(
+                              active: c.view == HelpView.ai,
+                              child: AiAssistantConversationBody(
+                                key: conversation,
+                                modulo: widget.modulo,
+                                telaAtual: widget.telaAtual,
+                                isMobile: false,
+                                onOpenSupport: hasSupport ? support : null,
                               ),
-                              child: widget.supportContentBuilder!(context),
-                            )
-                            : AiAssistantConversationBody(
-                              key: const ValueKey<String>('ai-assistant-lis'),
-                              modulo: widget.modulo,
-                              telaAtual: widget.telaAtual,
-                              isMobile: false,
-                              onOpenSupport:
-                                  _canOpenSupport ? _openSupport : null,
                             ),
-                  ),
-                ),
-              ],
+                            if (c.visited &&
+                                widget.supportContentBuilder != null)
+                              HelpPane(
+                                active: c.view == HelpView.support,
+                                child: widget.supportContentBuilder!(context),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         );
@@ -195,21 +262,20 @@ double _panelDimension({
 class _AiAssistantPanelToolbar extends StatelessWidget {
   const _AiAssistantPanelToolbar({
     required this.expanded,
-    required this.showingSupport,
+    required this.onBack,
     required this.compact,
     required this.l10n,
     required this.onToggleExpanded,
-    required this.onOpenSupport,
+
     required this.onMinimize,
     required this.onClose,
   });
 
   final bool expanded;
-  final bool showingSupport;
+  final VoidCallback? onBack;
   final bool compact;
   final AppLocalizations? l10n;
   final VoidCallback? onToggleExpanded;
-  final VoidCallback? onOpenSupport;
   final VoidCallback onMinimize;
   final VoidCallback onClose;
 
@@ -229,25 +295,17 @@ class _AiAssistantPanelToolbar extends StatelessWidget {
         height: size,
         child: Row(
           children: <Widget>[
-            const Spacer(),
-            if (onOpenSupport != null) ...<Widget>[
-              _AiAssistantToolbarButton(
-                size: size,
-                icon:
-                    showingSupport
-                        ? Icons.arrow_back_rounded
-                        : Icons.support_agent_rounded,
-                tooltip:
-                    showingSupport
-                        ? context.t('common.back', fallback: 'Voltar')
-                        : context.t(
-                          'chatSupport.lis.open',
-                          fallback: 'Falar com o suporte',
-                        ),
-                onPressed: onOpenSupport,
+            if (onBack != null) BackButton(onPressed: onBack),
+            Expanded(
+              child: Text(
+                helpText(context).helpTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
-              const SizedBox(width: 8),
-            ],
+            ),
             _AiAssistantToolbarButton(
               size: size,
               icon:
@@ -259,30 +317,6 @@ class _AiAssistantPanelToolbar extends StatelessWidget {
                       ? l10n?.aiAssistantCollapse ?? 'Reduzir assistente'
                       : l10n?.aiAssistantExpand ?? 'Expandir assistente',
               onPressed: onToggleExpanded,
-            ),
-            const SizedBox(width: 8),
-            Tooltip(
-              message: l10n?.aiAssistantFocusLabel ?? 'Assistente em foco',
-              child: Semantics(
-                label: l10n?.aiAssistantFocusLabel ?? 'Assistente em foco',
-                child: Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: colorScheme.primary.withValues(alpha: 0.08),
-                    border: Border.all(
-                      color: colorScheme.primary.withValues(alpha: 0.72),
-                      width: 1.4,
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.center_focus_strong_rounded,
-                    color: colorScheme.onSurface,
-                    size: compact ? 18 : 20,
-                  ),
-                ),
-              ),
             ),
             const SizedBox(width: 8),
             _AiAssistantToolbarButton(
@@ -372,11 +406,23 @@ class AiAssistantConversationBody extends StatefulWidget {
 
   @override
   State<AiAssistantConversationBody> createState() =>
-      _AiAssistantConversationBodyState();
+      AiAssistantConversationBodyState();
 }
 
-class _AiAssistantConversationBodyState
+class AiAssistantConversationBodyState
     extends State<AiAssistantConversationBody> {
+  final keyboard = IdleKeyboard();
+  void resume(Exchange exchange) {
+    if (_sending || _sendingFeedback) return;
+    HelpScope.of(context)?.current = exchange;
+    setState(() {
+      _lastQuestion = exchange.question;
+      _response = exchange.answer;
+      _feedbackSent = false;
+      _error = null;
+    });
+  }
+
   final TextEditingController _questionController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final AiAssistantService _service = AiAssistantService();
@@ -392,6 +438,7 @@ class _AiAssistantConversationBodyState
 
   @override
   void dispose() {
+    keyboard.dispose();
     _questionController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -403,6 +450,7 @@ class _AiAssistantConversationBodyState
     final String question = _questionController.text.trim();
     if (question.isEmpty) return;
 
+    HelpScope.of(context)?.current = null;
     setState(() {
       _sending = true;
       _sessaoPergunta = AuthService.sessionRevision;
@@ -425,6 +473,7 @@ class _AiAssistantConversationBodyState
         _response = response;
         _feedbackSent = false;
       });
+      HelpScope.of(context)?.record(question, response);
       _questionController.clear();
       _scrollToBottom();
     } catch (_) {
@@ -616,6 +665,7 @@ class _AiAssistantConversationBodyState
 
   void _startNewQuestion() {
     if (_sending) return;
+    HelpScope.of(context)?.current = null;
     setState(() {
       _lastQuestion = null;
       _response = null;
@@ -662,6 +712,7 @@ class _AiAssistantConversationBodyState
           ),
         ),
         _AiAssistantComposer(
+          keyboard: keyboard,
           controller: _questionController,
           l10n: l10n,
           isMobile: widget.isMobile,
@@ -706,7 +757,7 @@ class _AiAssistantWelcome extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              _AiAssistantAvatar(size: avatarSize, useWebImage: kIsWeb),
+              _AiAssistantAvatar(size: avatarSize),
               const SizedBox(height: 18),
               ShaderMask(
                 shaderCallback:
@@ -718,7 +769,7 @@ class _AiAssistantWelcome extends StatelessWidget {
                       ],
                     ).createShader(bounds),
                 child: Text(
-                  l10n?.aiAssistantWelcomeTitle ?? 'Olá! Sou a Lis',
+                  l10n?.aiAssistantWelcomeTitle ?? 'Olá! Sou a CIDA',
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -766,10 +817,9 @@ class _AiAssistantWelcome extends StatelessWidget {
 }
 
 class _AiAssistantAvatar extends StatelessWidget {
-  const _AiAssistantAvatar({required this.size, required this.useWebImage});
+  const _AiAssistantAvatar({required this.size});
 
   final double size;
-  final bool useWebImage;
 
   @override
   Widget build(BuildContext context) {
@@ -786,7 +836,7 @@ class _AiAssistantAvatar extends StatelessWidget {
     return Semantics(
       label:
           AppLocalizations.of(context)?.aiAssistantAvatarLabel ??
-          'Avatar da assistente Lis',
+          'Avatar da assistente CIDA',
       image: true,
       child: Container(
         width: size,
@@ -811,17 +861,7 @@ class _AiAssistantAvatar extends StatelessWidget {
             ),
           ],
         ),
-        child: ClipOval(
-          child:
-              useWebImage
-                  ? Image.network(
-                    'images/atendente_login_web.webp',
-                    fit: BoxFit.cover,
-                    alignment: Alignment.topCenter,
-                    errorBuilder: (_, __, ___) => fallback,
-                  )
-                  : fallback,
-        ),
+        child: ClipOval(child: fallback),
       ),
     );
   }
@@ -885,7 +925,7 @@ class _AiAssistantConversationView extends StatelessWidget {
           if (sending) ...<Widget>[
             const SizedBox(height: 2),
             SixBackendLoading(
-              title: l10n?.aiAssistantThinkingTitle ?? 'Lis está analisando',
+              title: l10n?.aiAssistantThinkingTitle ?? 'CIDA está analisando',
               subtitle:
                   l10n?.aiAssistantThinkingSubtitle ??
                   'Buscando a melhor resposta para o contexto desta tela.',
@@ -896,6 +936,13 @@ class _AiAssistantConversationView extends StatelessWidget {
             ),
           ],
           if (response != null) ...<Widget>[
+            Text(
+              helpText(context).helpAi,
+              style: textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 6),
             AiAssistantMessageBubble(text: response!.resposta),
             const SizedBox(height: 10),
             AiAssistantExampleList(
@@ -919,7 +966,7 @@ class _AiAssistantConversationView extends StatelessWidget {
                     .map(
                       (String source) => Chip(
                         label: Text(
-                          source,
+                          guideTitle(helpText(context), source),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1024,7 +1071,9 @@ class _AiAssistantErrorMessage extends StatelessWidget {
 }
 
 class _AiAssistantComposer extends StatelessWidget {
+  final IdleKeyboard keyboard;
   const _AiAssistantComposer({
+    required this.keyboard,
     required this.controller,
     required this.l10n,
     required this.isMobile,
@@ -1093,9 +1142,12 @@ class _AiAssistantComposer extends StatelessWidget {
             const SizedBox(width: 4),
             Expanded(
               child: TextField(
-                maxLength: 4000,
+                focusNode: keyboard,
+                onTap: keyboard.restart,
+                onChanged: (_) => keyboard.restart(),
+                maxLength: 800,
                 maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
-                inputFormatters: [const LimiteEntrada(4000)],
+                inputFormatters: [const LimiteEntrada(800)],
                 controller: controller,
                 textInputAction: TextInputAction.send,
                 minLines: 1,

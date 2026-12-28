@@ -16,6 +16,24 @@ void main() {
     });
   });
 
+  test('resumo usa autenticação e comércio sem abrir conversa', () async {
+    final client = ChatSuporteApiClient(
+      httpClient: MockClient((request) async {
+        expect(request.url.path, '/private/api/suporte/chat/resumo');
+        expect(request.headers['authorization'], 'Bearer token-test');
+        expect(request.headers['idUnicoDaEmpresa'], 'empresa-test');
+        return http.Response(
+          '{"equipeDisponivel":true,"naoLidas":3,"ultimaMensagemEm":"2026-12-28T12:00:00Z"}',
+          200,
+        );
+      }),
+    );
+    final result = await client.resumo();
+    expect(result.available, isTrue);
+    expect(result.unread, 3);
+    expect(result.lastMessage?.isUtc, isTrue);
+  });
+
   test('envia mensagem sem imagem como JSON', () async {
     late http.Request capturedRequest;
     final ChatSuporteApiClient client = ChatSuporteApiClient(
