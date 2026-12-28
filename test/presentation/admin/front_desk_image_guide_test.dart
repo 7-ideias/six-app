@@ -2,11 +2,48 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sixpos/data/models/admin_visual_assets_models.dart';
-import 'package:sixpos/presentation/admin/front_desk_image_guide.dart';
+import 'package:sixpos/presentation/admin/visual_asset_image_guide.dart';
 
 void main() {
   for (final brightness in Brightness.values) {
     for (final language in ['pt', 'en', 'es']) {
+      testWidgets('Financeiro · $language · $brightness', (tester) async {
+        for (final space in ['EMPRESA', 'PESSOAL']) {
+          final slot = AdminVisualAssetSlotPanel.fromJson({
+            'slot': 'FINANCEIRO_MOBILE_$space',
+            'plataforma': 'MOBILE',
+            'recommendedWidth': 1536,
+            'recommendedHeight': 1280,
+          });
+          expect(slot.hasImageGuide, isTrue);
+          expect(slot.isFrontDeskImage, isFalse);
+          expect(slot.aspectRatio, 6 / 5);
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: ThemeData(brightness: brightness),
+              locale: Locale(language),
+              supportedLocales: [Locale(language)],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              home: Scaffold(
+                body: SizedBox(
+                  width: 230,
+                  child: VisualAssetImageGuide(slot: slot),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('MOBILE · 1536 × 1280 px · 6:5'), findsOneWidget);
+          final hint = switch (language) {
+            'en' => 'title and description',
+            'es' => 'título y la descripción',
+            _ => 'título e a descrição',
+          };
+          expect(find.textContaining(hint), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+      });
+
       testWidgets('Frente de caixa · $language · $brightness', (tester) async {
         for (final mobile in [false, true]) {
           final platform = mobile ? 'MOBILE' : 'WEB';
@@ -38,7 +75,7 @@ void main() {
                 home: Scaffold(
                   body: SizedBox(
                     width: 230,
-                    child: FrontDeskImageGuide(slot: slot),
+                    child: VisualAssetImageGuide(slot: slot),
                   ),
                 ),
               ),

@@ -62,8 +62,9 @@ class _AreaCardsState extends State<_AreaCards> {
   Widget build(BuildContext context) {
     final auth = context.watch<ColaboradorAutorizacoesProvider>();
     void open(Widget page) => widget.navigate(context, page);
+    final finance = widget.area == GestaoMobileArea.financeiro;
     final cards = <GestaoMobileAssetSlot, (String, VoidCallback?)>{
-      if (widget.area == GestaoMobileArea.financeiro) ...{
+      if (finance) ...{
         for (final space in auth.espacosFinanceiros)
           GestaoMobileAssetSlot.fromBackend(space)!: (
             context.t('space.$space'),
@@ -141,8 +142,10 @@ class _AreaCardsState extends State<_AreaCards> {
                     final halfWidth = (constraints.maxWidth - 12) / 2;
                     final scale = MediaQuery.textScalerOf(context).scale(1);
                     final extra = (scale - 1).clamp(0.0, 2.0) * 48;
-                    final minimum = halfWidth * 1.12 + extra;
-                    final rows = (cards.length + 1) ~/ 2;
+                    final minimum =
+                        finance ? 180.0 + extra * 2 : halfWidth * 1.12 + extra;
+                    final rows =
+                        finance ? cards.length : (cards.length + 1) ~/ 2;
                     final bannerHeight =
                         showUsers ? constraints.maxWidth * 0.34 + extra : 0.0;
                     final reserved = showUsers ? bannerHeight + 12 : 0.0;
@@ -168,6 +171,7 @@ class _AreaCardsState extends State<_AreaCards> {
                             .toList(growable: false);
                         double widthFor(GestaoMobileAssetSlot slot) {
                           final single =
+                              finance ||
                               visible.length == 1 ||
                               (widget.area == GestaoMobileArea.pessoas &&
                                   visible.length.isOdd &&
@@ -189,6 +193,9 @@ class _AreaCardsState extends State<_AreaCards> {
                                         ? SixMobileActionCard(
                                           id: slot.backendCode,
                                           title: cards[slot]!.$1,
+                                          subtitle: context.t(
+                                            'finance.mobile.${slot.backendCode}.description',
+                                          ),
                                           onTap: cards[slot]!.$2,
                                           url:
                                               assets.assets
