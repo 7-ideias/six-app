@@ -26,6 +26,61 @@ VendaNaoLiquidadaModel venda(
   recebimentos: [],
 );
 void main() {
+  test('Divisão parcial preserva centavos, troco e saldo após edição', () {
+    final p =
+        PlanoRecebimento(18000)
+          ..valor(12200)
+          ..mudarModo(true);
+    p.escolher('tipo1');
+    expect(p.valido, isFalse);
+    p.digitar('tipo1', 5000);
+    p.entregue = 10000;
+    p.escolher('tipo2');
+    expect(p.formas['tipo2'], 7200);
+    p.digitar('tipo2', 3000);
+    p.escolher('tipo3');
+    p.digitar('tipo3', 2200);
+    p.escolher('tipo4');
+    expect(p.formas.values, [5000, 3000, 2200, 2000]);
+    expect(p.valido, isTrue);
+    expect(p.restante, 5800);
+    expect(p.troco, 5000);
+    p.digitar('tipo4', 2001);
+    expect(p.valido, isFalse);
+    expect(p.falta, -1);
+    p.digitar('tipo4', null);
+    expect(p.valido, isFalse);
+    expect(p.podeAdicionar, isFalse);
+    p.remover('tipo4');
+    p.digitar('tipo1', 4999);
+    expect(p.entregue, isNull);
+    p.escolher('tipo4');
+    expect(p.formas['tipo4'], 2001);
+    expect(p.valido, isTrue);
+    p.mudarModo(false);
+    expect(p.formas, isEmpty);
+    expect(p.agora, 12200);
+    expect(p.valido, isFalse);
+  });
+
+  test('Grupo misto mantém quatro formas sem confundir rateio e saldo', () {
+    final lote = LoteVendas(venda('OS:1', 62.01, 1), [venda('2', 59.99, 2)]);
+    lote.selecionar({'OS:1', '2'});
+    final p = PlanoRecebimento(lote.saldo)..mudarModo(true);
+    for (final (codigo, valor) in [
+      ('tipo1', 5000),
+      ('tipo2', 3000),
+      ('tipo3', 2200),
+    ]) {
+      p.escolher(codigo);
+      p.digitar(codigo, valor);
+    }
+    p.escolher('tipo4');
+    expect(p.valido, isTrue);
+    expect(lote.distribuir(p.distribuido), {'OS:1': 6201, '2': 5999});
+    expect(p.formas['tipo4'], 2000);
+  });
+
   test('venda e OS do mesmo cliente preservam origem, saldo e centavos', () {
     final lote = LoteVendas(venda('OS:9', 79.90, 10), [
       venda('9', 120.10, 1),

@@ -31,8 +31,8 @@ void main() {
       );
       for (final label in [
         'Abrir recebimento',
+        'Conferir recebimento',
         'Aplicar pagamento R\$ 80,00',
-        'Confirmar recebimento',
       ]) {
         final alvo = find.text(label).last;
         await tester.ensureVisible(alvo);
@@ -47,7 +47,135 @@ void main() {
   );
 
   for (final mobile in [false, true]) {
+    testWidgets('Exclusão, edição e descarte da divisão mobile=$mobile', (
+      tester,
+    ) async {
+      await _pumpHarness(tester, comercial: true, mobile: mobile, total: 122);
+      if (mobile) tester.view.physicalSize = const Size(360, 740);
+      Future<void> tap(Finder alvo) async {
+        await tester.ensureVisible(alvo.last);
+        await tester.pumpAndSettle();
+        await tester.tap(alvo.last);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('Abrir recebimento'));
+      await tap(find.text('Dividir pagamento'));
+      await tap(find.text('Dinheiro'));
+      final cash = find.byKey(const ValueKey('split-tipo1'));
+      await tester.enterText(cash, '80');
+      await tester.pumpAndSettle();
+      await tap(find.text('Pix'));
+      final pix = find.byKey(const ValueKey('split-tipo2'));
+      expect(tester.widget<TextFormField>(pix).controller!.text, '42,00');
+      await tester.enterText(pix, '42,01');
+      await tester.pumpAndSettle();
+      expect(find.text('Excesso na distribuição'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Conferir recebimento'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tap(find.byIcon(Icons.delete_outline));
+      expect(pix, findsNothing);
+      await tap(find.text('Pix'));
+      await tap(find.text('Uma forma'));
+      await tap(find.text('Continuar editando'));
+      expect(tester.widget<TextFormField>(pix).controller!.text, '42,00');
+      await tap(find.text('Uma forma'));
+      await tap(find.text('Descartar'));
+      expect(cash, findsNothing);
+      expect(pix, findsNothing);
+      await tap(find.text('Dinheiro'));
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Receber R\$ 122,00'),
+            )
+            .onPressed,
+        isNotNull,
+      );
+    });
+
     for (final dark in [false, true]) {
+      for (final agenda in [true, false]) {
+        testWidgets(
+          'Quatro formas agenda=$agenda sem permissão parcial mobile=$mobile dark=$dark',
+          (tester) async {
+            List<double>? valores;
+            await _pumpHarness(
+              tester,
+              comercial: !agenda,
+              permitirAjustes: agenda,
+              dadosBaixa:
+                  agenda
+                      ? const AgendaBaixaDados(
+                        valorOriginal: 122,
+                        valorAberto: 122,
+                      )
+                      : null,
+              mobile: mobile,
+              total: 122,
+              permitirParcial: false,
+              theme: dark ? ThemeData.dark() : ThemeData.light(),
+              onResult:
+                  (r) => valores = r?.recebimentos.map((e) => e.valor).toList(),
+              onMobile:
+                  (r) => valores = r?.recebimentos.map((e) => e.valor).toList(),
+            );
+            if (mobile) tester.view.physicalSize = const Size(360, 740);
+            Future<void> tap(String label) async {
+              final alvo = find.text(label).last;
+              await tester.ensureVisible(alvo);
+              await tester.pumpAndSettle();
+              await tester.tap(alvo);
+              await tester.pumpAndSettle();
+            }
+
+            await tap('Abrir recebimento');
+            expect(find.text('Receber parte'), findsNothing);
+            await tap('Dividir pagamento');
+            for (final (codigo, nome, inicial, valor) in [
+              ('tipo1', 'Dinheiro', '', '50'),
+              ('tipo2', 'Pix', '72,00', '30'),
+              ('tipo3', 'Crédito', '42,00', '22'),
+              ('tipo4', 'Débito', '20,00', ''),
+            ]) {
+              await tap(nome);
+              final campo = find.byKey(ValueKey('split-$codigo'));
+              expect(
+                tester.widget<TextFormField>(campo).controller!.text,
+                inicial,
+              );
+              if (valor.isNotEmpty) {
+                await tester.enterText(campo, valor);
+                await tester.pumpAndSettle();
+                expect(
+                  tester
+                      .widget<FilledButton>(
+                        find.widgetWithText(
+                          FilledButton,
+                          'Conferir recebimento',
+                        ),
+                      )
+                      .onPressed,
+                  isNull,
+                );
+              }
+            }
+            await tap('Conferir recebimento');
+            expect(valores, isNull);
+            await tap('Editar divisão');
+            await tap('Conferir recebimento');
+            await tap('Confirmar R\$ 122,00');
+            expect(valores, [50, 30, 22, 20]);
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
       testWidgets('Recebimento comercial mobile=$mobile dark=$dark', (
         tester,
       ) async {
@@ -81,19 +209,18 @@ void main() {
         await tester.pumpAndSettle();
         await tap('Continuar');
         await tap('Pix');
-        await tap('Dividir entre formas');
+        await tap('Dividir pagamento');
         await tester.enterText(find.byType(TextFormField).last, '50');
         await tester.pumpAndSettle();
-        await tap('Continuar');
         await tap('Dinheiro');
         await tap('Calcular troco');
         await tester.enterText(find.byType(TextFormField).last, '50');
         await tester.pumpAndSettle();
         await tap('Continuar');
-        await tap('Receber R\$ 80,00');
-        expect(find.text('Confirmar recebimento'), findsOneWidget);
+        await tap('Conferir recebimento');
+        expect(find.text('Confirmar R\$ 80,00'), findsOneWidget);
         expect(find.text('R\$ 20,00'), findsWidgets);
-        await tap('Cancelar');
+        await tap('Editar divisão');
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(find.text('Descartar alterações?'), findsOneWidget);
@@ -478,6 +605,9 @@ Future<void> _pumpHarness(
   bool comercial = false,
   Map<String, int>? pagamentosPdv,
   bool mobile = false,
+  double total = 99,
+  bool permitirParcial = true,
+  ValueChanged<SixMobileRecebimentoResultado?>? onMobile,
   bool permitirAjustes = false,
   bool pagamento = false,
   AgendaBaixaDados? dadosBaixa,
@@ -513,14 +643,19 @@ Future<void> _pumpHarness(
                 child: FilledButton(
                   onPressed: () async {
                     if (mobile) {
-                      await SixMobileRecebimentoBottomSheet.show(
-                        context,
-                        comercial: true,
-                        titulo: 'Receber venda',
-                        descricao: 'Venda',
-                        valorAberto: 99,
-                        caixaApiClient: _FakeCaixaApiClient(),
-                      );
+                      final resultado =
+                          await SixMobileRecebimentoBottomSheet.show(
+                            context,
+                            comercial: comercial,
+                            dadosBaixa: dadosBaixa,
+                            agendaService: _FakeAgendaService(),
+                            permitirParcial: permitirParcial,
+                            titulo: 'Receber venda',
+                            descricao: 'Venda',
+                            valorAberto: total,
+                            caixaApiClient: _FakeCaixaApiClient(),
+                          );
+                      onMobile?.call(resultado);
                       return;
                     }
                     final SixWebRecebimentoResultado?
@@ -536,9 +671,9 @@ Future<void> _pumpHarness(
                       onConfirm: onConfirm,
                       descricao:
                           'Venda web para receber depois 2026-08-25T13:30:33.043',
-                      valorAberto: 99,
+                      valorAberto: total,
                       contato: 'Cliente balcão',
-                      permitirParcial: true,
+                      permitirParcial: permitirParcial,
                       observacaoInicial:
                           'Recebimento realizado no frente de caixa web.',
                       caixaApiClient: _FakeCaixaApiClient(),
@@ -615,6 +750,28 @@ class _FakeCaixaApiClient implements CaixaApiClient {
           ativo: true,
           exigeCliente: false,
           ordemExibicao: 2,
+          corHex: '#2563EB',
+          icone: 'qr_code',
+        ),
+        TiposRecebimento(
+          codigoTipo: 'tipo3',
+          descricaoExibicao: 'Crédito',
+          naturezaRecebimento: 'IMEDIATO',
+          aceitaParcelamento: false,
+          ativo: true,
+          exigeCliente: false,
+          ordemExibicao: 3,
+          corHex: '#2563EB',
+          icone: 'qr_code',
+        ),
+        TiposRecebimento(
+          codigoTipo: 'tipo4',
+          descricaoExibicao: 'Débito',
+          naturezaRecebimento: 'IMEDIATO',
+          aceitaParcelamento: false,
+          ativo: true,
+          exigeCliente: false,
+          ordemExibicao: 4,
           corHex: '#2563EB',
           icone: 'qr_code',
         ),

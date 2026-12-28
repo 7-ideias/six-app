@@ -63,13 +63,40 @@ class ContextoRecebimento {
 }
 
 class PlanoRecebimento {
-  PlanoRecebimento(this.saldo) : agora = saldo;
-  final int saldo;
+  PlanoRecebimento(int saldo) : _saldo = saldo, agora = saldo;
+  int _saldo;
+  int get saldo => _saldo;
+
+  void atualizarSaldoAjustado(int novo, {required bool total}) {
+    _saldo = novo;
+    if (total) agora = novo;
+  }
+
   int agora;
   int? entregue;
   bool publicar = false;
   final formas = <String, int>{};
-  int get falta => agora - formas.values.fold(0, (s, v) => s + v);
+  bool dividido = false;
+  int get distribuido => formas.values.fold(0, (s, v) => s + v);
+  int get falta => agora - distribuido;
+  bool get podeAdicionar => falta > 0 && formas.values.every((v) => v > 0);
+
+  void mudarModo(bool dividir) {
+    if (dividido == dividir) return;
+    dividido = dividir;
+    if (!dividir) {
+      formas.clear();
+      entregue = null;
+    }
+  }
+
+  // Um campo vazio ou inválido nunca deve enviar o valor anterior.
+  void digitar(String codigo, int? centavos) {
+    if (!dividido || !formas.containsKey(codigo)) return;
+    formas[codigo] = centavos != null && centavos > 0 ? centavos : 0;
+    if (codigo == 'tipo1') entregue = null;
+  }
+
   int get restante => saldo - agora;
   int get dinheiro => formas['tipo1'] ?? 0;
   int get troco => (entregue ?? dinheiro) - dinheiro;
@@ -79,18 +106,19 @@ class PlanoRecebimento {
       falta == 0 &&
       troco >= 0 &&
       formas.values.every((v) => v > 0);
-  bool get revisar => restante > 0 || formas.length > 1 || troco > 0;
+  bool get revisar =>
+      dividido || restante > 0 || formas.length > 1 || troco > 0;
   bool get alterado => agora != saldo || formas.isNotEmpty;
   void valor(int novo) {
     if (novo <= 0 || novo > saldo) throw ArgumentError.value(novo);
     agora = novo;
-    if (formas.length == 1) formas[formas.keys.first] = novo;
+    if (!dividido && formas.length == 1) formas[formas.keys.first] = novo;
     entregue = null;
   }
 
   void escolher(String codigo) {
-    if (formas.containsKey(codigo) || falta <= 0) return;
-    formas[codigo] = falta;
+    if (formas.containsKey(codigo) || !podeAdicionar) return;
+    formas[codigo] = dividido && formas.isEmpty ? 0 : falta;
   }
 
   void ajustar(String codigo, int valor) {

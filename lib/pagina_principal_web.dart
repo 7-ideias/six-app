@@ -3212,7 +3212,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         });
         return;
       }
-      await showRecebimentoPagamentoWebDialog(
+      final editarDivisao = await showRecebimentoPagamentoWebDialog(
         detalhesPagamento: _detalhesPagamento,
         idCliente: clienteId,
         relerCliente: () async {
@@ -3250,6 +3250,15 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         operacaoService: _operacaoService,
         procedureCoordinator: _procedureCoordinator,
       );
+      if (editarDivisao == true && mounted && escopo == _escopoContador &&
+          clienteId == _clienteIdentificado?.id && _podeReceberPdv) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _moduloAtual == ModuloCentralPDV.vendas &&
+              escopo == _escopoContador && clienteId == _clienteIdentificado?.id) {
+            _editarPagamentoConfirmado();
+          }
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {

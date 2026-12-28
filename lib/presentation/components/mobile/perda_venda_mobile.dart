@@ -26,6 +26,7 @@ Future<bool> alterarPerdaMobile(
       if(!await fluxo.preparar()||!context.mounted)return false;
       final resultado = await SixMobileRecebimentoBottomSheet.show(
         context,
+        comercial: true,
         titulo: label,
         descricao: venda,
         valorAberto: saldo,

@@ -100,3 +100,92 @@ class _ValorState extends State<ValorRecebimento> {
     );
   }
 }
+
+/// Campo monetário compartilhado, sem navegação ou decisão sobre o pagamento.
+class CampoDivisao extends StatefulWidget {
+  const CampoDivisao({
+    super.key,
+    required this.codigo,
+    required this.nome,
+    required this.inicial,
+    required this.alterar,
+  });
+  final String codigo, nome;
+  final int inicial;
+  final ValueChanged<int?> alterar;
+  @override
+  State<CampoDivisao> createState() => _CampoDivisaoState();
+}
+
+class _CampoDivisaoState extends State<CampoDivisao> {
+  late final TextEditingController campo;
+  final foco = FocusNode();
+  bool invalido = false;
+  @override
+  void initState() {
+    super.initState();
+    final reg = context.read<LocaleSettingsProvider>();
+    campo = TextEditingController(
+      text: widget.inicial == 0 ? '' : reg.formatDecimal(widget.inicial / 100),
+    );
+    foco.addListener(aoFocar);
+  }
+
+  void aoFocar() {
+    if (foco.hasFocus) {
+      campo.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: campo.text.length,
+      );
+    } else if (widget.inicial > 0) {
+      campo.text = context.read<LocaleSettingsProvider>().formatDecimal(
+        widget.inicial / 100,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    foco.dispose();
+    campo.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reg = context.watch<LocaleSettingsProvider>();
+    return TextFormField(
+      key: ValueKey('split-${widget.codigo}'),
+      controller: campo,
+      focusNode: foco,
+      autofocus: widget.inicial == 0,
+      maxLength: 18,
+      textAlign: TextAlign.end,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        labelText: widget.nome,
+        prefixText: reg.currencyPrefix,
+        suffixText: reg.currencySuffix,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        suffixIcon: IconButton(
+          tooltip: context.t('receiptFlow.editSplit'),
+          icon: const Icon(Icons.edit_outlined, size: 18),
+          onPressed: () {
+            foco.requestFocus();
+            aoFocar();
+          },
+        ),
+        errorText: invalido ? context.t('receiptFlow.positiveAmount') : null,
+        border: const OutlineInputBorder(),
+        counterText: '',
+      ),
+      onChanged: (s) {
+        final v = reg.tryParseAmount(s);
+        final valor =
+            v != null && v > 0 && v <= 9000000000000 ? (v * 100).round() : 0;
+        setState(() => invalido = valor <= 0);
+        widget.alterar(valor);
+      },
+    );
+  }
+}

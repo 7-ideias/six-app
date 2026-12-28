@@ -449,11 +449,9 @@ void main() {
     await tester.pumpAndSettle();
     await _openPayment(tester);
     await _selectPayment(tester, 'Pix');
-    await _tapText(tester,'Dividir entre formas');
+    await _tapText(tester,'Dividir pagamento');
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).last,'90,50');
-    await tester.pumpAndSettle();
-    await _tapText(tester,'Continuar');
     await tester.pumpAndSettle();
     await _selectPayment(tester,'Dinheiro');
     expect(find.textContaining('99,50'),findsWidgets);
@@ -532,15 +530,13 @@ void main() {
     await tester.pumpAndSettle();
     await _openPayment(tester);
     await _selectPayment(tester, 'Pix');
-    await _tapText(tester,'Dividir entre formas');
+    await _tapText(tester,'Dividir pagamento');
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).last,'1,00');
     await tester.pumpAndSettle();
-    await _tapText(tester,'Continuar');
-    await tester.pumpAndSettle();
     expect(operacaoService.finalizarCalls, 0);
     expect(find.text('Falta distribuir'),findsWidgets);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Receber R\$ 120,00')).onPressed,isNull);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Conferir recebimento')).onPressed,isNull);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await _tapText(tester,'Descartar');
@@ -1030,8 +1026,10 @@ Future<void> _pumpDestinationTransition(WidgetTester tester) async {
 Future<void> _confirmPix(WidgetTester tester) async {
   await http.runWithClient(
     () async {
-      await _tapText(tester,'Receber R\$ 190,00');
+      final dividido = find.text('Conferir recebimento').evaluate().isNotEmpty;
+      await _tapText(tester, dividido ? 'Conferir recebimento' : 'Receber R\$ 190,00');
       await _pumpDestinationTransition(tester);
+      if(dividido) await _tapText(tester,'Confirmar R\$ 190,00');
       if(find.text('Confirmar recebimento').evaluate().isNotEmpty)await _tapText(tester,'Confirmar recebimento');
       await _pumpDestinationTransition(tester);
       expect(find.text('Conta prevista: Não informada'), findsOneWidget);

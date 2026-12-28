@@ -29,7 +29,7 @@ import 'package:sixpos/presentation/coordinators/operational_procedure_flow_coor
 import 'package:sixpos/presentation/theme/web_theme_tokens.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 
-Future<void> showRecebimentoPagamentoWebDialog({
+Future<bool?> showRecebimentoPagamentoWebDialog({
   required BuildContext context,
   required bool somenteSelecao,
   required double valorTotalVenda,
@@ -53,7 +53,7 @@ Future<void> showRecebimentoPagamentoWebDialog({
   final bool reduceMotion =
       MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
-  await showGeneralDialog<void>(
+  return showGeneralDialog<bool>(
     context: context,
     barrierDismissible: false,
     barrierColor: Colors.transparent,
@@ -80,6 +80,9 @@ Future<void> showRecebimentoPagamentoWebDialog({
             descricoesFormasIniciais: descricoesFormasIniciais,
             recebimentoParcialInicial: recebimentoParcialInicial,
             onBack: () => Navigator.of(routeContext).maybePop(),
+            onEditarDivisao: formasPagamentoIniciais.isEmpty
+                ? null
+                : () => Navigator.of(routeContext).pop(true),
             onSelecaoConfirmada: onSelecaoConfirmada,
             onSuccess: () {
               onSuccess?.call();
@@ -140,6 +143,7 @@ class RecebimentoPagamentoWeb extends StatefulWidget {
     this.operacaoService,
     this.embedded = false,
     this.onBack,
+    this.onEditarDivisao,
     this.onSuccess,
     this.somenteSelecao = false,
     this.formasPagamentoIniciais = const <FormaPagamentoSelecionada>[],
@@ -160,6 +164,7 @@ class RecebimentoPagamentoWeb extends StatefulWidget {
   final OperacaoService? operacaoService;
   final bool embedded;
   final VoidCallback? onBack;
+  final VoidCallback? onEditarDivisao;
   final VoidCallback? onSuccess;
   final bool somenteSelecao;
   final List<FormaPagamentoSelecionada> formasPagamentoIniciais;
@@ -1800,7 +1805,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             OutlinedButton.icon(
               onPressed: _salvandoOperacao || _preparandoResumo
                   ? null
-                  : () => setState(() {
+                  : widget.onEditarDivisao ?? () => setState(() {
                       _revisandoRecebimento = false;
                       _formasPreparadas = null;
                     }),
