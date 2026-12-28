@@ -19,20 +19,17 @@ class VisualAssetManifestCacheService {
     required String environment,
     String? assetsVersion,
   }) async {
-    if (kIsWeb) return null;
-
-    final SharedPreferences preferences =
-        await SharedPreferences.getInstance();
-    final String? raw = preferences.getString(
-      _key(kind, companyId, environment),
-    );
-    if (raw == null || raw.isEmpty) return null;
-
     try {
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      final String? raw = preferences.getString(
+        _key(kind, companyId, environment),
+      );
+      if (raw == null || raw.isEmpty) return null;
+
       final dynamic decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
-      final Map<String, dynamic> envelope =
-          Map<String, dynamic>.from(decoded);
+      final Map<String, dynamic> envelope = Map<String, dynamic>.from(decoded);
       if (assetsVersion != null && envelope['assetsVersion'] != assetsVersion) {
         return null;
       }
@@ -54,35 +51,32 @@ class VisualAssetManifestCacheService {
     required Iterable<String> imageUrls,
     bool Function()? stillCurrent,
   }) async {
-    if (kIsWeb) return true;
-
-    final bool prefetched =
-        await SixVisualAssetsCache.prefetchAll(imageUrls);
+    final bool prefetched = await SixVisualAssetsCache.prefetchAll(imageUrls);
     if (!prefetched) return false;
 
-    final SharedPreferences preferences =
-        await SharedPreferences.getInstance();
-    final Map<String, dynamic> envelope = <String, dynamic>{
-      'environment': environment,
-      'assetsVersion': assetsVersion,
-      'savedAtUtc': DateTime.now().toUtc().toIso8601String(),
-      'payload': payload,
-    };
-    if (stillCurrent != null && !stillCurrent()) return false;
-    await preferences.setString(
-      _key(kind, companyId, environment),
-      jsonEncode(envelope),
-    );
+    try {
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      final Map<String, dynamic> envelope = <String, dynamic>{
+        'environment': environment,
+        'assetsVersion': assetsVersion,
+        'savedAtUtc': DateTime.now().toUtc().toIso8601String(),
+        'payload': payload,
+      };
+      if (stillCurrent != null && !stillCurrent()) return false;
+      await preferences.setString(
+        _key(kind, companyId, environment),
+        jsonEncode(envelope),
+      );
+    } catch (error) {
+      // Storage quota or private browsing must not block a valid response.
+      debugPrint('[VisualAssetsManifest] Falha ao persistir: $error');
+    }
     return true;
   }
 
-  Future<void> remove({
-    required String kind,
-    required String companyId,
-  }) async {
-    if (kIsWeb) return;
-    final SharedPreferences preferences =
-        await SharedPreferences.getInstance();
+  Future<void> remove({required String kind, required String companyId}) async {
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
     final String prefix =
         '${_prefix}_${kind.toLowerCase()}_'
         '${Uri.encodeComponent(companyId)}_';
@@ -96,15 +90,12 @@ class VisualAssetManifestCacheService {
   }
 
   Future<void> clearCompany(String companyId) async {
-    if (kIsWeb) return;
-    final SharedPreferences preferences =
-        await SharedPreferences.getInstance();
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
     final String token = '_${Uri.encodeComponent(companyId)}_';
     final List<String> keys = preferences
         .getKeys()
         .where(
-          (String key) =>
-              key.startsWith('${_prefix}_') && key.contains(token),
+          (String key) => key.startsWith('${_prefix}_') && key.contains(token),
         )
         .toList(growable: false);
     for (final String key in keys) {
@@ -112,11 +103,7 @@ class VisualAssetManifestCacheService {
     }
   }
 
-  String _key(
-    String kind,
-    String companyId,
-    String environment,
-  ) {
+  String _key(String kind, String companyId, String environment) {
     return '${_prefix}_${kind.toLowerCase()}_'
         '${Uri.encodeComponent(companyId)}_'
         '${environment.toUpperCase()}';

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/controllers/atendimento_mobile_assets_context_controller.dart';
 import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import '../components/mobile/six_mobile_action_card.dart';
 import '../navigation/mobile_navigation_controller.dart';
@@ -8,10 +9,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:sixpos/core/services/notificacao_service.dart';
-import 'package:sixpos/core/services/perfil_negocio_change_service.dart';
-import 'package:sixpos/core/services/perfil_negocio_service.dart';
-import 'package:sixpos/core/services/visual_asset_sync_service.dart';
-import 'package:sixpos/core/services/visual_asset_manifest_cache_service.dart';
 import 'package:sixpos/data/models/atendimento_mobile_assets_model.dart';
 import 'package:sixpos/data/models/usuario_model.dart';
 import 'package:sixpos/data/models/operational_procedure_flow_models.dart';
@@ -24,7 +21,6 @@ import 'package:sixpos/presentation/components/mobile_motion.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_app_bar_profile_action.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_page_shell.dart';
 import 'package:sixpos/presentation/components/mobile/six_mobile_reorderable_card.dart';
-import 'package:sixpos/presentation/components/six_visual_asset_shimmer.dart';
 import 'package:sixpos/presentation/controllers/mobile_card_order_preference_controller.dart';
 import 'package:sixpos/presentation/coordinators/operational_procedure_flow_coordinator.dart';
 import 'package:sixpos/presentation/screens/devolucoes_produtos_mobile_screen.dart';
@@ -33,7 +29,6 @@ import 'consulta_vendas_mobile_screen.dart';
 import 'pdv_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/operacoes_caixa_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/atendimentos_tecnicos_mobile_screen.dart';
-import 'package:sixpos/providers/empresa_provider.dart';
 
 import '../components/nav_bar_mobile.dart';
 
@@ -81,17 +76,8 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
   >
   _ordemCardsController;
   final NotificacaoService _notificacoes = NotificacaoService();
-  final PerfilNegocioService _perfilNegocioService = PerfilNegocioService();
-  final EmpresaProvider _empresaProvider = EmpresaProvider();
-  final VisualAssetSyncService _assetSync = VisualAssetSyncService.instance;
-  final VisualAssetManifestCacheService _manifestCache =
-      VisualAssetManifestCacheService.instance;
-  StreamSubscription<void>? _assetSyncSubscription;
-  StreamSubscription<String>? _profileSubscription;
-  AtendimentoMobileAssetsModel? _businessAssets;
-  bool _businessAssetsLoading = false;
-  int _businessAssetsLoadGeneration = 0;
-  String? _businessAssetsEmpresaId;
+  final _visuals = AtendimentoMobileAssetsContextController();
+
 
   SixMobileColorScheme get _colors => context.sixMobileColors;
   Color get _bg => _colors.background;
@@ -122,39 +108,21 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
           ..addListener(_aoAlterarOrdemDosCards)
           ..inicializar();
     _notificacoes.addListener(_onNotificacoesChanged);
-    if (!kIsWeb) {
-      _empresaProvider.addListener(_onEmpresaChanged);
-      _assetSyncSubscription = _assetSync.changes.listen((_) {
-        if (mounted) {
-          unawaited(_reloadBusinessAssetsWithShimmer());
-        }
-      });
-      _profileSubscription =
-          PerfilNegocioChangeService.instance.changes.listen((String companyId) {
-        if (mounted) {
-          unawaited(_onBusinessProfileChanged(companyId));
-        }
-      });
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          unawaited(_inicializarImagensGerenciadas());
-        }
-      });
-    }
+    _visuals
+      ..addListener(_onVisualsChanged)
+      ..initialize();
+  }
+
+  void _onVisualsChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _notificacoes.removeListener(_onNotificacoesChanged);
-    if (!kIsWeb) {
-      _empresaProvider.removeListener(_onEmpresaChanged);
-    }
-    ++_businessAssetsLoadGeneration;
-    _assetSyncSubscription?.cancel();
-    _assetSyncSubscription = null;
-    _profileSubscription?.cancel();
-    _profileSubscription = null;
-    _perfilNegocioService.dispose();
+    _visuals
+      ..removeListener(_onVisualsChanged)
+      ..dispose();
     _ordemCardsController
       ..removeListener(_aoAlterarOrdemDosCards)
       ..dispose();
@@ -165,137 +133,11 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _inicializarImagensGerenciadas() async {
-    final String empresaId;
-    try {
-      empresaId = await _perfilNegocioService.empresaAtual();
-    } on PerfilNegocioException {
-      // A sessão pode ter sido encerrada antes do primeiro quadro.
-      return;
-    }
-    if (!mounted) return;
-    await _assetSync.restoreLocalState();
-
-    final String? environment = _assetSync.environment;
-    if (environment != null) {
-      final Map<String, dynamic>? cached = await _manifestCache.load(
-        kind: 'atendimento_mobile',
-        companyId: empresaId,
-        environment: environment,
-      );
-      if (cached != null && mounted) {
-        try {
-          setState(() {
-            _businessAssetsEmpresaId = empresaId;
-            _businessAssets =
-                AtendimentoMobileAssetsModel.fromJson(cached);
-          });
-        } catch (error) {
-          debugPrint(
-            '[AtendimentoMobile] manifesto local inválido: $error',
-          );
-        }
-      }
-    }
-
-    await _assetSync.initialize();
-    // The shared version may already be current while this screen's saved
-    // manifest is older. Always reconcile it with the backend on entry.
-    if (mounted) {
-      await _reloadBusinessAssetsWithShimmer();
-    }
-  }
-
-  Future<void> _onBusinessProfileChanged(String companyId) async {
-    final String current = await _perfilNegocioService.empresaAtual();
-    if (!mounted || current != companyId) return;
-    await _manifestCache.remove(
-      kind: 'atendimento_mobile',
-      companyId: companyId,
-    );
-    await _reloadBusinessAssetsWithShimmer();
-  }
-
-  Future<void> _reloadBusinessAssetsWithShimmer() async {
-    if (!mounted || kIsWeb) return;
-    ++_businessAssetsLoadGeneration;
-    setState(() {
-      _businessAssets = null;
-      _businessAssetsEmpresaId = null;
-      _businessAssetsLoading = true;
-    });
-    await _carregarImagensDoPerfil();
-  }
-
-  Future<void> _carregarImagensDoPerfil() async {
-    final int generation = ++_businessAssetsLoadGeneration;
-    try {
-      final String empresaId = await _perfilNegocioService.empresaAtual();
-      final AtendimentoMobileAssetsModel resolved = await _perfilNegocioService
-          .atendimentoMobileAssets(empresaId);
-      if (!mounted || generation != _businessAssetsLoadGeneration) return;
-
-      final int fallbacks =
-          resolved.assets.where((item) => item.imagemFallback).length;
-      debugPrint(
-        '[AtendimentoMobile] Assets backend empresa=$empresaId '
-        'segmento=${resolved.perfilNegocio.perfil.segmentoPrincipal} '
-        'subsegmento=${resolved.perfilNegocio.perfil.subsegmento} '
-        'fallbacks=$fallbacks/${resolved.assets.length}',
-      );
-
-      final String environment = _assetSync.environment ?? 'LIVE';
-      final String version = _assetSync.version ?? '000000000000';
-      debugPrint('[AtendimentoMobile] ambiente=$environment versão=$version');
-      for (final item in resolved.assets) {
-        debugPrint('[AtendimentoMobile] slot=${item.slot} id=${item.id} '
-            'fallback=${item.imagemFallback}');
-      }
-      // Show the selected manifest immediately. Downloading other cards for
-      // offline use must not delay the newly published image.
-      setState(() {
-        _businessAssetsEmpresaId = empresaId;
-        _businessAssets = resolved;
-        _businessAssetsLoading = false;
-      });
-      await _manifestCache.prefetchAndSave(
-        kind: 'atendimento_mobile',
-        companyId: empresaId,
-        environment: environment,
-        assetsVersion: version,
-        payload: resolved.toJson(),
-        imageUrls: resolved.assets.map(
-          (AtendimentoMobileAssetModel item) => item.imagemUrl,
-        ),
-      );
-    } catch (error) {
-      if (!mounted || generation != _businessAssetsLoadGeneration) return;
-      debugPrint(
-        '[AtendimentoMobile] Falha ao carregar assets do backend: $error',
-      );
-      if (_businessAssets != null) return;
-      setState(() {
-        _businessAssets = null;
-        _businessAssetsEmpresaId = null;
-        _businessAssetsLoading = false;
-      });
-    }
-  }
-
-  void _onEmpresaChanged() {
-    if (!mounted || kIsWeb) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        unawaited(_reloadBusinessAssetsWithShimmer());
-      }
-    });
-  }
-
   AtendimentoMobileAssetModel? _businessAsset(AtendimentoMobileAssetSlot slot) {
     if (kIsWeb) return null;
     final current = context.read<ColaboradorAutorizacoesProvider?>()?.empresaIdCarregada;
-    if (current != null && current != _businessAssetsEmpresaId) return null;
-    return _businessAssets?.asset(slot);
+    if (current != null && current != _visuals.companyId) return null;
+    return _visuals.assets?.asset(slot);
   }
 
   String? _businessImageUrl(AtendimentoMobileAssetSlot slot) =>
@@ -380,9 +222,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
                     key: ValueKey(action.preferencia),
                     width: cardWidth,
                     height: cardHeight,
-                    child: _businessAssetsLoading
-                        ? const SixVisualAssetShimmer(borderRadius: 18)
-                        : SixStaggeredEntry(
+                    child: SixStaggeredEntry(
                             delay: Duration(milliseconds: 50 + index * 35),
                             child: SixMobileReorderableCard<
                               AtendimentoMobileCardPreferencia

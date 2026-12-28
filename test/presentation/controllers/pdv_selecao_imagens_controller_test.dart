@@ -245,8 +245,10 @@ void main() {
       state.initialize();
       await settle();
       expect(state.url('PRODUTO'), 'https://assets.example/local-a');
+      expect(state.carregando, isFalse);
       sync.publish('202611201800');
       await settle();
+      expect(state.url('PRODUTO'), 'https://assets.example/local-a');
       service.requests[1].complete({
         'PRODUTO': 'publicado',
         'SERVICO': 'reparo',
@@ -336,6 +338,5 @@ void main() {
       );
       expect(await read('a', 'DEV', 'v1'), {});
     },
-    skip: kIsWeb,
   );
 }

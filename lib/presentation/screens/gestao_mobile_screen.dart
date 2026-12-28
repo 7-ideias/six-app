@@ -437,9 +437,7 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
                       key: ValueKey(actions[index].preferencia),
                       width: itemWidth,
                       height: cardHeight,
-                      child: _businessVisuals.loading
-                          ? const SixVisualAssetShimmer(borderRadius: 18)
-                          : _buildReorderableHubCard(
+                      child: _buildReorderableHubCard(
                               action: actions[index],
                               index: index,
                               itemWidth: itemWidth,

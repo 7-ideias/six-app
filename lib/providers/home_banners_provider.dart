@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -19,7 +20,7 @@ class HomeBannersProvider extends ChangeNotifier {
            manifestCacheService ?? VisualAssetManifestCacheService.instance {
     _assetSubscription = _assetSyncService.changes.listen((_) {
       if (_disposed || _checkingVersion) return;
-      invalidar();
+      _cancelPending();
       unawaited(carregar(force: true));
     });
     _profileSubscription = PerfilNegocioChangeService.instance.changes.listen((
@@ -50,10 +51,7 @@ class HomeBannersProvider extends ChangeNotifier {
     final String current = await _service.empresaAtual();
     if (_disposed || current != companyId) return;
 
-    invalidar();
-    _empresaId = companyId;
-    _carregando = true;
-    _notify();
+    _cancelPending();
     await _manifestCacheService.remove(
       kind: 'home_mobile',
       companyId: companyId,
@@ -105,12 +103,12 @@ class HomeBannersProvider extends ChangeNotifier {
             kind: 'home_mobile',
             companyId: empresaId,
             environment: environment,
-            assetsVersion: _assetSyncService.version,
           );
           if (cached != null && !_disposed && geracao == _geracao) {
             try {
               _empresaId = empresaId;
-              _dados = HomeBannersModel.fromJson(cached);
+              // A permissão de edição depende da sessão atual, nunca do cache.
+              _dados = HomeBannersModel.fromJson(_visualManifest(cached));
               restored = true;
               _notify();
             } catch (error) {
@@ -125,24 +123,28 @@ class HomeBannersProvider extends ChangeNotifier {
       final bool versionChanged = await _assetSyncService.initialize();
       if (_disposed || geracao != _geracao) return;
       _checkingVersion = false;
-      if (!force && restored && !versionChanged) {
-        return;
-      }
-      if (!force &&
+      if (!force && !restored &&
           _empresaId == empresaId &&
           _dados != null &&
           !versionChanged) {
         return;
       }
 
-      _carregando = _dados == null;
+      iniciouLoading = _dados == null;
+      _carregando = iniciouLoading;
       _erro = null;
-      iniciouLoading = true;
-      _notify();
+      if (iniciouLoading) _notify();
 
       final HomeBannersModel dados = await _service.banners(empresaId);
       if (_disposed || geracao != _geracao) return;
 
+      if (_dados != null &&
+          _dados!.perfilNegocio.podeEditar == dados.perfilNegocio.podeEditar &&
+          jsonEncode(_visualManifest(_dados!.toJson())) ==
+              jsonEncode(_visualManifest(dados.toJson()))) {
+        _attempt = 0;
+        return;
+      }
       final String environment = _assetSyncService.environment ?? 'LIVE';
       final String version = _assetSyncService.version ?? '000000000000';
       final bool cached = await _manifestCacheService.prefetchAndSave(
@@ -150,7 +152,7 @@ class HomeBannersProvider extends ChangeNotifier {
         companyId: empresaId,
         environment: environment,
         assetsVersion: version,
-        payload: dados.toJson(),
+        payload: _visualManifest(dados.toJson()),
         stillCurrent: () => !_disposed && geracao == _geracao,
         imageUrls: dados.banners.expand(
           (BannerHomeModel item) => <String>[
@@ -164,6 +166,7 @@ class HomeBannersProvider extends ChangeNotifier {
 
       _empresaId = empresaId;
       _dados = dados;
+      if (!iniciouLoading) _notify();
       _attempt = 0;
     } catch (error) {
       if (_disposed || geracao != _geracao) return;
@@ -180,7 +183,11 @@ class HomeBannersProvider extends ChangeNotifier {
           }
         });
       }
-      _notify();
+      if (_dados == null) {
+        _notify();
+      } else {
+        _erro = null;
+      }
     } finally {
       if (!_disposed && geracao == _geracao) _checkingVersion = false;
       if (!_disposed &&
@@ -192,12 +199,24 @@ class HomeBannersProvider extends ChangeNotifier {
     }
   }
 
-  void invalidar() {
+  Map<String, dynamic> _visualManifest(Map<String, dynamic> data) => {
+    'perfilNegocio': {
+      'perfil': <String, dynamic>{},
+      'configurado': (data['perfilNegocio'] as Map)['configurado'] == true,
+    },
+    'banners': data['banners'],
+  };
+
+  void _cancelPending() {
     _retry?.cancel();
     _pending = null;
     _attempt = 0;
     _checkingVersion = false;
     ++_geracao;
+  }
+
+  void invalidar() {
+    _cancelPending();
     _empresaId = null;
     _dados = null;
     _erro = null;

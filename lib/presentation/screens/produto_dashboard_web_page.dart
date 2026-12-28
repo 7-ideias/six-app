@@ -986,14 +986,7 @@ class _CatalogModuleCard extends StatelessWidget {
     final String? resolvedUrl = page == null
         ? null
         : assets.assets?.asset(page)?.imagemUrl;
-    final String? version = assets.assetsVersion;
-    final Uri? uri = resolvedUrl == null ? null : Uri.parse(resolvedUrl);
-    final String? url = uri == null
-        ? null
-        : uri.replace(queryParameters: <String, String>{
-            ...uri.queryParameters,
-            if (version != null) 'v': version,
-          }).toString();
+    final String? url = resolvedUrl;
     final Widget unavailable = ColoredBox(
       color: tokens.surfaceMuted,
       child: Center(child: Icon(data.icon, color: tokens.mutedText, size: 36)),

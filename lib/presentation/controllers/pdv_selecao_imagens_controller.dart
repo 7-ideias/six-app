@@ -74,7 +74,7 @@ class PdvSelecaoImagensController extends ChangeNotifier {
     ++_generation;
     _company = null;
     _setUrls(const {}, carregando: empresa != null);
-    if (empresa != null) unawaited(_load());
+    if (empresa != null) unawaited(_load(restore: true));
   }
 
   Future<void> _load({bool restore = false}) async {
@@ -103,7 +103,6 @@ class PdvSelecaoImagensController extends ChangeNotifier {
             kind: _kind,
             companyId: company,
             environment: env,
-            assetsVersion: version,
           );
           if (!current()) return;
           if (saved != null) {
@@ -111,7 +110,6 @@ class PdvSelecaoImagensController extends ChangeNotifier {
               pdvSelecaoUrls(saved, keys: cadastroProduto
                   ? _cadastroKeys
                   : frenteCaixa ? frenteCaixaImageKeys : const ['PRODUTO', 'SERVICO']),
-              carregando: true,
             );
           }
         } catch (error) {
@@ -121,21 +119,28 @@ class PdvSelecaoImagensController extends ChangeNotifier {
       }
       final urls = await _buscar(company);
       if (!current()) return;
-      _setUrls(urls);
+      if (mapEquals(_urls, urls) && !_carregando) return;
+      final previous = _urls;
+      if (previous.isEmpty) _setUrls(urls);
       if (env != null && version != null) {
-        await _cache.prefetchAndSave(
+        final ready = await _cache.prefetchAndSave(
           kind: _kind,
           companyId: company,
           environment: env,
           assetsVersion: version,
           payload: urls,
-          imageUrls: urls.values,
+          imageUrls: urls.values.where((url) => !previous.containsValue(url)),
           stillCurrent: current,
         );
+        if (!ready && previous.isNotEmpty && urls.isNotEmpty) return;
       }
+      if (current()) _setUrls(urls);
     } catch (error) {
       if (current()) {
-        _setUrls(_urls);
+        final denied = error is PerfilNegocioException &&
+            (error.statusCode == 401 || error.statusCode == 403 ||
+                error.code == 'CONTEXTO_EMPRESA_ALTERADO');
+        _setUrls(denied ? const {} : _urls);
         debugPrint('[PDV] Falha ao carregar imagens do seletor: $error');
       }
     }

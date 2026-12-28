@@ -131,6 +131,21 @@ class WebHeaderAssetsModel {
     );
   }
 
+  // Only visual data is persisted in the browser.
+  Map<String, dynamic> toVisualManifest() => {
+    'appearance': appearance.toJson(),
+    'assets': [
+      for (final item in assets)
+        {
+          'id': item.id,
+          'pagina': item.pagina.backendCode,
+          'imagemUrl': item.imagemUrl,
+          'modoExibicao': item.modoExibicao.backendCode,
+          'imagemFallback': item.imagemFallback,
+        },
+    ],
+  };
+
   WebHeaderAssetModel? asset(WebHeaderAssetPage pagina) {
     for (final WebHeaderAssetModel item in assets) {
       if (item.pagina == pagina) return item;
