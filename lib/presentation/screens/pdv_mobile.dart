@@ -7,7 +7,6 @@ import 'package:sixpos/core/services/controle_recebimento.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
 import 'package:sixpos/core/utils/sale_amounts.dart';
 import 'package:sixpos/core/services/operator_lock.dart';
-import 'package:sixpos/presentation/components/operator_lock_gate.dart';
 import 'package:sixpos/presentation/components/gestao_catalogo_six.dart' show confirmarCatalogo;
 import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
@@ -174,11 +173,6 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       Theme.of(context).brightness == Brightness.dark
           ? const Color(0xFFF59E0B)
           : const Color(0xFF92400E);
-
-  Color get _successColor =>
-      Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF34D399)
-          : const Color(0xFF047857);
 
   @override
   void initState() {
@@ -1156,8 +1150,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       initialContentSpacing: 4,
       scrollEffectOffset: 24,
       scrolledSurfaceOpacity: 0.66,
-      actions: escolha || (!skeleton && _aguardandoCaixaParaVenda) ? const <Widget>[LockCashButton()] : <Widget>[
-        const LockCashButton(),
+      actions: escolha || (!skeleton && _aguardandoCaixaParaVenda) ? const <Widget>[] : <Widget>[
         BotaoAutorizacoes(venda:_autorizada,incluir:_adicionarProdutoSelecionado),
         IconButton(
           tooltip: context.t('pdv.addProductOrService'),
@@ -1195,7 +1188,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
                     padding: EdgeInsets.fromLTRB(gap, topInset, gap, gap),
                     child: Column(
                       children: [
-                        if (receber) ...[
+                        if (receber && !_caixaAbertoParaVenda) ...[
                           _buildSessaoCaixaMobileChip(alignLeft: false),
                           const SizedBox(height: gap),
                         ],
@@ -1712,8 +1705,10 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
               ),
             ],
           ),
-          SizedBox(height: 12),
-          if (_podeReceber) _buildSessaoCaixaMobileChip(),
+          if (_podeReceber && !_caixaAbertoParaVenda) ...[
+            const SizedBox(height: 12),
+            _buildSessaoCaixaMobileChip(),
+          ],
           SizedBox(height: 16),
           Row(
             children: <Widget>[
@@ -1895,17 +1890,6 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
     return Align(alignment: Alignment.centerLeft, child: badge);
   }
 
-  Widget _buildSessaoAtivaOverlayBadge() {
-    if (_carregandoSessaoCaixa && _podeReceber) {
-      return const _PdvSkeletonLine(width: 84, height: 26);
-    }
-    if (!_caixaAbertoParaVenda) {
-      return SizedBox.shrink();
-    }
-
-    return _buildSessaoCaixaMobileChip(alignLeft: false);
-  }
-
   Widget _buildSessionBadgeIcon({
     required IconData icon,
     required Color iconColor,
@@ -1934,11 +1918,12 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
             ),
             child: Icon(icon, color: iconColor, size: iconSize),
           ),
-          Positioned(
-            top: -8,
-            right: -76,
-            child: _buildSessaoAtivaOverlayBadge(),
-          ),
+          if (_carregandoSessaoCaixa && _podeReceber)
+            const Positioned(
+              top: -8,
+              right: -76,
+              child: _PdvSkeletonLine(width: 84, height: 26),
+            ),
         ],
       ),
     );
@@ -2036,16 +2021,11 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       );
     }
 
-    final bool aberta = _sessaoCaixaAberta(sessao);
-    final Color successColor = _successColor;
-    final Color warningColor = _warningColor;
-    final Color foreground = aberta ? successColor : warningColor;
-
     return _SessaoCaixaMobileView(
-      label: _labelSessaoCaixa(sessao, l10n),
-      foregroundColor: foreground,
-      backgroundColor: _withAlpha(foreground, aberta ? 0.11 : 0.10),
-      borderColor: _withAlpha(foreground, aberta ? 0.16 : 0.18),
+      label: l10n?.pdvCashSessionClosed ?? 'Sessão fechada',
+      foregroundColor: _warningColor,
+      backgroundColor: _withAlpha(_warningColor, 0.10),
+      borderColor: _withAlpha(_warningColor, 0.18),
     );
   }
 
@@ -2056,12 +2036,6 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
         status == 'active' ||
         status == 'ativa' ||
         status == 'true';
-  }
-
-  String _labelSessaoCaixa(CaixaSessao sessao, AppLocalizations? l10n) {
-    return _sessaoCaixaAberta(sessao)
-        ? (l10n?.pdvWebSessionActive ?? 'Sessão ativa')
-        : (l10n?.pdvCashSessionClosed ?? 'Sessão fechada');
   }
 
   Widget _buildMinimalShoppingIllustration() {

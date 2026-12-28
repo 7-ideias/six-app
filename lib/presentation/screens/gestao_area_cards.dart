@@ -126,15 +126,24 @@ class _AreaCardsState extends State<_AreaCards> {
     };
     return SafeArea(
       top: false,
-      child: ListView(
+      child: LayoutBuilder(
+        builder: (context, viewport) => ListView(
         controller: widget.controller,
         padding: EdgeInsets.fromLTRB(16, widget.topInset + 8, 16, 24),
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              final width = (constraints.maxWidth - 12) / 2;
+              final halfWidth = (constraints.maxWidth - 12) / 2;
+              final width = cards.length == 1 && widget.area != GestaoMobileArea.pessoas
+                  ? constraints.maxWidth : halfWidth;
               final scale = MediaQuery.textScalerOf(context).scale(1);
-              final height = width * 1.12 + (scale - 1).clamp(0.0, 2.0) * 48;
+              final minimum = halfWidth * 1.12 + (scale - 1).clamp(0.0, 2.0) * 48;
+              final rows = (cards.length + 1) ~/ 2;
+              final available = viewport.maxHeight - widget.topInset - 8 - 24;
+              final fill = widget.area != GestaoMobileArea.pessoas &&
+                  rows > 0 && viewport.hasBoundedHeight;
+              final perRow = fill ? (available - 12 * (rows - 1)) / rows : minimum;
+              final height = perRow > minimum ? perRow : minimum;
               return ListenableBuilder(
                 listenable: Listenable.merge([order, assets]),
                 builder: (context, _) {
@@ -193,6 +202,7 @@ class _AreaCardsState extends State<_AreaCards> {
               ),
             ),
         ],
+        ),
       ),
     );
   }

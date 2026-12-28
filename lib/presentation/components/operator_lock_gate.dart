@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/auth_service.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -125,7 +126,7 @@ class _OperatorLockGateState extends State<OperatorLockGate> with WidgetsBinding
           key: ValueKey(_lock.generation),
           onGenerateRoute: (_) => PageRouteBuilder<void>(
             transitionDuration: Duration.zero,
-            pageBuilder: (_, __, ___) => _LockScreen(exit: widget.exit),
+            pageBuilder: (_, __, ___) => OperatorLockScreen(exit: widget.exit),
           ),
         )),
       ]);
@@ -133,14 +134,14 @@ class _OperatorLockGateState extends State<OperatorLockGate> with WidgetsBinding
   );
 }
 
-class _LockScreen extends StatefulWidget {
-  const _LockScreen({required this.exit});
+class OperatorLockScreen extends StatefulWidget {
+  const OperatorLockScreen({super.key, required this.exit});
   final Future<void> Function() exit;
   @override
-  State<_LockScreen> createState() => _LockScreenState();
+  State<OperatorLockScreen> createState() => _LockScreenState();
 }
 
-class _LockScreenState extends State<_LockScreen> {
+class _LockScreenState extends State<OperatorLockScreen> {
   final pin = TextEditingController();
   final repeat = TextEditingController();
   final email = TextEditingController();
@@ -159,6 +160,19 @@ class _LockScreenState extends State<_LockScreen> {
 
   String t(String key) => context.t('lock.$key');
 
+  bool get webPassword => kIsWeb && !_lock.protected && !_lock.changing;
+  bool get confirmIdentity => reset || webPassword;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      AuthService().getUserEmail().then((value) {
+        if (mounted && email.text.isEmpty && value != null) email.text = value;
+      });
+    }
+  }
+
   bool get reset => (_lock.requiredSetup && _lock.challenge != null) ||
       (_lock.enrolled && (recover || _lock.changing || (_lock.protected && _lock.failures >= 5)));
   bool get creating => reset || !_lock.enrolled && (_lock.requiredSetup || _lock.changing);
@@ -168,6 +182,7 @@ class _LockScreenState extends State<_LockScreen> {
   }
 
   bool _valid() {
+    if (webPassword) return true;
     if (pin.text.length != 6 || (creating && pin.text != repeat.text)) {
       _error(creating ? 'invalid' : 'digits');
       return false;
@@ -178,10 +193,10 @@ class _LockScreenState extends State<_LockScreen> {
   Future<void> _submit({String? googleId}) async {
     if (!_valid() || _lock.busy) return;
     setState(() => localError = null);
-    final action = reset ? 'redefinir' : creating ? 'cadastrar' : 'desbloquear';
+    final action = webPassword ? 'desbloquear-web' : reset ? 'redefinir' : creating ? 'cadastrar' : 'desbloquear';
     final ok = await _lock.submit(action, {
-      'pin': pin.text,
-      if (reset && googleId == null) ...{'login': email.text.trim(), 'senha': password.text},
+      if (!webPassword) 'pin': pin.text,
+      if (confirmIdentity && googleId == null) ...{'login': email.text.trim(), 'senha': password.text},
       if (googleId != null) 'googleId': googleId,
     });
     if (!mounted) return;
@@ -252,15 +267,17 @@ class _LockScreenState extends State<_LockScreen> {
         Padding(padding: const EdgeInsets.only(top: 12), child: Text(t('limit'))),
       if (reset && _lock.failures >= 5)
         Padding(padding: const EdgeInsets.only(top: 14), child: Text(t('attempts'))),
-      if (_lock.protected || _lock.changing) ...[
-        _pin(pin, creating ? 'new' : 'pin'),
+      if (kIsWeb || _lock.protected || _lock.changing) ...[
+        if (!webPassword) _pin(pin, creating ? 'new' : 'pin'),
         if (creating) _pin(repeat, 'repeat'),
-        if (reset && !useGoogle) ...[
+        if (confirmIdentity && !useGoogle) ...[
           const SizedBox(height: 16),
           TextField(inputFormatters: [const LimiteEntrada(LimiteEntrada.email)], controller: email, enabled: !_lock.busy, keyboardType: TextInputType.emailAddress,
             decoration: InputDecoration(labelText: t('login'), border: const OutlineInputBorder())),
           const SizedBox(height: 12),
           TextField(inputFormatters: [const LimiteEntrada(LimiteEntrada.senha)], controller: password, enabled: !_lock.busy, obscureText: true,
+            autofocus: webPassword,
+            onSubmitted: webPassword ? (_) => _submit() : null,
             decoration: InputDecoration(labelText: t('password'), border: const OutlineInputBorder())),
         ],
         const SizedBox(height: 16),
@@ -268,14 +285,14 @@ class _LockScreenState extends State<_LockScreen> {
           onPressed: _lock.busy ? null : () => _submit(),
           child: Text(creating ? context.t('common.save') : t('unlock')),
         ),
-        if (reset && !useGoogle)
+        if (confirmIdentity && !useGoogle)
           TextButton(onPressed: _lock.busy ? null : _google, child: Text(t('google'))),
         if (useGoogle) ...[
           const Center(child: WebGoogleSignInButton()),
           TextButton(onPressed: _lock.busy ? null : () => setState(() => useGoogle = false),
             child: Text(context.t('common.back'))),
         ],
-        if (_lock.changing || (_lock.enrolled && _lock.failures < 5 && !useGoogle))
+        if (_lock.changing || (!webPassword && _lock.enrolled && _lock.failures < 5 && !useGoogle))
           TextButton(
             onPressed: _lock.busy ? null : () {
               if (_lock.changing) { _lock.changePin(); return; }

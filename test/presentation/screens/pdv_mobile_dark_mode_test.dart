@@ -60,6 +60,8 @@ void main() {
         assistencia: true,
         size: const Size(390, 844),
       );
+      expect(find.text('Sessão ativa'), findsNothing);
+      expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
       Rect card(String title) => tester.getRect(find.widgetWithText(Card, title));
       final venda = card('Nova venda');
       final assistencia = card('Nova assistência técnica');

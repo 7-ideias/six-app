@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/mobile/six_mobile_action_card.dart';
 import 'package:sixpos/presentation/screens/financeiro_resumo_mobile_screen.dart';
 import 'package:sixpos/data/models/agenda_financeira_lancamento_model.dart';
 import 'dart:convert';
@@ -43,6 +44,21 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     UsuarioProvider().clear();
   });
+
+  for (final brightness in Brightness.values) {
+    for (final area in [GestaoMobileArea.catalogo, GestaoMobileArea.financeiro]) {
+      testWidgets('$area preenche a altura disponível em $brightness', (tester) async {
+        await _pumpGestao(tester, area: area, brightness: brightness,
+            colaboradorProvider: area == GestaoMobileArea.financeiro ? _FinanceAccessProvider() : null);
+        final cards = find.byType(SixMobileActionCard);
+        expect(cards, findsNWidgets(area == GestaoMobileArea.catalogo ? 4 : 2));
+        final last = tester.getRect(cards.last);
+        expect(last.bottom, closeTo(tester.getRect(find.byType(ListView)).bottom - 24, 1));
+        expect(last.size, tester.getSize(cards.first));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   testWidgets('exibe hub com quatro áreas e direciona sem seletor ou loading', (
     WidgetTester tester,
@@ -384,6 +400,7 @@ void main() {
       await _pumpGestao(tester, area: GestaoMobileArea.financeiro, brightness: theme,
           colaboradorProvider: _FinanceAccessProvider(personal: false), navigations: navigations);
       expect(find.text('Pessoal'), findsNothing);
+      expect(tester.getSize(find.byType(SixMobileActionCard)).width, 358);
       await tester.tap(find.byKey(const ValueKey<String>('EMPRESA')));
       expect(navigations, contains('FinanceiroResumoMobileScreen:EMPRESA'));
       expect(tester.takeException(), isNull);

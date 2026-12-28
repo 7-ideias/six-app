@@ -1,4 +1,5 @@
 import 'mobile_realtime_status.dart';
+import 'package:sixpos/presentation/navigation/mobile_navigation_controller.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'dart:ui';
 
@@ -36,6 +37,7 @@ class SixMobilePageShell extends StatefulWidget {
     this.bottomNavigationBar,
     this.titleTextStyle,
     this.scrollController,
+    this.menuTabIndex,
     this.backgroundBuilder,
     this.toolbarHeight = 52,
     this.initialContentSpacing = 8,
@@ -60,6 +62,7 @@ class SixMobilePageShell extends StatefulWidget {
   final Widget? bottomNavigationBar;
   final TextStyle? titleTextStyle;
   final ScrollController? scrollController;
+  final int? menuTabIndex;
   final SixMobileBodyBuilder bodyBuilder;
   final SixMobileBackgroundBuilder? backgroundBuilder;
   final ValueChanged<double>? onScrollProgressChanged;
@@ -88,6 +91,22 @@ class _SixMobilePageShellState extends State<SixMobilePageShell> {
   final ValueNotifier<double> _scrollProgress = ValueNotifier<double>(0);
   ScrollController? _internalScrollController;
   late ScrollController _activeScrollController;
+  int? _previousTab;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.menuTabIndex == null) return;
+    final current = MobileNavigationScope.maybeOf(context)?.value;
+    if (current == widget.menuTabIndex && _previousTab != null && current != _previousTab) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _previousTab == widget.menuTabIndex && _activeScrollController.hasClients) {
+          _activeScrollController.jumpTo(_activeScrollController.position.minScrollExtent);
+        }
+      });
+    }
+    _previousTab = current;
+  }
 
   @override
   void initState() {

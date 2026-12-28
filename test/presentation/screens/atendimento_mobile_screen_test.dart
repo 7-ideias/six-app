@@ -40,6 +40,21 @@ void main() {
     UsuarioProvider().clear();
   });
 
+  testWidgets('Atendimento volta ao topo ao retornar pela barra', (tester) async {
+    final tabs = MobileNavigationController(initialIndex: MobileNavigationController.serviceIndex);
+    addTearDown(tabs.dispose);
+    await _pumpAtendimento(tester, size: const Size(390, 540), tabs: tabs);
+    final controller = tester.widget<ListView>(find.byType(ListView)).controller!;
+    controller.jumpTo(140);
+    await tester.pump();
+    expect(controller.offset, greaterThan(0));
+    tabs.select(MobileNavigationController.catalogIndex);
+    await tester.pump();
+    tabs.select(MobileNavigationController.serviceIndex);
+    await tester.pumpAndSettle();
+    expect(controller.offset, 0);
+  });
+
   testWidgets('a barra abre os cinco destinos e mantém a aba ativa', (tester) async {
     final controller = MobileNavigationController();
     addTearDown(controller.dispose);
@@ -535,6 +550,7 @@ void _expectActionCardHierarchy(WidgetTester tester) {
 
 Future<List<String>> _pumpAtendimento(
   WidgetTester tester, {
+  MobileNavigationController? tabs,
   bool consultar = true,
   bool consultarCompras = true,
   Size size = const Size(390, 900),
@@ -567,6 +583,7 @@ Future<List<String>> _pumpAtendimento(
       darkTheme: ThemeData.dark(useMaterial3: true),
       themeMode:
           brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+      builder: (_, child) => tabs == null ? child! : MobileNavigationScope(controller: tabs, child: child!),
       home: MediaQuery(
         data: MediaQueryData(
           disableAnimations: true,

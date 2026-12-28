@@ -250,6 +250,7 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
         ? NavBarMobile(initialIndex: tabIndex)
         : null;
     final Widget shell = SixMobilePageShell(
+      menuTabIndex: widget.tabIndex,
       title:
           isHub
               ? context.t('gestao.title', fallback: 'Gestão')

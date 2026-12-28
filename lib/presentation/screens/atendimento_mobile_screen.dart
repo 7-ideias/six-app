@@ -316,6 +316,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
   @override
   Widget build(BuildContext context) {
     return SixMobilePageShell(
+      menuTabIndex: MobileNavigationController.serviceIndex,
       title: _txt('atendimento.mobile.title', 'Atendimento'),
       enableAnimatedBackground: false,
       backgroundColor: _bg,

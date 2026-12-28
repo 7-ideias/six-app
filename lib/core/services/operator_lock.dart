@@ -143,7 +143,7 @@ class OperatorLock extends ChangeNotifier {
       _apply(result);
       _lastActivity = prefs.getInt('$key.activity') ?? _now;
       if (challenge == null && (prefs.getBool(key) == true || _expired)) {
-        final lock = await _send('bloquear', {});
+        final lock = await _send(kIsWeb ? 'bloquear-web' : 'bloquear', {});
         if (rev != _revision) return;
         _apply(lock);
       }
@@ -216,7 +216,7 @@ class OperatorLock extends ChangeNotifier {
         await _storage.delete(key: key);
       }
       if (rev != _revision) return;
-      final data = await _send('bloquear', {});
+      final data = await _send(kIsWeb ? 'bloquear-web' : 'bloquear', {});
       if (rev != _revision) return;
       _apply(data);
     } catch (_) {

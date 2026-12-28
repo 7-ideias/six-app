@@ -780,84 +780,60 @@ extension _PdvWeb on _PaginaPrincipalWebState {
               ],
             ),
           ),
-          Wrap(
-            spacing: 4,
-            children: <Widget>[
-              if (_podeReceberPdv)
-              Tooltip(
-                message: context.t(
-                  'pdv.openCashOperations',
-                  fallback: 'Operações de caixa',
-                ),
-                child: Semantics(
-                  button: true,
-                  label: context.t(
-                    'pdv.openCashOperations',
-                    fallback: 'Operações de caixa',
+          Flexible(
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
+              children: <Widget>[
+                if (_podeReceberPdv)
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        _abrirOperacoesCaixa(retorno: ModuloCentralPDV.vendas),
+                    icon: const Icon(Icons.point_of_sale_rounded),
+                    label: Text(
+                      context.t(
+                        'web.navigation.operations.cash',
+                        fallback: 'Operações de caixa',
+                      ),
+                    ),
+                    style: _pdvOutlinedCtaStyle(),
                   ),
-                  child: IconButton(
-                    onPressed:
-                        () => _abrirOperacoesCaixa(
-                          retorno: ModuloCentralPDV.vendas,
-                        ),
-                    constraints: const BoxConstraints(
-                      minWidth: 42,
-                      minHeight: 42,
-                    ),
-                    icon: Icon(
-                      Icons.point_of_sale_rounded,
-                      color: _pdvTheme.iconColor,
-                    ),
-                  ),
-                ),
-              ),
-              const LockCashButton(),
-          Tooltip(
-            message: expandido ? (l10n?.pdvWebExitExpandedModeAction ??
-                            'Sair do modo expandido')
-                        : (l10n?.pdvWebExpandModeAction ??
-                            'Expandir frente de caixa'),
-                child: Semantics(
-                  button: true,
-                  label:
-                      expandido
-                          ? (l10n?.pdvWebExitExpandedModeAction ??
-                              'Sair do modo expandido')
-                          : (l10n?.pdvWebExpandModeAction ??
-                              'Expandir frente de caixa'),
-                  child: IconButton(
-                    onPressed: _alternarModoExpandidoFrenteCaixa,
-                    constraints: const BoxConstraints(
-                      minWidth: 42,
-                      minHeight: 42,
-                    ),
-                    icon: Icon(
-                      expandido ? Icons.fullscreen_exit : Icons.fullscreen,
-                      color: _pdvTheme.iconColor,
+
+                const LockCashButton(),
+                Tooltip(
+                  message: expandido
+                      ? (l10n?.pdvWebExitExpandedModeAction ?? 'Sair do modo expandido')
+                      : (l10n?.pdvWebExpandModeAction ?? 'Expandir frente de caixa'),
+                  child: Semantics(
+                    button: true,
+                    label: expandido
+                        ? (l10n?.pdvWebExitExpandedModeAction ?? 'Sair do modo expandido')
+                        : (l10n?.pdvWebExpandModeAction ?? 'Expandir frente de caixa'),
+                    child: IconButton(
+                      onPressed: _alternarModoExpandidoFrenteCaixa,
+                      constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
+                      icon: Icon(
+                        expandido ? Icons.fullscreen_exit : Icons.fullscreen,
+                        color: _pdvTheme.iconColor,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Tooltip(
-                message:
-                    l10n?.pdvWebCloseFrontDeskAction ??
-                    'Fechar frente de caixa',
-                child: Semantics(
-                  button: true,
-                  label:
-                      l10n?.pdvWebCloseFrontDeskAction ??
-                      'Fechar frente de caixa',
-                  child: IconButton(
-                    onPressed: _confirmarFecharFrenteCaixa,
-                    constraints: const BoxConstraints(
-                      minWidth: 42,
-                      minHeight: 42,
+                Tooltip(
+                  message: l10n?.pdvWebCloseFrontDeskAction ?? 'Fechar frente de caixa',
+                  child: Semantics(
+                    button: true,
+                    label: l10n?.pdvWebCloseFrontDeskAction ?? 'Fechar frente de caixa',
+                    child: IconButton(
+                      onPressed: _confirmarFecharFrenteCaixa,
+                      constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
+                      icon: Icon(Icons.close, color: _pdvTheme.iconColor),
                     ),
-                    icon: Icon(Icons.close, color: _pdvTheme.iconColor),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -2479,21 +2455,6 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                   color: _pdvTheme.secondaryText,
                   fontWeight: FontWeight.w700,
                 ),
-              ),
-
-              if (_podeReceberPdv)
-              OutlinedButton.icon(
-                onPressed:
-                    () =>
-                        _abrirOperacoesCaixa(retorno: ModuloCentralPDV.vendas),
-                icon: const Icon(Icons.point_of_sale_rounded),
-                label: Text(
-                  context.t(
-                    'pdv.openCashOperations',
-                    fallback: 'Operações de caixa',
-                  ),
-                ),
-                style: _pdvOutlinedCtaStyle(),
               ),
 
               if (_podeReceberPdv && !escolha)
