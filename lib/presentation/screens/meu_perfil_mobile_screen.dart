@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/campo_nome_de_guerra.dart';
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/operator_lock_gate.dart';
 import 'meus_comercios_mobile.dart';
@@ -39,6 +41,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
   final TextEditingController _sobrenomeController = TextEditingController();
   final TextEditingController _cpfController = TextEditingController();
   final TextEditingController _registroController = TextEditingController();
+  final _apelidoKey = GlobalKey<FormFieldState<String>>();
   final TextEditingController _nomeDeGuerraController = TextEditingController();
   final TextEditingController _celularController = TextEditingController();
   final TextEditingController _rgController = TextEditingController();
@@ -157,6 +160,14 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
   }
 
   Future<void> _salvarPerfil() async {
+    if (!NomeDeGuerra.valido(_nomeDeGuerraController.text)) {
+      _apelidoKey.currentState?.validate();
+      final campo = _apelidoKey.currentContext;
+      if (campo != null) {
+        await Scrollable.ensureVisible(campo, alignment: 0.4);
+      }
+      return;
+    }
     if (_salvando) {
       return;
     }
@@ -186,7 +197,7 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
       registroProfissional: _registroController.text.trim(),
       email: usuarioAtual.email,
       foto: usuarioAtual.foto,
-      nomeDeGuerra: _nomeDeGuerraController.text.trim(),
+      nomeDeGuerra: NomeDeGuerra.normalizar(_nomeDeGuerraController.text),
       celular: _celularController.text.trim(),
       senha: usuarioAtual.senha,
       salt: usuarioAtual.salt,
@@ -748,13 +759,12 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
                 ),
               ),
               _fieldSpacing(
-                _buildTextField(
-                  limite: 80,
-                  context: context,
+                CampoNomeDeGuerra(
                   controller: _nomeDeGuerraController,
-                  label: _t('perfil.nickname', 'Nome de guerra'),
-                  icon: Icons.account_circle_outlined,
-                  textCapitalization: TextCapitalization.characters,
+                  decoration: _inputDecoration(context, context.t('nickname.label'), icon: Icons.account_circle_outlined),
+                  fieldKey: _apelidoKey,
+                  enabled: !_salvando,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: SixMobilePalette.titleText, fontWeight: FontWeight.w600),
                 ),
               ),
               _fieldSpacing(

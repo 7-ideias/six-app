@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/campo_nome_de_guerra.dart';
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/operator_lock_gate.dart';
 import 'meus_comercios_web.dart';
@@ -154,6 +156,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
   final TextEditingController _sobrenomeController = TextEditingController();
   final TextEditingController _cpfController = TextEditingController();
   final TextEditingController _registroController = TextEditingController();
+  final _apelidoKey = GlobalKey<FormFieldState<String>>();
   final TextEditingController _nomeDeGuerraController = TextEditingController();
   final TextEditingController _celularController = TextEditingController();
   final TextEditingController _rgController = TextEditingController();
@@ -486,6 +489,14 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
   }
 
   Future<void> _salvarPerfil() async {
+    if (!NomeDeGuerra.valido(_nomeDeGuerraController.text)) {
+      _apelidoKey.currentState?.validate();
+      final campo = _apelidoKey.currentContext;
+      if (campo != null) {
+        await Scrollable.ensureVisible(campo, alignment: 0.4);
+      }
+      return;
+    }
     final UsuarioModel? usuarioAtual = _usuarioProvider.usuario;
     if (usuarioAtual == null) {
       _mostrarMensagem(
@@ -504,7 +515,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
       registroProfissional: _registroController.text,
       email: usuarioAtual.email,
       foto: _fotoSelecionada ?? usuarioAtual.foto,
-      nomeDeGuerra: _nomeDeGuerraController.text,
+      nomeDeGuerra: NomeDeGuerra.normalizar(_nomeDeGuerraController.text),
       celular: _celularController.text,
       senha: usuarioAtual.senha,
       salt: usuarioAtual.salt,
@@ -875,13 +886,10 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                 ),
                 _ProfileFormItem(
                   span: 2,
-                  child: _buildTextField(
-                    limite: 80,
-                    context: context,
+                  child: CampoNomeDeGuerra(
                     controller: _nomeDeGuerraController,
-                    label: 'Nome de guerra',
-                    icon: Icons.account_circle_outlined,
-                    textCapitalization: TextCapitalization.characters,
+                    decoration: _inputDecoration(context, context.t('nickname.label'), icon: Icons.account_circle_outlined),
+                    fieldKey: _apelidoKey,
                   ),
                 ),
                 _ProfileFormItem(

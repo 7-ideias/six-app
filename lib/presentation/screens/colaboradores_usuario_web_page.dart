@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/campo_nome_de_guerra.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../providers/empresa_provider.dart';
 import '../components/web/pessoas_tabela_web.dart';
@@ -549,7 +550,7 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
 
     final Map<String, dynamic> pessoa = _ensureMap(json['objPessoa']);
     pessoa['nome'] = _nome.text.trim();
-    pessoa['nomeDeGuerra'] = _nomeDeGuerra.text.trim();
+    pessoa['nomeDeGuerra'] = NomeDeGuerra.normalizar(_nomeDeGuerra.text);
     pessoa.remove('email');
     json.remove('ativo');
     if (_ativo != _ativoSalvo) json['ativo'] = _ativo;
@@ -643,17 +644,9 @@ class _EditarColaboradorDialogState extends State<_EditarColaboradorDialog> {
                             ),
                             SizedBox(
                               width: wide ? unit * 3 : half,
-                              child: TextFormField(
+                              child: CampoNomeDeGuerra(
                                 controller: _nomeDeGuerra,
-                                maxLength: CampoPessoa.nomeDeGuerra.limite,
-                                buildCounter: EntradaPessoa.contador,
-                                decoration: _input(
-                                  _t(
-                                    'colaboradores.nickname',
-                                    'Nome de guerra',
-                                  ),
-                                  Icons.badge_outlined,
-                                ),
+                                decoration: _input(context.t('nickname.label'), Icons.badge_outlined),
                               ),
                             ),
                             SizedBox(

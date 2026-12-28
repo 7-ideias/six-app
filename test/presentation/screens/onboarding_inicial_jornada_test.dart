@@ -15,15 +15,18 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 import 'package:sixpos/providers/onboarding_inicial_provider.dart';
 
 class _Jornada extends Fake implements OnboardingInicialService {
-  _Jornada({required this.admin});
+  _Jornada({required this.admin, required this.corrigir});
+  final bool corrigir;
   final bool admin;
 
   @override
   Future<OnboardingInicialModel> buscar() async => OnboardingInicialModel(
-    fezOnboardingInicial: false,
+    fezOnboardingInicial: corrigir,
+    corrigirNomeDeGuerra: corrigir,
     podeConfigurarEmpresa: admin,
     idiomaPreferencial: 'pt-BR',
     nomeUsuario: 'Ana',
+    nomeDeGuerra: corrigir ? 'Ana Maria Silva' : 'Ana',
     nomeEmpresa: 'Loja',
     realizaVendas: true,
     prestaServicosTecnicos: false,
@@ -60,15 +63,17 @@ Future<void> _abrir(
   WidgetTester tester, {
   required Size viewport,
   required bool mobile,
+  bool corrigir = false,
   Brightness brightness = Brightness.light,
 }) async {
   await tester.binding.setSurfaceSize(viewport);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   SharedPreferences.setMockInitialValues({});
   final onboarding = OnboardingInicialProvider(
-    service: _Jornada(admin: !mobile),
+    service: _Jornada(admin: !mobile, corrigir: corrigir),
   );
   await onboarding.carregar();
+  expect(onboarding.precisaFazerOnboarding, isTrue);
   final settings = LocaleSettingsProvider(
     regionalizacaoService: _Regionalizacao(),
     i18nApiClient: _SemPacoteRemoto(),
@@ -85,18 +90,20 @@ Future<void> _abrir(
         ChangeNotifierProvider.value(value: settings),
       ],
       child: Builder(
-        builder: (context) => MaterialApp(
-          theme: ThemeData(brightness: brightness),
-          locale: context.watch<LocaleSettingsProvider>().currentLocale,
-          supportedLocales: LocaleSettingsProvider.supportedLocales,
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: mobile
-              ? OnboardingInicialMobileScreen(onCompleted: (_) {})
-              : OnboardingInicialWebPage(
-                  onCompleted: () {},
-                  createPerfilService: _Perfil.new,
-                ),
-        ),
+        builder:
+            (context) => MaterialApp(
+              theme: ThemeData(brightness: brightness),
+              locale: context.watch<LocaleSettingsProvider>().currentLocale,
+              supportedLocales: LocaleSettingsProvider.supportedLocales,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              home:
+                  mobile
+                      ? OnboardingInicialMobileScreen(onCompleted: (_) {})
+                      : OnboardingInicialWebPage(
+                        onCompleted: () {},
+                        createPerfilService: _Perfil.new,
+                      ),
+            ),
       ),
     ),
   );
@@ -104,6 +111,40 @@ Future<void> _abrir(
 }
 
 void main() {
+  for (final mobile in [true, false]) {
+    for (final tema in Brightness.values) {
+      testWidgets('corrige só nome de guerra mobile=$mobile tema=$tema', (
+        tester,
+      ) async {
+        await _abrir(
+          tester,
+          viewport: const Size(375, 667),
+          mobile: mobile,
+          brightness: tema,
+          corrigir: true,
+        );
+        expect(find.text('Atualize seu nome de guerra'), findsOneWidget);
+        final campo = find.byType(TextField);
+        expect(campo, findsOneWidget);
+        expect(find.text('Ana Maria Silva'), findsOneWidget);
+        await tester.enterText(campo, 'Ana Maria Silv');
+        await tester.pumpAndSettle();
+        expect(find.text('Ana Maria Silv'), findsOneWidget);
+        await tester.enterText(campo, '');
+        await tester.pumpAndSettle();
+        expect(find.textContaining('2 a 10'), findsOneWidget);
+        await tester.enterText(campo, 'Ana Maria Silva');
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(campo).controller!.text, isEmpty);
+        await tester.enterText(campo, '  João   Paulo');
+        await tester.pumpAndSettle();
+        expect(find.textContaining('10/10'), findsOneWidget);
+        expect(find.textContaining('2 a 10'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   testWidgets('web troca o idioma mantendo os dados', (tester) async {
     await _abrir(tester, viewport: const Size(1280, 800), mobile: false);
     expect(find.text('Escolha seu idioma'), findsOneWidget);

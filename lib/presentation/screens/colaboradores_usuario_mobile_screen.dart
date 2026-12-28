@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/campo_nome_de_guerra.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
@@ -1607,7 +1608,7 @@ class _EditarColaboradorMobileSheetState
 
     final Map<String, dynamic> pessoa = _ensureMap(json['objPessoa']);
     pessoa['nome'] = _nome.text.trim();
-    pessoa['nomeDeGuerra'] = _nomeDeGuerra.text.trim();
+    pessoa['nomeDeGuerra'] = NomeDeGuerra.normalizar(_nomeDeGuerra.text);
     pessoa.remove('email');
     json.remove('ativo');
     if (_ativo != _ativoSalvo) json['ativo'] = _ativo;
@@ -1756,15 +1757,10 @@ class _EditarColaboradorMobileSheetState
                             : null,
               ),
               SizedBox(height: 12),
-              TextFormField(
+              CampoNomeDeGuerra(
                 controller: _nomeDeGuerra,
-                maxLength: CampoPessoa.nomeDeGuerra.limite,
-                buildCounter: EntradaPessoa.contador,
                 readOnly: !_editando,
-                decoration: _input(
-                  _t('colaboradores.nickname', 'Nome de guerra'),
-                  Icons.badge_outlined,
-                ),
+                decoration: _input(context.t('nickname.label'), Icons.badge_outlined),
               ),
               SizedBox(height: 12),
               TextFormField(
