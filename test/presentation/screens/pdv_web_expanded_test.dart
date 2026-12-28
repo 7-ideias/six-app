@@ -160,6 +160,7 @@ void main() {
       expect(find.text('Como deseja atender?'), findsOneWidget);
       expect(find.text('Nova assistência técnica'), findsOneWidget);
       final sale = find.widgetWithText(Card, 'Nova venda');
+      expect(find.text('Operações de caixa'), findsOneWidget);
       final service = find.widgetWithText(Card, 'Serviços a receber');
       expect(tester.getSize(sale).width, greaterThan(364));
       expect(tester.getSize(sale), tester.getSize(service));
@@ -203,7 +204,7 @@ void main() {
         await tester.tap(find.text('Nova venda'));
         await tester.pump();
         expect(find.text('Continuar depois'), findsOneWidget);
-        expect(find.byTooltip('Operações de caixa'), findsNothing);
+        expect(find.text('Operações de caixa'), findsNothing);
         expect(find.text('Vendas a receber'), findsNothing);
         expect(find.widgetWithText(FilledButton, 'Receber'), findsNothing);
         final voltar = find.text('Voltar ao início do caixa');

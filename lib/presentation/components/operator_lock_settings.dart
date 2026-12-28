@@ -36,7 +36,7 @@ class _OperatorLockSettingsState extends State<OperatorLockSettings> {
     final mode = SwitchListTile.adaptive(
       contentPadding: EdgeInsets.zero,
       title: Text(t('require')),
-      subtitle: Text(t(pin ? 'personal' : 'simple')),
+      subtitle: Text(t(pin ? 'personal' : widget.mobile ? 'simple' : 'webPassword')),
       value: pin,
       onChanged: (value) => setState(() { pin = value; feedback = null; }),
     );
