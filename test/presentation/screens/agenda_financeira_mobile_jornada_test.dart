@@ -463,12 +463,24 @@ void main() {
         find.byKey(const ValueKey('agenda-discount')),
         '10',
       );
+      await tester.pumpAndSettle();
+      final entregue = find.byKey(const ValueKey('split-cash'));
+      await tester.ensureVisible(entregue);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextFormField>(entregue).controller!.text, '40,00');
+      await tester.enterText(entregue, '50');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('receipt-change')), findsOneWidget);
       final confirm = find.widgetWithText(FilledButton, 'Receber parcial');
       await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
+      expect(confirm.hitTestable(), findsOneWidget);
       await tester.tap(confirm);
       await tester.pumpAndSettle();
       expect(saved.single.valor, 40);
       expect(saved.single.desconto, 10);
+      expect(saved.single.troco, 10);
+      expect(saved.single.recebimentos.single.valor, 40);
       await tester.ensureVisible(
         find.widgetWithText(TextField, 'Valor da forma 1'),
       );
@@ -476,7 +488,12 @@ void main() {
         find.widgetWithText(TextField, 'Valor da forma 1'),
         '100',
       );
+      await tester.pumpAndSettle();
+      await tester.enterText(entregue, '100');
+      await tester.pumpAndSettle();
       await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
+      expect(confirm.hitTestable(), findsOneWidget);
       await tester.tap(confirm);
       await tester.pumpAndSettle();
       expect(saved.length, 1);
