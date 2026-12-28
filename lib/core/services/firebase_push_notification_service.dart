@@ -144,11 +144,17 @@ class FirebasePushNotificationService {
       final device = await OperatorLock.deviceId();
       final client = createHttpClient();
       try {
-        await client.delete(
-          Uri.parse('${AppConfig.baseUrl}/private/api/notificacoes/push-token/$device'),
-          headers: {'Authorization': 'Bearer $token',
-            if (inbox.company.isNotEmpty) 'idUnicoDaEmpresa': inbox.company},
-        ).timeout(const Duration(seconds: 4));
+        await client
+            .delete(
+              Uri.parse(
+                '${AppConfig.baseUrl}/private/api/notificacoes/push-token/$device',
+              ),
+              headers: {
+                'Authorization': 'Bearer $token',
+                if (inbox.company.isNotEmpty) 'idUnicoDaEmpresa': inbox.company,
+              },
+            )
+            .timeout(const Duration(seconds: 4));
       } finally {
         client.close();
       }
@@ -157,7 +163,9 @@ class FirebasePushNotificationService {
     } finally {
       try {
         if (Firebase.apps.isNotEmpty) {
-          await FirebaseMessaging.instance.deleteToken().timeout(const Duration(seconds: 4));
+          await FirebaseMessaging.instance.deleteToken().timeout(
+            const Duration(seconds: 4),
+          );
         }
       } catch (error) {
         debugPrint('FCM detach: ${error.runtimeType}');
@@ -385,8 +393,13 @@ class FirebasePushNotificationService {
     if (!_isForCurrentInbox(payload)) {
       unawaited(NotificacaoService().storeScopedPush(payload));
       if (!OperatorLock.instance.blocked) {
-        unawaited(showNotification(_titleFrom(message), _bodyFrom(message),
-            payload: jsonEncode(payload)));
+        unawaited(
+          showNotification(
+            _titleFrom(message),
+            _bodyFrom(message),
+            payload: jsonEncode(payload),
+          ),
+        );
       }
       return;
     }
@@ -415,12 +428,27 @@ class FirebasePushNotificationService {
   ) async {
     await AuthService().restoreNotificationInbox();
     final payload = _payloadFrom(message);
+    if (message.notification == null &&
+        payload['supportAgent'] == '1' &&
+        _forAccount(payload) &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      await initNotifications();
+      await showNotification(
+        _titleFrom(message),
+        _bodyFrom(message),
+        payload: jsonEncode(payload),
+      );
+    }
     await NotificacaoService().storeScopedPush(payload);
   }
 
   static Map<String, dynamic> _payloadFrom(RemoteMessage message) {
     return <String, dynamic>{
       ...message.data,
+      if (message.data['supportAgent'] == '1')
+        'takeOnOpen':
+            message.actionIdentifier == 'take' &&
+            message.data['supportTake'] == '1',
       'tipoDeEvento': message.data['tipoDeEvento'] ?? 'PUSH_FIREBASE',
       'titulo': _titleFrom(message),
       'mensagem': _bodyFrom(message),

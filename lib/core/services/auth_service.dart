@@ -335,7 +335,7 @@ class AuthService {
     if (kIsWeb) _webSessionConfirmed = true;
     final selected = prefs.getString(_empresaIdKey);
     _publishScope(currentSubject, selected);
-    if (selected != null) {
+    if (selected != null || _realmRoles(authData.accessToken).contains('SUPER_USER')) {
       await NotificacaoService().selectInbox(currentSubject, selected);
     }
 
@@ -570,9 +570,10 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
     final company = prefs.getString(_empresaIdKey);
-    final subject = company == null
+    final token = prefs.getString(_accessTokenKey) ?? '';
+    final subject = company == null && !_realmRoles(token).contains('SUPER_USER')
         ? null
-        : _extrairSubjectDoJwt(prefs.getString(_accessTokenKey));
+        : _extrairSubjectDoJwt(token);
     _publishScope(subject, company);
     await NotificacaoService().selectInbox(subject, company);
   }
@@ -773,6 +774,10 @@ class AuthService {
 
   Future<Set<String>> getRealmRoles() async {
     final String accessToken = (await getAccessToken())?.trim() ?? '';
+    return _realmRoles(accessToken);
+  }
+
+  Set<String> _realmRoles(String accessToken) {
     if (accessToken.isEmpty) {
       return <String>{};
     }

@@ -13,6 +13,11 @@
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
+		B82A00001CF9000F007C117D /* six_new.wav in Resources */ = {isa = PBXBuildFile; fileRef = A82A00001CF9000F007C117D /* six_new.wav */; };
+		B82A00011CF9000F007C117D /* six_message.wav in Resources */ = {isa = PBXBuildFile; fileRef = A82A00011CF9000F007C117D /* six_message.wav */; };
+		B82A00021CF9000F007C117D /* six_reminder.wav in Resources */ = {isa = PBXBuildFile; fileRef = A82A00021CF9000F007C117D /* six_reminder.wav */; };
+		B82A00031CF9000F007C117D /* six_priority.wav in Resources */ = {isa = PBXBuildFile; fileRef = A82A00031CF9000F007C117D /* six_priority.wav */; };
+		B82A00041CF9000F007C117D /* six_critical.wav in Resources */ = {isa = PBXBuildFile; fileRef = A82A00041CF9000F007C117D /* six_critical.wav */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 /* End PBXBuildFile section */
@@ -54,6 +59,11 @@
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
 		97C146EE1CF9000F007C117D /* Runner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Runner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		97C146FB1CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
+		A82A00001CF9000F007C117D /* six_new.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = six_new.wav; sourceTree = "<group>"; };
+		A82A00011CF9000F007C117D /* six_message.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = six_message.wav; sourceTree = "<group>"; };
+		A82A00021CF9000F007C117D /* six_reminder.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = six_reminder.wav; sourceTree = "<group>"; };
+		A82A00031CF9000F007C117D /* six_priority.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = six_priority.wav; sourceTree = "<group>"; };
+		A82A00041CF9000F007C117D /* six_critical.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = six_critical.wav; sourceTree = "<group>"; };
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -112,6 +122,11 @@
 			isa = PBXGroup;
 			children = (
 				97C146FA1CF9000F007C117D /* Main.storyboard */,
+				A82A00001CF9000F007C117D /* six_new.wav */,
+				A82A00011CF9000F007C117D /* six_message.wav */,
+				A82A00021CF9000F007C117D /* six_reminder.wav */,
+				A82A00031CF9000F007C117D /* six_priority.wav */,
+				A82A00041CF9000F007C117D /* six_critical.wav */,
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
 				97C147021CF9000F007C117D /* Info.plist */,
@@ -217,6 +232,11 @@
 			files = (
 				97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */,
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
+				B82A00001CF9000F007C117D /* six_new.wav in Resources */,
+				B82A00011CF9000F007C117D /* six_message.wav in Resources */,
+				B82A00021CF9000F007C117D /* six_reminder.wav in Resources */,
+				B82A00031CF9000F007C117D /* six_priority.wav in Resources */,
+				B82A00041CF9000F007C117D /* six_critical.wav in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 			);
