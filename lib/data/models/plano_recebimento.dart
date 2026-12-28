@@ -63,7 +63,11 @@ class ContextoRecebimento {
 }
 
 class PlanoRecebimento {
-  PlanoRecebimento(int saldo) : _saldo = saldo, _alvo = saldo;
+  PlanoRecebimento(int saldo) : _saldo = saldo, _alvo = saldo, dividido = false;
+  PlanoRecebimento.direto(int saldo)
+    : _saldo = saldo,
+      _alvo = saldo,
+      dividido = true;
   int _saldo;
   int get saldo => _saldo;
 
@@ -81,11 +85,7 @@ class PlanoRecebimento {
   bool podeConfirmar(bool permiteParcial) =>
       valido && (permiteParcial || restante == 0);
   bool podeCompletar(String codigo) =>
-      dividido &&
-      !temErro &&
-      distribuido > 0 &&
-      falta > 0 &&
-      !formas.containsKey(codigo);
+      dividido && !temErro && falta > 0 && !formas.containsKey(codigo);
   void completar(String codigo) {
     if (podeCompletar(codigo)) digitar(codigo, falta);
   }
@@ -123,7 +123,7 @@ class PlanoRecebimento {
 
   bool publicar = false;
   final formas = <String, int>{};
-  bool dividido = false;
+  bool dividido;
   int get distribuido => formas.values.fold(0, (s, v) => s + v);
   int get falta => _alvo - distribuido;
   bool get podeAdicionar => falta > 0 && formas.values.every((v) => v > 0);
@@ -171,8 +171,7 @@ class PlanoRecebimento {
       formas.values.every((v) => v > 0);
   bool get revisar =>
       dividido || restante > 0 || formas.length > 1 || troco > 0;
-  bool get alterado =>
-      temErro || (!dividido && agora != saldo) || formas.isNotEmpty;
+  bool get alterado => temErro || alvo != saldo || formas.isNotEmpty;
   void valor(int novo) {
     if (novo <= 0 || novo > saldo) throw ArgumentError.value(novo);
     _alvo = novo;

@@ -86,7 +86,7 @@ void main() {
           }
 
           await tap('Abrir recebimento');
-          await tap('Dividir pagamento');
+          expect(find.text('Dividir pagamento'), findsNothing);
           for (final (id, v) in [('tipo2', '42'), ('tipo1', '100')]) {
             await tester.enterText(find.byKey(ValueKey('split-$id')), v);
             await tester.pumpAndSettle();
@@ -104,7 +104,7 @@ void main() {
             tester.view.resetViewInsets();
             await tester.pumpAndSettle();
           }
-          await tap(r'Conferir · R$ 122,00');
+          await tap(r'Conferir total · R$ 122,00');
           expect(entrada, isNull);
           await tap(r'Confirmar R$ 122,00');
           expect(troco, 20);
@@ -146,13 +146,13 @@ void main() {
             await tester.pumpAndSettle();
             await tap(find.text('Continuar'));
           }
-          await tap(find.text('Dinheiro'));
-          final cash = find.byKey(const ValueKey('split-cash'));
+          await tap(find.byKey(const ValueKey('split-tipo1')));
+          final cash = find.byKey(const ValueKey('split-tipo1'));
           if (parcial) {
             await tester.enterText(cash, '150');
           } else {
             await tap(find.byKey(const ValueKey('nota-100')));
-            expect(find.text('Dinheiro insuficiente'), findsOneWidget);
+            expect(find.byKey(const ValueKey('receipt-open')), findsOneWidget);
             await tap(find.byKey(const ValueKey('nota-50')));
           }
           await tester.pumpAndSettle();
@@ -177,9 +177,17 @@ void main() {
             await tester.pumpAndSettle();
           }
           await tap(
-            find.text(parcial ? r'Receber R$ 100,00' : r'Receber R$ 122,00'),
+            find.text(
+              parcial
+                  ? r'Conferir parcial · R$ 100,00'
+                  : r'Conferir total · R$ 122,00',
+            ),
           );
-          await tap(find.text('Confirmar recebimento'));
+          await tap(
+            find.text(
+              parcial ? r'Confirmar R$ 100,00' : r'Confirmar R$ 122,00',
+            ),
+          );
           expect(troco, parcial ? 50 : 28);
           expect(liquido, parcial ? 100 : 122);
         },
@@ -223,7 +231,7 @@ void main() {
           }
 
           await tap('Abrir recebimento');
-          await tap('Dividir pagamento');
+          expect(find.text('Dividir pagamento'), findsNothing);
           Finder campo(int n) => find.byKey(ValueKey('split-tipo$n'));
           bool foco(int n) =>
               tester
@@ -235,10 +243,10 @@ void main() {
                   )
                   .focusNode
                   .hasFocus;
-          expect(foco(1), isTrue);
+          expect(foco(1), !mobile);
           await tester.enterText(campo(1), '100');
           await tester.pumpAndSettle();
-          expect(find.text('Usar restante'), findsNWidgets(3));
+          expect(find.text(r'Usar R$ 22,00'), findsNWidgets(3));
           expect(find.textContaining('22,00'), findsWidgets);
           if (mobile) {
             await tester.testTextInput.receiveAction(TextInputAction.next);
@@ -265,15 +273,50 @@ void main() {
           }
           await tap('Conferir parcial · R\$ 100,00');
           expect(codigos, isNull);
-          expect(find.text('R\$ 22,00'), findsWidgets);
-          await tap('Confirmar parcial R\$ 100,00');
+          expect(find.textContaining('R\$ 22,00'), findsWidgets);
+          await tap('Confirmar R\$ 100,00');
           expect(parcial, isTrue);
           expect(codigos, ['tipo1']);
         },
       );
     }
 
-    testWidgets('Exclusão, edição e descarte da divisão mobile=$mobile', (
+    testWidgets(
+      'Limite parcial opcional mantém dinheiro ao voltar ao total mobile=$mobile',
+      (tester) async {
+        await _pumpHarness(tester, comercial: true, mobile: mobile, total: 120);
+        if (mobile) tester.view.physicalSize = const Size(360, 740);
+        Future<void> tocar(String texto) async {
+          final alvo = find.text(texto).last;
+          await tester.ensureVisible(alvo);
+          await tester.pumpAndSettle();
+          await tester.tap(alvo);
+          await tester.pumpAndSettle();
+        }
+
+        await tocar('Abrir recebimento');
+        expect(find.text('Informe pelo menos um valor.'), findsOneWidget);
+        expect(find.text('Receber tudo'), findsNothing);
+        await tocar('Receber parte');
+        await tester.enterText(find.byType(TextFormField).last, '80');
+        await tester.pumpAndSettle();
+        await tocar('Continuar');
+        expect(find.text('Receber parte'), findsOneWidget);
+        expect(find.text('Receber tudo'), findsOneWidget);
+        final campo = find.byKey(const ValueKey('split-tipo1'));
+        await tester.enterText(campo, '100');
+        await tester.pumpAndSettle();
+        expect(find.text(r'R$ 20,00'), findsOneWidget);
+        expect(find.text(r'Conferir parcial · R$ 80,00'), findsOneWidget);
+        await tocar('Receber tudo');
+        expect(find.byKey(const ValueKey('receipt-change')), findsNothing);
+        expect(find.text(r'Conferir parcial · R$ 100,00'), findsOneWidget);
+        await tocar('Pix');
+        expect(find.text(r'Conferir total · R$ 120,00'), findsOneWidget);
+      },
+    );
+
+    testWidgets('Edição, limpeza e preenchimento direto mobile=$mobile', (
       tester,
     ) async {
       await _pumpHarness(tester, comercial: true, mobile: mobile, total: 122);
@@ -286,7 +329,7 @@ void main() {
       }
 
       await tap(find.text('Abrir recebimento'));
-      await tap(find.text('Dividir pagamento'));
+      expect(find.text('Uma forma'), findsNothing);
       expect(find.byType(TextFormField), findsNWidgets(4));
       final cash = find.byKey(const ValueKey('split-tipo1'));
       await tester.enterText(cash, '80');
@@ -311,22 +354,12 @@ void main() {
       await tap(find.byKey(const ValueKey('clear-tipo2')));
       expect(tester.widget<TextFormField>(pix).controller!.text, isEmpty);
       await tap(find.byKey(const ValueKey('restante-tipo2')));
-      await tap(find.text('Uma forma'));
-      await tap(find.text('Continuar editando'));
-      expect(tester.widget<TextFormField>(pix).controller!.text, '42,00');
-      await tap(find.text('Uma forma'));
-      await tap(find.text('Descartar'));
-      expect(cash, findsNothing);
-      expect(pix, findsNothing);
+      expect(find.text('Uma forma'), findsNothing);
+      await tap(find.byKey(const ValueKey('clear-tipo2')));
+      await tap(find.byKey(const ValueKey('clear-tipo1')));
       await tap(find.text('Dinheiro'));
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Receber R\$ 122,00'),
-            )
-            .onPressed,
-        isNotNull,
-      );
+      expect(tester.widget<TextFormField>(cash).controller!.text, '122,00');
+      expect(find.text(r'Conferir total · R$ 122,00'), findsOneWidget);
     });
 
     for (final dark in [false, true]) {
@@ -366,7 +399,7 @@ void main() {
 
             await tap('Abrir recebimento');
             expect(find.text('Receber parte'), findsNothing);
-            await tap('Dividir pagamento');
+            expect(find.text('Dividir pagamento'), findsNothing);
             for (final (codigo, valor) in [
               ('tipo1', '50'),
               ('tipo2', '30'),
@@ -379,7 +412,7 @@ void main() {
                 isEmpty,
               );
               if (valor.isEmpty) {
-                await tap('Usar restante');
+                await tap(r'Usar R$ 20,00');
                 expect(
                   tester.widget<TextFormField>(campo).controller!.text,
                   '20,00',
@@ -401,10 +434,10 @@ void main() {
                 );
               }
             }
-            await tap('Conferir · R\$ 122,00');
+            await tap('Conferir total · R\$ 122,00');
             expect(valores, isNull);
-            await tap('Editar divisão');
-            await tap('Conferir · R\$ 122,00');
+            await tap('Editar valores');
+            await tap('Conferir total · R\$ 122,00');
             await tap('Confirmar R\$ 122,00');
             expect(valores, [50, 30, 22, 20]);
             expect(tester.takeException(), isNull);
@@ -434,7 +467,7 @@ void main() {
         expect(
           tester
               .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Receber R\$ 99,00'),
+                find.widgetWithText(FilledButton, 'Conferir recebimento'),
               )
               .onPressed,
           isNull,
@@ -444,7 +477,7 @@ void main() {
         await tester.pumpAndSettle();
         await tap('Continuar');
         await tap('Pix');
-        await tap('Dividir pagamento');
+        expect(find.text('Dividir pagamento'), findsNothing);
         await tester.enterText(find.byKey(const ValueKey('split-tipo2')), '50');
         await tester.pumpAndSettle();
         await tester.enterText(find.byKey(const ValueKey('split-tipo1')), '30');
@@ -455,9 +488,9 @@ void main() {
         expect(find.byKey(const ValueKey('receipt-change')), findsOneWidget);
         expect(find.byKey(const ValueKey('receipt-open')), findsOneWidget);
         await tap('Conferir parcial · R\$ 80,00');
-        expect(find.text('Confirmar parcial R\$ 80,00'), findsOneWidget);
+        expect(find.text('Confirmar R\$ 80,00'), findsOneWidget);
         expect(find.text('R\$ 20,00'), findsWidgets);
-        await tap('Editar divisão');
+        await tap('Editar valores');
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(find.text('Descartar alterações?'), findsOneWidget);
@@ -658,8 +691,16 @@ void main() {
       'Escola da Laura',
     );
     expect(submitted, isNull);
-    await tester.tap(find.text('Receber total'));
-    await tester.pumpAndSettle();
+    for (final label in [
+      'Pix',
+      r'Conferir total · R$ 99,00',
+      r'Confirmar R$ 99,00',
+    ]) {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(submitted!.dataLiquidacao, date);

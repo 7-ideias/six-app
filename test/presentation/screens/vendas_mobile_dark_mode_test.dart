@@ -504,7 +504,8 @@ void main() {
       await tester.ensureVisible(find.text('Pix').last);
       await tester.tap(find.text('Pix').last);
       await tester.pumpAndSettle();
-      await _tapScrollableButton<FilledButton>(tester, 'Receber R\$ 180,00');
+      await _tapScrollableButton<FilledButton>(tester, r'Conferir total · R$ 180,00');
+      await _tapScrollableButton<FilledButton>(tester, r'Confirmar R$ 180,00');
 
       expect(api.liquidarCalls, 1);
       expect(api.lastLiquidarId, 'recv-total');
@@ -564,9 +565,9 @@ void main() {
     await tester.ensureVisible(find.text('Pix').last);
     await tester.tap(find.text('Pix').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Receber R\$ 90,00'));
+    await tester.tap(find.text(r'Conferir parcial · R$ 90,00'));
     await tester.pumpAndSettle();
-    await _tapScrollableButton<FilledButton>(tester, 'Confirmar recebimento');
+    await _tapScrollableButton<FilledButton>(tester, r'Confirmar R$ 90,00');
 
     expect(api.liquidarCalls, 0);
     expect(actions.abatimentoCalls, 1);
@@ -661,7 +662,8 @@ void main() {
       await tester.ensureVisible(find.text('Pix').last);
       await tester.tap(find.text('Pix').last);
       await tester.pumpAndSettle();
-      await _tapScrollableButton<FilledButton>(tester, 'Receber R\$ 180,00');
+      await _tapScrollableButton<FilledButton>(tester, r'Conferir total · R$ 180,00');
+      await _tapScrollableButton<FilledButton>(tester, r'Confirmar R$ 180,00');
 
       expect(api.liquidarCalls, 1);
       expect(actions.abatimentoCalls, 0);
@@ -772,10 +774,10 @@ void main() {
 
     await _scrollUntilVisible(
       tester,
-      'Receber R\$ 180,00',
+      r'Conferir total · R$ 180,00',
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.widgetWithText(FilledButton, 'Receber R\$ 180,00'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, r'Conferir total · R$ 180,00'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
@@ -999,7 +1001,7 @@ Future<void> _tapScrollableButton<T extends Widget>(
   await tester.pumpAndSettle();
   expect(button.hitTestable(), findsOneWidget);
   await tester.tap(button);
-  if (text == 'Confirmar recebimento' || text == 'Receber R\$ 180,00') {
+  if (text == r'Confirmar R$ 90,00' || text == r'Confirmar R$ 180,00') {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
     await tester.pump();

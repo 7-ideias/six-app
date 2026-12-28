@@ -28,6 +28,19 @@ VendaNaoLiquidadaModel venda(
   recebimentos: [],
 );
 void main() {
+  test('Entrada direta começa vazia e completa com uma ou mais formas', () {
+    final plano = PlanoRecebimento.direto(12200);
+    expect(plano.podeConfirmar(true), isFalse);
+    plano.completar('tipo2');
+    expect(plano.formas, {'tipo2': 12200});
+    expect(plano.podeConfirmar(false), isTrue);
+    plano.remover('tipo2');
+    plano.digitar('tipo1', 8000);
+    expect(plano.podeConfirmar(false), isFalse);
+    plano.completar('tipo2');
+    expect(plano.formas, {'tipo1': 8000, 'tipo2': 4200});
+    expect(plano.podeConfirmar(false), isTrue);
+  });
   test(
     'Troca de total para parcial preserva dinheiro entregue e recalcula o troco',
     () {

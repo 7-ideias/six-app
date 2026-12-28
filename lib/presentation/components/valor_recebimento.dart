@@ -110,9 +110,11 @@ class CampoDivisao extends StatefulWidget {
     required this.nome,
     required this.valor,
     required this.alterar,
+    this.onTap,
     required this.primeiro,
     required this.ultimo,
   });
+  final VoidCallback? onTap;
   final String codigo, nome;
   final int valor;
   final bool primeiro, ultimo;
@@ -199,6 +201,11 @@ class _CampoDivisaoState extends State<CampoDivisao> {
     return TextFormField(
       key: ValueKey('split-${widget.codigo}'),
       controller: campo,
+      onTap: widget.onTap,
+      style:
+          widget.valor > 0
+              ? TextStyle(color: cores.primary, fontWeight: FontWeight.w600)
+              : null,
       focusNode: foco,
       maxLength: 18,
       textAlign: TextAlign.end,
@@ -216,6 +223,17 @@ class _CampoDivisaoState extends State<CampoDivisao> {
         prefixText: reg.currencyPrefix,
         suffixText: reg.currencySuffix,
         floatingLabelBehavior: FloatingLabelBehavior.always,
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(
+            color:
+                widget.valor > 0
+                    ? cores.primary
+                    : cores.brightness == Brightness.dark
+                    ? cores.outline
+                    : const Color(0xffd2daeb),
+          ),
+        ),
         filled: widget.valor > 0,
         fillColor: cores.primary.withValues(alpha: .055),
         suffixIcon:
@@ -289,6 +307,35 @@ class NotasRecebimento extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class AvisoRecebimentoVazio extends StatelessWidget {
+  const AvisoRecebimentoVazio({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final escuro = cores.brightness == Brightness.dark;
+    final cor = escuro ? cores.onSurfaceVariant : const Color(0xff506080);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: escuro ? cores.surfaceContainerHigh : const Color(0xffeef1f8),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.edit_outlined, size: 18, color: cor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              context.t('receiptFlow.empty'),
+              style: TextStyle(color: cor, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -449,7 +449,7 @@ void main() {
     await tester.pumpAndSettle();
     await _openPayment(tester);
     await _selectPayment(tester, 'Pix');
-    await _tapText(tester,'Dividir pagamento');
+    expect(find.text('Dividir pagamento'), findsNothing);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('split-tipo2')),'90,50');
     await tester.pumpAndSettle();
@@ -534,7 +534,7 @@ void main() {
     await tester.pumpAndSettle();
     await _openPayment(tester);
     await _selectPayment(tester, 'Pix');
-    await _tapText(tester,'Dividir pagamento');
+    expect(find.text('Dividir pagamento'), findsNothing);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('split-tipo2')),'1,00');
     await tester.pumpAndSettle();
@@ -709,7 +709,7 @@ void main() {
         MediaQuery.textScalerOf(tester.element(pix)).scale(10),
         closeTo(13, 0.01),
       );
-      expect(find.textContaining('Receber R\$').hitTestable(), findsOneWidget);
+      expect(find.text('Conferir recebimento').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
   });
@@ -735,7 +735,7 @@ void main() {
 
     await _tapText(tester,'Receber parte');
     await tester.pumpAndSettle();
-    final paymentField=find.byType(TextFormField);
+    final paymentField=find.byType(TextFormField).last;
     await Scrollable.ensureVisible(
       tester.element(paymentField.first),
       alignment: 0.5,
@@ -756,7 +756,7 @@ void main() {
     expect(find.text('Continuar').hitTestable(),findsOneWidget);
     await _tapText(tester,'Continuar');
     await tester.pumpAndSettle();
-    expect(find.textContaining('Receber R\$').hitTestable(),findsOneWidget);
+    expect(find.textContaining('Conferir total').hitTestable(),findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
@@ -1030,11 +1030,9 @@ Future<void> _pumpDestinationTransition(WidgetTester tester) async {
 Future<void> _confirmPix(WidgetTester tester) async {
   await http.runWithClient(
     () async {
-      final dividido = find.text('Conferir · R\$ 190,00').evaluate().isNotEmpty;
-      await _tapText(tester, dividido ? 'Conferir · R\$ 190,00' : 'Receber R\$ 190,00');
+      await _tapText(tester, r'Conferir total · R$ 190,00');
       await _pumpDestinationTransition(tester);
-      if(dividido) await _tapText(tester,'Confirmar R\$ 190,00');
-      if(find.text('Confirmar recebimento').evaluate().isNotEmpty)await _tapText(tester,'Confirmar recebimento');
+      await _tapText(tester,r'Confirmar R$ 190,00');
       await _pumpDestinationTransition(tester);
       expect(find.text('Conta prevista: Não informada'), findsOneWidget);
       await _tapText(tester, 'Conta prevista: Não informada');

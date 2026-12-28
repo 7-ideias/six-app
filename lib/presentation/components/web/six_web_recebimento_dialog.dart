@@ -280,7 +280,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       (widget.pagamento || codigo.trim().toLowerCase() != 'tipo1');
 
   bool get _exigeContaSelecionada =>
-      dividindoAgenda
+      agendaReceber
           ? plano.formas.keys.any(_formaExigeConta)
           : _formas.any((f) => _formaExigeConta(f.opcao.codigoTipo));
   SixWebRecebimentoTipo _tipo = SixWebRecebimentoTipo.total;
@@ -420,7 +420,6 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
           final total = anteriores.values.fold<int>(0, (a, b) => a + b);
           if (total <= plano.saldo) {
             plano.valor(total);
-            plano.dividido = anteriores.length > 1;
             plano.formas.addAll(anteriores);
             final detalhe = widget.detalhesPdv;
             if (detalhe != null) {
@@ -542,7 +541,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     final Set<String> codigos = <String>{};
     final List<RecebimentoFormaInput> recebimentos = <RecebimentoFormaInput>[];
     final entradas =
-        widget.comercial || dividindoAgenda
+        widget.comercial || agendaReceber
             ? [
               for (final f in plano.formas.entries)
                 (
@@ -666,8 +665,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       recebimentos: recebimentos,
       publicar: widget.comercial && plano.publicar,
       troco:
-          (widget.comercial || dividindoAgenda ? plano.troco : trocoAvulso) /
-          100,
+          (widget.comercial || agendaReceber ? plano.troco : trocoAvulso) / 100,
       observacao:
           _observacaoController.text.trim().isEmpty
               ? null
@@ -694,8 +692,8 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
         Navigator.of(context).pop();
         return;
       }
-      if (e.saldo != null && (widget.comercial || dividindoAgenda)) {
-        plano = PlanoRecebimento((e.saldo! * 100).round());
+      if (e.saldo != null && (widget.comercial || agendaReceber)) {
+        plano = PlanoRecebimento.direto((e.saldo! * 100).round());
       }
       _saldoRevisado = e.saldo ?? _saldoRevisado;
       setState(() {
@@ -716,7 +714,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     }
   }
 
-  late PlanoRecebimento plano = PlanoRecebimento(
+  late PlanoRecebimento plano = PlanoRecebimento.direto(
     (_saldoRevisado * 100).round(),
   );
   bool ocupado = false, expandirNota = false, mostrarDetalhes = false;
@@ -754,51 +752,6 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     if (!widget.permitirParcial || ocupado) return;
     final v = await editar(tr('part'), plano.saldo, saldo: plano.saldo);
     if (mounted && v != null) setState(() => plano.valor(v));
-  }
-
-  Future<void> mudarModo(Set<bool> selecao) async {
-    final dividir = selecao.single;
-    if (ocupado || dividir == plano.dividido) return;
-    if (!dividir && (plano.formas.isNotEmpty || plano.temErro)) {
-      final descartar = await showDialog<bool>(
-        context: context,
-        builder:
-            (c) => AlertDialog(
-              title: Text(tr('resetSplit')),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(c, false),
-                  child: Text(tr('keep')),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(c, true),
-                  child: Text(tr('drop')),
-                ),
-              ],
-            ),
-      );
-      if (!mounted || descartar != true) return;
-    }
-    if (agendaReceber && dividir) {
-      if (saldoAgenda < 2) return;
-      plano = PlanoRecebimento(saldoAgenda);
-      if (widget.permitirParcial &&
-          _tipo == SixWebRecebimentoTipo.parcial &&
-          _formas.length == 1) {
-        final v = _parseValor(_formas.first.controller.text);
-        if (v.isFinite &&
-            v > 0 &&
-            v < saldoAgenda / 100 &&
-            (v * 100).round() > 0) {
-          plano.valor((v * 100).round());
-        }
-      }
-    }
-    setState(() {
-      _erroValor = null;
-      entregueAvulso = null;
-      plano.mudarModo(dividir);
-    });
   }
 
   Future<void> sair() async {
@@ -864,7 +817,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     setState(() {
       lote!.selecionar(ids);
       _saldoRevisado = lote!.saldo / 100;
-      plano = PlanoRecebimento(lote!.saldo)..publicar = notas;
+      plano = PlanoRecebimento.direto(lote!.saldo)..publicar = notas;
     });
   }
 
@@ -1061,22 +1014,18 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
   }
 
   bool get agendaReceber => !widget.pagamento && widget.dadosBaixa != null;
-  bool get dividindoAgenda => agendaReceber && plano.dividido;
   int get saldoAgenda => (_valorAjustado * 100).round();
   bool get divisaoAgendaValida =>
       plano.podeConfirmar(widget.permitirParcial) && plano.saldo == saldoAgenda;
   void atualizarAlvoAgenda() {
-    if (!dividindoAgenda) return;
+    if (!agendaReceber) return;
     final saldo = saldoAgenda;
-    plano.atualizarSaldoAjustado(
-      saldo,
-      total: _tipo == SixWebRecebimentoTipo.total,
-    );
+    plano.atualizarSaldoAjustado(saldo, total: plano.alvo == plano.saldo);
   }
 
   Future<void> receber() async {
     if (ocupado ||
-        (dividindoAgenda && !divisaoAgendaValida) ||
+        (agendaReceber && !divisaoAgendaValida) ||
         !plano.podeConfirmar(widget.permitirParcial) ||
         (lote?.diferenca(plano.agora) ?? 0) != 0)
       return;
@@ -1106,37 +1055,25 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                         ),
                     for (final f in plano.formas.entries)
                       linha(nome(f.key), f.value),
-                    if (plano.temDinheiro) linha(tr('tendered'), plano.bruto),
-                    if (plano.troco > 0) destaque(plano.troco),
+                    if (plano.troco > 0) ...[
+                      linha(tr('tendered'), plano.bruto),
+                      destaque(plano.troco),
+                    ],
                     const Divider(),
-                    linha(tr('receive'), plano.agora),
-                    if (plano.restante == 0 || plano.troco == 0)
-                      linha(
-                        tr('later'),
-                        dividindoAgenda
-                            ? saldoAgenda - plano.agora
-                            : plano.restante,
-                      ),
-                    if (plano.restante > 0 && plano.troco > 0) situacao(),
+                    linha(tr('recordTotal'), plano.agora),
+                    situacao(),
                     if (plano.publicar) Text(_observacaoController.text),
-                    if (plano.dividido) Text(tr('verifySplit')),
                   ],
                 ),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(c, false),
-                    child: Text(tr(plano.dividido ? 'editSplit' : 'cancel')),
+                    child: Text(tr('editSplit')),
                   ),
                   FilledButton(
                     onPressed: () => Navigator.pop(c, true),
                     child: Text(
-                      plano.dividido
-                          ? '${tr(widget.pagamentosPdv != null
-                              ? "applyPayment"
-                              : plano.restante > 0
-                              ? "confirmPart"
-                              : "confirmSum")} ${moeda(plano.agora)}'
-                          : tr('confirm'),
+                      '${tr(widget.pagamentosPdv != null ? "applyPayment" : "confirmSum")} ${moeda(plano.agora)}',
                     ),
                   ),
                 ],
@@ -1145,7 +1082,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
         if (!mounted || confirmou != true) return;
       }
       if (!plano.podeConfirmar(widget.permitirParcial)) return;
-      if (widget.comercial || dividindoAgenda) {
+      if (widget.comercial || agendaReceber) {
         _tipo =
             plano.restante == 0
                 ? SixWebRecebimentoTipo.total
@@ -1180,7 +1117,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
 
   int? entregueAvulso;
   int get dinheiroAvulso {
-    if (widget.comercial || widget.pagamento || dividindoAgenda) return 0;
+    if (widget.comercial || widget.pagamento || agendaReceber) return 0;
     for (final forma in _formas) {
       if (forma.opcao.codigoTipo == 'tipo1') {
         final valor = _parseValor(forma.controller.text);
@@ -1243,15 +1180,18 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!erro && plano.troco > 0) ...[
-          destaque(plano.troco),
-          if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[
-            linha(tr('netCash'), plano.dinheiro),
-            for (final f in plano.formas.entries)
-              if (f.key != 'tipo1') linha(nome(f.key), f.value),
+        if (!erro) ...[
+          for (final f in plano.formas.entries)
+            linha(
+              f.key == 'tipo1' && plano.troco > 0 ? tr('netCash') : nome(f.key),
+              f.value,
+            ),
+          if (plano.troco > 0) ...[
+            linha(tr('tendered'), plano.bruto),
+            destaque(plano.troco),
           ],
         ],
-        linha(tr('sumNow'), plano.agora),
+        linha(tr('recordTotal'), plano.agora),
         if (erro)
           DestaqueRecebimento(
             erro: true,
@@ -1263,7 +1203,9 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                     : tr('unusedCash'),
           )
         else if (plano.agora > 0)
-          situacao(),
+          situacao()
+        else if (MediaQuery.viewInsetsOf(context).bottom == 0)
+          const AvisoRecebimentoVazio(),
         if (!widget.permitirParcial && plano.agora > 0 && plano.restante > 0)
           Text(tr('fullRequired')),
       ],
@@ -1288,7 +1230,10 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     final cores = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
-        color: cores.surfaceContainerLow,
+        color:
+            cores.brightness == Brightness.dark
+                ? cores.surfaceContainerLow
+                : const Color(0xfff6f7fb),
         borderRadius: BorderRadius.circular(18),
       ),
       padding: const EdgeInsets.all(16),
@@ -1296,24 +1241,14 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (plano.dividido)
-            resumoDivisao()
-          else ...[
-            Text(tr('summary'), style: Theme.of(context).textTheme.titleMedium),
+          Text(tr('summary'), style: Theme.of(context).textTheme.titleMedium),
+          if (original != plano.saldo) ...[
             linha(tr('original'), original),
             linha(tr('before'), (original - plano.saldo).clamp(0, original)),
-            linha(tr('outstanding'), plano.saldo),
-            const Divider(),
-            if (plano.troco > 0) ...[
-              linha(tr('tendered'), plano.bruto),
-              destaque(plano.troco),
-            ],
-            linha(tr('recordTotal'), plano.agora),
-            if (plano.troco < 0)
-              DestaqueRecebimento(erro: true, texto: tr('shortCash'))
-            else if (plano.valido)
-              situacao(),
           ],
+          linha(tr('outstanding'), plano.saldo),
+          const Divider(),
+          resumoDivisao(),
           if (historico.isNotEmpty && lote?.agrupado != true)
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
@@ -1426,182 +1361,156 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     );
   }
 
-  List<Widget> formasDoPlano() {
-    return [
-      if (_opcoes.length > 1 &&
-          ((agendaReceber ? saldoAgenda : plano.agora) > 1 || plano.dividido))
-        Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: SegmentedButton<bool>(
-            showSelectedIcon: false,
-            style: SegmentedButton.styleFrom(
-              selectedBackgroundColor: Theme.of(context).colorScheme.primary,
-              selectedForegroundColor: Theme.of(context).colorScheme.onPrimary,
-              minimumSize: const Size(0, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 6),
+  bool mostrarNotas = false;
+  Widget alvoRecebimento() => Wrap(
+    spacing: 10,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(
+        moeda(plano.alvo),
+        style: Theme.of(
+          context,
+        ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+      ),
+      if (widget.permitirParcial && plano.saldo > 1)
+        Wrap(
+          spacing: 6,
+          children: [
+            OutlinedButton(
+              onPressed: ocupado ? null : parcial,
+              child: Text(tr('part')),
             ),
-            segments: [
-              ButtonSegment(
-                value: false,
-                label: Text(tr('single'), textAlign: TextAlign.center),
+            if (plano.alvo < plano.saldo)
+              TextButton(
+                onPressed:
+                    ocupado
+                        ? null
+                        : () => setState(() => plano.valor(plano.saldo)),
+                child: Text(tr('all')),
               ),
-              ButtonSegment(
-                value: true,
-                label: Text(tr('split'), textAlign: TextAlign.center),
-              ),
-            ],
-            selected: {plano.dividido},
-            onSelectionChanged: mudarModo,
-          ),
+          ],
         ),
-      if (dividindoAgenda && plano.alvo < plano.saldo)
-        TextButton(
-          onPressed: () => setState(() => plano.valor(plano.saldo)),
-          child: Text('${tr("now")} · ${moeda(plano.alvo)} · ${tr("all")}'),
-        ),
-      if (plano.dividido)
-        for (final o in _opcoes)
-          Padding(
-            key: ValueKey((plano, o.codigoTipo)),
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final codigo = o.codigoTipo;
-                final label = Row(
-                  children: [
-                    Icon(
-                      switch (codigo) {
-                        'tipo1' => Icons.payments_outlined,
-                        'tipo2' => Icons.pix,
-                        'tipo3' || 'tipo4' => Icons.credit_card,
-                        _ => Icons.account_balance_outlined,
-                      },
-                      size: 20,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        codigo == 'tipo1' ? tr('tendered') : o.descricao,
-                        style: Theme.of(context).textTheme.titleSmall,
+    ],
+  );
+  List<Widget> formasDoPlano() => [
+    if (agendaReceber) alvoRecebimento(),
+    Text(tr('directHintWeb'), style: Theme.of(context).textTheme.bodySmall),
+    const SizedBox(height: 6),
+    FocusTraversalGroup(
+      policy: WidgetOrderTraversalPolicy(),
+      child: Column(
+        children: [
+          for (final o in _opcoes)
+            Padding(
+              key: ValueKey((plano, o.codigoTipo)),
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final codigo = o.codigoTipo;
+                  final pode = plano.podeCompletar(codigo);
+                  final label = ExcludeFocus(
+                    child: TextButton(
+                      key: ValueKey('restante-$codigo'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        disabledForegroundColor:
+                            Theme.of(context).colorScheme.onSurface,
                       ),
-                    ),
-                  ],
-                );
-                final campo = Semantics(
-                  label: o.descricao,
-                  child: CampoDivisao(
-                    codigo: codigo,
-                    nome: o.descricao,
-                    valor:
-                        codigo == 'tipo1'
-                            ? plano.bruto
-                            : plano.formas[codigo] ?? 0,
-                    primeiro: o == _opcoes.first,
-                    ultimo: o == _opcoes.last,
-                    alterar: (v) => setState(() => plano.digitar(codigo, v)),
-                  ),
-                );
-                final completar =
-                    plano.podeCompletar(codigo)
-                        ? ExcludeFocus(
-                          child: TextButton(
-                            key: ValueKey('restante-$codigo'),
-                            onPressed: () {
-                              FocusScope.of(context).unfocus();
-                              setState(() => plano.completar(codigo));
-                            },
-                            child: Text(tr('useBalance')),
-                          ),
-                        )
-                        : null;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (box.maxWidth < 300) ...[
-                      label,
-                      const SizedBox(height: 6),
-                      campo,
-                    ] else
-                      Row(
+                      onPressed:
+                          !pode
+                              ? null
+                              : () {
+                                FocusScope.of(context).unfocus();
+                                setState(() => plano.completar(codigo));
+                              },
+                      child: Row(
                         children: [
-                          Expanded(child: label),
-                          SizedBox(
-                            width:
-                                box.maxWidth >= 430 ? 166 : box.maxWidth * .5,
-                            child: campo,
-                          ),
-                          if (box.maxWidth >= 430)
-                            SizedBox(width: 136, child: completar),
-                        ],
-                      ),
-                    if (box.maxWidth < 430 && completar != null) completar,
-                  ],
-                );
-              },
-            ),
-          ),
-      if (!plano.dividido && widget.comercial)
-        LayoutBuilder(
-          builder:
-              (c, box) => Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final o in _opcoes)
-                    SizedBox(
-                      width:
-                          box.maxWidth < 260
-                              ? box.maxWidth
-                              : (box.maxWidth - 8) / 2,
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          backgroundColor:
-                              plano.formas.containsKey(o.codigoTipo)
-                                  ? Theme.of(c).colorScheme.primaryContainer
-                                  : null,
-                          foregroundColor:
-                              plano.formas.containsKey(o.codigoTipo)
-                                  ? Theme.of(c).colorScheme.onPrimaryContainer
-                                  : null,
-                        ),
-                        onPressed:
-                            () => setState(() {
-                              if (!plano.dividido && plano.formas.isNotEmpty) {
-                                plano.remover(plano.formas.keys.single);
-                              }
-                              plano.escolher(o.codigoTipo);
-                            }),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(switch (o.codigoTipo) {
+                          Icon(
+                            switch (codigo) {
                               'tipo1' => Icons.payments_outlined,
                               'tipo2' => Icons.pix,
-                              'tipo3' => Icons.credit_card,
-                              'tipo4' => Icons.payment,
+                              'tipo3' || 'tipo4' => Icons.credit_card,
                               _ => Icons.account_balance_outlined,
-                            }, size: 20),
-                            const SizedBox(width: 6),
-                            Flexible(child: Text(o.descricao)),
-                            if (plano.formas.containsKey(o.codigoTipo)) ...[
-                              const SizedBox(width: 5),
-                              const Icon(Icons.check_circle, size: 17),
-                            ],
-                          ],
-                        ),
+                            },
+                            size: 20,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(o.descricao),
+                                if (pode && plano.agora > 0)
+                                  Text(
+                                    '${tr("use")} ${moeda(plano.falta)}',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                if (codigo == 'tipo1' && plano.troco > 0)
+                                  Text(
+                                    tr('tendered'),
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                ],
+                  );
+                  final campo = Semantics(
+                    label: o.descricao,
+                    child: CampoDivisao(
+                      codigo: codigo,
+                      nome: o.descricao,
+                      valor:
+                          codigo == 'tipo1'
+                              ? plano.bruto
+                              : plano.formas[codigo] ?? 0,
+                      onTap:
+                          () =>
+                              setState(() => mostrarNotas = codigo == 'tipo1'),
+                      primeiro: o == _opcoes.first,
+                      ultimo: o == _opcoes.last,
+                      alterar: (v) => setState(() => plano.digitar(codigo, v)),
+                    ),
+                  );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (box.maxWidth < 300) ...[
+                        label,
+                        const SizedBox(height: 6),
+                        campo,
+                      ] else
+                        Row(
+                          children: [
+                            Expanded(child: label),
+                            SizedBox(
+                              width:
+                                  box.maxWidth >= 430 ? 166 : box.maxWidth * .5,
+                              child: campo,
+                            ),
+                          ],
+                        ),
+                      const Divider(height: 6),
+                    ],
+                  );
+                },
               ),
-        ),
-    ];
-  }
+            ),
+        ],
+      ),
+    ),
+    if (mostrarNotas && _opcoes.any((o) => o.codigoTipo == 'tipo1'))
+      NotasRecebimento(
+        somar: (nota) {
+          FocusScope.of(context).unfocus();
+          setState(() => plano.digitar('tipo1', plano.bruto + nota));
+        },
+      ),
+  ];
 
   List<Widget> campos() {
     final info = widget.operacao;
@@ -1629,12 +1538,25 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
           ],
         ),
 
+      Text(tr(plano.alvo < plano.saldo ? 'now' : 'outstanding')),
+      alvoRecebimento(),
+      const SizedBox(height: 10),
+      if (lote?.agrupado == true) ...distribuicao(lote!),
+      Text(tr('how'), style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 10),
+      if (_carregandoTipos)
+        const LinearProgressIndicator()
+      else if (_opcoes.isEmpty)
+        TextButton(onPressed: _carregarTipos, child: Text(tr('check')))
+      else ...[
+        ...formasDoPlano(),
+      ],
       ExpansionTile(
         tilePadding: EdgeInsets.zero,
         title: Text(tr('details')),
         children: [
           Text(widget.descricao),
-          if (plano.dividido && info != null && lote?.agrupado != true) ...[
+          if (info != null && lote?.agrupado != true) ...[
             linha(tr('original'), (info.original * 100).round()),
             linha(
               tr('before'),
@@ -1656,70 +1578,6 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
           ],
         ],
       ),
-      const SizedBox(height: 12),
-      if (plano.dividido) ...[
-        Text(tr(plano.alvo < plano.saldo ? 'now' : 'outstanding')),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          children: [
-            Text(
-              moeda(plano.alvo),
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            if (widget.permitirParcial)
-              TextButton(
-                onPressed:
-                    plano.alvo == plano.saldo
-                        ? parcial
-                        : () => setState(() => plano.valor(plano.saldo)),
-                child: Text(tr(plano.alvo == plano.saldo ? 'part' : 'all')),
-              ),
-          ],
-        ),
-      ] else ...[
-        Text(tr('now'), style: Theme.of(context).textTheme.titleMedium),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          children: [
-            TextButton.icon(
-              onPressed: widget.permitirParcial ? parcial : null,
-              icon: Icon(
-                widget.permitirParcial
-                    ? Icons.edit_outlined
-                    : Icons.lock_outline,
-              ),
-              label: Text(
-                moeda(plano.agora),
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-            ),
-            if (widget.permitirParcial)
-              TextButton(
-                onPressed:
-                    plano.restante == 0
-                        ? parcial
-                        : () => setState(() => plano.valor(plano.saldo)),
-                child: Text(tr(plano.restante == 0 ? 'part' : 'all')),
-              ),
-          ],
-        ),
-      ],
-      const SizedBox(height: 14),
-      if (lote?.agrupado == true) ...distribuicao(lote!),
-      if (!plano.dividido)
-        Text(tr('how'), style: Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height: 10),
-      if (_carregandoTipos)
-        const LinearProgressIndicator()
-      else if (_opcoes.isEmpty)
-        TextButton(onPressed: _carregarTipos, child: Text(tr('check')))
-      else ...[
-        ...formasDoPlano(),
-        if (!plano.dividido && plano.temDinheiro) ...campoDinheiro(),
-      ],
-      const Divider(),
       if (!expandirNota)
         TextButton.icon(
           onPressed: () => setState(() => expandirNota = true),
@@ -1762,13 +1620,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
             : receber,
     style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
     icon: const Icon(Icons.payments_outlined),
-    label: Text(
-      ocupado
-          ? tr('loadingPayment')
-          : plano.dividido
-          ? rotuloConferencia
-          : '${tr(widget.pagamentosPdv == null ? "receive" : "applyPayment")} ${moeda(plano.agora)}',
-    ),
+    label: Text(ocupado ? tr('loadingPayment') : rotuloConferencia),
   );
   Widget comercial() {
     final theme = Theme.of(context);
@@ -1780,8 +1632,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       child: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.f8): () {
-            if (!ocupado && !plano.dividido)
-              setState(() => plano.valor(plano.saldo));
+            if (!ocupado) setState(() => plano.valor(plano.saldo));
           },
           const SingleActivator(LogicalKeyboardKey.f9): parcial,
           const SingleActivator(LogicalKeyboardKey.enter, control: true):
@@ -2068,7 +1919,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                             CrossAxisAlignment.stretch,
                                         children: <Widget>[
                                           if (widget.permitirParcial &&
-                                              !dividindoAgenda)
+                                              !agendaReceber)
                                             Theme(
                                               data: theme.copyWith(
                                                 segmentedButtonTheme: SegmentedButtonThemeData(
@@ -2232,7 +2083,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                               ),
                                             ),
                                           if (widget.permitirParcial &&
-                                              !dividindoAgenda)
+                                              !agendaReceber)
                                             const SizedBox(height: 16),
                                           if (widget.dadosBaixa != null) ...[
                                             _dataBaixaField(),
@@ -2348,12 +2199,12 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                                         _opcoes.isEmpty) ||
                                                     _processando ||
                                                     ocupado ||
-                                                    (dividindoAgenda
+                                                    (agendaReceber
                                                         ? !divisaoAgendaValida
                                                         : widget.permitirAjustes &&
                                                             !_valoresValidos)
                                                 ? null
-                                                : dividindoAgenda
+                                                : agendaReceber
                                                 ? receber
                                                 : _confirmar,
                                         icon:
@@ -2377,7 +2228,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                                 fallback:
                                                     'Processando recebimento',
                                               )
-                                              : dividindoAgenda
+                                              : agendaReceber
                                               ? rotuloConferencia
                                               : _tipo ==
                                                   SixWebRecebimentoTipo.total
@@ -2459,7 +2310,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
           ),
           value: _formatarMoeda(_saldoRevisado),
         ),
-        if (!dividindoAgenda) ...[
+        if (!agendaReceber) ...[
           _buildSummaryPill(
             theme: theme,
             tokens: tokens,
@@ -2592,7 +2443,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
 
     if (agendaReceber && _opcoes.isEmpty)
       return TextButton(onPressed: _carregarTipos, child: Text(tr('check')));
-    if (dividindoAgenda) {
+    if (agendaReceber) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2646,7 +2497,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
           ],
         ),
         const SizedBox(height: 10),
-        if (agendaReceber) ...formasDoPlano(),
+
         ..._formas.asMap().entries.map(
           (MapEntry<int, _RecebimentoFormaDraft> entry) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -2670,18 +2521,17 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
           ),
           const SizedBox(height: 8),
         ],
-        if (!agendaReceber)
-          OutlinedButton.icon(
-            onPressed: podeAdicionar ? _adicionarForma : null,
-            style: addMethodStyle,
-            icon: const Icon(Icons.add_rounded),
-            label: Text(
-              context.t(
-                'recebimento.adicionarForma',
-                fallback: 'Adicionar forma',
-              ),
+        OutlinedButton.icon(
+          onPressed: podeAdicionar ? _adicionarForma : null,
+          style: addMethodStyle,
+          icon: const Icon(Icons.add_rounded),
+          label: Text(
+            context.t(
+              'recebimento.adicionarForma',
+              fallback: 'Adicionar forma',
             ),
           ),
+        ),
       ],
     );
   }
@@ -2992,7 +2842,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
   Widget _ajustesSection() {
     final tokens = WebThemeTokens.of(context);
     final informado =
-        dividindoAgenda
+        agendaReceber
             ? plano.distribuido / 100
             : _formas.fold<double>(
               0,
