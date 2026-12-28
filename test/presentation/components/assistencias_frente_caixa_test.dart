@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:sixpos/presentation/components/receivable_count_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sixpos/presentation/components/frente_caixa_cards.dart';
@@ -16,13 +18,141 @@ class _Regionalizacao extends Fake implements RegionalizacaoService {}
 
 class _Servicos extends Fake implements AtendimentoTecnicoService {
   List<AtendimentoTecnicoModel> ordens = [];
+  Completer<List<AtendimentoTecnicoModel>>? pending;
   @override
   Future<List<AtendimentoTecnicoModel>> listar({String? status}) async =>
-      ordens;
+      pending == null ? ordens : await pending!.future;
 }
 
 void main() {
+  testWidgets('Consultas rápidas e movimento reduzido', (tester) async {
+    final query = ReceivableQuery()..start();
+    addTearDown(query.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: ReceivableCountBadge(
+            query: query,
+            count: null,
+            accent: Colors.blue,
+            onAccent: Colors.white,
+            emptyBackground: Colors.grey,
+            emptyForeground: Colors.black,
+            border: Colors.white,
+          ),
+        ),
+      ),
+    );
+    query.finish();
+    await tester.pump(const Duration(seconds: 1));
+    final dots = find.descendant(
+      of: find.byType(ReceivableCountBadge),
+      matching: find.byType(Opacity),
+    );
+    expect(dots, findsNothing);
+    query.start();
+    await tester.pump(const Duration(milliseconds: 300));
+    final opacity = tester.widget<Opacity>(dots).opacity;
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tester.widget<Opacity>(dots).opacity, opacity);
+    query.finish();
+    await tester.pump();
+    expect(dots, findsNothing);
+  });
+
   for (final mobile in [false, true]) {
+    for (final theme in Brightness.values) {
+      testWidgets('Contadores independentes, mobile=$mobile, tema=$theme', (
+        tester,
+      ) async {
+        SharedPreferences.setMockInitialValues({});
+        await tester.binding.setSurfaceSize(Size(mobile ? 390 : 1200, 760));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final locale = LocaleSettingsProvider(
+          regionalizacaoService: _Regionalizacao(),
+        );
+        final access = PermissoesPdvTeste(assistencia: true);
+        final sales = ReceivableQuery()..start();
+        final service = _Servicos()..pending = Completer();
+        int taps = 0;
+        addTearDown(locale.dispose);
+        addTearDown(access.dispose);
+        addTearDown(sales.dispose);
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<ColaboradorAutorizacoesProvider>.value(
+                value: access,
+              ),
+              ChangeNotifierProvider.value(value: locale),
+            ],
+            child: MaterialApp(
+              theme: ThemeData(brightness: theme),
+              home: Scaffold(
+                body: FrenteCaixaCards(
+                  mobile: mobile,
+                  servicoTecnico: service,
+                  consultaVendas: sales,
+                  receberVenda: () => taps++,
+                  receberAssistencia: () async {},
+                ),
+              ),
+            ),
+          ),
+        );
+        final badges = find.byType(ReceivableCountBadge);
+        final dots = find.descendant(
+          of: badges,
+          matching: find.byType(Opacity),
+        );
+        await tester.pump(const Duration(milliseconds: 299));
+        expect(dots, findsNothing);
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(dots, findsNWidgets(2));
+        final opacity = tester.widget<Opacity>(dots.first).opacity;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(
+          tester.widget<Opacity>(dots.first).opacity,
+          greaterThan(opacity),
+        );
+        await tester.tap(find.widgetWithText(Card, 'Sales to receive'));
+        expect(taps, 1);
+        service.pending!.complete([
+          AtendimentoTecnicoModel.fromJson({
+            'statusCodigo': 'IN_PROGRESS',
+            'valorEmAberto': 20,
+          }),
+        ]);
+        await tester.pump();
+        await tester.pump();
+        expect(dots, findsOneWidget);
+        expect(find.text('1'), findsOneWidget);
+        sales.finish();
+        await tester.pump();
+        expect(dots, findsNothing);
+        service.pending = Completer();
+        await tester.tap(find.widgetWithText(Card, 'Services to receive'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('1'), findsOneWidget);
+        final badge =
+            find
+                .ancestor(of: find.text('1'), matching: find.byType(Container))
+                .first;
+        final before = tester.widget<Container>(badge).decoration;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(tester.widget<Container>(badge).decoration, isNot(before));
+        service.pending!.completeError(Exception('offline'));
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(find.text('1'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('Contador de serviços com saldo, mobile=$mobile', (
       tester,
     ) async {

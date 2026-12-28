@@ -4,7 +4,7 @@ import '../../domain/services/atendimento_tecnico/atendimento_tecnico_service.da
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../providers/locale_settings_provider.dart';
+import 'receivable_count_badge.dart';
 import 'package:sixpos/data/models/usuario_model.dart';
 import 'package:sixpos/domain/services/usuario/usuario_service.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -27,12 +27,14 @@ class FrenteCaixaCards extends StatefulWidget {
     this.assistencia,
     this.receberVenda,
     this.totalVendasAReceber,
+    this.consultaVendas,
     this.receberAssistencia,
     this.servicoTecnico,
   });
   final bool mobile;
   final double? mobileAvailableHeight;
   final int? totalVendasAReceber;
+  final ReceivableQuery? consultaVendas;
   final VoidCallback? venda, assistencia, receberVenda;
   final Future<void> Function()? receberAssistencia;
   final AtendimentoTecnicoService? servicoTecnico;
@@ -70,7 +72,7 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
   (String?, String?, String?, bool, bool)? _escopo;
   int _consulta = 0;
   int? _totalServicos;
-  bool _carregando = false;
+  final _consultaServicos = ReceivableQuery();
 
   @override
   void didChangeDependencies() {
@@ -103,11 +105,12 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
     _escopo = escopo;
     ++_consulta;
     _totalServicos = null;
+    _consultaServicos.finish();
     _timerServicos?.cancel();
     if (!permitido) return;
     _atualizarServicos();
     _timerServicos = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (!_carregando && ModalRoute.of(context)?.isCurrent == true) {
+      if (!_consultaServicos.pending && ModalRoute.of(context)?.isCurrent == true) {
         _atualizarServicos();
       }
     });
@@ -116,7 +119,7 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
   Future<void> _atualizarServicos() async {
     if (_escopo?.$5 != true) return;
     final consulta = ++_consulta;
-    _carregando = true;
+    _consultaServicos.start();
     try {
       final ordens = await _servico.listar();
       if (!mounted || consulta != _consulta) return;
@@ -125,7 +128,7 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
     } catch (_) {
       // Uma falha transitória preserva a última contagem confirmada neste escopo.
     } finally {
-      if (consulta == _consulta) _carregando = false;
+      if (consulta == _consulta) _consultaServicos.finish();
     }
   }
 
@@ -138,6 +141,8 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
   @override
   void dispose() {
     _timerServicos?.cancel();
+    ++_consulta;
+    _consultaServicos.dispose();
     imagens.dispose();
     ordem?.dispose();
     super.dispose();
@@ -173,6 +178,12 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
       _ => null,
     };
 
+    ReceivableQuery? consultaPara(VendasMobileCardPreferencia id) => switch (id) {
+      VendasMobileCardPreferencia.vendasAReceber => widget.consultaVendas,
+      VendasMobileCardPreferencia.assistenciasAReceber => _consultaServicos,
+      _ => null,
+    };
+
     Widget imagem(VendasMobileCardPreferencia id, String asset) {
       final url = imagens.url(id.codigo);
       const shimmer = SixVisualAssetShimmer(borderRadius: 0);
@@ -200,6 +211,7 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                 label: context.t(entry.value.$1),
                 image: imagem(entry.key, entry.value.$2),
                 total: totalPara(entry.key),
+                query: consultaPara(entry.key),
                 onTap: entry.value.$3!,
               ),
         ],
@@ -252,6 +264,7 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                       label: context.t(cards[id]!.$1),
                       image: imagem(id, cards[id]!.$2),
                       total: totalPara(id),
+                      query: consultaPara(id),
                       onTap: cards[id]!.$3!,
                     ),
                   ),

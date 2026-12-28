@@ -2627,6 +2627,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
   Widget _buildEscolhaAtendimentoWeb() {
     final acesso = context.watch<ColaboradorAutorizacoesProvider>();
     return FrenteCaixaCards(
+      consultaVendas: _consultaVendas,
       totalVendasAReceber: _totalVendasAReceberPendentes,
       venda: acesso.podeRegistrarVendaPdv ? _escolherNovaVenda : null,
       assistencia: acesso.podeLancarAssistenciaTecnica ? _abrirAssistenciaPdv : null,

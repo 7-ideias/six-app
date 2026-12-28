@@ -69,6 +69,7 @@ class _AcaoCaixaWeb extends StatefulWidget {
     required this.label,
     required this.image,
     required this.total,
+    required this.query,
     required this.onTap,
   });
 
@@ -76,6 +77,7 @@ class _AcaoCaixaWeb extends StatefulWidget {
   final String label;
   final Widget image;
   final int? total;
+  final ReceivableQuery? query;
   final VoidCallback onTap;
 
   @override
@@ -148,23 +150,16 @@ class _AcaoCaixaWebState extends State<_AcaoCaixaWeb> {
                                 ),
                               ),
                             ),
-                            if (total != null) ...[
+                            if (widget.query != null) ...[
                               const SizedBox(width: 8),
-                              Container(
-                                constraints: const BoxConstraints(minWidth: 28),
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: ShapeDecoration(
-                                  shape: const StadiumBorder(),
-                                  color: total > 0 ? tokens.info : tokens.surfaceMuted,
-                                ),
-                                child: Text(
-                                  context.watch<LocaleSettingsProvider>().formatInteger(total),
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                    color: total > 0 ? tokens.onInfo : tokens.secondaryText,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                              ReceivableCountBadge(
+                                query: widget.query!,
+                                count: total,
+                                accent: tokens.info,
+                                onAccent: tokens.onInfo,
+                                emptyBackground: tokens.surfaceMuted,
+                                emptyForeground: tokens.secondaryText,
+                                border: tokens.cardBackground,
                               ),
                             ],
                           ],

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/receivable_count_badge.dart';
 import 'package:sixpos/core/services/lote_vendas_service.dart';
 import 'package:sixpos/data/models/plano_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
@@ -315,7 +316,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   bool _recebendoVendaNaoLiquidada = false;
   bool _overlayRecebimentoAberto = false;
   bool _procedimentoVendaWebJaAvaliado = false;
-  bool _sincronizandoTotalVendasAReceber = false;
+  final _consultaVendas = ReceivableQuery();
   bool _modoExpandidoFrenteCaixa = false;
   bool _carregandoSessaoCaixaPdv = false;
 
@@ -559,6 +560,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     _monitoramentoComunicacaoTimer?.cancel();
     _sessaoCaixaPdvTempoAtivoTimer?.cancel();
     _pararContadorPdv();
+    _consultaVendas.dispose();
     disconnectStomp();
     _bellAnimationController.dispose();
     _focoCarrinho.dispose();
@@ -583,7 +585,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   void _pararContadorPdv() {
     _contadorPdv.stop();
     _geracaoContador++;
-    _sincronizandoTotalVendasAReceber = false;
+    _consultaVendas.finish();
   }
 
   void _configurarContadorPdv() {
@@ -593,12 +595,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _sincronizarTotalVendasAReceber() async {
-    if (!mounted || !_contadorVisivel || !_podeReceberPdv || _sincronizandoTotalVendasAReceber) {
+    if (!mounted || !_contadorVisivel || !_podeReceberPdv || _consultaVendas.pending) {
       return;
     }
 
     final geracao = _geracaoContador;
-    _sincronizandoTotalVendasAReceber = true;
+    _consultaVendas.start();
     try {
       final List<VendaNaoLiquidadaModel> vendas =
           await _vendaNaoLiquidadaApiClient.listar();
@@ -618,7 +620,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       // Polling silencioso: manter o último total conhecido é preferível
       // a poluir o fluxo do PDV com mensagens transitórias.
     } finally {
-      if (geracao == _geracaoContador) _sincronizandoTotalVendasAReceber = false;
+      if (geracao == _geracaoContador) _consultaVendas.finish();
     }
   }
 
