@@ -69,10 +69,12 @@ class PlanoRecebimento {
 
   void atualizarSaldoAjustado(int novo, {required bool total}) {
     _saldo = novo;
-    if (total) _alvo = novo;
+    if (total || _alvo > novo) _alvo = novo;
+    _recalcular();
   }
 
   int _alvo;
+  int get alvo => _alvo;
   int get agora => dividido ? distribuido : _alvo;
   final _invalidas = <String>{};
   bool get temErro => _invalidas.isNotEmpty;
@@ -82,24 +84,57 @@ class PlanoRecebimento {
       dividido &&
       !temErro &&
       distribuido > 0 &&
-      restante > 0 &&
+      falta > 0 &&
       !formas.containsKey(codigo);
   void completar(String codigo) {
-    if (podeCompletar(codigo)) digitar(codigo, restante);
+    if (podeCompletar(codigo)) digitar(codigo, falta);
   }
 
+  // O campo mostra o bruto. Somente o líquido participa da baixa e do rateio.
   int? entregue;
+  int get bruto => entregue ?? dinheiro;
+  bool get temDinheiro => formas.containsKey('tipo1');
+  void informarDinheiro(int? valor) {
+    if (dividido) {
+      digitar('tipo1', valor);
+      return;
+    }
+    if (!temDinheiro) return;
+    entregue = valor ?? 0;
+    if (valor == null) {
+      _invalidas.add('tipo1');
+    } else {
+      _invalidas.remove('tipo1');
+    }
+  }
+
+  void _recalcular() {
+    if (!dividido || !temDinheiro) return;
+    final recebido = bruto;
+    final outros = distribuido - dinheiro;
+    // Não permitir que Pix ou cartão sejam convertidos em espécie.
+    final liquido = (_alvo - outros).clamp(0, recebido);
+    formas['tipo1'] = liquido;
+    entregue = recebido == liquido ? null : recebido;
+  }
+
+  int get excesso => dividido ? distribuido - alvo : 0;
+  bool get dinheiroSemUso => dividido && temDinheiro && dinheiro == 0;
+
   bool publicar = false;
   final formas = <String, int>{};
   bool dividido = false;
   int get distribuido => formas.values.fold(0, (s, v) => s + v);
-  int get falta => (dividido ? saldo : agora) - distribuido;
+  int get falta => _alvo - distribuido;
   bool get podeAdicionar => falta > 0 && formas.values.every((v) => v > 0);
 
   void mudarModo(bool dividir) {
     if (dividido == dividir) return;
     dividido = dividir;
-    if (!dividir) {
+    if (dividir) {
+      if (temDinheiro && bruto <= 0) remover('tipo1');
+      _recalcular();
+    } else {
       formas.clear();
       _invalidas.clear();
       entregue = null;
@@ -120,6 +155,7 @@ class PlanoRecebimento {
       formas[codigo] = centavos;
     }
     if (codigo == 'tipo1') entregue = null;
+    _recalcular();
   }
 
   int get restante => saldo - agora;
@@ -128,6 +164,7 @@ class PlanoRecebimento {
   bool get valido =>
       agora > 0 &&
       restante >= 0 &&
+      excesso <= 0 &&
       !temErro &&
       (dividido || falta == 0) &&
       troco >= 0 &&
@@ -140,7 +177,8 @@ class PlanoRecebimento {
     if (novo <= 0 || novo > saldo) throw ArgumentError.value(novo);
     _alvo = novo;
     if (!dividido && formas.length == 1) formas[formas.keys.first] = novo;
-    entregue = null;
+    // Recalcule sobre o dinheiro já digitado ao alternar entre parcial e total.
+    _recalcular();
   }
 
   void escolher(String codigo) {
@@ -159,12 +197,14 @@ class PlanoRecebimento {
       throw ArgumentError.value(valor);
     formas[codigo] = valor;
     if (codigo == 'tipo1') entregue = null;
+    _recalcular();
   }
 
   void remover(String codigo) {
     formas.remove(codigo);
     _invalidas.remove(codigo);
     if (codigo == 'tipo1') entregue = null;
+    _recalcular();
   }
 }
 

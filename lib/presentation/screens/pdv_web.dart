@@ -403,6 +403,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
               codigoTipoRecebimento: resultado.codigoTipoRecebimento,
               valorRecebido: resultado.valor,
               recebimentos: resultado.recebimentos,
+              troco: resultado.troco,
               itens:
                   possuiAlteracoes
                       ? itensRevisados
@@ -424,8 +425,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
         final fluxo = fluxoWeb(context);
         await fluxo.sucesso(
           venda.nomeCliente, resultado.valor, lote.saldo / 100 - resultado.valor,
-          [for (final f in resultado.recebimentos) '${f.descricao} · ${fluxo.valor(f.valor)}',
-            if (resultado.troco > 0) '${fluxo.t("returned")} · ${fluxo.valor(resultado.troco)}'].join('\n'),
+          fluxo.resumoFormas(resultado.recebimentos, resultado.troco),
           () => LoteVendasService.comprovante(lote.protocolo!),
           lote: lote,
         );

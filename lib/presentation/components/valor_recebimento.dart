@@ -250,3 +250,142 @@ class _CampoDivisaoState extends State<CampoDivisao> {
     );
   }
 }
+
+/// Atalhos aditivos por moeda. A primeira nota substitui o valor sugerido.
+List<int> notasRecebimento(String moeda) => switch (moeda) {
+  'BRL' => const [10, 20, 50, 100, 200],
+  'USD' || 'CAD' || 'AUD' => const [5, 10, 20, 50, 100],
+  'EUR' => const [5, 10, 20, 50, 100, 200],
+  'GBP' => const [5, 10, 20, 50],
+  'MXN' => const [20, 50, 100, 200, 500, 1000],
+  'JPY' => const [1000, 2000, 5000, 10000],
+  _ => const [],
+};
+
+class NotasRecebimento extends StatelessWidget {
+  const NotasRecebimento({super.key, required this.somar});
+  final ValueChanged<int> somar;
+  @override
+  Widget build(BuildContext context) {
+    final reg = context.watch<LocaleSettingsProvider>();
+    return Wrap(
+      spacing: 4,
+      children: [
+        for (final nota in notasRecebimento(reg.currencyCode))
+          ExcludeFocus(
+            child: TextButton(
+              key: ValueKey('nota-$nota'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(44, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                backgroundColor: Theme.of(
+                  context,
+                ).colorScheme.primary.withValues(alpha: .07),
+              ),
+              onPressed: () => somar(nota * 100),
+              child: Text(
+                '${reg.currencyPrefix ?? ""}$nota${reg.currencySuffix ?? ""}',
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Par de cores semânticas do recebimento, independente da cor da marca.
+class DestaqueRecebimento extends StatelessWidget {
+  const DestaqueRecebimento({
+    super.key,
+    required this.texto,
+    this.valor,
+    this.pendente = false,
+    this.erro = false,
+  });
+  final String texto;
+  final String? valor;
+  final bool pendente, erro;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    final troco = valor != null;
+    final (bg, fg) =
+        erro
+            ? (scheme.errorContainer, scheme.onErrorContainer)
+            : pendente
+            ? (
+              dark ? const Color(0xff49350e) : const Color(0xfffff3d7),
+              dark ? const Color(0xffffdb89) : const Color(0xff894905),
+            )
+            : (
+              dark
+                  ? const Color(0xff103d35)
+                  : troco
+                  ? const Color(0xffdcf7ef)
+                  : const Color(0xffeffaf6),
+              dark ? const Color(0xff93f2d6) : const Color(0xff00654f),
+            );
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: ValueKey(
+          erro
+              ? 'receipt-error'
+              : troco
+              ? 'receipt-change'
+              : pendente
+              ? 'receipt-open'
+              : 'receipt-paid',
+        ),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        padding: EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: troco ? 14 : 10,
+        ),
+        child: Row(
+          children: [
+            if (!troco) ...[
+              Icon(
+                erro
+                    ? Icons.error_outline
+                    : pendente
+                    ? Icons.schedule
+                    : Icons.check_circle_outline,
+                color: fg,
+                size: 19,
+              ),
+              const SizedBox(width: 7),
+            ],
+            Expanded(
+              child: Text(
+                texto,
+                style: TextStyle(color: fg, fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (troco)
+              Flexible(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      valor!,
+                      style: TextStyle(
+                        fontSize: 26,
+                        color: fg,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

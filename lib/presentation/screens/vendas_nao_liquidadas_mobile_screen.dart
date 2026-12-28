@@ -430,7 +430,7 @@ class _VendasNaoLiquidadasMobileScreenState
           resultado.total
               ? 0
               : (fluxo.revisado ?? lote.saldo/100) - resultado.valor,
-          [for(final f in resultado.recebimentos)'${f.descricao} · ${fluxo.valor(f.valor)}',if(resultado.troco>0)'${fluxo.t("returned")} · ${fluxo.valor(resultado.troco)}'].join('\n'),
+          fluxo.resumoFormas(resultado.recebimentos, resultado.troco),
           () async {
             if(lote.protocolo!=null)return LoteVendasService.comprovante(lote.protocolo!);
             final d = await AgendaVendaComprovanteService().gerar(

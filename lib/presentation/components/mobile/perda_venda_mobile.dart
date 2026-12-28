@@ -42,6 +42,7 @@ Future<bool> alterarPerdaMobile(
                 valorRecebido: r.valor,
                 codigoTipoRecebimento: r.codigoTipoRecebimento,
                 recebimentos: r.recebimentos,
+                troco: r.troco,
                 idSessaoCaixa: fluxo.sessao!,
                 observacao: r.observacao,
               ),

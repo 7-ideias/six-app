@@ -1,3 +1,4 @@
+import 'package:sixpos/data/models/recebimento_forma_input.dart';
 import 'package:sixpos/core/utils/print_receipt.dart';
 import 'package:sixpos/data/models/plano_recebimento.dart';
 import 'package:sixpos/core/services/lote_vendas_service.dart';
@@ -61,6 +62,18 @@ class FluxoRecebimento {
   String t(String k) => context.t('receiptFlow.$k');
   String valor(num v) =>
       context.read<LocaleSettingsProvider>().formatCurrency(v);
+  String resumoFormas(List<RecebimentoFormaInput> formas, double troco) {
+    final dinheiro = formas.where((f) => f.codigo == 'tipo1')
+        .fold<int>(0, (s, f) => s + (f.valor * 100).round());
+    return [
+      for (final f in formas) '${f.descricao} · ${valor(f.valor)}',
+      if (troco > 0 && dinheiro > 0) ...[
+        '${t("tendered")} · ${valor((dinheiro + (troco * 100).round()) / 100)}',
+        '${t("returned")} · ${valor(troco)}',
+      ],
+    ].join('\n');
+  }
+
   Future<String?> aviso(
     String tipo,
     String titulo,

@@ -47,6 +47,144 @@ void main() {
   );
 
   for (final mobile in [false, true]) {
+    for (final agenda in [false, true]) {
+      testWidgets(
+        'Dinheiro e Pix com troco em tema escuro mobile=$mobile agenda=$agenda',
+        (tester) async {
+          double? troco;
+          Map<String, double>? entrada;
+          await _pumpHarness(
+            tester,
+            comercial: !agenda,
+            mobile: mobile,
+            total: 122,
+            theme: ThemeData.dark(),
+            permitirParcial: false,
+            dadosBaixa:
+                agenda
+                    ? const AgendaBaixaDados(
+                      valorOriginal: 122,
+                      valorAberto: 122,
+                    )
+                    : null,
+            onResult: (r) {
+              troco = r?.troco;
+              entrada = {for (final f in r!.recebimentos) f.codigo: f.valor};
+            },
+            onMobile: (r) {
+              troco = r?.troco;
+              entrada = {for (final f in r!.recebimentos) f.codigo: f.valor};
+            },
+          );
+          if (mobile) tester.view.physicalSize = const Size(360, 740);
+          Future<void> tap(String text) async {
+            final f = find.text(text).last;
+            await tester.ensureVisible(f);
+            await tester.pumpAndSettle();
+            await tester.tap(f);
+            await tester.pumpAndSettle();
+          }
+
+          await tap('Abrir recebimento');
+          await tap('Dividir pagamento');
+          for (final (id, v) in [('tipo2', '42'), ('tipo1', '100')]) {
+            await tester.enterText(find.byKey(ValueKey('split-$id')), v);
+            await tester.pumpAndSettle();
+          }
+          final chip = find.byKey(const ValueKey('receipt-change'));
+          expect(
+            (tester.widget<Container>(chip).decoration! as BoxDecoration).color,
+            const Color(0xff103d35),
+          );
+          if (mobile) {
+            tester.view.viewInsets = const FakeViewPadding(bottom: 310);
+            addTearDown(tester.view.resetViewInsets);
+            await tester.pumpAndSettle();
+            expect(find.text(r'R$ 20,00').hitTestable(), findsOneWidget);
+            tester.view.resetViewInsets();
+            await tester.pumpAndSettle();
+          }
+          await tap(r'Conferir · R$ 122,00');
+          expect(entrada, isNull);
+          await tap(r'Confirmar R$ 122,00');
+          expect(troco, 20);
+          expect(entrada, {'tipo1': 80, 'tipo2': 42});
+        },
+      );
+    }
+    for (final parcial in [false, true]) {
+      testWidgets(
+        'Troco automático com notas e cores parcial=$parcial mobile=$mobile',
+        (tester) async {
+          double? troco, liquido;
+          await _pumpHarness(
+            tester,
+            comercial: true,
+            mobile: mobile,
+            total: 122,
+            onResult: (r) {
+              troco = r?.troco;
+              liquido = r?.recebimentos.single.valor;
+            },
+            onMobile: (r) {
+              troco = r?.troco;
+              liquido = r?.recebimentos.single.valor;
+            },
+          );
+          if (mobile) tester.view.physicalSize = const Size(360, 740);
+          Future<void> tap(Finder f) async {
+            await tester.ensureVisible(f.last);
+            await tester.pumpAndSettle();
+            await tester.tap(f.last);
+            await tester.pumpAndSettle();
+          }
+
+          await tap(find.text('Abrir recebimento'));
+          if (parcial) {
+            await tap(find.text('Receber parte'));
+            await tester.enterText(find.byType(TextFormField).last, '100');
+            await tester.pumpAndSettle();
+            await tap(find.text('Continuar'));
+          }
+          await tap(find.text('Dinheiro'));
+          final cash = find.byKey(const ValueKey('split-cash'));
+          if (parcial) {
+            await tester.enterText(cash, '150');
+          } else {
+            await tap(find.byKey(const ValueKey('nota-100')));
+            expect(find.text('Dinheiro insuficiente'), findsOneWidget);
+            await tap(find.byKey(const ValueKey('nota-50')));
+          }
+          await tester.pumpAndSettle();
+          Color? cor(String key) =>
+              (tester.widget<Container>(find.byKey(ValueKey(key))).decoration!
+                      as BoxDecoration)
+                  .color;
+          expect(cor('receipt-change'), const Color(0xffdcf7ef));
+          expect(
+            cor(parcial ? 'receipt-open' : 'receipt-paid'),
+            parcial ? const Color(0xfffff3d7) : const Color(0xffeffaf6),
+          );
+          if (mobile) {
+            tester.view.viewInsets = const FakeViewPadding(bottom: 310);
+            addTearDown(tester.view.resetViewInsets);
+            await tester.pumpAndSettle();
+            expect(
+              find.text(parcial ? r'R$ 50,00' : r'R$ 28,00').hitTestable(),
+              findsOneWidget,
+            );
+            tester.view.resetViewInsets();
+            await tester.pumpAndSettle();
+          }
+          await tap(
+            find.text(parcial ? r'Receber R$ 100,00' : r'Receber R$ 122,00'),
+          );
+          await tap(find.text('Confirmar recebimento'));
+          expect(troco, parcial ? 50 : 28);
+          expect(liquido, parcial ? 100 : 122);
+        },
+      );
+    }
     for (final agenda in [true, false]) {
       testWidgets(
         'Somente o dinheiro entra na parcial de 100, mobile=$mobile agenda=$agenda',
@@ -157,6 +295,9 @@ void main() {
       final pix = find.byKey(const ValueKey('split-tipo2'));
       expect(tester.widget<TextFormField>(pix).controller!.text, '42,00');
       await tester.enterText(pix, '42,01');
+      await tester.pumpAndSettle();
+      expect(find.text(r'R$ 0,01'), findsOneWidget);
+      await tester.enterText(pix, '122,01');
       await tester.pumpAndSettle();
       expect(find.textContaining('Excesso na distribuição'), findsOneWidget);
       expect(
@@ -308,10 +449,11 @@ void main() {
         await tester.pumpAndSettle();
         await tester.enterText(find.byKey(const ValueKey('split-tipo1')), '30');
         await tester.pumpAndSettle();
-        await tap('Calcular troco');
-        await tester.enterText(find.byType(TextFormField).last, '50');
+        expect(find.text('Calcular troco'), findsNothing);
+        await tester.enterText(find.byKey(const ValueKey('split-tipo1')), '50');
         await tester.pumpAndSettle();
-        await tap('Continuar');
+        expect(find.byKey(const ValueKey('receipt-change')), findsOneWidget);
+        expect(find.byKey(const ValueKey('receipt-open')), findsOneWidget);
         await tap('Conferir parcial · R\$ 80,00');
         expect(find.text('Confirmar parcial R\$ 80,00'), findsOneWidget);
         expect(find.text('R\$ 20,00'), findsWidgets);

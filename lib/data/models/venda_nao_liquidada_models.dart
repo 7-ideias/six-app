@@ -358,6 +358,7 @@ class LiquidarVendaNaoLiquidadaInput {
     this.referencia,
     this.idSessaoCaixa,
     this.recebimentos,
+    this.troco = 0,
   });
 
   final String codigoTipoRecebimento;
@@ -367,6 +368,7 @@ class LiquidarVendaNaoLiquidadaInput {
   final String? referencia;
   final String? idSessaoCaixa;
   final List<RecebimentoFormaInput>? recebimentos;
+  final double troco;
 
   Map<String, dynamic> toJson() {
     return {
@@ -378,7 +380,7 @@ class LiquidarVendaNaoLiquidadaInput {
       'idSessaoCaixa': idSessaoCaixa,
       if (recebimentos != null && recebimentos!.isNotEmpty)
         'recebimentos': recebimentos!
-            .map((item) => item.toJson())
+            .map((item) => item.toJson(troco: troco))
             .toList(growable: false),
     };
   }

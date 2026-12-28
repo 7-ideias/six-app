@@ -2615,8 +2615,7 @@ class _AtendimentosTecnicosMobileScreenState
         await fluxo.sucesso(
           atendimento.nomeClienteSnapshot ?? atendimento.referencia,
           resultado.valor,lote.saldo/100-resultado.valor,
-          [for(final f in resultado.recebimentos)'${f.descricao} · ${fluxo.valor(f.valor)}',
-           if(resultado.troco>0)'${fluxo.t("returned")} · ${fluxo.valor(resultado.troco)}'].join('\n'),
+          fluxo.resumoFormas(resultado.recebimentos, resultado.troco),
           ()=>LoteVendasService.comprovante(lote.protocolo!),
           lote: lote,
         );
@@ -2646,7 +2645,7 @@ class _AtendimentosTecnicosMobileScreenState
         _clienteLabel(atendimento),
         resultado.valor,
         atual.valorEmAberto,
-        [for(final f in resultado.recebimentos)'${f.descricao} · ${fluxo.valor(f.valor)}',if(resultado.troco>0)'${fluxo.t("returned")} · ${fluxo.valor(resultado.troco)}'].join('\n'),
+        fluxo.resumoFormas(resultado.recebimentos, resultado.troco),
         () => _service.gerarPdf(id: atual.id),
         entregar: pronto,
       );
