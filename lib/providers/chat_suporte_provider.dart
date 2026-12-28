@@ -543,7 +543,9 @@ class ChatSuporteProvider extends ChangeNotifier {
     }
   }
 
+  bool leituraAtiva = true;
   Future<void> _marcarComoLida(ChatSuporteConversaModel conversa) async {
+    if (!leituraAtiva || _disposed) return;
     try {
       await _apiClient.marcarComoLida(
         idConversa: conversa.id,

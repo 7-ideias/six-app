@@ -86,6 +86,7 @@ class _AiAssistantHostState extends State<AiAssistantHost> {
           child: ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
             child: AiAssistantMobileScreen(
+              supportContentBuilder: widget.supportContentBuilder,
               modulo: widget.modulo,
               telaAtual: widget.telaAtual,
               onOpenSupport:
@@ -120,8 +121,8 @@ class _AiAssistantHostState extends State<AiAssistantHost> {
     final AppLocalizations? l10n = AppLocalizations.of(context);
     final String label =
         _webPanelMinimized
-            ? l10n?.aiAssistantMinimizedLabel ?? 'Lis minimizada'
-            : l10n?.aiAssistantAsk ?? 'Perguntar à IA';
+            ? l10n?.aiAssistantMinimizedLabel ?? 'CIDA minimizada'
+            : l10n?.aiAssistantAsk ?? 'Central de ajuda';
     final String tooltip =
         _webPanelMinimized
             ? l10n?.aiAssistantMinimizedTooltip ?? 'Abrir assistente minimizado'
@@ -149,7 +150,8 @@ class _AiAssistantHostState extends State<AiAssistantHost> {
               ),
             ),
           ),
-        if (kIsWeb) _buildWebAnimatedPanel(),
+        if (kIsWeb && (_panelOpen || _webPanelMinimized))
+          _buildWebAnimatedPanel(),
       ],
     );
   }
@@ -188,18 +190,24 @@ class _AiAssistantHostState extends State<AiAssistantHost> {
               child: SafeArea(
                 minimum: const EdgeInsets.all(14),
                 child: Center(
-                  child: AiAssistantPanel(
-                    modulo: widget.modulo,
-                    telaAtual: widget.telaAtual,
-                    onClose: _closeWebPanel,
-                    onMinimize: _minimizeWebPanel,
-                    onOpenSupport:
-                        widget.onOpenSupport == null
-                            ? null
-                            : _openSupportFromWebPanel,
-                    supportContentBuilder: widget.supportContentBuilder,
-                    expanded: _webPanelExpanded,
-                    onToggleExpanded: _toggleWebPanelExpanded,
+                  child: TickerMode(
+                    enabled: _panelOpen,
+                    child: ExcludeFocus(
+                      excluding: !_panelOpen,
+                      child: AiAssistantPanel(
+                        modulo: widget.modulo,
+                        telaAtual: widget.telaAtual,
+                        onClose: _closeWebPanel,
+                        onMinimize: _minimizeWebPanel,
+                        onOpenSupport:
+                            widget.onOpenSupport == null
+                                ? null
+                                : _openSupportFromWebPanel,
+                        supportContentBuilder: widget.supportContentBuilder,
+                        expanded: _webPanelExpanded,
+                        onToggleExpanded: _toggleWebPanelExpanded,
+                      ),
+                    ),
                   ),
                 ),
               ),

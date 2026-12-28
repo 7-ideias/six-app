@@ -1,3 +1,5 @@
+import '../components/ai_assistant/help_center.dart';
+import '../components/ai_assistant/idle_keyboard.dart';
 import '../components/support_atoms.dart';
 import 'support_desk_mobile.dart';
 import '../components/chat_suporte_avaliacao.dart';
@@ -44,6 +46,7 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
   static const int _maxImages = 5;
   bool _preparandoImagens = false;
 
+  final _keyboard = IdleKeyboard();
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final ImagePicker _imagePicker = ImagePicker();
@@ -59,7 +62,14 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _rota = ModalRoute.of(context);
+    final wasActive = _telaAtiva;
     _telaAtiva = TickerMode.valuesOf(context).enabled;
+    _provider.leituraAtiva = _telaAtiva;
+    if (!wasActive && _telaAtiva && _provider.conversaSelecionada != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_provider.atualizar());
+      });
+    }
   }
 
   String? _conversaVisivel() =>
@@ -96,6 +106,7 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
     VisibilidadeChatSuporte.remover(_conversaVisivel);
     _provider.removeListener(_onProviderChanged);
     _provider.dispose();
+    _keyboard.dispose();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -142,6 +153,7 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
         }
       },
       child: SixMobilePageShell(
+        automaticallyImplyLeading: HelpScope.of(context) == null,
         title: title,
         toolbarHeight: showingConversation ? 84 : 52,
         titleWidget:
@@ -557,6 +569,8 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
                     : (nota, comentario) =>
                         _provider.avaliar(conversa, nota, comentario),
           ),
+        if (!_provider.ehSuper && !_provider.enviando)
+          IncludeCida(_messageController),
         if (_provider.ehSuper && !canSend)
           _buildSuperAction(context, colors, conversa)
         else
@@ -1061,6 +1075,9 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
                 Expanded(
                   child: TextField(
                     controller: _messageController,
+                    focusNode: _keyboard,
+                    onTap: _keyboard.restart,
+                    onChanged: (_) => _keyboard.restart(),
                     enabled: !_provider.enviando && !_provider.executandoAcao,
                     minLines: 1,
                     maxLines: 5,

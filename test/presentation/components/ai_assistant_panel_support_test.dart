@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sixpos/presentation/components/ai_assistant/ai_assistant_panel.dart';
 
 void main() {
-  testWidgets('abre o suporte pela apresentação inicial da Lis', (
+  testWidgets('abre o suporte pela apresentação inicial da CIDA', (
     WidgetTester tester,
   ) async {
     int openSupportCalls = 0;
