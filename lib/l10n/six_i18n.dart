@@ -2357,6 +2357,10 @@ const Map<String, Map<String, String>> _fallbacks = {
     'initialOnboarding.start': 'Começar a usar o SixoApp',
     'initialOnboarding.activityRequired':
         'Selecione vendas, serviços técnicos ou ambos.',
+    'nickname.label': 'Nome de guerra *',
+    'nickname.help': 'Aparece nas telas, nos relatórios e nos comprovantes.',
+    'nickname.invalid': 'Informe de 2 a 10 caracteres, sem emojis.',
+    'nickname.update': 'Atualize seu nome de guerra',
     'initialOnboarding.userNameRequired': 'Informe seu nome para continuar.',
     'initialOnboarding.companyNameRequired':
         'Informe o nome da empresa para continuar.',
@@ -6880,6 +6884,10 @@ const Map<String, Map<String, String>> _fallbacks = {
     'initialOnboarding.start': 'Start using SixoApp',
     'initialOnboarding.activityRequired':
         'Select sales, technical services, or both.',
+    'nickname.label': 'Nickname *',
+    'nickname.help': 'Shown on screens, reports and receipts.',
+    'nickname.invalid': 'Enter 2 to 10 characters without emojis.',
+    'nickname.update': 'Update your nickname',
     'initialOnboarding.userNameRequired': 'Enter your name to continue.',
     'initialOnboarding.companyNameRequired':
         'Enter the company name to continue.',
@@ -11126,6 +11134,10 @@ const Map<String, Map<String, String>> _fallbacks = {
     'initialOnboarding.start': 'Comenzar a usar SixoApp',
     'initialOnboarding.activityRequired':
         'Selecciona ventas, servicios técnicos o ambos.',
+    'nickname.label': 'Apodo *',
+    'nickname.help': 'Aparece en las pantallas, los informes y los comprobantes.',
+    'nickname.invalid': 'Ingresa de 2 a 10 caracteres sin emojis.',
+    'nickname.update': 'Actualiza tu apodo',
     'initialOnboarding.userNameRequired': 'Ingresa tu nombre para continuar.',
     'initialOnboarding.companyNameRequired':
         'Ingresa el nombre de la empresa para continuar.',

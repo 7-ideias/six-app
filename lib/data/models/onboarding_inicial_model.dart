@@ -6,6 +6,8 @@ class OnboardingInicialModel {
     required this.podeConfigurarEmpresa,
     required this.idiomaPreferencial,
     required this.nomeUsuario,
+    this.nomeDeGuerra = '',
+    this.corrigirNomeDeGuerra = false,
     required this.nomeEmpresa,
     required this.realizaVendas,
     required this.prestaServicosTecnicos,
@@ -15,6 +17,9 @@ class OnboardingInicialModel {
   final bool podeConfigurarEmpresa;
   final String idiomaPreferencial;
   final String nomeUsuario;
+  final String nomeDeGuerra;
+  final bool corrigirNomeDeGuerra;
+  bool get configurarEmpresa => podeConfigurarEmpresa && !corrigirNomeDeGuerra;
   final String nomeEmpresa;
   final bool realizaVendas;
   final bool prestaServicosTecnicos;
@@ -24,6 +29,8 @@ class OnboardingInicialModel {
       fezOnboardingInicial: json['fezOnboardingInicial'] == true,
       podeConfigurarEmpresa: json['podeConfigurarEmpresa'] == true,
       idiomaPreferencial: json['idiomaPreferencial']?.toString() ?? '',
+      nomeDeGuerra: json['nomeDeGuerra']?.toString() ?? '',
+      corrigirNomeDeGuerra: json['corrigirNomeDeGuerra'] == true,
       nomeUsuario: json['nomeUsuario']?.toString() ?? '',
       nomeEmpresa: json['nomeEmpresa']?.toString() ?? '',
       realizaVendas: json['realizaVendas'] == true,
@@ -41,6 +48,7 @@ class ConcluirOnboardingInicialRequest {
     required this.realizaVendas,
     required this.prestaServicosTecnicos,
     this.perfilNegocio,
+    this.corrigirNomeDeGuerra = false,
   });
 
   final String idiomaPreferencial;
@@ -49,12 +57,14 @@ class ConcluirOnboardingInicialRequest {
   final String nomeEmpresa;
   final bool realizaVendas;
   final bool prestaServicosTecnicos;
+  final bool corrigirNomeDeGuerra;
   final AtualizarPerfilNegocioRequest? perfilNegocio;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'idiomaPreferencial': idiomaPreferencial,
     'nomeUsuario': nomeUsuario,
     'nomeDeGuerra': nomeDeGuerra,
+    if (corrigirNomeDeGuerra) 'corrigirNomeDeGuerra': true,
     'nomeEmpresa': nomeEmpresa,
     'realizaVendas': realizaVendas,
     'prestaServicosTecnicos': prestaServicosTecnicos,

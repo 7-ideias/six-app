@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/campo_nome_de_guerra.dart';
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -29,6 +31,8 @@ class OnboardingInicialMobileScreen extends StatefulWidget {
 
 class _OnboardingInicialMobileScreenState
     extends State<OnboardingInicialMobileScreen> {
+  final _apelidoKey = GlobalKey<FormFieldState<String>>();
+  final _apelido = TextEditingController();
   final TextEditingController _nomeController = TextEditingController();
   final TextEditingController _empresaController = TextEditingController();
 
@@ -42,18 +46,19 @@ class _OnboardingInicialMobileScreenState
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_initialized) return;
-    final OnboardingInicialModel? estado = context
-        .read<OnboardingInicialProvider>()
-        .estado;
+    final OnboardingInicialModel? estado =
+        context.read<OnboardingInicialProvider>().estado;
     if (estado == null) return;
 
     _initialized = true;
     _nomeController.text = estado.nomeUsuario;
+    _apelido.text = estado.nomeDeGuerra;
+    if (estado.corrigirNomeDeGuerra) _step = 1;
     _empresaController.text = estado.nomeEmpresa;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (estado.podeConfigurarEmpresa) _inicializarPerfil();
+      if (estado.configurarEmpresa) _inicializarPerfil();
     });
   }
 
@@ -86,6 +91,7 @@ class _OnboardingInicialMobileScreenState
 
   @override
   void dispose() {
+    _apelido.dispose();
     _nomeController.dispose();
     _empresaController.dispose();
     _perfilController?.removeListener(_onPerfilChanged);
@@ -96,12 +102,12 @@ class _OnboardingInicialMobileScreenState
   @override
   Widget build(BuildContext context) {
     final SixMobileColorScheme colors = context.sixMobileColors;
-    final OnboardingInicialProvider provider = context
-        .watch<OnboardingInicialProvider>();
+    final OnboardingInicialProvider provider =
+        context.watch<OnboardingInicialProvider>();
     final OnboardingInicialModel? estado = provider.estado;
     if (estado == null) return const SizedBox.shrink();
 
-    final int totalSteps = estado.podeConfigurarEmpresa ? 5 : 2;
+    final int totalSteps = estado.configurarEmpresa ? 5 : 2;
     final bool finalStep = _step == totalSteps - 1;
 
     return PopScope(
@@ -154,11 +160,12 @@ class _OnboardingInicialMobileScreenState
                                   duration: Duration(
                                     milliseconds:
                                         MediaQuery.disableAnimationsOf(context)
-                                        ? 0
-                                        : 180,
+                                            ? 0
+                                            : 180,
                                   ),
-                                  builder: (_, value, child) =>
-                                      Opacity(opacity: value, child: child),
+                                  builder:
+                                      (_, value, child) =>
+                                          Opacity(opacity: value, child: child),
                                   child: _content(context, estado),
                                 ),
                                 if (_errorKey != null) ...<Widget>[
@@ -319,7 +326,11 @@ class _OnboardingInicialMobileScreenState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          context.t('initialOnboarding.identityTitle'),
+          context.t(
+            estado.corrigirNomeDeGuerra
+                ? 'nickname.update'
+                : 'initialOnboarding.identityTitle',
+          ),
           style: TextStyle(
             color: colors.titleText,
             fontSize: 24,
@@ -332,12 +343,22 @@ class _OnboardingInicialMobileScreenState
           style: TextStyle(color: colors.mutedText, fontSize: 14, height: 1.45),
         ),
         const SizedBox(height: 22),
-        _field(
-          controller: _nomeController,
-          label: context.t('initialOnboarding.userName'),
-          icon: Icons.person_outline_rounded,
+        if (!estado.corrigirNomeDeGuerra)
+          _field(
+            controller: _nomeController,
+            label: context.t('initialOnboarding.userName'),
+            icon: Icons.person_outline_rounded,
+          ),
+        const SizedBox(height: 13),
+        CampoNomeDeGuerra(
+          controller: _apelido,
+          fieldKey: _apelidoKey,
+          decoration: _decoration(
+            context.t('nickname.label'),
+            Icons.badge_outlined,
+          ),
         ),
-        if (estado.podeConfigurarEmpresa) ...<Widget>[
+        if (estado.configurarEmpresa) ...<Widget>[
           const SizedBox(height: 13),
           _field(
             controller: _empresaController,
@@ -359,20 +380,25 @@ class _OnboardingInicialMobileScreenState
       inputFormatters: [const LimiteEntrada(LimiteEntrada.nome)],
       controller: controller,
       style: TextStyle(color: colors.titleText, fontWeight: FontWeight.w700),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(color: colors.mutedText),
-        filled: true,
-        fillColor: colors.softSurface,
-        prefixIcon: Icon(icon, color: colors.accent),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: colors.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: colors.accent, width: 1.5),
-        ),
+      decoration: _decoration(label, icon),
+    );
+  }
+
+  InputDecoration _decoration(String label, IconData icon) {
+    final SixMobileColorScheme colors = context.sixMobileColors;
+    return InputDecoration(
+      labelText: label,
+      labelStyle: TextStyle(color: colors.mutedText),
+      filled: true,
+      fillColor: colors.softSurface,
+      prefixIcon: Icon(icon, color: colors.accent),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: colors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: colors.accent, width: 1.5),
       ),
     );
   }
@@ -421,7 +447,7 @@ class _OnboardingInicialMobileScreenState
       ),
       child: Row(
         children: <Widget>[
-          if (_step > 0) ...<Widget>[
+          if (_step > 0 && !estado.corrigirNomeDeGuerra) ...<Widget>[
             OutlinedButton(
               onPressed: saving ? null : () => setState(() => _step--),
               child: const Icon(Icons.arrow_back_rounded),
@@ -430,29 +456,31 @@ class _OnboardingInicialMobileScreenState
           ],
           Expanded(
             child: FilledButton.icon(
-              onPressed: saving || profileLoading
-                  ? null
-                  : finalStep
-                  ? () => _finish(estado)
-                  : () => _next(estado),
+              onPressed:
+                  saving || profileLoading
+                      ? null
+                      : finalStep
+                      ? () => _finish(estado)
+                      : () => _next(estado),
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xff123df1),
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 15),
               ),
-              icon: saving
-                  ? SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: colors.onAccent,
+              icon:
+                  saving
+                      ? SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.onAccent,
+                        ),
+                      )
+                      : Icon(
+                        finalStep
+                            ? Icons.auto_awesome_rounded
+                            : Icons.arrow_forward_rounded,
                       ),
-                    )
-                  : Icon(
-                      finalStep
-                          ? Icons.auto_awesome_rounded
-                          : Icons.arrow_forward_rounded,
-                    ),
               label: Text(
                 finalStep
                     ? context.t('initialOnboarding.start')
@@ -494,7 +522,7 @@ class _OnboardingInicialMobileScreenState
     if (!_validateIdentity(estado)) return;
 
     AtualizarPerfilNegocioRequest? perfilRequest;
-    if (estado.podeConfigurarEmpresa) {
+    if (estado.configurarEmpresa) {
       final PerfilNegocioEditorController? controller = _perfilController;
       if (controller == null || !controller.validarEtapa(2)) return;
       perfilRequest = controller.preparar();
@@ -506,19 +534,26 @@ class _OnboardingInicialMobileScreenState
     try {
       await context.read<OnboardingInicialProvider>().concluir(
         ConcluirOnboardingInicialRequest(
-          idiomaPreferencial: context
-              .read<LocaleSettingsProvider>()
-              .currentLocale
-              .toLanguageTag(),
-          nomeUsuario: _nomeController.text.trim(),
-          nomeDeGuerra: _nomeController.text.trim(),
+          idiomaPreferencial:
+              context
+                  .read<LocaleSettingsProvider>()
+                  .currentLocale
+                  .toLanguageTag(),
+          nomeUsuario:
+              _nomeController.text.trim().isEmpty
+                  ? _apelido.text.trim()
+                  : _nomeController.text.trim(),
+          corrigirNomeDeGuerra: estado.corrigirNomeDeGuerra,
+          nomeDeGuerra: NomeDeGuerra.normalizar(_apelido.text),
           nomeEmpresa: _empresaController.text.trim(),
-          realizaVendas: perfilRequest == null
-              ? estado.realizaVendas
-              : atividades.contains('VENDA_PRODUTOS'),
-          prestaServicosTecnicos: perfilRequest == null
-              ? estado.prestaServicosTecnicos
-              : atividades.contains('REPAROS_MANUTENCAO'),
+          realizaVendas:
+              perfilRequest == null
+                  ? estado.realizaVendas
+                  : atividades.contains('VENDA_PRODUTOS'),
+          prestaServicosTecnicos:
+              perfilRequest == null
+                  ? estado.prestaServicosTecnicos
+                  : atividades.contains('REPAROS_MANUTENCAO'),
           perfilNegocio: perfilRequest,
         ),
       );
@@ -536,12 +571,16 @@ class _OnboardingInicialMobileScreenState
   }
 
   bool _validateIdentity(OnboardingInicialModel estado) {
-    if (_nomeController.text.trim().isEmpty) {
+    if (!estado.corrigirNomeDeGuerra && _nomeController.text.trim().isEmpty) {
       setState(() => _errorKey = 'initialOnboarding.userNameRequired');
       return false;
     }
-    if (estado.podeConfigurarEmpresa &&
-        _empresaController.text.trim().isEmpty) {
+    if (!NomeDeGuerra.valido(_apelido.text)) {
+      _apelidoKey.currentState?.validate();
+      setState(() => _errorKey = null);
+      return false;
+    }
+    if (estado.configurarEmpresa && _empresaController.text.trim().isEmpty) {
       setState(() => _errorKey = 'initialOnboarding.companyNameRequired');
       return false;
     }

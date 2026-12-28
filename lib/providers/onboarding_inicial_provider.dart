@@ -19,7 +19,8 @@ class OnboardingInicialProvider extends ChangeNotifier {
   bool get salvando => _salvando;
   Object? get erro => _erro;
   bool get precisaFazerOnboarding =>
-      _estado != null && !_estado!.fezOnboardingInicial;
+      _estado != null &&
+      (!_estado!.fezOnboardingInicial || _estado!.corrigirNomeDeGuerra);
 
   String? get idiomaDaJornadaPendente =>
       precisaFazerOnboarding ? _estado!.idiomaPreferencial : null;

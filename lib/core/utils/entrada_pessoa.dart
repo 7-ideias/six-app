@@ -9,7 +9,7 @@ import '../../providers/locale_settings_provider.dart';
 enum CampoPessoa {
   nome(200),
   nomeSocial(120),
-  nomeDeGuerra(80),
+  nomeDeGuerra(10),
   contatoResponsavel(120),
   email(254),
   telefone(32),
@@ -140,6 +140,11 @@ class EntradaPessoa extends TextInputFormatter {
 
   String formatar(String texto) {
     if (texto.isEmpty) return texto;
+    if (campo == CampoPessoa.nomeDeGuerra) {
+      return texto
+          .replaceAll(NomeDeGuerra._espacos, ' ')
+          .replaceFirst(RegExp(r'^ +'), '');
+    }
     if (campo == CampoPessoa.email) return texto.replaceAll(RegExp(r'\s+'), '');
     if (campo == CampoPessoa.prazo || campo == CampoPessoa.diaPagamento) {
       return texto.replaceAll(RegExp(r'\D'), '');
@@ -242,7 +247,7 @@ class EntradaPessoa extends TextInputFormatter {
     int pos(int offset) {
       if (offset < 0 || offset >= raw.length) return novo.length;
       if (offset == 0) return 0;
-      if (campo == CampoPessoa.email) {
+      if (campo == CampoPessoa.email || campo == CampoPessoa.nomeDeGuerra) {
         return formatar(raw.substring(0, offset)).length;
       }
       final util = RegExp(r'[A-Za-z0-9+]');
@@ -261,5 +266,25 @@ class EntradaPessoa extends TextInputFormatter {
         extentOffset: pos(newValue.selection.extentOffset),
       ),
     );
+  }
+}
+
+abstract final class NomeDeGuerra {
+  static final _espacos = RegExp(r'\p{Zs}+', unicode: true);
+  static final _texto = RegExp(
+    r"^[\p{L}\p{Nd}][\p{L}\p{M}\p{Nd} .’'_-]*$",
+    unicode: true,
+  );
+
+  static String normalizar(String valor) =>
+      valor.replaceAll(_espacos, ' ').replaceAll(RegExp(r'^ +| +$'), '');
+
+  static bool valido(String? valor) {
+    final nome = normalizar(valor ?? '');
+    final tamanho = nome.characters.length;
+    return tamanho >= 2 &&
+        tamanho <= CampoPessoa.nomeDeGuerra.limite &&
+        !nome.contains(RegExp('[\u20e3\ufe0f]')) &&
+        _texto.hasMatch(nome);
   }
 }

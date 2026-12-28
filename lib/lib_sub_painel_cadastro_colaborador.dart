@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/campo_nome_de_guerra.dart';
+import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
@@ -807,7 +809,7 @@ class _CadastroColaboradorWebBodyState
       objPessoa: ColaboradorPessoa(
         atencao: _atencaoController.text.trim(),
         nome: _nomeController.text.trim(),
-        nomeDeGuerra: _nomeDeGuerraController.text.trim(),
+        nomeDeGuerra: NomeDeGuerra.normalizar(_nomeDeGuerraController.text),
         celular: _celularController.text.trim(),
         senha: _senhaPessoaController.text.trim(),
         cpf: _cpfController.text.trim(),
@@ -1401,12 +1403,9 @@ class _CadastroColaboradorWebBodyState
               ),
               SizedBox(
                 width: telaGrande ? 260 : (telaMedia ? 260 : double.infinity),
-                child: _buildTextField(
-                  limite: 80,
-                  context: context,
+                child: CampoNomeDeGuerra(
                   controller: _nomeDeGuerraController,
-                  label: 'Nome de guerra',
-                  icon: Icons.emoji_people_outlined,
+                  decoration: _inputDecoration(context, context.t('nickname.label'), icon: Icons.account_circle_outlined),
                 ),
               ),
               SizedBox(
