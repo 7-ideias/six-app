@@ -682,6 +682,11 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                         color: _pdvTheme.primaryText,
                       ),
                     ),
+                    if (!escolha && !_consultandoVendaNaoLiquidada && _pdvPodeLancarVenda)
+                      DataVenda(
+                        data: _dataEfetivaVenda,
+                        selecionar: _selecionarDataVenda,
+                      ),
                     if (!escolha)
                       BotaoAutorizacoes(
                         venda: _autorizada,

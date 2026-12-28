@@ -557,6 +557,7 @@ class ItemTrocaDetalhe {
 
 class EventoVendaDetalhe {
   String? get chaveDeTraducao => switch (tipo) {
+    'DATA_VENDA_ALTERADA' => 'saleDate.changed',
     'REGISTRAR_PERDA' => 'loss.registered',
     'REABRIR_COBRANCA' => 'loss.reopened',
     'RECUPERAR_PERDA' => 'loss.recovered',

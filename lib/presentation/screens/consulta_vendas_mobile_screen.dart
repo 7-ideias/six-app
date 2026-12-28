@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/data_venda.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/mobile/perda_venda_mobile.dart';
@@ -2652,7 +2653,7 @@ class _ConsultaVendasFilterSheetState
 
   Future<void> _pickData({required bool inicio}) async {
     final DateTime initial = inicio ? _draft.dataInicio : _draft.dataFim;
-    final DateTime minimum = inicio ? DateTime(2020) : _draft.dataInicio;
+    final DateTime minimum = inicio ? DateTime(1) : _draft.dataInicio;
     final DateTime? result = await widget.showDateSheet(
       initialDate: initial,
       minimumDate: minimum,
@@ -3493,6 +3494,15 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> with
                     ),
                     value: _formatDateTime(regionalizacao, resumo.dataOperacao),
                   ),
+                  if (resumo.dataOperacao != null && resumo.licenca == null)
+                    DataVenda(
+                      id: resumo.idOperacao,
+                      data: regionalizacao.dateTimeForDisplay(resumo.dataOperacao!).toIso8601String().split('T').first,
+                      recarregar: () async {
+                        widget.onEstorno?.call();
+                        await _carregar();
+                      },
+                    ),
                   _DetailMetricRow(
                     label: _triple(
                       context,
@@ -3754,7 +3764,7 @@ class _VendaDetalheMobileSheetState extends State<_VendaDetalheMobileSheet> with
                 (EventoVendaDetalhe evento) => _HistoryTile(
                   title: evento.chaveDeTraducao != null ? context.t(evento.chaveDeTraducao!) : _humanizeCode(evento.tipo),
                   subtitle:
-                      '${_formatDateTime(regionalizacao, evento.dataHora)}${evento.referencia.trim().isNotEmpty ? ' · ${evento.referencia}' : ''}',
+                      '${_formatDateTime(regionalizacao, evento.dataHora)}${evento.referencia.trim().isNotEmpty ? ' · ${referenciaVenda(regionalizacao, evento.tipo, evento.referencia)}' : ''}',
                   amount:
                       evento.valor.abs() > 0.0001
                           ? regionalizacao.formatCurrency(evento.valor)

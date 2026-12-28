@@ -60,6 +60,7 @@ class OperacaoRequestMapper {
                   input.formasPagamento.every((f) => f.financeiro != null)
               ? input.formasPagamento.map((f) => f.financeiro!).toList()
               : null,
+      dataEfetivaVenda: input.dataEfetivaVenda,
       dataOperacao: dataOperacao,
       tipoDeOperacaoEnum: 'VENDA',
       statusQuitada: !receberDepois,

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/data_venda.dart';
 import 'package:sixpos/presentation/components/receivable_count_badge.dart';
 import 'package:sixpos/core/services/lote_vendas_service.dart';
 import 'package:sixpos/data/models/plano_recebimento.dart';
@@ -160,6 +161,9 @@ class _PdvItemMutationResult {
 
 class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     with TickerProviderStateMixin, NomesAtuais<PaginaPrincipalWeb> {
+  String? _dataEfetivaVenda;
+  void _selecionarDataVenda(String? dia) => setState(() => _dataEfetivaVenda = dia);
+
   @override
   Future<void> atualizarNomes(CadastroAlterado tipo) async {
     if (tipo != CadastroAlterado.colaborador) await _revalidarClientePdv();
@@ -1764,7 +1768,10 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   void _escolherNovaVenda() {
-    setState(() => _vendaEscolhida = true);
+    setState(() {
+      _dataEfetivaVenda = null;
+      _vendaEscolhida = true;
+    });
     _restaurarFocoLeituraRapidaSeCabivel();
   }
 
@@ -2298,6 +2305,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   void _limparDadosTemporariosVenda({required ModuloCentralPDV moduloDestino}) {
+    _dataEfetivaVenda = null;
     setState(() {
       _vendaEscolhida = false;
       _autorizada.encerrar();
@@ -3067,12 +3075,16 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         nomeColaborador: _nomeVendedorPdv,
         itens: _montarItensDaVendaParaOperacao(),
         formasPagamento: const <FormaPagamentoSelecionada>[],
+        dataEfetivaVenda: _dataEfetivaVenda,
         dataOperacao: dataOperacao,
         receberDepois: true,
       );
 
       if (!mounted || !await conferirSaldoVenda(context,input) || !mounted) return;
-      await _operacaoService.finalizarVenda(input);
+      final concluida = await _operacaoService.finalizarVenda(input);
+      if (mounted && input.dataEfetivaVenda != null) {
+        await oferecerDataVenda(context, concluida.uuid, input.dataEfetivaVenda);
+      }
       _autorizada.encerrar(manter:true);
 
       if (!mounted) {
@@ -3164,10 +3176,14 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       try{
         final usuario=await AuthService().getUserId()??'';
         if(!mounted)return;
-        await _operacaoService.finalizarVenda(OperacaoVendaInput(idCliente:_clienteIdentificado?.id,vendaLocal:_autorizada.id,
+        final concluida = await _operacaoService.finalizarVenda(OperacaoVendaInput(
+          dataEfetivaVenda: _dataEfetivaVenda, idCliente:_clienteIdentificado?.id,vendaLocal:_autorizada.id,
           descricao:'Venda',idColaborador:usuario,nomeColaborador:_nomeVendedorPdv,
           itens:_montarItensDaVendaParaOperacao(),formasPagamento:const <FormaPagamentoSelecionada>[],
           dataOperacao:DateTime.now().toUtc()));
+        if (mounted && _dataEfetivaVenda != null) {
+          await oferecerDataVenda(context, concluida.uuid, _dataEfetivaVenda);
+        }
         if(mounted)_limparVendaAposSucessoRecebimento();
       } catch(_){if(mounted)_mostrarDialogMensagem(context.t('six.free'),context.t('six.retry'));}
       finally{if(mounted)setState(()=>_overlayRecebimentoAberto=false);}
@@ -3218,6 +3234,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         return;
       }
       final editarDivisao = await showRecebimentoPagamentoWebDialog(
+        dataEfetivaVenda: _dataEfetivaVenda,
         detalhesPagamento: _detalhesPagamento,
         idCliente: clienteId,
         relerCliente: () async {
@@ -3386,6 +3403,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       case ModuloCentralPDV.recebimento:
         return Expanded(
           child: RecebimentoPagamentoWeb(
+            dataEfetivaVenda: _dataEfetivaVenda,
             idCliente: _clienteIdentificado?.id,
             embedded: true,
             onBack: () {

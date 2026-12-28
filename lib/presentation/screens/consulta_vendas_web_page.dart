@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/data_venda.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/web/perda_venda_web.dart';
@@ -382,7 +383,7 @@ class _ConsultaVendasWebPageState extends State<ConsultaVendasWebPage> with Nome
     final DateTime atual =
         inicial ? _dataInicioPersonalizada : _dataFimPersonalizada;
     final DateTime firstDate =
-        inicial ? DateTime(2020) : _dataInicioPersonalizada;
+        inicial ? DateTime(1) : _dataInicioPersonalizada;
     final DateTime? selecionada = await showDatePicker(
       builder: sixWebModalBackdrop,
       context: context,
@@ -2793,6 +2794,10 @@ class _VendaDetalheDialogState extends State<_VendaDetalheDialog> with NomesAtua
         children: <Widget>[
           if(detalhe.saldoPerda>0) _acoesPerda(detalhe),
           _DetalheResumoHeader(
+            atualizarData: () async {
+              widget.onEstorno?.call();
+              await _carregar();
+            },
             detalhe: detalhe,
             tokens: tokens,
             onAbrirDevolucoes:
@@ -2952,7 +2957,9 @@ class _VendaDetalheRouteSurface extends StatelessWidget {
 }
 
 class _DetalheResumoHeader extends StatelessWidget {
+  final Future<void> Function() atualizarData;
   const _DetalheResumoHeader({
+    required this.atualizarData,
     required this.detalhe,
     required this.tokens,
     required this.onAbrirDevolucoes,
@@ -3099,6 +3106,12 @@ class _DetalheResumoHeader extends StatelessWidget {
                         venda.dataOperacao,
                       ),
                     ),
+                    if (venda.dataOperacao != null && venda.licenca == null)
+                      DataVenda(
+                        id: venda.idOperacao,
+                        data: regionalizacao.dateTimeForDisplay(venda.dataOperacao!).toIso8601String().split('T').first,
+                        recarregar: atualizarData,
+                      ),
                     _DetailInfoLine(
                       width: blockWidth,
                       label: _t(context, 'Cliente', 'Customer', 'Cliente'),
@@ -3669,7 +3682,7 @@ class _HistoricoDetalheTab extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${_formatDateTime(regionalizacao, evento.dataHora)}${evento.referencia.trim().isNotEmpty ? ' · ${evento.referencia}' : ''}',
+                        '${_formatDateTime(regionalizacao, evento.dataHora)}${evento.referencia.trim().isNotEmpty ? ' · ${referenciaVenda(regionalizacao, evento.tipo, evento.referencia)}' : ''}',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: tokens.secondaryText,
                         ),

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/data_venda.dart';
 import 'package:sixpos/presentation/components/receivable_count_badge.dart';
 import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
 import 'package:sixpos/core/services/lote_vendas_service.dart';
@@ -110,6 +111,8 @@ class PdvMobileScreen extends StatefulWidget {
 }
 
 class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvMobileScreen> {
+  String? _dataEfetivaVenda;
+
   @override
   Future<void> atualizarNomes(CadastroAlterado tipo) async {
     final venda = widget.vendaNaoLiquidada;
@@ -890,12 +893,16 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
         nomeColaborador: nomeColaborador,
         itens: _itens.map((item) => item.toInput()).toList(growable: false),
         formasPagamento: formasPagamento,
+        dataEfetivaVenda: _dataEfetivaVenda,
         dataOperacao: dataOperacao,
         receberDepois: receberDepois,
       );
 
       if (!mounted || !await widget.conferirSaldo(context,input) || !mounted) return;
       final concluida = await _operacaoService.finalizarVenda(input);
+      if (mounted && input.dataEfetivaVenda != null) {
+        await oferecerDataVenda(context, concluida.uuid, input.dataEfetivaVenda);
+      }
       if (!receberDepois) {
         for (final item in _itens.where((i)=>i.digital).toList()) {
           if (!mounted) return;
@@ -1036,6 +1043,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       _procedimentoInicialConcluido = false;
       _vendaEscolhida = false;
       _autorizada.encerrar();
+      _dataEfetivaVenda = null;
       _itens.clear();
     });
   }
@@ -1300,6 +1308,11 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
               if (!skeleton && _aguardandoCaixaParaVenda)
                 _buildCaixaObrigatorioNotice()
               else ...<Widget>[
+                if (!skeleton && !_editandoVendaNaoLiquidada && _podeVender)
+                  DataVenda(
+                    data: _dataEfetivaVenda,
+                    selecionar: (dia) => setState(() => _dataEfetivaVenda = dia),
+                  ),
                 SixStaggeredEntry(
                   duration: _entryDuration,
                   beginOffset: Offset(0, 0.035),
