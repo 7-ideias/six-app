@@ -1,3 +1,4 @@
+import '../components/data_venda.dart';
 import 'package:sixpos/presentation/components/operator_lock_settings.dart';
 import 'regras_assistencia_mobile.dart';
 import '../components/mobile/six_mobile_action_card.dart';
@@ -711,6 +712,23 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
           fallback: 'Operação',
         ),
         items: <ManagementSettingsItemData>[
+          if (context.watch<ColaboradorAutorizacoesProvider>().ehAdministrador)
+            ManagementSettingsItemData(
+              title: context.t('saleDate.settings'),
+              subtitle: context.t('saleDate.description'),
+              icon: Icons.edit_calendar_outlined,
+              maturity: ManagementSettingsMaturity.functional,
+              onTap: () => showModalBottomSheet<void>(
+                context: context,
+                useSafeArea: true,
+                showDragHandle: true,
+                builder: (_) => const SafeArea(
+                  child: SingleChildScrollView(
+                    child: DataVenda(configuracao: true),
+                  ),
+                ),
+              ),
+            ),
           if (context.watch<ColaboradorAutorizacoesProvider>().ehAdministrador)
             ManagementSettingsItemData(
               title: context.t('lock.title'),

@@ -188,6 +188,8 @@ enum PermissaoColaborador {
       'six.PRODUTO_RESTAURAR', 'six.permissionHint'),
   vendaGratis(GrupoPermissao.atendimento, 'VENDA_GRATIS', Icons.rule_outlined,
       'six.VENDA_GRATIS', 'six.permissionHint'),
+  alterarDataVenda(GrupoPermissao.atendimento, 'VENDAS_ALTERAR_DATA',
+      Icons.edit_calendar_outlined, 'saleDate.edit', 'saleDate.description'),
   vendaPreco(GrupoPermissao.atendimento, 'VENDA_PRECO', Icons.rule_outlined,
       'six.VENDA_PRECO', 'six.permissionHint'),
   autorizarAcesso(GrupoPermissao.atendimento, 'AUTORIZAR_ACESSO', Icons.rule_outlined,

@@ -23,6 +23,7 @@ class DetalhesPagamentoPdv {
 
 class OperacaoInserirRequest {
   OperacaoInserirRequest({
+    this.dataEfetivaVenda,
     this.vendaLocal,
     this.idCliente,
     this.detalhesPagamento = const DetalhesPagamentoPdv(),
@@ -39,6 +40,7 @@ class OperacaoInserirRequest {
     this.recebimentosFinanceiros,
   });
 
+  final String? dataEfetivaVenda;
   final String? vendaLocal;
   final String? idCliente;
   final DetalhesPagamentoPdv detalhesPagamento;
@@ -63,6 +65,7 @@ class OperacaoInserirRequest {
       if (recebimentosFinanceiros != null)
         'recebimentosFinanceiros':
             recebimentosFinanceiros!.map((f) => f.toJson()).toList(),
+      if (dataEfetivaVenda != null) 'dataEfetivaVenda': dataEfetivaVenda,
       'dataOperacao': dataOperacao,
       'tipoDeOperacaoEnum': tipoDeOperacaoEnum,
       'statusQuitada': statusQuitada,
@@ -277,6 +280,7 @@ class ItemVendaAtual {
 
 class OperacaoVendaInput {
   OperacaoVendaInput({
+    this.dataEfetivaVenda,
     this.vendaLocal,
     this.idCliente,
     this.detalhesPagamento = const DetalhesPagamentoPdv(),
@@ -289,6 +293,7 @@ class OperacaoVendaInput {
     this.receberDepois = false,
   });
 
+  final String? dataEfetivaVenda;
   final String? vendaLocal;
   final String? idCliente;
   final DetalhesPagamentoPdv detalhesPagamento;

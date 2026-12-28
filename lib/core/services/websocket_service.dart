@@ -20,6 +20,8 @@ import 'billing_http_client.dart';
 import 'notificacao_evento_sync_service.dart';
 import 'notificacao_service.dart';
 
+final _datasVenda = StreamController<String>.broadcast();
+Stream<String> get mudancasDataVenda => _datasVenda.stream;
 final _regionalChanges = StreamController<String>.broadcast();
 Stream<String> get regionalChanges => _regionalChanges.stream;
 
@@ -201,7 +203,10 @@ void _onConnect({
     );
   }
 
-  if (empresaId != null) _regionalChanges.add(empresaId);
+  if (empresaId != null) {
+    _datasVenda.add(empresaId);
+    _regionalChanges.add(empresaId);
+  }
   unawaited(NovosAcessosService.instance.atualizar());
   unawaited(CustomerCompletions.sync());
   unawaited(ReviewIndex.sync());
@@ -235,6 +240,12 @@ void _assinarDestino({
                 : Map<String, dynamic>.from(decoded as Map);
 
         final company = _idUnicoDaEmpresaInscrita;
+        if (jsonBody['tipoDeEvento'] == 'DATA_VENDA_CONFIGURADA') {
+          if (company != null && company == jsonBody['idUnicoDaEmpresa']) {
+            _datasVenda.add(company);
+          }
+          return;
+        }
         if (company != null && destination == '/topic/empresa/$company/regionalizacao') {
           if (jsonBody['tipoDeEvento'] == 'REGIONALIZACAO_ALTERADA') {
             _regionalChanges.add(company);

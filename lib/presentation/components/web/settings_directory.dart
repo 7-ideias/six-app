@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/data_venda.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 
@@ -126,6 +127,10 @@ class SettingsDirectory extends StatelessWidget {
               for (final grupo in GrupoConfiguracaoSix.values) {
                 final groupName = context.t('settingsDirectory.group.${grupo.name}');
                 final links = <Widget>[];
+                if (grupo == GrupoConfiguracaoSix.operacao &&
+                    context.t('saleDate.settings').toLowerCase().contains(query)) {
+                  links.add(const DataVenda(configuracao: true));
+                }
                 for (final section in SecaoConfiguracaoSix.values) {
                   if (section.grupo != grupo) continue;
                   if (section == SecaoConfiguracaoSix.armazenamento && !mostrarArmazenamento) continue;

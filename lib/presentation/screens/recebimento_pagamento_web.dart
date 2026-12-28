@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/data_venda.dart';
 import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
 import 'package:sixpos/presentation/components/central_autorizacoes.dart' show conferirSaldoVenda;
 import 'package:sixpos/core/utils/limite_entrada.dart';
@@ -33,6 +34,7 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 
 Future<bool?> showRecebimentoPagamentoWebDialog({
   required BuildContext context,
+  String? dataEfetivaVenda,
   required bool somenteSelecao,
   required double valorTotalVenda,
   required List<Map<String, dynamic>> itensResumo,
@@ -76,6 +78,7 @@ Future<bool?> showRecebimentoPagamentoWebDialog({
             return relerCliente?.call();
           },
           builder: (_, nome) => RecebimentoPagamentoWeb(
+            dataEfetivaVenda: dataEfetivaVenda,
             embedded: true,
             somenteSelecao: somenteSelecao,
             formasPagamentoIniciais: formasPagamentoIniciais,
@@ -138,6 +141,7 @@ class RecebimentoPagamentoWeb extends StatefulWidget {
     required this.itensResumo,
     required this.idColaborador,
     required this.nomeColaborador,
+    this.dataEfetivaVenda,
     this.clienteNome,
     this.idCliente,
     this.detalhesPagamento = const DetalhesPagamentoPdv(),
@@ -159,6 +163,7 @@ class RecebimentoPagamentoWeb extends StatefulWidget {
   final List<Map<String, dynamic>> itensResumo;
   final String idColaborador;
   final String nomeColaborador;
+  final String? dataEfetivaVenda;
   final String? clienteNome;
   final String? idCliente;
   final DetalhesPagamentoPdv detalhesPagamento;
@@ -1067,6 +1072,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
         nomeColaborador: widget.nomeColaborador,
         itens: _montarItensDaVenda(),
         formasPagamento: formasSelecionadas,
+        dataEfetivaVenda: widget.dataEfetivaVenda,
         dataOperacao: dataOperacao,
         receberDepois: _recebimentoParcial,
       );
@@ -1078,6 +1084,10 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
       if (!mounted) return;
 
       _operacaoConcluida = true;
+      if (input.dataEfetivaVenda != null) {
+        await oferecerDataVenda(context, response.uuid, input.dataEfetivaVenda);
+        if (!mounted) return;
+      }
       final String uuidOperacao = response.uuid.trim();
       if (uuidOperacao.isNotEmpty) {
         if (!_recebimentoParcial) {
