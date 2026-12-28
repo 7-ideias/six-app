@@ -1,3 +1,4 @@
+import '../components/pendencias_recebimento.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/web/six_web_recebimento_caixa_dialog.dart';
 import '../components/novo_acesso.dart' show registrarEspacoFinanceiroVisivel;
@@ -1715,6 +1716,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> with NomesAtu
                 acrescimo: resultado.acrescimo,
                 formaPagamentoRealizada: resultado.codigoTipoRecebimento,
                 recebimentos: resultado.recebimentos,
+                troco: resultado.troco,
                 observacoes: resultado.observacao,
                 referenciaExterna: item['id']?.toString(),
                 idSessaoCaixa: idSessaoCaixa,
@@ -1733,6 +1735,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> with NomesAtu
                 acrescimo: resultado.acrescimo,
                 formaPagamentoRealizada: resultado.codigoTipoRecebimento,
                 recebimentos: resultado.recebimentos,
+                troco: resultado.troco,
                 observacoes: resultado.observacao,
                 idSessaoCaixa: idSessaoCaixa,
               ),
@@ -2069,6 +2072,7 @@ class _AgendaFinanceiraWebState extends State<AgendaFinanceiraWeb> with NomesAtu
                 child: SixWebPageScrollArea(child: ListView(
                   padding: SixWebPageShell.scrollPadding,
                   children: <Widget>[
+if(_service.espacoFinanceiro=='EMPRESA') PendenciasRecebimento((c)=>fluxoWeb(c)),
                     _buildHeader(
                       context,
                       theme,

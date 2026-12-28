@@ -445,6 +445,7 @@ class AgendaFinanceiraLiquidacaoRequest {
     this.anexarComprovante = false,
     this.idSessaoCaixa,
     this.recebimentos,
+    this.troco = 0,
   });
 
   final String tipoLiquidacao;
@@ -459,6 +460,7 @@ class AgendaFinanceiraLiquidacaoRequest {
   final bool anexarComprovante;
   final String? idSessaoCaixa;
   final List<RecebimentoFormaInput>? recebimentos;
+  final double troco;
 
   Map<String, dynamic> toJson() {
     return {
@@ -476,7 +478,7 @@ class AgendaFinanceiraLiquidacaoRequest {
       'idSessaoCaixa': idSessaoCaixa,
       if (recebimentos != null && recebimentos!.isNotEmpty)
         'recebimentos': recebimentos!
-            .map((item) => item.toJson())
+            .map((item) => item.toJson(troco: troco))
             .toList(growable: false),
     };
   }
@@ -496,6 +498,7 @@ class AgendaFinanceiraParcialRequest {
     this.observacoes,
     this.idSessaoCaixa,
     this.recebimentos,
+    this.troco = 0,
   });
 
   final String tipoLiquidacao;
@@ -508,6 +511,7 @@ class AgendaFinanceiraParcialRequest {
   final String? observacoes;
   final String? idSessaoCaixa;
   final List<RecebimentoFormaInput>? recebimentos;
+  final double troco;
 
   Map<String, dynamic> toJson() {
     return {
@@ -523,7 +527,7 @@ class AgendaFinanceiraParcialRequest {
       'idSessaoCaixa': idSessaoCaixa,
       if (recebimentos != null && recebimentos!.isNotEmpty)
         'recebimentos': recebimentos!
-            .map((item) => item.toJson())
+            .map((item) => item.toJson(troco: troco))
             .toList(growable: false),
     };
   }

@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/pendencias_recebimento.dart';
+import 'package:sixpos/presentation/components/web/six_web_recebimento_caixa_dialog.dart';
 import '../../../data/services/caixa/caixa_api_client.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'dart:ui' as ui;
@@ -203,6 +205,7 @@ class _SixWebCashSessionCloseDialogState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+           PendenciasRecebimento((c)=>fluxoWeb(c)),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[

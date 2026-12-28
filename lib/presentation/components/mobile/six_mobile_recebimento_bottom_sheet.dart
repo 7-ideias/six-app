@@ -1,3 +1,8 @@
+import 'package:sixpos/core/services/controle_recebimento.dart';
+import 'package:sixpos/core/services/lote_vendas_service.dart';
+import 'recebimento_caixa_mobile.dart';
+import 'package:sixpos/data/models/plano_recebimento.dart';
+import '../valor_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../../coordinators/fluxo_recebimento.dart';
 import 'package:sixpos/data/models/agenda_financeira_baixa_model.dart';
@@ -28,6 +33,8 @@ class SixMobileRecebimentoResultado {
     required this.formaPagamentoBackend,
     required this.recebimentos,
     this.observacao,
+    this.publicar = false,
+    this.troco = 0,
     this.desconto = 0,
     this.acrescimo = 0,
     this.dataLiquidacao,
@@ -41,6 +48,8 @@ class SixMobileRecebimentoResultado {
   final String formaPagamentoBackend;
   final List<RecebimentoFormaInput> recebimentos;
   final String? observacao;
+  final bool publicar;
+  final double troco;
   final double desconto, acrescimo;
   final DateTime? dataLiquidacao;
   final AgendaClassificacaoBaixa? classificacao;
@@ -66,6 +75,10 @@ class SixMobileTipoRecebimentoOpcao {
 class SixMobileRecebimentoBottomSheet extends StatefulWidget {
   const SixMobileRecebimentoBottomSheet({
     super.key,
+    this.comercial = false,
+    this.operacao,
+    this.lote,
+    this.consultarSaldo,
     required this.titulo,
     required this.descricao,
     required this.valorAberto,
@@ -97,6 +110,10 @@ class SixMobileRecebimentoBottomSheet extends StatefulWidget {
   final double? valorOriginal;
   final double? valorJaRecebido;
   final String? contato;
+  final bool comercial;
+  final LoteVendas? lote;
+  final Future<double> Function()? consultarSaldo;
+  final ContextoRecebimento? operacao;
   final bool permitirParcial;
   final bool pagamento;
   final bool destinosFinanceiros;
@@ -124,6 +141,10 @@ class SixMobileRecebimentoBottomSheet extends StatefulWidget {
     double? valorJaRecebido,
     String? contato,
     bool permitirParcial = true,
+    bool comercial = false,
+    LoteVendas? lote,
+    Future<double> Function()? consultarSaldo,
+    ContextoRecebimento? operacao,
     bool pagamento = false,
     bool destinosFinanceiros = false,
     bool exigirConta = false,
@@ -141,6 +162,42 @@ class SixMobileRecebimentoBottomSheet extends StatefulWidget {
     Future<void> Function(SixMobileRecebimentoResultado)? onConfirm,
     bool fecharAoFalhar = false,
   }) {
+    final tela = SixMobileRecebimentoBottomSheet(
+      titulo: titulo,
+      descricao: descricao,
+      valorAberto: valorAberto,
+      valorOriginal: valorOriginal,
+      valorJaRecebido: valorJaRecebido,
+      contato: contato,
+      comercial: comercial,
+      lote: lote,
+      consultarSaldo: consultarSaldo,
+      operacao: operacao,
+      permitirParcial: permitirParcial,
+      pagamento: pagamento,
+      destinosFinanceiros: destinosFinanceiros,
+      exigirConta: exigirConta,
+      espacoFinanceiro: espacoFinanceiro,
+      contaFinanceiraInicial: contaFinanceiraInicial,
+      contaService: contaService,
+      tipoInicial: tipoInicial,
+      observacaoInicial: observacaoInicial,
+      codigoTipoInicial: codigoTipoInicial,
+      idUnicoDaOperacao: idUnicoDaOperacao,
+      dataOperacao: dataOperacao,
+      caixaApiClient: caixaApiClient,
+      dadosBaixa: dadosBaixa,
+      agendaService: agendaService,
+      onConfirm: onConfirm,
+      fecharAoFalhar: fecharAoFalhar,
+    );
+    if (comercial)
+      return Navigator.of(context).push(
+        MaterialPageRoute<SixMobileRecebimentoResultado>(
+          fullscreenDialog: true,
+          builder: (_) => tela,
+        ),
+      );
     return showModalBottomSheet<SixMobileRecebimentoResultado>(
       context: context,
       isScrollControlled: true,
@@ -151,31 +208,7 @@ class SixMobileRecebimentoBottomSheet extends StatefulWidget {
       barrierColor: Colors.black.withValues(
         alpha: Theme.of(context).brightness == Brightness.dark ? 0.62 : 0.44,
       ),
-      builder: (_) => SixMobileRecebimentoBottomSheet(
-        titulo: titulo,
-        descricao: descricao,
-        valorAberto: valorAberto,
-        valorOriginal: valorOriginal,
-        valorJaRecebido: valorJaRecebido,
-        contato: contato,
-        permitirParcial: permitirParcial,
-        pagamento: pagamento,
-        destinosFinanceiros: destinosFinanceiros,
-        exigirConta: exigirConta,
-        espacoFinanceiro: espacoFinanceiro,
-        contaFinanceiraInicial: contaFinanceiraInicial,
-        contaService: contaService,
-        tipoInicial: tipoInicial,
-        observacaoInicial: observacaoInicial,
-        codigoTipoInicial: codigoTipoInicial,
-        idUnicoDaOperacao: idUnicoDaOperacao,
-        dataOperacao: dataOperacao,
-        caixaApiClient: caixaApiClient,
-        dadosBaixa: dadosBaixa,
-        agendaService: agendaService,
-        onConfirm: onConfirm,
-        fecharAoFalhar: fecharAoFalhar,
-      ),
+      builder: (_) => tela,
     );
   }
 
@@ -208,7 +241,8 @@ class _SixMobileRecebimentoBottomSheetState
   late String _categoria = widget.dadosBaixa?.categoria ?? '';
   late String? _centroId = widget.dadosBaixa?.centroCustoId;
   late DateTime _dataLiquidacao =
-      widget.dadosBaixa?.dataInicial ?? DateUtils.dateOnly(context.read<LocaleSettingsProvider>().calendarNow);
+      widget.dadosBaixa?.dataInicial ??
+      DateUtils.dateOnly(context.read<LocaleSettingsProvider>().calendarNow);
   bool _salvando = false;
   late double _saldoRevisado = widget.valorAberto;
   double get _totalAjustado =>
@@ -221,12 +255,14 @@ class _SixMobileRecebimentoBottomSheetState
   String? _erroValor;
   String? _contaFinanceiraId;
 
-  bool _formaExigeConta(_RecebimentoFormaDraft forma) =>
+  bool _formaExigeConta(String codigo) =>
       widget.exigirConta &&
-      (widget.pagamento ||
-          forma.opcao.codigoTipo.trim().toLowerCase() != 'tipo1');
+      (widget.pagamento || codigo.trim().toLowerCase() != 'tipo1');
 
-  bool get _exigeContaSelecionada => _formas.any(_formaExigeConta);
+  bool get _exigeContaSelecionada =>
+      agendaReceber
+          ? plano.formas.keys.any(_formaExigeConta)
+          : _formas.any((f) => _formaExigeConta(f.opcao.codigoTipo));
   SixMobileRecebimentoTipo? _tipo;
   List<SixMobileTipoRecebimentoOpcao> _opcoes = _opcoesFallback;
 
@@ -279,12 +315,17 @@ class _SixMobileRecebimentoBottomSheetState
   @override
   void initState() {
     super.initState();
+    if (widget.consultarSaldo != null)
+      ControleRecebimento.mudancas.addListener(atualizarSaldo);
     _contaFinanceiraId = widget.contaFinanceiraInicial;
-    _tipo = widget.permitirParcial
-        ? widget.tipoInicial
-        : SixMobileRecebimentoTipo.total;
+    _tipo =
+        widget.permitirParcial
+            ? widget.tipoInicial ??
+                (agendaReceber ? SixMobileRecebimentoTipo.total : null)
+            : SixMobileRecebimentoTipo.total;
     _caixaApiClient = widget.caixaApiClient ?? HttpCaixaApiClient();
-    _observacaoController.text = widget.observacaoInicial ?? '';
+    _observacaoController.text =
+        widget.comercial ? '' : widget.observacaoInicial ?? '';
     if (_tipo != null) {
       _formas.add(_novaFormaInicial(_tipo!));
       _registrarListenersDeFoco();
@@ -294,6 +335,7 @@ class _SixMobileRecebimentoBottomSheetState
 
   @override
   void dispose() {
+    ControleRecebimento.mudancas.removeListener(atualizarSaldo);
     for (final _RecebimentoFormaDraft forma in _formas) {
       forma.focusNode.dispose();
       forma.controller.dispose();
@@ -309,13 +351,18 @@ class _SixMobileRecebimentoBottomSheetState
 
   Future<void> _carregarTipos() async {
     try {
-      final InformacoesBasicasCaixaResponse informacoes = await _caixaApiClient
-          .getInformacoesBasicasDoCaixa();
+      final InformacoesBasicasCaixaResponse informacoes =
+          await _caixaApiClient.getInformacoesBasicasDoCaixa();
       final List<SixMobileTipoRecebimentoOpcao> opcoes = _montarOpcoes(
         informacoes.tiposRecebimento,
       );
       if (!mounted) return;
       setState(() {
+        if ((widget.comercial || agendaReceber) && opcoes.isEmpty) {
+          _opcoes = [];
+          _carregandoTipos = false;
+          return;
+        }
         if (opcoes.isNotEmpty) _opcoes = opcoes;
         _sincronizarOpcoesDasFormas();
         _carregandoTipos = false;
@@ -323,7 +370,11 @@ class _SixMobileRecebimentoBottomSheetState
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _sincronizarOpcoesDasFormas();
+        if (widget.comercial || agendaReceber) {
+          _opcoes = [];
+        } else {
+          _sincronizarOpcoesDasFormas();
+        }
         _carregandoTipos = false;
       });
     }
@@ -351,9 +402,10 @@ class _SixMobileRecebimentoBottomSheetState
       final String codigo = tipo.codigoTipo.trim().toLowerCase();
       final String? backend = _formaPagamentoBackendPorCodigo(codigo);
       if (backend == null) continue;
-      final String descricao = tipo.descricaoExibicao.trim().isNotEmpty
-          ? tipo.descricaoExibicao.trim()
-          : _descricaoPadraoPorBackend(backend);
+      final String descricao =
+          tipo.descricaoExibicao.trim().isNotEmpty
+              ? tipo.descricaoExibicao.trim()
+              : _descricaoPadraoPorBackend(backend);
       if (descricao.isEmpty ||
           opcoes.any((opcao) => opcao.codigoTipo == codigo)) {
         continue;
@@ -399,6 +451,7 @@ class _SixMobileRecebimentoBottomSheetState
   void _alterarTipo(SixMobileRecebimentoTipo tipo) {
     if (_tipo == tipo) return;
     setState(() {
+      entregueAvulso = null;
       _tipo = tipo;
       _erroValor = null;
       if (_formas.isEmpty) {
@@ -419,9 +472,10 @@ class _SixMobileRecebimentoBottomSheetState
     return _RecebimentoFormaDraft(
       opcao: _resolverInicial(_opcoes),
       controller: TextEditingController(
-        text: tipo == SixMobileRecebimentoTipo.total
-            ? _formatarValorDigitavel(_totalAjustado)
-            : '',
+        text:
+            tipo == SixMobileRecebimentoTipo.total
+                ? _formatarValorDigitavel(_totalAjustado)
+                : '',
       ),
       focusNode: FocusNode(),
     );
@@ -452,6 +506,7 @@ class _SixMobileRecebimentoBottomSheetState
   }
 
   Future<void> _confirmar() async {
+    if (dinheiroInsuficiente || (agendaReceber && _opcoes.isEmpty)) return;
     if (_salvando) return;
     final region = context.read<LocaleSettingsProvider>();
     if (!region.validAdjustment(_desconto.text) ||
@@ -473,36 +528,51 @@ class _SixMobileRecebimentoBottomSheetState
 
     final Set<String> codigos = <String>{};
     final List<RecebimentoFormaInput> recebimentos = <RecebimentoFormaInput>[];
-    for (final _RecebimentoFormaDraft forma in _formas) {
-      if (!codigos.add(forma.opcao.codigoTipo)) {
+    final entradas =
+        widget.comercial || agendaReceber
+            ? [
+              for (final f in plano.formas.entries)
+                (
+                  _opcoes.firstWhere((o) => o.codigoTipo == f.key),
+                  f.value / 100,
+                ),
+            ]
+            : [
+              for (final f in _formas)
+                (f.opcao, _parseValor(f.controller.text)),
+            ];
+    for (final (opcao, valor) in entradas) {
+      if (!codigos.add(opcao.codigoTipo)) {
         setState(
-          () => _erroValor = (widget.pagamento
-              ? context.t('agenda.settlement.duplicateMethod')
-              : context.t(
-                  'recebimento.erroFormaDuplicada',
-                  fallback:
-                      'Cada forma de recebimento pode ser usada apenas uma vez.',
-                )),
+          () =>
+              _erroValor =
+                  (widget.pagamento
+                      ? context.t('agenda.settlement.duplicateMethod')
+                      : context.t(
+                        'recebimento.erroFormaDuplicada',
+                        fallback:
+                            'Cada forma de recebimento pode ser usada apenas uma vez.',
+                      )),
         );
         return;
       }
-      final double valor = _parseValor(forma.controller.text);
+
       if (valor <= 0) {
         setState(
-          () => _erroValor = context.t(
-            'recebimento.erroValoresMaioresQueZero',
-            fallback: 'Informe valores maiores que zero.',
-          ),
+          () =>
+              _erroValor = context.t(
+                'recebimento.erroValoresMaioresQueZero',
+                fallback: 'Informe valores maiores que zero.',
+              ),
         );
         return;
       }
       recebimentos.add(
         RecebimentoFormaInput(
-          contaFinanceiraId: _formaExigeConta(forma)
-              ? _contaFinanceiraId
-              : null,
-          codigo: forma.opcao.codigoTipo,
-          descricao: forma.opcao.descricao,
+          contaFinanceiraId:
+              _formaExigeConta(opcao.codigoTipo) ? _contaFinanceiraId : null,
+          codigo: opcao.codigoTipo,
+          descricao: opcao.descricao,
           valor: valor,
         ),
       );
@@ -514,20 +584,22 @@ class _SixMobileRecebimentoBottomSheetState
     );
     if (tipo == SixMobileRecebimentoTipo.parcial && valor >= _totalAjustado) {
       setState(
-        () => _erroValor = context.t(
-          'recebimento.erroParcialMenorQueAberto',
-          fallback: 'Para parcial, informe um valor menor que o aberto.',
-        ),
+        () =>
+            _erroValor = context.t(
+              'recebimento.erroParcialMenorQueAberto',
+              fallback: 'Para parcial, informe um valor menor que o aberto.',
+            ),
       );
       return;
     }
     if (tipo == SixMobileRecebimentoTipo.total &&
         (valor - _totalAjustado).abs() > 0.009) {
       setState(
-        () => _erroValor = context.t(
-          'recebimento.erroTotalIgualSaldo',
-          fallback: 'Para total, o valor precisa quitar o saldo aberto.',
-        ),
+        () =>
+            _erroValor = context.t(
+              'recebimento.erroTotalIgualSaldo',
+              fallback: 'Para total, o valor precisa quitar o saldo aberto.',
+            ),
       );
       return;
     }
@@ -547,7 +619,7 @@ class _SixMobileRecebimentoBottomSheetState
         if (mounted) setState(() => _salvando = false);
       }
     }
-    final _RecebimentoFormaDraft primeiraForma = _formas.first;
+    final primeiraForma = entradas.first.$1;
     final resultado = SixMobileRecebimentoResultado(
       desconto: _parseValor(_desconto.text),
       acrescimo: _parseValor(_acrescimo.text),
@@ -555,13 +627,17 @@ class _SixMobileRecebimentoBottomSheetState
       classificacao: _classificacaoAlterada(),
       tipo: tipo,
       valor: valor,
-      codigoTipoRecebimento: primeiraForma.opcao.codigoTipo,
-      descricaoTipoRecebimento: primeiraForma.opcao.descricao,
-      formaPagamentoBackend: primeiraForma.opcao.formaPagamentoBackend,
+      codigoTipoRecebimento: primeiraForma.codigoTipo,
+      descricaoTipoRecebimento: primeiraForma.descricao,
+      formaPagamentoBackend: primeiraForma.formaPagamentoBackend,
       recebimentos: recebimentos,
-      observacao: _observacaoController.text.trim().isEmpty
-          ? null
-          : _observacaoController.text.trim(),
+      publicar: widget.comercial && plano.publicar,
+      troco:
+          (widget.comercial || agendaReceber ? plano.troco : trocoAvulso) / 100,
+      observacao:
+          _observacaoController.text.trim().isEmpty
+              ? null
+              : _observacaoController.text.trim(),
     );
     if (widget.onConfirm != null) {
       setState(() {
@@ -570,11 +646,20 @@ class _SixMobileRecebimentoBottomSheetState
       });
       try {
         await widget.onConfirm!(resultado);
-       } on RevisarRecebimento catch(e) {
-        if(!mounted)return;
-        if(e.fechar){Navigator.of(context).pop();return;}
-        _saldoRevisado=e.saldo??_saldoRevisado;
-        setState((){_salvando=false;_erroValor=context.t('receiptFlow.review');});
+      } on RevisarRecebimento catch (e) {
+        if (!mounted) return;
+        if (e.fechar || (lote?.agrupado == true && e.saldo != null)) {
+          Navigator.of(context).pop();
+          return;
+        }
+        if (e.saldo != null && (widget.comercial || agendaReceber)) {
+          plano = PlanoRecebimento.direto((e.saldo! * 100).round());
+        }
+        _saldoRevisado = e.saldo ?? _saldoRevisado;
+        setState(() {
+          _salvando = false;
+          _erroValor = context.t('receiptFlow.review');
+        });
         return;
       } catch (_) {
         if (mounted && widget.fecharAoFalhar) {
@@ -601,17 +686,19 @@ class _SixMobileRecebimentoBottomSheetState
       centroCustoId: _centroId,
       nomeContato:
           dados.contatoEditavel && _contato.text.trim() != dados.contato
-          ? _contato.text.trim()
-          : null,
-      observacoesLancamento: _notaLancamento.text.trim() != dados.observacoes
-          ? _notaLancamento.text.trim()
-          : null,
+              ? _contato.text.trim()
+              : null,
+      observacoesLancamento:
+          _notaLancamento.text.trim() != dados.observacoes
+              ? _notaLancamento.text.trim()
+              : null,
     );
     return patch.toJson().isEmpty ? null : patch;
   }
 
   void _ajustarTotal() {
     setState(() {
+      atualizarAlvoAgenda();
       _erroValor = null;
       if (_tipo == SixMobileRecebimentoTipo.total &&
           _formas.length == 1 &&
@@ -723,9 +810,10 @@ class _SixMobileRecebimentoBottomSheetState
                       ? 'agenda.settlementEdit.supplier'
                       : 'agenda.settlementEdit.customer',
                 ),
-                helperText: dados.contatoEditavel
-                    ? null
-                    : context.t('agenda.settlementEdit.originContact'),
+                helperText:
+                    dados.contatoEditavel
+                        ? null
+                        : context.t('agenda.settlementEdit.originContact'),
               ),
             ),
             Text(
@@ -766,16 +854,964 @@ class _SixMobileRecebimentoBottomSheetState
     );
   }
 
+  late PlanoRecebimento plano = PlanoRecebimento.direto(
+    (_saldoRevisado * 100).round(),
+  );
+  bool ocupado = false, expandirNota = false, mostrarDetalhes = false;
+  String tr(String k) => context.t('receiptFlow.$k');
+  String moeda(int c) => _formatarMoeda(c / 100);
+  String nome(String codigo) =>
+      _opcoes.firstWhere((o) => o.codigoTipo == codigo).descricao;
+  Future<int?> editar(
+    String titulo,
+    int max, {
+    int min = 1,
+    int? saldo,
+    int? inicial,
+  }) {
+    final campo = ValorRecebimento(
+      titulo,
+      max,
+      minimo: min,
+      saldo: saldo,
+      inicial: inicial,
+    );
+    return showModalBottomSheet<int>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder:
+          (c) => SafeArea(
+            child: Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(c).bottom,
+              ),
+              child: campo,
+            ),
+          ),
+    );
+  }
+
+  Future<void> parcial() async {
+    if (!widget.permitirParcial || ocupado) return;
+    final v = await editar(tr('part'), plano.saldo, saldo: plano.saldo);
+    if (mounted && v != null) setState(() => plano.valor(v));
+  }
+
+  Future<void> sair() async {
+    if (ocupado) return;
+    if (lote?.agrupado == true ||
+        plano.alterado ||
+        _observacaoController.text.trim().isNotEmpty) {
+      final descartar = await showDialog<bool>(
+        context: context,
+        builder:
+            (c) => AlertDialog(
+              title: Text(tr('discard')),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(c, false),
+                  child: Text(tr('keep')),
+                ),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(c, true),
+                  child: Text(tr('drop')),
+                ),
+              ],
+            ),
+      );
+      if (descartar != true) return;
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
+  bool verificandoSaldo = false;
+  bool saldoMudou = false;
+  Future<void> atualizarSaldo() async {
+    final consulta = widget.consultarSaldo;
+    if (!mounted ||
+        ocupado ||
+        verificandoSaldo ||
+        consulta == null ||
+        lote?.agrupado == true)
+      return;
+    verificandoSaldo = true;
+    try {
+      final saldo = await consulta();
+      if (!mounted || ocupado || lote?.agrupado == true || !saldo.isFinite)
+        return;
+      final atual = (saldo * 100).round();
+      if (atual == plano.saldo) return;
+      setState(() {
+        saldoMudou = true;
+        _erroValor = '${tr("balance")} · ${moeda(atual)}';
+      });
+    } catch (_) {
+      // A consulta definitiva é obrigatória antes de enviar, inclusive sem WebSocket.
+    } finally {
+      verificandoSaldo = false;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>>? recibos;
+
+  LoteVendas? get lote => widget.lote;
+  void selecionarVendas(Set<String> ids) {
+    final notas = plano.publicar;
+    setState(() {
+      lote!.selecionar(ids);
+      _saldoRevisado = lote!.saldo / 100;
+      plano = PlanoRecebimento.direto(lote!.saldo)..publicar = notas;
+    });
+  }
+
+  Future<void> selecionarOutras() async {
+    final l = lote!;
+    final ids = {...l.selecionadas};
+    final reg = context.read<LocaleSettingsProvider>();
+    String busca = '';
+    bool vencidas = false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (c) => StatefulBuilder(
+            builder: (c, refresh) {
+              final agora = reg.calendarNow;
+              final hoje = DateTime(agora.year, agora.month, agora.day);
+              final visiveis =
+                  l.vendas
+                      .where(
+                        (v) =>
+                            (!vencidas ||
+                                v.dataVencimento?.isBefore(hoje) == true) &&
+                            '${v.codigoOperacao} ${v.descricao}'
+                                .toLowerCase()
+                                .contains(busca),
+                      )
+                      .toList();
+              final total = l.vendas
+                  .where((v) => ids.contains(v.idRecebimento))
+                  .fold<int>(0, (a, v) => a + l.aberto(v));
+              return AlertDialog(
+                insetPadding: const EdgeInsets.all(12),
+                title: Text(tr('others')),
+                content: SizedBox(
+                  width: 660,
+                  height: 500,
+                  child: Column(
+                    children: [
+                      TextField(
+                        maxLength: 60,
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search),
+                          hintText: tr('search'),
+                          counterText: '',
+                        ),
+                        onChanged:
+                            (s) =>
+                                refresh(() => busca = s.trim().toLowerCase()),
+                      ),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          FilterChip(
+                            label: Text(tr('late')),
+                            selected: vencidas,
+                            onSelected: (v) => refresh(() => vencidas = v),
+                          ),
+                          TextButton(
+                            onPressed:
+                                () => refresh(
+                                  () => ids.addAll(
+                                    visiveis.map((v) => v.idRecebimento),
+                                  ),
+                                ),
+                            child: Text(tr('selectAll')),
+                          ),
+                          TextButton(
+                            onPressed:
+                                () => refresh(() {
+                                  ids
+                                    ..clear()
+                                    ..add(l.inicial.idRecebimento);
+                                }),
+                            child: Text(tr('reset')),
+                          ),
+                        ],
+                      ),
+                      Expanded(
+                        child: ListView.builder(
+                          itemCount: visiveis.length,
+                          itemBuilder: (c, i) {
+                            final v = visiveis[i];
+                            final d = v.dataVencimento;
+                            final dias =
+                                d == null
+                                    ? 0
+                                    : DateTime.utc(
+                                          hoje.year,
+                                          hoje.month,
+                                          hoje.day,
+                                        )
+                                        .difference(
+                                          DateTime.utc(d.year, d.month, d.day),
+                                        )
+                                        .inDays;
+                            return CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: ids.contains(v.idRecebimento),
+                              onChanged:
+                                  v.idRecebimento == l.inicial.idRecebimento
+                                      ? null
+                                      : (b) => refresh(() {
+                                        if (b == true) {
+                                          ids.add(v.idRecebimento);
+                                        } else {
+                                          ids.remove(v.idRecebimento);
+                                        }
+                                      }),
+                              title: Text(
+                                '${l.rotulo(v)} · ${moeda(l.aberto(v))}',
+                              ),
+                              subtitle: Text(
+                                [
+                                  if (d != null) reg.formatDate(d),
+                                  if (dias > 0) '${tr("late")} +$dias',
+                                  v.descricao,
+                                  for (final item in v.itens)
+                                    '${item.quantidade} × ${item.nome}',
+                                ].join(' · '),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      Text(
+                        '${ids.length} · ${moeda(total)}',
+                        style: Theme.of(c).textTheme.titleMedium,
+                      ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(c),
+                    child: Text(tr('cancel')),
+                  ),
+                  FilledButton(
+                    onPressed:
+                        ids.length > 100 ? null : () => Navigator.pop(c, true),
+                    child: Text(tr('next')),
+                  ),
+                ],
+              );
+            },
+          ),
+    );
+    if (mounted && ok == true) selecionarVendas(ids);
+  }
+
+  List<Widget> distribuicao(LoteVendas l) {
+    final partes = l.distribuir(plano.agora);
+    return [
+      for (final v in l.itens)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('${l.rotulo(v)} · ${moeda(l.aberto(v))}'),
+          subtitle: Text(
+            '${tr("later")} · ${moeda(l.aberto(v) - partes[v.idRecebimento]!)}',
+          ),
+          leading:
+              l.fixadas.containsKey(v.idRecebimento)
+                  ? IconButton(
+                    tooltip: tr('unlock'),
+                    icon: const Icon(Icons.lock_outline),
+                    onPressed:
+                        () => setState(() => l.fixadas.remove(v.idRecebimento)),
+                  )
+                  : null,
+          trailing: TextButton(
+            onPressed: () async {
+              final valor = await editar(
+                v.codigoOperacao,
+                l.aberto(v),
+                min: 0,
+                inicial: partes[v.idRecebimento],
+              );
+              if (mounted && valor != null)
+                setState(() => l.fixadas[v.idRecebimento] = valor);
+            },
+            child: Text(moeda(partes[v.idRecebimento]!)),
+          ),
+        ),
+      if (l.diferenca(plano.agora) != 0)
+        linha(
+          tr(l.diferenca(plano.agora) > 0 ? 'left' : 'over'),
+          l.diferenca(plano.agora).abs(),
+        ),
+      if (l.fixadas.isNotEmpty)
+        TextButton(
+          onPressed: () => setState(l.fixadas.clear),
+          child: Text(tr('auto')),
+        ),
+    ];
+  }
+
+  bool get agendaReceber => !widget.pagamento && widget.dadosBaixa != null;
+  int get saldoAgenda => (_totalAjustado * 100).round();
+  bool get divisaoAgendaValida =>
+      plano.podeConfirmar(widget.permitirParcial) && plano.saldo == saldoAgenda;
+  void atualizarAlvoAgenda() {
+    if (!agendaReceber) return;
+    final saldo = saldoAgenda;
+    plano.atualizarSaldoAjustado(saldo, total: plano.alvo == plano.saldo);
+  }
+
+  Future<void> receber() async {
+    if (ocupado ||
+        (agendaReceber && !divisaoAgendaValida) ||
+        !plano.podeConfirmar(widget.permitirParcial) ||
+        (lote?.diferenca(plano.agora) ?? 0) != 0)
+      return;
+    setState(() {
+      ocupado = true;
+      _erroValor = null;
+    });
+    try {
+      if (saldoMudou || plano.revisar || lote?.agrupado == true) {
+        final confirmou = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder:
+              (c) => AlertDialog(
+                title: Text(tr('reviewPayment')),
+                scrollable: true,
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.contato != null) Text(widget.contato!),
+                    if (lote?.agrupado == true)
+                      for (final v in lote!.itens)
+                        linha(
+                          v.codigoOperacao,
+                          lote!.distribuir(plano.agora)[v.idRecebimento]!,
+                        ),
+                    for (final f in plano.formas.entries)
+                      linha(nome(f.key), f.value),
+                    if (plano.troco > 0) ...[
+                      linha(tr('tendered'), plano.bruto),
+                      destaque(plano.troco),
+                    ],
+                    const Divider(),
+                    linha(tr('recordTotal'), plano.agora),
+                    situacao(),
+                    if (plano.publicar) Text(_observacaoController.text),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(c, false),
+                    child: Text(tr('editSplit')),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(c, true),
+                    child: Text('${tr("confirmSum")} ${moeda(plano.agora)}'),
+                  ),
+                ],
+              ),
+        );
+        if (!mounted || confirmou != true) return;
+      }
+      if (!plano.podeConfirmar(widget.permitirParcial)) return;
+      if (widget.comercial || agendaReceber) {
+        _tipo =
+            plano.restante == 0
+                ? SixMobileRecebimentoTipo.total
+                : SixMobileRecebimentoTipo.parcial;
+      }
+      await _confirmar();
+    } finally {
+      if (mounted) setState(() => ocupado = false);
+    }
+  }
+
+  Widget linha(String label, int centavos) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      children: [
+        Expanded(child: Text(label)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            moeda(centavos),
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
+    ),
+  );
+  String get rotuloConferencia {
+    if (!plano.podeConfirmar(widget.permitirParcial)) return tr('reviewSplit');
+    return '${tr(plano.restante > 0 ? "checkPart" : "checkSum")} · ${moeda(plano.agora)}';
+  }
+
+  int? entregueAvulso;
+  int get dinheiroAvulso {
+    if (widget.comercial || widget.pagamento || agendaReceber) return 0;
+    for (final forma in _formas) {
+      if (forma.opcao.codigoTipo == 'tipo1') {
+        final valor = _parseValor(forma.controller.text);
+        if (valor.isFinite && valor > 0) return (valor * 100).round();
+      }
+    }
+    return 0;
+  }
+
+  int get trocoAvulso =>
+      dinheiroAvulso > 0
+          ? (entregueAvulso ?? dinheiroAvulso) - dinheiroAvulso
+          : 0;
+  bool get dinheiroInsuficiente => trocoAvulso < 0;
+
+  List<Widget> campoDinheiro({bool avulso = false}) {
+    final digitado = avulso ? entregueAvulso : plano.entregue;
+    final valor = digitado ?? (avulso ? dinheiroAvulso : plano.dinheiro);
+    void alterar(int? v) => setState(() {
+      if (avulso) {
+        entregueAvulso = v ?? 0;
+      } else {
+        plano.informarDinheiro(v);
+      }
+    });
+    return [
+      const SizedBox(height: 12),
+      Text(tr('tendered'), style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 8),
+      CampoDivisao(
+        key: ValueKey((plano, avulso)),
+        codigo: 'cash',
+        nome: tr('tendered'),
+        valor: valor,
+        alterar: alterar,
+        primeiro: !avulso,
+        ultimo: true,
+      ),
+      NotasRecebimento(
+        somar: (nota) {
+          FocusScope.of(context).unfocus();
+          alterar((digitado ?? 0) + nota);
+        },
+      ),
+    ];
+  }
+
+  Widget destaque(int troco) =>
+      DestaqueRecebimento(texto: tr('changeDue'), valor: moeda(troco));
+  Widget situacao() => DestaqueRecebimento(
+    pendente: plano.restante > 0,
+    texto:
+        plano.restante == 0
+            ? tr('settled')
+            : '${tr("later")} · ${moeda(plano.restante)}',
+  );
+  Widget resumoDivisao() {
+    final erro = plano.temErro || plano.excesso > 0 || plano.dinheiroSemUso;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!erro && plano.troco > 0) ...[
+          if (!agendaReceber || MediaQuery.viewInsetsOf(context).bottom == 0)
+            destaque(plano.troco),
+          if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[
+            linha(tr('netCash'), plano.dinheiro),
+            for (final f in plano.formas.entries)
+              if (f.key != 'tipo1') linha(nome(f.key), f.value),
+          ],
+        ],
+        linha(tr('recordTotal'), plano.agora),
+        if (erro)
+          DestaqueRecebimento(
+            erro: true,
+            texto:
+                plano.temErro
+                    ? tr('invalidAmount')
+                    : plano.excesso > 0
+                    ? '${tr("over")} · ${moeda(plano.excesso)}'
+                    : tr('unusedCash'),
+          )
+        else if (plano.agora > 0)
+          situacao()
+        else if (MediaQuery.viewInsetsOf(context).bottom == 0)
+          const AvisoRecebimentoVazio(),
+        if (!widget.permitirParcial && plano.agora > 0 && plano.restante > 0)
+          Text(tr('fullRequired')),
+      ],
+    );
+  }
+
+  Widget resumoComercial() {
+    final reg = context.watch<LocaleSettingsProvider>();
+    final info = widget.operacao;
+    final historico = [...?info?.historico]..sort(
+      (a, b) => (b.data?.millisecondsSinceEpoch ?? 0).compareTo(
+        a.data?.millisecondsSinceEpoch ?? 0,
+      ),
+    );
+    if (historico.isEmpty || lote?.agrupado == true)
+      return const SizedBox.shrink();
+    final cores = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: cores.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (historico.isNotEmpty && lote?.agrupado != true)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              onExpansionChanged: (aberta) {
+                if (aberta && lote != null)
+                  setState(
+                    () =>
+                        recibos = LoteVendasService.historico(
+                          lote!.inicial.idRecebimento,
+                        ),
+                  );
+              },
+              title: Text(tr('history')),
+              children: [
+                if (recibos != null)
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: recibos,
+                    builder: (c, s) {
+                      if (s.hasError) return Text(tr('receiptError'));
+                      if (!s.hasData) return const LinearProgressIndicator();
+                      return Column(
+                        children: [
+                          for (final m in s.data!)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                '${tr("view")} · ${reg.formatCurrency(m["valor"] as num)}',
+                              ),
+                              subtitle: Text(
+                                [
+                                  if (DateTime.tryParse(m["criado"].toString())
+                                      case final data?)
+                                    reg.formatDateTime(data),
+                                  m['operador'],
+                                  m['sessao'],
+                                  m['nota'],
+                                  if ((m['troco'] as num) > 0)
+                                    '${tr("returned")} · ${reg.formatCurrency(m["troco"] as num)}',
+                                ].whereType<String>().join('\n'),
+                              ),
+                              trailing: const Icon(
+                                Icons.picture_as_pdf_outlined,
+                              ),
+                              onTap:
+                                  () => fluxoMobile(context).documento(
+                                    () => LoteVendasService.comprovante(
+                                      m['chave'].toString(),
+                                      venda: lote!.inicial.idRecebimento,
+                                    ),
+                                  ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                for (final r in historico)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('${r.forma} · ${reg.formatCurrency(r.valor)}'),
+                    subtitle: Text(
+                      [
+                        if (r.data != null) reg.formatDateTime(r.data!),
+                        if (r.operador != null) r.operador!,
+                        if (r.nota != null) r.nota!,
+                      ].join('\n'),
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget cabecalhoComercial() {
+    final info = widget.operacao;
+    final reg = context.watch<LocaleSettingsProvider>();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.account_balance_wallet_outlined),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                widget.titulo,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            IconButton(
+              onPressed: sair,
+              tooltip: tr('cancel'),
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
+        if (widget.contato?.isNotEmpty == true ||
+            info?.numero.isNotEmpty == true ||
+            info?.data != null)
+          Text(
+            [
+              if (widget.contato?.isNotEmpty == true) widget.contato!,
+              if (info != null && info.numero.isNotEmpty)
+                info.numero.startsWith('#') ? info.numero : '#${info.numero}',
+              if (info?.data != null) reg.formatDateTime(info!.data!),
+            ].join(' · '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+      ],
+    );
+  }
+
+  bool mostrarNotas = false;
+  Widget alvoRecebimento() => Wrap(
+    spacing: 10,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(
+        moeda(plano.alvo),
+        style: Theme.of(
+          context,
+        ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+      ),
+      if (widget.permitirParcial && plano.saldo > 1)
+        Wrap(
+          spacing: 6,
+          children: [
+            OutlinedButton(
+              onPressed: ocupado ? null : parcial,
+              child: Text(tr('part')),
+            ),
+            if (plano.alvo < plano.saldo)
+              TextButton(
+                onPressed:
+                    ocupado
+                        ? null
+                        : () => setState(() => plano.valor(plano.saldo)),
+                child: Text(tr('all')),
+              ),
+          ],
+        ),
+    ],
+  );
+  List<Widget> formasDoPlano() => [
+    if (agendaReceber) alvoRecebimento(),
+    Text(tr('directHint'), style: Theme.of(context).textTheme.bodySmall),
+    const SizedBox(height: 6),
+    FocusTraversalGroup(
+      policy: WidgetOrderTraversalPolicy(),
+      child: Column(
+        children: [
+          for (final o in _opcoes)
+            Padding(
+              key: ValueKey((plano, o.codigoTipo)),
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final codigo = o.codigoTipo;
+                  final pode = plano.podeCompletar(codigo);
+                  final label = ExcludeFocus(
+                    child: TextButton(
+                      key: ValueKey('restante-$codigo'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        disabledForegroundColor:
+                            Theme.of(context).colorScheme.onSurface,
+                      ),
+                      onPressed:
+                          !pode
+                              ? null
+                              : () {
+                                FocusScope.of(context).unfocus();
+                                setState(() => plano.completar(codigo));
+                              },
+                      child: Row(
+                        children: [
+                          Icon(
+                            o.icon,
+                            size: 20,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(o.descricao),
+                                if (pode && plano.agora > 0)
+                                  Text(
+                                    '${tr("use")} ${moeda(plano.falta)}',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                if (codigo == 'tipo1' && plano.troco > 0)
+                                  Text(
+                                    tr('tendered'),
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                  final campo = Semantics(
+                    label: o.descricao,
+                    child: CampoDivisao(
+                      codigo: codigo,
+                      nome: o.descricao,
+                      valor:
+                          codigo == 'tipo1'
+                              ? plano.bruto
+                              : plano.formas[codigo] ?? 0,
+                      onTap:
+                          () =>
+                              setState(() => mostrarNotas = codigo == 'tipo1'),
+                      primeiro: false,
+                      ultimo: o == _opcoes.last,
+                      alterar: (v) => setState(() => plano.digitar(codigo, v)),
+                    ),
+                  );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (box.maxWidth < 275) ...[
+                        label,
+                        const SizedBox(height: 6),
+                        campo,
+                      ] else
+                        Row(
+                          children: [
+                            Expanded(child: label),
+                            SizedBox(width: box.maxWidth * .53, child: campo),
+                          ],
+                        ),
+                      const Divider(height: 6),
+                    ],
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    ),
+    if (mostrarNotas && _opcoes.any((o) => o.codigoTipo == 'tipo1'))
+      NotasRecebimento(
+        somar: (nota) {
+          FocusScope.of(context).unfocus();
+          setState(() => plano.digitar('tipo1', plano.bruto + nota));
+        },
+      ),
+  ];
+
+  List<Widget> campos() {
+    final info = widget.operacao;
+    final reg = context.watch<LocaleSettingsProvider>();
+    return [
+      if (lote != null && lote!.vendas.length > 1)
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            TextButton.icon(
+              onPressed: selecionarOutras,
+              icon: const Icon(Icons.receipt_long),
+              label: Text(
+                '${tr("others")} · ${lote!.vendas.length - 1} · ${moeda(lote!.vendas.where((v) => v.idRecebimento != lote!.inicial.idRecebimento).fold<int>(0, (s, v) => s + lote!.aberto(v)))}',
+              ),
+            ),
+            if (lote!.vendas.length <= 100)
+              TextButton(
+                onPressed:
+                    () => selecionarVendas(
+                      lote!.vendas.map((v) => v.idRecebimento).toSet(),
+                    ),
+                child: Text(tr('selectAll')),
+              ),
+          ],
+        ),
+
+      const SizedBox(height: 6),
+      Text(tr(plano.alvo < plano.saldo ? 'now' : 'outstanding')),
+      alvoRecebimento(),
+      const SizedBox(height: 10),
+      if (lote?.agrupado == true) ...distribuicao(lote!),
+      Text(tr('how'), style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 10),
+      if (_carregandoTipos)
+        const LinearProgressIndicator()
+      else if (_opcoes.isEmpty)
+        TextButton(onPressed: _carregarTipos, child: Text(tr('check')))
+      else ...[
+        ...formasDoPlano(),
+      ],
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: Text(tr('details')),
+        children: [
+          Text(widget.descricao),
+          if (info != null && lote?.agrupado != true) ...[
+            linha(tr('original'), (info.original * 100).round()),
+            linha(
+              tr('before'),
+              ((info.original * 100).round() - plano.saldo).clamp(
+                0,
+                (info.original * 100).round(),
+              ),
+            ),
+          ],
+          if (info != null) ...[
+            if (info.responsavel.isNotEmpty) Text(info.responsavel),
+            for (final i in info.itens)
+              ListTile(
+                title: Text(i.nome),
+                subtitle: Text(
+                  '${reg.formatDecimal(i.qtd)} × ${reg.formatCurrency(i.unitario)}',
+                ),
+              ),
+          ],
+        ],
+      ),
+      if (!expandirNota)
+        TextButton.icon(
+          onPressed: () => setState(() => expandirNota = true),
+          icon: const Icon(Icons.add),
+          label: Text(tr('note')),
+        )
+      else ...[
+        TextField(
+          controller: _observacaoController,
+          maxLength: 500,
+          maxLines: 3,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: tr('note'),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        if (_observacaoController.text.trim().isNotEmpty)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: plano.publicar,
+            onChanged: (v) => setState(() => plano.publicar = v == true),
+            title: Text(tr('publish')),
+          ),
+      ],
+      if (_erroValor != null)
+        Text(
+          _erroValor!,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+    ];
+  }
+
+  Widget acao() => FilledButton.icon(
+    onPressed:
+        ocupado ||
+                !plano.podeConfirmar(widget.permitirParcial) ||
+                (lote?.diferenca(plano.agora) ?? 0) != 0
+            ? null
+            : receber,
+    style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
+    icon: const Icon(Icons.payments_outlined),
+    label: Text(ocupado ? tr('loadingPayment') : rotuloConferencia),
+  );
+  Widget comercial() => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) sair();
+    },
+    child: Scaffold(
+      body: SafeArea(
+        child: AbsorbPointer(
+          absorbing: ocupado,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 10, 10),
+                child: cabecalhoComercial(),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ...campos(),
+                      const SizedBox(height: 12),
+                      resumoComercial(),
+                    ],
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight:
+                            (MediaQuery.sizeOf(context).height -
+                                MediaQuery.viewInsetsOf(context).bottom) *
+                            .38,
+                      ),
+                      child: SingleChildScrollView(child: resumoDivisao()),
+                    ),
+                    const SizedBox(height: 8),
+                    acao(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    if (widget.comercial) return comercial();
     final ThemeData theme = Theme.of(context);
     final SixMobileColorScheme colors = _colors;
     final EdgeInsets viewInsets = MediaQuery.of(context).viewInsets;
-    final Color? stateColor = _tipo == SixMobileRecebimentoTipo.total
-        ? _totalColor
-        : _tipo == SixMobileRecebimentoTipo.parcial
-        ? _partialColor
-        : null;
+    final Color? stateColor =
+        _tipo == SixMobileRecebimentoTipo.total
+            ? _totalColor
+            : _tipo == SixMobileRecebimentoTipo.parcial
+            ? _partialColor
+            : null;
 
     return PopScope(
       canPop: !_salvando,
@@ -797,167 +1833,215 @@ class _SixMobileRecebimentoBottomSheetState
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(28),
                 ),
-                gradient: stateColor == null
-                    ? null
-                    : LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: <Color>[
-                          Color.alphaBlend(
-                            stateColor.withValues(alpha: 0.08),
+                gradient:
+                    stateColor == null
+                        ? null
+                        : LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: <Color>[
+                            Color.alphaBlend(
+                              stateColor.withValues(alpha: 0.08),
+                              colors.surface,
+                            ),
                             colors.surface,
-                          ),
-                          colors.surface,
-                          colors.surface,
-                        ],
-                        stops: const <double>[0, 0.24, 0.58],
-                      ),
+                            colors.surface,
+                          ],
+                          stops: const <double>[0, 0.24, 0.58],
+                        ),
                 border: Border(
                   top: BorderSide(
                     color: stateColor?.withValues(alpha: 0.35) ?? colors.border,
                   ),
                 ),
               ),
-              child: SingleChildScrollView(
-                controller: _scrollController,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Center(
-                      child: Container(
-                        width: 46,
-                        height: 5,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: colors.border,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
-                    if (widget.onConfirm != null)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: IconButton(
-                          tooltip: context.t(
-                            "common.cancel",
-                            fallback: "Cancelar",
-                          ),
-                          onPressed: _salvando
-                              ? null
-                              : () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ),
-                    _header(theme),
-                    const SizedBox(height: 16),
-                    _resumoValor(),
-                    const SizedBox(height: 16),
-                    _decisionTitle(),
-                    const SizedBox(height: 10),
-                    _tipoSelector(),
-                    AnimatedSize(
-                      duration: _revealDuration,
-                      curve: Curves.easeOutCubic,
-                      alignment: Alignment.topCenter,
-                      child: _tipo == null
-                          ? const SizedBox.shrink()
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
-                                const SizedBox(height: 16),
-                                if (_exigeContaSelecionada) ...[
-                                  ContaFinanceiraMobileField(
-                                    key: const ValueKey('settlement-account'),
-                                    espaco: widget.espacoFinanceiro,
-                                    service: widget.contaService,
-                                    value: _contaFinanceiraId,
-                                    label: context.t(
-                                      widget.pagamento
-                                          ? 'agenda.settlement.sourceAccount'
-                                          : 'agenda.settlement.destinationAccount',
-                                    ),
-                                    onChanged: (value) => setState(() {
-                                      _contaFinanceiraId = value;
-                                      _erroValor = null;
-                                    }),
-                                  ),
-                                  const SizedBox(height: 14),
-                                ],
-                                if (widget.dadosBaixa != null) _dadosAgenda(),
-                                _formasRecebimentoSection(),
-                                const SizedBox(height: 14),
-                                TextField(
-                                  maxLength: LimiteEntrada.observacao,
-                                  maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
-                                  inputFormatters: [const LimiteEntrada(LimiteEntrada.observacao)],
-                                  controller: _observacaoController,
-                                  minLines: 2,
-                                  maxLines: 3,
-                                  decoration: InputDecoration(
-                                    labelText: context.t(
-                                      widget.dadosBaixa != null
-                                          ? 'agenda.settlementEdit.note'
-                                          : 'recebimento.observacao',
-                                      fallback: 'Observação',
-                                    ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 18),
-                                KeyedSubtree(
-                                  key: _confirmActionKey,
-                                  child: FilledButton.icon(
-                                    onPressed: _carregandoTipos || _salvando
-                                        ? null
-                                        : _confirmar,
-                                    icon: _salvando
-                                        ? const SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : const Icon(
-                                            Icons.check_circle_outline,
-                                          ),
-                                    label: Text(
-                                      _tipo == SixMobileRecebimentoTipo.total
-                                          ? (widget.pagamento
-                                                ? context.t(
-                                                    'agenda.settlement.payTotal',
-                                                  )
-                                                : context.t(
-                                                    'recebimento.receberTotal',
-                                                    fallback: 'Receber total',
-                                                  ))
-                                          : (widget.pagamento
-                                                ? context.t(
-                                                    'agenda.settlement.payPartial',
-                                                  )
-                                                : context.t(
-                                                    'recebimento.receberParcial',
-                                                    fallback: 'Receber parcial',
-                                                  )),
-                                    ),
-                                    style: FilledButton.styleFrom(
-                                      minimumSize: const Size.fromHeight(50),
-                                      backgroundColor: stateColor,
-                                      foregroundColor: Colors.white,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(18,),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Center(
+                            child: Container(
+                              width: 46,
+                              height: 5,
+                              margin: const EdgeInsets.only(bottom: 16),
+                              decoration: BoxDecoration(
+                                color: colors.border,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
                             ),
+                          ),
+                          if (widget.onConfirm != null)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: IconButton(
+                                tooltip: context.t(
+                                  "common.cancel",
+                                  fallback: "Cancelar",
+                                ),
+                                onPressed:
+                                    _salvando
+                                        ? null
+                                        : () => Navigator.of(context).pop(),
+                                icon: const Icon(Icons.close),
+                              ),
+                            ),
+                          _header(theme),
+                          const SizedBox(height: 16),
+                          _resumoValor(),
+                          const SizedBox(height: 16),
+                          if (!agendaReceber) _decisionTitle(),
+                          const SizedBox(height: 10),
+                          if (!agendaReceber) _tipoSelector(),
+                          AnimatedSize(
+                            duration: _revealDuration,
+                            curve: Curves.easeOutCubic,
+                            alignment: Alignment.topCenter,
+                            child:
+                                _tipo == null
+                                    ? const SizedBox.shrink()
+                                    : Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: <Widget>[
+                                        const SizedBox(height: 16),
+                                        if (_exigeContaSelecionada) ...[
+                                          ContaFinanceiraMobileField(
+                                            key: const ValueKey(
+                                              'settlement-account',
+                                            ),
+                                            espaco: widget.espacoFinanceiro,
+                                            service: widget.contaService,
+                                            value: _contaFinanceiraId,
+                                            label: context.t(
+                                              widget.pagamento
+                                                  ? 'agenda.settlement.sourceAccount'
+                                                  : 'agenda.settlement.destinationAccount',
+                                            ),
+                                            onChanged:
+                                                (value) => setState(() {
+                                                  _contaFinanceiraId = value;
+                                                  _erroValor = null;
+                                                }),
+                                          ),
+                                          const SizedBox(height: 14),
+                                        ],
+                                        if (widget.dadosBaixa != null)
+                                          _dadosAgenda(),
+                                        _formasRecebimentoSection(),
+                                        const SizedBox(height: 14),
+                                        TextField(
+                                          maxLength: LimiteEntrada.observacao,
+                                          maxLengthEnforcement:
+                                              LimiteEntrada
+                                                  .controlePorFormatador,
+                                          inputFormatters: [
+                                            const LimiteEntrada(
+                                              LimiteEntrada.observacao,
+                                            ),
+                                          ],
+                                          controller: _observacaoController,
+                                          minLines: 2,
+                                          maxLines: 3,
+                                          decoration: InputDecoration(
+                                            labelText: context.t(
+                                              widget.dadosBaixa != null
+                                                  ? 'agenda.settlementEdit.note'
+                                                  : 'recebimento.observacao',
+                                              fallback: 'Observação',
+                                            ),
+                                            border: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 18),
+                                        KeyedSubtree(
+                                          key: _confirmActionKey,
+                                          child: FilledButton.icon(
+                                            onPressed:
+                                                dinheiroInsuficiente ||
+                                                        _carregandoTipos ||
+                                                        (agendaReceber &&
+                                                            _opcoes.isEmpty) ||
+                                                        _salvando ||
+                                                        ocupado ||
+                                                        (agendaReceber &&
+                                                            !divisaoAgendaValida)
+                                                    ? null
+                                                    : agendaReceber
+                                                    ? receber
+                                                    : _confirmar,
+                                            icon:
+                                                _salvando
+                                                    ? const SizedBox(
+                                                      width: 20,
+                                                      height: 20,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                            strokeWidth: 2,
+                                                          ),
+                                                    )
+                                                    : const Icon(
+                                                      Icons
+                                                          .check_circle_outline,
+                                                    ),
+                                            label: Text(
+                                              agendaReceber
+                                                  ? rotuloConferencia
+                                                  : _tipo ==
+                                                      SixMobileRecebimentoTipo
+                                                          .total
+                                                  ? (widget.pagamento
+                                                      ? context.t(
+                                                        'agenda.settlement.payTotal',
+                                                      )
+                                                      : context.t(
+                                                        'recebimento.receberTotal',
+                                                        fallback:
+                                                            'Receber total',
+                                                      ))
+                                                  : (widget.pagamento
+                                                      ? context.t(
+                                                        'agenda.settlement.payPartial',
+                                                      )
+                                                      : context.t(
+                                                        'recebimento.receberParcial',
+                                                        fallback:
+                                                            'Receber parcial',
+                                                      )),
+                                            ),
+                                            style: FilledButton.styleFrom(
+                                              minimumSize:
+                                                  const Size.fromHeight(50),
+                                              backgroundColor: stateColor,
+                                              foregroundColor: Colors.white,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(18),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
+                  ),
+                  if (viewInsets.bottom > 0 &&
+                      (agendaReceber
+                          ? plano.valido && plano.troco > 0
+                          : trocoAvulso > 0))
+                    destaque(agendaReceber ? plano.troco : trocoAvulso),
+                ],
               ),
             ),
           ),
@@ -1022,11 +2106,12 @@ class _SixMobileRecebimentoBottomSheetState
   Widget _metadataRow(_DescricaoMetadata metadata) {
     final DateTime? data = metadata.data;
     final String? id = metadata.idOperacao;
-    final LocaleSettingsProvider formatter = context
-        .read<LocaleSettingsProvider>();
-    final String? dataFormatada = data == null
-        ? null
-        : '${formatter.formatDate(data)} • ${formatter.formatTime(data)}';
+    final LocaleSettingsProvider formatter =
+        context.read<LocaleSettingsProvider>();
+    final String? dataFormatada =
+        data == null
+            ? null
+            : '${formatter.formatDate(data)} • ${formatter.formatTime(data)}';
 
     return Row(
       children: <Widget>[
@@ -1095,10 +2180,11 @@ class _SixMobileRecebimentoBottomSheetState
       }
     }
 
-    descricao = descricao
-        .replaceAll(RegExp(r'\s{2,}'), ' ')
-        .replaceAll(RegExp(r'[•|\-]\s*$'), '')
-        .trim();
+    descricao =
+        descricao
+            .replaceAll(RegExp(r'\s{2,}'), ' ')
+            .replaceAll(RegExp(r'[•|\-]\s*$'), '')
+            .trim();
 
     return _DescricaoMetadata(
       descricaoLimpa: descricao.isEmpty ? widget.descricao.trim() : descricao,
@@ -1118,9 +2204,9 @@ class _SixMobileRecebimentoBottomSheetState
       (widget.pagamento
           ? context.t('agenda.settlement.choosePayment')
           : context.t(
-              'recebimento.escolhaTipo',
-              fallback: 'Como deseja receber esta venda?',
-            )),
+            'recebimento.escolhaTipo',
+            fallback: 'Como deseja receber esta venda?',
+          )),
       style: TextStyle(
         color: _title,
         fontSize: 14,
@@ -1160,9 +2246,9 @@ class _SixMobileRecebimentoBottomSheetState
             (widget.pagamento
                 ? context.t('agenda.settlement.values')
                 : context.t(
-                    'recebimento.valoresTitulo',
-                    fallback: 'Valores do recebimento',
-                  )),
+                  'recebimento.valoresTitulo',
+                  fallback: 'Valores do recebimento',
+                )),
             style: TextStyle(color: _title, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 10),
@@ -1181,12 +2267,13 @@ class _SixMobileRecebimentoBottomSheetState
           Divider(height: 1, color: _accent.withValues(alpha: 0.10)),
           const SizedBox(height: 6),
           _valorResumoItem(
-            label: (widget.pagamento
-                ? context.t('agenda.settlement.alreadyPaid')
-                : context.t(
-                    'recebimento.valorJaRecebido',
-                    fallback: 'Valor já recebido',
-                  )),
+            label:
+                (widget.pagamento
+                    ? context.t('agenda.settlement.alreadyPaid')
+                    : context.t(
+                      'recebimento.valorJaRecebido',
+                      fallback: 'Valor já recebido',
+                    )),
             value: valorRecebidoNegativo,
             color: _received,
             icon: Icons.remove_circle_outline_rounded,
@@ -1326,23 +2413,25 @@ class _SixMobileRecebimentoBottomSheetState
       duration: const Duration(milliseconds: 220),
       constraints: const BoxConstraints(minHeight: 48),
       decoration: BoxDecoration(
-        color: selecionado
-            ? selectedColor.withValues(alpha: 0.16)
-            : colors.surfaceElevated,
+        color:
+            selecionado
+                ? selectedColor.withValues(alpha: 0.16)
+                : colors.surfaceElevated,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
           color: selecionado ? selectedColor : colors.border,
           width: selecionado ? 1.4 : 1,
         ),
-        boxShadow: selecionado
-            ? <BoxShadow>[
-                BoxShadow(
-                  color: selectedColor.withValues(alpha: 0.10),
-                  blurRadius: 18,
-                  spreadRadius: 1,
-                ),
-              ]
-            : null,
+        boxShadow:
+            selecionado
+                ? <BoxShadow>[
+                  BoxShadow(
+                    color: selectedColor.withValues(alpha: 0.10),
+                    blurRadius: 18,
+                    spreadRadius: 1,
+                  ),
+                ]
+                : null,
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
@@ -1396,9 +2485,9 @@ class _SixMobileRecebimentoBottomSheetState
                 (widget.pagamento
                     ? context.t('agenda.settlement.loadingMethods')
                     : context.t(
-                        'recebimento.carregandoTipos',
-                        fallback: 'Carregando tipos de recebimento...',
-                      )),
+                      'recebimento.carregandoTipos',
+                      fallback: 'Carregando tipos de recebimento...',
+                    )),
                 style: TextStyle(
                   color: colors.titleText,
                   fontWeight: FontWeight.w800,
@@ -1407,6 +2496,23 @@ class _SixMobileRecebimentoBottomSheetState
             ),
           ],
         ),
+      );
+    }
+
+    if (agendaReceber && _opcoes.isEmpty)
+      return TextButton(onPressed: _carregarTipos, child: Text(tr('check')));
+    if (agendaReceber) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...formasDoPlano(),
+          resumoDivisao(),
+          if (_erroValor != null)
+            Text(
+              _erroValor!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
       );
     }
 
@@ -1428,9 +2534,9 @@ class _SixMobileRecebimentoBottomSheetState
                 (widget.pagamento
                     ? context.t('agenda.settlement.methods')
                     : context.t(
-                        'recebimento.formasRecebimento',
-                        fallback: 'Formas de recebimento',
-                      )),
+                      'recebimento.formasRecebimento',
+                      fallback: 'Formas de recebimento',
+                    )),
                 style: TextStyle(
                   color: colors.titleText,
                   fontWeight: FontWeight.w900,
@@ -1448,6 +2554,7 @@ class _SixMobileRecebimentoBottomSheetState
           ],
         ),
         const SizedBox(height: 10),
+
         ..._formas.asMap().entries.map(
           (entry) => Padding(
             padding: EdgeInsets.only(
@@ -1456,6 +2563,13 @@ class _SixMobileRecebimentoBottomSheetState
             child: _formaRecebimentoCard(entry.key, entry.value),
           ),
         ),
+        if (dinheiroAvulso > 0) ...[
+          ...campoDinheiro(avulso: true),
+          if (trocoAvulso > 0 && MediaQuery.viewInsetsOf(context).bottom == 0)
+            destaque(trocoAvulso),
+          if (dinheiroInsuficiente)
+            DestaqueRecebimento(texto: tr('shortCash'), erro: true),
+        ],
         if (_erroValor != null) ...<Widget>[
           const SizedBox(height: 8),
           Text(
@@ -1490,10 +2604,11 @@ class _SixMobileRecebimentoBottomSheetState
 
   Widget _formaRecebimentoCard(int index, _RecebimentoFormaDraft forma) {
     final SixMobileColorScheme colors = _colors;
-    final Set<String> usadosEmOutrasFormas = _formas
-        .where((item) => !identical(item, forma))
-        .map((item) => item.opcao.codigoTipo)
-        .toSet();
+    final Set<String> usadosEmOutrasFormas =
+        _formas
+            .where((item) => !identical(item, forma))
+            .map((item) => item.opcao.codigoTipo)
+            .toSet();
     final List<SixMobileTipoRecebimentoOpcao> opcoesDisponiveis = _opcoes
         .where(
           (opcao) =>
@@ -1529,8 +2644,10 @@ class _SixMobileRecebimentoBottomSheetState
                         '${context.t('recebimento.valorForma', fallback: 'Valor da forma')} ${index + 1}',
                     filled: true,
                     fillColor: colors.surface,
-                    prefixText: context.read<LocaleSettingsProvider>().currencyPrefix,
-                  suffixText: context.read<LocaleSettingsProvider>().currencySuffix,
+                    prefixText:
+                        context.read<LocaleSettingsProvider>().currencyPrefix,
+                    suffixText:
+                        context.read<LocaleSettingsProvider>().currencySuffix,
                     prefixStyle: TextStyle(
                       color: colors.titleText,
                       fontWeight: FontWeight.w800,
@@ -1592,6 +2709,7 @@ class _SixMobileRecebimentoBottomSheetState
                     selecionado: forma.opcao.codigoTipo == opcao.codigoTipo,
                     onTap: () {
                       setState(() {
+                        entregueAvulso = null;
                         forma.opcao = opcao;
                         _erroValor = null;
                       });
@@ -1651,9 +2769,8 @@ class _SixMobileRecebimentoBottomSheetState
   }
 
   void _adicionarForma() {
-    final Set<String> usados = _formas
-        .map((forma) => forma.opcao.codigoTipo)
-        .toSet();
+    final Set<String> usados =
+        _formas.map((forma) => forma.opcao.codigoTipo).toSet();
     SixMobileTipoRecebimentoOpcao? novaOpcao;
     for (final SixMobileTipoRecebimentoOpcao opcao in _opcoes) {
       if (!usados.contains(opcao.codigoTipo)) {
@@ -1674,9 +2791,10 @@ class _SixMobileRecebimentoBottomSheetState
         _RecebimentoFormaDraft(
           opcao: novaOpcao!,
           controller: TextEditingController(
-            text: _tipo == SixMobileRecebimentoTipo.total && restante > 0
-                ? _formatarValorDigitavel(restante)
-                : '',
+            text:
+                _tipo == SixMobileRecebimentoTipo.total && restante > 0
+                    ? _formatarValorDigitavel(restante)
+                    : '',
           ),
           focusNode: FocusNode(),
         ),
@@ -1688,6 +2806,7 @@ class _SixMobileRecebimentoBottomSheetState
 
   void _removerForma(int index) {
     setState(() {
+      entregueAvulso = null;
       final _RecebimentoFormaDraft forma = _formas.removeAt(index);
       forma.focusNode.dispose();
       forma.controller.dispose();
@@ -1704,9 +2823,10 @@ class _SixMobileRecebimentoBottomSheetState
       if (entry.key == index) return total;
       return total + _parseValor(entry.value.controller.text);
     });
-    final double restante = (_totalAjustado - totalOutrasFormas)
-        .clamp(0, _totalAjustado > 0 ? _totalAjustado : 0)
-        .toDouble();
+    final double restante =
+        (_totalAjustado - totalOutrasFormas)
+            .clamp(0, _totalAjustado > 0 ? _totalAjustado : 0)
+            .toDouble();
 
     setState(() {
       _formas[index].controller.text = _formatarValorDigitavel(restante);
@@ -1748,8 +2868,8 @@ class _SixMobileRecebimentoBottomSheetState
       context.read<LocaleSettingsProvider>().formatCurrency(valor);
 
   String _formatarValorDigitavel(double valor) {
-    final LocaleSettingsProvider formatter = context
-        .read<LocaleSettingsProvider>();
+    final LocaleSettingsProvider formatter =
+        context.read<LocaleSettingsProvider>();
     return formatter.formatCurrency(
       valor,
       showCurrencySymbol: false,

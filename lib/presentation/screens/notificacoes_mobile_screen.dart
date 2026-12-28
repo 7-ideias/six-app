@@ -1,3 +1,5 @@
+import 'package:sixpos/presentation/components/pendencias_recebimento.dart';
+import 'package:sixpos/presentation/components/mobile/recebimento_caixa_mobile.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/six_cached_network_image.dart';
 import '../components/central_autorizacoes.dart';
@@ -78,6 +80,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen>
             controller: scrollController,
             padding: EdgeInsets.fromLTRB(16, topInset + 4, 16, 24),
             children: [
+           PendenciasRecebimento((c)=>fluxoMobile(c)),
             Padding(padding: const EdgeInsets.only(bottom: 12),
               child: LayoutBuilder(builder: (context, box) {
                 final cores = context.sixMobileColors;

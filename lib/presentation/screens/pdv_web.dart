@@ -224,6 +224,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
           'vendaNaoLiquidadaSnapshot': true,
         });
       }
+      _detalhesPagamento = const DetalhesPagamentoPdv();
       _formasPagamentoConfirmadas = <FormaPagamentoSelecionada>[];
       _descricoesFormaPagamentoPorCodigo = <String, String>{};
       _pagamentoParcialConfirmado = false;
@@ -337,10 +338,17 @@ extension _PdvWeb on _PaginaPrincipalWebState {
 
     if (!await _garantirSessaoCaixaParaRecebimento() || !mounted) return;
     final double valorParaReceber = _totalParaRecebimentoAtual;
+    final lote = possuiAlteracoes || (valorParaReceber-venda.valorAberto).abs() > 0.009
+        ? null : LoteVendas(venda, await LoteVendasService.opcoes(venda.idCliente));
+    if (!mounted || !_podeReceberPdv || _vendaNaoLiquidadaEmConsulta?.idRecebimento != venda.idRecebimento ||
+        valorParaReceber != _totalParaRecebimentoAtual) return;
 
     final SixWebRecebimentoResultado? resultado =
         await SixWebRecebimentoDialog.show(
           context,
+        comercial: true,
+        lote: lote,
+        operacao: ContextoRecebimento.venda(venda),
           destinosFinanceiros: true,
           titulo: context.t(
             'pdv.openSale.receiveTitle',
@@ -352,7 +360,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                   ? null
                   : _clienteIdentificadoController.text.trim(),
           valorAberto: valorParaReceber,
-          permitirParcial: false,
+          permitirParcial: lote != null,
           observacaoInicial: context.t(
             possuiAlteracoes
                 ? 'pdv.openSale.updatedReceiptNote'
@@ -380,31 +388,49 @@ extension _PdvWeb on _PaginaPrincipalWebState {
 
       final String? idSessaoCaixa = _sessaoCaixaPdv?.idSessaoCaixa.trim();
       await ControleRecebimento.executar(
-        referencia: 'VENDA:${venda.idRecebimento}',
-        saldo: venda.valorAberto,
+        referencia: lote?.agrupado == true ? 'LOTE:${venda.idCliente}' : 'VENDA:${venda.idRecebimento}',
+        saldo: lote == null ? venda.valorAberto : lote.saldo/100,
         sessao: idSessaoCaixa ?? '',
-        enviar: () => _vendaNaoLiquidadaApiClient.liquidar(
-          idRecebimento: venda.idRecebimento,
-          input: LiquidarVendaNaoLiquidadaInput(
-            codigoTipoRecebimento: resultado.codigoTipoRecebimento,
-            valorRecebido: resultado.valor,
-            recebimentos: resultado.recebimentos,
-            itens:
-                possuiAlteracoes
-                    ? itensRevisados
-                    : <VendaNaoLiquidadaItemModel>[],
-            observacao: resultado.observacao,
-            referencia:
-                venda.idOperacaoApp.isNotEmpty
-                    ? venda.idOperacaoApp
-                    : venda.idOperacaoFinanceira,
-            idSessaoCaixa:
-                idSessaoCaixa == null || idSessaoCaixa.isEmpty
-                    ? null
-                    : idSessaoCaixa,
-          ),
-        ),
+        enviar: () async {
+          if (lote != null && (lote.agrupado || resultado.parcial || resultado.troco > 0 || resultado.observacao != null)) {
+            await LoteVendasService.registrar(lote, resultado.valor, resultado.recebimentos,
+                resultado.observacao, resultado.publicar, resultado.troco);
+            return;
+          }
+          await _vendaNaoLiquidadaApiClient.liquidar(
+            idRecebimento: venda.idRecebimento,
+            input: LiquidarVendaNaoLiquidadaInput(
+              codigoTipoRecebimento: resultado.codigoTipoRecebimento,
+              valorRecebido: resultado.valor,
+              recebimentos: resultado.recebimentos,
+              troco: resultado.troco,
+              itens:
+                  possuiAlteracoes
+                      ? itensRevisados
+                      : <VendaNaoLiquidadaItemModel>[],
+              observacao: resultado.observacao,
+              referencia:
+                  venda.idOperacaoApp.isNotEmpty
+                      ? venda.idOperacaoApp
+                      : venda.idOperacaoFinanceira,
+              idSessaoCaixa:
+                  idSessaoCaixa == null || idSessaoCaixa.isEmpty
+                      ? null
+                      : idSessaoCaixa,
+            ),
+          );
+        },
       );
+      if (mounted && lote != null && lote.protocolo != null) {
+        final fluxo = fluxoWeb(context);
+        await fluxo.sucesso(
+          venda.nomeCliente, resultado.valor, lote.saldo / 100 - resultado.valor,
+          fluxo.resumoFormas(resultado.recebimentos, resultado.troco),
+          () => LoteVendasService.comprovante(lote.protocolo!),
+          lote: lote,
+        );
+      }
+
 
       if (!mounted) return;
       await _sincronizarTotalVendasAReceber();

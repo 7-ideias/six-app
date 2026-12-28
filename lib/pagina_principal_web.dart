@@ -1,3 +1,5 @@
+import 'package:sixpos/core/services/lote_vendas_service.dart';
+import 'package:sixpos/data/models/plano_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import 'core/services/controle_recebimento.dart';
@@ -307,6 +309,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   List<FormaPagamentoSelecionada> _formasPagamentoConfirmadas =
       <FormaPagamentoSelecionada>[];
   Map<String, String> _descricoesFormaPagamentoPorCodigo = <String, String>{};
+  DetalhesPagamentoPdv _detalhesPagamento = const DetalhesPagamentoPdv();
   bool _pagamentoParcialConfirmado = false;
   bool _registrandoReceberDepois = false;
   bool _recebendoVendaNaoLiquidada = false;
@@ -971,6 +974,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         'saldoFiado': cliente.saldoFiado, 'bloqueadoFiado': cliente.bloqueadoFiado,
       },
       'nome': _clienteIdentificadoController.text,
+      ..._detalhesPagamento.toJson(),
       'parcial': _pagamentoParcialConfirmado,
       'descricoes': _descricoesFormaPagamentoPorCodigo,
       'pagamentos': [for (final f in _formasPagamentoConfirmadas) {
@@ -1005,6 +1009,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       _clienteIdentificadoController.text = draft['nome'] as String;
       if (draft['cliente'] != null) _clienteIdentificado = ClienteUsuario.fromJson(draft['cliente']);
       if (draft['aberta'] != null) _vendaNaoLiquidadaEmConsulta = VendaNaoLiquidadaModel.fromJson(draft['aberta']);
+      _detalhesPagamento = DetalhesPagamentoPdv.fromJson(draft);
       _pagamentoParcialConfirmado = draft['parcial'] == true;
       _descricoesFormaPagamentoPorCodigo = Map<String, String>.from(draft['descricoes']);
       for (final item in draft['pagamentos'] as List) {
@@ -2295,6 +2300,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       _vendaEscolhida = false;
       _autorizada.encerrar();
       _produtosSelecionados.clear();
+      _detalhesPagamento = const DetalhesPagamentoPdv();
       _formasPagamentoConfirmadas = <FormaPagamentoSelecionada>[];
       _descricoesFormaPagamentoPorCodigo = <String, String>{};
       _pagamentoParcialConfirmado = false;
@@ -2487,6 +2493,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     setState(() {
       _autorizada.encerrar();
       _produtosSelecionados.clear();
+      _detalhesPagamento = const DetalhesPagamentoPdv();
       _formasPagamentoConfirmadas = <FormaPagamentoSelecionada>[];
       _descricoesFormaPagamentoPorCodigo = <String, String>{};
       _pagamentoParcialConfirmado = false;
@@ -3048,7 +3055,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       final String idColaborador = await AuthService().getUserId() ?? '';
 
       final OperacaoVendaInput input = OperacaoVendaInput(
-      vendaLocal: _autorizada.id,
+        idCliente: _clienteIdentificado?.id,
+        vendaLocal: _autorizada.id,
         descricao:
             'Venda web para receber depois ${dataOperacao.toIso8601String()}',
         idColaborador: idColaborador,
@@ -3131,6 +3139,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _abrirOverlayRecebimento({required bool somenteSelecao}) async {
+    if (_overlayRecebimentoAberto) return;
     if (_produtosSelecionados.isEmpty) {
       _mostrarDialogMensagem(
         'Venda vazia',
@@ -3150,7 +3159,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       try{
         final usuario=await AuthService().getUserId()??'';
         if(!mounted)return;
-        await _operacaoService.finalizarVenda(OperacaoVendaInput(vendaLocal:_autorizada.id,
+        await _operacaoService.finalizarVenda(OperacaoVendaInput(idCliente:_clienteIdentificado?.id,vendaLocal:_autorizada.id,
           descricao:'Venda',idColaborador:usuario,nomeColaborador:_nomeVendedorPdv,
           itens:_montarItensDaVendaParaOperacao(),formasPagamento:const <FormaPagamentoSelecionada>[],
           dataOperacao:DateTime.now().toUtc()));
@@ -3168,7 +3177,44 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       if (!mounted || !_podeReceberPdv) return;
       final escopo = _escopoContador;
       final clienteId = _clienteIdentificado?.id;
-      await showRecebimentoPagamentoWebDialog(
+      if (somenteSelecao && _calcularTotal() > 0) {
+        final total = _calcularTotal();
+        final vendaLocal = _autorizada.id;
+        final selecao = await SixWebRecebimentoDialog.show(
+          context,
+          comercial: true,
+          destinosFinanceiros: true,
+          titulo: context.t('receiptFlow.newSale'),
+          descricao: context.t('receiptFlow.how'),
+          contato: _clienteIdentificado?.nome,
+          valorAberto: total,
+          detalhesPdv: _detalhesPagamento,
+          pagamentosPdv: {
+            for (final f in _formasPagamentoConfirmadas)
+              f.codigo.toLowerCase(): (f.valor * 100).round(),
+          },
+        );
+        if (!mounted || selecao == null || !_podeReceberPdv || !_pdvPodeLancarVenda ||
+            escopo != _escopoContador || vendaLocal != _autorizada.id ||
+            clienteId != _clienteIdentificado?.id || total != _calcularTotal()) return;
+        setState(() {
+          _formasPagamentoConfirmadas = [
+            for (final f in selecao.recebimentos)
+              FormaPagamentoSelecionada(codigo: f.codigo.toUpperCase(), valor: f.valor, financeiro: f),
+          ];
+          _descricoesFormaPagamentoPorCodigo = {
+            for (final f in selecao.recebimentos) f.codigo.toUpperCase(): f.descricao ?? f.codigo,
+          };
+          _detalhesPagamento = DetalhesPagamentoPdv(
+            nota: selecao.observacao, publicar: selecao.publicar, troco: selecao.troco,
+          );
+          _pagamentoParcialConfirmado = selecao.parcial;
+        });
+        return;
+      }
+      final editarDivisao = await showRecebimentoPagamentoWebDialog(
+        detalhesPagamento: _detalhesPagamento,
+        idCliente: clienteId,
         relerCliente: () async {
           if (!mounted || escopo != _escopoContador || clienteId == null) return null;
           await _revalidarClientePdv();
@@ -3204,6 +3250,15 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         operacaoService: _operacaoService,
         procedureCoordinator: _procedureCoordinator,
       );
+      if (editarDivisao == true && mounted && escopo == _escopoContador &&
+          clienteId == _clienteIdentificado?.id && _podeReceberPdv) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _moduloAtual == ModuloCentralPDV.vendas &&
+              escopo == _escopoContador && clienteId == _clienteIdentificado?.id) {
+            _editarPagamentoConfirmado();
+          }
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -3324,6 +3379,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       case ModuloCentralPDV.recebimento:
         return Expanded(
           child: RecebimentoPagamentoWeb(
+            idCliente: _clienteIdentificado?.id,
             embedded: true,
             onBack: () {
               setState(() {

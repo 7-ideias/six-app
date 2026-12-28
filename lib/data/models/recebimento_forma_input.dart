@@ -21,11 +21,12 @@ class RecebimentoFormaInput {
   final double taxa;
   final bool recebimentoFuturo;
 
-  Map<String, dynamic> toJson() {
+  Map<String, dynamic> toJson({double troco = 0}) {
     return {
       'codigo': codigo,
       'descricao': descricao,
       'valor': valor,
+      if (codigo == 'tipo1' && troco > 0) 'troco': troco,
       'contaFinanceiraId': contaFinanceiraId,
       'maquininhaId': maquininhaId,
       'dataPrevista': dataPrevista,

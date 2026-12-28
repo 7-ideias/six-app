@@ -1,3 +1,5 @@
+import 'package:sixpos/core/services/lote_vendas_service.dart';
+import 'package:sixpos/data/models/plano_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../coordinators/fluxo_recebimento.dart' show RevisarRecebimento;
@@ -629,8 +631,12 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       return;
     }
     if (!await _garantirCaixaAbertoParaVenda() || !mounted) return;
+    final vendaAtual = widget.vendaNaoLiquidada;
+    final lote = vendaAtual == null || _itensRevisados ? null :
+        LoteVendas(vendaAtual, await LoteVendasService.opcoes(vendaAtual.idCliente));
+    if (!mounted || !_podeReceber || vendaAtual != widget.vendaNaoLiquidada) return;
     final SixMobileRecebimentoResultado? resultado =
-        await _abrirRecebimentoBottomSheet();
+        await _abrirRecebimentoBottomSheet(lote);
     if (resultado == null || !mounted || !_podeReceber) return;
     if (!await _garantirCaixaAbertoParaVenda()) return;
     if (!mounted) return;
@@ -640,21 +646,25 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
     }
 
     if (_editandoVendaNaoLiquidada) {
-      await _liquidarVendaNaoLiquidada(resultado);
+      await _liquidarVendaNaoLiquidada(resultado, lote);
       return;
     }
 
     await _enviarVenda(
       receberDepois: resultado.parcial,
+      detalhesPagamento: DetalhesPagamentoPdv(nota: resultado.observacao, publicar: resultado.publicar, troco: resultado.troco),
       formasPagamento: _mapearFormasPagamento(resultado.recebimentos),
     );
   }
 
-  Future<SixMobileRecebimentoResultado?> _abrirRecebimentoBottomSheet() {
+  Future<SixMobileRecebimentoResultado?> _abrirRecebimentoBottomSheet(LoteVendas? lote) {
     final VendaNaoLiquidadaModel? venda = widget.vendaNaoLiquidada;
     var sessaoRevisada = _idSessaoCaixaAtual;
     return SixMobileRecebimentoBottomSheet.show(
       context,
+        comercial: true,
+        lote: lote,
+        operacao: venda==null?null:ContextoRecebimento.venda(venda),
       onConfirm: venda == null ? null : (_) async {
         if (!mounted || !_podeReceber) {
           throw const RevisarRecebimento(fechar: true);
@@ -705,9 +715,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
                   _nomeCliente(venda).isNotEmpty
               ? _nomeCliente(venda)
               : null,
-      valorOriginal: venda != null && !_podeVender ? venda.valorOriginal : _total,
-      valorJaRecebido: venda != null && !_podeVender ? venda.valorOriginal - venda.valorAberto : 0,
-      valorAberto: venda != null && !_podeVender ? venda.valorAberto : _total,
+      valorOriginal: venda != null && (!_podeVender || !_itensRevisados) ? venda.valorOriginal : _total,
+      valorJaRecebido: venda != null && (!_podeVender || !_itensRevisados) ? venda.valorOriginal - venda.valorAberto : 0,
+      valorAberto: venda != null && (!_podeVender || !_itensRevisados) ? venda.valorAberto : _total,
       codigoTipoInicial: venda?.codigoTipoRecebimento,
       idUnicoDaOperacao:
           venda == null
@@ -716,7 +726,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
                   ? venda.idOperacaoApp
                   : venda.idOperacaoFinanceira),
       dataOperacao: venda?.dataCompetencia,
-      permitirParcial: true,
+      permitirParcial: venda == null || !_itensRevisados,
       observacaoInicial:
           _editandoVendaNaoLiquidada
               ? 'Recebimento realizado pelo PDV mobile.'
@@ -736,6 +746,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       try {
         await _vendaNaoLiquidadaApiClient.salvarItens(venda, _itens.map((i) => i.toVendaNaoLiquidadaItem()).toList());
         await _vincularExecucoesPendentesAVendaExistente(venda);
+
         if (mounted) Navigator.of(context).pop(true);
       } catch (erro) {
         if (mounted) _mostrarSnack(context.t(erro is VendaNaoLiquidadaApiException && erro.statusCode == 409
@@ -845,6 +856,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
   }
 
   Future<void> _enviarVenda({
+    DetalhesPagamentoPdv detalhesPagamento = const DetalhesPagamentoPdv(),
     required bool receberDepois,
     required List<FormaPagamentoSelecionada> formasPagamento,
   }) async {
@@ -866,6 +878,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
           currentUserNameProvider?.call() ?? _nomeColaboradorAtual();
       final dataOperacao = nowProvider?.call() ?? DateTime.now();
       final input = OperacaoVendaInput(
+        detalhesPagamento: detalhesPagamento,
       vendaLocal: _autorizada.id,
         // Recebimento parcial, futuro e data não fazem parte do nome da venda.
         descricao: VendaDescricaoPadrao.valor,
@@ -890,30 +903,49 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
   }
 
   Future<void> _liquidarVendaNaoLiquidada(
-    SixMobileRecebimentoResultado resultado,
+    SixMobileRecebimentoResultado resultado, LoteVendas? lote,
   ) async {
     final venda = widget.vendaNaoLiquidada!;
     setState(() => _enviando = true);
     try {
       await ControleRecebimento.executar(
-        referencia: 'VENDA:${venda.idRecebimento}',
-        saldo: venda.valorAberto,
+        referencia: lote?.agrupado == true ? 'LOTE:${venda.idCliente}' : 'VENDA:${venda.idRecebimento}',
+        saldo: lote == null ? venda.valorAberto : lote.saldo/100,
         sessao: _idSessaoCaixaAtual ?? '',
-        enviar: () => _vendaNaoLiquidadaApiClient.liquidar(
+        enviar: () async {
+          if (lote?.agrupado == true || resultado.parcial || (!_itensRevisados && (resultado.observacao != null || resultado.troco > 0))) {
+            await LoteVendasService.registrar(
+              lote ?? LoteVendas(venda, const []), resultado.valor, resultado.recebimentos,
+              resultado.observacao, resultado.publicar, resultado.troco,
+            );
+            return;
+          }
+          await _vendaNaoLiquidadaApiClient.liquidar(
           idRecebimento: venda.idRecebimento,
           input: LiquidarVendaNaoLiquidadaInput(
             codigoTipoRecebimento: resultado.codigoTipoRecebimento,
             valorRecebido: resultado.valor,
             recebimentos: resultado.recebimentos,
+            troco: resultado.troco,
             itens: _podeVender
                 ? _itens.map((item) => item.toVendaNaoLiquidadaItem()).toList(growable: false)
                 : [],
             observacao: resultado.observacao ?? 'Recebido pelo PDV mobile',
             idSessaoCaixa: _idSessaoCaixaAtual,
           ),
-        ),
+          );
+        },
       );
       await _vincularExecucoesPendentesAVendaExistente(venda);
+      if (mounted && lote != null && lote.protocolo != null) {
+        final fluxo = fluxoMobile(context);
+        await fluxo.sucesso(
+          venda.nomeCliente, resultado.valor, lote.saldo / 100 - resultado.valor,
+          fluxo.resumoFormas(resultado.recebimentos, resultado.troco),
+          () => LoteVendasService.comprovante(lote.protocolo!),
+          lote: lote,
+        );
+      }
 
       if (!mounted) return;
       await widget.onSaleCompleted?.call();

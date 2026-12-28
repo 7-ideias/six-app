@@ -1,3 +1,6 @@
+import 'package:sixpos/presentation/coordinators/fluxo_recebimento.dart' show RevisarRecebimento;
+import 'package:sixpos/core/services/lote_vendas_service.dart';
+import 'package:sixpos/data/models/plano_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/mobile/recebimento_caixa_mobile.dart';
@@ -2551,10 +2554,14 @@ class _AtendimentosTecnicosMobileScreenState
         if (!mounted || !fluxo.ativo) return;
       }
       atendimento = inicial;
+      final lote = await LoteVendasService.daOrdem(atendimento);
+      if (!mounted || !fluxo.ativo) return;
       AtendimentoTecnicoModel? confirmado;
       final SixMobileRecebimentoResultado? resultado =
           await SixMobileRecebimentoBottomSheet.show(
             context,
+        comercial: true,lote:lote,consultarSaldo:()async=>fluxo.ativo?(await _service.buscarPorId(atendimento.id)).valorEmAberto:0,
+        operacao: ContextoRecebimento.os(atendimento),
             titulo: fluxo.t('service'),
             descricao: _equipamentoTitulo(atendimento),
             contato: _clienteLabel(atendimento),
@@ -2569,14 +2576,24 @@ class _AtendimentosTecnicosMobileScreenState
 
             onConfirm:
                 (resultado) => fluxo.executar(
-                  referencia: 'OS:${atendimento.id}',
-                  saldo: atendimento.valorEmAberto,
-                  saldoAtual:
-                      () async =>
-                          (await _service.buscarPorId(
-                            atendimento.id,
-                          )).valorEmAberto,
+                  referencia: lote.agrupado ? 'LOTE:${atendimento.idCliente}' : 'OS:${atendimento.id}',
+                  saldo: lote.saldo/100,
+                  saldoAtual: () async {
+                    if (!lote.agrupado) return (await _service.buscarPorId(atendimento.id)).valorEmAberto;
+                    final atuais=await LoteVendasService.opcoes(atendimento.idCliente,validar:true);
+                    final mapa={for(final v in atuais)v.idRecebimento:v.valorAberto};
+                    if (lote.itens.any((v)=>mapa[v.idRecebimento]!=v.valorAberto)) {
+                      await fluxo.aviso('balance',fluxo.t('balance'),fluxo.t('review'),['done']);
+                      throw const RevisarRecebimento(fechar:true);
+                    }
+                    return lote.saldo/100;
+                  },
                   enviar: (_) async {
+                    if(lote.agrupado) {
+                      await LoteVendasService.registrar(lote,resultado.valor,resultado.recebimentos,
+                          resultado.observacao,resultado.publicar,resultado.troco);
+                      return;
+                    }
                     confirmado = await _service.receber(
                       id: atendimento.id,
                       input: AtendimentoTecnicoRecebimentoInput(
@@ -2584,7 +2601,7 @@ class _AtendimentosTecnicosMobileScreenState
                         nomeFormaRecebimento:
                             resultado.descricaoTipoRecebimento,
                         valor: resultado.valor,
-                        recebimentos: resultado.recebimentos,
+                        recebimentos: resultado.recebimentos,publicarObservacao:resultado.publicar,troco:resultado.troco,
                         observacao:
                             resultado.observacao ??
                             _observacaoRecebimentoPadrao(resultado),
@@ -2594,6 +2611,17 @@ class _AtendimentosTecnicosMobileScreenState
                 ),
           );
       if (!mounted || !fluxo.ativo) return;
+      if(resultado!=null && lote.protocolo!=null) {
+        await fluxo.sucesso(
+          atendimento.nomeClienteSnapshot ?? atendimento.referencia,
+          resultado.valor,lote.saldo/100-resultado.valor,
+          fluxo.resumoFormas(resultado.recebimentos, resultado.troco),
+          ()=>LoteVendasService.comprovante(lote.protocolo!),
+          lote: lote,
+        );
+        if(mounted && fluxo.ativo) _recarregar();
+        return;
+      }
       final atual = confirmado;
       if (resultado == null || atual == null) {
         _recarregar();
@@ -2617,7 +2645,7 @@ class _AtendimentosTecnicosMobileScreenState
         _clienteLabel(atendimento),
         resultado.valor,
         atual.valorEmAberto,
-        resultado.descricaoTipoRecebimento,
+        fluxo.resumoFormas(resultado.recebimentos, resultado.troco),
         () => _service.gerarPdf(id: atual.id),
         entregar: pronto,
       );

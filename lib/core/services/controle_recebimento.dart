@@ -87,6 +87,7 @@ class ControleRecebimento {
     String usuario, {
     String? protocolo,
     String? acao,
+    Map<String, String>? revisao,
   }) async {
     final auth = AuthService();
     final token = await auth.getAccessToken();
@@ -109,7 +110,15 @@ class ControleRecebimento {
       };
       final r = await (acao == null
               ? client.get(url, headers: headers)
-              : client.post(url, headers: headers))
+              : client.post(
+                url,
+                headers: {
+                  ...headers,
+                  if (revisao != null)
+                    'Content-Type': 'application/json; charset=utf-8',
+                },
+                body: revisao == null ? null : jsonEncode(revisao),
+              ))
           .timeout(const Duration(seconds: 10));
       if (r.statusCode == 404 && protocolo != null) return [];
       if (r.statusCode != 200) throw const FalhaFinanceira('CONSULTA');

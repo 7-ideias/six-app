@@ -4004,6 +4004,7 @@ class _OperacoesCaixaMobileScreenState
                         controller: scrollController,
                         padding: EdgeInsets.fromLTRB(18, 12, 18, 22),
                         children: <Widget>[
+           PendenciasRecebimento((c)=>fluxoMobile(c)),
                           Center(
                             child: Container(
                               width: 46,

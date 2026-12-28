@@ -29,7 +29,7 @@ import 'package:sixpos/presentation/coordinators/operational_procedure_flow_coor
 import 'package:sixpos/presentation/theme/web_theme_tokens.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
 
-Future<void> showRecebimentoPagamentoWebDialog({
+Future<bool?> showRecebimentoPagamentoWebDialog({
   required BuildContext context,
   required bool somenteSelecao,
   required double valorTotalVenda,
@@ -37,6 +37,8 @@ Future<void> showRecebimentoPagamentoWebDialog({
   required String idColaborador,
   required String nomeColaborador,
   String? clienteNome,
+  String? idCliente,
+  DetalhesPagamentoPdv detalhesPagamento = const DetalhesPagamentoPdv(),
   Future<String?> Function()? relerCliente,
   String? numeroVenda,
   OperacaoService? operacaoService,
@@ -51,7 +53,7 @@ Future<void> showRecebimentoPagamentoWebDialog({
   final bool reduceMotion =
       MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
-  await showGeneralDialog<void>(
+  return showGeneralDialog<bool>(
     context: context,
     barrierDismissible: false,
     barrierColor: Colors.transparent,
@@ -78,6 +80,9 @@ Future<void> showRecebimentoPagamentoWebDialog({
             descricoesFormasIniciais: descricoesFormasIniciais,
             recebimentoParcialInicial: recebimentoParcialInicial,
             onBack: () => Navigator.of(routeContext).maybePop(),
+            onEditarDivisao: formasPagamentoIniciais.isEmpty
+                ? null
+                : () => Navigator.of(routeContext).pop(true),
             onSelecaoConfirmada: onSelecaoConfirmada,
             onSuccess: () {
               onSuccess?.call();
@@ -86,6 +91,8 @@ Future<void> showRecebimentoPagamentoWebDialog({
             valorTotalVenda: valorTotalVenda,
             itensResumo: itensResumo,
             clienteNome: nome,
+            idCliente: idCliente,
+            detalhesPagamento: detalhesPagamento,
             numeroVenda: numeroVenda,
             idColaborador: idColaborador,
             nomeColaborador: nomeColaborador,
@@ -130,10 +137,13 @@ class RecebimentoPagamentoWeb extends StatefulWidget {
     required this.idColaborador,
     required this.nomeColaborador,
     this.clienteNome,
+    this.idCliente,
+    this.detalhesPagamento = const DetalhesPagamentoPdv(),
     this.numeroVenda,
     this.operacaoService,
     this.embedded = false,
     this.onBack,
+    this.onEditarDivisao,
     this.onSuccess,
     this.somenteSelecao = false,
     this.formasPagamentoIniciais = const <FormaPagamentoSelecionada>[],
@@ -148,10 +158,13 @@ class RecebimentoPagamentoWeb extends StatefulWidget {
   final String idColaborador;
   final String nomeColaborador;
   final String? clienteNome;
+  final String? idCliente;
+  final DetalhesPagamentoPdv detalhesPagamento;
   final String? numeroVenda;
   final OperacaoService? operacaoService;
   final bool embedded;
   final VoidCallback? onBack;
+  final VoidCallback? onEditarDivisao;
   final VoidCallback? onSuccess;
   final bool somenteSelecao;
   final List<FormaPagamentoSelecionada> formasPagamentoIniciais;
@@ -1043,6 +1056,8 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
       final DateTime dataOperacao =
           context.read<LocaleSettingsProvider>().calendarNow;
       final OperacaoVendaInput input = OperacaoVendaInput(
+        idCliente: widget.idCliente,
+        detalhesPagamento: widget.detalhesPagamento,
         vendaLocal: _itensResumo.isEmpty ? null : _itensResumo.first['vendaLocal'] as String?,
         // O estado da venda e seu código são informações separadas da descrição.
         descricao: VendaDescricaoPadrao.valor,
@@ -1735,6 +1750,9 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             style: TextStyle(color: tokens.secondaryText),
           ),
           const SizedBox(height: 12),
+          if (widget.detalhesPagamento.troco > 0)
+            Text('${context.t("receiptFlow.returned")} · ${_formatarValor(widget.detalhesPagamento.troco)}'),
+          if (widget.detalhesPagamento.nota case final nota?) Text(nota),
           for (final forma in _formasPagamentoVisiveis())
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -1787,7 +1805,7 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             OutlinedButton.icon(
               onPressed: _salvandoOperacao || _preparandoResumo
                   ? null
-                  : () => setState(() {
+                  : widget.onEditarDivisao ?? () => setState(() {
                       _revisandoRecebimento = false;
                       _formasPreparadas = null;
                     }),

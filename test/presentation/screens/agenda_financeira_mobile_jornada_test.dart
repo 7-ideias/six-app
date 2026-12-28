@@ -60,7 +60,9 @@ class _Service extends AgendaFinanceiraLancamentoService {
       _Service()..espacoFinanceiro = espaco;
 
   Map<String, dynamic> detail = {
-    'duplicacaoPermitida': true, 'origem': 'DESPESA_MANUAL', 'idLancamento': 'entry',
+    'duplicacaoPermitida': true,
+    'origem': 'DESPESA_MANUAL',
+    'idLancamento': 'entry',
     'tipo': 'PAGAR',
     'status': 'PENDENTE',
     'descricao': 'Conta de teste',
@@ -122,14 +124,16 @@ Widget _app(
   String language = 'pt',
   Brightness brightness = Brightness.light,
 }) => ChangeNotifierProvider(
-  create: (_) => LocaleSettingsProvider(
-    regionalizacaoService: RegionalizacaoService(apiClient: _RegionalApi()),
-  ),
+  create:
+      (_) => LocaleSettingsProvider(
+        regionalizacaoService: RegionalizacaoService(apiClient: _RegionalApi()),
+      ),
   child: MaterialApp(
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(disableAnimations: true),
-      child: child!,
-    ),
+    builder:
+        (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
     locale: Locale(language),
     supportedLocales: const [Locale('pt'), Locale('en'), Locale('es')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -138,14 +142,35 @@ Widget _app(
   ),
 );
 
+Future<void> _acionar(WidgetTester tester, String label) async {
+  final alvo = find.text(label).last;
+  await tester.ensureVisible(alvo);
+  await tester.pumpAndSettle();
+  await tester.tap(alvo);
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('duplicacao mobile preenche sem salvar automaticamente', (tester) async {
+  testWidgets('duplicacao mobile preenche sem salvar automaticamente', (
+    tester,
+  ) async {
     final service = _Service();
-    final copy = AgendaFinanceiraLancamentoDetalhe.fromJson(service.detail).paraDuplicacao(
-      {}, descricaoModelo: 'Cópia de {description}', hoje: DateTime(2026,11,13));
-    await tester.pumpWidget(_app(AgendaFinanceiraLancamentoMobileCreateScreen(
-      service: service, caixaApiClient: _Caixa(), lancamentoInicial: copy,
-    )));
+    final copy = AgendaFinanceiraLancamentoDetalhe.fromJson(
+      service.detail,
+    ).paraDuplicacao(
+      {},
+      descricaoModelo: 'Cópia de {description}',
+      hoje: DateTime(2026, 11, 13),
+    );
+    await tester.pumpWidget(
+      _app(
+        AgendaFinanceiraLancamentoMobileCreateScreen(
+          service: service,
+          caixaApiClient: _Caixa(),
+          lancamentoInicial: copy,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Cópia de Conta de teste'), findsOneWidget);
     expect(find.text('Duplicar lançamento'), findsOneWidget);
@@ -182,45 +207,46 @@ void main() {
         });
         final receber = natureza == AgendaContasMobile.receber;
         final tipo = receber ? 'RECEBER' : 'PAGAR';
-        final service = _Service()
-          ..agenda = {
-            'gruposAgenda': [
-              {
-                'codigo': 'ATRASADOS',
-                'itens': [
+        final service =
+            _Service()
+              ..agenda = {
+                'gruposAgenda': [
                   {
-                    'idLancamento': 'open',
-                    'tipo': tipo,
-                    'descricao': 'Conta pendente',
-                    'status': 'VENCIDO',
-                    'valorOriginal': 120,
-                    'valorRestante': 80,
-                    'valorConfirmado': 40,
-                    'dataVencimento': '2020-01-01',
-                    'acoesDisponiveis': ['DETALHAR'],
-                  },
-                  {
-                    'idLancamento': 'paid',
-                    'tipo': tipo,
-                    'descricao': 'Conta quitada',
-                    'status': receber ? 'RECEBIDO' : 'PAGO',
-                    'valorOriginal': 50,
-                    'valorRestante': 0,
-                    'valorConfirmado': 50,
-                    'dataVencimento': '2020-01-02',
-                    'acoesDisponiveis': ['DETALHAR'],
-                  },
-                  {
-                    'idLancamento': 'other',
-                    'tipo': receber ? 'PAGAR' : 'RECEBER',
-                    'descricao': 'Outro tipo',
-                    'status': 'PENDENTE',
-                    'valor': 999,
+                    'codigo': 'ATRASADOS',
+                    'itens': [
+                      {
+                        'idLancamento': 'open',
+                        'tipo': tipo,
+                        'descricao': 'Conta pendente',
+                        'status': 'VENCIDO',
+                        'valorOriginal': 120,
+                        'valorRestante': 80,
+                        'valorConfirmado': 40,
+                        'dataVencimento': '2020-01-01',
+                        'acoesDisponiveis': ['DETALHAR'],
+                      },
+                      {
+                        'idLancamento': 'paid',
+                        'tipo': tipo,
+                        'descricao': 'Conta quitada',
+                        'status': receber ? 'RECEBIDO' : 'PAGO',
+                        'valorOriginal': 50,
+                        'valorRestante': 0,
+                        'valorConfirmado': 50,
+                        'dataVencimento': '2020-01-02',
+                        'acoesDisponiveis': ['DETALHAR'],
+                      },
+                      {
+                        'idLancamento': 'other',
+                        'tipo': receber ? 'PAGAR' : 'RECEBER',
+                        'descricao': 'Outro tipo',
+                        'status': 'PENDENTE',
+                        'valor': 999,
+                      },
+                    ],
                   },
                 ],
-              },
-            ],
-          };
+              };
         await tester.pumpWidget(
           _app(
             AgendaFinanceiraMobileScreen(
@@ -281,8 +307,8 @@ void main() {
         _app(
           FinanceiroResumoMobileScreen(
             overviewProvider: provider,
-            onNavigate: (_, page) =>
-                destination = page as AgendaFinanceiraMobileScreen,
+            onNavigate:
+                (_, page) => destination = page as AgendaFinanceiraMobileScreen,
           ),
           brightness: Brightness.dark,
         ),
@@ -410,9 +436,16 @@ void main() {
         find.widgetWithText(TextField, 'Cliente'),
         'Laura Silva',
       );
-      final confirm = find.widgetWithText(FilledButton, 'Receber total');
-      await tester.ensureVisible(confirm);
-      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      await _acionar(tester, 'Dinheiro');
+      final confirm = find.widgetWithText(
+        FilledButton,
+        r'Conferir total · R$ 110,50',
+      );
+      await _acionar(tester, r'Conferir total · R$ 110,50');
+      await tester.tap(find.text(r'Confirmar R$ 110,50'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
       expect(saved.single.valor, 110.50);
       expect(saved.single.acrescimo, 10.50);
@@ -455,30 +488,47 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Valor da forma 1'),
-        '40',
-      );
+      await _acionar(tester, 'Receber parte');
+      await tester.enterText(find.byType(TextFormField).last, '40');
+      await tester.pumpAndSettle();
+      await _acionar(tester, 'Continuar');
+      await _acionar(tester, 'Dinheiro');
       await tester.enterText(
         find.byKey(const ValueKey('agenda-discount')),
         '10',
       );
-      final confirm = find.widgetWithText(FilledButton, 'Receber parcial');
+      await tester.pumpAndSettle();
+      final entregue = find.byKey(const ValueKey('split-tipo1'));
+      await tester.ensureVisible(entregue);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextFormField>(entregue).controller!.text, '40,00');
+      await tester.enterText(entregue, '50');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('receipt-change')), findsOneWidget);
+      final confirm = find.widgetWithText(
+        FilledButton,
+        r'Conferir parcial · R$ 40,00',
+      );
       await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
+      expect(confirm.hitTestable(), findsOneWidget);
       await tester.tap(confirm);
       await tester.pumpAndSettle();
+      await _acionar(tester, r'Confirmar R$ 40,00');
       expect(saved.single.valor, 40);
       expect(saved.single.desconto, 10);
-      await tester.ensureVisible(
-        find.widgetWithText(TextField, 'Valor da forma 1'),
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Valor da forma 1'),
-        '100',
-      );
-      await tester.ensureVisible(confirm);
-      await tester.tap(confirm);
+      expect(saved.single.troco, 10);
+      expect(saved.single.recebimentos.single.valor, 40);
+      await tester.enterText(entregue, '-1');
       await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Conferir recebimento'),
+            )
+            .onPressed,
+        isNull,
+      );
       expect(saved.length, 1);
     },
   );
@@ -524,13 +574,15 @@ void main() {
         '327,43',
       );
       await tester.pumpAndSettle();
+      if (!pagamento) await _acionar(tester, 'Dinheiro');
       final confirm = find.widgetWithText(
         FilledButton,
-        pagamento ? 'Pagar total' : 'Receber total',
+        pagamento ? 'Pagar total' : r'Conferir total · R$ 1.352,57',
       );
       await tester.ensureVisible(confirm);
       await tester.tap(confirm);
       await tester.pumpAndSettle();
+      if (!pagamento) await _acionar(tester, r'Confirmar R$ 1.352,57');
       expect(saved.single.valor, closeTo(1352.57, .001));
       expect(saved.single.desconto, 327.43);
       expect(find.textContaining('Não foi possível confirmar'), findsOneWidget);
@@ -538,9 +590,9 @@ void main() {
       fail = false;
       await tester.tap(confirm);
       await tester.pumpAndSettle();
+      if (!pagamento) await _acionar(tester, r'Confirmar R$ 1.352,57');
       expect(saved.length, 2);
       expect(saved.last.valor, 1352.57);
     });
   }
 }
-
