@@ -16,6 +16,9 @@ import '../../core/services/mobile_session_bootstrap_service.dart';
 import '../../data/services/regionalizacao/regionalizacao_api_client.dart';
 import '../../domain/services/regionalizacao/regionalizacao_service.dart';
 import '../../domain/services/usuario/usuario_service.dart';
+import '../../domain/services/usuario/login_company_notice.dart';
+import '../../core/services/operator_lock.dart';
+import '../../data/services/billing_access_api.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../providers/onboarding_inicial_provider.dart';
@@ -154,9 +157,43 @@ class _AuthGateMobileState extends State<AuthGateMobile>
           break;
       }
 
-      if (await _authService.getEmpresaId() == null) {
+      final saved = await _authService.getEmpresaId();
+      if (saved == null) {
         if (!mounted) return;
         await showLoginCompanyMobileSheet(context);
+      } else if (widget.companySwitch == null &&
+          !await _authService.hasRealmRole('SUPER_USER')) {
+        final revision = AuthService.sessionRevision;
+        final active = companiesForLoginNotice(const [],
+            await UsuarioService().listarEmpresasVinculadas(
+                incluirLogos: true, force: true));
+        if (!mounted || revision != AuthService.sessionRevision) return;
+        if (!active.any((c) => c.idUnicoDaEmpresa == saved)) {
+          if (active.isEmpty || OperatorLock.instance.blocked) {
+            throw StateError('Company access unavailable');
+          }
+          await _authService.beginLoginCompanySelection();
+          EmpresaProvider().clear();
+          if (!mounted) return;
+          context.read<ColaboradorAutorizacoesProvider>().limpar();
+          context.read<OnboardingInicialProvider>().limpar();
+          await showLoginCompanyMobileSheet(context, load: () async => active);
+        } else {
+          final billing = BillingAccessApi();
+          try {
+            final access = await billing.load(saved);
+            if (!mounted || revision != AuthService.sessionRevision) return;
+            if (!access.allowed) {
+              paymentRequiredCompany.value = saved;
+              return;
+            }
+          } finally {
+            billing.close();
+          }
+        }
+      }
+      if (await _authService.getEmpresaId() == null) {
+        throw StateError('No active company selected');
       }
       if (!mounted || paymentRequiredCompany.value != null) return;
       // Somente as consultas essenciais impedem a entrada. Falhas de

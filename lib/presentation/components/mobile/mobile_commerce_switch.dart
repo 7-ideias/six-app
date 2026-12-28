@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/services/auth_service.dart';
+import '../../../core/services/operator_lock.dart';
 import '../../../core/services/websocket_service.dart';
 import '../../../data/models/colaborador_convite_model.dart';
 import '../../../data/models/produto_model.dart';
@@ -81,8 +82,9 @@ String mobileCommerceName(BuildContext context, {String? fallback}) {
 
 Future<void> showCommerceSwitch(
   BuildContext context,
-  MobileMemberships memberships,
-) async {
+  MobileMemberships memberships, {
+  String? pushTarget,
+}) async {
   if (memberships._busy) return;
   final permissions = context.read<ColaboradorAutorizacoesProvider>();
   final current = permissions.empresaIdCarregada;
@@ -92,7 +94,7 @@ Future<void> showCommerceSwitch(
   memberships._busy = true;
   try {
     final texts = LoginCompanyTexts(context);
-    final target = await showSixMobileSelectionSheet<String>(
+    final target = pushTarget ?? await showSixMobileSelectionSheet<String>(
       context: context,
       title: texts.switchProfile,
       subtitle: texts.choose,
@@ -110,6 +112,10 @@ Future<void> showCommerceSwitch(
       ],
     );
     if (target == null || target == current || !context.mounted) return;
+    if (!options.any((c) => c.idUnicoDaEmpresa == target) ||
+        OperatorLock.instance.blocked) {
+      return;
+    }
     final name = memberships.nameFor(target);
     final confirmed = await showDialog<bool>(
       context: context,
@@ -133,7 +139,10 @@ Future<void> showCommerceSwitch(
             ],
           ),
     );
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !context.mounted || OperatorLock.instance.blocked ||
+        (pushTarget != null && ModalRoute.of(context)?.isCurrent != true)) {
+      return;
+    }
     await _activate(context, memberships, current, target);
   } finally {
     memberships._busy = false;
@@ -183,7 +192,7 @@ Future<void> _activate(
   navigator.push(progress);
   var stage = 'memberships';
   try {
-    final refreshed = await memberships.refresh();
+    final refreshed = await memberships.refresh(force: true);
     if (!refreshed) throw StateError('Membership refresh failed');
     stage = 'destination';
     final choices = memberships.choices(current);
@@ -191,7 +200,7 @@ Future<void> _activate(
       throw StateError('Membership no longer available');
     }
     stage = 'session';
-    if (await AuthService().getEmpresaId() != current || !progress.isCurrent) {
+    if (await AuthService().getEmpresaId() != current || !progress.isCurrent || OperatorLock.instance.blocked) {
       throw StateError('Session or route changed');
     }
     stage = 'access';

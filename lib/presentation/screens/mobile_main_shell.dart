@@ -1,5 +1,7 @@
 import 'package:sixpos/presentation/components/mobile/mobile_commerce_switch.dart';
 import '../../core/services/billing_http_client.dart';
+import '../../core/services/auth_service.dart';
+import '../../core/services/operator_lock.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -96,7 +98,8 @@ class _MobileMainShellState extends State<MobileMainShell>
     AgendaEmailLinkService.instance.addListener(_onAgendaEmailLink);
     _onAgendaEmailLink();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      PushNavigationService().bindExecutor(_pushNavigationExecutor);
+      if (!mounted) return;
+      PushNavigationService().bindExecutor(_pushNavigationExecutor, guard: _preparePush);
       _registrarOfensivaMobile();
       unawaited(_resumeRealtimeSession(initial: true));
     });
@@ -194,6 +197,7 @@ class _MobileMainShellState extends State<MobileMainShell>
           '${restoration.error}',
         );
         _onAgendaEmailLink();
+        PushNavigationService().resumeAfterUnlock();
         unawaited(_resumeRealtimeSession());
         return;
       case MobileSessionRestorationStatus.noStoredSession:
@@ -283,6 +287,50 @@ class _MobileMainShellState extends State<MobileMainShell>
       platform: StreakPlatform.mobile,
       timezone: timezone,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Resume a cross-company tap only after the active operation has closed.
+    if (ModalRoute.of(context)?.isCurrent == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) PushNavigationService().resumeAfterUnlock();
+      });
+    }
+  }
+
+  Future<PushReadiness> _preparePush(PushNavigationIntent intent) async {
+    if (!mounted || _redirectingToLogin) return PushReadiness.defer;
+    final payload = intent.payload;
+    if (!payload.containsKey('notificationRecipient')) return PushReadiness.ready;
+    final inbox = _notificacaoService.inbox;
+    if (inbox == null || !inbox.belongsToAccount(payload)) return PushReadiness.discard;
+    if (inbox.acceptsPush(payload)) return PushReadiness.ready;
+    if (ModalRoute.of(context)?.isCurrent != true ||
+        paymentRequiredCompany.value != null) {
+      return PushReadiness.defer;
+    }
+    final target = payload['notificationCompany'] as String;
+    final revision = AuthService.sessionRevision;
+    final memberships = MobileMemberships();
+    try {
+      if (!await memberships.refresh(force: true)) return PushReadiness.defer;
+      if (!mounted || revision != AuthService.sessionRevision ||
+          !identical(inbox, _notificacaoService.inbox) ||
+          OperatorLock.instance.blocked || ModalRoute.of(context)?.isCurrent != true) {
+        return PushReadiness.defer;
+      }
+      if (!memberships.choices(inbox.company).any((c) => c.idUnicoDaEmpresa == target)) {
+        return PushReadiness.discard;
+      }
+      await showCommerceSwitch(context, memberships, pushTarget: target);
+      // Only the next authenticated shell may execute the pending intent.
+      return AuthService.operatorScope.value == (inbox.user, target)
+          ? PushReadiness.defer : PushReadiness.discard;
+    } finally {
+      memberships.dispose();
+    }
   }
 
   Future<void> _executePushNavigation(ResolvedPushNavigation navigation) async {

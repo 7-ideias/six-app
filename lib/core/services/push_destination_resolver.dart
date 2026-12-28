@@ -32,6 +32,12 @@ class PushNavigationIntent {
   final int? notificationId;
 
   String get dedupKey {
+    final recipient = payload['notificationRecipient'];
+    if (recipient == null) return _eventKey;
+    return jsonEncode([recipient, payload['notificationCompany'], _eventKey]);
+  }
+
+  String get _eventKey {
     final String? stableId = _readAny(<String>[
       'eventId',
       'messageId',
