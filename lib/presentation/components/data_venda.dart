@@ -122,6 +122,34 @@ class PersonalizarFrenteCaixa extends StatelessWidget {
   }
 }
 
+class OfertaDataNoRecebimento extends StatefulWidget {
+  const OfertaDataNoRecebimento({
+    super.key,
+    this.inicial,
+    this.api,
+    required this.selecionar,
+  });
+  final String? inicial;
+  final DataVendaApi? api;
+  final ValueChanged<String?> selecionar;
+  @override
+  State<OfertaDataNoRecebimento> createState() =>
+      _OfertaDataNoRecebimentoState();
+}
+
+class _OfertaDataNoRecebimentoState extends State<OfertaDataNoRecebimento> {
+  late String? dia = widget.inicial;
+  @override
+  Widget build(BuildContext context) => DataVenda(
+    api: widget.api,
+    data: dia,
+    selecionar: (nova) {
+      setState(() => dia = nova);
+      widget.selecionar(nova);
+    },
+  );
+}
+
 class DataVenda extends StatefulWidget {
   const DataVenda({
     super.key,
@@ -547,7 +575,7 @@ class _CardDataVenda extends StatelessWidget {
             children: [
               if (!compacto)
                 Text(
-                  context.t('saleCard.question'),
+                  context.t('saleCard.personal'),
                   style: tema.textTheme.titleSmall?.copyWith(
                     color: texto,
                     fontWeight: FontWeight.w700,
@@ -570,12 +598,13 @@ class _CardDataVenda extends StatelessWidget {
                 ),
               ),
               if (!compacto) ...[
-                Text(
-                  context.t('saleCard.hint'),
-                  style: tema.textTheme.bodySmall?.copyWith(
-                    color: web?.secondaryText ?? SixMobilePalette.mutedText,
+                if (retroativa)
+                  Text(
+                    context.t('saleCard.hint'),
+                    style: tema.textTheme.bodySmall?.copyWith(
+                      color: web?.secondaryText ?? SixMobilePalette.mutedText,
+                    ),
                   ),
-                ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: Text(

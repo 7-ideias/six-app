@@ -85,6 +85,7 @@ class SixMobileRecebimentoBottomSheet extends StatefulWidget {
     this.valorOriginal,
     this.valorJaRecebido,
     this.contato,
+    this.ofertaData,
     this.permitirParcial = true,
     this.pagamento = false,
     this.destinosFinanceiros = false,
@@ -114,6 +115,7 @@ class SixMobileRecebimentoBottomSheet extends StatefulWidget {
   final LoteVendas? lote;
   final Future<double> Function()? consultarSaldo;
   final ContextoRecebimento? operacao;
+  final Widget? ofertaData;
   final bool permitirParcial;
   final bool pagamento;
   final bool destinosFinanceiros;
@@ -140,6 +142,7 @@ class SixMobileRecebimentoBottomSheet extends StatefulWidget {
     double? valorOriginal,
     double? valorJaRecebido,
     String? contato,
+    Widget? ofertaData,
     bool permitirParcial = true,
     bool comercial = false,
     LoteVendas? lote,
@@ -173,6 +176,7 @@ class SixMobileRecebimentoBottomSheet extends StatefulWidget {
       lote: lote,
       consultarSaldo: consultarSaldo,
       operacao: operacao,
+      ofertaData: ofertaData,
       permitirParcial: permitirParcial,
       pagamento: pagamento,
       destinosFinanceiros: destinosFinanceiros,
@@ -1634,6 +1638,7 @@ class _SixMobileRecebimentoBottomSheetState
     final info = widget.operacao;
     final reg = context.watch<LocaleSettingsProvider>();
     return [
+      if (widget.ofertaData != null) widget.ofertaData!,
       if (lote != null && lote!.vendas.length > 1)
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,

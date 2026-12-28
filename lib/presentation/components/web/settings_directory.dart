@@ -1,4 +1,3 @@
-import 'package:sixpos/presentation/components/data_venda.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 
@@ -21,6 +20,7 @@ enum SecaoConfiguracaoSix {
   regionalizacao(GrupoConfiguracaoSix.empresa),
   aparencia(GrupoConfiguracaoSix.empresa),
   comunicacao(GrupoConfiguracaoSix.empresa),
+  frenteCaixa(GrupoConfiguracaoSix.operacao),
   formasRecebimento(GrupoConfiguracaoSix.operacao),
   documentos(GrupoConfiguracaoSix.operacao),
   procedimentos(GrupoConfiguracaoSix.operacao),
@@ -43,6 +43,7 @@ class SettingsDirectory extends StatelessWidget {
   const SettingsDirectory({
     super.key,
     required this.busca,
+    this.mostrarFrenteCaixa = false,
     required this.mostrarArmazenamento,
     required this.resumoRegional,
     required this.onSelected,
@@ -50,6 +51,7 @@ class SettingsDirectory extends StatelessWidget {
   });
 
   final TextEditingController busca;
+  final bool mostrarFrenteCaixa;
   final bool mostrarArmazenamento;
   final String resumoRegional;
   final ValueChanged<SecaoConfiguracaoSix> onSelected;
@@ -127,18 +129,17 @@ class SettingsDirectory extends StatelessWidget {
               for (final grupo in GrupoConfiguracaoSix.values) {
                 final groupName = context.t('settingsDirectory.group.${grupo.name}');
                 final links = <Widget>[];
-                if (grupo == GrupoConfiguracaoSix.operacao &&
-                    context.t('saleDate.settings').toLowerCase().contains(query)) {
-                  links.add(const DataVenda(configuracao: true));
-                }
                 for (final section in SecaoConfiguracaoSix.values) {
                   if (section.grupo != grupo) continue;
+                  if (section == SecaoConfiguracaoSix.frenteCaixa && !mostrarFrenteCaixa) continue;
                   if (section == SecaoConfiguracaoSix.armazenamento && !mostrarArmazenamento) continue;
                   final name = section.titulo(context);
                   final summary = section == SecaoConfiguracaoSix.regionalizacao
                       ? resumoRegional
                       : context.t('settingsDirectory.hint.${section.name}');
-                  final searchable = '$groupName $name $summary'.toLowerCase();
+                  final aliases = section == SecaoConfiguracaoSix.frenteCaixa
+                      ? ['pos.date', 'pos.later', 'pos.partial', 'saleDate.settings'].map((key) => context.t(key)).join(' ') : '';
+                  final searchable = '$groupName $name $summary $aliases'.toLowerCase();
                   if (!searchable.contains(query)) continue;
                   links.add(ListTile(
                     key: ValueKey(section),

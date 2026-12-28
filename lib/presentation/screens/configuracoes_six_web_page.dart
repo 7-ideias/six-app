@@ -7,6 +7,7 @@ import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import '../components/web/catalogo_unidades_web.dart';
 import '../components/web/settings_directory.dart';
+import '../components/regras_frente_caixa.dart';
 import '../components/web/settings_page_storage.dart';
 import '../components/web/appearance_theme_selector.dart';
 import '../components/web/appearance_palette_preview.dart';
@@ -1348,6 +1349,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
 
   String _descricaoSecao(SecaoConfiguracaoSix secao) {
     switch (secao) {
+      case SecaoConfiguracaoSix.frenteCaixa:
+        return context.t('settingsDirectory.hint.frenteCaixa');
       case SecaoConfiguracaoSix.perfilNegocio:
         return context.t('settingsDirectory.hint.perfilNegocio');
       case SecaoConfiguracaoSix.armazenamento:
@@ -1743,7 +1746,8 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
   }
 
   Widget _buildCaminho() {
-    final podeSalvar = _secaoAtual != SecaoConfiguracaoSix.formasRecebimento &&
+    final podeSalvar = _secaoAtual != SecaoConfiguracaoSix.frenteCaixa &&
+        _secaoAtual != SecaoConfiguracaoSix.formasRecebimento &&
         _secaoAtual != SecaoConfiguracaoSix.perfilNegocio;
     return Row(children: [
       Expanded(
@@ -1794,6 +1798,9 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
 
   Widget _buildConteudoSecao() {
     switch (_secaoAtual) {
+      case SecaoConfiguracaoSix.frenteCaixa:
+        final acesso = context.watch<ColaboradorAutorizacoesProvider>();
+        return acesso.ehAdministrador ? RegrasFrenteCaixa(key: ValueKey(acesso.empresaIdCarregada)) : const SizedBox.shrink();
       case SecaoConfiguracaoSix.perfilNegocio:
         return PerfilNegocioSettingsSection(
           onFinished: (saved) {
@@ -5295,6 +5302,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                   child: diretorio
                     ? SettingsDirectory(
                         busca: _busca,
+                        mostrarFrenteCaixa: autorizacao.ehAdministrador,
                         mostrarArmazenamento: autorizacao.podeConsultarPlanoEConsumo,
                         resumoRegional: resumo,
                         onSelected: _selecionarSecao,

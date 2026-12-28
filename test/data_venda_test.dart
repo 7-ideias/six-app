@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/regras_frente_caixa.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:sixpos/data/models/colaborador_autorizacoes_model.dart';
 import 'package:sixpos/core/services/auth_service.dart';
@@ -32,6 +33,15 @@ class _Api extends DataVendaApi {
   _Api(this.admin) : super('empresa');
   final bool admin;
   bool ativa = true;
+  bool depois = true;
+  bool parcial = true;
+  @override
+  Future<void> salvarRegras(bool data, bool later, bool partial) async {
+    ativa = data;
+    depois = later;
+    parcial = partial;
+  }
+
   int edicoes = 0;
   bool exibir = true;
   bool permitido = false;
@@ -53,6 +63,8 @@ class _Api extends DataVendaApi {
   @override
   Future<Map<String, dynamic>> estado() async => {
     'admin': admin,
+    'receberDepois': depois,
+    'receberParcial': parcial,
     'habilitada': ativa,
     'podeAlterar': (admin || permitido) && ativa,
     'exibirCardDataVenda': exibir,
@@ -66,6 +78,45 @@ class _Api extends DataVendaApi {
 
 void main() {
   setUpAll(() => initializeDateFormatting());
+  testWidgets(
+    'ADMIN recebe orientação ao desligar receber depois e pode reativar',
+    (tester) async {
+      final api = _Api(true);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(child: RegrasFrenteCaixa(api: api)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final later = find.byKey(const ValueKey('pos-later'));
+      final save = find.byKey(const ValueKey('pos-save'));
+      await tester.tap(later);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('→'), findsOneWidget);
+      expect(api.depois, isTrue);
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(api.depois, isFalse);
+      expect(api.parcial, isTrue);
+      expect(api.ativa, isTrue);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(later);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(api.depois, isTrue);
+    },
+  );
+  test('Configuração legada mantém os três recursos', () {
+    expect(lerRegrasPdv({}), (data: true, depois: true, parcial: true));
+  });
   testWidgets('Confirma a edição sem exibir o aviso antigo', (tester) async {
     final api = _Api(true);
     final reg = LocaleSettingsProvider(regionalizacaoService: _Regiao());
@@ -182,14 +233,14 @@ void main() {
 
   for (final brightness in Brightness.values) {
     testWidgets(
-      'Card suspenso preserva foco e só oculta após confirmação em $brightness',
+      'Oferta no recebimento preserva foco e só oculta após confirmação em $brightness',
       (tester) async {
         final api = _Api(false)..permitido = true;
         final reg = LocaleSettingsProvider(regionalizacaoService: _Regiao());
         final foco = FocusNode();
         addTearDown(foco.dispose);
-        final itens = ValueNotifier<int>(0);
-        addTearDown(itens.dispose);
+        final recebimento = ValueNotifier<int>(0);
+        addTearDown(recebimento.dispose);
         await tester.pumpWidget(
           ChangeNotifierProvider.value(
             value: reg,
@@ -202,11 +253,14 @@ void main() {
                     children: [
                       TextField(focusNode: foco, autofocus: true),
                       ValueListenableBuilder<int>(
-                        valueListenable: itens,
+                        valueListenable: recebimento,
                         builder:
                             (_, n, child) =>
                                 n > 0
-                                    ? DataVenda(api: api)
+                                    ? OfertaDataNoRecebimento(
+                                      api: api,
+                                      selecionar: (_) {},
+                                    )
                                     : const SizedBox.shrink(),
                       ),
                     ],
@@ -220,7 +274,7 @@ void main() {
         final card = find.byKey(const ValueKey('sale-date-card'));
         expect(card, findsNothing);
         for (final n in [1, 2]) {
-          itens.value = n;
+          recebimento.value = n;
           await tester.pumpAndSettle();
           expect(card, findsOneWidget);
           expect(foco.hasFocus, isTrue);

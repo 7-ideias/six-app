@@ -322,7 +322,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(productSelectionCalls, 1);
       expect(cashNavigationCalls, 0);
-      expect(find.widgetWithText(FilledButton, 'Finalizar venda'), findsNothing);
+      expect(find.textContaining('Receber - '), findsNothing);
       await _tapText(tester, 'Continuar depois');
       await tester.pumpAndSettle();
       await _tapText(tester, 'Salvar venda em aberto');
@@ -1004,12 +1004,10 @@ Future<void> _openPayment(
 }) async {
   await http.runWithClient(
     () async {
-      await _tapText(
-        tester,
-        find.text('Finalizar venda').evaluate().isNotEmpty
-            ? 'Finalizar venda'
-            : 'Receber venda',
-      );
+      final receber = find.textContaining('Receber - ');
+      expect(receber, findsOneWidget);
+      expect(find.byKey(const ValueKey('sale-date-card')),findsNothing);
+      await _tapText(tester,tester.widget<Text>(receber).data!);
       await tester.pumpAndSettle();
       expect(find.text('Como o cliente vai pagar?'),findsOneWidget);
     },

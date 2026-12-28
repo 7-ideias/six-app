@@ -1765,6 +1765,14 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             style: TextStyle(color: tokens.secondaryText),
           ),
           const SizedBox(height: 12),
+          if (widget.dataEfetivaVenda case final data?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                "${context.t('saleCard.past')} · ${context.watch<LocaleSettingsProvider>().formatDate(DateTime.parse(data))}",
+                style: TextStyle(color: tokens.warning, fontWeight: FontWeight.w700),
+              ),
+            ),
           if (widget.detalhesPagamento.troco > 0)
             Text('${context.t("receiptFlow.returned")} · ${_formatarValor(widget.detalhesPagamento.troco)}'),
           if (widget.detalhesPagamento.nota case final nota?) Text(nota),

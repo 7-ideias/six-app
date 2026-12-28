@@ -1917,11 +1917,6 @@ extension _PdvWeb on _PaginaPrincipalWebState {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            if (_vendaPossuiItens && !_consultandoVendaNaoLiquidada && _pdvPodeLancarVenda)
-              DataVenda(
-                data: _dataEfetivaVenda,
-                selecionar: _selecionarDataVenda,
-              ),
             Row(
               children: <Widget>[
                 Expanded(
@@ -2536,7 +2531,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                 ),
 
               if (!escolha && !_consultandoVendaNaoLiquidada) _voltarDaNovaVenda(),
-              if ((!_consultandoVendaNaoLiquidada || _vendaNaoLiquidadaPermiteEdicaoItens) && podeLancarVenda)
+              if ((_consultandoVendaNaoLiquidada ? _vendaNaoLiquidadaPermiteEdicaoItens : regrasPdv.depois) && podeLancarVenda)
                 OutlinedButton.icon(
                   onPressed:
                       temItens && podeLancarVenda && !_registrandoReceberDepois && !_recebendoVendaNaoLiquidada

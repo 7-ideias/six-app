@@ -54,6 +54,13 @@ class DataVendaApi {
     await _enviar('PUT', '?habilitada=$ativa');
   }
 
+  Future<void> salvarRegras(bool data, bool depois, bool parcial) async {
+    await _enviar(
+      'PUT',
+      '?habilitada=$data&receberDepois=$depois&receberParcial=$parcial',
+    );
+  }
+
   Future<void> exibirCard(bool exibir) =>
       UsuarioService().salvarCardDataVenda(exibir, empresa);
 
