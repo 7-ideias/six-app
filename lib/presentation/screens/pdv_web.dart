@@ -782,7 +782,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
               ],
             ),
           ),
-          Flexible(
+          Expanded(
             child: Wrap(
               alignment: WrapAlignment.end,
               crossAxisAlignment: WrapCrossAlignment.center,

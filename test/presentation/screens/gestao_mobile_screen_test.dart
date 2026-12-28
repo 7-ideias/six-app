@@ -176,6 +176,9 @@ void main() {
       area: GestaoMobileArea.pessoas,
     );
 
+    final visible = find.byType(SixMobileActionCard);
+    expect(visible, findsNWidgets(3));
+    expect(tester.getSize(visible.last).width, 358);
     final Finder performance = find.text('Desempenho do colaborador');
     expect(performance, findsOneWidget);
     await tester.ensureVisible(performance);
@@ -216,6 +219,25 @@ void main() {
       expect(access, findsNothing);
     },
   );
+
+  for (final theme in Brightness.values) {
+    for (final superUser in [false, true]) {
+      testWidgets('Pessoas preenche a tela em $theme SUPER=$superUser', (tester) async {
+        await _pumpGestao(tester, area: GestaoMobileArea.pessoas, brightness: theme,
+            colaboradorProvider: superUser ? _SuperProvider() : _SupplierAccessProvider());
+        final cards = find.byType(SixMobileActionCard);
+        expect(cards, findsNWidgets(superUser ? 5 : 4));
+        final last = tester.getRect(cards.last);
+        expect(last.bottom, closeTo(tester.getRect(find.byType(ListView)).bottom - 24, 1));
+        expect(tester.getSize(cards.first).height, greaterThan(200));
+        if (superUser) {
+          expect(last.width, 358);
+          expect(tester.widget<SixMobileActionCard>(cards.last).horizontal, isTrue);
+          expect(tester.widget<SixMobileActionCard>(cards.last).id, 'USUARIOS_SIXO');
+        }
+      });
+    }
+  }
 
   testWidgets('exibe Usuarios do Sixo apenas para SUPER', (
     WidgetTester tester,
@@ -575,7 +597,7 @@ class _CollaboratorProvider extends ColaboradorAutorizacoesProvider {
   bool get ehColaborador => true;
 }
 
-class _SuperProvider extends ColaboradorAutorizacoesProvider {
+class _SuperProvider extends _SupplierAccessProvider {
   @override
   bool get ehSuperUsuario => true;
 }

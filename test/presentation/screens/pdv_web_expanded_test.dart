@@ -161,6 +161,12 @@ void main() {
       expect(find.text('Nova assistência técnica'), findsOneWidget);
       final sale = find.widgetWithText(Card, 'Nova venda');
       expect(find.text('Operações de caixa'), findsOneWidget);
+      final close = find.byTooltip('Fechar frente de caixa');
+      final header = find.ancestor(of: close, matching: find.byType(Row)).first;
+      final headerRight = tester.getRect(header).right;
+      expect(tester.getRect(close).right, closeTo(headerRight, 1));
+      expect(tester.getRect(find.text('Operações de caixa')).right,
+          lessThan(tester.getRect(close).left));
       final service = find.widgetWithText(Card, 'Serviços a receber');
       expect(tester.getSize(sale).width, greaterThan(364));
       expect(tester.getSize(sale), tester.getSize(service));

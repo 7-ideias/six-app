@@ -67,11 +67,13 @@ class _AreaCardsState extends State<_AreaCards> {
         for (final space in auth.espacosFinanceiros)
           GestaoMobileAssetSlot.fromBackend(space)!: (
             context.t('space.$space'),
-            () => open(FinanceiroResumoMobileScreen(
-              espacoInicial: space,
-              overviewProvider: widget.overview,
-              onNavigate: widget.navigate,
-            )),
+            () => open(
+              FinanceiroResumoMobileScreen(
+                espacoInicial: space,
+                overviewProvider: widget.overview,
+                onNavigate: widget.navigate,
+              ),
+            ),
           ),
       } else if (catalog) ...{
         if (auth.podeAcessarCatalogo)
@@ -124,85 +126,142 @@ class _AreaCardsState extends State<_AreaCards> {
           ),
       },
     };
+    final showUsers =
+        widget.area == GestaoMobileArea.pessoas && auth.ehSuperUsuario;
     return SafeArea(
       top: false,
       child: LayoutBuilder(
-        builder: (context, viewport) => ListView(
-        controller: widget.controller,
-        padding: EdgeInsets.fromLTRB(16, widget.topInset + 8, 16, 24),
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final halfWidth = (constraints.maxWidth - 12) / 2;
-              final width = cards.length == 1 && widget.area != GestaoMobileArea.pessoas
-                  ? constraints.maxWidth : halfWidth;
-              final scale = MediaQuery.textScalerOf(context).scale(1);
-              final minimum = halfWidth * 1.12 + (scale - 1).clamp(0.0, 2.0) * 48;
-              final rows = (cards.length + 1) ~/ 2;
-              final available = viewport.maxHeight - widget.topInset - 8 - 24;
-              final fill = widget.area != GestaoMobileArea.pessoas &&
-                  rows > 0 && viewport.hasBoundedHeight;
-              final perRow = fill ? (available - 12 * (rows - 1)) / rows : minimum;
-              final height = perRow > minimum ? perRow : minimum;
-              return ListenableBuilder(
-                listenable: Listenable.merge([order, assets]),
-                builder: (context, _) {
-                  return Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      for (final slot
-                          in (order?.ordem ?? cards.keys.map((s) => s.backendCode))
-                              .map(GestaoMobileAssetSlot.fromBackend)
-                              .whereType<GestaoMobileAssetSlot>())
-                        if (cards.containsKey(slot))
-                          SizedBox(
-                            key: ValueKey(slot),
-                            width: width,
-                            height: height,
-                            child: order == null
-                                ? SixMobileActionCard(id: slot.backendCode, title: cards[slot]!.$1,
-                                    onTap: cards[slot]!.$2, url: assets.assets?.asset(slot)?.imagemUrl)
-                                : SixMobileReorderableCard<String>(
-                              value: slot.backendCode,
-                              onReorder: order!.reordenar,
-                              feedbackWidth: width,
-                              feedbackHeight: height,
-                              showHandle: false,
-                              handleColor: context.sixMobileColors.mutedText,
-                              cardBuilder:
-                                  () => SixMobileActionCard(
-                                    id: slot.backendCode,
-                                    title: cards[slot]!.$1,
-                                    onTap: cards[slot]!.$2,
-                                    url: assets.assets?.asset(slot)?.imagemUrl,
-                                    permissao: switch (slot) {
-                                      GestaoMobileAssetSlot.empresa => PermissaoColaborador.financeiroEmpresa,
-                                      GestaoMobileAssetSlot.pessoal => PermissaoColaborador.agendaPessoal,
-                                      GestaoMobileAssetSlot.fornecedores => PermissaoColaborador.fornecedoresRead,
-                                      _ => null,
-                                    },
-                                  ),
-                            ),
-                          ),
-                    ],
-                  );
-                },
-              );
-            },
-          ),
-          if (widget.area == GestaoMobileArea.pessoas && auth.ehSuperUsuario)
-            TextButton(
-              onPressed: () => open(const UsuariosSixoMobileScreen()),
-              child: Text(
-                context.t(
-                  'gestao.people.sixoUsers',
-                  fallback: 'Usuários do Sixo',
+        builder:
+            (context, viewport) => ListView(
+              controller: widget.controller,
+              padding: EdgeInsets.fromLTRB(16, widget.topInset + 8, 16, 24),
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final halfWidth = (constraints.maxWidth - 12) / 2;
+                    final scale = MediaQuery.textScalerOf(context).scale(1);
+                    final extra = (scale - 1).clamp(0.0, 2.0) * 48;
+                    final minimum = halfWidth * 1.12 + extra;
+                    final rows = (cards.length + 1) ~/ 2;
+                    final bannerHeight =
+                        showUsers ? constraints.maxWidth * 0.34 + extra : 0.0;
+                    final reserved = showUsers ? bannerHeight + 12 : 0.0;
+                    final available =
+                        viewport.maxHeight -
+                        widget.topInset -
+                        8 -
+                        24 -
+                        reserved;
+                    final perRow =
+                        rows > 0 && viewport.hasBoundedHeight
+                            ? (available - 12 * (rows - 1)) / rows
+                            : minimum;
+                    final height = perRow > minimum ? perRow : minimum;
+                    return ListenableBuilder(
+                      listenable: Listenable.merge([order, assets]),
+                      builder: (context, _) {
+                        final visible = (order?.ordem ??
+                                cards.keys.map((s) => s.backendCode))
+                            .map(GestaoMobileAssetSlot.fromBackend)
+                            .whereType<GestaoMobileAssetSlot>()
+                            .where(cards.containsKey)
+                            .toList(growable: false);
+                        double widthFor(GestaoMobileAssetSlot slot) {
+                          final single =
+                              visible.length == 1 ||
+                              (widget.area == GestaoMobileArea.pessoas &&
+                                  visible.length.isOdd &&
+                                  slot == visible.last);
+                          return single ? constraints.maxWidth : halfWidth;
+                        }
+
+                        return Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            for (final slot in visible)
+                              SizedBox(
+                                key: ValueKey(slot),
+                                width: widthFor(slot),
+                                height: height,
+                                child:
+                                    order == null
+                                        ? SixMobileActionCard(
+                                          id: slot.backendCode,
+                                          title: cards[slot]!.$1,
+                                          onTap: cards[slot]!.$2,
+                                          url:
+                                              assets.assets
+                                                  ?.asset(slot)
+                                                  ?.imagemUrl,
+                                        )
+                                        : SixMobileReorderableCard<String>(
+                                          value: slot.backendCode,
+                                          onReorder: order!.reordenar,
+                                          feedbackWidth: widthFor(slot),
+                                          feedbackHeight: height,
+                                          showHandle: false,
+                                          handleColor:
+                                              context.sixMobileColors.mutedText,
+                                          cardBuilder:
+                                              () => SixMobileActionCard(
+                                                id: slot.backendCode,
+                                                title: cards[slot]!.$1,
+                                                onTap: cards[slot]!.$2,
+                                                url:
+                                                    assets.assets
+                                                        ?.asset(slot)
+                                                        ?.imagemUrl,
+                                                permissao: switch (slot) {
+                                                  GestaoMobileAssetSlot
+                                                      .empresa =>
+                                                    PermissaoColaborador
+                                                        .financeiroEmpresa,
+                                                  GestaoMobileAssetSlot
+                                                      .pessoal =>
+                                                    PermissaoColaborador
+                                                        .agendaPessoal,
+                                                  GestaoMobileAssetSlot
+                                                      .fornecedores =>
+                                                    PermissaoColaborador
+                                                        .fornecedoresRead,
+                                                  _ => null,
+                                                },
+                                              ),
+                                        ),
+                              ),
+                            if (showUsers)
+                              SizedBox(
+                                width: constraints.maxWidth,
+                                height: bannerHeight,
+                                child: SixMobileActionCard(
+                                  id:
+                                      GestaoMobileAssetSlot
+                                          .usuariosSixo
+                                          .backendCode,
+                                  title: context.t('gestao.people.sixoUsers'),
+                                  onTap:
+                                      () => open(
+                                        const UsuariosSixoMobileScreen(),
+                                      ),
+                                  url:
+                                      assets.assets
+                                          ?.asset(
+                                            GestaoMobileAssetSlot.usuariosSixo,
+                                          )
+                                          ?.imagemUrl,
+                                  horizontal: true,
+                                  fallbackIcon: Icons.manage_accounts_outlined,
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    );
+                  },
                 ),
-              ),
+              ],
             ),
-        ],
-        ),
       ),
     );
   }

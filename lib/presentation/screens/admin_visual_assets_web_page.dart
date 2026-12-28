@@ -3188,6 +3188,11 @@ class _VisualAssetsTexts {
       'PESSOAS_MOBILE_CLIENTES': ['Pessoas · Clientes', 'People · Customers', 'Personas · Clientes'],
       'PESSOAS_MOBILE_FORNECEDORES': ['Pessoas · Fornecedores', 'People · Suppliers', 'Personas · Proveedores'],
       'PESSOAS_MOBILE_COLABORADORES': ['Pessoas · Colaboradores', 'People · Employees', 'Personas · Colaboradores'],
+      'PESSOAS_MOBILE_USUARIOS_SIXO': [
+        'Pessoas · Usuários do Sixo (SUPER)',
+        'People · Sixo users (SUPER)',
+        'Personas · Usuarios de Sixo (SUPER)',
+      ],
       'PESSOAS_MOBILE_DESEMPENHO': ['Pessoas · Desempenho do colaborador', 'People · Employee performance', 'Personas · Desempeño del colaborador'],
       'VENDAS_MOBILE_VENDAS': ['Vendas · Nova venda', 'Sales · New sale', 'Ventas · Nueva venta',],
       'VENDAS_MOBILE_RECEBER': ['Vendas · A receber', 'Sales · Receivables', 'Ventas · Por cobrar',],
