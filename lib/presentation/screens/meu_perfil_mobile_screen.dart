@@ -1,4 +1,3 @@
-import '../components/data_venda.dart';
 import 'package:sixpos/presentation/components/campo_nome_de_guerra.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
@@ -718,7 +717,6 @@ class _MeuPerfilMobileScreenState extends State<MeuPerfilMobileScreen> {
 
           _buildProfileSummary(context),
           SizedBox(height: 14),
-          const DataVenda(configuracao: true, somentePessoal: true),
           Consumer<StreakProvider>(
             builder: (BuildContext context, StreakProvider provider, _) {
               return StreakSummaryMobileCard(

@@ -802,6 +802,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                     style: _pdvOutlinedCtaStyle(),
                   ),
 
+                const PersonalizarFrenteCaixa(),
                 const LockCashButton(),
                 Tooltip(
                   message: expandido

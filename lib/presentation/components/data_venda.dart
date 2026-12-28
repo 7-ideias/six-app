@@ -48,6 +48,80 @@ void _erro(BuildContext context) {
   )?.showSnackBar(SnackBar(content: Text(context.t('saleDate.error'))));
 }
 
+class PersonalizarFrenteCaixa extends StatelessWidget {
+  const PersonalizarFrenteCaixa({super.key, this.api});
+  final DataVendaApi? api;
+
+  @override
+  Widget build(BuildContext context) {
+    final acesso = context.watch<ColaboradorAutorizacoesProvider?>();
+    if (acesso?.ehAdministrador != true &&
+        acesso?.autorizacoes.permissoesAdicionais.contains(
+              'VENDAS_ALTERAR_DATA',
+            ) !=
+            true) {
+      return const SizedBox.shrink();
+    }
+    return IconButton(
+      key: const ValueKey('pos-customize'),
+      tooltip: context.t('saleCard.customize'),
+      icon: const Icon(Icons.settings_outlined),
+      onPressed: () => _abrir(context),
+    );
+  }
+
+  Future<void> _abrir(BuildContext context) async {
+    final painel = SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.t('saleCard.customize'),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                CloseButton(
+                  onPressed:
+                      () => Navigator.of(context, rootNavigator: true).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            DataVenda(configuracao: true, somentePessoal: true, api: api),
+          ],
+        ),
+      ),
+    );
+    if (kIsWeb) {
+      await showSixWebAnimatedDialog<void>(
+        context: context,
+        barrierLabel: context.t('common.close'),
+        builder:
+            (_) => Dialog(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: painel,
+              ),
+            ),
+      );
+    } else {
+      await showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        useSafeArea: true,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => painel,
+      );
+    }
+  }
+}
+
 class DataVenda extends StatefulWidget {
   const DataVenda({
     super.key,
@@ -309,7 +383,9 @@ class _DataVendaState extends State<DataVenda> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final estado = _estado;
     if (estado == null) {
-      if (widget.configuracao && !widget.somentePessoal && !_falha && !kIsWeb) {
+      if (widget.configuracao &&
+          !_falha &&
+          (widget.somentePessoal || !kIsWeb)) {
         return const Padding(
           padding: EdgeInsets.all(24),
           child: Center(child: CircularProgressIndicator()),
@@ -317,8 +393,11 @@ class _DataVendaState extends State<DataVenda> with WidgetsBindingObserver {
       }
       if (_falha &&
           widget.configuracao &&
-          context.read<ColaboradorAutorizacoesProvider?>()?.ehAdministrador ==
-              true) {
+          (widget.somentePessoal ||
+              context
+                      .read<ColaboradorAutorizacoesProvider?>()
+                      ?.ehAdministrador ==
+                  true)) {
         return TextButton(
           onPressed: _carregar,
           child: Text(context.t('saleDate.retry')),
@@ -329,7 +408,19 @@ class _DataVendaState extends State<DataVenda> with WidgetsBindingObserver {
     final exibir = estado['exibirCardDataVenda'] != false;
     if (widget.configuracao) {
       final geral = estado['admin'] == true && !widget.somentePessoal;
-      final pessoal = estado['podeAlterar'] == true;
+      final pessoal =
+          widget.somentePessoal &&
+          estado['habilitada'] == true &&
+          estado['podeAlterar'] == true;
+      if (widget.somentePessoal && !pessoal) {
+        return Text(
+          context.t(
+            estado['habilitada'] == true
+                ? 'saleCard.denied'
+                : 'saleCard.disabled',
+          ),
+        );
+      }
       if (!geral && !pessoal) return const SizedBox.shrink();
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -348,8 +439,10 @@ class _DataVendaState extends State<DataVenda> with WidgetsBindingObserver {
                         if (mounted) await _carregar();
                       }),
             ),
-          if (pessoal)
-            SwitchListTile(
+          if (pessoal) ...[
+            Text(context.t('saleCard.intro')),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
               key: const ValueKey('sale-date-personal'),
               title: Text(context.t('saleCard.personal')),
               subtitle: Text(context.t('saleCard.scope')),
@@ -357,6 +450,14 @@ class _DataVendaState extends State<DataVenda> with WidgetsBindingObserver {
               onChanged:
                   _ocupado ? null : (v) => _executar(() => _preferencia(v)),
             ),
+            Row(
+              children: [
+                const Icon(Icons.lightbulb_outline_rounded, size: 20),
+                const SizedBox(width: 8),
+                Expanded(child: Text(context.t('saleCard.cida'))),
+              ],
+            ),
+          ],
         ],
       );
     }

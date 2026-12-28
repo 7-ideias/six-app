@@ -1,3 +1,5 @@
+import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
+import 'package:sixpos/data/models/colaborador_autorizacoes_model.dart';
 import 'package:sixpos/core/services/auth_service.dart';
 import 'package:sixpos/domain/services/ia/preferencia_data_venda_ia.dart';
 import 'package:sixpos/data/models/ai_assistant_models.dart';
@@ -15,6 +17,14 @@ import 'package:sixpos/data/models/permissao_colaborador.dart';
 import 'package:sixpos/data/services/vendas/data_venda_api.dart';
 import 'package:sixpos/mappers/operacao_mapper.dart';
 import 'package:sixpos/presentation/components/data_venda.dart';
+
+class _Colaborador extends ColaboradorAutorizacoesProvider {
+  @override
+  ColaboradorAutorizacoesModel get autorizacoes =>
+      ColaboradorAutorizacoesModel.fromJson({
+        'permissoesAdicionais': ['VENDAS_ALTERAR_DATA'],
+      });
+}
 
 class _Regiao extends Fake implements RegionalizacaoService {}
 
@@ -132,7 +142,10 @@ void main() {
       isFalse,
     );
     for (final idioma in ['pt', 'en', 'es']) {
-      expect(interfaceMessages[idioma]!['saleCard.example'], isNotEmpty);
+      for (final key in ['example', 'cida', 'hidden']) {
+        expect(interfaceMessages[idioma]!['saleCard.$key'], contains('CIDA'));
+      }
+      expect(interfaceMessages[idioma]!['saleCard.path'], contains('→'));
       expect(interfaceMessages[idioma]!['saleCard.denied'], isNotEmpty);
     }
   });
@@ -245,6 +258,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sale-date-personal')), findsNothing);
       for (final valor in [false, true]) {
         await tester.tap(find.byKey(const ValueKey('sale-date-company')));
         await tester.pumpAndSettle();
@@ -261,6 +275,55 @@ void main() {
       }
     });
   }
+  testWidgets(
+    'Personalizar permite reativar no PDV sem acesso administrativo',
+    (tester) async {
+      final api =
+          _Api(false)
+            ..permitido = true
+            ..exibir = false;
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ColaboradorAutorizacoesProvider>(
+          create: (_) => _Colaborador(),
+          child: MaterialApp(
+            home: Scaffold(body: PersonalizarFrenteCaixa(api: api)),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('pos-customize')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('CIDA'), findsOneWidget);
+      expect(find.byKey(const ValueKey('sale-date-company')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('sale-date-personal')));
+      await tester.pumpAndSettle();
+      expect(api.exibir, isTrue);
+      expect(api.gravacoes, 1);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sale-date-personal')), findsNothing);
+    },
+  );
+  testWidgets('Personalizar respeita bloqueio do comércio e permissões', (
+    tester,
+  ) async {
+    for (final api in [_Api(true)..ativa = false, _Api(false)]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DataVenda(
+              key: ObjectKey(api),
+              api: api,
+              configuracao: true,
+              somentePessoal: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SwitchListTile), findsNothing);
+      expect(api.gravacoes, 0);
+    }
+  });
   testWidgets('Sem permissão não há controle de edição nem configuração', (
     tester,
   ) async {
@@ -269,6 +332,7 @@ void main() {
         home: Scaffold(
           body: Column(
             children: [
+              const PersonalizarFrenteCaixa(),
               DataVenda(api: _Api(false)),
               DataVenda(api: _Api(false), configuracao: true),
             ],
@@ -277,6 +341,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pos-customize')), findsNothing);
     expect(find.byType(Switch), findsNothing);
     expect(find.byIcon(Icons.edit_calendar_outlined), findsNothing);
   });

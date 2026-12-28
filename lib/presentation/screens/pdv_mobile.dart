@@ -1174,22 +1174,25 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       initialContentSpacing: 4,
       scrollEffectOffset: 24,
       scrolledSurfaceOpacity: 0.66,
-      actions: escolha || (!skeleton && _aguardandoCaixaParaVenda) ? const <Widget>[] : <Widget>[
-        BotaoAutorizacoes(venda:_autorizada,incluir:_adicionarProdutoSelecionado),
-        IconButton(
-          tooltip: context.t('pdv.addProductOrService'),
-          onPressed:
-              _enviando || !_podeVender ? null : _abrirSelecaoProduto,
-          icon: Icon(Icons.add_rounded),
-        ),
-        IconButton(
-          tooltip: context.t('interface.lerCodigo', fallback: 'Ler código'),
-          onPressed:
-              _enviando || _buscandoCodigo || !_podeVender
-                  ? null
-                  : _abrirScannerCodigoBarras,
-          icon: Icon(Icons.qr_code_scanner_rounded),
-        ),
+      actions: <Widget>[
+        if (!skeleton && !_enviando) const PersonalizarFrenteCaixa(),
+        if (!escolha && (skeleton || !_aguardandoCaixaParaVenda)) ...[
+          BotaoAutorizacoes(venda:_autorizada,incluir:_adicionarProdutoSelecionado),
+          IconButton(
+            tooltip: context.t('pdv.addProductOrService'),
+            onPressed:
+                _enviando || !_podeVender ? null : _abrirSelecaoProduto,
+            icon: Icon(Icons.add_rounded),
+          ),
+          IconButton(
+            tooltip: context.t('interface.lerCodigo', fallback: 'Ler código'),
+            onPressed:
+                _enviando || _buscandoCodigo || !_podeVender
+                    ? null
+                    : _abrirScannerCodigoBarras,
+            icon: Icon(Icons.qr_code_scanner_rounded),
+          ),
+        ],
       ],
       bodyBuilder: (
         BuildContext context,
