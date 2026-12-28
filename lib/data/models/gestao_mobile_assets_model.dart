@@ -10,6 +10,7 @@ enum GestaoMobileAssetSlot {
   fornecedores('FORNECEDORES'),
   colaboradores('COLABORADORES'),
   desempenho('DESEMPENHO'),
+  usuariosSixo('USUARIOS_SIXO'),
   empresa('EMPRESA'),
   pessoal('PESSOAL'),
   hero('HERO'),

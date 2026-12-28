@@ -55,9 +55,56 @@ void main() {
         final last = tester.getRect(cards.last);
         expect(last.bottom, closeTo(tester.getRect(find.byType(ListView)).bottom - 24, 1));
         expect(last.size, tester.getSize(cards.first));
+        if (area == GestaoMobileArea.financeiro) {
+          final company = tester.getRect(find.byKey(const ValueKey('EMPRESA')));
+          expect(company.width, 358);
+          expect(last.top - company.bottom, closeTo(12, 0.01));
+          expect(last.left, company.left);
+          expect(tester.widget<SixMobileActionCard>(cards.last).id, 'PESSOAL');
+          expect(find.text('Gerencie as finanças do seu negócio.'), findsOneWidget);
+          expect(find.text('Organize suas finanças pessoais.'), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       });
     }
+  }
+
+  testWidgets('Somente Pessoal ocupa toda a altura e mantém o destino', (tester) async {
+    final routes = <String>[];
+    await _pumpGestao(tester, area: GestaoMobileArea.financeiro,
+        colaboradorProvider: _FinanceAccessProvider(company: false), navigations: routes);
+    expect(find.byKey(const ValueKey('EMPRESA')), findsNothing);
+    expect(find.text('Gerencie as finanças do seu negócio.'), findsNothing);
+    final card = find.byType(SixMobileActionCard);
+    expect(tester.getSize(card).width, 358);
+    expect(tester.getRect(card).bottom, closeTo(876, 1));
+    await tester.tap(card);
+    expect(routes, ['FinanceiroResumoMobileScreen:PESSOAL']);
+  });
+
+  testWidgets('Sem vínculos financeiros não apresenta atalhos', (tester) async {
+    await _pumpGestao(tester, area: GestaoMobileArea.financeiro,
+        colaboradorProvider: _FinanceAccessProvider(company: false, personal: false));
+    expect(find.byType(SixMobileActionCard), findsNothing);
+  });
+
+  for (final language in ['en', 'es']) {
+    testWidgets('Financeiro com texto ampliado e rolagem em $language', (tester) async {
+      final routes = <String>[];
+      await _pumpGestao(tester, area: GestaoMobileArea.financeiro,
+          colaboradorProvider: _FinanceAccessProvider(), navigations: routes,
+          size: const Size(320, 480), language: language,
+          mediaQueryData: const MediaQueryData(textScaler: TextScaler.linear(2)));
+      expect(find.text(language == 'en' ? 'Manage your business finances.' : 'Gestiona las finanzas de tu negocio.'), findsOneWidget);
+      final personal = find.text(language == 'en' ? 'Organize your personal finances.' : 'Organiza tus finanzas personales.');
+      expect(tester.getRect(personal).bottom, greaterThan(480));
+      await tester.drag(find.byType(ListView), const Offset(0, -280));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(tester.getRect(personal).bottom, lessThanOrEqualTo(480));
+      await tester.tap(find.byKey(const ValueKey('PESSOAL')));
+      expect(routes, ['FinanceiroResumoMobileScreen:PESSOAL']);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('exibe hub com quatro áreas e direciona sem seletor ou loading', (
@@ -176,6 +223,9 @@ void main() {
       area: GestaoMobileArea.pessoas,
     );
 
+    final visible = find.byType(SixMobileActionCard);
+    expect(visible, findsNWidgets(3));
+    expect(tester.getSize(visible.last).width, 358);
     final Finder performance = find.text('Desempenho do colaborador');
     expect(performance, findsOneWidget);
     await tester.ensureVisible(performance);
@@ -216,6 +266,25 @@ void main() {
       expect(access, findsNothing);
     },
   );
+
+  for (final theme in Brightness.values) {
+    for (final superUser in [false, true]) {
+      testWidgets('Pessoas preenche a tela em $theme SUPER=$superUser', (tester) async {
+        await _pumpGestao(tester, area: GestaoMobileArea.pessoas, brightness: theme,
+            colaboradorProvider: superUser ? _SuperProvider() : _SupplierAccessProvider());
+        final cards = find.byType(SixMobileActionCard);
+        expect(cards, findsNWidgets(superUser ? 5 : 4));
+        final last = tester.getRect(cards.last);
+        expect(last.bottom, closeTo(tester.getRect(find.byType(ListView)).bottom - 24, 1));
+        expect(tester.getSize(cards.first).height, greaterThan(200));
+        if (superUser) {
+          expect(last.width, 358);
+          expect(tester.widget<SixMobileActionCard>(cards.last).horizontal, isTrue);
+          expect(tester.widget<SixMobileActionCard>(cards.last).id, 'USUARIOS_SIXO');
+        }
+      });
+    }
+  }
 
   testWidgets('exibe Usuarios do Sixo apenas para SUPER', (
     WidgetTester tester,
@@ -457,6 +526,8 @@ void main() {
 Future<void> _pumpGestao(
   WidgetTester tester, {
   Brightness brightness = Brightness.light,
+  Size size = const Size(390, 900),
+  String language = 'pt',
   ManagementOverviewSnapshot snapshot = _loadedSnapshot,
   List<String>? navigations,
   MediaQueryData? mediaQueryData,
@@ -465,7 +536,7 @@ Future<void> _pumpGestao(
   bool showBottomNavigationBar = true,
 }) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(390, 900);
+  tester.view.physicalSize = size;
   addTearDown(() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
@@ -490,7 +561,7 @@ Future<void> _pumpGestao(
       ],
       child: MaterialApp(
         theme: ThemeData(brightness: brightness),
-        locale: const Locale('pt'),
+        locale: Locale(language),
         supportedLocales: const [Locale('pt'), Locale('en'), Locale('es')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: MediaQuery(
@@ -500,7 +571,7 @@ Future<void> _pumpGestao(
                         disableAnimations: true,
                         accessibleNavigation: true,
                       ))
-                  .copyWith(size: const Size(390, 900), devicePixelRatio: 1),
+                  .copyWith(size: size, devicePixelRatio: 1),
           child: GestaoMobileScreen(
             overviewProvider: overviewProvider,
             assetsContextController: _NoopGestaoAssetsController(),
@@ -549,12 +620,13 @@ class _AuthenticatedCatalogProvider extends ColaboradorAutorizacoesProvider {
 }
 
 class _FinanceAccessProvider extends ColaboradorAutorizacoesProvider {
-  _FinanceAccessProvider({this.personal = true});
+  _FinanceAccessProvider({this.personal = true, this.company = true});
+  final bool company;
   final bool personal;
   @override
   bool get podeAcessarAgendaPessoal => personal;
   @override
-  bool get podeAcessarFinanceiro => true;
+  bool get podeAcessarFinanceiro => company;
 }
 
 class _SupplierAccessProvider extends ColaboradorAutorizacoesProvider {
@@ -575,7 +647,7 @@ class _CollaboratorProvider extends ColaboradorAutorizacoesProvider {
   bool get ehColaborador => true;
 }
 
-class _SuperProvider extends ColaboradorAutorizacoesProvider {
+class _SuperProvider extends _SupplierAccessProvider {
   @override
   bool get ehSuperUsuario => true;
 }

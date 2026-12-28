@@ -2,6 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sixpos/data/models/gestao_mobile_assets_model.dart';
 
 void main() {
+  test('reconhece o card SUPER no manifesto de Pessoas', () {
+    final item = GestaoMobileAssetModel.fromJson({
+      'slot': 'USUARIOS_SIXO',
+      'imagemUrl': 'https://assets.sixappback.com/super.webp?rev=2',
+      'modoExibicao': 'FULL_CARD',
+    });
+    expect(item.slot, GestaoMobileAssetSlot.usuariosSixo);
+    expect(item.toJson()['slot'], 'USUARIOS_SIXO');
+  });
+
   test('parseia fallbacks da Gestão Mobile vindos do backend', () {
     final GestaoMobileAssetsModel
     model = GestaoMobileAssetsModel.fromJson(<String, dynamic>{

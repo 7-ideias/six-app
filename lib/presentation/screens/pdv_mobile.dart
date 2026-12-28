@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/receivable_count_badge.dart';
 import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
 import 'package:sixpos/core/services/lote_vendas_service.dart';
 import 'package:sixpos/data/models/plano_recebimento.dart';
@@ -227,7 +228,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
   int? _totalVendasAReceber;
   int _consultaContador = 0;
   Timer? _timerContador;
-  bool _consultandoContador = false;
+  final _consultaVendas = ReceivableQuery();
   (String?, String?, bool)? _escopoContador;
 
   @override
@@ -239,11 +240,12 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
     _escopoContador = escopo;
     _consultaContador++;
     _totalVendasAReceber = null;
+    _consultaVendas.finish();
     _timerContador?.cancel();
     if (acesso.podeReceberVendaPdv && !_editandoVendaNaoLiquidada) {
       _atualizarContador();
       _timerContador = Timer.periodic(const Duration(seconds: 20), (_) {
-        if (!_consultandoContador && !_vendaEscolhida && ModalRoute.of(context)?.isCurrent == true) _atualizarContador();
+        if (!_consultaVendas.pending && !_vendaEscolhida && ModalRoute.of(context)?.isCurrent == true) _atualizarContador();
       });
     }
   }
@@ -251,7 +253,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
   Future<void> _atualizarContador() async {
     if (!_podeReceber || _editandoVendaNaoLiquidada) return;
     final consulta = ++_consultaContador;
-    _consultandoContador = true;
+    _consultaVendas.start();
     try {
       final vendas = await _vendaNaoLiquidadaApiClient.listar();
       if (mounted && consulta == _consultaContador && vendas.length != _totalVendasAReceber) {
@@ -260,7 +262,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
     } catch (_) {
       // Mantém o último total confirmado para este operador e comércio.
     } finally {
-      if (consulta == _consultaContador) _consultandoContador = false;
+      if (consulta == _consultaContador) _consultaVendas.finish();
     }
   }
 
@@ -271,6 +273,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       OperatorLock.instance.restore = null;
     }
     _timerContador?.cancel();
+    _consultaContador++;
+    _consultaVendas.dispose();
     super.dispose();
   }
 
@@ -1235,6 +1239,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
                             FrenteCaixaCards(
                               mobile: true,
                               mobileAvailableHeight: available,
+                              consultaVendas: _consultaVendas,
                               totalVendasAReceber: _totalVendasAReceber,
                               venda: permissoes.podeRegistrarVendaPdv
                                   ? () => setState(() => _vendaEscolhida = true)

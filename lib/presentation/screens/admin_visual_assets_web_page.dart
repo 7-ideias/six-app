@@ -20,7 +20,7 @@ import '../admin/admin_navigation_shell.dart';
 import '../admin/admin_portal_components.dart';
 import '../admin/admin_portal_texts.dart';
 import '../admin/admin_visual_assets_catalog.dart';
-import '../admin/front_desk_image_guide.dart';
+import '../admin/visual_asset_image_guide.dart';
 import '../admin/visual_asset_search_web.dart';
 import '../layouts/six_web_page_shell.dart';
 import '../admin/admin_web_hero_appearance_card.dart';
@@ -1361,8 +1361,8 @@ class _SlotCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 5),
-            if (slot.isFrontDeskImage)
-              FrontDeskImageGuide(slot: slot)
+            if (slot.hasImageGuide)
+              VisualAssetImageGuide(slot: slot)
             else
               Text(
                 '${slot.recommendedWidth} × ${slot.recommendedHeight} · '
@@ -2483,8 +2483,8 @@ class _UploadAssetDialogState extends State<_UploadAssetDialog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              if (widget.slot.isFrontDeskImage)
-                FrontDeskImageGuide(slot: widget.slot)
+              if (widget.slot.hasImageGuide)
+                VisualAssetImageGuide(slot: widget.slot)
               else
                 Text(
                   '${widget.slot.recommendedWidth} × '
@@ -3188,6 +3188,11 @@ class _VisualAssetsTexts {
       'PESSOAS_MOBILE_CLIENTES': ['Pessoas · Clientes', 'People · Customers', 'Personas · Clientes'],
       'PESSOAS_MOBILE_FORNECEDORES': ['Pessoas · Fornecedores', 'People · Suppliers', 'Personas · Proveedores'],
       'PESSOAS_MOBILE_COLABORADORES': ['Pessoas · Colaboradores', 'People · Employees', 'Personas · Colaboradores'],
+      'PESSOAS_MOBILE_USUARIOS_SIXO': [
+        'Pessoas · Usuários do Sixo (SUPER)',
+        'People · Sixo users (SUPER)',
+        'Personas · Usuarios de Sixo (SUPER)',
+      ],
       'PESSOAS_MOBILE_DESEMPENHO': ['Pessoas · Desempenho do colaborador', 'People · Employee performance', 'Personas · Desempeño del colaborador'],
       'VENDAS_MOBILE_VENDAS': ['Vendas · Nova venda', 'Sales · New sale', 'Ventas · Nueva venta',],
       'VENDAS_MOBILE_RECEBER': ['Vendas · A receber', 'Sales · Receivables', 'Ventas · Por cobrar',],

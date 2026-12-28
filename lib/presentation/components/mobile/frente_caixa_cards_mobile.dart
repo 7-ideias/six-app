@@ -7,6 +7,7 @@ class _AcaoCaixaMobile extends StatelessWidget {
     required this.label,
     required this.image,
     required this.total,
+    required this.query,
     required this.onTap,
   });
 
@@ -15,6 +16,7 @@ class _AcaoCaixaMobile extends StatelessWidget {
   final String label;
   final Widget image;
   final int? total;
+  final ReceivableQuery? query;
   final VoidCallback onTap;
 
   IconData get icon => switch (id) {
@@ -52,30 +54,18 @@ class _AcaoCaixaMobile extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     image,
-                    if (count != null)
+                    if (query != null)
                       PositionedDirectional(
                         end: 8,
                         top: 8,
-                        child: Container(
-                          alignment: Alignment.center,
-                          constraints: const BoxConstraints(
-                            minWidth: 30,
-                            minHeight: 30,
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 7),
-                          decoration: ShapeDecoration(
-                            color: count > 0 ? colors.accent : colors.surfaceElevated,
-                            shape: StadiumBorder(
-                              side: BorderSide(color: colors.surface, width: 1.5),
-                            ),
-                          ),
-                          child: Text(
-                            context.watch<LocaleSettingsProvider>().formatInteger(count),
-                            style: textTheme.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: count > 0 ? colors.onAccent : colors.titleText,
-                            ),
-                          ),
+                        child: ReceivableCountBadge(
+                          query: query!,
+                          count: count,
+                          accent: colors.accent,
+                          onAccent: colors.onAccent,
+                          emptyBackground: colors.surfaceElevated,
+                          emptyForeground: colors.titleText,
+                          border: colors.surface,
                         ),
                       ),
                   ],
