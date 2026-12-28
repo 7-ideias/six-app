@@ -35,36 +35,70 @@ void main() {
     UsuarioProvider().clear();
   });
 
-  testWidgets('mobile exige escolha explícita da unidade', (tester) async {
+  testWidgets('mobile inicia com unidade ativa e SKU automático', (tester) async {
     await _pumpMobileForm(
       tester,
       produto: null,
       produtoService: _FakeProdutoService(),
     );
 
-    expect(find.text('Como deseja cadastrar?'), findsOneWidget);
-    expect(find.byKey(const ValueKey('produto-rascunhos')), findsNothing);
-    await tester.tap(find.text('Cadastro resumido'));
+    expect(find.text('Como deseja cadastrar?'), findsNothing);
+    expect(find.text('Rascunhos'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Unidade (UN)'), 260,
+      scrollable: find.byType(Scrollable).first);
+    expect(find.text('Selecione a unidade de medida'), findsNothing);
+    expect(find.text('Salvar produto'), findsOneWidget);
+    expect(find.text('Continuar'), findsNothing);
+  });
+
+  testWidgets('somente o nome basta para salvar sem preço, estoque ou SKU manual', (tester) async {
+    final service = _FakeProdutoService();
+    await _pumpMobileForm(tester, produto: null, produtoService: service);
+    final nome = find.byWidgetPredicate((w) =>
+        w is TextField && (w.decoration?.labelText ?? '').contains('Nome do produto'));
+    await tester.scrollUntilVisible(nome, 260, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(nome);
+    await tester.enterText(nome, 'Cabo USB');
     await tester.pumpAndSettle();
-    final escolha = find.text('Selecione a unidade de medida');
-    expect(escolha, findsOneWidget);
-    expect(find.text('Unidade (UN)'), findsNothing);
-    await tester.enterText(find.byType(TextFormField).at(0), 'Teste');
+    await tester.tap(find.byTooltip('Salvar e fechar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Continuar'));
+    final item = service.lastCreatedProduct!;
+    expect(item.nomeProduto, 'Cabo USB');
+    expect(item.sku, isEmpty);
+    expect(item.precoPendente, isTrue);
+    expect(item.regrasOperacionais?.unidadeMedida, 'UN');
+    expect(item.objEntradaSaidaProduto, isEmpty);
+  });
+
+  testWidgets('grade cria apenas as combinações, sem produto base vendável', (tester) async {
+    final service = _FakeProdutoService();
+    await _pumpMobileForm(tester, produto: null, produtoService: service);
+    final scroll = find.byType(Scrollable).first;
+    final nome = find.byWidgetPredicate((w) =>
+        w is TextField && (w.decoration?.labelText ?? '').contains('Nome do produto'));
+    await tester.scrollUntilVisible(nome, 260, scrollable: scroll);
+    await tester.ensureVisible(nome);
+    await tester.enterText(nome, 'Cabo');
     await tester.pumpAndSettle();
-    expect(find.text('Escolha uma unidade para continuar.'), findsOneWidget);
-    await tester.ensureVisible(escolha);
-    await tester.tap(escolha);
+    final grade = find.text('Variações');
+    await tester.scrollUntilVisible(grade, 260, scrollable: scroll);
+    await tester.ensureVisible(grade);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Unidade (UN)').last);
+    await tester.tap(grade);
     await tester.pumpAndSettle();
-    expect(escolha, findsNothing);
-    expect(find.text('Escolha uma unidade para continuar.'), findsNothing);
-    expect(find.text('Unidade (UN)'), findsWidgets);
-    await tester.tap(find.text('Continuar'));
+    final atributos = find.byWidgetPredicate((w) =>
+        w is TextField && w.decoration?.labelText == 'Variações');
+    await tester.enterText(atributos, 'Cor = Azul | Verde');
+    final gerar = find.text('Gerar combinações');
+    await tester.ensureVisible(gerar);
     await tester.pumpAndSettle();
-    expect(find.text('Preços e custos'), findsWidgets);
+    await tester.tap(gerar);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Salvar e fechar'));
+    await tester.pumpAndSettle();
+    expect(service.lastCreatedProduct, isNull);
+    expect(service.variacoes.map((p)=>p.nomeProduto), ['Cabo · Azul', 'Cabo · Verde']);
+    expect(service.variacoes.map((p)=>p.objAgrupamento!.gradeId).toSet(), hasLength(1));
   });
 
   testWidgets('cadastro inicia com ambos os marcadores desativados', (
@@ -78,7 +112,7 @@ void main() {
 
     expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
     expect(find.byIcon(Icons.storefront_outlined), findsOneWidget);
-    expect(find.text('Como deseja cadastrar?'), findsOneWidget);
+    expect(find.text('Como deseja cadastrar?'), findsNothing);
     expect(find.text('Novo produto'), findsNothing);
   });
 
@@ -96,7 +130,7 @@ void main() {
   });
 
   testWidgets(
-    'cadastro completo organiza regras e dados fiscais em cinco etapas',
+    'edição permite abrir dados fiscais sem avançar etapas',
     (WidgetTester tester) async {
       await _pumpMobileForm(
         tester,
@@ -104,28 +138,10 @@ void main() {
         produtoService: _FakeProdutoService(),
       );
 
-      await tester.tap(find.byKey(const ValueKey('produto-tipo-cadastro-compacto-mobile')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cadastro completo'));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('Etapa 1 de 5'), findsWidgets);
-      expect(find.text('Unidade (UN)'), findsWidgets);
-      expect(find.text('Selecione a unidade de medida'), findsNothing);
-
-      await tester.tap(find.text('Continuar'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Continuar'));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('Etapa 3 de 5 · Operação'), findsOneWidget);
+      expect(find.text('Continuar'), findsNothing);
+      final fiscal = find.text('Dados fiscais e contábeis');
+      await tester.scrollUntilVisible(fiscal, 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Usar regras do comércio'), findsOneWidget);
-
-      await tester.tap(find.text('Continuar'));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('Etapa 4 de 5'), findsOneWidget);
-      final fiscal = find.byType(ExpansionTile);
       await tester.ensureVisible(fiscal);
       await tester.pumpAndSettle();
       await tester.tap(fiscal);
@@ -142,46 +158,24 @@ void main() {
   );
 
   testWidgets(
-    'nivel recolhe apos iniciar e continua disponivel para alteracao',
-    (WidgetTester tester) async {
-      await _pumpMobileForm(
-        tester,
-        produto: _produto(),
-        produtoService: _FakeProdutoService(),
-      );
-
-      expect(find.text('Como deseja cadastrar?'), findsNothing);
-
-      await tester.tap(find.text('Continuar'));
+    'mais detalhes permite cadastrar vários códigos sem perder o formulário',
+    (tester) async {
+      final service = _FakeProdutoService();
+      await _pumpMobileForm(tester, produto: _produto(), produtoService: service);
+      final mais = find.text('Mais detalhes');
+      await tester.scrollUntilVisible(mais, 260, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(mais);
       await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(
-          const ValueKey<String>('produto-tipo-cadastro-compacto-mobile'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Como deseja cadastrar?'), findsNothing);
-
-      await tester.tap(
-        find.byKey(
-          const ValueKey<String>('produto-tipo-cadastro-compacto-mobile'),
-        ),
-      );
+      await tester.tap(mais);
       await tester.pumpAndSettle();
-
-      expect(find.text('Como deseja cadastrar?'), findsOneWidget);
-
-      await tester.tap(find.text('Cadastro completo'));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('Etapa 1 de 5'), findsWidgets);
-      expect(
-        find.byKey(
-          const ValueKey<String>('produto-tipo-cadastro-compacto-mobile'),
-        ),
-        findsOneWidget,
+      final campo = find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == 'Outros códigos',
       );
+      await tester.ensureVisible(campo);
+      await tester.enterText(campo, '0012\nABC');
+      await tester.tap(find.text('Salvar edição'));
+      await tester.pump();
+      expect(service.lastUpdatedProduct?.detalhes?.codigos, ['0012', 'ABC']);
     },
   );
 
@@ -196,9 +190,9 @@ void main() {
 
     expect(find.text('Favorito ativado'), findsOneWidget);
     expect(find.byIcon(Icons.favorite_rounded), findsNWidgets(2));
+    await tester.pump(const Duration(seconds: 2));
     expect(find.byIcon(Icons.storefront_outlined), findsOneWidget);
 
-    await _avancarAteRevisao(tester);
     await tester.tap(find.text('Salvar edição'));
     await tester.pump();
 
@@ -222,8 +216,8 @@ void main() {
       expect(find.text('Disponível para catálogo ativado'), findsOneWidget);
       expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
       expect(find.byIcon(Icons.storefront_rounded), findsNWidgets(2));
+      await tester.pump(const Duration(seconds: 2));
 
-      await _avancarAteRevisao(tester);
       await tester.tap(find.text('Salvar edição'));
       await tester.pump();
 
@@ -460,13 +454,6 @@ void main() {
   });
 }
 
-Future<void> _avancarAteRevisao(WidgetTester tester) async {
-  for (int etapa = 0; etapa < 2; etapa++) {
-    await tester.tap(find.text('Continuar'));
-    await tester.pumpAndSettle();
-  }
-}
-
 Future<void> _pumpMobileForm(
   WidgetTester tester, {
   required ProdutoModel? produto,
@@ -667,6 +654,15 @@ class _FakeProdutoService extends ProdutoService {
 
   ProdutoModel? lastUpdatedProduct;
   ProdutoModel? lastCreatedProduct;
+  final variacoes = <ProdutoModel>[];
+
+  @override
+  Stream<ProdutoModel> cadastrarGrade(Iterable<ProdutoModel> itens) async* {
+    for (final p in itens) {
+      variacoes.add(p);
+      yield p.copyWith(id: 'id-${variacoes.length}');
+    }
+  }
   String? lastFavoriteProdutoId;
   bool? lastFavoriteAtivo;
   bool? lastFavoriteValue;
@@ -677,9 +673,9 @@ class _FakeProdutoService extends ProdutoService {
   int catalogUpdateCount = 0;
 
   @override
-  Future<String?> cadastrarProduto(ProdutoModel produto) async {
+  Future<ProdutoModel> cadastrarComIdentificacao(ProdutoModel produto) async {
     lastCreatedProduct = produto;
-    return produto.id ?? 'novo-produto';
+    return produto.copyWith(id: 'novo-produto');
   }
 
   @override

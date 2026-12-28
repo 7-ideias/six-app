@@ -175,7 +175,7 @@ class _NotificacoesMobileScreenState extends State<NotificacoesMobileScreen>
                   errorBuilder: (_, __, ___) => const Icon(Icons.inventory_2_outlined)),
                 const SizedBox(width: 10),
               ],
-              Expanded(child: Text('${d["nome"]} × ${d["quantidade"]}',
+              Expanded(child: Text(tituloPedido(context,d),
                 style: TextStyle(fontWeight: FontWeight.w800, color: cores.titleText, fontSize: 16))),
             ]),
             if ([d['sku'],d['gtin']].any((s) => s != null && s != ''))

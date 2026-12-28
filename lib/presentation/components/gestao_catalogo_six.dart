@@ -86,9 +86,15 @@ Future<void> regrasDoCatalogo(BuildContext context) async {
         icon: const Icon(Icons.settings_outlined),
         scrollable: true,title: Text(t('settings')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            for (final e in {'estoque':'track','limites':'limits','negativo':'negative','fracionada':'fraction'}.entries)
+            for (final e in {'estoque':'track','limites':'limits','negativo':'negative','bloquearFalta':'stockBlock','fracionada':'fraction','exigirMarca':'exigirMarca','exigirCategoria':'exigirCategoria','exigirGtin':'exigirGtin'}.entries)
               SwitchListTile(title: Text(t(e.value)), value: r[e.key] == true,
-                onChanged: (v) => atualizar(() => r[e.key] = v)),
+                onChanged: (v) => atualizar(() {
+                  r[e.key] = v;
+                  if (v && e.key == 'negativo') r['bloquearFalta'] = false;
+                  if (v && e.key == 'bloquearFalta') r['negativo'] = false;
+                })),
+            if (r['estoque'] == true && r['negativo'] != true && r['bloquearFalta'] != true)
+              Text(t('stockDefault')),
           ]), actions: [
             TextButton(onPressed: () => Navigator.pop(ctx),child: Text(t('cancel'))),
             FilledButton(onPressed: () => Navigator.pop(ctx,true),child: Text(t('done'))),
@@ -114,7 +120,7 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
   final escolha = await showCatalogDialog<(String, ProdutoModel?)>(context: context, builder: (ctx) =>
     StatefulBuilder(builder: (ctx, atualizar) {
       final lista = itens.where((p) =>
-        [p.nomeProduto,p.sku,p.codigoDeBarras].any((c) => c.toLowerCase().contains(termo)) &&
+        [p.nomeProduto,p.sku,p.codigoDeBarras,...?p.detalhes?.codigos,...?p.detalhes?.referencias,...?p.detalhes?.etiquetas].any((c) => c.toLowerCase().contains(termo)) &&
         (filtros.isEmpty || pendencias(p,ver).any(filtros.contains))).toList();
       return catalogDialog(
         icon: const Icon(Icons.fact_check_outlined), scrollable: false, width: 680,
@@ -173,7 +179,7 @@ Future<void> gestaoCatalogo(BuildContext context, ProdutoService api, List<Produ
       final fotos = p.imagens?.isNotEmpty == true && await confirmarCatalogo(context,t('copyPhotos'));
       if (!context.mounted) return;
       final copia = ProdutoModel.fromJson({...p.toJson(), 'id': null,'codigoDeBarras':'',
-        'detalhes': {...?p.detalhes?.toJson(),'codigoInterno':''}, 'objEntradaSaidaProduto': [],
+        'detalhes': {...?p.detalhes?.toJson(),'codigoInterno':'','codigos':[]}, 'objEntradaSaidaProduto': [],
         'imagens': fotos ? p.imagens!.map((i) => i.toJson()).toList() : [],
         'custoReferencia': ver && permiteCatalogo(context,'CUSTO_EDITAR') ? p.custoReferencia : null,
         'estoqueMinimo': p.limiteMinimo, 'estoqueMaximo': p.limiteMaximo});

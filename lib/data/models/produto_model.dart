@@ -13,7 +13,7 @@ class ProdutoModel {
   final double? limiteMaximo;
   String get sku => detalhes?.codigoInterno.trim() ?? '';
   bool correspondeCodigo(String valor) => valor.trim().isNotEmpty &&
-      [codigoDeBarras, sku].any((s) => s.trim().toLowerCase() == valor.trim().toLowerCase());
+      [codigoDeBarras, sku, ...?detalhes?.codigos].any((s) => s.trim().toLowerCase() == valor.trim().toLowerCase());
   bool get abaixoDoCusto => !precoPendente && (alertaPreco || (custoReferencia != null && precoVenda < custoReferencia!));
   final String? id;
   final bool ativo;
@@ -234,6 +234,7 @@ class ProdutoModel {
     int? estoqueMaximo,
     int? estoqueMinimo,
     double? precoVenda,
+    double? custoVariacao,
     ObjComissao? objComissao,
     List<ObjEntradaSaidaProduto>? objEntradaSaidaProduto,
     List<ProdutoImagemModel>? imagens,
@@ -246,7 +247,7 @@ class ProdutoModel {
       versaoCatalogo: versaoCatalogo,
       precoPendente: precoVenda == null && precoPendente,
       alertaPreco: precoVenda == null && alertaPreco,
-      custoReferencia: custoReferencia,
+      custoReferencia: custoVariacao ?? custoReferencia,
       margemReduzida: margemReduzida,
       herdarRegras: herdarRegras,
       limitesInformados: limitesInformados,
@@ -279,15 +280,46 @@ class ProdutoModel {
   }
 }
 
+class ModeloCompativel {
+  const ModeloCompativel(this.id, this.fabricante, this.modelo, this.global);
+  final String id, fabricante, modelo;
+  final bool global;
+  String get nome => '$fabricante · $modelo';
+
+  factory ModeloCompativel.fromJson(Map json) => ModeloCompativel(
+    json['id'] as String, json['fabricante'] as String, json['modelo'] as String,
+    json['global'] == true,
+  );
+  Map<String, dynamic> toJson() => {
+    'id': id, 'fabricante': fabricante, 'modelo': modelo, 'global': global,
+  };
+}
+
 class ProdutoDetalhesModel {
   const ProdutoDetalhesModel({
     this.descricao = '',
+    this.estrutura = 'SIMPLES',
+    this.entregaDigital,
+    this.componentes = const [],
+    this.compatibilidades = const [],
+    this.codigos = const [],
+    this.referencias = const [],
+    this.etiquetas = const [],
+    this.ficha = const [],
     this.codigoInterno = '',
     this.marca = '',
     this.fabricante = '',
   });
 
   final String descricao;
+  final String estrutura;
+  final String? entregaDigital;
+  final List<Map<String,dynamic>> componentes;
+  final List<ModeloCompativel> compatibilidades;
+  final List<String> codigos;
+  final List<String> referencias;
+  final List<String> etiquetas;
+  final List<String> ficha;
   final String codigoInterno;
   final String marca;
   final String fabricante;
@@ -295,6 +327,15 @@ class ProdutoDetalhesModel {
   factory ProdutoDetalhesModel.fromJson(Map<String, dynamic> json) {
     return ProdutoDetalhesModel(
       descricao: json['descricao']?.toString() ?? '',
+      entregaDigital: json['entregaDigital']?.toString(),
+      estrutura: json['estrutura']?.toString() ?? 'SIMPLES',
+      componentes: (json['componentes'] as List? ?? const []).whereType<Map>().map((e) => Map<String,dynamic>.from(e)).toList(),
+      compatibilidades: (json['compatibilidades'] as List? ?? const [])
+          .whereType<Map>().map(ModeloCompativel.fromJson).toList(),
+      codigos: (json['codigos'] as List?)?.whereType<String>().toList() ?? const [],
+      referencias: (json['referencias'] as List?)?.whereType<String>().toList() ?? const [],
+      etiquetas: (json['etiquetas'] as List?)?.whereType<String>().toList() ?? const [],
+      ficha: (json['ficha'] as List?)?.whereType<String>().toList() ?? const [],
       codigoInterno: json['codigoInterno']?.toString() ?? '',
       marca: json['marca']?.toString() ?? '',
       fabricante: json['fabricante']?.toString() ?? '',
@@ -303,6 +344,14 @@ class ProdutoDetalhesModel {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'descricao': descricao,
+    if (estrutura == 'DIGITAL') 'entregaDigital': entregaDigital,
+    'estrutura': estrutura,
+    'componentes': componentes,
+    'compatibilidades': compatibilidades.map((m) => m.toJson()).toList(),
+    'codigos': codigos,
+    'referencias': referencias,
+    'etiquetas': etiquetas,
+    'ficha': ficha,
     'codigoInterno': codigoInterno,
     'marca': marca,
     'fabricante': fabricante,
@@ -485,13 +534,27 @@ class ObjCategoria {
 class ObjAgrupamento {
   final String grupoDoProduto;
 
-  ObjAgrupamento({required this.grupoDoProduto});
+  final String? gradeId;
+  final Map<String, String> atributos;
+  ObjAgrupamento({required this.grupoDoProduto, this.gradeId, this.atributos = const {}});
 
-  factory ObjAgrupamento.fromJson(Map<String, dynamic> json) {
-    return ObjAgrupamento(grupoDoProduto: json['grupoDoProduto'] ?? '');
-  }
+  factory ObjAgrupamento.fromJson(Map<String, dynamic> json) => ObjAgrupamento(
+    grupoDoProduto: json['grupoDoProduto'] ?? '',
+    gradeId: json['gradeId'],
+    atributos: {
+      for (final par in (json['atributos'] as List? ?? const []).whereType<Map>())
+        if (par['nome'] is String && par['valor'] is String)
+          par['nome'] as String: par['valor'] as String,
+    },
+  );
 
-  Map<String, dynamic> toJson() => {'grupoDoProduto': grupoDoProduto};
+  Map<String, dynamic> toJson() => {
+    'grupoDoProduto': grupoDoProduto,
+    if (gradeId != null) ...{
+      'gradeId': gradeId,
+      'atributos': [for (final par in atributos.entries) {'nome':par.key, 'valor':par.value}],
+    },
+  };
 }
 
 class ObjetoServico {

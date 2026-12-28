@@ -1,3 +1,11 @@
+import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
+import 'package:sixpos/presentation/screens/stock_movement_mobile_sheet.dart';
+import 'package:sixpos/data/models/stock_movement_model.dart';
+import 'package:sixpos/core/utils/composicao_produto.dart';
+import 'package:sixpos/presentation/components/gestao_catalogo_six.dart' show confirmarCatalogo;
+import 'package:sixpos/presentation/components/modelo_compativel.dart';
+import 'package:sixpos/core/utils/grade_produto.dart';
+import 'package:sixpos/presentation/components/ajuste_foto_produto.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/saida_cadastro_produto.dart';
 import 'package:sixpos/core/utils/entrada_produto.dart';
@@ -228,8 +236,9 @@ class _CadastroProdutoMobileScreenState
   }
 
   String _categoriaDisplayName(CategoriaCatalogoModel categoria) {
-    if (categoria.ativo) return categoria.nome;
-    return '${categoria.nome} (${_t('common.inactive', 'Inativa')})';
+    final caminho = categoria.caminho(_categoriasCatalogo);
+    if (categoria.ativo) return caminho;
+    return '$caminho (${_t('common.inactive', 'Inativa')})';
   }
 
   _ProdutoImagemSlot get _slotSelecionado =>
@@ -252,7 +261,525 @@ class _CadastroProdutoMobileScreenState
   bool _alterado = false;
   bool _estoquePadrao=true,_fracaoPadrao=false,_negativoPadrao=false;
   bool _avancado = false;
-  bool _gerando = false;
+  final _extras = {
+    for (final chave in const ['codigos', 'referencias', 'etiquetas', 'ficha'])
+      chave: TextEditingController(),
+  };
+  final _obrigatorios = <String>{};
+  bool _podeAjustar=false, _podeConsultar=false;
+
+  Future<void> _ajustarSaldo(StockMovementType tipo) async {
+    final produto=_recarregado??widget.produtoParaEdicao;
+    if (produto==null || _ocupadoNaSaida) return;
+    final ok=await showStockMovementMobileSheet(context:context, type:tipo, produtoService:_produtoService, produto:produto);
+    if (!mounted || ok!=true) return;
+    try {
+      final r=await _produtoService.catalogo('detalhado/${produto.id}');
+      if (!mounted) return;
+      final atualizado=ProdutoModel.fromJson(Map<String,dynamic>.from(r));
+      setState(() {
+        _recarregado=atualizado;
+        if (atualizado.versaoCatalogo==(_versao??0)+1) _versao=atualizado.versaoCatalogo;
+      });
+    } catch (_) { if (mounted) _notificar('retry'); }
+  }
+
+  Widget _saldoAtual() {
+    final p=_recarregado??widget.produtoParaEdicao;
+    if (!_isModoEdicao || p==null || !_podeConsultar || !_controlaEstoque ||
+        _servicoAtual || !_kit.simples) { return const SizedBox.shrink(); }
+    final saldo=p.objEntradaSaidaProduto?.fold<double>(0,(s,m)=>s+m.quantidade)??0;
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text('${_rotulo("stockBalance")} · ${numeroCatalogo(saldo,_numberFormat())}',
+        style:Theme.of(context).textTheme.titleMedium),
+      if (_podeAjustar) Wrap(spacing:8,runSpacing:6,children:[
+        for (final t in [StockMovementType.entry,StockMovementType.exit])
+          OutlinedButton.icon(onPressed:_isLoading?null:()=>_ajustarSaldo(t),
+            icon:Icon(t==StockMovementType.entry?Icons.add:Icons.remove),
+            label:Text(context.t('stockMovement.${t.name}.title'))),
+      ]),
+    ]);
+  }
+
+  final _kit = ComposicaoProduto();
+  List<Map> _encontradosKit = [];
+  bool _ocupadoKit = false;
+  Map? _disponibilidade;
+
+  Future<void> _executarKit({bool montar = false}) async {
+    if (_ocupadoKit || _isLoading) return;
+    setState(() => _ocupadoKit = true);
+    try {
+      if (!_isModoEdicao) {
+        final r = await _produtoService.catalogo('componentes',consulta:{'busca':_kit.busca.trim()});
+        if (mounted) setState(() => _encontradosKit = (r as List).whereType<Map>().toList());
+        return;
+      }
+      final id = widget.produtoParaEdicao!.id;
+      if (montar) {
+        final qt = int.tryParse(_kit.montar);
+        if (qt == null || qt<1 || qt>1000000) { _notificar('invalid'); return; }
+        if (!await confirmarCatalogo(context,'${_rotulo("assembleConfirm")} × $qt') || !mounted) return;
+        await _produtoService.catalogo('kits',metodo:'POST',dados:{
+          'produto':id,'chave':_kit.chave,'quantidade':qt,
+        });
+        if (!mounted) return;
+        _notificar('done');
+        _kit.chave = ComposicaoProduto().chave;
+        final atualizado = await _produtoService.catalogo('detalhado/$id');
+        if (mounted) _recarregado = ProdutoModel.fromJson(Map<String,dynamic>.from(atualizado));
+      }
+      final dados = await _produtoService.catalogo('kits/$id');
+      if (mounted) setState(() => _disponibilidade = dados);
+    } catch (_) {
+      if (mounted) _notificar('retry');
+    } finally {
+      if (mounted) setState(() => _ocupadoKit = false);
+    }
+  }
+
+  final _conteudoDigital = TextEditingController();
+  String _vendaDigital = '';
+  Map? _estadoDigital;
+  bool _digitalOcupado=false;
+
+  Future<void> _gerenciarEntrega({bool salvar=false}) async {
+    if (_digitalOcupado || _ocupadoNaSaida || !_isModoEdicao) return;
+    final id=widget.produtoParaEdicao!.id;
+    if (salvar && _conteudoDigital.text.trim().isEmpty) { _notificar('invalid');return; }
+    setState(()=>_digitalOcupado=true);
+    try {
+      final r=await _produtoService.catalogo('digital/$id',metodo:salvar?'PUT':'GET',
+        dados:salvar?{'versao':_estadoDigital?['versao'],'conteudo':_conteudoDigital.text.trim()}:null);
+      if (!mounted) return;
+      setState(()=>_estadoDigital=r as Map);
+      if (salvar) {
+        _conteudoDigital.clear();
+        _notificar('digitalSaved');
+      }
+    } catch (_) {
+      if (mounted) _notificar(salvar?'digitalInvalid':'retry');
+    } finally { if(mounted) setState(()=>_digitalOcupado=false); }
+  }
+
+  Widget _digital() {
+    final formas={for(final t in ['LICENCA','LINK','INSTRUCOES']) _rotulo(t):t};
+    void selecionar(String forma)=>setState((){_kit.entrega=forma;_alterado=true;});
+    final admin=context.read<ColaboradorAutorizacoesProvider?>()?.ehAdministrador==true;
+    final codigos=_kit.entrega=='LICENCA';
+    return Padding(padding:const EdgeInsets.only(top:12),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        if (!_isModoEdicao) SixMobileSelectionField(label:_rotulo('deliveryMode'),value:_rotulo(_kit.entrega),
+          icon:Icons.key_outlined,onTap:()async{
+            final v=await showSixMobileSelectionSheet<String>(context:context,
+              title:_rotulo('deliveryMode'),emptyTitle:_rotulo('deliveryMode'),
+              selectedValue:_kit.entrega,options:[for(final e in formas.entries)
+                SixMobileSelectionOption(value:e.value,title:e.key)]);
+            if (mounted && v!=null) selecionar(v);
+          })
+        else Text(_rotulo(_kit.entrega)),
+        Text(_rotulo('digitalAfter')),
+        if (_isModoEdicao && admin) ...[
+          OutlinedButton.icon(onPressed:_digitalOcupado?null:()=>_gerenciarEntrega(),
+            icon:const Icon(Icons.key),label:Text(_rotulo('digitalManager'))),
+          if (_digitalOcupado) const LinearProgressIndicator(),
+          if (_estadoDigital?['habilitado']==false) Text(_rotulo('digitalDisabled')),
+          if (_estadoDigital?['habilitado']==true) ...[
+            if (codigos) Text('${_rotulo("digitalLicenseCount")} · ${_estadoDigital!["disponiveis"]}')
+            else if (_estadoDigital?['configurado']==true) Text(_rotulo('digitalSaved')),
+            TextField(controller:_conteudoDigital,autocorrect:false,enableSuggestions:false,
+              enabled:!_digitalOcupado,maxLines:codigos?5:3,maxLength:codigos?100000:2048,
+              decoration:InputDecoration(labelText:_rotulo(codigos?'licenseLines':_kit.entrega))),
+            FilledButton(onPressed:_digitalOcupado?null:()=>_gerenciarEntrega(salvar:true),
+              child:Text(_rotulo('digitalUpdate'))),
+          ],
+        ],
+        if (_isModoEdicao) ...[
+          TextField(maxLength:64,decoration:InputDecoration(labelText:_rotulo('digitalOrder')),
+            onChanged:(v)=>_vendaDigital=v.trim()),
+          OutlinedButton(onPressed:(){
+            if(_vendaDigital.isEmpty){_notificar('invalid');return;}
+            final p=widget.produtoParaEdicao!;
+            entregarProdutoDigital(context,p.id!,p.nomeProduto,_vendaDigital);
+          },child:Text(_rotulo('digitalIssue'))),
+        ],
+      ]));
+  }
+
+  Widget _estruturaProduto() {
+    if (_servicoAtual || _comGrade || (_isModoEdicao && _kit.simples)) return const SizedBox.shrink();
+    final tipos = {for (final t in ['SIMPLES','VIRTUAL','MONTADO','DIGITAL']) _rotulo(t):t};
+    void selecionar(String tipo) => setState(() {
+      _kit.tipo=tipo;
+      _alterado=true;
+      if (!_kit.simples) _entrada=false;
+    });
+    return Padding(padding: const EdgeInsets.symmetric(vertical:12),child:Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!_isModoEdicao) SixMobileSelectionField(label: _rotulo('productStructure'), value: _rotulo(_kit.tipo),
+          icon: Icons.category_outlined, onTap: () async {
+            if (_isLoading) return;
+            final v = await showSixMobileSelectionSheet<String>(context: context,
+              title: _rotulo('productStructure'), emptyTitle: _rotulo('productStructure'),
+              selectedValue: _kit.tipo, options: [for (final t in tipos.entries)
+                SixMobileSelectionOption(value:t.value, title:t.key)]);
+            if (mounted && v != null) selecionar(v);
+          })
+      else Text(_rotulo(_kit.tipo),style:Theme.of(context).textTheme.titleMedium),
+      if (_kit.tipo=='DIGITAL') _digital(),
+      if (_kit.kit) ...[
+        const SizedBox(height:12),
+        Text(_rotulo('kit${_kit.tipo}')),
+        if (_isModoEdicao) Text(_rotulo('kitLocked')),
+        if (!_isModoEdicao) ...[
+          TextFormField(initialValue:_kit.busca, maxLength:100,
+            onChanged:(v)=>_kit.busca=v, onFieldSubmitted:(_)=>_executarKit(),
+            decoration:InputDecoration(labelText:_rotulo('partSearch'),
+              suffixIcon:IconButton(tooltip:_rotulo('partSearch'),icon:const Icon(Icons.search),
+                onPressed:_ocupadoKit?null:()=>_executarKit()))),
+          for (final e in _encontradosKit.where((e)=>!_kit.quantidades.containsKey(e['produto'])))
+            ListTile(leading:const Icon(Icons.add_circle_outline),
+              title: Text('${e["nome"]} · ${e["sku"]}'),onTap:()=>setState((){
+                _kit.nomes[e['produto']]='${e["nome"]} · ${e["sku"]}';
+                _kit.quantidades[e['produto']]='1';
+                _alterado=true;
+              })),
+        ],
+        for (final id in _kit.quantidades.keys) Padding(padding:const EdgeInsets.only(top:8),
+          child:Wrap(spacing:8,runSpacing:6,crossAxisAlignment:WrapCrossAlignment.center,children:[
+            SizedBox(width:double.infinity,child:Text(_kit.nomes[id]??id)),
+            SizedBox(width:180,child:TextFormField(key:ValueKey(('parte',id)),readOnly:_isModoEdicao,
+              keyboardType:const TextInputType.numberWithOptions(decimal:true),
+              initialValue:_kit.quantidades[id],maxLength:14,
+              onChanged:(v){_kit.quantidades[id]=v;_alterado=true;},
+              decoration:InputDecoration(labelText:_rotulo('qtyKit')))),
+            if (!_isModoEdicao) IconButton(tooltip:_rotulo('delete'),icon:const Icon(Icons.remove_circle_outline),
+              onPressed:()=>setState((){_kit.nomes.remove(id);_kit.quantidades.remove(id);_alterado=true;})),
+          ])),
+        if (_isModoEdicao && _podeConsultar) ...[
+          OutlinedButton.icon(icon:const Icon(Icons.refresh),onPressed:_ocupadoKit?null:()=>_executarKit(),
+            label:Text(_rotulo('kitAvailable'))),
+          if (_disponibilidade!=null) Text('${_rotulo("kitAvailable")} · ${_disponibilidade!["disponivel"]}'),
+          if (_kit.tipo=='MONTADO' && _podeAjustar) ...[
+            if (_disponibilidade!=null) Text('${_rotulo("stockBalance")} · ${_disponibilidade!["saldo"]}'),
+            TextFormField(initialValue:_kit.montar,maxLength:7,keyboardType:TextInputType.number,
+              decoration:InputDecoration(labelText:_rotulo('assembleQty')),onChanged:(v)=>_kit.montar=v),
+            FilledButton(onPressed:_ocupadoKit?null:()=>_executarKit(montar:true),child:Text(_rotulo('assembleKit'))),
+          ],
+        ],
+        if (_ocupadoKit) const LinearProgressIndicator(),
+      ],
+    ]));
+  }
+
+  final _grade = GradeProduto();
+  int _revisaoGrade = 0;
+  int _versaoFicha = 0;
+  int _versaoCampoGrade = 0;
+  bool get _comGrade => !_isModoEdicao && (_grade.texto.trim().isNotEmpty || _grade.linhas.isNotEmpty);
+  bool get _saldoVariacao => _controlaEstoque && _pode('ESTOQUE_INICIAL');
+
+  Widget _campoGrade(LinhaGrade linha, String chave) {
+    final moeda = chave == 'price' || chave == 'cost';
+    final codigo = chave == 'gtin' || chave == 'sku';
+    return SizedBox(width: double.infinity, child: TextFormField(
+      key: ValueKey((linha.chave, chave, _revisaoGrade)),
+      initialValue: linha.campos[chave] ?? '',
+      enabled: !_isLoading && linha.produtoId == null,
+      maxLength: codigo ? 64 : 16,
+      keyboardType: codigo ? TextInputType.text : const TextInputType.numberWithOptions(decimal:true),
+      inputFormatters: moeda ? [EntradaMonetaria(_numberFormat())] :
+          codigo ? null : [EntradaProduto.quantidade.filtro(context)],
+      decoration: InputDecoration(labelText: _rotulo(chave),
+        hintText: chave == 'sku' ? _rotulo('autoSku') : null),
+      onChanged: (v) => linha.campos[chave] = v,
+    ));
+  }
+
+  Widget _variacoes() {
+    final grupo = (_recarregado ?? widget.produtoParaEdicao)?.objAgrupamento;
+    if (_isModoEdicao && grupo != null && grupo.atributos.isNotEmpty) {
+      return Wrap(spacing: 8, children: [
+        for (final e in grupo.atributos.entries) Chip(label: Text('${e.key} · ${e.value}')),
+      ]);
+    }
+    if (_isModoEdicao || _servicoAtual || widget.onCriado != null) return const SizedBox.shrink();
+    final conteudo = ExpansionTile(
+      key: ValueKey(('grade', _grade.id)), initiallyExpanded: _comGrade,
+      title: Text(_rotulo('gradeTitle')),
+      subtitle: _grade.linhas.isEmpty ? null : Text('${_grade.salvas} / ${_grade.linhas.length}'),
+      childrenPadding: const EdgeInsets.all(12),
+      children: [
+        Text(_rotulo('gradeHint')),
+        if (!_grade.iniciada && _categoriaSelecionadaEncontrada != null)
+          Wrap(spacing: 8, children: [
+            for (final nome in _categoriaSelecionadaEncontrada!.ficha(_categoriasCatalogo))
+              ActionChip(tooltip: _rotulo('atributoGrade'), label: Text(nome),
+                onPressed: _isLoading ? null : () => setState(() {
+                  final inicio = _grade.texto.trim();
+                  _grade.texto = [if (inicio.isNotEmpty) inicio, '$nome = '].join('\n');
+                  _versaoCampoGrade++;
+                  _alterado = true;
+                })),
+          ]),
+        TextFormField(
+          key: ValueKey((_grade.id, _versaoCampoGrade)), initialValue: _grade.texto, minLines: 2, maxLines: 5,
+          enabled: !_isLoading && !_grade.iniciada, maxLength: 1500,
+          decoration: InputDecoration(labelText: _rotulo('gradeTitle'), hintText: _rotulo('gradeExample')),
+          onChanged: (v) => _grade.texto = v,
+        ),
+        Wrap(spacing: 12, children: [
+          if (!_grade.iniciada) OutlinedButton(
+            onPressed: _isLoading ? null : () {
+              try {
+                _grade.gerar();
+                setState(() { _alterado = true; _revisaoGrade++; });
+              } on FormatException catch (e) { _notificar(e.message); }
+            }, child: Text(_rotulo('gradeGenerate'))),
+          if (_grade.linhas.isNotEmpty && !_grade.iniciada)
+            TextButton(onPressed: _isLoading ? null : () => setState(() => _grade.recuperar(null)),
+              child: Text(_rotulo('cancel'))),
+          if (_grade.linhas.isNotEmpty) TextButton(
+            onPressed: _isLoading ? null : () => setState(() {
+              _grade.aplicar({
+                'price': _precoVendaController.text,
+                if (_custoEditavel) 'cost': _valorCustoController.text,
+                if (_saldoVariacao && _entrada) 'qty': _quantidadeEntradaController.text,
+              });
+              _alterado = true;
+              _revisaoGrade++;
+            }), child: Text(_rotulo('gradeBulk'))),
+        ]),
+        for (final linha in _grade.linhas)
+          _catalogCard(child: Column(key: ValueKey(linha.chave), children: [
+            CheckboxListTile(
+              title: Text(linha.titulo),
+              secondary: linha.produtoId == null ? null : const Icon(Icons.check_circle_outline),
+              value: linha.selecionada,
+              onChanged: _isLoading || linha.produtoId != null ? null :
+                  (v) => setState(() => linha.selecionada = v == true),
+            ),
+            ExpansionTile(title: Text(_rotulo('sku')), subtitle: Text(linha.campos['sku'] ?? _rotulo('autoSku')),
+              children: [
+              _campoGrade(linha, 'sku'), _campoGrade(linha, 'gtin'),
+              _campoGrade(linha, 'price'),
+              if (_custoEditavel) _campoGrade(linha, 'cost'),
+              if (_saldoVariacao) _campoGrade(linha, 'qty'),
+              SizedBox(width:double.infinity,child:TextFormField(
+                key:ValueKey((linha.chave,'variantCodes')),initialValue:linha.campos['variantCodes'],
+                enabled:!_isLoading && linha.produtoId==null,maxLength:2079,
+                decoration:InputDecoration(labelText:_rotulo('variantCodes')),
+                onChanged:(v){linha.campos['variantCodes']=v;_alterado=true;},
+              )),
+            ]),
+            if (_imagensParaEnvio.isNotEmpty || linha.fotos.isNotEmpty) ...[
+              Text(_rotulo('variantPhotos')),
+              Wrap(spacing:8,runSpacing:4,children:[
+                for (final (i,foto) in _imagensParaEnvio.indexed)
+                  FilterChip(label:Text('${i+1}'),tooltip:foto.nomeArquivo,
+                    selected:linha.fotos.contains(LinhaGrade.chaveFoto(foto)),
+                    onSelected:_isLoading || linha.produtoId!=null?null:(v)=>setState((){
+                      final k=LinhaGrade.chaveFoto(foto);
+                      if(v){linha.fotos.add(k);}else{linha.fotos.remove(k);}
+                      _alterado=true;
+                    })),
+                if (linha.fotos.isNotEmpty && linha.produtoId==null)
+                  IconButton(tooltip:_rotulo('cancel'),icon:const Icon(Icons.restart_alt),
+                    onPressed:()=>setState((){linha.fotos.clear();_alterado=true;})),
+              ]),
+            ],
+          ])),
+      ],
+    );
+    return _catalogCard(child: conteudo);
+  }
+
+  Future<void> _salvarGrade(ProdutoModel base) async {
+    try {
+      if (_servicoAtual || widget.onCriado != null) throw const FormatException('gradeFormat');
+      final lote = _grade.preparar(base, _numberFormat(), custo: _custoEditavel,
+        estoque: _saldoVariacao, fracao: _permiteVendaFracionada,
+        gtin: _obrigatorios.contains('exigirGtin'));
+      var indice = 0;
+      await for (final cadastrado in _produtoService.cadastrarGrade(lote.map((par) => par.$2))) {
+        final linha = lote[indice++].$1;
+        if (!mounted) return;
+        linha.produtoId = cadastrado.id;
+        linha.campos['sku'] = cadastrado.sku;
+        setState(() => _revisaoGrade++);
+      }
+      if (_grade.salvas != _grade.linhas.length) throw StateError('gradeLocked');
+      if (mounted) await _sucesso(base, fechar: true);
+    } on FormatException catch (e) {
+      _notificar(e.message.startsWith('grade') || ['invalid','duplicados','exigirGtin'].contains(e.message)
+          ? e.message : 'retry');
+    } on CodigoProdutoDuplicado {
+      _notificar('duplicados');
+    } catch (_) {
+      _notificar(_grade.iniciada ? 'gradeLocked' : 'retry');
+    }
+  }
+
+  bool _progressivo = false;
+  final _buscaFoto = TextEditingController();
+
+  void _desfazer() {
+    if (_ocupadoNaSaida || !_isModoEdicao) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _preencherCamposSeModoEdicao();
+      _versaoFicha++;
+      _tipoCadastro = 'COMPLETO';
+      _etapaAtual = 0;
+      _erroSku = null;
+      _alterado = false;
+      _herdar = (_recarregado ?? widget.produtoParaEdicao)?.herdarRegras ?? true;
+      _slotSelecionadoIndex = 0;
+      _marcarInicio();
+    });
+  }
+
+  Widget _refinarFotos() => TextField(
+    controller: _buscaFoto,
+    maxLength: 100,
+    decoration: InputDecoration(prefixIcon: const Icon(Icons.search),
+        labelText: _rotulo('refinar')),
+    onChanged: (_) => setState(() => _sugestoes = []),
+  );
+
+  List<String> _linhas(String chave) => _extras[chave]!.text
+      .split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+
+  String? _erroExtras(String chave) {
+    final linhas = _linhas(chave);
+    final limite = const {'codigos': 64, 'referencias': 100, 'etiquetas': 40, 'ficha': 180}[chave]!;
+    if (linhas.length > 32 || linhas.toSet().length != linhas.length ||
+        linhas.any((linha) => linha.runes.length > limite)) {
+      return '${_rotulo('limiteLista')} $limite';
+    }
+    if (chave == 'codigos' && (linhas.contains(campoCodigo.text.trim()) ||
+        linhas.contains(_codigoInternoController.text.trim()))) return _rotulo('duplicados');
+    return null;
+  }
+
+  final _modelos = <String, ModeloCompativel>{};
+  final _resultadosModelos = <String, ModeloCompativel>{};
+  bool _consultandoModelos = false;
+  String _termoModelo = '';
+
+  void _selecionarModelos(Set<String> ids) {
+    if (ids.length > 50) { _notificar('maxModelos'); return; }
+    final todos = {..._modelos, ..._resultadosModelos};
+    setState(() {
+      _modelos..clear()..addEntries(todos.entries.where((e) => ids.contains(e.key)));
+      _alterado = true;
+    });
+  }
+
+  Future<void> _consultarModelos({bool criar = false}) async {
+    if (_consultandoModelos || _ocupadoNaSaida) return;
+    setState(() => _consultandoModelos = true);
+    try {
+      if (criar) {
+        if (_modelos.length >= 50) { _notificar('maxModelos'); return; }
+        final dados = await novoModeloCompativel(context,
+            global: context.read<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true);
+        if (dados == null || !mounted) return;
+        final item = ModeloCompativel.fromJson(await _produtoService.catalogo(
+          'compatibilidade', metodo: 'POST', dados: dados));
+        if (mounted) setState(() { _modelos[item.id] = item; _alterado = true; });
+      } else {
+        final termo = _termoModelo;
+        final dados = await _produtoService.catalogo('compatibilidade',
+          consulta: {'busca': termo}) as List;
+        final itens = dados.whereType<Map>().map(ModeloCompativel.fromJson);
+        if (!mounted || termo != _termoModelo) return;
+        setState(() {
+          _resultadosModelos..clear()..addEntries(itens.map((m) => MapEntry(m.id, m)));
+        });
+        if (dados.isEmpty) _notificar('empty');
+      }
+    } catch (_) { _notificar('retry'); }
+    finally { if (mounted) setState(() => _consultandoModelos = false); }
+  }
+
+  Widget _compatibilidade() {
+    final opcoes = {..._modelos, ..._resultadosModelos};
+    final nomes = _modelos.isEmpty ? _rotulo('semModelos') : _modelos.values.map((m)=>m.nome).join(', ');
+    return ExpansionTile(title: Text(_rotulo('compativeis')),
+      subtitle: Text(nomes, maxLines: 1, overflow: TextOverflow.ellipsis),
+      childrenPadding: const EdgeInsets.all(12), children: [
+        TextField(maxLength: 80, onChanged: (v) => _termoModelo = v,
+          decoration: InputDecoration(labelText: context.t('common.search'),
+            suffixIcon: IconButton(tooltip: context.t('common.search'),
+              onPressed: _consultandoModelos ? null : _consultarModelos, icon: const Icon(Icons.search))),
+          onSubmitted: (_) => _consultarModelos()),
+        if (_consultandoModelos) const LinearProgressIndicator(),
+        if (opcoes.isNotEmpty) SixMobileSelectionField(
+            label: _rotulo('compativeis'), value: nomes, icon: Icons.devices_outlined,
+            onTap: () async {
+              if (_ocupadoNaSaida) return;
+              final ids = await showSixMobileMultiSelectionSheet<String>(
+                context: context, title: _rotulo('compativeis'),
+                selectedValues: _modelos.keys.toSet(), allLabel: _rotulo('semModelos'),
+                emptyTitle: _rotulo('empty'), searchHint: context.t('common.search'),
+                options: [for (final m in opcoes.values) SixMobileSelectionOption(
+                  value: m.id, title: m.nome, subtitle: _rotulo(m.global ? 'global' : 'local'))],
+              );
+              if (mounted && ids != null) _selecionarModelos(ids);
+            },
+          ),
+        Wrap(spacing: 8, children: [
+          for (final m in _modelos.values)
+            InputChip(label: Text(m.nome), onDeleted: _ocupadoNaSaida ? null :
+              () => setState(() { _modelos.remove(m.id); _alterado = true; })),
+        ]),
+        TextButton.icon(icon: const Icon(Icons.add), label: Text(_rotulo('novoModelo')),
+          onPressed: _consultandoModelos ? null : () => _consultarModelos(criar: true)),
+      ]);
+  }
+
+  Widget _fichaDaCategoria() {
+    final categoria = _categoriaSelecionadaEncontrada;
+    if (categoria == null || _servicoAtual) return const SizedBox.shrink();
+    final nomes = categoria.ficha(_categoriasCatalogo);
+    if (nomes.isEmpty) return const SizedBox.shrink();
+    return Wrap(spacing: 12, runSpacing: 8, children: [
+      for (final nome in nomes)
+        SizedBox(width: double.infinity, child: TextFormField(
+          key: ValueKey((categoria.id, nome, _versao, _versaoFicha)),
+          initialValue: _linhas('ficha').where((s) => s.startsWith('$nome = '))
+              .firstOrNull?.substring(nome.length + 3),
+          maxLength: 130,
+          decoration: InputDecoration(labelText: nome),
+          onChanged: (valor) {
+            final linhas = _linhas('ficha').where((s) => !s.startsWith('$nome = '));
+            _extras['ficha']!.text = [...linhas, if (valor.trim().isNotEmpty) '$nome = ${valor.trim()}'].join('\n');
+          },
+        )),
+    ]);
+  }
+
+  Widget _lista(String chave) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: TextFormField(
+      onChanged: chave == 'ficha' ? (_) => setState(() => _versaoFicha++) : null,
+      controller: _extras[chave], minLines: 1, maxLines: 5,
+      decoration: InputDecoration(labelText: _rotulo(chave),
+        helperText: _rotulo(chave == 'ficha' ? 'linhasFicha' : 'linhas'),
+        helperMaxLines: 3, errorMaxLines: 3),
+      validator: (_) => _erroExtras(chave),
+    ),
+  );
+
+  Future<void> _recuperar() async {
+    try {
+      final lista = await _produtoService.catalogo('rascunhos') as List;
+      if (!mounted || _alterado || _ocupadoNaSaida) return;
+      if (lista.isEmpty) { _notificar('drafts.empty'); return; }
+      await _abrirRascunhos(lista);
+    } on Exception { _notificar('retry'); }
+  }
   int? _versao;
   bool _conflitoRevisado=false;
   ProdutoModel? _recarregado;
@@ -271,7 +798,14 @@ class _CadastroProdutoMobileScreenState
   }
 
   Future<void> _iniciarCatalogo() async {
-    _jornadaIniciada = widget.produtoParaEdicao != null;
+    _progressivo = !_servicoAtual;
+    if (_progressivo) {
+      _tipoCadastro = 'COMPLETO';
+      if (!_isModoEdicao && _unidadeMedidaController.text.isEmpty) {
+        _unidadeMedidaController.text = 'UN';
+      }
+    }
+    _jornadaIniciada = _progressivo || widget.produtoParaEdicao != null;
     _seletorTipoCadastroExpandido = !_jornadaIniciada;
     _avancado = _cadastroCompleto;
     _versao = _isModoEdicao ? widget.produtoParaEdicao?.versaoCatalogo ?? 0 : null;
@@ -294,9 +828,20 @@ class _CadastroProdutoMobileScreenState
       } on Exception { /* O aviso de nome é opcional. */ }
     });
     try {
+      if (_isModoEdicao && !_servicoAtual) {
+        final acesso = await _produtoService.catalogo('estoque/acesso');
+        if (!mounted) return;
+        setState(() {
+          _podeAjustar = acesso is Map && acesso['movimentar']==true;
+          _podeConsultar = acesso is Map && acesso['consultar']==true;
+        });
+      }
       final regras = await _produtoService.catalogo('regras');
       if (!mounted) return;
       setState(() {
+        for (final k in ['exigirMarca', 'exigirGtin', 'exigirCategoria']) {
+          if (regras[k] == true) _obrigatorios.add(k);
+        }
         _limites = regras['limites'] == true;
         _estoquePadrao=regras['estoque']==true;
         _negativoPadrao=regras['negativo']==true;
@@ -327,28 +872,17 @@ class _CadastroProdutoMobileScreenState
     } on Exception { return true; }
   }
 
-  Future<void> _gerarSku() async {
-    setState(() => _gerando = true);
-    final tipo = _tipoSelecionado;
-    try {
-      final data = await _produtoService.catalogo('sku', metodo: 'POST', consulta: {'tipo': tipo});
-      if (mounted && tipo == _tipoSelecionado) setState(() {
-        _codigoInternoController.text = data['sku'];
-        _erroSku = null;
-        _alterado = true;
-      });
-    } on Exception { _notificar('retry'); }
-    finally { if (mounted) setState(() => _gerando = false); }
-  }
-
   Widget _campoSku() => TextFormField(
     controller: _codigoInternoController, focusNode: _focoSku,
     maxLength: EntradaProduto.sku.limite,
     buildCounter: EntradaProduto.sku.contador(_codigoInternoController),
     inputFormatters: [EntradaProduto.sku.filtro(context)],
-    enabled: !_gerando,
+    enabled: !_isLoading,
     decoration: InputDecoration(labelText: _rotulo('sku'), errorText: _erroSku, errorMaxLines: 4,
-      suffixIcon: IconButton(tooltip: _rotulo('generate'), onPressed: _gerando ? null : _gerarSku,
+      hintText: _rotulo('autoSku'),
+      suffixIcon: IconButton(tooltip: _rotulo('autoSku'), onPressed: () => setState(() {
+        _codigoInternoController.clear(); _erroSku = null; _alterado = true;
+      }),
         icon: const Icon(Icons.auto_awesome_outlined))),
     validator: (s) => CodigoProduto.excedeLimite(s) ? context.t('productCode.tooLong') : null,
     onChanged: (_) => setState(() => _erroSku = null),
@@ -542,10 +1076,14 @@ class _CadastroProdutoMobileScreenState
   late String _estadoInicial;
   late List<ProdutoImagemModel> _fotosIniciais;
 
-  bool get _ocupadoNaSaida => _isLoading || _gerando ||
+  bool get _ocupadoNaSaida => _isLoading ||
       _imagemSlots.any((slot) => slot.isLoading);
 
   Map<String, dynamic> _dadosCadastro() => {
+      'modelos': _modelos.values.map((m) => m.toJson()).toList(),
+      'composicao': _kit.rascunho(),
+      if (_comGrade) 'grade': _grade.toJson(),
+      'extras': _extras.map((k, v) => MapEntry(k, v.text)),
       'campos': _campos.map<String, String>((k, v) => MapEntry(k, v.text)),
       'ativo': _ativo, 'favorito': _favorito, 'catalogo': _disponivelParaCatalogo,
       'modo': _tipoCadastro, 'avancado':_avancado, 'categoria': _categoriaSelecionadaId,
@@ -596,12 +1134,13 @@ class _CadastroProdutoMobileScreenState
     }
     if (_nomeController.text.trim() != nome) _nomeController.text = nome;
     if (!_validarTamanhos()) throw StateError('draft.invalid');
+    await _guardarOriginais();
     final dados = _dadosCadastro()
       ..['imagens'] = _imagensParaEnvio.map((i) => i.toJson()).toList();
     final resposta = await _produtoService.catalogo('rascunhos', metodo: 'POST', dados: {
       'id': _rascunho, 'tipo': _tipoSelecionado, 'etapa': _etapaAtual,
       'nome': nome, 'dados': jsonEncode(dados),
-      'restrito': _custoEditavel && _valorCustoController.text.isNotEmpty,
+      'restrito': _grade.temCusto || (_custoEditavel && _valorCustoController.text.isNotEmpty),
     });
     final id = resposta['id'];
     if (id is! String || id.isEmpty) throw StateError('draft.missingId');
@@ -622,14 +1161,29 @@ class _CadastroProdutoMobileScreenState
       final r = await _produtoService.catalogo('rascunhos/$id');
       if (!mounted) return;
       final d = jsonDecode(r['dados']);
+      if (widget.onCriado != null && d['grade'] != null) {
+        _notificar('gradeFormat');
+        return;
+      }
+      _modelos.clear();
+      for (final dados in (d['modelos'] as List? ?? const []).whereType<Map>()) {
+        final item = ModeloCompativel.fromJson(dados);
+        _modelos[item.id] = item;
+      }
+      _kit.recuperar(d['composicao']);
+      _grade.recuperar(d['grade']);
+      _versaoFicha++;
+      for (final campo in _extras.entries) {
+        campo.value.text = d['extras']?[campo.key] ?? '';
+      }
       final campos = _campos;
       for (final entry in campos.entries) { entry.value.text = d['campos'][entry.key] ?? ''; }
       setState(() {
         _rascunho = id;
         _tipoSelecionado = r['tipo'];
-        _tipoCadastro = d['modo'];
+        _tipoCadastro = _progressivo ? 'COMPLETO' : d['modo'];
         _avancado = _cadastroCompleto || d['avancado']==true;
-        _etapaAtual = r['etapa'];
+        _etapaAtual = _progressivo ? 0 : r['etapa'];
         _jornadaIniciada = true;
         _seletorTipoCadastroExpandido = false;
         _ativo = d['ativo']; _favorito = d['favorito']; _disponivelParaCatalogo = d['catalogo'];
@@ -678,13 +1232,13 @@ class _CadastroProdutoMobileScreenState
     }
   }
 
-  Future<void> _sucesso(ProdutoModel produto) async {
+  Future<void> _sucesso(ProdutoModel produto, {required bool fechar}) async {
     if (_rascunho != null) {
       try { await _produtoService.catalogo('rascunhos/$_rascunho', metodo: 'DELETE'); }
       on Exception { _notificar('retry'); }
     }
     if (!mounted) return;
-    if (widget.onCriado == null && !_isModoEdicao) {
+    if (!fechar && widget.onCriado == null && !_isModoEdicao) {
       final acao = await showDialog<String>(context: context, barrierDismissible: false,
           builder: (ctx) => catalogDialog(scrollable: true, icon: const Icon(Icons.check_circle_outline),
             title: Text(_rotulo('saved')), content: Text(produto.nomeProduto), actions: [
@@ -702,7 +1256,12 @@ class _CadastroProdutoMobileScreenState
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_rotulo('done')))]));
       }
       if (acao == 'again') {
-        for (final campo in _campos.values) { campo.clear(); }
+        _modelos.clear();
+        _kit.recuperar(null);
+        _resultadosModelos.clear();
+        _buscaFoto.clear();
+        for (final campo in [..._campos.values, ..._extras.values]) { campo.clear(); }
+        if (_progressivo) _unidadeMedidaController.text = 'UN';
         for (final slot in _imagemSlots) { slot.reset(); }
         codigoAlterado('');
         setState(() {
@@ -735,7 +1294,7 @@ class _CadastroProdutoMobileScreenState
           if (ver && widget.produtoParaEdicao?.margemReduzida == true)
             Chip(label: Text(_rotulo('reduced'))),
         ])),
-      if (!_servicoAtual && _controlaEstoque && (_limites || (!_isModoEdicao && _pode('ESTOQUE_INICIAL')))) ...[
+      if (!_servicoAtual && _kit.simples && _controlaEstoque && (_limites || (!_isModoEdicao && _pode('ESTOQUE_INICIAL')))) ...[
         const SizedBox(height: 16),
         _buildSectionCard(
           title: _rotulo('stock'), subtitle: _rotulo('reference'), icon: Icons.inventory_2_outlined,
@@ -810,6 +1369,7 @@ class _CadastroProdutoMobileScreenState
 
   @override
   void dispose() {
+    _conteudoDigital.dispose();
     _focoSku.dispose();
     _focoNome.dispose();
     _slotsScrollController.dispose();
@@ -826,6 +1386,8 @@ class _CadastroProdutoMobileScreenState
     _valorCustoController.dispose();
     _descricaoController.dispose();
     _codigoInternoController.dispose();
+    for (final campo in _extras.values) { campo.dispose(); }
+    _buscaFoto.dispose();
     _marcaController.dispose();
     _fabricanteController.dispose();
     _unidadeMedidaController.dispose();
@@ -884,6 +1446,13 @@ class _CadastroProdutoMobileScreenState
     final ProdutoDetalhesModel? detalhes = produto.detalhes;
     _descricaoController.text = detalhes?.descricao ?? '';
     _codigoInternoController.text = detalhes?.codigoInterno ?? '';
+    _kit.editar(detalhes, _numberFormat());
+    _modelos..clear()..addEntries((detalhes?.compatibilidades ?? const <ModeloCompativel>[])
+        .map((m) => MapEntry(m.id, m)));
+    _extras['codigos']!.text = detalhes?.codigos.join('\n') ?? '';
+    _extras['referencias']!.text = detalhes?.referencias.join('\n') ?? '';
+    _extras['etiquetas']!.text = detalhes?.etiquetas.join('\n') ?? '';
+    _extras['ficha']!.text = detalhes?.ficha.join('\n') ?? '';
     _marcaController.text = detalhes?.marca ?? '';
     _fabricanteController.text = detalhes?.fabricante ?? '';
 
@@ -1007,7 +1576,7 @@ class _CadastroProdutoMobileScreenState
     final categoria = await showDialog<CategoriaCatalogoModel>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => NovaCategoriaProdutoDialog(api: _categoriaApiClient, tipo: _tipoSelecionado),
+      builder: (_) => NovaCategoriaProdutoDialog(api: _categoriaApiClient, tipo: _tipoSelecionado, pai: _categoriaSelecionadaEncontrada),
     );
     if (!mounted || categoria == null) return;
     setState(() {
@@ -1093,13 +1662,21 @@ class _CadastroProdutoMobileScreenState
         precoVenda: _precoVendaController.text,
         produtoTemComissaoEspecial: _produtoTemComissaoEspecial,
         valorComissao: _valorComissaoController.text,
-        quantidadeEntrada: _entrada && !_servicoAtual && _controlaEstoque && _pode('ESTOQUE_INICIAL') ? _quantidadeEntradaController.text : '',
+        quantidadeEntrada: _kit.simples && _entrada && !_servicoAtual && _controlaEstoque && _pode('ESTOQUE_INICIAL') ? _quantidadeEntradaController.text : '',
         valorCusto: _custoEditavel ? _valorCustoController.text : '',
         valorVendaEntrada: _precoVendaController.text,
         imagens: _imagensParaEnvio,
         numberFormat: _numberFormat(),
         tipoCadastro: _tipoCadastro,
         descricao: _descricaoController.text,
+        entregaDigital: _kit.tipo=='DIGITAL'?_kit.entrega:null,
+        estrutura: _servicoAtual ? 'SIMPLES' : _kit.tipo,
+        componentes: _servicoAtual ? const [] : _kit.componentes(_numberFormat()),
+        compatibilidades: _servicoAtual ? const [] : _modelos.values.toList(),
+        codigos: _linhas('codigos'),
+        referencias: _linhas('referencias'),
+        etiquetas: _linhas('etiquetas'),
+        ficha: _linhas('ficha'),
         codigoInterno: _codigoInternoController.text,
         marca: _marcaController.text,
         fabricante: _fabricanteController.text,
@@ -1122,8 +1699,13 @@ class _CadastroProdutoMobileScreenState
     );
   }
 
-  Future<void> _salvar() async {
+  Future<void> _salvar({bool fechar = false}) async {
+    if (_ocupadoNaSaida) return;
     if (!_validarTamanhos()) return;
+    if (!_servicoAtual && !_kit.valido(_numberFormat())) {
+      _notificar('kitComponentRequired');
+      return;
+    }
     if (_nomeController.text.trim().isEmpty ||
         (!_servicoAtual && campoCodigo.text.trim().isNotEmpty && campoCodigo.text.trim()!=codigoOriginal && !gtinValido(campoCodigo.text.trim()))) {
       setState(()=>_etapaAtual=0);_notificar('invalid');return;
@@ -1139,6 +1721,24 @@ class _CadastroProdutoMobileScreenState
     }
     if(_produtoTemComissaoEspecial && (_numero(_valorComissaoController)??0)<=0){
       setState((){_tipoCadastro='COMPLETO';_etapaAtual=2;});_notificar('invalid');return;
+    }
+    for (final chave in _extras.keys) {
+      final erro = _erroExtras(chave);
+      if (erro != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_rotulo(chave)} · $erro')));
+        return;
+      }
+    }
+    if (!_isModoEdicao && !_servicoAtual) {
+      if (_obrigatorios.contains('exigirCategoria') && (_categoriaSelecionadaId ?? '').isEmpty) {
+        _notificar('exigirCategoria'); return;
+      }
+      if (_obrigatorios.contains('exigirMarca') && _marcaController.text.trim().isEmpty) {
+        _notificar('exigirMarca'); return;
+      }
+      if (!_comGrade && _obrigatorios.contains('exigirGtin') && campoCodigo.text.trim().isEmpty) {
+        _notificar('exigirGtin'); return;
+      }
     }
     if (!await _confirmarInativacao() || !mounted) return;
     if (!_formKey.currentState!.validate() || !_validarUnidade()) {
@@ -1159,18 +1759,27 @@ class _CadastroProdutoMobileScreenState
         throw StateError(context.t('pdv.empty.askAdmin'));
       }
       if (catalogo == null || erroUnidades) throw StateError(context.t('units.retry'));
-      final produto = _montarProduto()..conflitoRevisado=_conflitoRevisado;
+      if (_progressivo) {
+        if (!_servicoAtual && !await validarAntesDeAvancar()) return;
+        if (!mounted || !await _verificarSku() || !mounted) return;
+      }
+      await _guardarOriginais();
+      if (!mounted) return;
+      var produto = _montarProduto()..conflitoRevisado=_conflitoRevisado;
+      if (_comGrade) {
+        await _salvarGrade(produto);
+        return;
+      }
       if (_isModoEdicao) {
         await _produtoService.atualizarProduto(produto);
       } else {
-        final id = await _produtoService.cadastrarProduto(produto);
-        if (id != null && mounted)
-          widget.onCriado?.call(produto.copyWith(id: id));
+        produto = await _produtoService.cadastrarComIdentificacao(produto);
+        if (mounted) widget.onCriado?.call(produto);
       }
 
       if (!mounted) return;
 
-      await _sucesso(produto);
+      await _sucesso(produto, fechar: fechar);
     } on ProdutoVinculado {
       if(!mounted)return;
       final duplicar=await showDialog<bool>(context:context,builder:(ctx)=>catalogDialog(
@@ -1181,7 +1790,7 @@ class _CadastroProdutoMobileScreenState
       if(duplicar==true&&mounted){
         final p=_montarProduto();
         final copia=ProdutoModel.fromJson({...p.toJson(),'id':null,'objEntradaSaidaProduto':[],
-          'codigoDeBarras':'','detalhes':{...?p.detalhes?.toJson(),'codigoInterno':''},'imagens':[]});
+          'codigoDeBarras':'','detalhes':{...?p.detalhes?.toJson(),'codigoInterno':'','codigos':[]},'imagens':[]});
         final salvo=await Navigator.of(context).push<bool>(MaterialPageRoute(builder:(_)=>CadastroProdutoMobileScreen(produtoParaEdicao:copia,tipoInicial:p.tipoProduto)));
         if(salvo==true&&mounted){_saiu=true;Navigator.pop(context,true);}
       }
@@ -1206,7 +1815,11 @@ class _CadastroProdutoMobileScreenState
       if(!mounted)return;
       if(!await _verificarSku()){
         if(mounted){setState(()=>_etapaAtual=0);_focoSku.requestFocus();}
-      }else{await corrigirConflito(conflito);}
+      } else if (_linhas('codigos').isNotEmpty) {
+        _notificar('duplicados');
+      } else {
+        await corrigirConflito(conflito);
+      }
     } catch (e) {
       if (!mounted) return;
 
@@ -1309,8 +1922,7 @@ class _CadastroProdutoMobileScreenState
     try {
       final XFile? arquivo = await _imagePicker.pickImage(
         source: source,
-        imageQuality: 82,
-        maxWidth: 1600,
+
       );
 
       if (arquivo == null) {
@@ -1321,27 +1933,15 @@ class _CadastroProdutoMobileScreenState
         return;
       }
 
-      final bytes = await arquivo.readAsBytes();
-
+      final imagem = await prepararFotoProduto(arquivo);
       if (!mounted) return;
-
-      if (bytes.isEmpty) {
-        throw Exception('Arquivo vazio.');
-      }
-
-      final nomeArquivo = arquivo.name.trim().isEmpty
-          ? 'produto-${DateTime.now().millisecondsSinceEpoch}.jpg'
-          : arquivo.name.trim();
-
+      final bytes = base64Decode(imagem.imagemBase64!);
       setState(() {
+        _slotSelecionadoIndex = slotIndex;
         final slot = _imagemSlots[slotIndex];
         _alterado=true;
         slot.previewBytes = bytes;
-        slot.image = ProdutoImagemModel(
-          origem: 'UPLOAD',
-          nomeArquivo: nomeArquivo,
-          imagemBase64: base64Encode(bytes),
-        );
+        slot.image = imagem;
         slot.isLoading = false;
       });
     } catch (_) {
@@ -1365,18 +1965,93 @@ class _CadastroProdutoMobileScreenState
     }
   }
 
+  int get _livre => _imagemSlots.indexWhere((s) => s.image == null);
+
+  Future<void> _adicionarFotos() async {
+    if (_ocupadoNaSaida || _livre < 0) return;
+    final inicio = _livre;
+    final slot = _imagemSlots[inicio];
+    setState(() => slot.isLoading = true);
+    try {
+      final novas = await adicionarFotos(ImagePicker(), _imagemSlots.where((s) => s.image == null).length);
+      if (!mounted || novas.isEmpty) return;
+      setState(() {
+        for (final foto in novas) {
+          final destino = _imagemSlots[_livre];
+          destino.image = foto;
+          destino.previewBytes = base64Decode(foto.imagemBase64!);
+        }
+        _slotSelecionadoIndex = inicio;
+        _alterado = true;
+      });
+    } on FormatException {
+      _notificar('fotosLimite');
+    } catch (_) {
+      _notificar('retry');
+    } finally {
+      if (mounted) setState(() => slot.isLoading = false);
+    }
+  }
+
+  Future<void> _guardarOriginais() async {
+    for (final slot in _imagemSlots) {
+      final foto=slot.image;
+      if (foto==null || foto.originalBase64==null || foto.originalId!=null) continue;
+      final salva=await guardarOriginalProduto(foto,_produtoService,_servicoAtual?'SERVICO':'PRODUTO');
+      if (!mounted || !identical(foto,slot.image)) throw StateError('photos.changed');
+      slot.image=salva;
+    }
+  }
+
+  Future<void> _ajustarFoto() async {
+    if (_ocupadoNaSaida) return;
+    final slot = _slotSelecionado;
+    setState(() => slot.isLoading = true);
+    try {
+      final foto = await ajustarFotoProduto(context, slot.image!,api:_produtoService,
+          tipo:_servicoAtual?'SERVICO':'PRODUTO');
+      if (foto != null && mounted) {
+        setState(() {
+          slot.image = foto;
+          slot.previewBytes = base64Decode(foto.imagemBase64!);
+          _alterado = true;
+        });
+      }
+    } catch (_) {
+      _notificar('retry');
+    } finally {
+      if (mounted) setState(() => slot.isLoading = false);
+    }
+  }
+
+  void _moverFoto(int destino) {
+    if (_ocupadoNaSaida) return;
+    setState(() {
+      final ordem = _imagemSlots.toList();
+      ordem.insert(destino, ordem.removeAt(_slotSelecionadoIndex));
+      _imagemSlots.setAll(0, ordem);
+      _slotSelecionadoIndex = destino;
+      _alterado = true;
+    });
+  }
+
   void _removerImagemDoSlot(int slotIndex) {
+    if (_ocupadoNaSaida) return;
     if (_isLoading || slotIndex < 0 || slotIndex >= _maxImageSlots) {
       return;
     }
 
     setState(() {
       _alterado=true;
-      _imagemSlots[slotIndex].reset();
+      final ordem = _imagemSlots.toList()..removeAt(slotIndex);
+      _imagemSlots.setAll(0, [...ordem, _ProdutoImagemSlot()]);
+      if (_slotSelecionado.image == null && _slotSelecionadoIndex > 0) _slotSelecionadoIndex--;
     });
   }
 
   void _abrirOpcoesImagem() {
+    if (_ocupadoNaSaida) return;
+    if (_slotSelecionado.image == null) { _adicionarFotos(); return; }
     final slot = _slotSelecionado;
 
     showModalBottomSheet<void>(
@@ -1407,7 +2082,7 @@ class _CadastroProdutoMobileScreenState
                 SizedBox(height: 12),
                 _ImageActionTile(
                   icon: Icons.photo_camera_outlined,
-                  title: _t('produto.mobile.takePhoto', 'Tirar foto'),
+                  title: _t('produto.mobile.changeImage', 'Trocar'),
                   subtitle: _t(
                     'produto.mobile.takePhotoSubtitle',
                     'Usar a câmera do dispositivo.',
@@ -1423,10 +2098,7 @@ class _CadastroProdutoMobileScreenState
                 SizedBox(height: 10),
                 _ImageActionTile(
                   icon: Icons.upload_file_outlined,
-                  title: _t(
-                    'produto.mobile.uploadFromGallery',
-                    'Enviar da galeria',
-                  ),
+                  title: _t('produto.web.changeImage', 'Trocar imagem'),
                   subtitle: _t(
                     'produto.mobile.uploadFromGallerySubtitle',
                     'Escolher uma imagem salva no aparelho.',
@@ -1956,41 +2628,32 @@ class _CadastroProdutoMobileScreenState
           _buildImagemAtiva(slot),
           if(_slotSelecionadoIndex>0 && slot.image!=null)
             TextButton.icon(icon:const Icon(Icons.star_outline),label:Text(_rotulo('setPrimary')),
-              onPressed:()=>setState((){
-                final primeiro=_imagemSlots.first;
-                _imagemSlots[0]=_imagemSlots[_slotSelecionadoIndex];
-                _imagemSlots[_slotSelecionadoIndex]=primeiro;
-                _slotSelecionadoIndex=0;_alterado=true;
-              })),
+              onPressed: _ocupadoNaSaida ? null : () => _moverFoto(0)),
+          Wrap(children: [
+            if (ajustavel(_slotSelecionado.image))
+              TextButton.icon(onPressed: _ocupadoNaSaida ? null : _ajustarFoto,
+                icon: const Icon(Icons.crop), label: Text(_rotulo('ajustarFoto'))),
+            if (_slotSelecionado.image != null && _slotSelecionadoIndex > 0)
+              IconButton(tooltip: _rotulo('esquerda'), icon: const Icon(Icons.arrow_back),
+                onPressed: _ocupadoNaSaida ? null : () => _moverFoto(_slotSelecionadoIndex-1)),
+            if (_slotSelecionado.image != null && _slotSelecionadoIndex + 1 < _imagensParaEnvio.length)
+              IconButton(tooltip: _rotulo('direita'), icon: const Icon(Icons.arrow_forward),
+                onPressed: _ocupadoNaSaida ? null : () => _moverFoto(_slotSelecionadoIndex+1)),
+          ]),
           SizedBox(height: 12),
           Wrap(
             spacing: 10,
             runSpacing: 10,
             children: [
-              FilledButton.icon(
-                onPressed: _isLoading || slot.isLoading
-                    ? null
-                    : () => _selecionarImagem(
-                        ImageSource.camera,
-                        _slotSelecionadoIndex,
-                      ),
-                icon: Icon(Icons.photo_camera_outlined),
-                label: Text(_t('produto.mobile.takePhoto', 'Tirar foto')),
-              ),
-              OutlinedButton.icon(
-                onPressed: _isLoading || slot.isLoading
-                    ? null
-                    : () => _selecionarImagem(
-                        ImageSource.gallery,
-                        _slotSelecionadoIndex,
-                      ),
-                icon: Icon(Icons.upload_file_outlined),
-                label: Text(
-                  slot.image == null
-                      ? _t('produto.mobile.uploadShort', 'Upload')
-                      : _t('produto.mobile.changeImage', 'Trocar'),
-                ),
-              ),
+              FilledButton.icon(onPressed: _ocupadoNaSaida || _livre < 0 ? null : _adicionarFotos,
+                icon: const Icon(Icons.add_photo_alternate_outlined), label: Text(context.t('produto.catalogo.addPhoto'))),
+              OutlinedButton.icon(onPressed: _ocupadoNaSaida || _livre < 0 ? null :
+                () => _selecionarImagem(ImageSource.camera, _livre),
+                icon: const Icon(Icons.photo_camera_outlined), label: Text(_t('produto.mobile.takePhoto', 'Tirar foto'))),
+              if (slot.image != null)
+                OutlinedButton.icon(onPressed: _ocupadoNaSaida ? null :
+                  () => _selecionarImagem(ImageSource.gallery, _slotSelecionadoIndex),
+                  icon: const Icon(Icons.swap_horiz), label: Text(_t('produto.mobile.changeImage', 'Trocar'))),
               if (slot.image != null)
                 TextButton.icon(
                   onPressed: _isLoading || slot.isLoading
@@ -2022,13 +2685,14 @@ class _CadastroProdutoMobileScreenState
   Future<void> _buscarArte() async {
     final nome=_nomeController.text.trim();
     if(nome.isEmpty||_buscandoArte)return;
+    final termo = _buscaFoto.text.trim();
     final client=createHttpClient();
     setState(()=>_buscandoArte=true);
     try{
       final r=await HttpImagemSugestaoApiClient().buscarSugestoes(ImagemSugestaoRequest(
-        titulo:nome,descricao:_modeloController.text.trim(),categoria:_categoriaSelecionadaNome??_grupoController.text.trim(),
+        titulo:termo.isEmpty ? nome : termo,descricao:_modeloController.text.trim(),categoria:_categoriaSelecionadaNome??_grupoController.text.trim(),
         tipo:_servicoAtual?'servico':'produto',quantidade:6),httpClient:client);
-      if(mounted&&nome==_nomeController.text.trim())setState(()=>_sugestoes=r.imagens);
+      if(mounted && nome==_nomeController.text.trim() && termo==_buscaFoto.text.trim())setState(()=>_sugestoes=r.imagens);
     }catch(_){if(mounted)_notificar('retry');}
     finally{client.close();if(mounted)setState(()=>_buscandoArte=false);}
   }
@@ -2038,7 +2702,7 @@ class _CadastroProdutoMobileScreenState
     canGenerate:!_isLoading&&_nomeController.text.trim().isNotEmpty,
     sugestoes:_sugestoes,errorMessage:null,usedSuggestionIds:_imagemSlots.map((s)=>s.image?.sugestaoId).whereType<int>().toSet(),
     onGerarSugestoes:_buscarArte,onSelecionarSugestao:(s)async{
-      if(!await _confirmarFoto(s.urlAlta)||!mounted)return;
+      if(!await _confirmarFoto(s.urlAlta)||!mounted||_ocupadoNaSaida)return;
       final i=_imagemSlots.indexWhere((slot)=>slot.image==null);
       if(i<0){_notificar('invalid');return;}
       setState((){
@@ -3155,6 +3819,23 @@ class _CadastroProdutoMobileScreenState
   }
 
   List<Widget> _conteudoDaEtapa() {
+    if (_progressivo) {
+      return [
+        if (!_isModoEdicao && !_alterado) TextButton.icon(onPressed: _recuperar,
+          icon: const Icon(Icons.history), label: Text(_rotulo('drafts'))),
+        _buildFotoCard(),
+        ValueListenableBuilder(valueListenable: _nomeController,
+          builder: (_, nome, __) => nome.text.trim().isEmpty ? const SizedBox.shrink() : Column(children: [_refinarFotos(), _sugestoesCard()])),
+        const SizedBox(height: 16), _buildDadosPrincipaisCard(),
+        const SizedBox(height: 16), _estruturaProduto(), _comercialCatalogo(), _saldoAtual(), if (_kit.simples) _variacoes(),
+            if (!_servicoAtual) _compatibilidade(),
+        _catalogCard(child: ExpansionTile(title: Text(_rotulo('maisDetalhes')),
+          initiallyExpanded: _obrigatorios.contains('exigirMarca'),
+          children: [_buildDetalhesComplementaresCard(), _fichaDaCategoria(), for (final k in _extras.keys) _lista(k)])),
+        _regrasDoItem(_expansivel('produto.journey.operationalRulesTitle', _buildRegrasOperacionaisCard())),
+        _expansivel('produto.journey.fiscalTitle', _buildDadosFiscaisCard()),
+      ];
+    }
     if (_etapaAtual == 0) {
       return <Widget>[
         _buildFotoCard(), const SizedBox(height: 16),
@@ -3210,7 +3891,7 @@ class _CadastroProdutoMobileScreenState
 
   void _voltarEtapa() {
     FocusScope.of(context).unfocus();
-    if (_etapaAtual > 0) {
+    if (!_progressivo && _etapaAtual > 0) {
       setState(() => _etapaAtual--);
     } else {
       _sair();
@@ -3303,7 +3984,7 @@ class _CadastroProdutoMobileScreenState
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 112),
                   children: [
-                      if (_jornadaIniciada)
+                      if (!_progressivo && _jornadaIniciada)
                     _buildStaggeredEntry(
                       delay: Duration(milliseconds: 60),
                       child: AnimatedBuilder(
@@ -3313,7 +3994,7 @@ class _CadastroProdutoMobileScreenState
                       ),
                     ),
                     SizedBox(height: 16),
-                    _buildStaggeredEntry(
+                    if (!_progressivo) _buildStaggeredEntry(
                       delay: Duration(milliseconds: 110),
                       child: _buildTipoCadastroControl(),
                     ),
@@ -3374,19 +4055,25 @@ class _CadastroProdutoMobileScreenState
                   child: OutlinedButton(
                     onPressed: _isLoading ? null : _voltarEtapa,
                     child: Text(
-                      _etapaAtual == 0
+                      _progressivo || _etapaAtual == 0
                           ? _t('common.cancel', 'Cancelar')
                           : _t('common.back', 'Voltar'),
                     ),
                   ),
                 ),
+                if (_progressivo && _isModoEdicao)
+                  IconButton(tooltip: _rotulo('desfazer'), icon: const Icon(Icons.undo),
+                    onPressed: _ocupadoNaSaida ? null : _desfazer)
+                else if (_progressivo && widget.onCriado == null)
+                  IconButton(tooltip: _rotulo('fecharCadastro'), icon: const Icon(Icons.save_alt),
+                    onPressed: _ocupadoNaSaida ? null : () => _salvar(fechar: true)),
                 SizedBox(width: 12),
                 Expanded(
                   flex: 2,
                   child: FilledButton.icon(
                     onPressed: _isLoading
                         ? null
-                        : (_etapaAtual == _totalEtapas - 1
+                        : (_progressivo || _etapaAtual == _totalEtapas - 1
                               ? _salvar
                               : _avancarEtapa),
                     icon: _isLoading
@@ -3399,14 +4086,14 @@ class _CadastroProdutoMobileScreenState
                             ),
                           )
                         : Icon(
-                            _etapaAtual == _totalEtapas - 1
+                            _progressivo || _etapaAtual == _totalEtapas - 1
                                 ? Icons.save_outlined
                                 : Icons.arrow_forward_rounded,
                           ),
                     label: Text(
                       _isLoading
                           ? _t('common.saving', 'Salvando...')
-                          : (_etapaAtual < _totalEtapas - 1
+                          : (!_progressivo && _etapaAtual < _totalEtapas - 1
                                 ? _t('common.continue', 'Continuar')
                                 : (_isModoEdicao
                                       ? _t(
@@ -3769,7 +4456,7 @@ class _CategoriaSelectorSheetState extends State<_CategoriaSelectorSheet> {
     return widget.categories
         .where((CategoriaCatalogoModel categoria) {
           return _normalize(
-            '${categoria.nome} ${categoria.descricao}',
+            '${categoria.caminho(widget.categories)} ${categoria.descricao}',
           ).contains(normalizedQuery);
         })
         .toList(growable: false);
@@ -3870,7 +4557,7 @@ class _CategoriaSelectorSheetState extends State<_CategoriaSelectorSheet> {
                     child: _SelectionOptionTile(
                       icon: Icons.sell_outlined,
                       title: categoria.ativo
-                          ? categoria.nome
+                          ? categoria.caminho(widget.categories)
                           : '${categoria.nome} (${widget.inactiveLabel})',
                       subtitle: subtitle,
                       selected: selected,

@@ -328,12 +328,30 @@ class ProdutoService {
     return null;
   }
 
-  Future<String?> cadastrarProduto(ProdutoModel produto) async {
-    final url = Uri.parse(endpointCadastro);
-    final authService = AuthService();
-    final token = await authService.getAccessToken();
-    final empresaId = await authService.getEmpresaId();
+  Future<String?> cadastrarProduto(ProdutoModel produto) async =>
+      (await cadastrarComIdentificacao(produto)).id;
 
+  Future<ProdutoModel> cadastrarComIdentificacao(ProdutoModel produto) async {
+    final auth = AuthService();
+    return _inserir(produto, await auth.getAccessToken(), await auth.getEmpresaId());
+  }
+
+  Stream<ProdutoModel> cadastrarGrade(Iterable<ProdutoModel> itens) async* {
+    final auth = AuthService();
+    final empresa = await auth.getEmpresaId();
+    final autor = await auth.getUserId();
+    if (empresa == null || autor == null) throw StateError('catalogo.sessao');
+    for (final item in itens) {
+      final token = await auth.getAccessToken();
+      if (autor != await auth.getUserId() || empresa != await auth.getEmpresaId()) {
+        throw StateError('catalogo.sessao');
+      }
+      yield await _inserir(item, token, empresa);
+    }
+  }
+
+  Future<ProdutoModel> _inserir(ProdutoModel produto, String? token, String? empresaId) async {
+    final url = Uri.parse(endpointCadastro);
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'idUnicoDaEmpresa': empresaId ?? '',
@@ -356,16 +374,14 @@ class ProdutoService {
         throw Exception('Erro ao cadastrar produto: ${response.statusCode}');
       }
 
-      if (response.body.isEmpty) {
-        return null;
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map || decoded['id'] is! String || (decoded['id'] as String).isEmpty) {
+        throw const FormatException('catalogo.id');
       }
-
-      final dynamic decoded = jsonDecode(response.body);
-      if (decoded is Map<String, dynamic>) {
-        return decoded['id']?.toString();
-      }
-
-      return null;
+      return produto.copyWith(id: decoded['id'], detalhes: ProdutoDetalhesModel.fromJson({
+        ...?produto.detalhes?.toJson(),
+        'codigoInterno': decoded['sku'] ?? produto.sku,
+      }));
     } catch (e) {
       print('❌ Erro no cadastro: $e');
       rethrow;

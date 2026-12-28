@@ -2912,6 +2912,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     setState(() => _registrandoReceberDepois = true);
     try {
       if (_vendaNaoLiquidadaPossuiAlteracoesNosItens) {
+        if (!await conferirSaldoVenda(context,cestaRevisada(venda.idOperacaoApp,
+            _montarItensDaVendaParaOperacao())) || !mounted) { return; }
         await _vendaNaoLiquidadaApiClient.salvarItens(venda, _montarItensVendaNaoLiquidadaDoPdv());
       }
       if (!mounted) return;
@@ -3067,6 +3069,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         receberDepois: true,
       );
 
+      if (!mounted || !await conferirSaldoVenda(context,input) || !mounted) return;
       await _operacaoService.finalizarVenda(input);
       _autorizada.encerrar(manter:true);
 
@@ -3310,6 +3313,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
 
       return <String, dynamic>{
         'vendaLocal':_autorizada.id,
+        'digital': produto['produtoOriginal'] is ProdutoModel &&
+            (produto['produtoOriginal'] as ProdutoModel).detalhes?.estrutura=='DIGITAL',
         'id': produto['id'],
         'codigo': produto['codigo'],
         'nome': produto['nome'] ?? '',

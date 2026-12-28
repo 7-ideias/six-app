@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
 import 'package:sixpos/core/services/lote_vendas_service.dart';
 import 'package:sixpos/data/models/plano_recebimento.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
@@ -73,6 +74,7 @@ class PdvMobileScreen extends StatefulWidget {
     super.key,
     this.vendaNaoLiquidada,
     this.operacaoService,
+    this.conferirSaldo = conferirSaldoVenda,
     this.caixaService,
     this.vendaNaoLiquidadaApiClient,
     this.productSelectionLauncher,
@@ -89,6 +91,7 @@ class PdvMobileScreen extends StatefulWidget {
 
   final VendaNaoLiquidadaModel? vendaNaoLiquidada;
   final OperacaoService? operacaoService;
+  final Future<bool> Function(BuildContext, OperacaoVendaInput) conferirSaldo;
   final CaixaService? caixaService;
   final VendaNaoLiquidadaApiClient? vendaNaoLiquidadaApiClient;
   final PdvMobileProductSelectionLauncher? productSelectionLauncher;
@@ -594,6 +597,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
     _itens.add(
       _VendaItemMobile(
         idProduto: idProduto,
+        digital: produto.detalhes?.estrutura=='DIGITAL',
         nome: produto.nomeProduto,
         valorUnitario: produto.precoVenda,
         quantidade: 1,
@@ -744,6 +748,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       }
       setState(() => _enviando = true);
       try {
+        if (!await widget.conferirSaldo(context,cestaRevisada(venda.idOperacaoApp,
+            _itens.map((i)=>i.toInput()).toList())) || !mounted) { return; }
         await _vendaNaoLiquidadaApiClient.salvarItens(venda, _itens.map((i) => i.toVendaNaoLiquidadaItem()).toList());
         await _vincularExecucoesPendentesAVendaExistente(venda);
 
@@ -890,7 +896,14 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
         receberDepois: receberDepois,
       );
 
-      await _operacaoService.finalizarVenda(input);
+      if (!mounted || !await widget.conferirSaldo(context,input) || !mounted) return;
+      final concluida = await _operacaoService.finalizarVenda(input);
+      if (!receberDepois) {
+        for (final item in _itens.where((i)=>i.digital).toList()) {
+          if (!mounted) return;
+          await entregarProdutoDigital(context,item.idProduto,item.nome,concluida.uuid);
+        }
+      }
       if (!mounted) return;
       await widget.onSaleCompleted?.call();
       if (!mounted) return;
@@ -908,6 +921,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
     final venda = widget.vendaNaoLiquidada!;
     setState(() => _enviando = true);
     try {
+      if (_itensRevisados && (!await widget.conferirSaldo(context,cestaRevisada(venda.idOperacaoApp,
+          _itens.map((i)=>i.toInput()).toList())) || !mounted)) { return; }
       await ControleRecebimento.executar(
         referencia: lote?.agrupado == true ? 'LOTE:${venda.idCliente}' : 'VENDA:${venda.idRecebimento}',
         saldo: lote == null ? venda.valorAberto : lote.saldo/100,
@@ -3199,6 +3214,7 @@ class _VendaItemMobile {
     required this.quantidade,
     required this.ehServico,
     this.imagemProduto,
+    this.digital=false,
   });
 
   factory _VendaItemMobile.fromVendaNaoLiquidadaItem(
@@ -3219,6 +3235,7 @@ class _VendaItemMobile {
   final double valorUnitario;
   final int quantidade;
   final bool ehServico;
+  final bool digital;
   final String? imagemProduto;
 
 
@@ -3226,6 +3243,7 @@ class _VendaItemMobile {
     return _VendaItemMobile(
       idProduto: idProduto,
       nome: nome,
+      digital: digital,
       valorUnitario: preco ?? valorUnitario,
       quantidade: quantidade ?? this.quantidade,
       ehServico: ehServico,

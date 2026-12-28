@@ -192,7 +192,7 @@ class _CentralWebState extends State<_CentralWeb> with EstadoCentral<_CentralWeb
             const SizedBox(width: 12),
           ],
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${d["nome"]} × ${d["quantidade"]}', style: Theme.of(context).textTheme.titleMedium),
+            Text(tituloPedido(context,d), style: Theme.of(context).textTheme.titleMedium),
             Text([d['loja'] ?? context.t('six.company'), d['sku'], d['gtin']].where((s) => s != null && s != '').join(' · ')),
           ])),
         ]),

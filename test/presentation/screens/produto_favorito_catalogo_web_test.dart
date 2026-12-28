@@ -22,10 +22,9 @@ import 'package:sixpos/sub_painel_cadastro_produto_web.dart';
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      'accessToken': 'token-test',
-      'idUnicoDaEmpresa': 'empresa-test',
-    });
+    // Os serviços do formulário são injetados. Uma sessão global aqui faria
+    // o cabeçalho tentar renovar um token pela rede no navegador.
+    SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
   Future<_FakeProdutoService> montarFormulario(
@@ -86,7 +85,7 @@ void main() {
     final escolha = find.text('Selecione a unidade de medida');
     expect(escolha, findsOneWidget);
     expect(find.text('Unidade (UN)'), findsNothing);
-    await tester.enterText(find.byType(TextFormField).at(1), 'Teste');
+    await tester.enterText(find.byType(TextFormField).first, 'Teste');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
@@ -111,39 +110,22 @@ void main() {
     expect(find.text('Unidade (UN)'), findsWidgets);
     expect(find.byTooltip('Marcar como favorito'), findsOneWidget);
     expect(find.byTooltip('Disponibilizar para catálogo'), findsOneWidget);
-    expect(find.text('Qualidade do cadastro'), findsOneWidget);
+    expect(find.text('Mais detalhes'), findsOneWidget);
     expect(find.text('Pronto para envio'), findsNothing);
 
     await tester.tap(find.byTooltip('Marcar como favorito'));
     await tester.pump();
     expect(find.text('Favorito ativado'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
 
     await tester.tap(find.byTooltip('Disponibilizar para catálogo'));
     await tester.pump();
     expect(find.text('Disponível para catálogo ativado'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
 
-    await tester.tap(find.text('Continuar'));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.byKey(const ValueKey<String>('produto-tipo-cadastro-compacto-web')),
-      findsOneWidget,
-    );
+    expect(find.text('Continuar'), findsNothing);
     expect(find.text('Como deseja cadastrar?'), findsNothing);
-
-    await tester.tap(
-      find.byKey(const ValueKey<String>('produto-tipo-cadastro-compacto-web')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cadastro completo'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Etapa 1 de 5'), findsWidgets);
-
-    for (int etapa = 0; etapa < 4; etapa++) {
-      await tester.tap(find.text('Continuar'));
-      await tester.pumpAndSettle();
-    }
+    expect(find.text('Dados fiscais e contábeis'), findsOneWidget);
     final originalPicker = ImagePickerPlatform.instance;
     addTearDown(() => ImagePickerPlatform.instance = originalPicker);
     ImagePickerPlatform.instance = _GaleriaProduto();
@@ -157,7 +139,10 @@ void main() {
     final fotos = service.lastUpdatedProduct!.imagens!;
     expect(fotos, hasLength(2));
     expect(fotos.first.nomeArquivo, 'nova.png');
-    expect(fotos.first.toJson()['imagemBase64'], _png);
+    expect(service.original, _png);
+    expect(fotos.first.originalId, 'original-da-loja');
+    expect(fotos.first.toJson()['originalBase64'], isNull);
+    expect(base64Decode(fotos.first.imagemBase64!),isNotEmpty);
     expect(fotos.last.id, 'outra-foto');
     expect(service.lastUpdatedProduct?.favorito, isTrue);
     expect(service.lastUpdatedProduct?.disponivelParaCatalogo, isTrue);
@@ -216,6 +201,7 @@ class _FotoSelecionada extends XFile {
 }
 
 class _FakeProdutoService extends ProdutoService {
+  String? original;
   @override
   Future<dynamic> catalogo(String caminho, {
     String metodo = 'GET',
@@ -223,6 +209,10 @@ class _FakeProdutoService extends ProdutoService {
     Map<String, dynamic>? dados,
     String? empresa,
   }) async {
+    if (caminho == 'originais' && metodo == 'POST') {
+      original=dados?['conteudo'];
+      return {'id':'original-da-loja'};
+    }
     if (caminho == 'regras') return <String, dynamic>{};
     return <dynamic>[];
   }
