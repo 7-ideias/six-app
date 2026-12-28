@@ -801,7 +801,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final Color accent = _webHeaderAccentColor(colorScheme, tokens);
     final AppLocalizations? l10n = AppLocalizations.of(context);
-    final String tooltip = l10n?.aiAssistantAsk ?? 'Perguntar à IA';
+    final String tooltip = l10n?.aiAssistantAsk ?? 'Central de ajuda';
 
     return Tooltip(
       message: tooltip,
@@ -833,7 +833,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'IA',
+                  'CIDA',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: tokens.primaryText,
                     fontWeight: FontWeight.w700,
@@ -955,7 +955,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         minimum: const EdgeInsets.only(right: 4, bottom: 4),
         child: AiAssistantButton(
           onTap: _abrirAssistenteIA,
-          label: l10n?.aiAssistantMinimizedLabel ?? 'Lis minimizada',
+          label: l10n?.aiAssistantMinimizedLabel ?? 'CIDA minimizada',
           tooltip:
               l10n?.aiAssistantMinimizedTooltip ??
               'Abrir assistente minimizado',

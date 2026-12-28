@@ -1,3 +1,4 @@
+import '../../models/help_summary.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
 
@@ -104,6 +105,14 @@ class ChatSuporteApiClient {
             );
     _validar(response, {200});
     return jsonDecode(_body(response)) == true;
+  }
+
+  Future<HelpSummary> resumo() async {
+    final response = await _httpClient
+        .get(_uri('$_base/resumo'), headers: await _headers())
+        .timeout(const Duration(seconds: 10));
+    _validar(response, {200});
+    return HelpSummary.fromJson(_jsonObject(response));
   }
 
   Future<ChatSuporteConversaModel> buscarMinhaConversa() async {

@@ -114,16 +114,142 @@ abstract class AppLocalizations {
   /// **'Fast checkout service, item inclusion and sale closing.'**
   String get pdvQuickServiceDescription;
 
+  /// No description provided for @helpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Help center'**
+  String get helpTitle;
+
+  /// No description provided for @helpWelcome.
+  ///
+  /// In en, this message translates to:
+  /// **'How can we help?'**
+  String get helpWelcome;
+
+  /// No description provided for @helpAi.
+  ///
+  /// In en, this message translates to:
+  /// **'CIDA · AI'**
+  String get helpAi;
+
+  /// No description provided for @helpTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Human support'**
+  String get helpTeam;
+
+  /// No description provided for @helpAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask CIDA'**
+  String get helpAsk;
+
+  /// No description provided for @helpContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact the team'**
+  String get helpContact;
+
+  /// No description provided for @helpAiInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Get help using SixoApp from our AI.'**
+  String get helpAiInfo;
+
+  /// No description provided for @helpTeamInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk directly to a member of our team.'**
+  String get helpTeamInfo;
+
+  /// No description provided for @helpAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Team available'**
+  String get helpAvailable;
+
+  /// No description provided for @helpAway.
+  ///
+  /// In en, this message translates to:
+  /// **'Team away. Leave a message.'**
+  String get helpAway;
+
+  /// No description provided for @helpUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Availability unknown'**
+  String get helpUnknown;
+
+  /// No description provided for @helpRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent conversations'**
+  String get helpRecent;
+
+  /// No description provided for @helpShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Add CIDA chat to draft'**
+  String get helpShare;
+
+  /// No description provided for @helpMe.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get helpMe;
+
+  /// No description provided for @helpGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Guide'**
+  String get helpGuide;
+
+  /// No description provided for @helpGuidePdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Share a PDF'**
+  String get helpGuidePdf;
+
+  /// No description provided for @helpGuideService.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical service'**
+  String get helpGuideService;
+
+  /// No description provided for @helpGuideProducts.
+  ///
+  /// In en, this message translates to:
+  /// **'Products and services'**
+  String get helpGuideProducts;
+
+  /// No description provided for @helpGuideClients.
+  ///
+  /// In en, this message translates to:
+  /// **'Customers'**
+  String get helpGuideClients;
+
+  /// No description provided for @helpGuideFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Finances'**
+  String get helpGuideFinance;
+
+  /// No description provided for @helpGuidePermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get helpGuidePermissions;
+
   /// No description provided for @aiAssistantAsk.
   ///
   /// In en, this message translates to:
-  /// **'Ask AI'**
+  /// **'Help center'**
   String get aiAssistantAsk;
 
   /// No description provided for @aiAssistantHint.
   ///
   /// In en, this message translates to:
-  /// **'How can I help today?'**
+  /// **'Ask CIDA'**
   String get aiAssistantHint;
 
   /// No description provided for @aiAssistantSending.
@@ -195,7 +321,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAssistantWelcomeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Hi! I\'m Lis'**
+  /// **'Hi! I\'m CIDA'**
   String get aiAssistantWelcomeTitle;
 
   /// No description provided for @aiAssistantWelcomeSubtitle.
@@ -207,7 +333,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAssistantAvatarLabel.
   ///
   /// In en, this message translates to:
-  /// **'Assistant Lis avatar'**
+  /// **'Assistant CIDA avatar'**
   String get aiAssistantAvatarLabel;
 
   /// No description provided for @aiAssistantExpand.
@@ -237,7 +363,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAssistantMinimizedLabel.
   ///
   /// In en, this message translates to:
-  /// **'Lis minimized'**
+  /// **'CIDA minimized'**
   String get aiAssistantMinimizedLabel;
 
   /// No description provided for @aiAssistantMinimizedTooltip.
@@ -267,7 +393,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAssistantThinkingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Lis is analyzing'**
+  /// **'CIDA is analyzing'**
   String get aiAssistantThinkingTitle;
 
   /// No description provided for @aiAssistantThinkingSubtitle.

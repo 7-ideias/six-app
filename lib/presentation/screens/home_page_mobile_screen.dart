@@ -627,7 +627,9 @@ class _HomePageMobileState extends State<HomePageMobile> with NomesAtuais<HomePa
     return AiAssistantHost(
       modulo: 'geral',
       telaAtual: 'inicio_mobile',
-      onOpenSupport: podeAcessarSuporte ? _abrirChatSuporte : null,
+      onOpenSupport: podeAcessarSuporte && autorizacoes.ehSuperUsuario ? _abrirChatSuporte : null,
+      supportContentBuilder: podeAcessarSuporte && !autorizacoes.ehSuperUsuario
+          ? (_) => const ChatSuporteMobileScreen() : null,
       child: SixMobilePageShell(
         title: context.t('mobile.nav.home'),
         backgroundColor: _backgroundColor,
