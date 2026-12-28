@@ -1,3 +1,5 @@
+import '../components/support_atoms.dart';
+import 'support_desk_web.dart';
 import '../components/chat_suporte_avaliacao.dart';
 import '../components/mobile_motion.dart';
 import '../../data/services/chat_suporte/preparar_imagem_chat.dart';
@@ -87,7 +89,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _rota = ModalRoute.of(context);
-    _telaAtiva = TickerMode.of(context);
+    _telaAtiva = TickerMode.valuesOf(context).enabled;
   }
 
   String? _conversaVisivel() =>
@@ -106,6 +108,12 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
     )..addListener(_onProviderChanged);
     VisibilidadeChatSuporte.registrar(_conversaVisivel);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _provider.idioma(
+        Localizations.localeOf(context).languageCode,
+        context.read<LocaleSettingsProvider>().countryCode,
+        context.read<LocaleSettingsProvider>().timeZone,
+      );
       unawaited(_provider.initialize());
     });
   }
@@ -157,33 +165,37 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
         children: <Widget>[
           if (_provider.ehSuper || _provider.conversaSelecionada == null)
             SixWebDashboardHeader(
-            icon: Icons.support_agent_rounded,
-            title: _provider.ehSuper
-                ? context.t(
-                    'chatSupport.web.inboxTitle',
-                    fallback: 'Central de suporte',
-                  )
-                : context.t('chatSupport.title', fallback: 'Suporte'),
-            subtitle: _provider.ehSuper
-                ? context.t(
-                    'chatSupport.web.inboxSubtitle',
-                    fallback:
-                        'Atenda solicitações em tempo real e acompanhe o histórico.',
-                  )
-                : context.t(
-                    'chatSupport.web.subtitle',
-                    fallback:
-                        'Converse diretamente com a equipe de suporte SixoApp.',
+              icon: Icons.support_agent_rounded,
+              title:
+                  _provider.ehSuper
+                      ? context.t(
+                        'chatSupport.web.inboxTitle',
+                        fallback: 'Central de suporte',
+                      )
+                      : context.t('chatSupport.title', fallback: 'Suporte'),
+              subtitle:
+                  _provider.ehSuper
+                      ? context.t(
+                        'chatSupport.web.inboxSubtitle',
+                        fallback:
+                            'Atenda solicitações em tempo real e acompanhe o histórico.',
+                      )
+                      : context.t(
+                        'chatSupport.web.subtitle',
+                        fallback:
+                            'Converse diretamente com a equipe de suporte SixoApp.',
+                      ),
+              actions: <Widget>[
+                OutlinedButton.icon(
+                  onPressed: _provider.carregando ? null : _provider.atualizar,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(
+                    context.t('common.refresh', fallback: 'Atualizar'),
                   ),
-            actions: <Widget>[
-              OutlinedButton.icon(
-                onPressed: _provider.carregando ? null : _provider.atualizar,
-                icon: const Icon(Icons.refresh_rounded),
-                label: Text(context.t('common.refresh', fallback: 'Atualizar')),
-              ),
-            ],
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
+                ),
+              ],
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
           Expanded(child: _buildBody(context, tokens)),
         ],
       ),
@@ -227,9 +239,10 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
             padding: const EdgeInsets.all(16),
             child: _surface(
               tokens,
-              child: _provider.conversaSelecionada == null
-                  ? _buildInbox(context, tokens)
-                  : _buildConversation(context, tokens, compact: true),
+              child:
+                  _provider.conversaSelecionada == null
+                      ? _buildInbox(context, tokens)
+                      : _buildConversation(context, tokens, compact: true),
             ),
           );
         }
@@ -242,9 +255,10 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                 SizedBox(width: 370, child: _buildInbox(context, tokens)),
                 VerticalDivider(width: 1, color: tokens.divider),
                 Expanded(
-                  child: _provider.conversaSelecionada == null
-                      ? _buildNoSelection(context, tokens)
-                      : _buildConversation(context, tokens),
+                  child:
+                      _provider.conversaSelecionada == null
+                          ? _buildNoSelection(context, tokens)
+                          : _buildConversation(context, tokens),
                 ),
               ],
             ),
@@ -274,9 +288,35 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   }
 
   Widget _buildInbox(BuildContext context, WebThemeTokens tokens) {
+    final rows = _provider.conversas;
     return Column(
       children: <Widget>[
         _buildInboxSummary(context, tokens),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  initialValue: _provider.busca,
+                  maxLength: 100,
+                  onChanged: _provider.pesquisar,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    counterText: '',
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: context.t('supportDesk.search'),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: context.t('supportDesk.team'),
+                onPressed: () => openWebDesk(context, _provider),
+                icon: const Icon(Icons.manage_accounts_outlined),
+              ),
+            ],
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
           child: _buildFilters(context, tokens),
@@ -287,32 +327,35 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
             child: _buildError(context, tokens),
           ),
         Expanded(
-          child: _provider.conversas.isEmpty
-              ? _buildEmptyInbox(context, tokens)
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(10, 2, 10, 14),
-                  itemCount: _provider.conversas.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 5),
-                  itemBuilder: (BuildContext context, int index) =>
-                      _buildConversationTile(
-                        context,
-                        tokens,
-                        _provider.conversas[index],
-                      ),
-                ),
+          child:
+              _provider.conversas.isEmpty
+                  ? _buildEmptyInbox(context, tokens)
+                  : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(10, 2, 10, 14),
+                    itemCount: rows.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 5),
+                    itemBuilder:
+                        (BuildContext context, int index) =>
+                            _buildConversationTile(
+                              context,
+                              tokens,
+                              rows[index],
+                            ),
+                  ),
         ),
       ],
     );
   }
 
   Widget _buildInboxSummary(BuildContext context, WebThemeTokens tokens) {
-    final int waiting = _provider.conversas
-        .where(
-          (ChatSuporteConversaModel item) =>
-              item.status == ChatSuporteStatus.aguardandoSuporte,
-        )
-        .length;
-    final int unread = _provider.conversas.fold<int>(
+    final int waiting =
+        _provider.todas
+            .where(
+              (ChatSuporteConversaModel item) =>
+                  item.status == ChatSuporteStatus.aguardandoSuporte,
+            )
+            .length;
+    final int unread = _provider.todas.fold<int>(
       0,
       (int total, ChatSuporteConversaModel item) =>
           total + item.naoLidasPeloSuporte,
@@ -411,7 +454,9 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
             return ChoiceChip(
               selected: selected,
               onSelected: (_) => _provider.alterarFiltro(filter),
-              label: Text(_filterLabel(context, filter)),
+              label: Text(
+                '${_filterLabel(context, filter)} (${_provider.total(filter)})',
+              ),
               selectedColor: tokens.selectedBackground,
               backgroundColor: tokens.surface,
               side: BorderSide(
@@ -456,11 +501,12 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(15),
               border: Border.all(
-                color: selected
-                    ? tokens.selectedBorder
-                    : unread > 0
-                    ? tokens.info.withValues(alpha: 0.52)
-                    : Colors.transparent,
+                color:
+                    selected
+                        ? tokens.selectedBorder
+                        : unread > 0
+                        ? tokens.info.withValues(alpha: 0.52)
+                        : Colors.transparent,
               ),
             ),
             child: Row(
@@ -478,19 +524,22 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                               conversa.nomeSolicitante,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context,).textTheme.titleSmall
-                                  ?.copyWith(
-                                    color: tokens.primaryText,
-                                    fontWeight: unread > 0
+                              style: Theme.of(
+                                context,
+                              ).textTheme.titleSmall?.copyWith(
+                                color: tokens.primaryText,
+                                fontWeight:
+                                    unread > 0
                                         ? FontWeight.w900
                                         : FontWeight.w700,
-                                  ),
+                              ),
                             ),
                           ),
                           if (unread > 0) _unreadBadge(tokens, unread),
                         ],
                       ),
                       const SizedBox(height: 2),
+                      SupportPreview(conversa, _provider.minutos),
                       Text(
                         conversa.nomeEmpresa,
                         maxLines: 1,
@@ -542,39 +591,53 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
             child: _buildError(context, tokens),
           ),
         Expanded(
-          child: _provider.carregandoMensagens && _provider.mensagens.isEmpty
-              ? Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: SixBackendLoading.messages(
-                      title: context.t(
-                        'chatSupport.loading.messages',
-                        fallback: 'Buscando mensagens',
+          child:
+              _provider.carregandoMensagens && _provider.mensagens.isEmpty
+                  ? Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: SixBackendLoading.messages(
+                        title: context.t(
+                          'chatSupport.loading.messages',
+                          fallback: 'Buscando mensagens',
+                        ),
+                        subtitle: context.t(
+                          'chatSupport.loading.secureHistory',
+                          fallback: 'Carregando o histórico protegido.',
+                        ),
+                        compact: true,
+                        backgroundColor: tokens.surface,
+                        borderColor: tokens.cardBorder,
                       ),
-                      subtitle: context.t(
-                        'chatSupport.loading.secureHistory',
-                        fallback: 'Carregando o histórico protegido.',
-                      ),
-                      compact: true,
-                      backgroundColor: tokens.surface,
-                      borderColor: tokens.cardBorder,
                     ),
-                  ),
-                )
-              : _buildMessages(context, tokens),
+                  )
+                  : _buildMessages(context, tokens),
         ),
-        if (_provider.ehSuper && conversa.notaAtendimento != null &&
+        if (_provider.ehSuper &&
+            conversa.notaAtendimento != null &&
             conversa.status == ChatSuporteStatus.encerrada)
           Padding(
             padding: const EdgeInsets.all(8),
-            child: Text(context.t('chatSupport.rating.result', fallback: 'Avaliação do solicitante: {score}/5')
-                .replaceAll('{score}', conversa.notaAtendimento.toString())),
+            child: Text(
+              context
+                  .t(
+                    'chatSupport.rating.result',
+                    fallback: 'Avaliação do solicitante: {score}/5',
+                  )
+                  .replaceAll('{score}', conversa.notaAtendimento.toString()),
+            ),
           ),
-        if (!_provider.ehSuper && conversa.avaliacaoId != null &&
-            (conversa.notaAtendimento == null || conversa.status == ChatSuporteStatus.encerrada))
+        if (!_provider.ehSuper &&
+            conversa.avaliacaoId != null &&
+            (conversa.notaAtendimento == null ||
+                conversa.status == ChatSuporteStatus.encerrada))
           ChatSuporteAvaliacao(
             nota: conversa.notaAtendimento,
-            onAvaliar: _provider.executandoAcao ? null : (nota) => _provider.avaliar(conversa, nota),
+            onAvaliar:
+                _provider.executandoAcao
+                    ? null
+                    : (nota, comentario) =>
+                        _provider.avaliar(conversa, nota, comentario),
           ),
         if (_provider.ehSuper && !canSend)
           _buildSuperAction(context, tokens, conversa)
@@ -590,12 +653,21 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
     ChatSuporteConversaModel conversa, {
     required bool compact,
   }) {
-    final String title = _provider.ehSuper
-        ? conversa.nomeSolicitante
-        : context.t(
-            'chatSupport.teamName',
-            fallback: 'Equipe de suporte SixoApp',
-          );
+    final human =
+        !_provider.ehSuper &&
+        conversa.idSuperResponsavel != null &&
+        conversa.status == ChatSuporteStatus.emAtendimento;
+    final String title =
+        human
+            ? (_provider.detalhe['nome'] ??
+                conversa.nomeSuperResponsavel ??
+                'Six')
+            : _provider.ehSuper
+            ? conversa.nomeSolicitante
+            : context.t(
+              'chatSupport.teamName',
+              fallback: 'Equipe de suporte SixoApp',
+            );
     final String retention = context
         .t('chatSupport.retention', fallback: 'histórico por {days} dias')
         .replaceAll('{days}', conversa.retencaoDias.toString());
@@ -615,9 +687,12 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
             ),
             const SizedBox(width: 4),
           ],
-          _provider.ehSuper
-              ? _avatar(tokens, conversa.nomeSolicitante)
-              : Container(
+          if (human)
+            SupportAvatar(_provider.detalhe['foto'], title)
+          else
+            _provider.ehSuper
+                ? _avatar(tokens, conversa.nomeSolicitante)
+                : Container(
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
@@ -642,7 +717,9 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${conversa.nomeEmpresa} · $retention',
+                  human
+                      ? context.t('supportDesk.human')
+                      : '${conversa.nomeEmpresa} · $retention',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(
@@ -653,6 +730,13 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
             ),
           ),
           _statusChip(context, tokens, conversa.status),
+          if (_provider.ehSuper)
+            IconButton(
+              tooltip: context.t('supportDesk.details'),
+              icon: const Icon(Icons.info_outline),
+              onPressed:
+                  () => openWebDesk(context, _provider, conversation: true),
+            ),
           if (_provider.podeAbrirCentral && !_provider.ehSuper)
             IconButton(
               tooltip: context.t('chatSupport.web.inboxTitle'),
@@ -660,10 +744,16 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
               onPressed: () => abrirChatSuporteWeb(context, abrirCentral: true),
             ),
           if (!_provider.ehSuper && !widget.embedded) ...[
-            IconButton(tooltip: context.t('common.refresh', fallback: 'Atualizar'),
-                onPressed: _provider.atualizar, icon: const Icon(Icons.refresh_rounded)),
-            IconButton(tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.close_rounded)),
+            IconButton(
+              tooltip: context.t('common.refresh', fallback: 'Atualizar'),
+              onPressed: _provider.atualizar,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+            IconButton(
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.close_rounded),
+            ),
           ],
           if (_provider.ehSuper && _provider.conversaAtribuidaAMim) ...<Widget>[
             const SizedBox(width: 8),
@@ -678,36 +768,37 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                 if (action == 'release') unawaited(_provider.liberar());
                 if (action == 'close') unawaited(_confirmClose(conversa));
               },
-              itemBuilder: (_) => <PopupMenuEntry<String>>[
-                PopupMenuItem<String>(
-                  value: 'release',
-                  child: ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.person_remove_alt_1_outlined),
-                    title: Text(
-                      context.t(
-                        'chatSupport.actions.release',
-                        fallback: 'Liberar atendimento',
+              itemBuilder:
+                  (_) => <PopupMenuEntry<String>>[
+                    PopupMenuItem<String>(
+                      value: 'release',
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.person_remove_alt_1_outlined),
+                        title: Text(
+                          context.t(
+                            'chatSupport.actions.release',
+                            fallback: 'Liberar atendimento',
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                PopupMenuItem<String>(
-                  value: 'close',
-                  child: ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.task_alt_rounded),
-                    title: Text(
-                      context.t(
-                        'chatSupport.actions.close',
-                        fallback: 'Concluir atendimento',
+                    PopupMenuItem<String>(
+                      value: 'close',
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.task_alt_rounded),
+                        title: Text(
+                          context.t(
+                            'chatSupport.actions.close',
+                            fallback: 'Concluir atendimento',
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ],
+                  ],
             ),
           ],
         ],
@@ -762,16 +853,18 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 14),
               child: TextButton.icon(
-                onPressed: _provider.carregandoAnteriores
-                    ? null
-                    : _provider.carregarAnteriores,
-                icon: _provider.carregandoAnteriores
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.history_rounded),
+                onPressed:
+                    _provider.carregandoAnteriores
+                        ? null
+                        : _provider.carregarAnteriores,
+                icon:
+                    _provider.carregandoAnteriores
+                        ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                        : const Icon(Icons.history_rounded),
                 label: Text(
                   context.t(
                     'chatSupport.loadOlder',
@@ -806,9 +899,10 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
     WebThemeTokens tokens,
     ChatSuporteMensagemModel message,
   ) {
-    final bool mine = _provider.ehSuper
-        ? message.remetenteTipo == ChatSuporteRemetenteTipo.superUsuario
-        : message.remetenteTipo == ChatSuporteRemetenteTipo.usuario;
+    final bool mine =
+        _provider.ehSuper
+            ? message.remetenteTipo == ChatSuporteRemetenteTipo.superUsuario
+            : message.remetenteTipo == ChatSuporteRemetenteTipo.usuario;
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -856,16 +950,26 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                 child: _buildRemoteImage(context, tokens, file),
               ),
             if (!_provider.textoApagado(message))
-              SelectableText(
-                message.texto!,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: tokens.primaryText,
-                  height: 1.38,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SelectableText(
+                      message.texto!,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: tokens.primaryText,
+                        height: 1.38,
+                      ),
+                    ),
+                  ),
+                  SupportCopy(message.texto!),
+                ],
               ),
             if (_provider.textoApagado(message) && message.arquivos.isEmpty)
-              Text(context.t('chatSupport.deleted', fallback: 'Mensagem apagada'),
-                  style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                context.t('chatSupport.deleted', fallback: 'Mensagem apagada'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             const SizedBox(height: 5),
             Row(
               mainAxisSize: MainAxisSize.min,
@@ -921,9 +1025,13 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
               color: tokens.surfaceMuted,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: snapshot.hasError
-                ? Icon(Icons.broken_image_outlined, color: tokens.danger)
-                : CircularProgressIndicator(strokeWidth: 2, color: tokens.info,),
+            child:
+                snapshot.hasError
+                    ? Icon(Icons.broken_image_outlined, color: tokens.danger)
+                    : CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: tokens.info,
+                    ),
           );
         }
         return Semantics(
@@ -941,16 +1049,17 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                 width: 300,
                 height: 190,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  width: 300,
-                  height: 180,
-                  color: tokens.surfaceMuted,
-                  alignment: Alignment.center,
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    color: tokens.danger,
-                  ),
-                ),
+                errorBuilder:
+                    (_, __, ___) => Container(
+                      width: 300,
+                      height: 180,
+                      color: tokens.surfaceMuted,
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.broken_image_outlined,
+                        color: tokens.danger,
+                      ),
+                    ),
               ),
             ),
           ),
@@ -965,25 +1074,26 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
     ChatSuporteConversaModel conversa,
   ) {
     final bool waiting = conversa.status == ChatSuporteStatus.aguardandoSuporte;
-    final String text = waiting
-        ? context.t(
-            'chatSupport.super.takeHint',
-            fallback: 'Assuma a conversa para responder ao usuário.',
-          )
-        : conversa.status == ChatSuporteStatus.encerrada
-        ? context.t(
-            'chatSupport.super.closedHint',
-            fallback: 'A conversa será reaberta quando o usuário responder.',
-          )
-        : context
-              .t(
-                'chatSupport.super.assignedOther',
-                fallback: 'Atendimento com {name}.',
-              )
-              .replaceAll(
-                '{name}',
-                conversa.nomeSuperResponsavel ?? 'outro SUPER',
-              );
+    final String text =
+        waiting
+            ? context.t(
+              'chatSupport.super.takeHint',
+              fallback: 'Assuma a conversa para responder ao usuário.',
+            )
+            : conversa.status == ChatSuporteStatus.encerrada
+            ? context.t(
+              'chatSupport.super.closedHint',
+              fallback: 'A conversa será reaberta quando o usuário responder.',
+            )
+            : context
+                .t(
+                  'chatSupport.super.assignedOther',
+                  fallback: 'Atendimento com {name}.',
+                )
+                .replaceAll(
+                  '{name}',
+                  conversa.nomeSuperResponsavel ?? 'outro SUPER',
+                );
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
       decoration: BoxDecoration(
@@ -1069,9 +1179,12 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                   'chatSupport.attach',
                   fallback: 'Adicionar imagem',
                 ),
-                onPressed: _preparandoImagens || _provider.enviando || _provider.executandoAcao
-                    ? null
-                    : _pickImages,
+                onPressed:
+                    _preparandoImagens ||
+                            _provider.enviando ||
+                            _provider.executandoAcao
+                        ? null
+                        : _pickImages,
                 icon: const Icon(Icons.add_photo_alternate_outlined),
               ),
               const SizedBox(width: 10),
@@ -1108,19 +1221,23 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
               ),
               const SizedBox(width: 10),
               FilledButton.icon(
-                onPressed: _preparandoImagens || _provider.enviando || _provider.executandoAcao
-                    ? null
-                    : _sendMessage,
-                icon: _preparandoImagens || _provider.enviando
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.send_rounded, size: 19),
+                onPressed:
+                    _preparandoImagens ||
+                            _provider.enviando ||
+                            _provider.executandoAcao
+                        ? null
+                        : _sendMessage,
+                icon:
+                    _preparandoImagens || _provider.enviando
+                        ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                        : const Icon(Icons.send_rounded, size: 19),
                 label: Text(context.t('chatSupport.send', fallback: 'Enviar')),
               ),
             ],
@@ -1159,8 +1276,8 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
                     'chatSupport.attach.remove',
                     fallback: 'Remover imagem',
                   ),
-                  onPressed: () =>
-                      setState(() => _selectedImages.removeAt(index)),
+                  onPressed:
+                      () => setState(() => _selectedImages.removeAt(index)),
                   icon: const Icon(Icons.close_rounded, size: 15),
                   style: IconButton.styleFrom(
                     backgroundColor: tokens.surfaceElevated.withValues(
@@ -1201,7 +1318,10 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
       try {
         for (final file in files.take(_maxImages - _selectedImages.length)) {
           try {
-            final imagem = await prepararImagemChat(file.name, await file.readAsBytes());
+            final imagem = await prepararImagemChat(
+              file.name,
+              await file.readAsBytes(),
+            );
             if (!mounted) return;
             setState(() => _selectedImages.add(imagem));
           } catch (_) {
@@ -1245,44 +1365,45 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
     await showSixWebDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.86),
-      builder: (BuildContext context) => Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: Stack(
-          children: <Widget>[
-            Positioned.fill(
-              child: InteractiveViewer(
-                minScale: 0.8,
-                maxScale: 5,
-                child: Center(child: Image.memory(bytes)),
-              ),
-            ),
-            Positioned(
-              top: 18,
-              left: 22,
-              right: 22,
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      name,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
+      builder:
+          (BuildContext context) => Dialog.fullscreen(
+            backgroundColor: Colors.black,
+            child: Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  child: InteractiveViewer(
+                    minScale: 0.8,
+                    maxScale: 5,
+                    child: Center(child: Image.memory(bytes)),
+                  ),
+                ),
+                Positioned(
+                  top: 18,
+                  left: 22,
+                  right: 22,
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          name,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
+                      IconButton.filled(
+                        tooltip: context.t('common.close', fallback: 'Fechar'),
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
                   ),
-                  IconButton.filled(
-                    tooltip: context.t('common.close', fallback: 'Fechar'),
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
     );
   }
 
@@ -1420,9 +1541,8 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
   }
 
   Widget _avatar(WebThemeTokens tokens, String name) {
-    final String initial = name.trim().isEmpty
-        ? 'S'
-        : name.trim()[0].toUpperCase();
+    final String initial =
+        name.trim().isEmpty ? 'S' : name.trim()[0].toUpperCase();
     return Container(
       width: 42,
       height: 42,
@@ -1479,7 +1599,8 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
           if (status != ChatSuporteStatus.encerrada) ...[
             ExcludeSemantics(
               child: SixPulsingBadge(
-                enabled: !MediaQuery.disableAnimationsOf(context) &&
+                enabled:
+                    !MediaQuery.disableAnimationsOf(context) &&
                     !MediaQuery.accessibleNavigationOf(context),
                 child: Icon(
                   status == ChatSuporteStatus.aguardandoSuporte
@@ -1494,7 +1615,11 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
           ],
           Text(
             _statusLabel(context, status),
-            style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w800),
+            style: TextStyle(
+              color: foreground,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ],
       ),
@@ -1528,6 +1653,7 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
 
   String _filterLabel(BuildContext context, ChatSuporteFiltro filter) {
     return switch (filter) {
+      ChatSuporteFiltro.emCurso => context.t('supportDesk.active'),
       ChatSuporteFiltro.todas => context.t(
         'chatSupport.filter.all',
         fallback: 'Todas',
@@ -1569,8 +1695,8 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
     ChatSuporteConversaModel conversa,
   ) {
     final DateTime date = conversa.ultimaMensagemEm ?? conversa.atualizadaEm;
-    final LocaleSettingsProvider locale = context
-        .read<LocaleSettingsProvider>();
+    final LocaleSettingsProvider locale =
+        context.read<LocaleSettingsProvider>();
     return _sameDay(locale.dateTimeForDisplay(date), locale.calendarNow)
         ? locale.formatTime(date)
         : locale.formatDate(date);
@@ -1625,34 +1751,56 @@ class _ChatSuporteWebPageState extends State<ChatSuporteWebPage> {
     };
   }
 
-  String _rotuloApagar(ChatSuporteMensagemModel mensagem) => mensagem.arquivos.isEmpty
-      ? context.t('chatSupport.deleteMessage', fallback: 'Apagar mensagem')
-      : context.t('chatSupport.deleteCaption', fallback: 'Apagar legenda');
+  String _rotuloApagar(ChatSuporteMensagemModel mensagem) =>
+      mensagem.arquivos.isEmpty
+          ? context.t('chatSupport.deleteMessage', fallback: 'Apagar mensagem')
+          : context.t('chatSupport.deleteCaption', fallback: 'Apagar legenda');
 
   Future<void> _confirmarApagar(ChatSuporteMensagemModel mensagem) async {
     final titulo = _rotuloApagar(mensagem);
-    final detalhe = mensagem.arquivos.isEmpty
-        ? context.t('chatSupport.deleteMessageHint', fallback: 'O texto será apagado para todos na conversa.')
-        : context.t('chatSupport.deleteCaptionHint', fallback: 'A foto continuará na conversa. A legenda será apagada para todos.');
+    final detalhe =
+        mensagem.arquivos.isEmpty
+            ? context.t(
+              'chatSupport.deleteMessageHint',
+              fallback: 'O texto será apagado para todos na conversa.',
+            )
+            : context.t(
+              'chatSupport.deleteCaptionHint',
+              fallback:
+                  'A foto continuará na conversa. A legenda será apagada para todos.',
+            );
     final confirmado = await showSixWebDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(titulo),
-        content: Text(detalhe),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(MaterialLocalizations.of(dialogContext).cancelButtonLabel)),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(titulo)),
-        ],
-      ),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text(titulo),
+            content: Text(detalhe),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(
+                  MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+                ),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(titulo),
+              ),
+            ],
+          ),
     );
     if (!mounted || confirmado != true) return;
     try {
       await _provider.apagarTexto(mensagem);
     } catch (_) {
-      if (mounted) _showFeedback(context.t('chatSupport.error.generic',
-          fallback: 'Não foi possível atualizar o chat. Tente novamente.'));
+      if (mounted) {
+        _showFeedback(
+          context.t(
+            'chatSupport.error.generic',
+            fallback: 'Não foi possível atualizar o chat. Tente novamente.',
+          ),
+        );
+      }
     }
   }
 

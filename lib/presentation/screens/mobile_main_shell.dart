@@ -306,6 +306,11 @@ class _MobileMainShellState extends State<MobileMainShell>
     if (!payload.containsKey('notificationRecipient')) return PushReadiness.ready;
     final inbox = _notificacaoService.inbox;
     if (inbox == null || !inbox.belongsToAccount(payload)) return PushReadiness.discard;
+    if (payload['supportAgent'] == '1' &&
+        payload['destination'] == 'support.chat' &&
+        payload['notificationRecipient'] == inbox.user) {
+      return PushReadiness.ready;
+    }
     if (inbox.acceptsPush(payload)) return PushReadiness.ready;
     if (ModalRoute.of(context)?.isCurrent != true ||
         paymentRequiredCompany.value != null) {
@@ -396,6 +401,8 @@ class _MobileMainShellState extends State<MobileMainShell>
       case PushNavigationDestination.supportChat:
         final Map<String, dynamic> payload = navigation.payload;
         return ChatSuporteMobileScreen(
+          abrirCentral: payload['supportAgent'] == '1',
+          assumirInicial: payload['supportAgent'] == '1' && payload['takeOnOpen'] == true,
           idConversaInicial:
               payload['conversationId']?.toString() ??
               payload['entityId']?.toString(),

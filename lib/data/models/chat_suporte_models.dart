@@ -60,6 +60,9 @@ class ChatSuporteConversaModel {
     required this.retencaoDias,
     this.avaliacaoId,
     this.notaAtendimento,
+    this.esperaDesde,
+    this.previa,
+    this.contexto = const {},
     this.emailSolicitante,
     this.idSuperResponsavel,
     this.nomeSuperResponsavel,
@@ -85,11 +88,24 @@ class ChatSuporteConversaModel {
   final int retencaoDias;
   final String? avaliacaoId;
   final int? notaAtendimento;
+  final DateTime? esperaDesde;
+  final String? previa;
+  final Map<String, String> contexto;
+  int minutos(DateTime now) =>
+      esperaDesde == null
+          ? 0
+          : now.difference(esperaDesde!).inMinutes.clamp(0, 999999);
 
   factory ChatSuporteConversaModel.fromJson(Map<String, dynamic> json) {
     return ChatSuporteConversaModel(
       id: _text(json['id']),
       idUnicoDaEmpresa: _text(json['idUnicoDaEmpresa']),
+      esperaDesde: _date(json['esperaDesde']),
+      previa: _nullableText(json['previa']),
+      contexto:
+          json['contexto'] is Map
+              ? Map<String, String>.from(json['contexto'])
+              : const {},
       nomeEmpresa: _text(json['nomeEmpresa'], fallback: 'Comércio'),
       idSolicitante: _text(json['idSolicitante']),
       nomeSolicitante: _text(json['nomeSolicitante'], fallback: 'Usuário Sixo'),
@@ -100,9 +116,10 @@ class ChatSuporteConversaModel {
       criadaEm: _date(json['criadaEm']) ?? DateTime.now().toUtc(),
       atualizadaEm: _date(json['atualizadaEm']) ?? DateTime.now().toUtc(),
       ultimaMensagemEm: _date(json['ultimaMensagemEm']),
-      ultimoRemetenteTipo: json['ultimoRemetenteTipo'] == null
-          ? null
-          : ChatSuporteRemetenteTipo.fromApi(json['ultimoRemetenteTipo']),
+      ultimoRemetenteTipo:
+          json['ultimoRemetenteTipo'] == null
+              ? null
+              : ChatSuporteRemetenteTipo.fromApi(json['ultimoRemetenteTipo']),
       naoLidasPeloSuporte: _integer(json['naoLidasPeloSuporte']),
       naoLidasPeloSolicitante: _integer(json['naoLidasPeloSolicitante']),
       avaliacaoId: _nullableText(json['avaliacaoId']),
@@ -177,17 +194,18 @@ class ChatSuporteMensagemModel {
       remetenteTipo: ChatSuporteRemetenteTipo.fromApi(json['remetenteTipo']),
       tipo: ChatSuporteMensagemTipo.fromApi(json['tipo']),
       texto: _nullableText(json['texto']),
-      arquivos: rawArquivos is List
-          ? rawArquivos
-                .whereType<Map>()
-                .map(
-                  (Map<dynamic, dynamic> value) =>
-                      ChatSuporteArquivoModel.fromJson(
-                        Map<String, dynamic>.from(value),
-                      ),
-                )
-                .toList(growable: false)
-          : const <ChatSuporteArquivoModel>[],
+      arquivos:
+          rawArquivos is List
+              ? rawArquivos
+                  .whereType<Map>()
+                  .map(
+                    (Map<dynamic, dynamic> value) =>
+                        ChatSuporteArquivoModel.fromJson(
+                          Map<String, dynamic>.from(value),
+                        ),
+                  )
+                  .toList(growable: false)
+              : const <ChatSuporteArquivoModel>[],
       criadaEm: _date(json['criadaEm']) ?? DateTime.now().toUtc(),
       lidaPeloSuporteEm: _date(json['lidaPeloSuporteEm']),
       lidaPeloSolicitanteEm: _date(json['lidaPeloSolicitanteEm']),
@@ -212,17 +230,18 @@ class ChatSuporteMensagensPageModel {
   factory ChatSuporteMensagensPageModel.fromJson(Map<String, dynamic> json) {
     final dynamic rawMensagens = json['mensagens'];
     return ChatSuporteMensagensPageModel(
-      mensagens: rawMensagens is List
-          ? rawMensagens
-                .whereType<Map>()
-                .map(
-                  (Map<dynamic, dynamic> value) =>
-                      ChatSuporteMensagemModel.fromJson(
-                        Map<String, dynamic>.from(value),
-                      ),
-                )
-                .toList(growable: false)
-          : const <ChatSuporteMensagemModel>[],
+      mensagens:
+          rawMensagens is List
+              ? rawMensagens
+                  .whereType<Map>()
+                  .map(
+                    (Map<dynamic, dynamic> value) =>
+                        ChatSuporteMensagemModel.fromJson(
+                          Map<String, dynamic>.from(value),
+                        ),
+                  )
+                  .toList(growable: false)
+              : const <ChatSuporteMensagemModel>[],
       possuiMais: json['possuiMais'] == true,
       proximoAntesDe: _date(json['proximoAntesDe']),
     );

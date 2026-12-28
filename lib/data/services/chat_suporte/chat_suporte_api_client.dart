@@ -1,5 +1,5 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -20,9 +20,73 @@ class ChatSuporteApiClient {
   final AuthService _authService;
   final bool _ownsHttpClient;
 
+  String? idioma;
+  String? pais, zona;
+  Future<Map<String, dynamic>> equipe([Map<String, dynamic>? dados]) async {
+    final uri = _uri('$_base/equipe');
+    final headers = await _headers(includeCompany: false);
+    final r =
+        dados == null
+            ? await _httpClient.get(uri, headers: headers)
+            : await _httpClient.put(
+              uri,
+              headers: headers,
+              body: jsonEncode(dados),
+            );
+    _validar(r, {200});
+    return _jsonObject(r);
+  }
+
+  Future<Map<String, dynamic>> detalhe(
+    ChatSuporteConversaModel c,
+    bool agente,
+  ) async {
+    final r = await _httpClient.get(
+      _uri('$_base/conversas/${Uri.encodeComponent(c.id)}/detalhe'),
+      headers: await _headers(
+        includeCompany: !agente,
+        idUnicoDaEmpresa: agente ? null : c.idUnicoDaEmpresa,
+      ),
+    );
+    _validar(r, {200});
+    return _jsonObject(r);
+  }
+
+  Future<List<Map<String, dynamic>>> painel(int dias, String? atendente) async {
+    final r = await _httpClient.get(
+      _uri(
+        '$_base/painel',
+        query: {'dias': '$dias', if (atendente != null) 'atendente': atendente},
+      ),
+      headers: await _headers(includeCompany: false),
+    );
+    _validar(r, {200});
+    return (jsonDecode(_body(r)) as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<ChatSuporteConversaModel> transferir(
+    ChatSuporteConversaModel c,
+    String? destino,
+    String nota,
+  ) async {
+    final r = await _httpClient.post(
+      _uri('$_base/conversas/${Uri.encodeComponent(c.id)}/transferir'),
+      headers: await _headers(includeCompany: false),
+      body: jsonEncode({
+        'destino': destino,
+        'origem': c.idSuperResponsavel,
+        'nota': nota,
+      }),
+    );
+    _validar(r, {200});
+    return ChatSuporteConversaModel.fromJson(_jsonObject(r));
+  }
+
   Future<bool> podeAtender() async {
-    final response = await _httpClient.get(_uri('$_base/acesso-atendente'),
-        headers: await _headers(includeCompany: false));
+    final response = await _httpClient.get(
+      _uri('$_base/acesso-atendente'),
+      headers: await _headers(includeCompany: false),
+    );
     _validar(response, {200});
     return jsonDecode(_body(response)) == true;
   }
@@ -30,9 +94,14 @@ class ChatSuporteApiClient {
   Future<bool> delegacao(String pessoa, {bool? habilitar}) async {
     final uri = _uri('$_base/atendentes/${Uri.encodeComponent(pessoa)}');
     final headers = await _headers();
-    final response = habilitar == null
-        ? await _httpClient.get(uri, headers: headers)
-        : await _httpClient.put(uri, headers: headers, body: jsonEncode(habilitar));
+    final response =
+        habilitar == null
+            ? await _httpClient.get(uri, headers: headers)
+            : await _httpClient.put(
+              uri,
+              headers: headers,
+              body: jsonEncode(habilitar),
+            );
     _validar(response, {200});
     return jsonDecode(_body(response)) == true;
   }
@@ -66,21 +135,29 @@ class ChatSuporteApiClient {
       if (status != null) 'status': status.apiValue,
       if (somenteMinhas) 'somenteMinhas': 'true',
     };
-    final http.Response response = await _httpClient.get(
-      _uri('$_base/conversas', query: query),
-      headers: await _headers(includeCompany: false),
-    );
-    _validar(response, const <int>{200});
-    final dynamic decoded = jsonDecode(_body(response));
-    if (decoded is! List) return const <ChatSuporteConversaModel>[];
-    return decoded
-        .whereType<Map>()
-        .map(
-          (Map<dynamic, dynamic> value) => ChatSuporteConversaModel.fromJson(
-            Map<String, dynamic>.from(value),
-          ),
-        )
-        .toList(growable: false);
+    final rows = <String, ChatSuporteConversaModel>{};
+    for (var page = 0; ; page++) {
+      final response = await _httpClient.get(
+        _uri(
+          '$_base/conversas',
+          query: {...query, if (page > 0) 'pagina': '$page'},
+        ),
+        headers: await _headers(includeCompany: false),
+      );
+      _validar(response, {200});
+      final dynamic decoded = jsonDecode(_body(response));
+      if (decoded is! List) break;
+      final before = rows.length;
+      for (final raw in decoded.whereType<Map>()) {
+        final c = ChatSuporteConversaModel.fromJson(
+          Map<String, dynamic>.from(raw),
+        );
+        rows[c.id] = c;
+      }
+      // Older services ignore pagina and return the first batch again.
+      if (decoded.length < 300 || rows.length == before) break;
+    }
+    return rows.values.toList(growable: false);
   }
 
   Future<ChatSuporteMensagensPageModel> listarMensagens({
@@ -148,19 +225,32 @@ class ChatSuporteApiClient {
     return ChatSuporteEnvioMensagemModel.fromJson(_jsonObject(response));
   }
 
-  Future<ChatSuporteConversaModel> avaliar(ChatSuporteConversaModel conversa, int nota) async {
+  Future<ChatSuporteConversaModel> avaliar(
+    ChatSuporteConversaModel conversa,
+    int nota, [
+    String comentario = "",
+  ]) async {
     final response = await _httpClient.post(
-      _uri('$_base/conversas/${Uri.encodeComponent(conversa.id)}/avaliacoes/${Uri.encodeComponent(conversa.avaliacaoId!)}'),
+      _uri(
+        '$_base/conversas/${Uri.encodeComponent(conversa.id)}/avaliacoes/${Uri.encodeComponent(conversa.avaliacaoId!)}${comentario.isEmpty ? '' : '/comentario'}',
+      ),
       headers: await _headers(idUnicoDaEmpresa: conversa.idUnicoDaEmpresa),
-      body: jsonEncode(nota),
+      body: jsonEncode(
+        comentario.isEmpty ? nota : {'nota': nota, 'comentario': comentario},
+      ),
     );
     _validar(response, const {200});
     return ChatSuporteConversaModel.fromJson(_jsonObject(response));
   }
 
-  Future<void> apagarTexto(ChatSuporteMensagemModel mensagem, String empresa) async {
+  Future<void> apagarTexto(
+    ChatSuporteMensagemModel mensagem,
+    String empresa,
+  ) async {
     final response = await _httpClient.delete(
-      _uri('$_base/conversas/${Uri.encodeComponent(mensagem.idConversa)}/mensagens/${Uri.encodeComponent(mensagem.id)}/texto'),
+      _uri(
+        '$_base/conversas/${Uri.encodeComponent(mensagem.idConversa)}/mensagens/${Uri.encodeComponent(mensagem.id)}/texto',
+      ),
       headers: await _headers(idUnicoDaEmpresa: empresa),
     );
     _validar(response, const <int>{204});
@@ -223,6 +313,14 @@ class ChatSuporteApiClient {
             ? (await _authService.getEmpresaId())?.trim() ?? ''
             : '');
     return <String, String>{
+      'X-Six-idioma': idioma ?? PlatformDispatcher.instance.locale.languageCode,
+      'X-Six-pais':
+          pais ?? PlatformDispatcher.instance.locale.countryCode ?? '',
+      if (zona != null) 'X-Six-zona': zona!,
+      'X-Six-fuso': DateTime.now().timeZoneOffset.inMinutes.toString(),
+      'X-Six-plataforma': kIsWeb ? 'Web' : defaultTargetPlatform.name,
+      'X-Six-sistema': defaultTargetPlatform.name,
+      'X-Six-versao': AppConfig.appVersion,
       'Authorization': 'Bearer $accessToken',
       'Accept': 'application/json; charset=utf-8',
       if (includeContentType) 'Content-Type': 'application/json; charset=utf-8',

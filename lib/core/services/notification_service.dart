@@ -30,13 +30,34 @@ Future<void> initNotifications({
   const AndroidInitializationSettings androidSettings =
       AndroidInitializationSettings('ic_stat_notify');
 
-  const DarwinInitializationSettings iosSettings = DarwinInitializationSettings(
+  final lang = PlatformDispatcher.instance.locale.languageCode;
+  final DarwinInitializationSettings iosSettings = DarwinInitializationSettings(
+    notificationCategories: [
+      DarwinNotificationCategory(
+        'SIX_SUPPORT',
+        actions: [
+          DarwinNotificationAction.plain(
+            'view',
+            supportLabel(lang, false),
+            options: {DarwinNotificationActionOption.foreground},
+          ),
+          DarwinNotificationAction.plain(
+            'take',
+            supportLabel(lang, true),
+            options: {
+              DarwinNotificationActionOption.foreground,
+              DarwinNotificationActionOption.authenticationRequired,
+            },
+          ),
+        ],
+      ),
+    ],
     requestAlertPermission: true,
     requestBadgePermission: true,
     requestSoundPermission: true,
   );
 
-  const InitializationSettings initSettings = InitializationSettings(
+  final InitializationSettings initSettings = InitializationSettings(
     android: androidSettings,
     iOS: iosSettings,
   );
@@ -52,8 +73,14 @@ Future<void> initNotifications({
       >()
       ?.createNotificationChannel(sixNotificationChannel);
 
-  await _consumeLaunchPayloadIfNeeded();
+  if (onPayloadTap != null) await _consumeLaunchPayloadIfNeeded();
 }
+
+String supportLabel(String lang, bool take) => switch (lang) {
+  'es' => take ? 'Asumir' : 'Ver',
+  'en' => take ? 'Take request' : 'View',
+  _ => take ? 'Assumir' : 'Visualizar',
+};
 
 Future<void> showNotification(
   String title,
@@ -61,28 +88,62 @@ Future<void> showNotification(
   String? payload,
 }) async {
   if (OperatorLock.instance.blocked) return;
-  const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-    'six_push_channel',
-    'Six Push',
+  final data =
+      payload != null && payload.trimLeft().startsWith('{')
+          ? _notificationData(payload)
+          : const <String, dynamic>{};
+  final take = data['supportTake'] == '1';
+  final lang = PlatformDispatcher.instance.locale.languageCode;
+  final sound = data['supportSound']?.toString();
+  final custom = const {
+    'six_new',
+    'six_message',
+    'six_reminder',
+    'six_priority',
+    'six_critical',
+  }.contains(sound);
+  final androidDetails = AndroidNotificationDetails(
+    custom ? sound! : 'six_push_channel',
+    custom ? 'Six · ${sound!.split('_').last}' : 'Six Push',
+    sound: custom ? RawResourceAndroidNotificationSound(sound!) : null,
+    actions:
+        take
+            ? [
+              AndroidNotificationAction(
+                'view',
+                supportLabel(lang, false),
+                showsUserInterface: true,
+              ),
+              AndroidNotificationAction(
+                'take',
+                supportLabel(lang, true),
+                showsUserInterface: true,
+              ),
+            ]
+            : null,
     channelDescription: 'Notificações operacionais do Six',
     importance: Importance.max,
     priority: Priority.high,
     icon: 'ic_stat_notify',
   );
 
-  const DarwinNotificationDetails iosDetails = DarwinNotificationDetails(
+  final iosDetails = DarwinNotificationDetails(
+    categoryIdentifier: take ? 'SIX_SUPPORT' : null,
+    sound: custom ? '$sound.wav' : null,
     presentAlert: true,
     presentBadge: true,
     presentSound: true,
   );
 
-  const NotificationDetails generalNotificationDetails = NotificationDetails(
+  final NotificationDetails generalNotificationDetails = NotificationDetails(
     android: androidDetails,
     iOS: iosDetails,
   );
 
   await flutterLocalNotificationsPlugin.show(
-    DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    data['supportAgent'] == '1'
+        ? (data['conversationId'].hashCode & 0x7fffffff)
+        : DateTime.now().millisecondsSinceEpoch ~/ 1000,
     title,
     body,
     generalNotificationDetails,
@@ -91,7 +152,13 @@ Future<void> showNotification(
 }
 
 void _onDidReceiveNotificationResponse(NotificationResponse response) {
-  unawaited(_dispatchPayload(response.payload, notificationId: response.id));
+  unawaited(
+    _dispatchPayload(
+      response.payload,
+      action: response.actionId,
+      notificationId: response.id,
+    ),
+  );
 }
 
 Future<void> _consumeLaunchPayloadIfNeeded() async {
@@ -108,11 +175,16 @@ Future<void> _consumeLaunchPayloadIfNeeded() async {
   _notificationLaunchPayloadHandled = true;
   await _dispatchPayload(
     launchDetails?.notificationResponse?.payload,
+    action: launchDetails?.notificationResponse?.actionId,
     notificationId: launchDetails?.notificationResponse?.id,
   );
 }
 
-Future<void> _dispatchPayload(String? rawPayload, {int? notificationId}) async {
+Future<void> _dispatchPayload(
+  String? rawPayload, {
+  String? action,
+  int? notificationId,
+}) async {
   final NotificationPayloadTapHandler? handler = _notificationPayloadTapHandler;
   if (handler == null) {
     return;
@@ -129,6 +201,9 @@ Future<void> _dispatchPayload(String? rawPayload, {int? notificationId}) async {
       return;
     }
     final Map<String, dynamic> payload = Map<String, dynamic>.from(decoded);
+    if (payload['supportAgent'] == '1') {
+      payload['takeOnOpen'] = action == 'take' && payload['supportTake'] == '1';
+    }
     if (notificationId != null && payload['notificationId'] == null) {
       payload['notificationId'] = notificationId;
     }
@@ -137,5 +212,13 @@ Future<void> _dispatchPayload(String? rawPayload, {int? notificationId}) async {
     debugPrint(
       '[NotificationService] Nao foi possivel processar payload local: $error',
     );
+  }
+}
+
+Map<String, dynamic> _notificationData(String payload) {
+  try {
+    return jsonDecode(payload) as Map<String, dynamic>;
+  } catch (_) {
+    return {};
   }
 }

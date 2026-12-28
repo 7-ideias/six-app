@@ -1,3 +1,5 @@
+import 'support_audio_stub.dart' if (dart.library.js_interop) 'support_audio_web.dart';
+import 'visibilidade_chat_suporte.dart';
 import 'controle_recebimento.dart';
 import 'customer_review_service.dart';
 import 'customer_invite.dart';
@@ -247,11 +249,17 @@ void _assinarDestino({
           ControleRecebimento.invalidar();
           return;
         }
+        if(destination=='/user/queue/chat-suporte' && jsonBody['tipoDeEvento']=='CHAT_SUPORTE_SOM'){
+          if(!VisibilidadeChatSuporte.exibindo(jsonBody['conversationId']?.toString())){
+            unawaited(playSupportAudio(jsonBody['sound']?.toString()??''));
+          }
+          return;
+        }
         final filaAutorizacoes = destination == '/user/queue/autorizacoes';
         if (filaAutorizacoes != (jsonBody['tipoDeEvento'] == 'AUTORIZACAO_PRECO')) return;
         if (filaAutorizacoes) {
           if (pedidoDoAviso(jsonBody) == null || _inboxInscrita == null ||
-              jsonBody['notificationRecipient'] != _inboxInscrita!.user) return;
+              jsonBody['notificationRecipient'] != _inboxInscrita!.user) {return;}
           if (!_inboxInscrita!.acceptsPush(jsonBody)) {
             // Atualizar a fila consultando a API, sem misturar caixas de lojas diferentes.
             NotificacaoService().atualizarAutorizacoes();

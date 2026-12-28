@@ -7,7 +7,7 @@ import '../core/services/websocket_service.dart';
 import '../data/models/chat_suporte_models.dart';
 import '../data/services/chat_suporte/chat_suporte_api_client.dart';
 
-enum ChatSuporteFiltro { todas, aguardando, minhas, encerradas }
+enum ChatSuporteFiltro { todas, aguardando, minhas, emCurso, encerradas }
 
 class ChatSuporteProvider extends ChangeNotifier {
   static const Duration _intervaloSincronizacaoDeSeguranca = Duration(
@@ -17,6 +17,7 @@ class ChatSuporteProvider extends ChangeNotifier {
   ChatSuporteProvider({
     required bool ehSuper,
     this.abrirCentral = false,
+    this.assumirInicial = false,
     this.idConversaInicial,
     this.idEmpresaInicial,
     ChatSuporteApiClient? apiClient,
@@ -25,6 +26,8 @@ class ChatSuporteProvider extends ChangeNotifier {
        _apiClient = apiClient ?? ChatSuporteApiClient(),
        _authService = authService ?? AuthService();
 
+  final bool assumirInicial;
+  bool _tentouAssumir = false;
   bool _modoAtendente;
   bool get ehSuper => _modoAtendente;
   final bool abrirCentral;
@@ -58,7 +61,113 @@ class ChatSuporteProvider extends ChangeNotifier {
   String? _erro;
   String? _idUsuarioAtual;
 
-  List<ChatSuporteConversaModel> get conversas => _conversas;
+  Map<String, dynamic> central = {}, detalhe = {};
+  String? get usuario => _idUsuarioAtual;
+  bool get gestor => central['gestor'] == true;
+  List<int> get minutos =>
+      (central['minutos'] as List?)?.cast<int>() ?? const [5, 10, 15, 30, 60];
+  List<Map<String, dynamic>> get equipe =>
+      (central['equipe'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+  String nome(String? id) =>
+      equipe.where((e) => e['id'] == id).firstOrNull?['nome'] ?? '—';
+  String get language => _apiClient.idioma ?? "pt";
+  void idioma(String valor, [String? pais, String? zona]) {
+    _apiClient.zona = zona;
+    _apiClient.idioma = valor;
+    _apiClient.pais = pais;
+  }
+
+  Future<void> refreshTeam() async {
+    central = await _apiClient.equipe();
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> configurar(Map<String, dynamic> dados) async {
+    central = await _apiClient.equipe(dados);
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<List<Map<String, dynamic>>> painel(int dias, String? id) =>
+      _apiClient.painel(dias, id);
+  Future<bool> transferir(String? id, String nota) {
+    final c = _conversaSelecionada;
+    if (c == null) return Future.value(false);
+    return _executarAcao((_) => _apiClient.transferir(c, id, nota));
+  }
+
+  int get atrasados =>
+      _conversas
+          .where(
+            (c) =>
+                c.esperaDesde != null &&
+                c.minutos(DateTime.now()) >= minutos[2],
+          )
+          .length;
+  String busca = '';
+  void pesquisar(String valor) {
+    busca = valor.trim().toLowerCase();
+    notifyListeners();
+  }
+
+  bool _inclui(ChatSuporteConversaModel c, ChatSuporteFiltro f) => switch (f) {
+    ChatSuporteFiltro.todas => true,
+    ChatSuporteFiltro.aguardando =>
+      c.status == ChatSuporteStatus.aguardandoSuporte,
+    ChatSuporteFiltro.minhas =>
+      c.status == ChatSuporteStatus.emAtendimento &&
+          c.idSuperResponsavel == usuario,
+    ChatSuporteFiltro.emCurso => c.status == ChatSuporteStatus.emAtendimento,
+    ChatSuporteFiltro.encerradas => c.status == ChatSuporteStatus.encerrada,
+  };
+  int total(ChatSuporteFiltro f) =>
+      _conversas.where((c) => _inclui(c, f)).length;
+  List<ChatSuporteConversaModel> get todas => _conversas;
+  List<ChatSuporteConversaModel> get conversas =>
+      _conversas
+          .where(
+            (c) =>
+                _inclui(c, _filtro) &&
+                '${c.nomeEmpresa} ${c.nomeSolicitante}'.toLowerCase().contains(
+                  busca,
+                ),
+          )
+          .toList()
+        ..sort(prioridade);
+  static int prioridade(
+    ChatSuporteConversaModel a,
+    ChatSuporteConversaModel b,
+  ) {
+    final x = a.esperaDesde, y = b.esperaDesde;
+    if (x != null && y != null) return x.compareTo(y);
+    if (x != null) return -1;
+    if (y != null) return 1;
+    return b.atualizadaEm.compareTo(a.atualizadaEm);
+  }
+
+  DateTime? _ultimoDetalhe;
+  Future<void> atualizarDetalhe(
+    ChatSuporteConversaModel c, {
+    bool force = false,
+  }) async {
+    if (!force &&
+        _ultimoDetalhe != null &&
+        DateTime.now().difference(_ultimoDetalhe!).inSeconds < 60) {
+      return;
+    }
+    _ultimoDetalhe = DateTime.now();
+    try {
+      final dados = await _apiClient.detalhe(c, ehSuper);
+      if (!_disposed &&
+          _conversaSelecionada?.id == c.id &&
+          _conversaSelecionada?.idSuperResponsavel == c.idSuperResponsavel) {
+        detalhe = dados;
+        notifyListeners();
+      }
+    } catch (_) {
+      /* Optional during a rolling deployment. */
+    }
+  }
+
   List<ChatSuporteMensagemModel> get mensagens => _mensagens;
   ChatSuporteConversaModel? get conversaSelecionada => _conversaSelecionada;
   ChatSuporteFiltro get filtro => _filtro;
@@ -93,26 +202,38 @@ class ChatSuporteProvider extends ChangeNotifier {
         _modoAtendente = abrirCentral && podeAbrirCentral;
       }
       if (ehSuper) {
-        await _carregarConversas();
+        if (idConversaInicial?.trim().isNotEmpty != true) {
+          await _carregarConversas();
+        }
         final String idInicial = idConversaInicial?.trim() ?? '';
         if (idInicial.isNotEmpty) {
           final ChatSuporteConversaModel conversa = await _apiClient
               .buscarConversa(idInicial);
           await selecionarConversa(conversa);
+          unawaited(_filaAposAbertura());
         }
       } else {
         final String idInicial = idConversaInicial?.trim() ?? '';
-        final ChatSuporteConversaModel conversa = idInicial.isEmpty
-            ? await _apiClient.buscarMinhaConversa()
-            : await _apiClient.buscarConversa(
-                idInicial,
-                idUnicoDaEmpresa: idEmpresaInicial,
-              );
+        final ChatSuporteConversaModel conversa =
+            idInicial.isEmpty
+                ? await _apiClient.buscarMinhaConversa()
+                : await _apiClient.buscarConversa(
+                  idInicial,
+                  idUnicoDaEmpresa: idEmpresaInicial,
+                );
         if (podeAbrirCentral && conversa.idSolicitante != _idUsuarioAtual) {
           _modoAtendente = true;
           await _carregarConversas();
         }
         await selecionarConversa(conversa);
+      }
+      if (ehSuper &&
+          assumirInicial &&
+          !_tentouAssumir &&
+          _conversaSelecionada?.id == idConversaInicial &&
+          _conversaSelecionada?.status == ChatSuporteStatus.aguardandoSuporte) {
+        _tentouAssumir = true;
+        await assumir();
       }
     } on ChatSuporteApiException catch (exception) {
       _erro = exception.codigo;
@@ -122,6 +243,15 @@ class ChatSuporteProvider extends ChangeNotifier {
       _carregando = false;
       _iniciarSincronizacaoDeSeguranca();
       notifyListeners();
+    }
+  }
+
+  Future<void> _filaAposAbertura() async {
+    try {
+      await _carregarConversas();
+      if (!_disposed) notifyListeners();
+    } catch (_) {
+      /* Next scheduled sync retries. */
     }
   }
 
@@ -159,6 +289,8 @@ class ChatSuporteProvider extends ChangeNotifier {
         _mensagens = [];
         _arquivos.clear();
         _conversaSelecionada = null;
+        central = {};
+        detalhe = {};
         _modoAtendente = false;
         podeAbrirCentral = false;
         try {
@@ -180,7 +312,12 @@ class ChatSuporteProvider extends ChangeNotifier {
   }
 
   Future<void> selecionarConversa(ChatSuporteConversaModel conversa) async {
+    final mudou =
+        _conversaSelecionada?.id != conversa.id ||
+        _conversaSelecionada?.idSuperResponsavel != conversa.idSuperResponsavel;
     _conversaSelecionada = conversa;
+    if (mudou) detalhe = {};
+    unawaited(atualizarDetalhe(conversa, force: mudou));
     _mensagens = const <ChatSuporteMensagemModel>[];
     _proximoAntesDe = null;
     _possuiMais = false;
@@ -202,16 +339,7 @@ class ChatSuporteProvider extends ChangeNotifier {
   Future<void> alterarFiltro(ChatSuporteFiltro filtro) async {
     if (_filtro == filtro) return;
     _filtro = filtro;
-    _carregando = true;
     notifyListeners();
-    try {
-      await _carregarConversas();
-    } on ChatSuporteApiException catch (exception) {
-      _erro = exception.codigo;
-    } finally {
-      _carregando = false;
-      notifyListeners();
-    }
   }
 
   final _textosApagados = <String>{};
@@ -222,13 +350,24 @@ class ChatSuporteProvider extends ChangeNotifier {
   bool podeApagarTexto(ChatSuporteMensagemModel mensagem) =>
       mensagem.idRemetente == _idUsuarioAtual && !textoApagado(mensagem);
 
-  Future<void> avaliar(ChatSuporteConversaModel conversa, int nota) async {
-    if (_executandoAcao || ehSuper || conversa.avaliacaoId == null || conversa.notaAtendimento != null) return;
+  Future<void> avaliar(
+    ChatSuporteConversaModel conversa,
+    int nota, [
+    String comentario = "",
+  ]) async {
+    if (_executandoAcao ||
+        ehSuper ||
+        conversa.avaliacaoId == null ||
+        conversa.notaAtendimento != null) {
+      return;
+    }
     _executandoAcao = true;
     notifyListeners();
     try {
-      final atualizada = await _apiClient.avaliar(conversa, nota);
-      if (_conversaSelecionada?.id == conversa.id) _substituirConversa(atualizada);
+      final atualizada = await _apiClient.avaliar(conversa, nota, comentario);
+      if (_conversaSelecionada?.id == conversa.id) {
+        _substituirConversa(atualizada);
+      }
     } catch (_) {
       _erro = 'CHAT_SUPORTE_ERRO_INESPERADO';
     } finally {
@@ -239,7 +378,9 @@ class ChatSuporteProvider extends ChangeNotifier {
 
   Future<void> apagarTexto(ChatSuporteMensagemModel mensagem) async {
     final conversa = _conversaSelecionada;
-    if (conversa?.id != mensagem.idConversa || !podeApagarTexto(mensagem)) return;
+    if (conversa?.id != mensagem.idConversa || !podeApagarTexto(mensagem)) {
+      return;
+    }
     await _apiClient.apagarTexto(mensagem, conversa!.idUnicoDaEmpresa);
     _textosApagados.add(mensagem.id);
     notifyListeners();
@@ -350,20 +491,25 @@ class ChatSuporteProvider extends ChangeNotifier {
   }
 
   Future<void> _carregarConversas() async {
-    final ChatSuporteStatus? status = switch (_filtro) {
-      ChatSuporteFiltro.aguardando => ChatSuporteStatus.aguardandoSuporte,
-      ChatSuporteFiltro.encerradas => ChatSuporteStatus.encerrada,
-      _ => null,
-    };
-    _conversas = await _apiClient.listarConversas(
-      status: status,
-      somenteMinhas: _filtro == ChatSuporteFiltro.minhas,
-    );
+    if (central.isEmpty) {
+      try {
+        central = await _apiClient.equipe({
+          'idioma': _apiClient.idioma ?? 'pt',
+        });
+      } catch (_) {}
+    }
+    _conversas = await _apiClient.listarConversas();
     final ChatSuporteConversaModel? selecionada = _conversaSelecionada;
     if (selecionada != null) {
       for (final ChatSuporteConversaModel conversa in _conversas) {
         if (conversa.id == selecionada.id) {
+          final mudou =
+              _conversaSelecionada?.id != conversa.id ||
+              _conversaSelecionada?.idSuperResponsavel !=
+                  conversa.idSuperResponsavel;
           _conversaSelecionada = conversa;
+          if (mudou) detalhe = {};
+          unawaited(atualizarDetalhe(conversa, force: mudou));
           break;
         }
       }
@@ -423,15 +569,19 @@ class ChatSuporteProvider extends ChangeNotifier {
           for (final ChatSuporteMensagemModel mensagem in novas)
             mensagem.id: mensagem,
         };
-    _mensagens = porId.values.toList(growable: false)
-      ..sort(
-        (ChatSuporteMensagemModel a, ChatSuporteMensagemModel b) =>
-            a.criadaEm.compareTo(b.criadaEm),
-      );
+    _mensagens = porId.values.toList(growable: false)..sort(
+      (ChatSuporteMensagemModel a, ChatSuporteMensagemModel b) =>
+          a.criadaEm.compareTo(b.criadaEm),
+    );
   }
 
   void _substituirConversa(ChatSuporteConversaModel conversa) {
+    final mudou =
+        _conversaSelecionada?.id != conversa.id ||
+        _conversaSelecionada?.idSuperResponsavel != conversa.idSuperResponsavel;
     _conversaSelecionada = conversa;
+    if (mudou) detalhe = {};
+    unawaited(atualizarDetalhe(conversa, force: mudou));
     final List<ChatSuporteConversaModel> atualizadas =
         List<ChatSuporteConversaModel>.from(_conversas);
     final int index = atualizadas.indexWhere((item) => item.id == conversa.id);
