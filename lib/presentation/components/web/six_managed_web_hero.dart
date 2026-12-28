@@ -68,17 +68,7 @@ class _SixManagedWebHeroState extends State<SixManagedWebHero> {
         final String? resolvedUrl = _assets.assets
             ?.asset(widget.page)
             ?.imagemUrl;
-        final String? version = _assets.assetsVersion;
-        final String? url = resolvedUrl == null || version == null
-            ? resolvedUrl
-            : Uri.parse(resolvedUrl)
-                  .replace(
-                    queryParameters: <String, String>{
-                      ...Uri.parse(resolvedUrl).queryParameters,
-                      'v': version,
-                    },
-                  )
-                  .toString();
+        final String? url = resolvedUrl;
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final bool compact = constraints.maxWidth < 760;

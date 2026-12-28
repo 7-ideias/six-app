@@ -158,6 +158,7 @@ class _HomePageMobileState extends State<HomePageMobile> with NomesAtuais<HomePa
     _dashboardProvider.addListener(_onDashboardChanged);
     _desempenhoProvider.addListener(_onDesempenhoChanged);
     _operacionalProvider.addListener(_onOperacionalChanged);
+    _empresaObservada = _empresaProvider.empresa;
     _empresaProvider.addListener(_onEmpresaChanged);
     _usuarioProvider.addListener(_onUsuarioChanged);
     _homeScrollController.addListener(_onHomeScrollChanged);
@@ -401,12 +402,18 @@ class _HomePageMobileState extends State<HomePageMobile> with NomesAtuais<HomePa
     }
   }
 
+  Object? _empresaObservada;
+
   void _onEmpresaChanged() {
     if (!mounted) return;
+    final empresa = _empresaProvider.empresa;
+    if (empresa != null && identical(empresa, _empresaObservada)) return;
+    _empresaObservada = empresa;
+    _homeBannersProvider.invalidar();
+    if (empresa == null) return;
     final access = context.read<ColaboradorAutorizacoesProvider>();
     if (!access.ehAdministrador && !access.ehColaborador) return;
-    _homeBannersProvider.invalidar();
-    unawaited(_homeBannersProvider.carregar(force: true));
+    unawaited(_homeBannersProvider.carregar());
     setState(() {});
   }
 

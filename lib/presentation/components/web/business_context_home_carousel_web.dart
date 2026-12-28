@@ -12,6 +12,7 @@ import '../../navigation/web_navigation_permission_adapter.dart';
 import '../../theme/web_theme_tokens.dart';
 import '../perfil_negocio_icons.dart';
 import '../six_backend_loading.dart';
+import '../six_cached_network_image.dart';
 
 class BusinessContextHomeCarouselWeb extends StatelessWidget {
   const BusinessContextHomeCarouselWeb({
@@ -167,8 +168,8 @@ class _BannerCard extends StatelessWidget {
           fit: StackFit.expand,
           children: <Widget>[
             if (imageUrl != null)
-              Image.network(
-                imageUrl!,
+              SixCachedNetworkImage(
+                imageUrl: imageUrl!,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => _fallback(context),
               )
