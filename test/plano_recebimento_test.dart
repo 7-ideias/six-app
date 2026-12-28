@@ -26,36 +26,62 @@ VendaNaoLiquidadaModel venda(
   recebimentos: [],
 );
 void main() {
+  test(
+    'Somente valores positivos entram no recebimento e o restante segue o saldo',
+    () {
+      final p = PlanoRecebimento(12200)..mudarModo(true);
+      p.digitar('tipo1', 10000);
+      p.digitar('tipo2', 0);
+      expect(p.formas, {'tipo1': 10000});
+      expect(p.agora, 10000);
+      expect(p.restante, 2200);
+      p.completar('tipo1');
+      expect(p.dinheiro, 10000);
+      p.completar('tipo2');
+      expect(p.formas, {'tipo1': 10000, 'tipo2': 2200});
+      p.atualizarSaldoAjustado(12199, total: true);
+      expect(p.valido, isFalse);
+      p.digitar('tipo2', 0);
+      p.completar('tipo3');
+      expect(p.formas, {'tipo1': 10000, 'tipo3': 2199});
+      p.digitar('tipo4', null);
+      expect(p.valido, isFalse);
+      p.digitar('tipo4', 0);
+      expect(p.valido, isTrue);
+    },
+  );
   test('Divisão parcial preserva centavos, troco e saldo após edição', () {
     final p =
         PlanoRecebimento(18000)
           ..valor(12200)
           ..mudarModo(true);
-    p.escolher('tipo1');
     expect(p.valido, isFalse);
     p.digitar('tipo1', 5000);
     p.entregue = 10000;
     p.escolher('tipo2');
-    expect(p.formas['tipo2'], 7200);
+    expect(p.formas['tipo2'], 13000);
     p.digitar('tipo2', 3000);
     p.escolher('tipo3');
     p.digitar('tipo3', 2200);
-    p.escolher('tipo4');
+    p.digitar('tipo4', 2000);
     expect(p.formas.values, [5000, 3000, 2200, 2000]);
     expect(p.valido, isTrue);
     expect(p.restante, 5800);
     expect(p.troco, 5000);
-    p.digitar('tipo4', 2001);
+    expect(p.podeConfirmar(false), isFalse);
+    expect(p.podeConfirmar(true), isTrue);
+    p.digitar('tipo4', 7801);
     expect(p.valido, isFalse);
     expect(p.falta, -1);
     p.digitar('tipo4', null);
     expect(p.valido, isFalse);
-    expect(p.podeAdicionar, isFalse);
+    expect(p.temErro, isTrue);
     p.remover('tipo4');
     p.digitar('tipo1', 4999);
     expect(p.entregue, isNull);
     p.escolher('tipo4');
-    expect(p.formas['tipo4'], 2001);
+    expect(p.formas['tipo4'], 7801);
+    expect(p.podeConfirmar(false), isTrue);
     expect(p.valido, isTrue);
     p.mudarModo(false);
     expect(p.formas, isEmpty);

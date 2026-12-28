@@ -31,7 +31,7 @@ void main() {
       );
       for (final label in [
         'Abrir recebimento',
-        'Conferir recebimento',
+        'Conferir parcial · R\$ 80,00',
         'Aplicar pagamento R\$ 80,00',
       ]) {
         final alvo = find.text(label).last;
@@ -47,6 +47,94 @@ void main() {
   );
 
   for (final mobile in [false, true]) {
+    for (final agenda in [true, false]) {
+      testWidgets(
+        'Somente o dinheiro entra na parcial de 100, mobile=$mobile agenda=$agenda',
+        (tester) async {
+          List<String>? codigos;
+          bool? parcial;
+          await _pumpHarness(
+            tester,
+            comercial: !agenda,
+            mobile: mobile,
+            total: 122,
+            permitirAjustes: agenda,
+            dadosBaixa:
+                agenda
+                    ? const AgendaBaixaDados(
+                      valorOriginal: 122,
+                      valorAberto: 122,
+                    )
+                    : null,
+            onResult: (r) {
+              parcial = r?.parcial;
+              codigos = r?.recebimentos.map((e) => e.codigo).toList();
+            },
+            onMobile: (r) {
+              parcial = r?.parcial;
+              codigos = r?.recebimentos.map((e) => e.codigo).toList();
+            },
+          );
+          if (mobile) tester.view.physicalSize = const Size(360, 740);
+          Future<void> tap(String label) async {
+            final f = find.text(label).last;
+            await tester.ensureVisible(f);
+            await tester.pumpAndSettle();
+            await tester.tap(f);
+            await tester.pumpAndSettle();
+          }
+
+          await tap('Abrir recebimento');
+          await tap('Dividir pagamento');
+          Finder campo(int n) => find.byKey(ValueKey('split-tipo$n'));
+          bool foco(int n) =>
+              tester
+                  .widget<EditableText>(
+                    find.descendant(
+                      of: campo(n),
+                      matching: find.byType(EditableText),
+                    ),
+                  )
+                  .focusNode
+                  .hasFocus;
+          expect(foco(1), isTrue);
+          await tester.enterText(campo(1), '100');
+          await tester.pumpAndSettle();
+          expect(find.text('Usar restante'), findsNWidgets(3));
+          expect(find.textContaining('22,00'), findsWidgets);
+          if (mobile) {
+            await tester.testTextInput.receiveAction(TextInputAction.next);
+          } else {
+            await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          }
+          await tester.pumpAndSettle();
+          expect(foco(2), isTrue);
+          if (!mobile) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+            await tester.pumpAndSettle();
+            expect(foco(3), isTrue);
+          }
+          if (mobile && !agenda) {
+            tester.view.viewInsets = const FakeViewPadding(bottom: 310);
+            addTearDown(tester.view.resetViewInsets);
+            await tester.pumpAndSettle();
+            expect(
+              find.text('Conferir parcial · R\$ 100,00').hitTestable(),
+              findsOneWidget,
+            );
+            tester.view.resetViewInsets();
+            await tester.pumpAndSettle();
+          }
+          await tap('Conferir parcial · R\$ 100,00');
+          expect(codigos, isNull);
+          expect(find.text('R\$ 22,00'), findsWidgets);
+          await tap('Confirmar parcial R\$ 100,00');
+          expect(parcial, isTrue);
+          expect(codigos, ['tipo1']);
+        },
+      );
+    }
+
     testWidgets('Exclusão, edição e descarte da divisão mobile=$mobile', (
       tester,
     ) async {
@@ -61,16 +149,16 @@ void main() {
 
       await tap(find.text('Abrir recebimento'));
       await tap(find.text('Dividir pagamento'));
-      await tap(find.text('Dinheiro'));
+      expect(find.byType(TextFormField), findsNWidgets(4));
       final cash = find.byKey(const ValueKey('split-tipo1'));
       await tester.enterText(cash, '80');
       await tester.pumpAndSettle();
-      await tap(find.text('Pix'));
+      await tap(find.byKey(const ValueKey('restante-tipo2')));
       final pix = find.byKey(const ValueKey('split-tipo2'));
       expect(tester.widget<TextFormField>(pix).controller!.text, '42,00');
       await tester.enterText(pix, '42,01');
       await tester.pumpAndSettle();
-      expect(find.text('Excesso na distribuição'), findsOneWidget);
+      expect(find.textContaining('Excesso na distribuição'), findsOneWidget);
       expect(
         tester
             .widget<FilledButton>(
@@ -79,9 +167,9 @@ void main() {
             .onPressed,
         isNull,
       );
-      await tap(find.byIcon(Icons.delete_outline));
-      expect(pix, findsNothing);
-      await tap(find.text('Pix'));
+      await tap(find.byKey(const ValueKey('clear-tipo2')));
+      expect(tester.widget<TextFormField>(pix).controller!.text, isEmpty);
+      await tap(find.byKey(const ValueKey('restante-tipo2')));
       await tap(find.text('Uma forma'));
       await tap(find.text('Continuar editando'));
       expect(tester.widget<TextFormField>(pix).controller!.text, '42,00');
@@ -138,18 +226,24 @@ void main() {
             await tap('Abrir recebimento');
             expect(find.text('Receber parte'), findsNothing);
             await tap('Dividir pagamento');
-            for (final (codigo, nome, inicial, valor) in [
-              ('tipo1', 'Dinheiro', '', '50'),
-              ('tipo2', 'Pix', '72,00', '30'),
-              ('tipo3', 'Crédito', '42,00', '22'),
-              ('tipo4', 'Débito', '20,00', ''),
+            for (final (codigo, valor) in [
+              ('tipo1', '50'),
+              ('tipo2', '30'),
+              ('tipo3', '22'),
+              ('tipo4', ''),
             ]) {
-              await tap(nome);
               final campo = find.byKey(ValueKey('split-$codigo'));
               expect(
                 tester.widget<TextFormField>(campo).controller!.text,
-                inicial,
+                isEmpty,
               );
+              if (valor.isEmpty) {
+                await tap('Usar restante');
+                expect(
+                  tester.widget<TextFormField>(campo).controller!.text,
+                  '20,00',
+                );
+              }
               if (valor.isNotEmpty) {
                 await tester.enterText(campo, valor);
                 await tester.pumpAndSettle();
@@ -166,10 +260,10 @@ void main() {
                 );
               }
             }
-            await tap('Conferir recebimento');
+            await tap('Conferir · R\$ 122,00');
             expect(valores, isNull);
             await tap('Editar divisão');
-            await tap('Conferir recebimento');
+            await tap('Conferir · R\$ 122,00');
             await tap('Confirmar R\$ 122,00');
             expect(valores, [50, 30, 22, 20]);
             expect(tester.takeException(), isNull);
@@ -210,15 +304,16 @@ void main() {
         await tap('Continuar');
         await tap('Pix');
         await tap('Dividir pagamento');
-        await tester.enterText(find.byType(TextFormField).last, '50');
+        await tester.enterText(find.byKey(const ValueKey('split-tipo2')), '50');
         await tester.pumpAndSettle();
-        await tap('Dinheiro');
+        await tester.enterText(find.byKey(const ValueKey('split-tipo1')), '30');
+        await tester.pumpAndSettle();
         await tap('Calcular troco');
         await tester.enterText(find.byType(TextFormField).last, '50');
         await tester.pumpAndSettle();
         await tap('Continuar');
-        await tap('Conferir recebimento');
-        expect(find.text('Confirmar R\$ 80,00'), findsOneWidget);
+        await tap('Conferir parcial · R\$ 80,00');
+        expect(find.text('Confirmar parcial R\$ 80,00'), findsOneWidget);
         expect(find.text('R\$ 20,00'), findsWidgets);
         await tap('Editar divisão');
         await tester.binding.handlePopRoute();
@@ -647,6 +742,7 @@ Future<void> _pumpHarness(
                           await SixMobileRecebimentoBottomSheet.show(
                             context,
                             comercial: comercial,
+                            tipoInicial: SixMobileRecebimentoTipo.total,
                             dadosBaixa: dadosBaixa,
                             agendaService: _FakeAgendaService(),
                             permitirParcial: permitirParcial,

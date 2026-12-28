@@ -451,10 +451,14 @@ void main() {
     await _selectPayment(tester, 'Pix');
     await _tapText(tester,'Dividir pagamento');
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last,'90,50');
+    await tester.enterText(find.byKey(const ValueKey('split-tipo2')),'90,50');
     await tester.pumpAndSettle();
-    await _selectPayment(tester,'Dinheiro');
-    expect(find.textContaining('99,50'),findsWidgets);
+    final usar=find.byKey(const ValueKey('restante-tipo1'));
+    await tester.ensureVisible(usar);
+    await tester.pumpAndSettle();
+    await tester.tap(usar);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextFormField>(find.byKey(const ValueKey('split-tipo1'))).controller!.text,'99,50');
 
     await _confirmPix(tester);
 
@@ -532,11 +536,11 @@ void main() {
     await _selectPayment(tester, 'Pix');
     await _tapText(tester,'Dividir pagamento');
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last,'1,00');
+    await tester.enterText(find.byKey(const ValueKey('split-tipo2')),'1,00');
     await tester.pumpAndSettle();
     expect(operacaoService.finalizarCalls, 0);
-    expect(find.text('Falta distribuir'),findsWidgets);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Conferir recebimento')).onPressed,isNull);
+    expect(find.textContaining('119,00'),findsWidgets);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Conferir parcial · R\$ 1,00')).onPressed,isNotNull);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await _tapText(tester,'Descartar');
@@ -1026,8 +1030,8 @@ Future<void> _pumpDestinationTransition(WidgetTester tester) async {
 Future<void> _confirmPix(WidgetTester tester) async {
   await http.runWithClient(
     () async {
-      final dividido = find.text('Conferir recebimento').evaluate().isNotEmpty;
-      await _tapText(tester, dividido ? 'Conferir recebimento' : 'Receber R\$ 190,00');
+      final dividido = find.text('Conferir · R\$ 190,00').evaluate().isNotEmpty;
+      await _tapText(tester, dividido ? 'Conferir · R\$ 190,00' : 'Receber R\$ 190,00');
       await _pumpDestinationTransition(tester);
       if(dividido) await _tapText(tester,'Confirmar R\$ 190,00');
       if(find.text('Confirmar recebimento').evaluate().isNotEmpty)await _tapText(tester,'Confirmar recebimento');

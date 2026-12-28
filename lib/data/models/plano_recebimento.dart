@@ -63,22 +63,37 @@ class ContextoRecebimento {
 }
 
 class PlanoRecebimento {
-  PlanoRecebimento(int saldo) : _saldo = saldo, agora = saldo;
+  PlanoRecebimento(int saldo) : _saldo = saldo, _alvo = saldo;
   int _saldo;
   int get saldo => _saldo;
 
   void atualizarSaldoAjustado(int novo, {required bool total}) {
     _saldo = novo;
-    if (total) agora = novo;
+    if (total) _alvo = novo;
   }
 
-  int agora;
+  int _alvo;
+  int get agora => dividido ? distribuido : _alvo;
+  final _invalidas = <String>{};
+  bool get temErro => _invalidas.isNotEmpty;
+  bool podeConfirmar(bool permiteParcial) =>
+      valido && (permiteParcial || restante == 0);
+  bool podeCompletar(String codigo) =>
+      dividido &&
+      !temErro &&
+      distribuido > 0 &&
+      restante > 0 &&
+      !formas.containsKey(codigo);
+  void completar(String codigo) {
+    if (podeCompletar(codigo)) digitar(codigo, restante);
+  }
+
   int? entregue;
   bool publicar = false;
   final formas = <String, int>{};
   bool dividido = false;
   int get distribuido => formas.values.fold(0, (s, v) => s + v);
-  int get falta => agora - distribuido;
+  int get falta => (dividido ? saldo : agora) - distribuido;
   bool get podeAdicionar => falta > 0 && formas.values.every((v) => v > 0);
 
   void mudarModo(bool dividir) {
@@ -86,14 +101,24 @@ class PlanoRecebimento {
     dividido = dividir;
     if (!dividir) {
       formas.clear();
+      _invalidas.clear();
       entregue = null;
     }
   }
 
   // Um campo vazio ou inválido nunca deve enviar o valor anterior.
   void digitar(String codigo, int? centavos) {
-    if (!dividido || !formas.containsKey(codigo)) return;
-    formas[codigo] = centavos != null && centavos > 0 ? centavos : 0;
+    if (!dividido) return;
+    if (centavos == null || centavos < 0) {
+      _invalidas.add(codigo);
+    } else {
+      _invalidas.remove(codigo);
+    }
+    if (centavos == null || centavos <= 0) {
+      formas.remove(codigo);
+    } else {
+      formas[codigo] = centavos;
+    }
     if (codigo == 'tipo1') entregue = null;
   }
 
@@ -103,22 +128,28 @@ class PlanoRecebimento {
   bool get valido =>
       agora > 0 &&
       restante >= 0 &&
-      falta == 0 &&
+      !temErro &&
+      (dividido || falta == 0) &&
       troco >= 0 &&
       formas.values.every((v) => v > 0);
   bool get revisar =>
       dividido || restante > 0 || formas.length > 1 || troco > 0;
-  bool get alterado => agora != saldo || formas.isNotEmpty;
+  bool get alterado =>
+      temErro || (!dividido && agora != saldo) || formas.isNotEmpty;
   void valor(int novo) {
     if (novo <= 0 || novo > saldo) throw ArgumentError.value(novo);
-    agora = novo;
+    _alvo = novo;
     if (!dividido && formas.length == 1) formas[formas.keys.first] = novo;
     entregue = null;
   }
 
   void escolher(String codigo) {
     if (formas.containsKey(codigo) || !podeAdicionar) return;
-    formas[codigo] = dividido && formas.isEmpty ? 0 : falta;
+    if (dividido) {
+      completar(codigo);
+      return;
+    }
+    formas[codigo] = falta;
   }
 
   void ajustar(String codigo, int valor) {
@@ -132,6 +163,7 @@ class PlanoRecebimento {
 
   void remover(String codigo) {
     formas.remove(codigo);
+    _invalidas.remove(codigo);
     if (codigo == 'tipo1') entregue = null;
   }
 }

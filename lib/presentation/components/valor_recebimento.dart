@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../l10n/six_i18n.dart';
@@ -101,34 +102,76 @@ class _ValorState extends State<ValorRecebimento> {
   }
 }
 
-/// Campo monetário compartilhado, sem navegação ou decisão sobre o pagamento.
+/// Campo de uma forma. Em branco equivale a zero, entrada inválida bloqueia a revisão.
 class CampoDivisao extends StatefulWidget {
   const CampoDivisao({
     super.key,
     required this.codigo,
     required this.nome,
-    required this.inicial,
+    required this.valor,
     required this.alterar,
+    required this.primeiro,
+    required this.ultimo,
   });
   final String codigo, nome;
-  final int inicial;
+  final int valor;
+  final bool primeiro, ultimo;
   final ValueChanged<int?> alterar;
   @override
   State<CampoDivisao> createState() => _CampoDivisaoState();
 }
 
 class _CampoDivisaoState extends State<CampoDivisao> {
-  late final TextEditingController campo;
+  final campo = TextEditingController();
   final foco = FocusNode();
   bool invalido = false;
+  String? formato;
   @override
   void initState() {
     super.initState();
-    final reg = context.read<LocaleSettingsProvider>();
-    campo = TextEditingController(
-      text: widget.inicial == 0 ? '' : reg.formatDecimal(widget.inicial / 100),
-    );
     foco.addListener(aoFocar);
+    foco.onKeyEvent = (node, event) {
+      if (event is! KeyDownEvent ||
+          HardwareKeyboard.instance.isControlPressed ||
+          (event.logicalKey != LogicalKeyboardKey.enter &&
+              event.logicalKey != LogicalKeyboardKey.numpadEnter)) {
+        return KeyEventResult.ignored;
+      }
+      if (widget.ultimo) {
+        node.unfocus();
+      } else {
+        node.nextFocus();
+      }
+      return KeyEventResult.handled;
+    };
+    if (widget.primeiro) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) foco.requestFocus();
+      });
+    }
+  }
+
+  void formatar() {
+    if (invalido) return;
+    final reg = context.read<LocaleSettingsProvider>();
+    campo.text = widget.valor == 0 ? '' : reg.formatDecimal(widget.valor / 100);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reg = context.watch<LocaleSettingsProvider>();
+    final novo = reg.formatDecimal(12345.6);
+    if (formato != novo) {
+      formato = novo;
+      formatar();
+    }
+  }
+
+  @override
+  void didUpdateWidget(CampoDivisao oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.valor != oldWidget.valor && !foco.hasFocus) formatar();
   }
 
   void aoFocar() {
@@ -137,10 +180,8 @@ class _CampoDivisaoState extends State<CampoDivisao> {
         baseOffset: 0,
         extentOffset: campo.text.length,
       );
-    } else if (widget.inicial > 0) {
-      campo.text = context.read<LocaleSettingsProvider>().formatDecimal(
-        widget.inicial / 100,
-      );
+    } else {
+      formatar();
     }
   }
 
@@ -154,36 +195,56 @@ class _CampoDivisaoState extends State<CampoDivisao> {
   @override
   Widget build(BuildContext context) {
     final reg = context.watch<LocaleSettingsProvider>();
+    final cores = Theme.of(context).colorScheme;
     return TextFormField(
       key: ValueKey('split-${widget.codigo}'),
       controller: campo,
       focusNode: foco,
-      autofocus: widget.inicial == 0,
       maxLength: 18,
       textAlign: TextAlign.end,
+      selectAllOnFocus: true,
+      textInputAction:
+          widget.ultimo ? TextInputAction.done : TextInputAction.next,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
-        labelText: widget.nome,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: 14,
+        ),
+        hintText: reg.formatDecimal(0),
         prefixText: reg.currencyPrefix,
         suffixText: reg.currencySuffix,
         floatingLabelBehavior: FloatingLabelBehavior.always,
-        suffixIcon: IconButton(
-          tooltip: context.t('receiptFlow.editSplit'),
-          icon: const Icon(Icons.edit_outlined, size: 18),
-          onPressed: () {
-            foco.requestFocus();
-            aoFocar();
-          },
-        ),
-        errorText: invalido ? context.t('receiptFlow.positiveAmount') : null,
-        border: const OutlineInputBorder(),
+        filled: widget.valor > 0,
+        fillColor: cores.primary.withValues(alpha: .055),
+        suffixIcon:
+            campo.text.isEmpty
+                ? null
+                : ExcludeFocus(
+                  child: IconButton(
+                    key: ValueKey('clear-${widget.codigo}'),
+                    tooltip:
+                        '${MaterialLocalizations.of(context).clearButtonTooltip} ${widget.nome}',
+                    icon: const Icon(Icons.close, size: 17),
+                    onPressed: () {
+                      campo.clear();
+                      setState(() => invalido = false);
+                      widget.alterar(0);
+                    },
+                  ),
+                ),
+        errorText: invalido ? context.t('receiptFlow.invalidAmount') : null,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
         counterText: '',
       ),
       onChanged: (s) {
-        final v = reg.tryParseAmount(s);
+        final v = s.trim().isEmpty ? 0.0 : reg.tryParseAmount(s);
         final valor =
-            v != null && v > 0 && v <= 9000000000000 ? (v * 100).round() : 0;
-        setState(() => invalido = valor <= 0);
+            v != null && v >= 0 && v <= 9000000000000
+                ? (v * 100).round()
+                : null;
+        setState(() => invalido = valor == null);
         widget.alterar(valor);
       },
     );

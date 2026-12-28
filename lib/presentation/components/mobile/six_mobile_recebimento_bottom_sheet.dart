@@ -357,7 +357,7 @@ class _SixMobileRecebimentoBottomSheetState
       );
       if (!mounted) return;
       setState(() {
-        if (widget.comercial && opcoes.isEmpty) {
+        if ((widget.comercial || agendaReceber) && opcoes.isEmpty) {
           _opcoes = [];
           _carregandoTipos = false;
           return;
@@ -369,7 +369,7 @@ class _SixMobileRecebimentoBottomSheetState
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        if (widget.comercial) {
+        if (widget.comercial || agendaReceber) {
           _opcoes = [];
         } else {
           _sincronizarOpcoesDasFormas();
@@ -450,16 +450,6 @@ class _SixMobileRecebimentoBottomSheetState
   void _alterarTipo(SixMobileRecebimentoTipo tipo) {
     if (_tipo == tipo) return;
     setState(() {
-      if (_tipo != tipo && dividindoAgenda) {
-        if (tipo == SixMobileRecebimentoTipo.total) {
-          plano.agora = saldoAgenda;
-        } else {
-          plano.agora =
-              plano.distribuido > 0 && plano.distribuido < saldoAgenda
-                  ? plano.distribuido
-                  : 0;
-        }
-      }
       _tipo = tipo;
       _erroValor = null;
       if (_formas.isEmpty) {
@@ -514,6 +504,7 @@ class _SixMobileRecebimentoBottomSheetState
   }
 
   Future<void> _confirmar() async {
+    if (agendaReceber && _opcoes.isEmpty) return;
     if (_salvando) return;
     final region = context.read<LocaleSettingsProvider>();
     if (!region.validAdjustment(_desconto.text) ||
@@ -899,7 +890,7 @@ class _SixMobileRecebimentoBottomSheetState
   }
 
   Future<void> parcial() async {
-    if (!widget.permitirParcial || ocupado) return;
+    if (!widget.permitirParcial || ocupado || plano.dividido) return;
     final v = await editar(tr('part'), plano.saldo, saldo: plano.saldo);
     if (mounted && v != null) setState(() => plano.valor(v));
   }
@@ -907,7 +898,7 @@ class _SixMobileRecebimentoBottomSheetState
   Future<void> mudarModo(Set<bool> selecao) async {
     final dividir = selecao.single;
     if (ocupado || dividir == plano.dividido) return;
-    if (!dividir && plano.formas.isNotEmpty) {
+    if (!dividir && (plano.formas.isNotEmpty || plano.temErro)) {
       final descartar = await showDialog<bool>(
         context: context,
         builder:
@@ -928,14 +919,8 @@ class _SixMobileRecebimentoBottomSheetState
       if (!mounted || descartar != true) return;
     }
     if (agendaReceber && dividir) {
-      final saldo = saldoAgenda;
-      if (saldo < 2) return;
-      final alvo =
-          _tipo == SixMobileRecebimentoTipo.parcial
-              ? await editar(tr('part'), saldo - 1, saldo: saldo)
-              : saldo;
-      if (!mounted || alvo == null) return;
-      plano = PlanoRecebimento(saldo)..valor(alvo);
+      if (saldoAgenda < 2) return;
+      plano = PlanoRecebimento(saldoAgenda);
     }
     setState(() {
       _erroValor = null;
@@ -1206,10 +1191,7 @@ class _SixMobileRecebimentoBottomSheetState
   bool get dividindoAgenda => agendaReceber && plano.dividido;
   int get saldoAgenda => (_totalAjustado * 100).round();
   bool get divisaoAgendaValida =>
-      plano.valido &&
-      (_tipo == SixMobileRecebimentoTipo.total
-          ? plano.agora == saldoAgenda
-          : plano.agora < saldoAgenda);
+      plano.podeConfirmar(widget.permitirParcial) && plano.saldo == saldoAgenda;
   void atualizarAlvoAgenda() {
     if (!dividindoAgenda) return;
     final saldo = saldoAgenda;
@@ -1222,7 +1204,7 @@ class _SixMobileRecebimentoBottomSheetState
   Future<void> receber() async {
     if (ocupado ||
         (dividindoAgenda && !divisaoAgendaValida) ||
-        !plano.valido ||
+        !plano.podeConfirmar(widget.permitirParcial) ||
         (lote?.diferenca(plano.agora) ?? 0) != 0)
       return;
     setState(() {
@@ -1275,7 +1257,7 @@ class _SixMobileRecebimentoBottomSheetState
                     onPressed: () => Navigator.pop(c, true),
                     child: Text(
                       plano.dividido
-                          ? '${tr("confirmSum")} ${moeda(plano.agora)}'
+                          ? '${tr(plano.restante > 0 ? "confirmPart" : "confirmSum")} ${moeda(plano.agora)}'
                           : tr('confirm'),
                     ),
                   ),
@@ -1284,7 +1266,8 @@ class _SixMobileRecebimentoBottomSheetState
         );
         if (!mounted || confirmou != true) return;
       }
-      if (widget.comercial) {
+      if (!plano.podeConfirmar(widget.permitirParcial)) return;
+      if (widget.comercial || dividindoAgenda) {
         _tipo =
             plano.restante == 0
                 ? SixMobileRecebimentoTipo.total
@@ -1312,6 +1295,51 @@ class _SixMobileRecebimentoBottomSheetState
       ],
     ),
   );
+  String get rotuloConferencia {
+    if (!plano.podeConfirmar(widget.permitirParcial)) return tr('reviewSplit');
+    return '${tr(plano.restante > 0 ? "checkPart" : "checkSum")} · ${moeda(plano.agora)}';
+  }
+
+  Widget resumoDivisao() {
+    final r = plano.restante;
+    final erro = plano.temErro || r < 0;
+    final cores = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        linha(tr('sumNow'), plano.agora),
+        if (plano.troco > 0) linha(tr('returned'), plano.troco),
+        if (plano.agora > 0 || erro)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              color:
+                  erro
+                      ? cores.errorContainer
+                      : (r == 0 ? Colors.teal : Colors.amber).withValues(
+                        alpha: .17,
+                      ),
+            ),
+            child: Text(
+              plano.temErro
+                  ? tr('invalidAmount')
+                  : r == 0
+                  ? tr('settled')
+                  : '${tr(r < 0 ? "over" : "remaining")} · ${moeda(r.abs())}',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: erro ? cores.onErrorContainer : cores.onSurface,
+              ),
+            ),
+          ),
+        if (!widget.permitirParcial && plano.agora > 0 && r > 0)
+          Text(tr('fullRequired')),
+      ],
+    );
+  }
+
   Widget resumoComercial() {
     final reg = context.watch<LocaleSettingsProvider>();
     final info = widget.operacao;
@@ -1329,6 +1357,8 @@ class _SixMobileRecebimentoBottomSheetState
         a.data?.millisecondsSinceEpoch ?? 0,
       ),
     );
+    if (plano.dividido && (historico.isEmpty || lote?.agrupado == true))
+      return const SizedBox.shrink();
     final cores = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
@@ -1340,49 +1370,42 @@ class _SixMobileRecebimentoBottomSheetState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(tr('summary'), style: Theme.of(context).textTheme.titleMedium),
-          linha(tr('original'), original),
-          linha(tr('before'), (original - plano.saldo).clamp(0, original)),
-          linha(tr('outstanding'), plano.saldo),
-          const Divider(),
-          linha(tr('receive'), plano.agora),
-          if (plano.dividido) ...[
-            linha(tr('allocated'), plano.distribuido),
-            LinearProgressIndicator(
-              value:
-                  plano.agora > 0
-                      ? (plano.distribuido / plano.agora).clamp(0.0, 1.0)
-                      : 0,
-            ),
-          ],
-          if (plano.troco > 0) linha(tr('returned'), plano.troco),
-          if (plano.valido)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                color: (plano.restante == 0 ? Colors.teal : Colors.amber)
-                    .withValues(alpha: .17),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    plano.restante == 0
-                        ? Icons.check_circle_outline
-                        : Icons.schedule,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
+          if (!plano.dividido) ...[
+            Text(tr('summary'), style: Theme.of(context).textTheme.titleMedium),
+            linha(tr('original'), original),
+            linha(tr('before'), (original - plano.saldo).clamp(0, original)),
+            linha(tr('outstanding'), plano.saldo),
+            const Divider(),
+            linha(tr('receive'), plano.agora),
+            if (plano.troco > 0) linha(tr('returned'), plano.troco),
+            if (plano.valido)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: (plano.restante == 0 ? Colors.teal : Colors.amber)
+                      .withValues(alpha: .17),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
                       plano.restante == 0
-                          ? tr('settled')
-                          : '${tr("later")} · ${moeda(plano.restante)}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                          ? Icons.check_circle_outline
+                          : Icons.schedule,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        plano.restante == 0
+                            ? tr('settled')
+                            : '${tr("later")} · ${moeda(plano.restante)}',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+          ],
           if (historico.isNotEmpty && lote?.agrupado != true)
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
@@ -1496,8 +1519,6 @@ class _SixMobileRecebimentoBottomSheetState
   }
 
   List<Widget> formasDoPlano() {
-    final outras =
-        _opcoes.where((o) => !plano.formas.containsKey(o.codigoTipo)).toList();
     return [
       if (_opcoes.length > 1 &&
           ((agendaReceber ? saldoAgenda : plano.agora) > 1 || plano.dividido))
@@ -1525,82 +1546,85 @@ class _SixMobileRecebimentoBottomSheetState
             onSelectionChanged: mudarModo,
           ),
         ),
-      if (plano.dividido) ...[
-        for (final f in plano.formas.entries)
+      if (plano.dividido)
+        for (final o in _opcoes)
           Padding(
-            key: ValueKey((plano, f.key)),
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(
-              children: [
-                Expanded(
+            key: ValueKey((plano, o.codigoTipo)),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final codigo = o.codigoTipo;
+                final label = Row(
+                  children: [
+                    Icon(
+                      o.icon,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        o.descricao,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                  ],
+                );
+                final campo = Semantics(
+                  label: o.descricao,
                   child: CampoDivisao(
-                    codigo: f.key,
-                    nome: nome(f.key),
-                    inicial: f.value,
-                    alterar: (v) => setState(() => plano.digitar(f.key, v)),
+                    codigo: codigo,
+                    nome: o.descricao,
+                    valor: plano.formas[codigo] ?? 0,
+                    primeiro: o == _opcoes.first,
+                    ultimo: o == _opcoes.last,
+                    alterar: (v) => setState(() => plano.digitar(codigo, v)),
                   ),
-                ),
-                IconButton(
-                  tooltip:
-                      MaterialLocalizations.of(context).deleteButtonTooltip,
-                  onPressed: () => setState(() => plano.remover(f.key)),
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ],
+                );
+                final completar =
+                    plano.podeCompletar(codigo)
+                        ? ExcludeFocus(
+                          child: TextButton(
+                            key: ValueKey('restante-$codigo'),
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            onPressed: () {
+                              FocusScope.of(context).unfocus();
+                              setState(() => plano.completar(codigo));
+                            },
+                            child: Text(tr('useBalance')),
+                          ),
+                        )
+                        : null;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (box.maxWidth < 275) ...[
+                      label,
+                      const SizedBox(height: 6),
+                      campo,
+                    ] else
+                      Row(
+                        children: [
+                          Expanded(child: label),
+                          SizedBox(width: box.maxWidth * .53, child: campo),
+                        ],
+                      ),
+                    if (completar != null) completar,
+                  ],
+                );
+              },
             ),
           ),
-        if (plano.formas.isNotEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color:
-                  plano.falta < 0
-                      ? Theme.of(context).colorScheme.errorContainer
-                      : plano.valido
-                      ? Colors.teal.withValues(alpha: .16)
-                      : Theme.of(context).colorScheme.primaryContainer,
-            ),
-            child: linha(
-              tr(plano.falta < 0 ? 'over' : 'left'),
-              plano.falta.abs(),
-            ),
-          ),
-        if (plano.valido &&
-            outras.isNotEmpty &&
-            plano.formas.values.any((v) => v > 1))
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              tr('splitHint'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        if (plano.podeAdicionar && outras.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              children: [
-                if (plano.formas.isNotEmpty) const Icon(Icons.add, size: 20),
-                Flexible(
-                  child: Text(
-                    tr(plano.formas.isEmpty ? 'firstMethod' : 'addMethod'),
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-      if ((!plano.dividido && widget.comercial) ||
-          (plano.dividido && plano.podeAdicionar && outras.isNotEmpty))
+      if (!plano.dividido && widget.comercial)
         LayoutBuilder(
           builder:
               (c, box) => Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final o in !plano.dividido ? _opcoes : outras)
+                  for (final o in _opcoes)
                     SizedBox(
                       width:
                           box.maxWidth < 260
@@ -1684,6 +1708,16 @@ class _SixMobileRecebimentoBottomSheetState
         title: Text(tr('details')),
         children: [
           Text(widget.descricao),
+          if (plano.dividido && info != null && lote?.agrupado != true) ...[
+            linha(tr('original'), (info.original * 100).round()),
+            linha(
+              tr('before'),
+              ((info.original * 100).round() - plano.saldo).clamp(
+                0,
+                (info.original * 100).round(),
+              ),
+            ),
+          ],
           if (info != null) ...[
             if (info.responsavel.isNotEmpty) Text(info.responsavel),
             for (final i in info.itens)
@@ -1697,34 +1731,45 @@ class _SixMobileRecebimentoBottomSheetState
         ],
       ),
       const SizedBox(height: 12),
-      Text(tr('now'), style: Theme.of(context).textTheme.titleMedium),
-      Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        children: [
-          TextButton.icon(
-            onPressed: widget.permitirParcial ? parcial : null,
-            icon: Icon(
-              widget.permitirParcial ? Icons.edit_outlined : Icons.lock_outline,
+      if (plano.dividido) ...[
+        Text(tr('outstanding')),
+        Text(
+          moeda(plano.saldo),
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+      ] else ...[
+        Text(tr('now'), style: Theme.of(context).textTheme.titleMedium),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              onPressed: widget.permitirParcial ? parcial : null,
+              icon: Icon(
+                widget.permitirParcial
+                    ? Icons.edit_outlined
+                    : Icons.lock_outline,
+              ),
+              label: Text(
+                moeda(plano.agora),
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
             ),
-            label: Text(
-              moeda(plano.agora),
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ),
-          if (widget.permitirParcial)
-            TextButton(
-              onPressed:
-                  plano.restante == 0
-                      ? parcial
-                      : () => setState(() => plano.valor(plano.saldo)),
-              child: Text(tr(plano.restante == 0 ? 'part' : 'all')),
-            ),
-        ],
-      ),
+            if (widget.permitirParcial)
+              TextButton(
+                onPressed:
+                    plano.restante == 0
+                        ? parcial
+                        : () => setState(() => plano.valor(plano.saldo)),
+                child: Text(tr(plano.restante == 0 ? 'part' : 'all')),
+              ),
+          ],
+        ),
+      ],
       const SizedBox(height: 14),
       if (lote?.agrupado == true) ...distribuicao(lote!),
-      Text(tr('how'), style: Theme.of(context).textTheme.titleMedium),
+      if (!plano.dividido)
+        Text(tr('how'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 10),
       if (_carregandoTipos)
         const LinearProgressIndicator()
@@ -1786,7 +1831,9 @@ class _SixMobileRecebimentoBottomSheetState
 
   Widget acao() => FilledButton.icon(
     onPressed:
-        ocupado || !plano.valido || (lote?.diferenca(plano.agora) ?? 0) != 0
+        ocupado ||
+                !plano.podeConfirmar(widget.permitirParcial) ||
+                (lote?.diferenca(plano.agora) ?? 0) != 0
             ? null
             : receber,
     style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
@@ -1795,7 +1842,7 @@ class _SixMobileRecebimentoBottomSheetState
       ocupado
           ? tr('loadingPayment')
           : plano.dividido
-          ? tr('reviewSplit')
+          ? rotuloConferencia
           : '${tr("receive")} ${moeda(plano.agora)}',
     ),
   );
@@ -1833,7 +1880,17 @@ class _SixMobileRecebimentoBottomSheetState
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.all(14),
-                child: SizedBox(width: double.infinity, child: acao()),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (plano.dividido) ...[
+                      resumoDivisao(),
+                      const SizedBox(height: 8),
+                    ],
+                    acao(),
+                  ],
+                ),
               ),
             ],
           ),
@@ -1933,9 +1990,9 @@ class _SixMobileRecebimentoBottomSheetState
                     const SizedBox(height: 16),
                     _resumoValor(),
                     const SizedBox(height: 16),
-                    _decisionTitle(),
+                    if (!dividindoAgenda) _decisionTitle(),
                     const SizedBox(height: 10),
-                    _tipoSelector(),
+                    if (!dividindoAgenda) _tipoSelector(),
                     AnimatedSize(
                       duration: _revealDuration,
                       curve: Curves.easeOutCubic,
@@ -1999,6 +2056,8 @@ class _SixMobileRecebimentoBottomSheetState
                                     child: FilledButton.icon(
                                       onPressed:
                                           _carregandoTipos ||
+                                                  (agendaReceber &&
+                                                      _opcoes.isEmpty) ||
                                                   _salvando ||
                                                   ocupado ||
                                                   (dividindoAgenda &&
@@ -2022,7 +2081,7 @@ class _SixMobileRecebimentoBottomSheetState
                                               ),
                                       label: Text(
                                         dividindoAgenda
-                                            ? tr("reviewSplit")
+                                            ? rotuloConferencia
                                             : _tipo ==
                                                 SixMobileRecebimentoTipo.total
                                             ? (widget.pagamento
@@ -2516,37 +2575,14 @@ class _SixMobileRecebimentoBottomSheetState
       );
     }
 
+    if (agendaReceber && _opcoes.isEmpty)
+      return TextButton(onPressed: _carregarTipos, child: Text(tr('check')));
     if (dividindoAgenda) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ...formasDoPlano(),
-          if (widget.permitirParcial)
-            TextButton.icon(
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () async {
-                final saldo = saldoAgenda;
-                if (saldo < 2) return;
-                final v = await editar(
-                  tr('now'),
-                  _tipo == SixMobileRecebimentoTipo.parcial ? saldo - 1 : saldo,
-                  saldo: saldo,
-                );
-                if (mounted && v != null)
-                  setState(() {
-                    plano.agora = v;
-                    _tipo =
-                        v == saldo
-                            ? SixMobileRecebimentoTipo.total
-                            : SixMobileRecebimentoTipo.parcial;
-                  });
-              },
-              label: Text(
-                plano.agora == 0
-                    ? tr('now')
-                    : '${tr("receive")} ${moeda(plano.agora)}',
-              ),
-            ),
+          resumoDivisao(),
           if (_erroValor != null)
             Text(
               _erroValor!,
