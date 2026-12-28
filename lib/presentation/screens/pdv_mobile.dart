@@ -900,9 +900,6 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
 
       if (!mounted || !await widget.conferirSaldo(context,input) || !mounted) return;
       final concluida = await _operacaoService.finalizarVenda(input);
-      if (mounted && input.dataEfetivaVenda != null) {
-        await oferecerDataVenda(context, concluida.uuid, input.dataEfetivaVenda);
-      }
       if (!receberDepois) {
         for (final item in _itens.where((i)=>i.digital).toList()) {
           if (!mounted) return;
@@ -1308,7 +1305,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
               if (!skeleton && _aguardandoCaixaParaVenda)
                 _buildCaixaObrigatorioNotice()
               else ...<Widget>[
-                if (!skeleton && !_editandoVendaNaoLiquidada && _podeVender)
+                if (temItens && !skeleton && !_editandoVendaNaoLiquidada && _podeVender)
                   DataVenda(
                     data: _dataEfetivaVenda,
                     selecionar: (dia) => setState(() => _dataEfetivaVenda = dia),

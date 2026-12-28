@@ -1,3 +1,4 @@
+import '../components/data_venda.dart';
 import 'package:sixpos/presentation/components/campo_nome_de_guerra.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
@@ -842,6 +843,7 @@ class _MeuPerfilWebScreenState extends State<MeuPerfilWebScreen> {
                     ),
           ),
 
+          const DataVenda(configuracao: true, somentePessoal: true),
           Consumer<StreakProvider>(
             builder: (BuildContext context, StreakProvider provider, _) {
               return StreakSummaryWebCard(

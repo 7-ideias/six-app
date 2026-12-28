@@ -715,7 +715,7 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
           if (context.watch<ColaboradorAutorizacoesProvider>().ehAdministrador)
             ManagementSettingsItemData(
               title: context.t('saleDate.settings'),
-              subtitle: context.t('saleDate.description'),
+              subtitle: context.t('saleCard.settingsHint'),
               icon: Icons.edit_calendar_outlined,
               maturity: ManagementSettingsMaturity.functional,
               onTap: () => showModalBottomSheet<void>(

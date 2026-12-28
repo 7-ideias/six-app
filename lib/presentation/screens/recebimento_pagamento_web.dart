@@ -1,4 +1,3 @@
-import 'package:sixpos/presentation/components/data_venda.dart';
 import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
 import 'package:sixpos/presentation/components/central_autorizacoes.dart' show conferirSaldoVenda;
 import 'package:sixpos/core/utils/limite_entrada.dart';
@@ -1084,10 +1083,6 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
       if (!mounted) return;
 
       _operacaoConcluida = true;
-      if (input.dataEfetivaVenda != null) {
-        await oferecerDataVenda(context, response.uuid, input.dataEfetivaVenda);
-        if (!mounted) return;
-      }
       final String uuidOperacao = response.uuid.trim();
       if (uuidOperacao.isNotEmpty) {
         if (!_recebimentoParcial) {

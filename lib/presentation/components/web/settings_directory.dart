@@ -128,7 +128,8 @@ class SettingsDirectory extends StatelessWidget {
                 final groupName = context.t('settingsDirectory.group.${grupo.name}');
                 final links = <Widget>[];
                 if (grupo == GrupoConfiguracaoSix.operacao &&
-                    context.t('saleDate.settings').toLowerCase().contains(query)) {
+                    [context.t('saleDate.settings'), context.t('saleCard.personal')]
+                        .any((texto) => texto.toLowerCase().contains(query))) {
                   links.add(const DataVenda(configuracao: true));
                 }
                 for (final section in SecaoConfiguracaoSix.values) {

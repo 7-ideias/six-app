@@ -3081,10 +3081,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       );
 
       if (!mounted || !await conferirSaldoVenda(context,input) || !mounted) return;
-      final concluida = await _operacaoService.finalizarVenda(input);
-      if (mounted && input.dataEfetivaVenda != null) {
-        await oferecerDataVenda(context, concluida.uuid, input.dataEfetivaVenda);
-      }
+      await _operacaoService.finalizarVenda(input);
       _autorizada.encerrar(manter:true);
 
       if (!mounted) {
@@ -3176,14 +3173,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       try{
         final usuario=await AuthService().getUserId()??'';
         if(!mounted)return;
-        final concluida = await _operacaoService.finalizarVenda(OperacaoVendaInput(
+        await _operacaoService.finalizarVenda(OperacaoVendaInput(
           dataEfetivaVenda: _dataEfetivaVenda, idCliente:_clienteIdentificado?.id,vendaLocal:_autorizada.id,
           descricao:'Venda',idColaborador:usuario,nomeColaborador:_nomeVendedorPdv,
           itens:_montarItensDaVendaParaOperacao(),formasPagamento:const <FormaPagamentoSelecionada>[],
           dataOperacao:DateTime.now().toUtc()));
-        if (mounted && _dataEfetivaVenda != null) {
-          await oferecerDataVenda(context, concluida.uuid, _dataEfetivaVenda);
-        }
         if(mounted)_limparVendaAposSucessoRecebimento();
       } catch(_){if(mounted)_mostrarDialogMensagem(context.t('six.free'),context.t('six.retry'));}
       finally{if(mounted)setState(()=>_overlayRecebimentoAberto=false);}

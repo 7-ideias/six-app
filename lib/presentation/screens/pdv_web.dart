@@ -682,11 +682,6 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                         color: _pdvTheme.primaryText,
                       ),
                     ),
-                    if (!escolha && !_consultandoVendaNaoLiquidada && _pdvPodeLancarVenda)
-                      DataVenda(
-                        data: _dataEfetivaVenda,
-                        selecionar: _selecionarDataVenda,
-                      ),
                     if (!escolha)
                       BotaoAutorizacoes(
                         venda: _autorizada,
@@ -1921,6 +1916,11 @@ extension _PdvWeb on _PaginaPrincipalWebState {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
+            if (_vendaPossuiItens && !_consultandoVendaNaoLiquidada && _pdvPodeLancarVenda)
+              DataVenda(
+                data: _dataEfetivaVenda,
+                selecionar: _selecionarDataVenda,
+              ),
             Row(
               children: <Widget>[
                 Expanded(

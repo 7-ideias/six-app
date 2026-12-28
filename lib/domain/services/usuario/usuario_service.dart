@@ -231,6 +231,24 @@ class UsuarioService {
     await _apiClient.atualizarPreferenciasIndividuais(body);
   }
 
+  Future<void> salvarCardDataVenda(bool exibir, String empresa) async {
+    final revision = AuthService.sessionRevision;
+    if (await AuthService().getEmpresaId() != empresa || revision != AuthService.sessionRevision) {
+      throw StateError('sessao');
+    }
+    await _apiClient.atualizarPreferenciasIndividuais({'exibirCardDataVenda': exibir});
+    if (revision != AuthService.sessionRevision) throw StateError('sessao');
+    await sincronizarCardDataVenda(exibir);
+  }
+
+  Future<void> sincronizarCardDataVenda(bool exibir) async {
+    final atual = UsuarioProvider().usuario;
+    if (atual == null || atual.preferenciasIndividuaisDoUsuario.exibirCardDataVenda == exibir) return;
+    final preferencias = atual.preferenciasIndividuaisDoUsuario.copyWith(exibirCardDataVenda: exibir);
+    UsuarioProvider().setUsuario(atual.copyWith(preferenciasIndividuaisDoUsuario: preferencias));
+    await salvarPreferenciasIndividuaisNoCache(preferencias);
+  }
+
   Future<void> salvarModoTema(String email, String modo) async {
     final provider = UsuarioProvider();
     if (provider.usuario?.email != email) return;
