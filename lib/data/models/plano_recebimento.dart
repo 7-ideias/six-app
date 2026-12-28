@@ -63,33 +63,129 @@ class ContextoRecebimento {
 }
 
 class PlanoRecebimento {
-  PlanoRecebimento(this.saldo) : agora = saldo;
-  final int saldo;
-  int agora;
+  PlanoRecebimento(int saldo) : _saldo = saldo, _alvo = saldo, dividido = false;
+  PlanoRecebimento.direto(int saldo)
+    : _saldo = saldo,
+      _alvo = saldo,
+      dividido = true;
+  int _saldo;
+  int get saldo => _saldo;
+
+  void atualizarSaldoAjustado(int novo, {required bool total}) {
+    _saldo = novo;
+    if (total || _alvo > novo) _alvo = novo;
+    _recalcular();
+  }
+
+  int _alvo;
+  int get alvo => _alvo;
+  int get agora => dividido ? distribuido : _alvo;
+  final _invalidas = <String>{};
+  bool get temErro => _invalidas.isNotEmpty;
+  bool podeConfirmar(bool permiteParcial) =>
+      valido && (permiteParcial || restante == 0);
+  bool podeCompletar(String codigo) =>
+      dividido && !temErro && falta > 0 && !formas.containsKey(codigo);
+  void completar(String codigo) {
+    if (podeCompletar(codigo)) digitar(codigo, falta);
+  }
+
+  // O campo mostra o bruto. Somente o líquido participa da baixa e do rateio.
   int? entregue;
+  int get bruto => entregue ?? dinheiro;
+  bool get temDinheiro => formas.containsKey('tipo1');
+  void informarDinheiro(int? valor) {
+    if (dividido) {
+      digitar('tipo1', valor);
+      return;
+    }
+    if (!temDinheiro) return;
+    entregue = valor ?? 0;
+    if (valor == null) {
+      _invalidas.add('tipo1');
+    } else {
+      _invalidas.remove('tipo1');
+    }
+  }
+
+  void _recalcular() {
+    if (!dividido || !temDinheiro) return;
+    final recebido = bruto;
+    final outros = distribuido - dinheiro;
+    // Não permitir que Pix ou cartão sejam convertidos em espécie.
+    final liquido = (_alvo - outros).clamp(0, recebido);
+    formas['tipo1'] = liquido;
+    entregue = recebido == liquido ? null : recebido;
+  }
+
+  int get excesso => dividido ? distribuido - alvo : 0;
+  bool get dinheiroSemUso => dividido && temDinheiro && dinheiro == 0;
+
   bool publicar = false;
   final formas = <String, int>{};
-  int get falta => agora - formas.values.fold(0, (s, v) => s + v);
+  bool dividido;
+  int get distribuido => formas.values.fold(0, (s, v) => s + v);
+  int get falta => _alvo - distribuido;
+  bool get podeAdicionar => falta > 0 && formas.values.every((v) => v > 0);
+
+  void mudarModo(bool dividir) {
+    if (dividido == dividir) return;
+    dividido = dividir;
+    if (dividir) {
+      if (temDinheiro && bruto <= 0) remover('tipo1');
+      _recalcular();
+    } else {
+      formas.clear();
+      _invalidas.clear();
+      entregue = null;
+    }
+  }
+
+  // Um campo vazio ou inválido nunca deve enviar o valor anterior.
+  void digitar(String codigo, int? centavos) {
+    if (!dividido) return;
+    if (centavos == null || centavos < 0) {
+      _invalidas.add(codigo);
+    } else {
+      _invalidas.remove(codigo);
+    }
+    if (centavos == null || centavos <= 0) {
+      formas.remove(codigo);
+    } else {
+      formas[codigo] = centavos;
+    }
+    if (codigo == 'tipo1') entregue = null;
+    _recalcular();
+  }
+
   int get restante => saldo - agora;
   int get dinheiro => formas['tipo1'] ?? 0;
   int get troco => (entregue ?? dinheiro) - dinheiro;
   bool get valido =>
       agora > 0 &&
       restante >= 0 &&
-      falta == 0 &&
+      excesso <= 0 &&
+      !temErro &&
+      (dividido || falta == 0) &&
       troco >= 0 &&
       formas.values.every((v) => v > 0);
-  bool get revisar => restante > 0 || formas.length > 1 || troco > 0;
-  bool get alterado => agora != saldo || formas.isNotEmpty;
+  bool get revisar =>
+      dividido || restante > 0 || formas.length > 1 || troco > 0;
+  bool get alterado => temErro || alvo != saldo || formas.isNotEmpty;
   void valor(int novo) {
     if (novo <= 0 || novo > saldo) throw ArgumentError.value(novo);
-    agora = novo;
-    if (formas.length == 1) formas[formas.keys.first] = novo;
-    entregue = null;
+    _alvo = novo;
+    if (!dividido && formas.length == 1) formas[formas.keys.first] = novo;
+    // Recalcule sobre o dinheiro já digitado ao alternar entre parcial e total.
+    _recalcular();
   }
 
   void escolher(String codigo) {
-    if (formas.containsKey(codigo) || falta <= 0) return;
+    if (formas.containsKey(codigo) || !podeAdicionar) return;
+    if (dividido) {
+      completar(codigo);
+      return;
+    }
     formas[codigo] = falta;
   }
 
@@ -100,11 +196,14 @@ class PlanoRecebimento {
       throw ArgumentError.value(valor);
     formas[codigo] = valor;
     if (codigo == 'tipo1') entregue = null;
+    _recalcular();
   }
 
   void remover(String codigo) {
     formas.remove(codigo);
+    _invalidas.remove(codigo);
     if (codigo == 'tipo1') entregue = null;
+    _recalcular();
   }
 }
 

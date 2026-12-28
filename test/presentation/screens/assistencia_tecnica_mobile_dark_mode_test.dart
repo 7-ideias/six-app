@@ -1538,16 +1538,19 @@ void main() {
         expect(find.text('Smartphone Six Pro Max'),findsWidgets);
         await tester.tap(find.text('Ver detalhes'));
         await tester.pumpAndSettle();
-        final receiveTotalButton=find.widgetWithText(FilledButton,'Receber R\$ 180,00');
+        var receiveTotalButton=find.widgetWithText(FilledButton,'Conferir recebimento');
         expect(tester.widget<FilledButton>(receiveTotalButton).onPressed,isNull);
         await tester.tap(find.text('Pix'));
         await tester.pumpAndSettle();
+        receiveTotalButton=find.widgetWithText(FilledButton,r'Conferir total · R$ 180,00');
         await Scrollable.ensureVisible(
           tester.element(receiveTotalButton),
           alignment: 0.85,
         );
         await tester.pump();
         await tester.tap(receiveTotalButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(r'Confirmar R$ 180,00'));
         await tester.pumpAndSettle();
         expect(service.receiveCalls, 1);
         expect(service.lastReceiveId, 'os-pagamento');

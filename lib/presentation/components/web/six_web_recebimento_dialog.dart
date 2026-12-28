@@ -275,12 +275,14 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
   String? _erroValor;
   String? _contaFinanceiraId;
 
-  bool _formaExigeConta(_RecebimentoFormaDraft forma) =>
+  bool _formaExigeConta(String codigo) =>
       widget.exigirConta &&
-      (widget.pagamento ||
-          forma.opcao.codigoTipo.trim().toLowerCase() != 'tipo1');
+      (widget.pagamento || codigo.trim().toLowerCase() != 'tipo1');
 
-  bool get _exigeContaSelecionada => _formas.any(_formaExigeConta);
+  bool get _exigeContaSelecionada =>
+      agendaReceber
+          ? plano.formas.keys.any(_formaExigeConta)
+          : _formas.any((f) => _formaExigeConta(f.opcao.codigoTipo));
   SixWebRecebimentoTipo _tipo = SixWebRecebimentoTipo.total;
   List<SixWebTipoRecebimentoOpcao> _opcoes = _opcoesFallback;
 
@@ -402,7 +404,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       );
       if (!mounted) return;
       setState(() {
-        if (widget.comercial && opcoes.isEmpty) {
+        if ((widget.comercial || agendaReceber) && opcoes.isEmpty) {
           _opcoes = [];
           _carregandoTipos = false;
           return;
@@ -435,7 +437,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        if (widget.comercial) {
+        if (widget.comercial || agendaReceber) {
           _opcoes = [];
         } else {
           _sincronizarOpcoesDasFormas();
@@ -510,6 +512,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
 
   void _alterarTipo(SixWebRecebimentoTipo tipo) {
     setState(() {
+      entregueAvulso = null;
       _tipo = tipo;
       _erroValor = null;
       if (tipo == SixWebRecebimentoTipo.total && _formas.length == 1) {
@@ -519,6 +522,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
   }
 
   Future<void> _confirmar() async {
+    if (dinheiroInsuficiente || (agendaReceber && _opcoes.isEmpty)) return;
     if (!_ajusteValido(_descontoController.text) ||
         !_ajusteValido(_acrescimoController.text) ||
         _valorAjustado <= 0) {
@@ -536,8 +540,21 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     if (_processando) return;
     final Set<String> codigos = <String>{};
     final List<RecebimentoFormaInput> recebimentos = <RecebimentoFormaInput>[];
-    for (final _RecebimentoFormaDraft forma in _formas) {
-      if (!codigos.add(forma.opcao.codigoTipo)) {
+    final entradas =
+        widget.comercial || agendaReceber
+            ? [
+              for (final f in plano.formas.entries)
+                (
+                  _opcoes.firstWhere((o) => o.codigoTipo == f.key),
+                  f.value / 100,
+                ),
+            ]
+            : [
+              for (final f in _formas)
+                (f.opcao, _parseValor(f.controller.text)),
+            ];
+    for (final (opcao, valorForma) in entradas) {
+      if (!codigos.add(opcao.codigoTipo)) {
         setState(
           () =>
               _erroValor =
@@ -551,7 +568,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
         );
         return;
       }
-      final double valorForma = _parseValor(forma.controller.text);
+
       if (valorForma <= 0) {
         setState(
           () =>
@@ -565,9 +582,9 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       recebimentos.add(
         RecebimentoFormaInput(
           contaFinanceiraId:
-              _formaExigeConta(forma) ? _contaFinanceiraId : null,
-          codigo: forma.opcao.codigoTipo,
-          descricao: forma.opcao.descricao,
+              _formaExigeConta(opcao.codigoTipo) ? _contaFinanceiraId : null,
+          codigo: opcao.codigoTipo,
+          descricao: opcao.descricao,
           valor: valorForma,
         ),
       );
@@ -613,7 +630,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       recebimentos.clear();
       recebimentos.addAll(destinos);
     }
-    final _RecebimentoFormaDraft primeiraForma = _formas.first;
+    final primeiraForma = entradas.first.$1;
     FocusScope.of(context).unfocus();
     setState(() => _processando = true);
     final SixWebRecebimentoResultado resultado = SixWebRecebimentoResultado(
@@ -642,12 +659,13 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       acrescimo: _acrescimo,
       tipo: _tipo,
       valor: valor,
-      codigoTipoRecebimento: primeiraForma.opcao.codigoTipo,
-      descricaoTipoRecebimento: primeiraForma.opcao.descricao,
-      formaPagamentoBackend: primeiraForma.opcao.formaPagamentoBackend,
+      codigoTipoRecebimento: primeiraForma.codigoTipo,
+      descricaoTipoRecebimento: primeiraForma.descricao,
+      formaPagamentoBackend: primeiraForma.formaPagamentoBackend,
       recebimentos: recebimentos,
       publicar: widget.comercial && plano.publicar,
-      troco: widget.comercial ? plano.troco / 100 : 0,
+      troco:
+          (widget.comercial || agendaReceber ? plano.troco : trocoAvulso) / 100,
       observacao:
           _observacaoController.text.trim().isEmpty
               ? null
@@ -674,8 +692,8 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
         Navigator.of(context).pop();
         return;
       }
-      if (e.saldo != null && widget.comercial) {
-        plano = PlanoRecebimento((e.saldo! * 100).round());
+      if (e.saldo != null && (widget.comercial || agendaReceber)) {
+        plano = PlanoRecebimento.direto((e.saldo! * 100).round());
       }
       _saldoRevisado = e.saldo ?? _saldoRevisado;
       setState(() {
@@ -696,7 +714,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     }
   }
 
-  late PlanoRecebimento plano = PlanoRecebimento(
+  late PlanoRecebimento plano = PlanoRecebimento.direto(
     (_saldoRevisado * 100).round(),
   );
   bool ocupado = false, expandirNota = false, mostrarDetalhes = false;
@@ -734,17 +752,6 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     if (!widget.permitirParcial || ocupado) return;
     final v = await editar(tr('part'), plano.saldo, saldo: plano.saldo);
     if (mounted && v != null) setState(() => plano.valor(v));
-  }
-
-  Future<void> dividir(String codigo, {bool nova = false}) async {
-    final max = plano.formas[codigo]! + plano.falta - (nova ? 1 : 0);
-    if (max < 1) return;
-    final v = await editar(
-      nome(codigo),
-      max,
-      inicial: nova ? null : plano.formas[codigo],
-    );
-    if (v != null && mounted) setState(() => plano.ajustar(codigo, v));
   }
 
   Future<void> sair() async {
@@ -810,7 +817,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     setState(() {
       lote!.selecionar(ids);
       _saldoRevisado = lote!.saldo / 100;
-      plano = PlanoRecebimento(lote!.saldo)..publicar = notas;
+      plano = PlanoRecebimento.direto(lote!.saldo)..publicar = notas;
     });
   }
 
@@ -1006,8 +1013,21 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     ];
   }
 
+  bool get agendaReceber => !widget.pagamento && widget.dadosBaixa != null;
+  int get saldoAgenda => (_valorAjustado * 100).round();
+  bool get divisaoAgendaValida =>
+      plano.podeConfirmar(widget.permitirParcial) && plano.saldo == saldoAgenda;
+  void atualizarAlvoAgenda() {
+    if (!agendaReceber) return;
+    final saldo = saldoAgenda;
+    plano.atualizarSaldoAjustado(saldo, total: plano.alvo == plano.saldo);
+  }
+
   Future<void> receber() async {
-    if (ocupado || !plano.valido || (lote?.diferenca(plano.agora) ?? 0) != 0)
+    if (ocupado ||
+        (agendaReceber && !divisaoAgendaValida) ||
+        !plano.podeConfirmar(widget.permitirParcial) ||
+        (lote?.diferenca(plano.agora) ?? 0) != 0)
       return;
     setState(() {
       ocupado = true;
@@ -1035,46 +1055,38 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                         ),
                     for (final f in plano.formas.entries)
                       linha(nome(f.key), f.value),
-                    if (plano.entregue != null)
-                      linha(tr('tendered'), plano.entregue!),
-                    if (plano.troco > 0) linha(tr('returned'), plano.troco),
+                    if (plano.troco > 0) ...[
+                      linha(tr('tendered'), plano.bruto),
+                      destaque(plano.troco),
+                    ],
                     const Divider(),
-                    linha(tr('receive'), plano.agora),
-                    linha(tr('later'), plano.restante),
+                    linha(tr('recordTotal'), plano.agora),
+                    situacao(),
                     if (plano.publicar) Text(_observacaoController.text),
                   ],
                 ),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(c, false),
-                    child: Text(tr('cancel')),
+                    child: Text(tr('editSplit')),
                   ),
                   FilledButton(
                     onPressed: () => Navigator.pop(c, true),
-                    child: Text(tr('confirm')),
+                    child: Text(
+                      '${tr(widget.pagamentosPdv != null ? "applyPayment" : "confirmSum")} ${moeda(plano.agora)}',
+                    ),
                   ),
                 ],
               ),
         );
         if (!mounted || confirmou != true) return;
       }
-      for (final antiga in _formas) {
-        antiga.controller.dispose();
-      }
-      _formas.clear();
-      _tipo =
-          plano.restante == 0
-              ? SixWebRecebimentoTipo.total
-              : SixWebRecebimentoTipo.parcial;
-      for (final f in plano.formas.entries) {
-        _formas.add(
-          _RecebimentoFormaDraft(
-            opcao: _opcoes.firstWhere((o) => o.codigoTipo == f.key),
-            controller: TextEditingController(
-              text: _formatarValorDigitavel(f.value / 100),
-            ),
-          ),
-        );
+      if (!plano.podeConfirmar(widget.permitirParcial)) return;
+      if (widget.comercial || agendaReceber) {
+        _tipo =
+            plano.restante == 0
+                ? SixWebRecebimentoTipo.total
+                : SixWebRecebimentoTipo.parcial;
       }
       await _confirmar();
     } finally {
@@ -1088,7 +1100,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       children: [
         Expanded(child: Text(label)),
         const SizedBox(width: 8),
-        Flexible(
+        Expanded(
           child: Text(
             moeda(centavos),
             textAlign: TextAlign.end,
@@ -1098,6 +1110,108 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       ],
     ),
   );
+  String get rotuloConferencia {
+    if (!plano.podeConfirmar(widget.permitirParcial)) return tr('reviewSplit');
+    return '${tr(plano.restante > 0 ? "checkPart" : "checkSum")} · ${moeda(plano.agora)}';
+  }
+
+  int? entregueAvulso;
+  int get dinheiroAvulso {
+    if (widget.comercial || widget.pagamento || agendaReceber) return 0;
+    for (final forma in _formas) {
+      if (forma.opcao.codigoTipo == 'tipo1') {
+        final valor = _parseValor(forma.controller.text);
+        if (valor.isFinite && valor > 0) return (valor * 100).round();
+      }
+    }
+    return 0;
+  }
+
+  int get trocoAvulso =>
+      dinheiroAvulso > 0
+          ? (entregueAvulso ?? dinheiroAvulso) - dinheiroAvulso
+          : 0;
+  bool get dinheiroInsuficiente => trocoAvulso < 0;
+
+  List<Widget> campoDinheiro({bool avulso = false}) {
+    final digitado = avulso ? entregueAvulso : plano.entregue;
+    final valor = digitado ?? (avulso ? dinheiroAvulso : plano.dinheiro);
+    void alterar(int? v) => setState(() {
+      if (avulso) {
+        entregueAvulso = v ?? 0;
+      } else {
+        plano.informarDinheiro(v);
+      }
+    });
+    return [
+      const SizedBox(height: 12),
+      Text(tr('tendered'), style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 8),
+      CampoDivisao(
+        key: ValueKey((plano, avulso)),
+        codigo: 'cash',
+        nome: tr('tendered'),
+        valor: valor,
+        alterar: alterar,
+        primeiro: !avulso,
+        ultimo: true,
+      ),
+      NotasRecebimento(
+        somar: (nota) {
+          FocusScope.of(context).unfocus();
+          alterar((digitado ?? 0) + nota);
+        },
+      ),
+    ];
+  }
+
+  Widget destaque(int troco) =>
+      DestaqueRecebimento(texto: tr('changeDue'), valor: moeda(troco));
+  Widget situacao() => DestaqueRecebimento(
+    pendente: plano.restante > 0,
+    texto:
+        plano.restante == 0
+            ? tr('settled')
+            : '${tr("later")} · ${moeda(plano.restante)}',
+  );
+  Widget resumoDivisao() {
+    final erro = plano.temErro || plano.excesso > 0 || plano.dinheiroSemUso;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!erro) ...[
+          for (final f in plano.formas.entries)
+            linha(
+              f.key == 'tipo1' && plano.troco > 0 ? tr('netCash') : nome(f.key),
+              f.value,
+            ),
+          if (plano.troco > 0) ...[
+            linha(tr('tendered'), plano.bruto),
+            destaque(plano.troco),
+          ],
+        ],
+        linha(tr('recordTotal'), plano.agora),
+        if (erro)
+          DestaqueRecebimento(
+            erro: true,
+            texto:
+                plano.temErro
+                    ? tr('invalidAmount')
+                    : plano.excesso > 0
+                    ? '${tr("over")} · ${moeda(plano.excesso)}'
+                    : tr('unusedCash'),
+          )
+        else if (plano.agora > 0)
+          situacao()
+        else if (MediaQuery.viewInsetsOf(context).bottom == 0)
+          const AvisoRecebimentoVazio(),
+        if (!widget.permitirParcial && plano.agora > 0 && plano.restante > 0)
+          Text(tr('fullRequired')),
+      ],
+    );
+  }
+
   Widget resumoComercial() {
     final reg = context.watch<LocaleSettingsProvider>();
     final info = widget.operacao;
@@ -1116,7 +1230,10 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     final cores = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
-        color: cores.surfaceContainerLow,
+        color:
+            cores.brightness == Brightness.dark
+                ? cores.surfaceContainerLow
+                : const Color(0xfff6f7fb),
         borderRadius: BorderRadius.circular(18),
       ),
       padding: const EdgeInsets.all(16),
@@ -1125,40 +1242,13 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(tr('summary'), style: Theme.of(context).textTheme.titleMedium),
-          linha(tr('original'), original),
-          linha(tr('before'), (original - plano.saldo).clamp(0, original)),
+          if (original != plano.saldo) ...[
+            linha(tr('original'), original),
+            linha(tr('before'), (original - plano.saldo).clamp(0, original)),
+          ],
           linha(tr('outstanding'), plano.saldo),
           const Divider(),
-          linha(tr('receive'), plano.agora),
-          if (plano.formas.isNotEmpty && plano.falta != 0)
-            linha(tr(plano.falta < 0 ? 'over' : 'left'), plano.falta.abs()),
-          if (plano.troco > 0) linha(tr('returned'), plano.troco),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              color: (plano.restante == 0 ? Colors.teal : Colors.amber)
-                  .withValues(alpha: .17),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  plano.restante == 0
-                      ? Icons.check_circle_outline
-                      : Icons.schedule,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    plano.restante == 0
-                        ? tr('settled')
-                        : '${tr("later")} · ${moeda(plano.restante)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          resumoDivisao(),
           if (historico.isNotEmpty && lote?.agrupado != true)
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
@@ -1271,11 +1361,160 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     );
   }
 
+  bool mostrarNotas = false;
+  Widget alvoRecebimento() => Wrap(
+    spacing: 10,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(
+        moeda(plano.alvo),
+        style: Theme.of(
+          context,
+        ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+      ),
+      if (widget.permitirParcial && plano.saldo > 1)
+        Wrap(
+          spacing: 6,
+          children: [
+            OutlinedButton(
+              onPressed: ocupado ? null : parcial,
+              child: Text(tr('part')),
+            ),
+            if (plano.alvo < plano.saldo)
+              TextButton(
+                onPressed:
+                    ocupado
+                        ? null
+                        : () => setState(() => plano.valor(plano.saldo)),
+                child: Text(tr('all')),
+              ),
+          ],
+        ),
+    ],
+  );
+  List<Widget> formasDoPlano() => [
+    if (agendaReceber) alvoRecebimento(),
+    Text(tr('directHintWeb'), style: Theme.of(context).textTheme.bodySmall),
+    const SizedBox(height: 6),
+    FocusTraversalGroup(
+      policy: WidgetOrderTraversalPolicy(),
+      child: Column(
+        children: [
+          for (final o in _opcoes)
+            Padding(
+              key: ValueKey((plano, o.codigoTipo)),
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final codigo = o.codigoTipo;
+                  final pode = plano.podeCompletar(codigo);
+                  final label = ExcludeFocus(
+                    child: TextButton(
+                      key: ValueKey('restante-$codigo'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        disabledForegroundColor:
+                            Theme.of(context).colorScheme.onSurface,
+                      ),
+                      onPressed:
+                          !pode
+                              ? null
+                              : () {
+                                FocusScope.of(context).unfocus();
+                                setState(() => plano.completar(codigo));
+                              },
+                      child: Row(
+                        children: [
+                          Icon(
+                            switch (codigo) {
+                              'tipo1' => Icons.payments_outlined,
+                              'tipo2' => Icons.pix,
+                              'tipo3' || 'tipo4' => Icons.credit_card,
+                              _ => Icons.account_balance_outlined,
+                            },
+                            size: 20,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(o.descricao),
+                                if (pode && plano.agora > 0)
+                                  Text(
+                                    '${tr("use")} ${moeda(plano.falta)}',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                if (codigo == 'tipo1' && plano.troco > 0)
+                                  Text(
+                                    tr('tendered'),
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                  final campo = Semantics(
+                    label: o.descricao,
+                    child: CampoDivisao(
+                      codigo: codigo,
+                      nome: o.descricao,
+                      valor:
+                          codigo == 'tipo1'
+                              ? plano.bruto
+                              : plano.formas[codigo] ?? 0,
+                      onTap:
+                          () =>
+                              setState(() => mostrarNotas = codigo == 'tipo1'),
+                      primeiro: o == _opcoes.first,
+                      ultimo: o == _opcoes.last,
+                      alterar: (v) => setState(() => plano.digitar(codigo, v)),
+                    ),
+                  );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (box.maxWidth < 300) ...[
+                        label,
+                        const SizedBox(height: 6),
+                        campo,
+                      ] else
+                        Row(
+                          children: [
+                            Expanded(child: label),
+                            SizedBox(
+                              width:
+                                  box.maxWidth >= 430 ? 166 : box.maxWidth * .5,
+                              child: campo,
+                            ),
+                          ],
+                        ),
+                      const Divider(height: 6),
+                    ],
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    ),
+    if (mostrarNotas && _opcoes.any((o) => o.codigoTipo == 'tipo1'))
+      NotasRecebimento(
+        somar: (nota) {
+          FocusScope.of(context).unfocus();
+          setState(() => plano.digitar('tipo1', plano.bruto + nota));
+        },
+      ),
+  ];
+
   List<Widget> campos() {
     final info = widget.operacao;
     final reg = context.watch<LocaleSettingsProvider>();
-    final outras =
-        _opcoes.where((o) => !plano.formas.containsKey(o.codigoTipo)).toList();
     return [
       if (lote != null && lote!.vendas.length > 1)
         Wrap(
@@ -1299,11 +1538,34 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
           ],
         ),
 
+      Text(tr(plano.alvo < plano.saldo ? 'now' : 'outstanding')),
+      alvoRecebimento(),
+      const SizedBox(height: 10),
+      if (lote?.agrupado == true) ...distribuicao(lote!),
+      Text(tr('how'), style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 10),
+      if (_carregandoTipos)
+        const LinearProgressIndicator()
+      else if (_opcoes.isEmpty)
+        TextButton(onPressed: _carregarTipos, child: Text(tr('check')))
+      else ...[
+        ...formasDoPlano(),
+      ],
       ExpansionTile(
         tilePadding: EdgeInsets.zero,
         title: Text(tr('details')),
         children: [
           Text(widget.descricao),
+          if (info != null && lote?.agrupado != true) ...[
+            linha(tr('original'), (info.original * 100).round()),
+            linha(
+              tr('before'),
+              ((info.original * 100).round() - plano.saldo).clamp(
+                0,
+                (info.original * 100).round(),
+              ),
+            ),
+          ],
           if (info != null) ...[
             if (info.responsavel.isNotEmpty) Text(info.responsavel),
             for (final i in info.itens)
@@ -1316,152 +1578,6 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
           ],
         ],
       ),
-      const SizedBox(height: 12),
-      Text(tr('now'), style: Theme.of(context).textTheme.titleMedium),
-      Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        children: [
-          TextButton.icon(
-            onPressed: widget.permitirParcial ? parcial : null,
-            icon: Icon(
-              widget.permitirParcial ? Icons.edit_outlined : Icons.lock_outline,
-            ),
-            label: Text(
-              moeda(plano.agora),
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ),
-          if (widget.permitirParcial)
-            TextButton(
-              onPressed:
-                  plano.restante == 0
-                      ? parcial
-                      : () => setState(() => plano.valor(plano.saldo)),
-              child: Text(tr(plano.restante == 0 ? 'part' : 'all')),
-            ),
-        ],
-      ),
-      const SizedBox(height: 14),
-      if (lote?.agrupado == true) ...distribuicao(lote!),
-      Text(tr('how'), style: Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height: 10),
-      if (_carregandoTipos)
-        const LinearProgressIndicator()
-      else if (_opcoes.isEmpty)
-        TextButton(onPressed: _carregarTipos, child: Text(tr('check')))
-      else ...[
-        if (plano.formas.length > 1 ||
-            plano.falta != 0 && plano.formas.isNotEmpty)
-          for (final f in plano.formas.entries)
-            Row(
-              children: [
-                Expanded(child: Text(nome(f.key))),
-                TextButton.icon(
-                  onPressed: () => dividir(f.key),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: Text(moeda(f.value)),
-                ),
-                IconButton(
-                  tooltip:
-                      MaterialLocalizations.of(context).deleteButtonTooltip,
-                  onPressed: () => setState(() => plano.remover(f.key)),
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ],
-            ),
-        if (plano.falta > 0 && plano.formas.isNotEmpty)
-          linha(tr('left'), plano.falta),
-        if (plano.falta > 0 || plano.formas.length == 1)
-          LayoutBuilder(
-            builder:
-                (c, box) => Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final o
-                        in plano.formas.length == 1 && plano.falta == 0
-                            ? _opcoes
-                            : outras)
-                      SizedBox(
-                        width:
-                            box.maxWidth < 260
-                                ? box.maxWidth
-                                : (box.maxWidth - 8) / 2,
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 54),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            backgroundColor:
-                                plano.formas.containsKey(o.codigoTipo)
-                                    ? Theme.of(c).colorScheme.primaryContainer
-                                    : null,
-                            foregroundColor:
-                                plano.formas.containsKey(o.codigoTipo)
-                                    ? Theme.of(c).colorScheme.onPrimaryContainer
-                                    : null,
-                          ),
-                          onPressed:
-                              () => setState(() {
-                                if (plano.falta == 0)
-                                  plano.remover(plano.formas.keys.single);
-                                plano.escolher(o.codigoTipo);
-                              }),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(switch (o.codigoTipo) {
-                                'tipo1' => Icons.payments_outlined,
-                                'tipo2' => Icons.pix,
-                                'tipo3' => Icons.credit_card,
-                                'tipo4' => Icons.payment,
-                                _ => Icons.account_balance_outlined,
-                              }, size: 20),
-                              const SizedBox(width: 6),
-                              Flexible(child: Text(o.descricao)),
-                              if (plano.formas.containsKey(o.codigoTipo))
-                                const Icon(Icons.check_circle, size: 18),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-          ),
-        if (plano.falta == 0 &&
-            outras.isNotEmpty &&
-            plano.formas.values.any((v) => v > 1))
-          TextButton.icon(
-            onPressed:
-                () => dividir(
-                  plano.formas.entries.lastWhere((f) => f.value > 1).key,
-                  nova: true,
-                ),
-            icon: const Icon(Icons.call_split),
-            label: Text(tr('split')),
-          ),
-        if (plano.dinheiro > 0)
-          TextButton.icon(
-            icon: const Icon(Icons.calculate_outlined),
-            label: Text(
-              plano.entregue == null
-                  ? tr('change')
-                  : '${tr("returned")} · ${moeda(plano.troco)}',
-            ),
-            onPressed: () async {
-              final v = await editar(
-                tr('tendered'),
-                900000000000,
-                min: plano.dinheiro,
-              );
-              if (mounted && v != null) setState(() => plano.entregue = v);
-            },
-          ),
-      ],
-      const Divider(),
       if (!expandirNota)
         TextButton.icon(
           onPressed: () => setState(() => expandirNota = true),
@@ -1497,16 +1613,14 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
 
   Widget acao() => FilledButton.icon(
     onPressed:
-        ocupado || !plano.valido || (lote?.diferenca(plano.agora) ?? 0) != 0
+        ocupado ||
+                !plano.podeConfirmar(widget.permitirParcial) ||
+                (lote?.diferenca(plano.agora) ?? 0) != 0
             ? null
             : receber,
     style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
     icon: const Icon(Icons.payments_outlined),
-    label: Text(
-      ocupado
-          ? tr('loadingPayment')
-          : '${tr(widget.pagamentosPdv == null ? "receive" : "applyPayment")} ${moeda(plano.agora)}',
-    ),
+    label: Text(ocupado ? tr('loadingPayment') : rotuloConferencia),
   );
   Widget comercial() {
     final theme = Theme.of(context);
@@ -1804,7 +1918,8 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                         crossAxisAlignment:
                                             CrossAxisAlignment.stretch,
                                         children: <Widget>[
-                                          if (widget.permitirParcial)
+                                          if (widget.permitirParcial &&
+                                              !agendaReceber)
                                             Theme(
                                               data: theme.copyWith(
                                                 segmentedButtonTheme: SegmentedButtonThemeData(
@@ -1967,7 +2082,8 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                                 ],
                                               ),
                                             ),
-                                          if (widget.permitirParcial)
+                                          if (widget.permitirParcial &&
+                                              !agendaReceber)
                                             const SizedBox(height: 16),
                                           if (widget.dadosBaixa != null) ...[
                                             _dataBaixaField(),
@@ -2055,8 +2171,9 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                     ),
                                   ),
                                   const SizedBox(height: 20),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
+                                  Wrap(
+                                    alignment: WrapAlignment.end,
+                                    runSpacing: 8,
                                     children: <Widget>[
                                       TextButton(
                                         style: cancelActionStyle,
@@ -2076,11 +2193,19 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                       FilledButton.icon(
                                         style: primaryActionStyle,
                                         onPressed:
-                                            _carregandoTipos ||
+                                            dinheiroInsuficiente ||
+                                                    _carregandoTipos ||
+                                                    (agendaReceber &&
+                                                        _opcoes.isEmpty) ||
                                                     _processando ||
-                                                    (widget.permitirAjustes &&
-                                                        !_valoresValidos)
+                                                    ocupado ||
+                                                    (agendaReceber
+                                                        ? !divisaoAgendaValida
+                                                        : widget.permitirAjustes &&
+                                                            !_valoresValidos)
                                                 ? null
+                                                : agendaReceber
+                                                ? receber
                                                 : _confirmar,
                                         icon:
                                             _processando
@@ -2103,6 +2228,8 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
                                                 fallback:
                                                     'Processando recebimento',
                                               )
+                                              : agendaReceber
+                                              ? rotuloConferencia
                                               : _tipo ==
                                                   SixWebRecebimentoTipo.total
                                               ? (widget.pagamento
@@ -2183,33 +2310,35 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
           ),
           value: _formatarMoeda(_saldoRevisado),
         ),
-        _buildSummaryPill(
-          theme: theme,
-          tokens: tokens,
-          accent: accent,
-          surfaceSoft: surfaceSoft,
-          icon: Icons.rule_folder_outlined,
-          label: context.t('recebimento.summaryType', fallback: 'Tipo'),
-          value:
-              _tipo == SixWebRecebimentoTipo.total
-                  ? context.t('recebimento.total', fallback: 'Total')
-                  : context.t('recebimento.parcial', fallback: 'Parcial'),
-        ),
-        _buildSummaryPill(
-          theme: theme,
-          tokens: tokens,
-          accent: accent,
-          surfaceSoft: surfaceSoft,
-          icon: Icons.layers_outlined,
-          label:
-              (widget.pagamento
-                  ? context.t('agenda.settlement.methods')
-                  : context.t(
-                    'recebimento.formasRecebimento',
-                    fallback: 'Formas de recebimento',
-                  )),
-          value: _formas.length.toString(),
-        ),
+        if (!agendaReceber) ...[
+          _buildSummaryPill(
+            theme: theme,
+            tokens: tokens,
+            accent: accent,
+            surfaceSoft: surfaceSoft,
+            icon: Icons.rule_folder_outlined,
+            label: context.t('recebimento.summaryType', fallback: 'Tipo'),
+            value:
+                _tipo == SixWebRecebimentoTipo.total
+                    ? context.t('recebimento.total', fallback: 'Total')
+                    : context.t('recebimento.parcial', fallback: 'Parcial'),
+          ),
+          _buildSummaryPill(
+            theme: theme,
+            tokens: tokens,
+            accent: accent,
+            surfaceSoft: surfaceSoft,
+            icon: Icons.layers_outlined,
+            label:
+                (widget.pagamento
+                    ? context.t('agenda.settlement.methods')
+                    : context.t(
+                      'recebimento.formasRecebimento',
+                      fallback: 'Formas de recebimento',
+                    )),
+            value: _formas.length.toString(),
+          ),
+        ],
       ],
     );
   }
@@ -2312,6 +2441,23 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       );
     }
 
+    if (agendaReceber && _opcoes.isEmpty)
+      return TextButton(onPressed: _carregarTipos, child: Text(tr('check')));
+    if (agendaReceber) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...formasDoPlano(),
+          resumoDivisao(),
+          if (_erroValor != null)
+            Text(
+              _erroValor!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      );
+    }
+
     final double totalInformado = _formas.fold<double>(
       0,
       (double total, _RecebimentoFormaDraft forma) =>
@@ -2351,12 +2497,19 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
           ],
         ),
         const SizedBox(height: 10),
+
         ..._formas.asMap().entries.map(
           (MapEntry<int, _RecebimentoFormaDraft> entry) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: _formaRecebimentoCard(entry.key, entry.value),
           ),
         ),
+        if (dinheiroAvulso > 0) ...[
+          ...campoDinheiro(avulso: true),
+          if (trocoAvulso > 0) destaque(trocoAvulso),
+          if (dinheiroInsuficiente)
+            DestaqueRecebimento(texto: tr('shortCash'), erro: true),
+        ],
         if (_erroValor != null) ...<Widget>[
           Text(
             _erroValor!,
@@ -2468,6 +2621,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
             options: opcoesDisponiveis,
             onSelected: (SixWebTipoRecebimentoOpcao value) {
               setState(() {
+                entregueAvulso = null;
                 forma.opcao = value;
                 _erroValor = null;
               });
@@ -2514,6 +2668,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
 
   void _removerForma(int index) {
     setState(() {
+      entregueAvulso = null;
       final _RecebimentoFormaDraft forma = _formas.removeAt(index);
       forma.controller.dispose();
       _erroValor = null;
@@ -2686,10 +2841,13 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
 
   Widget _ajustesSection() {
     final tokens = WebThemeTokens.of(context);
-    final informado = _formas.fold<double>(
-      0,
-      (sum, f) => sum + _parseValor(f.controller.text),
-    );
+    final informado =
+        agendaReceber
+            ? plano.distribuido / 100
+            : _formas.fold<double>(
+              0,
+              (sum, f) => sum + _parseValor(f.controller.text),
+            );
     Widget campo(String key, TextEditingController controller) => TextField(
       inputFormatters: [const LimiteEntrada(LimiteEntrada.valor)],
       key: ValueKey('settlement-$key'),
@@ -2704,6 +2862,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
       onChanged:
           (_) => setState(() {
             _erroValor = null;
+            atualizarAlvoAgenda();
             if (_tipo == SixWebRecebimentoTipo.total && _formas.length == 1) {
               _formas.first.controller.text = _formatarValorDigitavel(
                 _valorAjustado > 0 ? _valorAjustado : 0,
