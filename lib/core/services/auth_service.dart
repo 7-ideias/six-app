@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'google_auth_service.dart';
+import 'firebase_push_notification_service.dart';
+import 'push_navigation_service.dart';
 import 'notificacao_service.dart';
 import 'http_client_factory.dart';
 import 'billing_http_client.dart';
@@ -436,6 +438,9 @@ class AuthService {
   }
 
   Future<void> logout() async {
+    if (!kIsWeb) {
+      await FirebasePushNotificationService.detachInstallation();
+    }
     paymentRequiredCompany.value = null;
     _refreshTimer?.cancel();
     _refreshTimer = null;
@@ -468,6 +473,7 @@ class AuthService {
   }
 
   Future<void> _clearLocalAuthData() async {
+    if (!kIsWeb) PushNavigationService().clearAccount();
     _sessionRevision++;
     operatorScope.value = null;
     UsuarioProvider().clear();
@@ -481,6 +487,7 @@ class AuthService {
     await prefs.remove(_userDataKey);
     await prefs.remove(_loginCompanyIdsKey);
     await prefs.remove(_confirmedCompanyKey);
+    if (!kIsWeb) await prefs.remove('loginCompanyOwner');
     await prefs.remove(_empresaIdKey);
     paymentRequiredCompany.value = null;
     await prefs.remove(_accessTokenExpiresAtKey);
@@ -503,7 +510,9 @@ class AuthService {
     if (user != null && company != null && prefs.getBool('pdv.lock.$user.$company') == true) {
       return;
     }
-    if (newEntry || prefs.getBool(_confirmedCompanyKey) != true) {
+    final owner = kIsWeb ? null : prefs.getString('loginCompanyOwner');
+    if (newEntry || prefs.getBool(_confirmedCompanyKey) != true ||
+        (!kIsWeb && owner != null && owner != user)) {
       await beginLoginCompanySelection();
     }
   }
@@ -513,6 +522,7 @@ class AuthService {
     operatorScope.value = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_confirmedCompanyKey);
+    if (!kIsWeb) await prefs.remove('loginCompanyOwner');
     await prefs.remove(_empresaIdKey);
     paymentRequiredCampaignId = null;
     paymentRequiredCompany.value = null;
@@ -542,9 +552,13 @@ class AuthService {
     }
     if (normalized.isEmpty) {
       await prefs.remove(_confirmedCompanyKey);
+      if (!kIsWeb) await prefs.remove('loginCompanyOwner');
       await prefs.remove(_empresaIdKey);
     } else {
       await prefs.setString(_empresaIdKey, normalized);
+      if (!kIsWeb && subject != null) {
+        await prefs.setString('loginCompanyOwner', subject);
+      }
       await prefs.setBool(_confirmedCompanyKey, true);
     }
     if (clearBillingBlock) paymentRequiredCompany.value = null;

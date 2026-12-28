@@ -83,9 +83,8 @@ void main() async {
   if (kIsWeb) usePathUrlStrategy();
   final SharedPreferences? prefs = await _loadSharedPreferences();
   await AuthService().prepareLoginCompany(
-    newEntry: kIsWeb
-        ? takeLoginCompanyNotice()
-        : WidgetsBinding.instance.platformDispatcher.defaultRouteName == '/',
+    // A cold start resumes the authenticated account. Explicit login resets it.
+    newEntry: kIsWeb && takeLoginCompanyNotice(),
   );
   final ThemeProvider themeProvider = await ThemeProvider.load(
     enableLocalPersistence: !kIsWeb,
@@ -155,7 +154,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver, NomesAtuais<
   @override
   Future<void> atualizarNomes(CadastroAlterado tipo) async {
     if (tipo == CadastroAlterado.cliente || UsuarioProvider().usuario == null ||
-        _revokedLogout != null || OperatorLock.instance.blocked) return;
+        _revokedLogout != null || OperatorLock.instance.blocked) {
+      return;
+    }
     final acesso = context.read<ColaboradorAutorizacoesProvider?>();
     if (acesso?.empresaIdCarregada == null) return;
     await UsuarioService().buscarDadosDoUsuario_atualizaProviders();

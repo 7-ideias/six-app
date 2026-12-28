@@ -6,6 +6,10 @@ import 'package:flutter/widgets.dart';
 
 import 'push_destination_resolver.dart';
 
+enum PushReadiness { ready, defer, discard }
+
+typedef PushGuard = Future<PushReadiness> Function(PushNavigationIntent intent);
+
 typedef PushNavigationExecutor =
     FutureOr<void> Function(ResolvedPushNavigation navigation);
 
@@ -28,6 +32,13 @@ class PushNavigationService {
   final PushDestinationResolver _resolver;
 
   PushNavigationExecutor? _executor;
+  PushGuard? _guard;
+
+  void clearAccount() {
+    _pendingIntent = null;
+    _lastHandledIntentKey = null;
+  }
+
   PushNavigationIntent? _pendingIntent;
   String? _lastHandledIntentKey;
   bool _dispatching = false;
@@ -63,7 +74,8 @@ class PushNavigationService {
     await _dispatchPendingIfPossible();
   }
 
-  void bindExecutor(PushNavigationExecutor executor) {
+  void bindExecutor(PushNavigationExecutor executor, {PushGuard? guard}) {
+    _guard = guard;
     _executor = executor;
     unawaited(_dispatchPendingIfPossible());
   }
@@ -71,12 +83,14 @@ class PushNavigationService {
   void unbindExecutor(PushNavigationExecutor executor) {
     if (identical(_executor, executor)) {
       _executor = null;
+      _guard = null;
     }
   }
 
   @visibleForTesting
   void reset() {
     _executor = null;
+    _guard = null;
     _pendingIntent = null;
     _lastHandledIntentKey = null;
     _dispatching = false;
@@ -102,14 +116,37 @@ class PushNavigationService {
     }
 
     _dispatching = true;
-    bool handledWithSuccess = false;
+
     try {
-      if(intent.payload['tipoDeEvento']=='AUTORIZACAO_PRECO'){
+      final guard = _guard;
+      if (guard != null) {
+        final result = await guard(intent);
+        if (result == PushReadiness.discard &&
+            identical(_pendingIntent, intent)) {
+          _pendingIntent = null;
+        }
+        if (result != PushReadiness.ready ||
+            !identical(_executor, executor) ||
+            !identical(_pendingIntent, intent) ||
+            OperatorLock.instance.blocked) {
+          return;
+        }
+      }
+      if (intent.payload['tipoDeEvento'] == 'AUTORIZACAO_PRECO') {
         await WidgetsBinding.instance.endOfFrame;
-        final ctx=navigatorKey.currentState?.overlay?.context;
-        if(ctx==null || !ctx.mounted) return;
-        await abrirAutorizacoes(ctx,pedido:intent.payload['pedido']?.toString());
-      }else{
+        final ctx = navigatorKey.currentState?.overlay?.context;
+        if (ctx == null ||
+            !ctx.mounted ||
+            OperatorLock.instance.blocked ||
+            !identical(_executor, executor) ||
+            !identical(_pendingIntent, intent)) {
+          return;
+        }
+        await abrirAutorizacoes(
+          ctx,
+          pedido: intent.payload['pedido']?.toString(),
+        );
+      } else {
         final ResolvedPushNavigation navigation = _resolver.resolve(intent);
         await Future<void>.sync(() => executor(navigation));
       }
@@ -117,21 +154,18 @@ class PushNavigationService {
         _pendingIntent = null;
       }
       _lastHandledIntentKey = intent.dedupKey;
-      handledWithSuccess = true;
     } catch (error) {
       debugPrint(
         '[PushNavigationService] Navegacao pendente mantida apos falha: $error',
       );
     } finally {
       _dispatching = false;
-    }
-
-    final PushNavigationIntent? pending = _pendingIntent;
-    if (handledWithSuccess &&
-        pending != null &&
-        pending.dedupKey != _lastHandledIntentKey &&
-        _executor != null) {
-      unawaited(_dispatchPendingIfPossible());
+      if (_executor != null &&
+          _pendingIntent != null &&
+          (!identical(_executor, executor) ||
+              !identical(_pendingIntent, intent))) {
+        unawaited(_dispatchPendingIfPossible());
+      }
     }
   }
 }

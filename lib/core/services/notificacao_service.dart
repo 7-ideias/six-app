@@ -68,6 +68,12 @@ class NotificationInbox {
   final String company;
   String get storageKey => 'six.notificacoes.eventos.v2.${jsonEncode([user, company])}';
 
+  bool belongsToAccount(Map<String, dynamic> payload) =>
+      payload['notificationRecipient'] == user &&
+      (acceptsPush(payload) ||
+          (company.isNotEmpty && payload['notificationCompany'] is String &&
+              (payload['notificationCompany'] as String).trim().isNotEmpty));
+
   bool acceptsPush(Map<String, dynamic> payload) =>
       payload['notificationRecipient'] == user &&
       (payload['notificationCompany'] ?? '') == company;
@@ -166,6 +172,36 @@ class NotificacaoService extends ChangeNotifier {
     notifyListeners();
     unawaited(_persistir());
     return true;
+  }
+
+  Future<void> _otherWrites = Future.value();
+
+  /// An off-screen company must never publish into the active feed or its listeners.
+  Future<void> storeScopedPush(Map<String, dynamic> payload) {
+    final current = _inbox;
+    if (current == null || !current.belongsToAccount(payload)) return Future.value();
+    if (current.acceptsPush(payload)) {
+      return registrarPayloadPersistente(payload).then<void>((_) {});
+    }
+    final target = payload['notificationCompany'] as String;
+    return _otherWrites = _otherWrites.then((_) async {
+      if (_inbox?.user != current.user) return;
+      if (_inbox?.company == target) {
+        await registrarPayloadPersistente(payload);
+        return;
+      }
+      final isolated = NotificacaoService._internal();
+      try {
+        await isolated.selectInbox(current.user, target);
+        await isolated.registrarPayloadPersistente(payload);
+      } finally {
+        await isolated._mudancasDePermissoes.close();
+        isolated.versaoAutorizacoes.dispose();
+        isolated.dispose();
+      }
+    }).catchError((Object error) {
+      debugPrint('Push storage: ${error.runtimeType}');
+    });
   }
 
   Future<bool> registrarPayloadPersistente(Map<String, dynamic> payload) async {

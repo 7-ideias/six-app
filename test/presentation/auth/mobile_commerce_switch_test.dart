@@ -190,6 +190,26 @@ void main() {
       await tester.tap(find.text('Shop a').last);
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
+
+      // A notification already identifies its target. Only confirm the switch.
+      final context = tester.element(find.text('Profiles'));
+      final pending = showCommerceSwitch(context, model, pushTarget: 'b');
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.textContaining('Shop b'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await pending;
+      expect(find.text('Profiles'), findsOneWidget);
+      if (!context.mounted) fail('Missing profile');
+      await showCommerceSwitch(context, model, pushTarget: 'revoked');
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
     });
   }
 }
