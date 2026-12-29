@@ -1,3 +1,7 @@
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:sixpos/core/config/app_config.dart';
+import 'package:sixpos/core/services/billing_http_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -29,7 +33,11 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: ChangeNotifierProvider(
-            create: (_) => ImageWorkspace('en', superUser: true)..failure = 402,
+            create:
+                (_) => ImageWorkspace('en', superUser: true)
+                  ..failure = ImageFailure.fromResponse(
+                    http.Response('{"code":"IMAGE_PLAN_REQUIRED"}', 403),
+                  ),
             child: const ImageStatus(),
           ),
         ),
@@ -156,28 +164,59 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-  for (final status in [402, 403]) {
-    testWidgets('only explicit plan denial offers a subscription $status', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ChangeNotifierProvider(
-              create: (_) => ImageWorkspace('en')..failure = status,
-              child: const ImageStatus(),
+
+  for (final scenario in [
+    (status: 403, body: '{"code":"IMAGE_PLAN_REQUIRED"}', offer: true),
+    (status: 403, body: '{"code":"PERMISSAO_NEGADA"}', offer: false),
+    (status: 403, body: 'Forbidden', offer: false),
+    (status: 402, body: '{"code":"PAYMENT_REQUIRED"}', offer: false),
+  ]) {
+    testWidgets(
+      'image access and company billing stay separate ${scenario.body}',
+      (tester) async {
+        final previous = billingCompanyResolver;
+        billingCompanyResolver = () async => 'test-shop';
+        final client = BillingHttpClient(
+          MockClient(
+            (_) async => http.Response(scenario.body, scenario.status),
+          ),
+        );
+        addTearDown(() {
+          client.close();
+          billingCompanyResolver = previous;
+          paymentRequiredCompany.value = null;
+        });
+        final response = await client.get(
+          Uri.parse('${AppConfig.baseUrl}/private/api/commerce-images'),
+          headers: {'Authorization': 'Bearer test'},
+        );
+        expect(
+          paymentRequiredCompany.value,
+          scenario.status == 402 ? 'test-shop' : null,
+        );
+        final w = ImageWorkspace('en')
+          ..api = CommerceImagesService('test-shop', 'en');
+        addTearDown(w.dispose);
+        await w.run((_) async => throw ImageFailure.fromResponse(response));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ChangeNotifierProvider.value(
+                value: w,
+                child: const ImageStatus(),
+              ),
             ),
           ),
-        ),
-      );
-      expect(
-        tester.widget<ListTile>(find.byType(ListTile)).onTap != null,
-        status == 402,
-      );
-      expect(
-        find.textContaining('paid plan'),
-        status == 402 ? findsOneWidget : findsNothing,
-      );
-    });
+        );
+        expect(
+          tester.widget<ListTile>(find.byType(ListTile)).onTap != null,
+          scenario.offer,
+        );
+        expect(
+          find.textContaining('paid plan'),
+          scenario.offer ? findsOneWidget : findsNothing,
+        );
+      },
+    );
   }
 }

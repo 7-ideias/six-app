@@ -19,7 +19,7 @@ class ImageWorkspace extends ChangeNotifier {
       busy = false,
       closed = false,
       invalid = false;
-  int? failure;
+  ImageFailure? failure;
   RowData data = {};
   CommerceImagesService? api;
   RowData get state => data['state'] ?? {};
@@ -61,7 +61,7 @@ class ImageWorkspace extends ChangeNotifier {
     if (superUser) return;
     invalid = true;
     data = {};
-    failure = 401;
+    failure = const ImageFailure(401);
     notifyListeners();
   }
 
@@ -92,12 +92,12 @@ class ImageWorkspace extends ChangeNotifier {
       data = next;
       return true;
     } on ImageFailure catch (e) {
-      failure = e.status;
+      failure = e;
       if (e.status == 401 || e.status == 402 || e.status == 403) {
         data = {};
       }
     } catch (_) {
-      failure = 500;
+      failure = const ImageFailure(500);
     } finally {
       busy = false;
       if (!closed) notifyListeners();

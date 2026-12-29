@@ -367,18 +367,20 @@ class ImageStatus extends StatelessWidget {
   Widget build(BuildContext c) {
     final w = c.watch<ImageWorkspace>();
     if (w.busy) return const LinearProgressIndicator();
-    if (w.failure == null) return const SizedBox.shrink();
+    final failure = w.failure;
+    if (failure == null) return const SizedBox.shrink();
+    final offerPlan = failure.planRequired && !w.superUser;
     return ListTile(
       title: Text(
-        imageWord(c, switch (w.failure) {
-          402 when !w.superUser => 'upgrade',
+        imageWord(c, switch (failure.status) {
+          403 when offerPlan => 'upgrade',
           403 => 'permission',
           409 => 'conflict',
           _ => 'error',
         }),
       ),
       onTap:
-          w.failure == 402 && !w.superUser
+          offerPlan
               ? () {
                 if (kIsWeb) {
                   showSubscriptionWebDialog(c);
