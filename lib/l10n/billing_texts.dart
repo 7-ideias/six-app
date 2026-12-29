@@ -13,17 +13,41 @@ const billingTexts = <String, List<String>>{
     'Owns a business with access granted by a SUPER user.',
     'Tiene un comercio con acceso concedido por un usuario SUPER.',
   ],
-  'registeredAt': ['Cadastro do comércio', 'Business registration', 'Registro del comercio'],
-  'blocksAt': ['Bloqueio sem contratação ou renovação', 'Access ends without purchase or renewal', 'Bloqueo sin contratación o renovación'],
-  'alreadyBlocked': ['Acesso suspenso', 'Access suspended', 'Acceso suspendido'],
-  'noDeadline': ['Sem bloqueio previsto', 'No scheduled suspension', 'Sin bloqueo previsto'],
-  'unknownDate': ['Data indisponível', 'Date unavailable', 'Fecha no disponible'],
+  'registeredAt': [
+    'Cadastro do comércio',
+    'Business registration',
+    'Registro del comercio',
+  ],
+  'blocksAt': [
+    'Bloqueio sem contratação ou renovação',
+    'Access ends without purchase or renewal',
+    'Bloqueo sin contratación o renovación',
+  ],
+  'alreadyBlocked': [
+    'Acesso suspenso',
+    'Access suspended',
+    'Acceso suspendido',
+  ],
+  'noDeadline': [
+    'Sem bloqueio previsto',
+    'No scheduled suspension',
+    'Sin bloqueo previsto',
+  ],
+  'unknownDate': [
+    'Data indisponível',
+    'Date unavailable',
+    'Fecha no disponible',
+  ],
   'subscriptionDetails': [
     'Detalhes da assinatura',
     'Subscription details',
     'Detalles de la suscripción',
   ],
-  'openingCheckout': ['Abrindo checkout…', 'Opening checkout…', 'Abriendo el pago…'],
+  'openingCheckout': [
+    'Abrindo checkout…',
+    'Opening checkout…',
+    'Abriendo el pago…',
+  ],
   'reviewNewPrice': [
     'O preço mudou. Confira o novo valor antes de continuar.',
     'The price has changed. Review the new amount before continuing.',
@@ -34,11 +58,27 @@ const billingTexts = <String, List<String>>{
     'Choose a plan for your business',
     'Elige un plan para tu comercio',
   ],
-  'billingCompany': ['Comércio: {company}', 'Business: {company}', 'Comercio: {company}'],
-  'continueHere': ['Ver planos no app', 'View plans in the app', 'Ver planes en la aplicación'],
+  'billingCompany': [
+    'Comércio: {company}',
+    'Business: {company}',
+    'Comercio: {company}',
+  ],
+  'continueHere': [
+    'Ver planos no app',
+    'View plans in the app',
+    'Ver planes en la aplicación',
+  ],
   'comparePlans': ['Comparar planos', 'Compare plans', 'Comparar planes'],
-  'subscribeTo': ['Assinar {plan}', 'Subscribe to {plan}', 'Suscribirse a {plan}'],
-  'resolvePayment': ['Regularizar pagamento', 'Resolve payment', 'Regularizar pago'],
+  'subscribeTo': [
+    'Assinar {plan}',
+    'Subscribe to {plan}',
+    'Suscribirse a {plan}',
+  ],
+  'resolvePayment': [
+    'Regularizar pagamento',
+    'Resolve payment',
+    'Regularizar pago',
+  ],
   'plansIntro': [
     'Escolha o plano para o seu comércio.',
     'Choose the plan for your business.',
@@ -278,7 +318,7 @@ const billingTexts = <String, List<String>>{
   'refresh': ['Verificar acesso', 'Check access', 'Verificar acceso'],
   'exit': ['Sair', 'Sign out', 'Salir'],
   'close': ['Fechar', 'Close', 'Cerrar'],
-  'reason': ['Motivo da alteração', 'Reason for change', 'Motivo del cambio'],
+  'reason': ['Motivo (opcional)', 'Reason (optional)', 'Motivo (opcional)'],
   'release': [
     'Liberar até revogação',
     'Release until revoked',
@@ -311,9 +351,9 @@ const billingTexts = <String, List<String>>{
     'Tu sesión expiró. Inicia sesión nuevamente.',
   ],
   'reasonError': [
-    'Informe um motivo entre 3 e 500 caracteres.',
-    'Enter a reason between 3 and 500 characters.',
-    'Indica un motivo de entre 3 y 500 caracteres.',
+    'Informe um motivo com até 500 caracteres.',
+    'Enter a reason of up to 500 characters.',
+    'Indica un motivo de hasta 500 caracteres.',
   ],
   'PAYMENT_REQUIRED': [
     'Bloqueado: pagamento necessário',
@@ -344,16 +384,35 @@ String billingText(BuildContext context, String key) {
   );
 }
 
-List<({IconData icon, String label, String value})> billingAccessDates(BuildContext context, BillingAccess access) {
+List<({IconData icon, String label, String value})> billingAccessDates(
+  BuildContext context,
+  BillingAccess access,
+) {
   final settings = context.watch<LocaleSettingsProvider>();
-  String date(DateTime instant) => '${settings.formatDateTime(instant.toUtc())} (${settings.timeZone})';
+  String date(DateTime instant) =>
+      '${settings.formatDateTime(instant.toUtc())} (${settings.timeZone})';
   final unknown = billingText(context, 'unknownDate');
   return [
-    (icon: Icons.storefront_outlined, label: billingText(context, 'registeredAt'),
-      value: access.registeredAt == null ? unknown : date(access.registeredAt!)),
-    (icon: Icons.event_outlined, label: billingText(context, access.allowed ? 'blocksAt' : 'alreadyBlocked'),
-      value: access.blocksAt != null ? date(access.blocksAt!)
-          : (access.status == 'SUPER' || (access.allowed && access.manualRelease && access.validUntil == null))
-              ? billingText(context, 'noDeadline') : unknown),
+    (
+      icon: Icons.storefront_outlined,
+      label: billingText(context, 'registeredAt'),
+      value: access.registeredAt == null ? unknown : date(access.registeredAt!),
+    ),
+    (
+      icon: Icons.event_outlined,
+      label: billingText(
+        context,
+        access.allowed ? 'blocksAt' : 'alreadyBlocked',
+      ),
+      value:
+          access.blocksAt != null
+              ? date(access.blocksAt!)
+              : (access.status == 'SUPER' ||
+                  (access.allowed &&
+                      access.manualRelease &&
+                      access.validUntil == null))
+              ? billingText(context, 'noDeadline')
+              : unknown,
+    ),
   ];
 }

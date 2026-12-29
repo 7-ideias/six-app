@@ -1,3 +1,5 @@
+import '../../l10n/directory_text.dart';
+import '../components/web/admin_accounts_table.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -50,22 +52,45 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
   bool _defaultPasswordResetOpen = false;
   bool _reenvioAberto = false;
 
-  String get _idUsuario => widget.usuario.idUnicoDoUsuario.trim().isNotEmpty
-      ? widget.usuario.idUnicoDoUsuario.trim()
-      : widget.usuario.keycloakId.trim();
+  String get _idUsuario =>
+      widget.usuario.idUnicoDoUsuario.trim().isNotEmpty
+          ? widget.usuario.idUnicoDoUsuario.trim()
+          : widget.usuario.keycloakId.trim();
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(refresh: false);
   }
 
-  Future<void> _load() async {
+  late List<AdminCommerce> accounts = widget.usuario.admins;
+  Future<void> _refreshAccounts() async {
+    if (!mounted) return;
+    try {
+      final users = await _service.listarUsuariosSixo();
+      if (!mounted) return;
+      setState(
+        () =>
+            accounts =
+                users
+                    .firstWhere(
+                      (u) => u.identificador == widget.usuario.identificador,
+                    )
+                    .admins,
+      );
+    } catch (_) {
+      if (mounted) setState(() => _loadFailed = true);
+    }
+  }
+
+  Future<void> _load({bool refresh = true}) async {
     setState(() {
       _loading = true;
       _loadFailed = false;
     });
     try {
+      if (refresh) await _refreshAccounts();
+      if (!mounted) return;
       final AdminUsuarioDetalhe detail = await _service.buscarUsuarioSixo(
         _idUsuario,
       );
@@ -125,16 +150,19 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
 
   Future<void> _resetDefaultPassword() async {
     final detail = _detail;
-    if (detail == null || _defaultPasswordResetOpen || _resettingPassword) return;
+    if (detail == null || _defaultPasswordResetOpen || _resettingPassword) {
+      return;
+    }
     setState(() => _defaultPasswordResetOpen = true);
     try {
       await showSixWebPasswordResetDialog(
         context: context,
         userName: detail.nomeExibicao,
         userId: detail.identificador,
-        onConfirm: () => _service.resetarSenhaPadraoUsuarioSixo(
-          idUsuario: detail.identificador,
-        ),
+        onConfirm:
+            () => _service.resetarSenhaPadraoUsuarioSixo(
+              idUsuario: detail.identificador,
+            ),
       );
     } finally {
       if (mounted) setState(() => _defaultPasswordResetOpen = false);
@@ -143,7 +171,9 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
 
   Future<void> _resetPassword() async {
     final AdminUsuarioDetalhe? detail = _detail;
-    if (detail == null || _resettingPassword || _defaultPasswordResetOpen) return;
+    if (detail == null || _resettingPassword || _defaultPasswordResetOpen) {
+      return;
+    }
 
     final bool? confirmed = await showSixWebDialog<bool>(
       context: context,
@@ -153,16 +183,17 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
           title: SixWebAlertTitle(
             onClose: () => Navigator.of(dialogContext).pop(false),
             child: Text(
-            context.t(
-              'usuariosSixo.passwordReset.dialogTitle',
-              fallback: 'Enviar instruções de recuperação?',
+              context.t(
+                'usuariosSixo.passwordReset.dialogTitle',
+                fallback: 'Enviar instruções de recuperação?',
+              ),
             ),
-          ),
           ),
           content: Text(
             context.t(
               'usuariosSixo.passwordReset.dialogMessage',
-              fallback: 'O titular receberá um código no e-mail cadastrado. A senha só será alterada após a confirmação do código pelo usuário.',
+              fallback:
+                  'O titular receberá um código no e-mail cadastrado. A senha só será alterada após a confirmação do código pelo usuário.',
             ),
           ),
           actions: <Widget>[
@@ -195,7 +226,8 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
           content: Text(
             context.t(
               'usuariosSixo.passwordReset.successMessage',
-              fallback: 'Solicitação de recuperação recebida. O envio será processado em instantes.',
+              fallback:
+                  'Solicitação de recuperação recebida. O envio será processado em instantes.',
             ),
           ),
         ),
@@ -207,7 +239,8 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
           content: Text(
             context.t(
               'usuariosSixo.passwordReset.errorMessage',
-              fallback: 'Não foi possível solicitar a recuperação. Confira o e-mail cadastrado e aguarde antes de tentar novamente.',
+              fallback:
+                  'Não foi possível solicitar a recuperação. Confira o e-mail cadastrado e aguarde antes de tentar novamente.',
             ),
           ),
         ),
@@ -230,11 +263,7 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
               'usuariosSixo.detail.title',
               fallback: 'Detalhes do usuário',
             ),
-            subtitle: context.t(
-              'usuariosSixo.detail.subtitle',
-              fallback:
-                  'Cadastro, preferências, empresas e vínculos salvos no Sixo.',
-            ),
+            subtitle: directoryText(context, 'businesses'),
             actions: <Widget>[
               OutlinedButton.icon(
                 onPressed: widget.onBack,
@@ -256,14 +285,16 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
 
   Widget _buildBody(BuildContext context) {
     if (_loading) {
-      return SixWebPageScrollArea(child: ListView(
-        padding: const EdgeInsets.all(24),
-        children: const <Widget>[
-          SixWebLoadingBlock(height: 150),
-          SizedBox(height: 14),
-          SixWebLoadingBlock(height: 260),
-        ],
-      ));
+      return SixWebPageScrollArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: const <Widget>[
+            SixWebLoadingBlock(height: 150),
+            SizedBox(height: 14),
+            SixWebLoadingBlock(height: 260),
+          ],
+        ),
+      );
     }
     if (_loadFailed || _detail == null) {
       return Center(
@@ -281,136 +312,44 @@ class _UsuarioSixoDetalheWebPageState extends State<UsuarioSixoDetalheWebPage> {
     }
 
     final AdminUsuarioDetalhe detail = _detail!;
-    return SixWebPageScrollArea(child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1280),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              _WebUserHero(
-                detail: detail,
-                onChangeOnboarding: _changeOnboarding,
-                onResetPassword: _resetPassword,
-                onResetDefaultPassword:
-                    _defaultPasswordResetOpen || _resettingPassword
-                        ? null
-                        : _resetDefaultPassword,
-                resettingPassword: _resettingPassword,
-                onReenviarAgenda: _reenvioAberto ? null : _reenviarAgenda,
-              ),
-              const SizedBox(height: 16),
-              LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints constraints) {
-                  final double width = constraints.maxWidth >= 900
-                      ? (constraints.maxWidth - 16) / 2
-                      : constraints.maxWidth;
-                  return Wrap(
-                    spacing: 16,
-                    runSpacing: 16,
-                    children: <Widget>[
-                      SizedBox(
-                        width: width,
-                        child: _WebDetailSection(
-                          icon: Icons.badge_outlined,
-                          title: context.t(
-                            'usuariosSixo.detail.personal',
-                            fallback: 'Dados pessoais',
-                          ),
-                          values: _flatten(detail.dadosPessoais),
-                        ),
-                      ),
-                      SizedBox(
-                        width: width,
-                        child: _WebDetailSection(
-                          icon: Icons.admin_panel_settings_outlined,
-                          title: context.t(
-                            'usuariosSixo.detail.account',
-                            fallback: 'Conta e permissões',
-                          ),
-                          values: _accountValues(detail),
-                        ),
-                      ),
-                      SizedBox(
-                        width: width,
-                        child: _WebDetailSection(
-                          icon: Icons.tune_rounded,
-                          title: context.t(
-                            'usuariosSixo.detail.preferences',
-                            fallback: 'Preferências individuais',
-                          ),
-                          values: _flatten(detail.preferenciasIndividuais),
-                        ),
-                      ),
-                      SizedBox(
-                        width: width,
-                        child: _WebDetailSection(
-                          icon: Icons.language_rounded,
-                          title: context.t(
-                            'usuariosSixo.detail.globalPreferences',
-                            fallback: 'Preferências globais',
-                          ),
-                          values: _flatten(detail.preferenciasGlobais),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 16),
-              _WebCollectionSection(
-                icon: Icons.storefront_outlined,
-                title: context.t(
-                  'usuariosSixo.detail.companies',
-                  fallback: 'Empresas vinculadas',
+    return SixWebPageScrollArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1280),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _WebUserHero(
+                  refresh: _refreshAccounts,
+                  detail: detail,
+                  onChangeOnboarding: _changeOnboarding,
+                  onResetPassword: _resetPassword,
+                  onResetDefaultPassword:
+                      _defaultPasswordResetOpen || _resettingPassword
+                          ? null
+                          : _resetDefaultPassword,
+                  resettingPassword: _resettingPassword,
+                  onReenviarAgenda: _reenvioAberto ? null : _reenviarAgenda,
                 ),
-                items: detail.empresas,
-                emptyLabel: context.t(
-                  'usuariosSixo.detail.noCompanies',
-                  fallback: 'Nenhuma empresa vinculada.',
-                ),
-              ),
-              const SizedBox(height: 16),
-              _WebCollectionSection(
-                icon: Icons.link_rounded,
-                title: context.t(
-                  'usuariosSixo.detail.links',
-                  fallback: 'Vínculos e dados contratuais',
-                ),
-                items: detail.vinculos,
-                emptyLabel: context.t(
-                  'usuariosSixo.detail.noLinks',
-                  fallback: 'Nenhum vínculo cadastrado.',
-                ),
-              ),
-              const SizedBox(height: 28),
-            ],
+                const SizedBox(height: 16),
+                AdminAccountsTable(accounts, _refreshAccounts),
+                const SizedBox(height: 28),
+              ],
+            ),
           ),
         ),
       ),
-    ));
-  }
-
-  Map<String, dynamic> _accountValues(AdminUsuarioDetalhe detail) {
-    return <String, dynamic>{
-      'idUnicoDoUsuario': detail.idUnicoDoUsuario,
-      'keycloakId': detail.keycloakId,
-      'tipoDoAssinante': detail.tipoDoAssinante,
-      'fezOnboardingInicial': detail.fezOnboardingInicial,
-      'smsFoiValidado': detail.smsFoiValidado,
-      'dataCadastro': detail.dataCadastro,
-      'testeExpiraEm': detail.testeExpiraEm,
-      'idsUnicosDasEmpresas': detail.idsUnicosDasEmpresas,
-      'permissoes': detail.permissoes,
-      'quantidadeDeLogs': detail.quantidadeDeLogs,
-    };
+    );
   }
 }
 
 class _WebUserHero extends StatelessWidget {
+  final Future<void> Function() refresh;
   const _WebUserHero({
+    required this.refresh,
     required this.detail,
     required this.onChangeOnboarding,
     required this.onResetPassword,
@@ -501,13 +440,13 @@ class _WebUserHero extends StatelessWidget {
                     Text(
                       complete
                           ? context.t(
-                              'usuariosSixo.onboarding.completed',
-                              fallback: 'Onboarding concluído',
-                            )
+                            'usuariosSixo.onboarding.completed',
+                            fallback: 'Onboarding concluído',
+                          )
                           : context.t(
-                              'usuariosSixo.onboarding.pending',
-                              fallback: 'Onboarding pendente',
-                            ),
+                            'usuariosSixo.onboarding.pending',
+                            fallback: 'Onboarding pendente',
+                          ),
                       style: TextStyle(
                         color: complete ? tokens.success : tokens.warning,
                         fontWeight: FontWeight.w900,
@@ -525,13 +464,13 @@ class _WebUserHero extends StatelessWidget {
                 label: Text(
                   complete
                       ? context.t(
-                          'usuariosSixo.onboarding.resetAction',
-                          fallback: 'Refazer onboarding',
-                        )
+                        'usuariosSixo.onboarding.resetAction',
+                        fallback: 'Refazer onboarding',
+                      )
                       : context.t(
-                          'usuariosSixo.onboarding.completeAction',
-                          fallback: 'Marcar como concluído',
-                        ),
+                        'usuariosSixo.onboarding.completeAction',
+                        fallback: 'Marcar como concluído',
+                      ),
                 ),
               ),
               OutlinedButton.icon(
@@ -548,15 +487,16 @@ class _WebUserHero extends StatelessWidget {
                   ),
                   backgroundColor: tokens.surfaceMuted,
                 ),
-                icon: resettingPassword
-                    ? SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: tokens.danger,
-                        ),
-                      )
-                    : Icon(Icons.lock_reset_rounded, color: tokens.danger),
+                icon:
+                    resettingPassword
+                        ? SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: tokens.danger,
+                          ),
+                        )
+                        : Icon(Icons.lock_reset_rounded, color: tokens.danger),
                 label: Text(
                   context.t(
                     'usuariosSixo.passwordReset.action',
@@ -570,7 +510,9 @@ class _WebUserHero extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: tokens.danger,
                   backgroundColor: tokens.surfaceMuted,
-                  side: BorderSide(color: tokens.danger.withValues(alpha: 0.32),),
+                  side: BorderSide(
+                    color: tokens.danger.withValues(alpha: 0.32),
+                  ),
                 ),
                 label: Text(adminPasswordResetText(context, 'action')),
               ),
@@ -580,24 +522,31 @@ class _WebUserHero extends StatelessWidget {
                   label: Text(
                     '${billingText(context, 'title')} · ${company.name}',
                   ),
-                  onPressed: () =>
-                      showBillingAccessWeb(context, company.id, company.name,),
+                  onPressed: () async {
+                    await showBillingAccessWeb(
+                      context,
+                      company.id,
+                      company.name,
+                    );
+                    await refresh();
+                  },
                 ),
-              for (final (index, company) in StorageCompany.fromUser(
-                detail
-              ).indexed)
+              for (final (index, company)
+                  in StorageCompany.fromUser(detail).indexed)
                 OutlinedButton.icon(
                   icon: const Icon(Icons.cloud_outlined),
                   label: Text(
                     '${storageText(context, 'view')} · ${company.name.isEmpty ? '${storageText(context, 'company')} ${index + 1}' : company.name}',
                   ),
-                  onPressed: () => showStorageUsageWeb(
-                    context,
-                    companyId: company.id,
-                    companyLabel: company.name.isEmpty
-                        ? '${storageText(context, 'company')} ${index + 1}'
-                        : company.name,
-                  ),
+                  onPressed:
+                      () => showStorageUsageWeb(
+                        context,
+                        companyId: company.id,
+                        companyLabel:
+                            company.name.isEmpty
+                                ? '${storageText(context, 'company')} ${index + 1}'
+                                : company.name,
+                      ),
                 ),
             ],
           ),
@@ -605,190 +554,4 @@ class _WebUserHero extends StatelessWidget {
       ),
     );
   }
-}
-
-class _WebDetailSection extends StatelessWidget {
-  const _WebDetailSection({
-    required this.icon,
-    required this.title,
-    required this.values,
-  });
-
-  final IconData icon;
-  final String title;
-  final Map<String, dynamic> values;
-
-  @override
-  Widget build(BuildContext context) {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: tokens.cardBackground,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: tokens.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Icon(icon, color: tokens.info, size: 20),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    color: tokens.primaryText,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 15),
-          if (values.isEmpty)
-            Text(
-              context.t('common.notInformed', fallback: 'Não informado'),
-              style: TextStyle(color: tokens.mutedText),
-            )
-          else
-            for (final MapEntry<String, dynamic> entry in values.entries)
-              _WebDetailRow(entry: entry),
-        ],
-      ),
-    );
-  }
-}
-
-class _WebCollectionSection extends StatelessWidget {
-  const _WebCollectionSection({
-    required this.icon,
-    required this.title,
-    required this.items,
-    required this.emptyLabel,
-  });
-
-  final IconData icon;
-  final String title;
-  final List<Map<String, dynamic>> items;
-  final String emptyLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    return _WebDetailSection(
-      icon: icon,
-      title: title,
-      values: items.isEmpty
-          ? <String, dynamic>{'situacao': emptyLabel}
-          : <String, dynamic>{
-              for (int i = 0; i < items.length; i++)
-                ..._flatten(items[i], prefix: '${i + 1}'),
-            },
-    );
-  }
-}
-
-class _WebDetailRow extends StatelessWidget {
-  const _WebDetailRow({required this.entry});
-
-  final MapEntry<String, dynamic> entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final WebThemeTokens tokens = WebThemeTokens.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Expanded(
-            flex: 4,
-            child: Text(
-              _humanize(entry.key),
-              style: TextStyle(
-                color: tokens.mutedText,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 6,
-            child: SelectableText(
-              _formatDetailValue(context, entry.key, entry.value),
-              style: TextStyle(
-                color: tokens.primaryText,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-Map<String, dynamic> _flatten(
-  Map<String, dynamic> source, {
-  String prefix = '',
-}) {
-  final Map<String, dynamic> result = <String, dynamic>{};
-  source.forEach((String key, dynamic value) {
-    final String path = prefix.isEmpty ? key : '$prefix.$key';
-    if (value is Map<dynamic, dynamic>) {
-      result.addAll(
-        _flatten(
-          value.map<String, dynamic>(
-            (dynamic nestedKey, dynamic nestedValue) =>
-                MapEntry<String, dynamic>(nestedKey.toString(), nestedValue),
-          ),
-          prefix: path,
-        ),
-      );
-    } else {
-      result[path] = value;
-    }
-  });
-  return result;
-}
-
-String _humanize(String key) {
-  final String leaf = key
-      .replaceAll('.', ' · ')
-      .replaceAllMapped(
-        RegExp(r'([a-z0-9])([A-Z])'),
-        (Match match) => '${match.group(1)} ${match.group(2)}',
-      )
-      .replaceAll('_', ' ');
-  return leaf.isEmpty ? '-' : '${leaf[0].toUpperCase()}${leaf.substring(1)}';
-}
-
-String _formatDetailValue(BuildContext context, String key, dynamic value) {
-  if (value == null || value.toString().trim().isEmpty) {
-    return context.t('common.notInformed', fallback: 'Não informado');
-  }
-  if (value is bool) {
-    return value
-        ? context.t('common.yes', fallback: 'Sim')
-        : context.t('common.no', fallback: 'Não');
-  }
-  if (value is DateTime) return value.toIso8601String();
-  if (value is List) {
-    return value.isEmpty
-        ? context.t('common.notInformed', fallback: 'Não informado')
-        : value.join(', ');
-  }
-  final String text = value.toString();
-  final String normalizedKey = key.toLowerCase();
-  if ((normalizedKey.contains('foto') || normalizedKey.contains('logo')) &&
-      text.length > 100) {
-    return context.t(
-      'usuariosSixo.detail.imageStored',
-      fallback: 'Imagem armazenada',
-    );
-  }
-  return text;
 }

@@ -69,4 +69,33 @@ void main() {
     await restore;
     api.dispose();
   });
+
+  test(
+    'diretório sincroniza preferências separadas por plataforma e comércio',
+    () async {
+      for (final platform in ['web', 'mobile']) {
+        final requests = <String>[];
+        final prefs = ListagemProdutosWeb(
+          directoryPlatform: platform,
+          client: MockClient((r) async {
+            expect(
+              r.url.path,
+              endsWith('/admin/diretorio/preferencias/$platform'),
+            );
+            expect(r.headers['idUnicoDaEmpresa'], 'loja');
+            requests.add(r.method);
+            return http.Response('{}', 200);
+          }),
+        );
+        await prefs.restore((_) {});
+        await prefs.save({
+          'columns': ['name', 'total'],
+          'sort': 'total',
+          'desc': true,
+        });
+        expect(requests, ['GET', 'POST']);
+        prefs.dispose();
+      }
+    },
+  );
 }

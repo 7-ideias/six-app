@@ -1,3 +1,4 @@
+import '../components/directory_access.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
@@ -209,7 +210,25 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
                   onPressed:
                       controller.busy || controller.value == null
                           ? null
-                          : () => controller.release(reason.text),
+                          : () async {
+                            final current = controller.value;
+                            if (current == null) return;
+                            if (current.manualRelease &&
+                                !(current.fallbackUntil?.isAfter(
+                                      DateTime.now(),
+                                    ) ??
+                                    false) &&
+                                !await confirmLoss(
+                                  context,
+                                  widget.companyName,
+                                )) {
+                              return;
+                            }
+                            if (mounted &&
+                                identical(current, controller.value)) {
+                              await controller.release(reason.text);
+                            }
+                          },
                   child: Text(
                     billingText(
                       context,
@@ -308,10 +327,16 @@ class _BillingAccessWebPageState extends State<BillingAccessWebPage> {
                           ),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () async {
-                            final confirmed = await confirmWebCommerceSwitch(context,
-                                BillingGateController.displayName(member) ?? label('gateBusiness'));
+                            final confirmed = await confirmWebCommerceSwitch(
+                              context,
+                              BillingGateController.displayName(member) ??
+                                  label('gateBusiness'),
+                            );
                             if (!confirmed || !context.mounted) return;
-                            await gate.switchCompany(member.idUnicoDaEmpresa, widget.onSwitch!);
+                            await gate.switchCompany(
+                              member.idUnicoDaEmpresa,
+                              widget.onSwitch!,
+                            );
                           },
                         ),
                       TextButton(
