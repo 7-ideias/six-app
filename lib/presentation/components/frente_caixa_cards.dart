@@ -1,3 +1,7 @@
+import '../images/image_center.dart';
+import '../images/image_actions.dart';
+import '../images/image_workspace.dart';
+import '../../l10n/commerce_images_texts.dart';
 import 'dart:async';
 import '../../design_system/themes/six_mobile_color_scheme.dart';
 import '../../domain/services/atendimento_tecnico/atendimento_tecnico_service.dart';
@@ -22,6 +26,7 @@ class FrenteCaixaCards extends StatefulWidget {
   const FrenteCaixaCards({
     super.key,
     this.mobile = false,
+    this.editor,
     this.mobileAvailableHeight,
     this.venda,
     this.assistencia,
@@ -32,6 +37,7 @@ class FrenteCaixaCards extends StatefulWidget {
     this.servicoTecnico,
   });
   final bool mobile;
+  final ImageWorkspace? editor;
   final double? mobileAvailableHeight;
   final int? totalVendasAReceber;
   final ReceivableQuery? consultaVendas;
@@ -43,6 +49,22 @@ class FrenteCaixaCards extends StatefulWidget {
 }
 
 class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
+  ImageWorkspace? webEditor;
+  void toggleEditor() {
+    if (webEditor != null) {
+      webEditor!.dispose();
+      setState(() => webEditor = null);
+      return;
+    }
+    final w = ImageWorkspace(
+      Localizations.localeOf(context).languageCode,
+      area: 'PDV_FRENTE_WEB',
+    );
+    w.addListener(_atualizar);
+    setState(() => webEditor = w);
+    w.run();
+  }
+
   final imagens = PdvSelecaoImagensController(frenteCaixa: true);
   MobileCardOrderPreferenceController<VendasMobileCardPreferencia>? ordem;
   @override
@@ -110,7 +132,8 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
     if (!permitido) return;
     _atualizarServicos();
     _timerServicos = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (!_consultaServicos.pending && ModalRoute.of(context)?.isCurrent == true) {
+      if (!_consultaServicos.pending &&
+          ModalRoute.of(context)?.isCurrent == true) {
         _atualizarServicos();
       }
     });
@@ -143,6 +166,7 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
     _timerServicos?.cancel();
     ++_consulta;
     _consultaServicos.dispose();
+    webEditor?.dispose();
     imagens.dispose();
     ordem?.dispose();
     super.dispose();
@@ -150,6 +174,9 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
 
   @override
   Widget build(BuildContext context) {
+    final admin =
+        context.watch<ColaboradorAutorizacoesProvider>().ehAdministrador;
+    final w = admin ? widget.editor ?? webEditor : null;
     final cards = {
       VendasMobileCardPreferencia.novaVenda: (
         'homeToday.sale',
@@ -178,30 +205,60 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
       _ => null,
     };
 
-    ReceivableQuery? consultaPara(VendasMobileCardPreferencia id) => switch (id) {
-      VendasMobileCardPreferencia.vendasAReceber => widget.consultaVendas,
-      VendasMobileCardPreferencia.assistenciasAReceber => _consultaServicos,
-      _ => null,
-    };
+    ReceivableQuery? consultaPara(VendasMobileCardPreferencia id) =>
+        switch (id) {
+          VendasMobileCardPreferencia.vendasAReceber => widget.consultaVendas,
+          VendasMobileCardPreferencia.assistenciasAReceber => _consultaServicos,
+          _ => null,
+        };
 
     Widget imagem(VendasMobileCardPreferencia id, String asset) {
-      final url = imagens.url(id.codigo);
+      final slot = w?.slot('${w.area}_${id.codigo}');
+      final url = slot == null ? imagens.url(id.codigo) : w!.url(slot['id']);
       const shimmer = SixVisualAssetShimmer(borderRadius: 0);
-      Widget fallback() => Image.asset(
-        'assets/images/$asset.webp',
-        fit: BoxFit.contain,
-      );
-      if (url == null) return imagens.carregando ? shimmer : fallback();
-      return SixCachedNetworkImage(
-        imageUrl: url,
-        placeholder: shimmer,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => imagens.carregando ? shimmer : fallback(),
+      Widget fallback() =>
+          Image.asset('assets/images/$asset.webp', fit: BoxFit.contain);
+      final picture =
+          url == null
+              ? (imagens.carregando ? shimmer : fallback())
+              : SixCachedNetworkImage(
+                imageUrl: url,
+                placeholder: shimmer,
+                fit: BoxFit.cover,
+                errorBuilder:
+                    (_, __, ___) => imagens.carregando ? shimmer : fallback(),
+              );
+      if (w == null || slot == null) return picture;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          picture,
+          PositionedDirectional(
+            end: 6,
+            top: 6,
+            child: Builder(
+              builder:
+                  (c) => IconButton.filled(
+                    tooltip: imageWord(c, 'edit'),
+                    onPressed: w.busy ? null : () => chooseAction(c, w, slot),
+                    icon: const Icon(Icons.camera_alt_outlined),
+                  ),
+            ),
+          ),
+          if (w.drafts.containsKey(slot['id']))
+            PositionedDirectional(
+              start: 4,
+              bottom: 4,
+              child: Chip(label: Text(imageWord(context, 'draft'))),
+            ),
+        ],
       );
     }
 
     if (!widget.mobile) {
       return _EscolhaAtendimentoWeb(
+        editor: w,
+        toggle: admin ? toggleEditor : null,
         cards: [
           for (final entry in cards.entries)
             if (entry.value.$3 != null)
@@ -211,8 +268,8 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                 label: context.t(entry.value.$1),
                 image: imagem(entry.key, entry.value.$2),
                 total: totalPara(entry.key),
-                query: consultaPara(entry.key),
-                onTap: entry.value.$3!,
+                query: w == null ? consultaPara(entry.key) : null,
+                onTap: w == null ? entry.value.$3! : () {},
               ),
         ],
       );
@@ -229,18 +286,19 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
         builder: (context, constraints) {
           const gap = 12.0;
           final fontSize = MediaQuery.textScalerOf(context).scale(16);
-          final columns = visible.length == 1 ||
-                  constraints.maxWidth < 288 ||
-                  fontSize > 22
-              ? 1
-              : 2;
+          final columns =
+              visible.length == 1 || constraints.maxWidth < 288 || fontSize > 22
+                  ? 1
+                  : 2;
           final rows = (visible.length / columns).ceil();
           final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-          final available = widget.mobileAvailableHeight ?? constraints.maxHeight;
+          final available =
+              widget.mobileAvailableHeight ?? constraints.maxHeight;
           final minHeight = 104 + fontSize * 3;
-          final height = ((available - gap * (rows - 1)) / rows)
-              .clamp(minHeight, minHeight + width * .9)
-              .toDouble();
+          final height =
+              ((available - gap * (rows - 1)) / rows)
+                  .clamp(minHeight, minHeight + width * .9)
+                  .toDouble();
 
           return Wrap(
             spacing: gap,
@@ -251,23 +309,35 @@ class _FrenteCaixaCardsState extends State<FrenteCaixaCards> {
                 SizedBox(
                   key: ValueKey(id),
                   width: width,
-                  child: SixMobileReorderableCard(
-                    value: id,
-                    feedbackWidth: width,
-                    feedbackHeight: height,
-                    handleOnLeft: true,
-                    handleColor: context.sixMobileColors.accent,
-                    onReorder: ordem!.reordenar,
-                    cardBuilder: () => _AcaoCaixaMobile(
-                      id: id,
-                      height: height,
-                      label: context.t(cards[id]!.$1),
-                      image: imagem(id, cards[id]!.$2),
-                      total: totalPara(id),
-                      query: consultaPara(id),
-                      onTap: cards[id]!.$3!,
-                    ),
-                  ),
+                  child:
+                      w != null
+                          ? _AcaoCaixaMobile(
+                            id: id,
+                            height: height,
+                            label: context.t(cards[id]!.$1),
+                            image: imagem(id, cards[id]!.$2),
+                            total: null,
+                            query: null,
+                            onTap: () {},
+                          )
+                          : SixMobileReorderableCard(
+                            value: id,
+                            feedbackWidth: width,
+                            feedbackHeight: height,
+                            handleOnLeft: true,
+                            handleColor: context.sixMobileColors.accent,
+                            onReorder: ordem!.reordenar,
+                            cardBuilder:
+                                () => _AcaoCaixaMobile(
+                                  id: id,
+                                  height: height,
+                                  label: context.t(cards[id]!.$1),
+                                  image: imagem(id, cards[id]!.$2),
+                                  total: totalPara(id),
+                                  query: consultaPara(id),
+                                  onTap: cards[id]!.$3!,
+                                ),
+                          ),
                 ),
             ],
           );

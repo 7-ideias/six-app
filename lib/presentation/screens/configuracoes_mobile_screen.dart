@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:provider/provider.dart';
@@ -41,6 +42,7 @@ class ConfiguracoesMobileScreen extends StatelessWidget {
         child: ListView(
           padding: EdgeInsets.all(16),
           children: <Widget>[
+            const ImageSettings(),
             if (context.watch<ColaboradorAutorizacoesProvider>().podeConsultarPlanoEConsumo) ...[
               _ConfigTile(
                 icon: Icons.credit_card_outlined,

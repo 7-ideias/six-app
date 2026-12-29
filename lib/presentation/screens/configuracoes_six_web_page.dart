@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/web/card_regra_operacional.dart';
 import 'regras_assistencia_web.dart';
@@ -2851,6 +2852,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const AppearanceThemeSelector(),
+                const ImageSettings(),
                 SizedBox(
                   width: 220,
                   child: SixWebSelectField(

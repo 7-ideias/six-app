@@ -1,3 +1,4 @@
+import '../../images/image_center.dart';
 import 'package:flutter/material.dart';
 
 import '../../../data/models/web_header_assets_model.dart';
@@ -220,6 +221,7 @@ class _SixManagedWebHeroState extends State<SixManagedWebHero> {
                               const SizedBox(height: 16),
                               widget.trailing!,
                             ],
+                            if (widget.page.backendCode!='USUARIOS_SIXO') ImageSettings(compact:true,slotId:widget.page.backendCode.startsWith('CATALOGO_') ? widget.page.backendCode.replaceFirst('CATALOGO_', 'CATALOGO_WEB_') : 'WEB_${widget.page.backendCode}_HEADER'),
                             if (widget.actions.isNotEmpty) ...<Widget>[
                               const SizedBox(height: 18),
                               Wrap(

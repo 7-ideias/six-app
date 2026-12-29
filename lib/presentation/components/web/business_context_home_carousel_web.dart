@@ -1,3 +1,4 @@
+import '../../images/image_center.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -93,6 +94,7 @@ class BusinessContextHomeCarouselWeb extends StatelessWidget {
                 ),
               ),
             ),
+            const ImageSettings(compact:true,area:'HOME_WEB'),
             if (dados.perfilNegocio.podeEditar)
               OutlinedButton.icon(
                 onPressed: onConfigure,

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/images/image_center.dart';
 import '../components/regras_frente_caixa.dart';
 import 'package:sixpos/presentation/components/operator_lock_settings.dart';
 import 'regras_assistencia_mobile.dart';
@@ -264,6 +265,8 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
       automaticallyImplyLeading: !isHub && nav == null,
       leading: isHub || nav != null ? SixMobileAppBarProfileAction() : null,
       actions: <Widget>[
+        ImageSettings(compact:true,area:switch(area){
+ GestaoMobileArea.catalogo=>'CATALOGO_MOBILE',GestaoMobileArea.pessoas=>'PESSOAS_MOBILE',GestaoMobileArea.financeiro=>'FINANCEIRO_MOBILE',_=>''}),
         IconButton(
           tooltip: context.t(
             'gestao.settings.item.notifications.title',

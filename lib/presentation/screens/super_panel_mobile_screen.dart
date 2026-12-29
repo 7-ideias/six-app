@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -87,6 +88,7 @@ class _SuperPanelMobileScreenState extends State<SuperPanelMobileScreen> {
             secondaryColor: _colors.secondary,
             accentColor: _colors.accent,
             actions: [
+              const ImageSettings(superUser:true,compact:true),
               if (allowed)
                 IconButton(
                   tooltip: superPanelText(context, 'refresh'),

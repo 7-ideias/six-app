@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/controllers/web_header_assets_context_controller.dart';
 import 'package:sixpos/presentation/components/six_cached_network_image.dart';
@@ -122,6 +123,7 @@ class _ProdutoCatalogoWebView extends StatelessWidget {
               ),
               onBack: onBack,
               actions: <Widget>[
+                const ImageSettings(compact:true,area:'CATALOGO_WEB'),
                 OutlinedButton.icon(
                   onPressed: provider.isLoading ? null : provider.reload,
                   icon: const Icon(Icons.refresh_rounded),

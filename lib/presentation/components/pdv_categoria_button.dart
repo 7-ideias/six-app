@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../l10n/six_i18n.dart';
@@ -54,6 +55,7 @@ class PdvCategorias extends StatelessWidget {
             ),
           ),
         ],
+        if(images!=null)const ImageSettings(compact:true,area:'PDV_SELECAO_MOBILE'),
       ],
     );
   }

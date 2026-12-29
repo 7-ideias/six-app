@@ -1,3 +1,4 @@
+import '../../images/image_center.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -69,6 +70,7 @@ class BusinessContextHomeCarouselMobile extends StatelessWidget {
                 ),
               ),
             ),
+            const ImageSettings(compact:true,area:'HOME_MOBILE'),
             if (dados.perfilNegocio.podeEditar)
               TextButton.icon(
                 onPressed: onConfigure,

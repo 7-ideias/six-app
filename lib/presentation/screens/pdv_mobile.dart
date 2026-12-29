@@ -1,3 +1,6 @@
+import '../images/image_workspace.dart';
+import '../../l10n/commerce_images_texts.dart';
+import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:sixpos/presentation/components/data_venda.dart';
 import 'package:sixpos/presentation/components/regras_frente_caixa.dart';
 import 'package:sixpos/presentation/components/receivable_count_badge.dart';
@@ -112,6 +115,20 @@ class PdvMobileScreen extends StatefulWidget {
 }
 
 class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvMobileScreen>, RegrasPdvAtivas<PdvMobileScreen> {
+  ImageWorkspace? _editor;
+  void _toggleEditor(){
+    if(_editor!=null){
+      _editor!.dispose();
+      setState(()=>_editor=null);
+      return;
+    }
+    final w=ImageWorkspace(Localizations.localeOf(context).languageCode,area:'PDV_FRENTE_MOBILE');
+    w.addListener(_updateEditor);
+    setState(()=>_editor=w);
+    w.run();
+  }
+  void _updateEditor(){if(mounted)setState((){});}
+
   String? _dataEfetivaVenda;
 
   @override
@@ -272,6 +289,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
 
   @override
   void dispose() {
+    _editor?.dispose();
     if (OperatorLock.instance.capture == _capturarVenda) {
       OperatorLock.instance.capture = null;
       OperatorLock.instance.restore = null;
@@ -1183,6 +1201,12 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       scrollEffectOffset: 24,
       scrolledSurfaceOpacity: 0.66,
       actions: <Widget>[
+        if (escolha && !_enviando && permissoes.ehAdministrador)
+          IconButton(
+            tooltip: imageWord(context, 'title'),
+            onPressed: _toggleEditor,
+            icon: Icon(_editor == null ? Icons.image_outlined : Icons.close),
+          ),
         if (!skeleton && !_enviando) const PersonalizarFrenteCaixa(),
         if (!escolha && (skeleton || !_aguardandoCaixaParaVenda)) ...[
           BotaoAutorizacoes(venda:_autorizada,incluir:_adicionarProdutoSelecionado),
@@ -1227,7 +1251,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
                           _buildSessaoCaixaMobileChip(alignLeft: false),
                           const SizedBox(height: gap),
                         ],
-                        Text(
+                        if(_editor!=null)ChangeNotifierProvider.value(value:_editor!,child:Card(child:Column(children:[Text(imageWord(context,'title')),const ImageStatus()]))) else Text(
                           context.t('pdv.start.title'),
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -1253,6 +1277,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
                         child: Column(
                           children: [
                             FrenteCaixaCards(
+                              editor:_editor,
                               mobile: true,
                               mobileAvailableHeight: available,
                               consultaVendas: _consultaVendas,
@@ -1270,7 +1295,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
                                   ? () => _abrirRecebiveis(const AtendimentosTecnicosMobileScreen(modoCaixa: true))
                                   : null,
                             ),
-                            if (receber) ...[
+                            if(_editor!=null)ChangeNotifierProvider.value(value:_editor!,child:const PublicationBar()) else if (receber) ...[
                               const SizedBox(height: gap),
                               ConstrainedBox(
                                 constraints: const BoxConstraints(maxWidth: 740),
