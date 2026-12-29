@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/images/image_center.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -226,7 +227,7 @@ class _EscolhaCadastroProdutoState extends State<EscolhaCadastroProduto> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
+          Row(children:[Expanded(child:Semantics(
             header: true,
             child: Text(context.t('produto.journey.choose'),
                 style: fontes.headlineSmall?.copyWith(
@@ -234,7 +235,7 @@ class _EscolhaCadastroProdutoState extends State<EscolhaCadastroProduto> {
                   color: titulo,
                   fontWeight: FontWeight.w800,
                 )),
-          ),
+          )),const ImageSettings(compact:true,area:'ATENDIMENTO')]),
           const SizedBox(height: 20),
           if (expandir) ...[
             Expanded(child: resumido),

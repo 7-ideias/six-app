@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/images/image_center.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -127,6 +128,7 @@ class PdvSeletorItensWeb extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if(!revisando)const ImageSettings(compact:true,area:'PDV_SELECAO_WEB'),
                     if (revisando)
                       IconButton(
                         tooltip: context.t('common.clear'),

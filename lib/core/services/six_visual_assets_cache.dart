@@ -1,3 +1,4 @@
+import 'commerce_images_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
@@ -18,7 +19,7 @@ class SixVisualAssetsCache {
     final Set<String> unique =
         urls
             .map((String value) => value.trim())
-            .where((String value) => value.isNotEmpty)
+            .where((String value) => value.isNotEmpty && !value.startsWith(CommerceImagesService.prefix))
             .toSet();
 
     if (unique.isEmpty) return true;

@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:sixpos/presentation/controllers/atendimento_mobile_assets_context_controller.dart';
 import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import '../components/mobile/six_mobile_action_card.dart';
@@ -168,6 +169,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
       automaticallyImplyLeading: false,
       leading: SixMobileAppBarProfileAction(),
       actions: <Widget>[
+        const ImageSettings(compact:true,area:'ATENDIMENTO'),
         IconButton(
           tooltip: _txt(
             'gestao.settings.item.notifications.title',

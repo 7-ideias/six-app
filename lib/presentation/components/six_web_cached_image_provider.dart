@@ -1,3 +1,4 @@
+import '../../core/services/commerce_images_service.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -31,7 +32,7 @@ class SixWebCachedImageProvider
 
   Future<ui.Codec> _load(ImageDecoderCallback decode) async {
     try {
-      final bytes = await loadWebVisualAsset(url);
+      final bytes = url.startsWith(CommerceImagesService.prefix) ? await CommerceImagesService.privateBytes(url) : await loadWebVisualAsset(url);
       return await decode(await ui.ImmutableBuffer.fromUint8List(bytes));
     } catch (_) {
       // Do not retain failed decodes in either layer; a later load can retry.

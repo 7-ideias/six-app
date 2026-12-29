@@ -1,3 +1,4 @@
+import '../../core/services/commerce_images_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -31,7 +32,7 @@ class SixCachedNetworkImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (kIsWeb) {
+    if (kIsWeb || imageUrl.startsWith(CommerceImagesService.prefix)) {
       return Image(
         image: SixWebCachedImageProvider(imageUrl),
         gaplessPlayback: false,

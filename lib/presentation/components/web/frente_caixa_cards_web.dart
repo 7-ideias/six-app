@@ -1,9 +1,15 @@
 part of '../frente_caixa_cards.dart';
 
 class _EscolhaAtendimentoWeb extends StatelessWidget {
-  const _EscolhaAtendimentoWeb({required this.cards});
+  const _EscolhaAtendimentoWeb({
+    required this.cards,
+    required this.editor,
+    required this.toggle,
+  });
 
   final List<Widget> cards;
+  final ImageWorkspace? editor;
+  final VoidCallback? toggle;
 
   @override
   Widget build(BuildContext context) {
@@ -14,18 +20,27 @@ class _EscolhaAtendimentoWeb extends StatelessWidget {
         final compact = bounds.maxHeight < 520 || bounds.maxWidth < 800;
         final gap = compact ? 12.0 : 20.0;
         final titleSize = compact ? 22.0 : 28.0;
-        final available = (bounds.maxWidth - 2 * gap).clamp(0.0, 1440.0).toDouble();
+        final available =
+            (bounds.maxWidth - 2 * gap).clamp(0.0, 1440.0).toDouble();
         final columns = available < 640 || cards.length < 2 ? 1 : 2;
-        final width = columns == 1
-            ? available.clamp(0.0, 640.0).toDouble()
-            : ((bounds.maxWidth * .82).clamp(640.0, available) - gap) / 2;
+        final width =
+            columns == 1
+                ? available.clamp(0.0, 640.0).toDouble()
+                : ((bounds.maxWidth * .82).clamp(640.0, available) - gap) / 2;
         final rows = (cards.length / columns).ceil().clamp(1, 4);
-        final free = bounds.maxHeight - scaler.scale(titleSize) * 1.25 -
-            (rows + 2) * gap - 2;
+        final free =
+            bounds.maxHeight -
+            scaler.scale(titleSize) * 1.25 -
+            (rows + 2) * gap -
+            2;
         final extra = (scaler.scale(20) - 20).clamp(0.0, double.infinity);
-        final height = (free / rows)
-            .clamp(156.0 + extra * 2, width.clamp(260.0, 720.0) * .44 + 48 + extra * 2)
-            .toDouble();
+        final height =
+            (free / rows)
+                .clamp(
+                  156.0 + extra * 2,
+                  width.clamp(260.0, 720.0) * .44 + 48 + extra * 2,
+                )
+                .toDouble();
 
         return Center(
           child: SingleChildScrollView(
@@ -33,16 +48,49 @@ class _EscolhaAtendimentoWeb extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  context.t('pdv.start.title'),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: tokens.primaryText,
-                    fontSize: titleSize,
-                    fontWeight: FontWeight.w600,
-                    height: 1.25,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        editor == null
+                            ? context.t('pdv.start.title')
+                            : imageWord(context, 'title'),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.headlineSmall?.copyWith(
+                          color: tokens.primaryText,
+                          fontSize: titleSize,
+                          fontWeight: FontWeight.w600,
+                          height: 1.25,
+                        ),
+                      ),
+                    ),
+                    if (toggle != null)
+                      IconButton(
+                        tooltip: imageWord(context, 'title'),
+                        icon: Icon(
+                          editor == null
+                              ? Icons.settings_outlined
+                              : Icons.close,
+                        ),
+                        onPressed: toggle,
+                      ),
+                    if (editor != null)
+                      Flexible(
+                        child: ChangeNotifierProvider.value(
+                          value: editor!,
+                          child: const PublicationBar(),
+                        ),
+                      ),
+                  ],
                 ),
+                if (editor != null)
+                  ChangeNotifierProvider.value(
+                    value: editor!,
+                    child: const ImageStatus(),
+                  ),
                 SizedBox(height: gap),
                 Wrap(
                   alignment: WrapAlignment.center,
@@ -96,7 +144,8 @@ class _AcaoCaixaWebState extends State<_AcaoCaixaWeb> {
       VendasMobileCardPreferencia.novaVenda => Icons.shopping_cart_outlined,
       VendasMobileCardPreferencia.novaAssistencia => Icons.build_outlined,
       VendasMobileCardPreferencia.vendasAReceber => Icons.receipt_long_outlined,
-      VendasMobileCardPreferencia.assistenciasAReceber => Icons.assignment_outlined,
+      VendasMobileCardPreferencia.assistenciasAReceber =>
+        Icons.assignment_outlined,
       VendasMobileCardPreferencia.consultarVendas => Icons.search,
     };
     final total = widget.total;
@@ -143,7 +192,9 @@ class _AcaoCaixaWebState extends State<_AcaoCaixaWeb> {
                                 widget.label,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.titleMedium?.copyWith(
                                   color: tokens.primaryText,
                                   fontSize: large ? 20 : 16,
                                   fontWeight: FontWeight.w700,
@@ -166,7 +217,11 @@ class _AcaoCaixaWebState extends State<_AcaoCaixaWeb> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Icon(Icons.arrow_forward, size: large ? 26 : 20, color: tokens.info),
+                      Icon(
+                        Icons.arrow_forward,
+                        size: large ? 26 : 20,
+                        color: tokens.info,
+                      ),
                     ],
                   ),
                 );

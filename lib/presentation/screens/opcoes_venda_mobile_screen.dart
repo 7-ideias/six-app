@@ -1,3 +1,4 @@
+import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:provider/provider.dart';
@@ -196,6 +197,7 @@ class _OpcoesVendaMobileScreenState extends State<OpcoesVendaMobileScreen> {
   @override
   Widget build(BuildContext context) {
     return SixMobilePageShell(
+      actions: const [ImageSettings(compact:true,area:'VENDAS_MOBILE')],
       title: _t(context, 'atendimento.mobile.salesMenuTitle', 'Vendas'),
       backgroundColor: _backgroundColor,
       primaryColor: _primaryColor,
