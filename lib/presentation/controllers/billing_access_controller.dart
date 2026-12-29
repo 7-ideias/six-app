@@ -36,7 +36,7 @@ class BillingAccessController extends ChangeNotifier {
   });
   Future<void> release(String reason) async {
     if (!admin || value == null || busy) return;
-    if (reason.trim().length < 3 || reason.length > 500) {
+    if (reason.length > 500) {
       error = 'reasonError';
       notifyListeners();
       return;

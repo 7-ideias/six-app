@@ -25,6 +25,48 @@ class ImageSettings extends StatelessWidget {
   final String area;
   final String? slotId;
   final bool superUser, compact;
+  void open(BuildContext context, {bool companyOnly = false}) {
+    final w = ImageWorkspace(
+      Localizations.localeOf(context).languageCode,
+      area: area,
+      superUser: superUser,
+    );
+    w.single = slotId != null;
+    w.companyOnly = companyOnly;
+    Widget panel() => ChangeNotifierProvider(
+      create: (_) => w..run(),
+      child: kIsWeb ? WebImageCenter(slotId) : MobileImageCenter(slotId),
+    );
+    if (!superUser && (slotId != null || area.isNotEmpty)) {
+      if (kIsWeb) {
+        imageDialog<void>(
+          context,
+          (_) => Dialog(
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(
+              width: slotId == null ? 1050 : 760,
+              height: 720,
+              child: panel(),
+            ),
+          ),
+        );
+      } else {
+        showModalBottomSheet<void>(
+          context: context,
+          useSafeArea: true,
+          isScrollControlled: true,
+          clipBehavior: Clip.antiAlias,
+          builder:
+              (_) => FractionallySizedBox(heightFactor: .92, child: panel()),
+        );
+      }
+      return;
+    }
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => panel()));
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<ColaboradorAutorizacoesProvider?>();
@@ -32,55 +74,14 @@ class ImageSettings extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final label = imageWord(context, superUser ? 'plans' : 'title');
-    void open() {
-      final w = ImageWorkspace(
-        Localizations.localeOf(context).languageCode,
-        area: area,
-        superUser: superUser,
-      );
-      w.single = slotId != null;
-      Widget panel() => ChangeNotifierProvider(
-        create: (_) => w..run(),
-        child: kIsWeb ? WebImageCenter(slotId) : MobileImageCenter(slotId),
-      );
-      if (!superUser && (slotId != null || area.isNotEmpty)) {
-        if (kIsWeb) {
-          imageDialog<void>(
-            context,
-            (_) => Dialog(
-              clipBehavior: Clip.antiAlias,
-              child: SizedBox(
-                width: slotId == null ? 1050 : 760,
-                height: 720,
-                child: panel(),
-              ),
-            ),
-          );
-        } else {
-          showModalBottomSheet<void>(
-            context: context,
-            useSafeArea: true,
-            isScrollControlled: true,
-            clipBehavior: Clip.antiAlias,
-            builder:
-                (_) => FractionallySizedBox(heightFactor: .92, child: panel()),
-          );
-        }
-        return;
-      }
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => panel()));
-    }
-
     return compact
         ? IconButton(
           tooltip: label,
-          onPressed: open,
+          onPressed: () => open(context),
           icon: const Icon(Icons.add_photo_alternate_outlined),
         )
         : OutlinedButton.icon(
-          onPressed: open,
+          onPressed: () => open(context),
           icon: const Icon(Icons.photo_library_outlined),
           label: Text(label),
         );
@@ -366,17 +367,20 @@ class ImageStatus extends StatelessWidget {
   Widget build(BuildContext c) {
     final w = c.watch<ImageWorkspace>();
     if (w.busy) return const LinearProgressIndicator();
-    if (w.failure == null) return const SizedBox.shrink();
+    final failure = w.failure;
+    if (failure == null) return const SizedBox.shrink();
+    final offerPlan = failure.planRequired && !w.superUser;
     return ListTile(
       title: Text(
-        imageWord(c, switch (w.failure) {
-          403 => 'upgrade',
+        imageWord(c, switch (failure.status) {
+          403 when offerPlan => 'upgrade',
+          403 => 'permission',
           409 => 'conflict',
           _ => 'error',
         }),
       ),
       onTap:
-          w.failure == 403 && !w.superUser
+          offerPlan
               ? () {
                 if (kIsWeb) {
                   showSubscriptionWebDialog(c);

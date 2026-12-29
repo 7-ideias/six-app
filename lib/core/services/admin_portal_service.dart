@@ -242,6 +242,38 @@ class AdminEmpresaAtiva {
   }
 }
 
+class AdminCommerce {
+  final String id, name, code;
+  final Map<String, String> names;
+  final DateTime? registered, paidAt, expires, trialUntil, manualUntil;
+  final bool paid, trial, manual;
+  final int version;
+  bool get indefinite => manual && manualUntil == null;
+  bool wouldBlock(DateTime now) =>
+      !(expires?.isAfter(now) ?? false) && !(trialUntil?.isAfter(now) ?? false);
+  String plan(String locale) =>
+      names[locale] ??
+      names.entries
+          .where((e) => e.key.split('-').first == locale.split('-').first)
+          .firstOrNull
+          ?.value ??
+      code;
+  AdminCommerce.fromJson(Map<String, dynamic> m)
+    : id = m['id'],
+      name = m['nome'],
+      code = m['plano'] ?? '',
+      names = Map<String, String>.from(m['nomesPlano'] ?? {}),
+      registered = _parseDate(m['cadastro']),
+      paidAt = _parseDate(m['pagamento']),
+      expires = _parseDate(m['vencimento']),
+      trialUntil = _parseDate(m['testeAte']),
+      manualUntil = _parseDate(m['manualAte']),
+      paid = m['pago'] == true,
+      trial = m['teste'] == true,
+      manual = m['manual'] == true,
+      version = m['versao'] ?? 0;
+}
+
 class AdminUsuarioEmpresaAtiva {
   const AdminUsuarioEmpresaAtiva({
     required this.idUnicoDoUsuario,
@@ -257,6 +289,9 @@ class AdminUsuarioEmpresaAtiva {
     this.ultimoLoginEm,
     this.planoPago = false,
     this.liberacaoManualAtiva = false,
+    this.admins = const [],
+    this.staff = 0,
+    this.hasAccounts = false,
   });
 
   final String idUnicoDoUsuario;
@@ -272,6 +307,9 @@ class AdminUsuarioEmpresaAtiva {
   final DateTime? ultimoLoginEm;
   final bool planoPago;
   final bool liberacaoManualAtiva;
+  final List<AdminCommerce> admins;
+  final int staff;
+  final bool hasAccounts;
 
   String get identificador =>
       idUnicoDoUsuario.trim().isNotEmpty
@@ -300,6 +338,13 @@ class AdminUsuarioEmpresaAtiva {
       ultimoLoginEm: _parseDate(json['ultimoLoginEm']),
       planoPago: json['planoPago'] == true,
       liberacaoManualAtiva: json['liberacaoManualAtiva'] == true,
+      hasAccounts: json['contas'] != null,
+      admins:
+          ((json['contas']?['admins'] as List?) ?? [])
+              .cast<Map<String, dynamic>>()
+              .map(AdminCommerce.fromJson)
+              .toList(),
+      staff: json['contas']?['colaboradores'] ?? 0,
       fezOnboardingInicial: json['fezOnboardingInicial'] == true,
     );
   }
@@ -593,12 +638,14 @@ class AdminPortalService {
   Future<List<AgendaEmailDestino>> listarDestinosAgendaEmail(
     String idUsuario,
   ) async {
-    final response = await _client.get(
-      Uri.parse(
-        '${AppConfig.baseUrl}/private/api/admin/usuarios-sixo/${Uri.encodeComponent(idUsuario)}/agenda-email/destinos',
-      ),
-      headers: await _headers(),
-    ).timeout(const Duration(seconds: 20));
+    final response = await _client
+        .get(
+          Uri.parse(
+            '${AppConfig.baseUrl}/private/api/admin/usuarios-sixo/${Uri.encodeComponent(idUsuario)}/agenda-email/destinos',
+          ),
+          headers: await _headers(),
+        )
+        .timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) {
       throw AgendaEmailException.fromResponse(response);
     }
@@ -618,16 +665,18 @@ class AdminPortalService {
   }) async {
     final headers = await _headers();
     headers['content-type'] = 'application/json';
-    final response = await _client.post(
-      Uri.parse(
-        '${AppConfig.baseUrl}/private/api/admin/usuarios-sixo/${Uri.encodeComponent(idUsuario)}/agenda-email/reenvios',
-      ),
-      headers: headers,
-      body: jsonEncode({
-        'idEmpresa': idEmpresa,
-        'chaveRequisicao': chaveRequisicao,
-      }),
-    ).timeout(const Duration(seconds: 45));
+    final response = await _client
+        .post(
+          Uri.parse(
+            '${AppConfig.baseUrl}/private/api/admin/usuarios-sixo/${Uri.encodeComponent(idUsuario)}/agenda-email/reenvios',
+          ),
+          headers: headers,
+          body: jsonEncode({
+            'idEmpresa': idEmpresa,
+            'chaveRequisicao': chaveRequisicao,
+          }),
+        )
+        .timeout(const Duration(seconds: 45));
     if (response.statusCode != 200) {
       throw AgendaEmailException.fromResponse(response);
     }
@@ -636,14 +685,18 @@ class AdminPortalService {
     );
   }
 
-  Future<void> resetarSenhaPadraoUsuarioSixo({required String idUsuario}) async {
+  Future<void> resetarSenhaPadraoUsuarioSixo({
+    required String idUsuario,
+  }) async {
     final String baseUrl = AppConfig.baseUrl;
     if (baseUrl.trim().isEmpty || idUsuario.trim().isEmpty) {
       throw const AdminPasswordResetException('error');
     }
     final String id = Uri.encodeComponent(idUsuario.trim());
     final response = await _client.put(
-      Uri.parse('$baseUrl/private/api/admin/usuarios-sixo/$id/resetar-senha-padrao'),
+      Uri.parse(
+        '$baseUrl/private/api/admin/usuarios-sixo/$id/resetar-senha-padrao',
+      ),
       headers: await _headers(),
     );
     if (response.statusCode == 204) return;

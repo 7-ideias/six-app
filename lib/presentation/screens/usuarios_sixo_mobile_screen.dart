@@ -1,3 +1,6 @@
+import '../../l10n/directory_text.dart';
+import '../controllers/sixo_directory.dart';
+import '../components/directory_controls.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -28,11 +31,15 @@ class _UsuariosSixoMobileScreenState extends State<UsuariosSixoMobileScreen> {
       widget.service ?? AdminPortalService();
   final TextEditingController _searchController = TextEditingController();
 
+  final directory = SixoDirectory();
+  void changed() {
+    if (mounted) setState(() {});
+  }
+
   bool _requestStarted = false;
   bool _loading = false;
   String? _error;
-  List<AdminUsuarioEmpresaAtiva> _users =
-      const <AdminUsuarioEmpresaAtiva>[];
+  List<AdminUsuarioEmpresaAtiva> _users = const <AdminUsuarioEmpresaAtiva>[];
 
   @override
   void initState() {
@@ -46,6 +53,7 @@ class _UsuariosSixoMobileScreenState extends State<UsuariosSixoMobileScreen> {
 
   @override
   void dispose() {
+    directory.dispose();
     _searchController
       ..removeListener(_onSearchChanged)
       ..dispose();
@@ -55,18 +63,16 @@ class _UsuariosSixoMobileScreenState extends State<UsuariosSixoMobileScreen> {
   void _onSearchChanged() => setState(() {});
 
   void _startRequestIfAllowed() {
-    final bool isSuper = context
-        .read<ColaboradorAutorizacoesProvider>()
-        .ehSuperUsuario;
+    final bool isSuper =
+        context.read<ColaboradorAutorizacoesProvider>().ehSuperUsuario;
     if (!isSuper || _requestStarted) return;
+    directory.restore('mobile', changed);
     _requestStarted = true;
     _loadUsers();
   }
 
   Future<void> _loadUsers() async {
-    if (!context
-        .read<ColaboradorAutorizacoesProvider>()
-        .ehSuperUsuario) {
+    if (!context.read<ColaboradorAutorizacoesProvider>().ehSuperUsuario) {
       return;
     }
     setState(() {
@@ -93,37 +99,28 @@ class _UsuariosSixoMobileScreenState extends State<UsuariosSixoMobileScreen> {
   Future<void> _openUser(AdminUsuarioEmpresaAtiva user) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => UsuarioSixoDetalheMobileScreen(
-          usuario: user,
-          service: _service,
-        ),
+        builder:
+            (_) => UsuarioSixoDetalheMobileScreen(
+              usuario: user,
+              service: _service,
+            ),
       ),
     );
     if (mounted) await _loadUsers();
   }
 
-  List<AdminUsuarioEmpresaAtiva> get _filteredUsers {
-    final String query = _searchController.text.trim().toLowerCase();
-    if (query.isEmpty) return _users;
-    return _users
-        .where((AdminUsuarioEmpresaAtiva user) {
-          return <String>[
-            user.nome,
-            user.email,
-            user.celular,
-            user.papel,
-            user.idUnicoDoUsuario,
-            user.keycloakId,
-          ].any((String value) => value.toLowerCase().contains(query));
-        })
-        .toList(growable: false);
-  }
+  List<AdminUsuarioEmpresaAtiva> get _filteredUsers =>
+      directory.results(_users, _searchController.text);
+  Widget filters() => DirectoryFilters(
+    directory,
+    directory.results(_users, _searchController.text, filtered: false),
+    changed,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final bool isSuper = context
-        .watch<ColaboradorAutorizacoesProvider>()
-        .ehSuperUsuario;
+    final bool isSuper =
+        context.watch<ColaboradorAutorizacoesProvider>().ehSuperUsuario;
     if (isSuper && !_requestStarted) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _startRequestIfAllowed();
@@ -170,6 +167,79 @@ class _UsuariosSixoMobileScreenState extends State<UsuariosSixoMobileScreen> {
               _buildSummary(context),
               const SizedBox(height: 14),
               _buildSearch(context),
+              const SizedBox(height: 10),
+              filters(),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.view_column_outlined),
+                    label: Text(directoryText(context, 'columns')),
+                    onPressed: () async {
+                      final keys = await showModalBottomSheet<Set<String>>(
+                        context: context,
+                        isScrollControlled: true,
+                        useSafeArea: true,
+                        builder:
+                            (_) => FractionallySizedBox(
+                              heightFactor: .8,
+                              child: SafeArea(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: DirectoryColumns(directory),
+                                ),
+                              ),
+                            ),
+                      );
+                      if (keys != null && mounted) {
+                        setState(() => directory.columns(keys));
+                      }
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    icon: Icon(
+                      directory.desc
+                          ? Icons.arrow_downward
+                          : Icons.arrow_upward,
+                    ),
+                    label: Text(directoryText(context, directory.sort)),
+                    onPressed: () async {
+                      final key = await showModalBottomSheet<String>(
+                        context: context,
+                        useSafeArea: true,
+                        showDragHandle: true,
+                        builder:
+                            (ctx) => SafeArea(
+                              child: ListView(
+                                shrinkWrap: true,
+                                children: [
+                                  for (final f in fields.where(
+                                    directory.visible.contains,
+                                  ))
+                                    ListTile(
+                                      title: Text(directoryText(context, f)),
+                                      selected: directory.sort == f,
+                                      trailing:
+                                          directory.sort == f
+                                              ? Icon(
+                                                directory.desc
+                                                    ? Icons.arrow_downward
+                                                    : Icons.arrow_upward,
+                                              )
+                                              : null,
+                                      onTap: () => Navigator.pop(ctx, f),
+                                    ),
+                                ],
+                              ),
+                            ),
+                      );
+                      if (key != null && mounted) {
+                        setState(() => directory.order(key));
+                      }
+                    },
+                  ),
+                ],
+              ),
               const SizedBox(height: 14),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
@@ -264,10 +334,7 @@ class _UsuariosSixoMobileScreenState extends State<UsuariosSixoMobileScreen> {
                   ),
                 ),
                 Text(
-                  context.t(
-                    'usuariosSixo.totalLabel',
-                    fallback: 'usuários',
-                  ),
+                  context.t('usuariosSixo.totalLabel', fallback: 'usuários'),
                   style: TextStyle(
                     color: colors.mutedText,
                     fontSize: 11,
@@ -294,13 +361,14 @@ class _UsuariosSixoMobileScreenState extends State<UsuariosSixoMobileScreen> {
           fallback: 'Buscar por nome, e-mail, celular ou perfil',
         ),
         prefixIcon: Icon(Icons.search_rounded, color: colors.mutedText),
-        suffixIcon: _searchController.text.isEmpty
-            ? null
-            : IconButton(
-                onPressed: _searchController.clear,
-                tooltip: context.t('common.clear', fallback: 'Limpar'),
-                icon: const Icon(Icons.close_rounded),
-              ),
+        suffixIcon:
+            _searchController.text.isEmpty
+                ? null
+                : IconButton(
+                  onPressed: _searchController.clear,
+                  tooltip: context.t('common.clear', fallback: 'Limpar'),
+                  icon: const Icon(Icons.close_rounded),
+                ),
         filled: true,
         fillColor: colors.surface,
         border: OutlineInputBorder(
@@ -371,15 +439,13 @@ class _UsuariosSixoMobileScreenState extends State<UsuariosSixoMobileScreen> {
         ),
         for (int index = 0; index < users.length; index++)
           SixStaggeredEntry(
-            delay: Duration(
-              milliseconds: index.clamp(0, 8).toInt() * 28,
-            ),
+            delay: Duration(milliseconds: index.clamp(0, 8).toInt() * 28),
             child: Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _MobileSixoUserCard(
                 user: users[index],
                 service: _service,
-                roleLabel: _roleLabel(context, users[index].papel),
+                visible: directory.visible,
                 onTap: () => _openUser(users[index]),
               ),
             ),
@@ -387,40 +453,18 @@ class _UsuariosSixoMobileScreenState extends State<UsuariosSixoMobileScreen> {
       ],
     );
   }
-
-  String _roleLabel(BuildContext context, String role) {
-    return switch (role.trim().toUpperCase()) {
-      'SUPER' || 'SUPER_USER' => context.t(
-        'usuariosSixo.role.super',
-        fallback: 'SUPER',
-      ),
-      'ADMIN' || 'ADMINISTRADOR' => context.t(
-        'usuariosSixo.role.admin',
-        fallback: 'Administrador',
-      ),
-      'COLABORADOR' => context.t(
-        'usuariosSixo.role.collaborator',
-        fallback: 'Colaborador',
-      ),
-      'CLIENTE' => context.t(
-        'usuariosSixo.role.customer',
-        fallback: 'Cliente',
-      ),
-      _ => context.t('usuariosSixo.role.unknown', fallback: 'Não informado'),
-    };
-  }
 }
 
 class _MobileSixoUserCard extends StatelessWidget {
   const _MobileSixoUserCard({
     required this.user,
-    required this.roleLabel,
+    required this.visible,
     required this.service,
     required this.onTap,
   });
 
   final AdminUsuarioEmpresaAtiva user;
-  final String roleLabel;
+  final Set<String> visible;
   final AdminPortalService service;
   final VoidCallback onTap;
 
@@ -461,154 +505,82 @@ class _MobileSixoUserCard extends StatelessWidget {
     SixMobileColorScheme colors,
     String name,
   ) {
-    return Semantics(
-      container: true,
-      button: true,
-      label: '$name, $roleLabel',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              CircleAvatar(
-                radius: 23,
-                backgroundColor: colors.softAccentSurface,
-                foregroundColor: colors.accent,
-                child: Text(
-                  _initials(name),
-                  style: const TextStyle(fontWeight: FontWeight.w900),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final success =
+        dark ? SixMobilePalette.successDark : SixMobilePalette.successLight;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    name,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 17,
+                      color: colors.titleText,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: colors.titleText,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.softAccentSurface,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            roleLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: colors.accent,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    UltimoLoginPill(
-                      ultimoLoginEm: user.ultimoLoginEm,
-                      hojeColor:
-                          Theme.of(context).brightness == Brightness.dark
-                              ? SixMobilePalette.successDark
-                              : SixMobilePalette.successLight,
-                      recenteColor: colors.accent,
-                      antigoColor:
-                          Theme.of(context).brightness == Brightness.dark
-                              ? SixMobilePalette.warningDark
-                              : SixMobilePalette.warningLight,
-                      semRegistroColor: colors.mutedText,
-                    ),
-                    const SizedBox(height: 10),
-                    _MobileUserMetadata(
-                      icon: Icons.mail_outline_rounded,
-                      value:
-                          user.email.trim().isEmpty
-                              ? context.t(
-                                'usuariosSixo.noEmail',
-                                fallback: 'E-mail não informado',
-                              )
-                              : user.email.trim(),
-                    ),
-                    const SizedBox(height: 7),
-                    _MobileUserMetadata(
-                      icon: Icons.phone_outlined,
-                      value:
-                          user.celular.trim().isEmpty
-                              ? context.t(
-                                'usuariosSixo.noPhone',
-                                fallback: 'Celular não informado',
-                              )
-                              : user.celular.trim(),
-                    ),
-                  ],
+                if (visible.contains('role'))
+                  DirectoryBadge(
+                    directoryText(context, user.isAdmin ? 'admin' : 'other'),
+                    colors.accent,
+                  ),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
+            for (final key in ['email', 'phone', 'id'].where(visible.contains))
+              if (user.value(key).toString().isNotEmpty)
+                SelectableText(
+                  user.value(key).toString(),
+                  style: TextStyle(color: colors.mutedText),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right_rounded, color: colors.mutedText),
-            ],
-          ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final key in [
+                  'total',
+                  'admins',
+                  'staff',
+                  'paid',
+                  'unpaid',
+                  'manual',
+                  'trial',
+                ].where(visible.contains))
+                  DirectoryBadge(
+                    '${directoryText(context, key)} · ${user.value(key)}',
+                    user.value(key) == 0
+                        ? colors.mutedText
+                        : key == 'paid'
+                        ? success
+                        : key == 'unpaid'
+                        ? colors.error
+                        : colors.accent,
+                  ),
+                if (visible.contains('last'))
+                  UltimoLoginPill(
+                    ultimoLoginEm: user.ultimoLoginEm,
+                    hojeColor: success,
+                    recenteColor: colors.accent,
+                    antigoColor:
+                        dark
+                            ? SixMobilePalette.warningDark
+                            : SixMobilePalette.warningLight,
+                    semRegistroColor: colors.mutedText,
+                  ),
+              ],
+            ),
+          ],
         ),
       ),
-    );
-  }
-
-  String _initials(String value) {
-    final List<String> parts = value
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((String part) => part.isNotEmpty)
-        .toList(growable: false);
-    if (parts.isEmpty) return 'SX';
-    if (parts.length == 1) {
-      return parts.first.characters.take(2).join().toUpperCase();
-    }
-    return '${parts.first.characters.first}${parts.last.characters.first}'
-        .toUpperCase();
-  }
-}
-
-class _MobileUserMetadata extends StatelessWidget {
-  const _MobileUserMetadata({required this.icon, required this.value});
-
-  final IconData icon;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final SixMobileColorScheme colors = context.sixMobileColors;
-    return Row(
-      children: <Widget>[
-        Icon(icon, size: 16, color: colors.mutedText),
-        const SizedBox(width: 7),
-        Expanded(
-          child: Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: colors.mutedText, fontSize: 12),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -640,10 +612,7 @@ class _MobileUsersLoading extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: <Widget>[
-                  CircleAvatar(
-                    radius: 23,
-                    backgroundColor: colors.iconSurface,
-                  ),
+                  CircleAvatar(radius: 23, backgroundColor: colors.iconSurface),
                   const SizedBox(width: 13),
                   Expanded(
                     child: Column(

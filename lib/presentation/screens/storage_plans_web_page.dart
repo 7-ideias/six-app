@@ -1,3 +1,4 @@
+import '../images/image_plan_fields.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -376,6 +377,7 @@ class _QuotaEditorWebState extends State<_QuotaEditorWeb> {
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 12),
+                  ImagePlanFields(planId: widget.plan.id),
                   Text(storageText(context, 'limitsHint')),
                   const SizedBox(height: 12),
                   Text(

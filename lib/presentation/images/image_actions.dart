@@ -12,6 +12,12 @@ import '../components/six_cached_network_image.dart';
 import '../components/web/six_web_animated_dialog.dart';
 import 'image_workspace.dart';
 import 'image_crop.dart';
+import '../../core/services/admin_visual_assets_service.dart';
+import '../../core/services/visual_asset_sync_service.dart';
+import '../../providers/empresa_provider.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
+import 'package:provider/provider.dart';
+import 'image_center.dart' show ImageSettings;
 
 String slotTitle(BuildContext c, RowData s) => visualSlotTitle(
   c,
@@ -101,6 +107,7 @@ Future<void> cropImage(
   BuildContext c,
   ImageWorkspace w,
   RowData slot, {
+  bool global = false,
   Uint8List? bytes,
   ImageSource source = ImageSource.gallery,
 }) async {
@@ -124,6 +131,62 @@ Future<void> cropImage(
       (_) => ImageCrop(source: image, slot: slot),
     );
     if (out == null || !c.mounted) return;
+    if (global) {
+      if (!w.canPublishGlobal || w.invalid || w.closed) return;
+      final accepted = await imageDialog<bool>(
+        c,
+        (ctx) => AlertDialog(
+          scrollable: true,
+          icon: const Icon(Icons.public),
+          title: Text(imageWord(ctx, 'publishGlobal')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${slotTitle(ctx, slot)} · ${slot['platform']}'),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 160),
+                child: Image.memory(out),
+              ),
+              Text(imageWord(ctx, 'globalImpact')),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(imageWord(ctx, 'publishGlobal')),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true || !c.mounted || !w.canPublishGlobal) return;
+      final success = await w.run((_) async {
+        final service = AdminVisualAssetsService();
+        try {
+          await service.upload(
+            slot: slot['id'],
+            scope: 'GLOBAL',
+            bytes: out,
+            fileName: 'image.png',
+            mimeType: 'image/png',
+            focalX: .5,
+            focalY: .5,
+          );
+        } finally {
+          service.dispose();
+        }
+        await VisualAssetSyncService.instance.synchronize(notifyWhenSame: true);
+      });
+      if (success && c.mounted) {
+        ScaffoldMessenger.of(
+          c,
+        ).showSnackBar(SnackBar(content: Text(imageWord(c, 'published'))));
+      }
+      return;
+    }
     if (w.superUser) {
       final title = TextEditingController(), segment = TextEditingController();
       final ok = await imageDialog<bool>(
@@ -340,6 +403,59 @@ Future<void> browse(
   }
 }
 
+enum ImageScope { company, global, gallery }
+
+class ImageScopeDialog extends StatelessWidget {
+  const ImageScopeDialog({
+    super.key,
+    required this.company,
+    required this.gallery,
+  });
+  final bool company, gallery;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: Text(imageWord(context, 'scope')),
+    content: SizedBox(
+      width: 420,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (company)
+            ListTile(
+              leading: const Icon(Icons.storefront_outlined),
+              title: Text(imageWord(context, 'local')),
+              subtitle: Text(
+                EmpresaProvider().empresa?.nomeFantasia ??
+                    imageWord(context, 'onlyDraft'),
+              ),
+              onTap: () => Navigator.pop(context, ImageScope.company),
+            ),
+          ListTile(
+            leading: const Icon(Icons.public),
+            title: Text(imageWord(context, 'global')),
+            subtitle: Text(imageWord(context, 'globalImpact')),
+            onTap: () => Navigator.pop(context, ImageScope.global),
+          ),
+          if (gallery)
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(imageWord(context, 'gallery')),
+              onTap: () => Navigator.pop(context, ImageScope.gallery),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+      ),
+    ],
+  );
+}
+
 Future<void> chooseAction(
   BuildContext c,
   ImageWorkspace w,
@@ -356,14 +472,31 @@ Future<void> chooseAction(
     'reset': Icons.restore,
   };
   try {
-    if (w.superUser) {
-      await cropImage(c, w, slot);
-      return;
+    if (w.canPublishGlobal && !w.companyOnly) {
+      final company =
+          !w.superUser ||
+          c.read<ColaboradorAutorizacoesProvider?>()?.ehAdministrador == true;
+      final scope = await imageDialog<ImageScope>(
+        c,
+        (_) => ImageScopeDialog(company: company, gallery: w.superUser),
+      );
+      if (scope == null || !c.mounted || w.invalid || w.closed) return;
+      if (scope == ImageScope.global || scope == ImageScope.gallery) {
+        await cropImage(c, w, slot, global: scope == ImageScope.global);
+        return;
+      }
+      if (w.superUser) {
+        if (company) ImageSettings(slotId: id).open(c, companyOnly: true);
+        return;
+      }
     }
+    if (!c.mounted) return;
     final String? selected;
     if (kIsWeb) {
       final box = c.findRenderObject()! as RenderBox;
-      final overlay = Overlay.of(c).context.findRenderObject()! as RenderBox;
+      final overlayState = Overlay.of(c);
+      if (!overlayState.mounted) return;
+      final overlay = overlayState.context.findRenderObject()! as RenderBox;
       selected = await showMenu<String>(
         context: c,
         position: RelativeRect.fromRect(

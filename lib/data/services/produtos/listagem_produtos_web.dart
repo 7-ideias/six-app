@@ -8,12 +8,17 @@ import '../../../core/services/http_client_factory.dart';
 class ListagemProdutosWeb {
   final _auth = AuthService();
   final _revision = AuthService.sessionRevision;
-  ListagemProdutosWeb({http.Client? client})
+  final String? directoryPlatform;
+  ListagemProdutosWeb({http.Client? client, this.directoryPlatform})
     : _client = client ?? createHttpClient();
   final http.Client _client;
   Future<void> _pending = Future.value();
   String _company = '', _user = '';
-  String get _key => jsonEncode(['produtos.web', _user, _company]);
+  String get _key => jsonEncode([
+    directoryPlatform == null ? 'produtos.web' : 'directory.$directoryPlatform',
+    _user,
+    _company,
+  ]);
 
   Future<Map<String, String>> _headers() async {
     final token = await _auth.getAccessToken();
@@ -50,7 +55,9 @@ class ListagemProdutosWeb {
     final response = await _client
         .get(
           Uri.parse(
-            '${AppConfig.baseUrl}/private/api/produtos/web/preferencias',
+            directoryPlatform == null
+                ? '${AppConfig.baseUrl}/private/api/produtos/web/preferencias'
+                : '${AppConfig.baseUrl}/private/api/admin/diretorio/preferencias/$directoryPlatform',
           ),
           headers: await _headers(),
         )
@@ -78,7 +85,9 @@ class ListagemProdutosWeb {
       final response = await _client
           .post(
             Uri.parse(
-              '${AppConfig.baseUrl}/private/api/eventos/atualizacoes-simples?produtosWeb=true',
+              directoryPlatform == null
+                  ? '${AppConfig.baseUrl}/private/api/eventos/atualizacoes-simples?produtosWeb=true'
+                  : '${AppConfig.baseUrl}/private/api/admin/diretorio/preferencias/$directoryPlatform',
             ),
             headers: headers,
             body: body,

@@ -1,3 +1,4 @@
+import '../components/directory_access.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
 import 'package:provider/provider.dart';
 import 'subscription_mobile_screen.dart';
@@ -188,7 +189,25 @@ class _BillingAccessMobileScreenState extends State<BillingAccessMobileScreen> {
                   onPressed:
                       controller.busy || controller.value == null
                           ? null
-                          : () => controller.release(reason.text),
+                          : () async {
+                            final current = controller.value;
+                            if (current == null) return;
+                            if (current.manualRelease &&
+                                !(current.fallbackUntil?.isAfter(
+                                      DateTime.now(),
+                                    ) ??
+                                    false) &&
+                                !await confirmLoss(
+                                  context,
+                                  widget.companyName,
+                                )) {
+                              return;
+                            }
+                            if (mounted &&
+                                identical(current, controller.value)) {
+                              await controller.release(reason.text);
+                            }
+                          },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(

@@ -10,7 +10,23 @@ typedef RowData = Map<String, dynamic>;
 
 class ImageFailure implements Exception {
   final int status;
-  const ImageFailure(this.status);
+  final bool planRequired;
+  const ImageFailure(this.status) : planRequired = false;
+  const ImageFailure._planRequired() : status = 403, planRequired = true;
+
+  factory ImageFailure.fromResponse(http.Response response) {
+    if (response.statusCode == 403) {
+      try {
+        final body = jsonDecode(utf8.decode(response.bodyBytes));
+        if (body is Map && body['code'] == 'IMAGE_PLAN_REQUIRED') {
+          return const ImageFailure._planRequired();
+        }
+      } on FormatException {
+        // A proxy or access filter may return plain text instead of JSON.
+      }
+    }
+    return ImageFailure(response.statusCode);
+  }
 }
 
 class CommerceImagesService {
@@ -91,7 +107,7 @@ class CommerceImagesService {
         await client.send(req).timeout(const Duration(seconds: 40)),
       );
       if (response.statusCode ~/ 100 != 2) {
-        throw ImageFailure(response.statusCode);
+        throw ImageFailure.fromResponse(response);
       }
       if (!superUser && company != await _auth.getEmpresaId()) {
         throw const ImageFailure(401);

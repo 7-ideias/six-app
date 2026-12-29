@@ -90,6 +90,74 @@ const imageWords = <String, List<String>>{
     'Drag to reposition',
     'Arrastra para mover',
   ],
+  'permission': [
+    'Você não tem permissão para esta ação.',
+    'You do not have permission for this action.',
+    'No tienes permiso para esta acción.',
+  ],
+  'scope': [
+    'Onde aplicar a imagem?',
+    'Where should this image be used?',
+    '¿Dónde aplicar la imagen?',
+  ],
+  'global': ['Imagem global', 'Global image', 'Imagen global'],
+  'local': [
+    'Somente neste comércio',
+    'This business only',
+    'Solo en este comercio',
+  ],
+  'globalImpact': [
+    'Muda o padrão de todos os comércios que usam esta imagem. As imagens personalizadas serão mantidas.',
+    'Changes the default for every business using this image. Custom images are preserved.',
+    'Cambia la opción predeterminada de todos los comercios que usan esta imagen. Se mantienen las imágenes personalizadas.',
+  ],
+  'publishGlobal': [
+    'Publicar imagem global',
+    'Publish global image',
+    'Publicar imagen global',
+  ],
+  'planPartial': [
+    'Plano salvo. Não foi possível salvar a configuração de imagens. Edite o plano para tentar novamente.',
+    'Plan saved. Image settings failed to save. Edit the plan to retry.',
+    'Plan guardado. No se guardó la configuración de imágenes. Edita el plan para volver a intentarlo.',
+  ],
+  'planInvalid': [
+    'Confira os limites de versões e retenção.',
+    'Check version and retention limits.',
+    'Revisa los límites de versiones y retención.',
+  ],
+  'planSaved': [
+    'Configuração de imagens salva.',
+    'Image settings saved.',
+    'Configuración de imágenes guardada.',
+  ],
+  'saveRule': [
+    'Salvar configuração de imagens',
+    'Save image settings',
+    'Guardar configuración de imágenes',
+  ],
+  'paidHint': [
+    'Permite ao ADMIN editar imagens com assinatura paga ativa.',
+    'Allows the ADMIN to edit images with an active paid subscription.',
+    'Permite al ADMIN editar imágenes con una suscripción de pago activa.',
+  ],
+  'copyPlan': [
+    'Criar plano a partir deste',
+    'Create plan from this one',
+    'Crear plan a partir de este',
+  ],
+  'copyHint': [
+    'Copia preços, condições e traduções para um rascunho. Configure as imagens abaixo. Revise os limites de armazenamento e publique pela web.',
+    'Copies prices, terms and translations to a draft. Set up images below. Review storage limits and publish on the web.',
+    'Copia precios, condiciones y traducciones a un borrador. Configura las imágenes abajo. Revisa los límites de almacenamiento y publica en la web.',
+  ],
+  'newCode': ['Novo código do plano', 'New plan code', 'Nuevo código del plan'],
+  'codeHint': [
+    'Use de 2 a 40 letras de A a Z, números ou _',
+    'Use 2–40 letters A–Z, numbers or _',
+    'Usa de 2 a 40 letras de A a Z, números o _',
+  ],
+  'draftCreated': ['Rascunho criado.', 'Draft created.', 'Borrador creado.'],
   'plans': ['Planos e imagens', 'Plans and images', 'Planes e imágenes'],
   'upgrade': [
     'Escolha um plano pago com personalização de imagens para editar.',

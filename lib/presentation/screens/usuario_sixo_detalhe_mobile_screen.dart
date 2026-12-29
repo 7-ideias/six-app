@@ -1,3 +1,5 @@
+import '../../l10n/directory_text.dart';
+import '../components/mobile/admin_account_card.dart';
 import '../../l10n/admin_password_reset_texts.dart';
 import '../components/mobile/six_mobile_password_reset_sheet.dart';
 import '../../l10n/billing_texts.dart';
@@ -45,15 +47,37 @@ class _UsuarioSixoDetalheMobileScreenState
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(refresh: false);
   }
 
-  Future<void> _load() async {
+  late List<AdminCommerce> accounts = widget.usuario.admins;
+  Future<void> _refreshAccounts() async {
+    if (!mounted) return;
+    try {
+      final users = await _service.listarUsuariosSixo();
+      if (!mounted) return;
+      setState(
+        () =>
+            accounts =
+                users
+                    .firstWhere(
+                      (u) => u.identificador == widget.usuario.identificador,
+                    )
+                    .admins,
+      );
+    } catch (_) {
+      if (mounted) setState(() => _loadFailed = true);
+    }
+  }
+
+  Future<void> _load({bool refresh = true}) async {
     setState(() {
       _loading = true;
       _loadFailed = false;
     });
     try {
+      if (refresh) await _refreshAccounts();
+      if (!mounted) return;
       final AdminUsuarioDetalhe detail = await _service.buscarUsuarioSixo(
         widget.usuario.identificador,
       );
@@ -85,24 +109,26 @@ class _UsuarioSixoDetalheMobileScreenState
           title: Text(
             novoValor
                 ? context.t(
-                    'usuariosSixo.onboarding.completeTitle',
-                    fallback: 'Marcar onboarding como concluído?',
-                  )
+                  'usuariosSixo.onboarding.completeTitle',
+                  fallback: 'Marcar onboarding como concluído?',
+                )
                 : context.t(
-                    'usuariosSixo.onboarding.resetTitle',
-                    fallback: 'Solicitar novo onboarding?',
-                  ),
+                  'usuariosSixo.onboarding.resetTitle',
+                  fallback: 'Solicitar novo onboarding?',
+                ),
           ),
           content: Text(
             novoValor
                 ? context.t(
-                    'usuariosSixo.onboarding.completeMessage',
-                    fallback: 'O usuário deixará de ver o onboarding inicial nos próximos acessos.',
-                  )
+                  'usuariosSixo.onboarding.completeMessage',
+                  fallback:
+                      'O usuário deixará de ver o onboarding inicial nos próximos acessos.',
+                )
                 : context.t(
-                    'usuariosSixo.onboarding.resetMessage',
-                    fallback: 'No próximo acesso, o usuário deverá confirmar novamente seus dados iniciais antes de entrar no sistema.',
-                  ),
+                  'usuariosSixo.onboarding.resetMessage',
+                  fallback:
+                      'No próximo acesso, o usuário deverá confirmar novamente seus dados iniciais antes de entrar no sistema.',
+                ),
           ),
           actions: <Widget>[
             TextButton(
@@ -114,13 +140,13 @@ class _UsuarioSixoDetalheMobileScreenState
               child: Text(
                 novoValor
                     ? context.t(
-                        'usuariosSixo.onboarding.completeAction',
-                        fallback: 'Marcar como concluído',
-                      )
+                      'usuariosSixo.onboarding.completeAction',
+                      fallback: 'Marcar como concluído',
+                    )
                     : context.t(
-                        'usuariosSixo.onboarding.resetAction',
-                        fallback: 'Refazer onboarding',
-                      ),
+                      'usuariosSixo.onboarding.resetAction',
+                      fallback: 'Refazer onboarding',
+                    ),
               ),
             ),
           ],
@@ -169,16 +195,19 @@ class _UsuarioSixoDetalheMobileScreenState
 
   Future<void> _resetDefaultPassword() async {
     final detail = _detail;
-    if (detail == null || _defaultPasswordResetOpen || _resettingPassword) return;
+    if (detail == null || _defaultPasswordResetOpen || _resettingPassword) {
+      return;
+    }
     setState(() => _defaultPasswordResetOpen = true);
     try {
       await showSixMobilePasswordResetSheet(
         context: context,
         userName: detail.nomeExibicao,
         userId: detail.identificador,
-        onConfirm: () => _service.resetarSenhaPadraoUsuarioSixo(
-          idUsuario: detail.identificador,
-        ),
+        onConfirm:
+            () => _service.resetarSenhaPadraoUsuarioSixo(
+              idUsuario: detail.identificador,
+            ),
       );
     } finally {
       if (mounted) setState(() => _defaultPasswordResetOpen = false);
@@ -187,7 +216,9 @@ class _UsuarioSixoDetalheMobileScreenState
 
   Future<void> _resetPassword() async {
     final AdminUsuarioDetalhe? detail = _detail;
-    if (detail == null || _resettingPassword || _defaultPasswordResetOpen) return;
+    if (detail == null || _resettingPassword || _defaultPasswordResetOpen) {
+      return;
+    }
 
     final bool? confirmed = await showDialog<bool>(
       context: context,
@@ -203,7 +234,8 @@ class _UsuarioSixoDetalheMobileScreenState
           content: Text(
             context.t(
               'usuariosSixo.passwordReset.dialogMessage',
-              fallback: 'O titular receberá um código no e-mail cadastrado. A senha só será alterada após a confirmação do código pelo usuário.',
+              fallback:
+                  'O titular receberá um código no e-mail cadastrado. A senha só será alterada após a confirmação do código pelo usuário.',
             ),
           ),
           actions: <Widget>[
@@ -236,7 +268,8 @@ class _UsuarioSixoDetalheMobileScreenState
           content: Text(
             context.t(
               'usuariosSixo.passwordReset.successMessage',
-              fallback: 'Solicitação de recuperação recebida. O envio será processado em instantes.',
+              fallback:
+                  'Solicitação de recuperação recebida. O envio será processado em instantes.',
             ),
           ),
         ),
@@ -248,7 +281,8 @@ class _UsuarioSixoDetalheMobileScreenState
           content: Text(
             context.t(
               'usuariosSixo.passwordReset.errorMessage',
-              fallback: 'Não foi possível solicitar a recuperação. Confira o e-mail cadastrado e aguarde antes de tentar novamente.',
+              fallback:
+                  'Não foi possível solicitar a recuperação. Confira o e-mail cadastrado e aguarde antes de tentar novamente.',
             ),
           ),
         ),
@@ -276,14 +310,13 @@ class _UsuarioSixoDetalheMobileScreenState
           icon: const Icon(Icons.refresh_rounded),
         ),
       ],
-      bodyBuilder:
-          (
-            BuildContext context,
-            ScrollController scrollController,
-            double topInset,
-          ) {
-            return _buildBody(context, scrollController, topInset);
-          },
+      bodyBuilder: (
+        BuildContext context,
+        ScrollController scrollController,
+        double topInset,
+      ) {
+        return _buildBody(context, scrollController, topInset);
+      },
     );
   }
 
@@ -340,9 +373,10 @@ class _UsuarioSixoDetalheMobileScreenState
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
-          onPressed: _defaultPasswordResetOpen || _resettingPassword
-              ? null
-              : _resetDefaultPassword,
+          onPressed:
+              _defaultPasswordResetOpen || _resettingPassword
+                  ? null
+                  : _resetDefaultPassword,
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
             foregroundColor: context.sixMobileColors.error,
@@ -358,70 +392,25 @@ class _UsuarioSixoDetalheMobileScreenState
           onPressed: _resetPassword,
         ),
         const SizedBox(height: 12),
-        _MobileDetailSection(
-          icon: Icons.badge_outlined,
-          title: context.t(
-            'usuariosSixo.detail.personal',
-            fallback: 'Dados pessoais',
-          ),
-          values: _mobileFlatten(detail.dadosPessoais),
-          initiallyExpanded: true,
-        ),
-        const SizedBox(height: 10),
-        _MobileDetailSection(
-          icon: Icons.admin_panel_settings_outlined,
-          title: context.t(
-            'usuariosSixo.detail.account',
-            fallback: 'Conta e permissões',
-          ),
-          values: <String, dynamic>{
-            'idUnicoDoUsuario': detail.idUnicoDoUsuario,
-            'keycloakId': detail.keycloakId,
-            'tipoDoAssinante': detail.tipoDoAssinante,
-            'fezOnboardingInicial': detail.fezOnboardingInicial,
-            'smsFoiValidado': detail.smsFoiValidado,
-            'dataCadastro': detail.dataCadastro,
-            'testeExpiraEm': detail.testeExpiraEm,
-            'idsUnicosDasEmpresas': detail.idsUnicosDasEmpresas,
-            'permissoes': detail.permissoes,
-            'quantidadeDeLogs': detail.quantidadeDeLogs,
-          },
-          initiallyExpanded: true,
-        ),
-        const SizedBox(height: 10),
-        _MobileDetailSection(
-          icon: Icons.tune_rounded,
-          title: context.t(
-            'usuariosSixo.detail.preferences',
-            fallback: 'Preferências individuais',
-          ),
-          values: _mobileFlatten(detail.preferenciasIndividuais),
-        ),
-        const SizedBox(height: 10),
-        _MobileDetailSection(
-          icon: Icons.language_rounded,
-          title: context.t(
-            'usuariosSixo.detail.globalPreferences',
-            fallback: 'Preferências globais',
-          ),
-          values: _mobileFlatten(detail.preferenciasGlobais),
-        ),
-        const SizedBox(height: 10),
         for (final company in StorageCompany.fromUser(detail))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: OutlinedButton.icon(
               icon: const Icon(Icons.lock_open_outlined),
               label: Text('${billingText(context, 'title')} · ${company.name}'),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => BillingAccessMobileScreen(
-                    companyId: company.id,
-                    companyName: company.name,
-                    admin: true,
-                  ),
-                ),
-              ),
+              onPressed:
+                  () => Navigator.of(context)
+                      .push(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) => BillingAccessMobileScreen(
+                                companyId: company.id,
+                                companyName: company.name,
+                                admin: true,
+                              ),
+                        ),
+                      )
+                      .then((_) => _refreshAccounts()),
             ),
           ),
         for (final (index, company) in StorageCompany.fromUser(detail).indexed)
@@ -437,47 +426,31 @@ class _UsuarioSixoDetalheMobileScreenState
               label: Text(
                 '${storageText(context, 'view')} · ${company.name.isEmpty ? '${storageText(context, 'company')} ${index + 1}' : company.name}',
               ),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => StorageUsageMobileScreen(
-                    adminCompanyId: company.id,
-                    companyLabel: company.name.isEmpty
-                        ? '${storageText(context, 'company')} ${index + 1}'
-                        : company.name,
+              onPressed:
+                  () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder:
+                          (_) => StorageUsageMobileScreen(
+                            adminCompanyId: company.id,
+                            companyLabel:
+                                company.name.isEmpty
+                                    ? '${storageText(context, 'company')} ${index + 1}'
+                                    : company.name,
+                          ),
+                    ),
                   ),
-                ),
-              ),
             ),
           ),
-        _MobileDetailSection(
-          icon: Icons.storefront_outlined,
-          title: context.t(
-            'usuariosSixo.detail.companies',
-            fallback: 'Empresas vinculadas',
+        Text(
+          directoryText(
+            context,
+            accounts.isEmpty ? 'noBusiness' : 'businesses',
           ),
-          values: _mobileCollectionValues(
-            detail.empresas,
-            context.t(
-              'usuariosSixo.detail.noCompanies',
-              fallback: 'Nenhuma empresa vinculada.',
-            ),
-          ),
+          style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 10),
-        _MobileDetailSection(
-          icon: Icons.link_rounded,
-          title: context.t(
-            'usuariosSixo.detail.links',
-            fallback: 'Vínculos e dados contratuais',
-          ),
-          values: _mobileCollectionValues(
-            detail.vinculos,
-            context.t(
-              'usuariosSixo.detail.noLinks',
-              fallback: 'Nenhum vínculo cadastrado.',
-            ),
-          ),
-        ),
+        for (final account in accounts)
+          AdminAccountCard(account, _refreshAccounts),
       ],
     );
   }
@@ -576,13 +549,13 @@ class _MobileOnboardingCard extends StatelessWidget {
                 child: Text(
                   complete
                       ? context.t(
-                          'usuariosSixo.onboarding.completed',
-                          fallback: 'Onboarding concluído',
-                        )
+                        'usuariosSixo.onboarding.completed',
+                        fallback: 'Onboarding concluído',
+                      )
                       : context.t(
-                          'usuariosSixo.onboarding.pending',
-                          fallback: 'Onboarding pendente',
-                        ),
+                        'usuariosSixo.onboarding.pending',
+                        fallback: 'Onboarding pendente',
+                      ),
                   style: TextStyle(
                     color: colors.titleText,
                     fontWeight: FontWeight.w900,
@@ -596,26 +569,27 @@ class _MobileOnboardingCard extends StatelessWidget {
             width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: loading ? null : onPressed,
-              icon: loading
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(
-                      complete
-                          ? Icons.restart_alt_rounded
-                          : Icons.task_alt_rounded,
-                    ),
+              icon:
+                  loading
+                      ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                      : Icon(
+                        complete
+                            ? Icons.restart_alt_rounded
+                            : Icons.task_alt_rounded,
+                      ),
               label: Text(
                 complete
                     ? context.t(
-                        'usuariosSixo.onboarding.resetAction',
-                        fallback: 'Refazer onboarding',
-                      )
+                      'usuariosSixo.onboarding.resetAction',
+                      fallback: 'Refazer onboarding',
+                    )
                     : context.t(
-                        'usuariosSixo.onboarding.completeAction',
-                        fallback: 'Marcar como concluído',
-                      ),
+                      'usuariosSixo.onboarding.completeAction',
+                      fallback: 'Marcar como concluído',
+                    ),
               ),
             ),
           ),
@@ -682,7 +656,8 @@ class _MobilePasswordResetCard extends StatelessWidget {
                     Text(
                       context.t(
                         'usuariosSixo.passwordReset.subtitle',
-                        fallback: 'Envie instruções ao titular para que ele escolha uma nova senha.',
+                        fallback:
+                            'Envie instruções ao titular para que ele escolha uma nova senha.',
                       ),
                       style: TextStyle(
                         color: colors.mutedText,
@@ -706,109 +681,22 @@ class _MobilePasswordResetCard extends StatelessWidget {
                 side: BorderSide(color: colors.errorBorder),
                 backgroundColor: colors.softSurface,
               ),
-              icon: loading
-                  ? SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: colors.error,
-                      ),
-                    )
-                  : Icon(Icons.lock_reset_rounded, color: colors.error),
+              icon:
+                  loading
+                      ? SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.error,
+                        ),
+                      )
+                      : Icon(Icons.lock_reset_rounded, color: colors.error),
               label: Text(
                 context.t(
                   'usuariosSixo.passwordReset.action',
                   fallback: 'Enviar recuperação',
                 ),
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MobileDetailSection extends StatelessWidget {
-  const _MobileDetailSection({
-    required this.icon,
-    required this.title,
-    required this.values,
-    this.initiallyExpanded = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final Map<String, dynamic> values;
-  final bool initiallyExpanded;
-
-  @override
-  Widget build(BuildContext context) {
-    final SixMobileColorScheme colors = context.sixMobileColors;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: colors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        initiallyExpanded: initiallyExpanded,
-        leading: Icon(icon, color: colors.accent),
-        title: Text(
-          title,
-          style: TextStyle(
-            color: colors.titleText,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        children: <Widget>[
-          if (values.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                context.t('common.notInformed', fallback: 'Não informado'),
-                style: TextStyle(color: colors.mutedText),
-              ),
-            )
-          else
-            for (final MapEntry<String, dynamic> entry in values.entries)
-              _MobileDetailRow(entry: entry),
-        ],
-      ),
-    );
-  }
-}
-
-class _MobileDetailRow extends StatelessWidget {
-  const _MobileDetailRow({required this.entry});
-
-  final MapEntry<String, dynamic> entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final SixMobileColorScheme colors = context.sixMobileColors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            _mobileHumanize(entry.key),
-            style: TextStyle(
-              color: colors.mutedText,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 3),
-          SelectableText(
-            _mobileFormatValue(context, entry.key, entry.value),
-            style: TextStyle(
-              color: colors.titleText,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -866,77 +754,4 @@ class _MobileDetailMessage extends StatelessWidget {
       ),
     );
   }
-}
-
-Map<String, dynamic> _mobileCollectionValues(
-  List<Map<String, dynamic>> items,
-  String emptyLabel,
-) {
-  if (items.isEmpty) return <String, dynamic>{'situacao': emptyLabel};
-  return <String, dynamic>{
-    for (int i = 0; i < items.length; i++)
-      ..._mobileFlatten(items[i], prefix: '${i + 1}'),
-  };
-}
-
-Map<String, dynamic> _mobileFlatten(
-  Map<String, dynamic> source, {
-  String prefix = '',
-}) {
-  final Map<String, dynamic> result = <String, dynamic>{};
-  source.forEach((String key, dynamic value) {
-    final String path = prefix.isEmpty ? key : '$prefix.$key';
-    if (value is Map<dynamic, dynamic>) {
-      result.addAll(
-        _mobileFlatten(
-          value.map<String, dynamic>(
-            (dynamic nestedKey, dynamic nestedValue) =>
-                MapEntry<String, dynamic>(nestedKey.toString(), nestedValue),
-          ),
-          prefix: path,
-        ),
-      );
-    } else {
-      result[path] = value;
-    }
-  });
-  return result;
-}
-
-String _mobileHumanize(String key) {
-  final String leaf = key
-      .replaceAll('.', ' · ')
-      .replaceAllMapped(
-        RegExp(r'([a-z0-9])([A-Z])'),
-        (Match match) => '${match.group(1)} ${match.group(2)}',
-      )
-      .replaceAll('_', ' ');
-  return leaf.isEmpty ? '-' : '${leaf[0].toUpperCase()}${leaf.substring(1)}';
-}
-
-String _mobileFormatValue(BuildContext context, String key, dynamic value) {
-  if (value == null || value.toString().trim().isEmpty) {
-    return context.t('common.notInformed', fallback: 'Não informado');
-  }
-  if (value is bool) {
-    return value
-        ? context.t('common.yes', fallback: 'Sim')
-        : context.t('common.no', fallback: 'Não');
-  }
-  if (value is DateTime) return value.toIso8601String();
-  if (value is List) {
-    return value.isEmpty
-        ? context.t('common.notInformed', fallback: 'Não informado')
-        : value.join(', ');
-  }
-  final String text = value.toString();
-  final String normalizedKey = key.toLowerCase();
-  if ((normalizedKey.contains('foto') || normalizedKey.contains('logo')) &&
-      text.length > 100) {
-    return context.t(
-      'usuariosSixo.detail.imageStored',
-      fallback: 'Imagem armazenada',
-    );
-  }
-  return text;
 }

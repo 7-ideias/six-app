@@ -208,6 +208,8 @@ class AdminPlanosService {
   final AuthService _authService;
   final http.Client _client;
 
+  void dispose() => _client.close();
+
   Future<List<AdminPlanoPublico>> listar() async {
     final http.Response response = await _client.get(
       _endpoint(),
