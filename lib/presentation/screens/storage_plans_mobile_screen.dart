@@ -17,10 +17,10 @@ import '../controllers/storage_plans_controller.dart';
 class StoragePlansMobileScreen extends StatefulWidget {
   const StoragePlansMobileScreen({
     super.key,
-    required this.companyId,
+    this.companyId,
     this.controller,
   });
-  final String companyId;
+  final String? companyId;
   final StoragePlansController? controller;
   @override
   State<StoragePlansMobileScreen> createState() =>
@@ -215,6 +215,7 @@ class _StoragePlansMobileScreenState extends State<StoragePlansMobileScreen> {
                     style: TextStyle(color: colors.accent),
                   ),
                 if (c.loaded) ...[
+                  if (widget.companyId != null)
                   Container(
                     padding: const EdgeInsets.all(18),
                     margin: const EdgeInsets.only(bottom: 20),

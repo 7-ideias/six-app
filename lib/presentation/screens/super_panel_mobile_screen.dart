@@ -1,3 +1,5 @@
+import 'admin_planos_mobile_screen.dart';
+import '../../l10n/plan_texts.dart';
 import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
@@ -88,7 +90,7 @@ class _SuperPanelMobileScreenState extends State<SuperPanelMobileScreen> {
             secondaryColor: _colors.secondary,
             accentColor: _colors.accent,
             actions: [
-              const ImageSettings(superUser:true,compact:true),
+              const ImageSettings(superUser: true, compact: true),
               if (allowed)
                 IconButton(
                   tooltip: superPanelText(context, 'refresh'),
@@ -137,6 +139,23 @@ class _SuperPanelMobileScreenState extends State<SuperPanelMobileScreen> {
                                         (_) => UsuariosSixoMobileScreen(
                                           service: widget.service,
                                         ),
+                                  ),
+                                ),
+                          ),
+                          const SizedBox(height: 16),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.sell_outlined),
+                            label: Text(PlanTexts.of(context).title),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _colors.accent,
+                              side: BorderSide(color: _colors.border),
+                              minimumSize: const Size.fromHeight(48),
+                            ),
+                            onPressed:
+                                () => Navigator.of(context).push<void>(
+                                  MaterialPageRoute<void>(
+                                    builder:
+                                        (_) => const AdminPlanosMobileScreen(),
                                   ),
                                 ),
                           ),
