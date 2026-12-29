@@ -444,6 +444,26 @@ void main() {
           },
         );
       }
+      testWidgets(
+        'Oferta de data aparece apenas ao abrir recebimento mobile=$mobile dark=$dark',
+        (tester) async {
+          await _pumpHarness(
+            tester,
+            comercial: true,
+            mobile: mobile,
+            permitirParcial: false,
+            ofertaData: const Text('Oferta de data'),
+            theme: dark ? ThemeData.dark() : ThemeData.light(),
+          );
+          if (mobile) tester.view.physicalSize = const Size(360, 740);
+          expect(find.text('Oferta de data'), findsNothing);
+          await tester.tap(find.text('Abrir recebimento'));
+          await tester.pumpAndSettle();
+          expect(find.text('Oferta de data'), findsOneWidget);
+          expect(find.text('Receber parte'), findsNothing);
+          expect(tester.takeException(), isNull);
+        },
+      );
       testWidgets('Recebimento comercial mobile=$mobile dark=$dark', (
         tester,
       ) async {
@@ -880,6 +900,7 @@ Future<void> _pumpHarness(
   WidgetTester tester, {
   ValueChanged<SixWebRecebimentoResultado?>? onResult,
   ThemeData? theme,
+  Widget? ofertaData,
   bool comercial = false,
   Map<String, int>? pagamentosPdv,
   bool mobile = false,
@@ -925,6 +946,7 @@ Future<void> _pumpHarness(
                           await SixMobileRecebimentoBottomSheet.show(
                             context,
                             comercial: comercial,
+                            ofertaData: ofertaData,
                             tipoInicial: SixMobileRecebimentoTipo.total,
                             dadosBaixa: dadosBaixa,
                             agendaService: _FakeAgendaService(),
@@ -941,6 +963,7 @@ Future<void> _pumpHarness(
                     dialogResult = await SixWebRecebimentoDialog.show(
                       context,
                       comercial: comercial,
+                      ofertaData: ofertaData,
                       pagamentosPdv: pagamentosPdv,
                       titulo: 'Receber venda em aberto',
                       permitirAjustes: permitirAjustes,

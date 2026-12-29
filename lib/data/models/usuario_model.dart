@@ -1062,6 +1062,7 @@ List<T> _normalizarOrdemDeCards<T extends Object>(
 
 class PreferenciasIndividuaisDoUsuarioModel {
   final String? modoTema;
+  final bool exibirCardDataVenda;
   final String idiomaDePreferencia;
   final ModoDeExibicaoUsuario modoDeExibicaoProdutosWeb;
   final ModoDeExibicaoUsuario modoDeExibicaoProdutosMobile;
@@ -1099,6 +1100,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
 
   PreferenciasIndividuaisDoUsuarioModel({
     this.modoTema,
+    this.exibirCardDataVenda = true,
     this.idiomaDePreferencia = '',
     ModoDeExibicaoUsuario? modoDeExibicaoProdutos,
     ModoDeExibicaoUsuario? modoDeExibicaoServicos,
@@ -1315,6 +1317,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
 
     return PreferenciasIndividuaisDoUsuarioModel(
       modoTema: json['modoTema'] as String?,
+      exibirCardDataVenda: json['exibirCardDataVenda'] != false,
       idiomaDePreferencia: json['idiomaDePreferencia']?.toString() ?? '',
       modoDeExibicaoProdutosWeb:
           ModoDeExibicaoUsuarioApi.tryFromCodigo(
@@ -1442,6 +1445,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
   Map<String, dynamic> toJson() {
     return {
       if (modoTema != null) 'modoTema': modoTema,
+      'exibirCardDataVenda': exibirCardDataVenda,
       if (idiomaDePreferencia.trim().isNotEmpty)
         'idiomaDePreferencia': idiomaDePreferencia,
       'modoDeExibicaoProdutos': modoDeExibicaoProdutos.codigo,
@@ -1493,6 +1497,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
 
   PreferenciasIndividuaisDoUsuarioModel copyWith({
     String? modoTema,
+    bool? exibirCardDataVenda,
     String? idiomaDePreferencia,
     ModoDeExibicaoUsuario? modoDeExibicaoProdutos,
     ModoDeExibicaoUsuario? modoDeExibicaoServicos,
@@ -1545,6 +1550,7 @@ class PreferenciasIndividuaisDoUsuarioModel {
             : this.agendaFinanceiraFiltrosWeb);
     return PreferenciasIndividuaisDoUsuarioModel(
       modoTema: modoTema ?? this.modoTema,
+      exibirCardDataVenda: exibirCardDataVenda ?? this.exibirCardDataVenda,
       idiomaDePreferencia: idiomaDePreferencia ?? this.idiomaDePreferencia,
       modoDeExibicaoProdutosWeb:
           modoDeExibicaoProdutosWeb ??

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:sixpos/domain/services/usuario/usuario_service.dart';
 import 'package:sixpos/core/config/app_config.dart';
 import 'package:sixpos/core/services/auth_service.dart';
 import 'package:sixpos/core/services/http_client_factory.dart';
@@ -32,7 +33,6 @@ class DataVendaApi {
     try {
       final response = await (switch (metodo) {
         'GET' => client.get(uri, headers: headers),
-        'POST' => client.post(uri, headers: headers),
         _ => client.put(
           uri,
           headers: headers,
@@ -54,8 +54,16 @@ class DataVendaApi {
     await _enviar('PUT', '?habilitada=$ativa');
   }
 
-  Future<bool> aviso(String id) async =>
-      await _enviar('POST', '/${Uri.encodeComponent(id)}/aviso') == true;
+  Future<void> salvarRegras(bool data, bool depois, bool parcial) async {
+    await _enviar(
+      'PUT',
+      '?habilitada=$data&receberDepois=$depois&receberParcial=$parcial',
+    );
+  }
+
+  Future<void> exibirCard(bool exibir) =>
+      UsuarioService().salvarCardDataVenda(exibir, empresa);
+
   Future<void> alterar(String id, DateTime anterior, DateTime nova) async {
     await _enviar('PUT', '/${Uri.encodeComponent(id)}', {
       'anterior': diaIso(anterior),

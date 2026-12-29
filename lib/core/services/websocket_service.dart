@@ -192,6 +192,7 @@ void _onConnect({
     '/user/queue/chat-suporte',
     '/user/queue/financeiro',
     '/user/queue/permissoes',
+    '/user/queue/data-venda',
     '/user/queue/auto-customer',
   ];
 
@@ -240,6 +241,12 @@ void _assinarDestino({
                 : Map<String, dynamic>.from(decoded as Map);
 
         final company = _idUnicoDaEmpresaInscrita;
+        if (destination == '/user/queue/data-venda') {
+          if (company != null && jsonBody['tipoDeEvento'] == 'PREFERENCIA_DATA_VENDA') {
+            _datasVenda.add(company);
+          }
+          return;
+        }
         if (jsonBody['tipoDeEvento'] == 'DATA_VENDA_CONFIGURADA') {
           if (company != null && company == jsonBody['idUnicoDaEmpresa']) {
             _datasVenda.add(company);
