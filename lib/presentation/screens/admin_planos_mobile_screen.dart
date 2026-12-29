@@ -1,3 +1,4 @@
+import '../../providers/locale_settings_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/admin_planos_service.dart';
@@ -84,7 +85,7 @@ class _PlansState extends State<AdminPlanosMobileScreen> {
     final input = await Navigator.push(
       context,
       MaterialPageRoute<AdminPlanoSalvarInput>(
-        builder: (_) => _Editor(plano: plan, images: images, texts: t),
+        builder: (_) => PlanMobileEditor(plano: plan, images: images, texts: t),
       ),
     );
     if (!mounted || !allowed || input == null) return;
@@ -402,23 +403,25 @@ class PlanMobileList extends StatelessWidget {
   }
 }
 
-class _Editor extends PlanEditor {
-  const _Editor({
+class PlanMobileEditor extends PlanEditor {
+  const PlanMobileEditor({
+    super.key,
     required super.plano,
     required super.images,
     required super.texts,
   });
   @override
-  State<_Editor> createState() => _EditorState();
+  State<PlanMobileEditor> createState() => _PlanMobileEditorState();
 }
 
-class _EditorState extends PlanEditorState<_Editor> {
+class _PlanMobileEditorState extends PlanEditorState<PlanMobileEditor> {
   Widget field(
     TextEditingController c,
     String label, {
     int max = 80,
     int lines = 1,
     bool numeric = false,
+    String? currency,
   }) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: TextField(
@@ -427,7 +430,16 @@ class _EditorState extends PlanEditorState<_Editor> {
       inputFormatters: [LimiteEntrada(max)],
       keyboardType:
           numeric ? const TextInputType.numberWithOptions(decimal: true) : null,
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(
+        labelText: label,
+        filled: true,
+        prefixText:
+            currency == null || currency.trim().length != 3
+                ? null
+                : '${LocaleSettingsProvider.currencySymbolForCode(currency)} ',
+        fillColor: context.sixMobileColors.surface,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      ),
     ),
   );
   Widget select(
@@ -461,120 +473,244 @@ class _EditorState extends PlanEditorState<_Editor> {
               ),
             ),
       );
-      if (mounted && result != null) setState(() => change(result));
+      if (mounted && result != null) {
+        change(result);
+        changed();
+      }
     },
   );
   @override
-  Widget build(BuildContext context) {
+  Future<bool?> confirmDiscard() {
     final t = widget.texts;
-    final colors = context.sixMobileColors;
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        title: Text(widget.plano == null ? t.newPlan : t.editPlan),
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (error != null)
-                Text(error!, style: TextStyle(color: colors.error)),
-              FilledButton(onPressed: submit, child: Text(t.save)),
+    return showDialog<bool>(
+      context: context,
+      builder:
+          (c) => AlertDialog(
+            title: Text(t.discardQuestion),
+            content: Text(t.discardHelp),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(t.keepEditing),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(c).colorScheme.error,
+                  foregroundColor: Theme.of(c).colorScheme.onError,
+                ),
+                child: Text(t.discard),
+              ),
             ],
           ),
+    );
+  }
+
+  Widget panel(List<Widget> children) => ListView(
+    primary: false,
+    padding: const EdgeInsets.all(16),
+    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+    children: children,
+  );
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.texts, colors = context.sixMobileColors;
+    final x = translations[language]!;
+    final heading = widget.plano == null ? t.newPlan : t.editPlan;
+    return PopScope<AdminPlanoSalvarInput>(
+      canPop: !dirty,
+      onPopInvokedWithResult: (popped, result) {
+        if (!popped) closeEditor();
+      },
+      child: Scaffold(
+        backgroundColor: colors.background,
+        appBar: AppBar(
+          leading: BackButton(onPressed: closeEditor),
+          titleSpacing: 0,
+          title: Text(
+            planTitle.isEmpty ? heading : '$heading · $planTitle',
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: DirectoryBadge(
+                t.statusLabel(selectedStatus),
+                colors.accent,
+              ),
+            ),
+          ],
+          bottom: TabBar(
+            controller: tabs,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            indicatorSize: TabBarIndicatorSize.tab,
+            tabs: [for (final name in t.tabs) Tab(text: name)],
+          ),
         ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          field(code, t.code, max: 40),
-          field(order, t.order, numeric: true, max: 10),
-          select(
-            t.status,
-            selectedStatus,
-            status,
-            t.statusLabel,
-            (v) => selectedStatus = v,
-          ),
-          SwitchListTile(
-            title: Text(t.featured),
-            value: featured,
-            onChanged: (v) => setState(() => featured = v),
-          ),
-          const Divider(),
-          Text(t.prices, style: Theme.of(context).textTheme.titleMedium),
-          for (final (i, p) in prices.indexed)
-            Card(
-              key: ObjectKey(p),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: field(p.currency, t.currency, max: 3)),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: field(
-                            p.amount,
-                            t.amount,
-                            max: LimiteEntrada.valor,
-                            numeric: true,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: t.removePrice,
-                          onPressed:
-                              prices.length == 1 ? null : () => removePrice(i),
-                          icon: const Icon(Icons.remove_circle_outline),
-                        ),
-                      ],
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (error != null || dirty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      error ?? t.pending,
+                      style: TextStyle(
+                        color: error == null ? colors.mutedText : colors.error,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    select(
-                      t.periodicity,
-                      p.periodicity,
-                      periodicities,
-                      t.periodicityLabel,
-                      (v) => p.periodicity = v,
+                  ),
+                Row(
+                  children: [
+                    TextButton(onPressed: closeEditor, child: Text(t.cancel)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: submit,
+                        child: Text(t.saveChanges),
+                      ),
                     ),
                   ],
                 ),
-              ),
-            ),
-          OutlinedButton.icon(
-            onPressed: addPrice,
-            icon: const Icon(Icons.add),
-            label: Text(t.addPrice),
-          ),
-          ExpansionTile(
-            title: Text(t.conditions),
-            children: [
-              field(trialDays, t.trialDays, numeric: true, max: 10),
-              field(userLimit, t.userLimit, numeric: true, max: 10),
-              field(loyaltyMonths, t.loyaltyMonths, numeric: true, max: 10),
-              SwitchListTile(
-                title: Text(t.cancelAnytime),
-                value: cancelAnytime,
-                onChanged: (v) => setState(() => cancelAnytime = v),
-              ),
-            ],
-          ),
-          ImagePlanFields(planId: widget.plano?.id, draft: widget.images),
-          for (final e in translations.entries)
-            ExpansionTile(
-              title: Text('${t.translations} · ${e.key}'),
-              children: [
-                field(e.value.name, t.name),
-                field(e.value.description, t.description, max: 500, lines: 3),
-                field(e.value.cta, t.cta),
-                field(e.value.features, t.features, max: 4000, lines: 5),
-                Text(t.featuresHelp),
               ],
             ),
-        ],
+          ),
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: TabBarView(
+            controller: tabs,
+            children: [
+              panel([
+                Row(
+                  children: [
+                    Expanded(flex: 2, child: field(code, t.code, max: 40)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: field(order, t.order, max: 10, numeric: true),
+                    ),
+                  ],
+                ),
+                select(
+                  t.status,
+                  selectedStatus,
+                  status,
+                  t.statusLabel,
+                  (v) => selectedStatus = v,
+                ),
+                const Divider(),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t.featured),
+                  subtitle: Text(t.featuredHelp),
+                  value: featured,
+                  onChanged: (v) {
+                    featured = v;
+                    changed();
+                  },
+                ),
+              ]),
+              panel([
+                for (final (i, p) in prices.indexed)
+                  Card(
+                    key: ObjectKey(p),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    color: colors.surface,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: field(p.currency, t.currency, max: 3),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: field(
+                                  p.amount,
+                                  t.amount,
+                                  max: LimiteEntrada.valor,
+                                  currency: p.currency.text,
+                                  numeric: true,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: t.removePrice,
+                                onPressed:
+                                    prices.length == 1
+                                        ? null
+                                        : () => removePrice(i),
+                                icon: const Icon(Icons.delete_outline),
+                              ),
+                            ],
+                          ),
+                          select(
+                            t.periodicity,
+                            p.periodicity,
+                            periodicities,
+                            t.periodicityLabel,
+                            (v) => p.periodicity = v,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: addPrice,
+                  icon: const Icon(Icons.add),
+                  label: Text(t.addPrice),
+                ),
+              ]),
+              panel([
+                ImagePlanFields(
+                  planId: widget.plano?.id,
+                  draft: widget.images,
+                  onChanged: changed,
+                ),
+              ]),
+              panel([
+                field(trialDays, t.trialDays, numeric: true, max: 10),
+                field(userLimit, t.userLimit, numeric: true, max: 10),
+                field(loyaltyMonths, t.loyaltyMonths, numeric: true, max: 10),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t.cancelAnytime),
+                  value: cancelAnytime,
+                  onChanged: (v) {
+                    cancelAnytime = v;
+                    changed();
+                  },
+                ),
+              ]),
+              panel([
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final l in locales)
+                      ChoiceChip(
+                        label: Text(languageName(l)),
+                        selected: language == l,
+                        onSelected: (_) => setState(() => language = l),
+                      ),
+                  ],
+                ),
+                field(x.name, t.name),
+                field(x.cta, t.cta),
+                field(x.description, t.description, max: 500, lines: 3),
+                field(x.features, t.features, max: 4000, lines: 4),
+                Text(t.featuresHelp),
+              ]),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -5,7 +5,8 @@ import '../../core/services/commerce_images_service.dart';
 import '../../l10n/commerce_images_texts.dart';
 
 class ImagePlanDraft {
-  bool enabled = false, changed = false;
+  bool enabled = false, changed = false, loaded = false;
+  (bool, int?, int?) _initial = (false, 10, 90);
   int? history = 10, days = 90;
   bool get valid =>
       history != null &&
@@ -19,7 +20,13 @@ class ImagePlanDraft {
     enabled = row['enabled'] == true;
     history = row['history'] as int?;
     days = row['days'] as int?;
+    _initial = (enabled, history, days);
+    loaded = true;
     changed = false;
+  }
+
+  void trackChanges() {
+    changed = _initial != (enabled, history, days);
   }
 
   RowData payload(String id) {
@@ -34,12 +41,19 @@ class ImagePlanDraft {
       language,
       superUser: true,
     ).request('PUT', body: payload(id));
+    _initial = (enabled, history, days);
     changed = false;
   }
 }
 
 class ImagePlanFields extends StatefulWidget {
-  const ImagePlanFields({super.key, required this.planId, this.draft});
+  const ImagePlanFields({
+    super.key,
+    required this.planId,
+    this.draft,
+    this.onChanged,
+  });
+  final VoidCallback? onChanged;
   final String? planId;
   final ImagePlanDraft? draft;
   @override
@@ -55,7 +69,7 @@ class _ImagePlanFieldsState extends State<ImagePlanFields> {
   @override
   void initState() {
     super.initState();
-    if (widget.planId != null) load();
+    if (widget.planId != null && !rule.loaded && !rule.changed) load();
   }
 
   Future<void> load() async {
@@ -79,7 +93,8 @@ class _ImagePlanFieldsState extends State<ImagePlanFields> {
 
   void update(VoidCallback change) => setState(() {
     change();
-    rule.changed = true;
+    rule.trackChanges();
+    widget.onChanged?.call();
     message = null;
   });
 
@@ -120,29 +135,55 @@ class _ImagePlanFieldsState extends State<ImagePlanFields> {
               onChanged: (v) => update(() => rule.enabled = v),
             ),
             if (rule.enabled || !rule.valid)
-              for (final history in [true, false])
-                TextFormField(
-                  key: ValueKey('plan-image-$history'),
-                  initialValue:
-                      (history ? rule.history : rule.days)?.toString() ?? '',
-                  maxLength: 3,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: imageWord(
-                      context,
-                      history ? 'versions' : 'days',
-                    ),
-                  ),
-                  onChanged:
-                      (value) => update(() {
-                        if (history) {
-                          rule.history = int.tryParse(value);
-                        } else {
-                          rule.days = int.tryParse(value);
-                        }
-                      }),
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: LayoutBuilder(
+                  builder: (c, b) {
+                    Widget number(bool history) => TextFormField(
+                      key: ValueKey('plan-image-$history'),
+                      initialValue:
+                          (history ? rule.history : rule.days)?.toString() ??
+                          '',
+                      maxLength: 3,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        counterText: '',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        labelText: imageWord(
+                          context,
+                          history ? 'versions' : 'days',
+                        ),
+                      ),
+                      onChanged:
+                          (value) => update(() {
+                            if (history) {
+                              rule.history = int.tryParse(value);
+                            } else {
+                              rule.days = int.tryParse(value);
+                            }
+                          }),
+                    );
+                    return b.maxWidth >= 480
+                        ? Row(
+                          children: [
+                            Expanded(child: number(true)),
+                            const SizedBox(width: 12),
+                            Expanded(child: number(false)),
+                          ],
+                        )
+                        : Column(
+                          children: [
+                            number(true),
+                            const SizedBox(height: 14),
+                            number(false),
+                          ],
+                        );
+                  },
                 ),
+              ),
             if (!rule.valid)
               Text(
                 imageWord(context, 'planInvalid'),

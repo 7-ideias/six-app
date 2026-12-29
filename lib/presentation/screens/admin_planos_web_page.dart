@@ -1,3 +1,5 @@
+import '../components/web/six_web_select_field.dart';
+import '../../providers/locale_settings_provider.dart';
 import '../../l10n/plan_texts.dart';
 import '../controllers/plan_editor.dart';
 import '../controllers/plan_directory.dart';
@@ -89,11 +91,8 @@ class _AdminPlanosWebPageState extends State<AdminPlanosWebPage> {
           context: context,
           barrierDismissible: false,
           builder:
-              (BuildContext context) => _PlanoEditorDialog(
-                plano: plano,
-                texts: texts,
-                images: images,
-              ),
+              (BuildContext context) =>
+                  PlanWebEditor(plano: plano, texts: texts, images: images),
         );
     if (input == null || !mounted || !_authorized) return;
 
@@ -592,373 +591,369 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-class _PlanoEditorDialog extends PlanEditor {
-  const _PlanoEditorDialog({
+class PlanWebEditor extends PlanEditor {
+  const PlanWebEditor({
+    super.key,
     required super.plano,
     required super.texts,
     required super.images,
   });
   @override
-  State<_PlanoEditorDialog> createState() => _PlanoEditorDialogState();
+  State<PlanWebEditor> createState() => _PlanWebEditorState();
 }
 
-class _PlanoEditorDialogState extends PlanEditorState<_PlanoEditorDialog> {
+class _PlanWebEditorState extends PlanEditorState<PlanWebEditor> {
+  PlanTexts get t => widget.texts;
+  WebThemeTokens get colors => WebThemeTokens.of(context);
   @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      insetPadding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 920, maxHeight: 820),
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 24, 20, 18),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          widget.plano == null
-                              ? widget.texts.newPlan
-                              : widget.texts.editPlan,
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w900),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(widget.texts.editorSubtitle),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: widget.texts.cancel,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
+  Future<bool?> confirmDiscard() => showSixWebDialog<bool>(
+    context: context,
+    builder:
+        (c) => AlertDialog(
+          icon: Icon(Icons.edit_off_outlined, color: colors.danger, size: 36),
+          title: Text(t.discardQuestion),
+          content: Text(t.discardHelp),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(t.keepEditing),
             ),
-            const Divider(height: 1),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    _sectionTitle(widget.texts.identification),
-                    Wrap(
-                      spacing: 16,
-                      runSpacing: 16,
-                      children: <Widget>[
-                        _field(code, widget.texts.code, width: 260),
-                        _field(
-                          order,
-                          widget.texts.order,
-                          width: 160,
-                          numeric: true,
-                        ),
-                        SizedBox(
-                          width: 220,
-                          child: DropdownButtonFormField<String>(
-                            initialValue: selectedStatus,
-                            decoration: InputDecoration(
-                              labelText: widget.texts.status,
-                            ),
-                            items: status
-                                .map(
-                                  (String value) => DropdownMenuItem<String>(
-                                    value: value,
-                                    child: Text(
-                                      widget.texts.statusLabel(value),
-                                    ),
-                                  ),
-                                )
-                                .toList(growable: false),
-                            onChanged: (String? value) {
-                              if (value != null) {
-                                setState(() => selectedStatus = value);
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      value: featured,
-                      title: Text(widget.texts.featured),
-                      subtitle: Text(widget.texts.featuredHelp),
-                      onChanged:
-                          (bool value) => setState(() => featured = value),
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      children: <Widget>[
-                        Expanded(child: _sectionTitle(widget.texts.prices)),
-                        TextButton.icon(
-                          onPressed: addPrice,
-                          icon: const Icon(Icons.add_rounded),
-                          label: Text(widget.texts.addPrice),
-                        ),
-                      ],
-                    ),
-                    ...prices.asMap().entries.map((
-                      MapEntry<int, PriceDraft> entry,
-                    ) {
-                      final PriceDraft price = entry.value;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: <Widget>[
-                            _field(
-                              price.currency,
-                              widget.texts.currency,
-                              width: 140,
-                            ),
-                            _field(
-                              price.amount,
-                              widget.texts.amount,
-                              width: 180,
-                              numeric: true,
-                            ),
-                            SizedBox(
-                              width: 190,
-                              child: DropdownButtonFormField<String>(
-                                initialValue: price.periodicity,
-                                decoration: InputDecoration(
-                                  labelText: widget.texts.periodicity,
-                                ),
-                                items: periodicities
-                                    .map(
-                                      (String value) =>
-                                          DropdownMenuItem<String>(
-                                            value: value,
-                                            child: Text(
-                                              widget.texts.periodicityLabel(
-                                                value,
-                                              ),
-                                            ),
-                                          ),
-                                    )
-                                    .toList(growable: false),
-                                onChanged: (String? value) {
-                                  if (value != null) {
-                                    setState(() => price.periodicity = value);
-                                  }
-                                },
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: widget.texts.removePrice,
-                              onPressed:
-                                  prices.length == 1
-                                      ? null
-                                      : () => removePrice(entry.key),
-                              icon: const Icon(Icons.delete_outline_rounded),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                    const SizedBox(height: 20),
-                    _sectionTitle(widget.texts.conditions),
-                    ImagePlanFields(
-                      planId: widget.plano?.id,
-                      draft: widget.images,
-                    ),
-                    Wrap(
-                      spacing: 16,
-                      runSpacing: 16,
-                      children: <Widget>[
-                        _field(
-                          trialDays,
-                          widget.texts.trialDays,
-                          width: 180,
-                          numeric: true,
-                        ),
-                        _field(
-                          userLimit,
-                          widget.texts.userLimit,
-                          width: 210,
-                          numeric: true,
-                        ),
-                        _field(
-                          loyaltyMonths,
-                          widget.texts.loyaltyMonths,
-                          width: 210,
-                          numeric: true,
-                        ),
-                      ],
-                    ),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      value: cancelAnytime,
-                      title: Text(widget.texts.cancelAnytime),
-                      onChanged:
-                          (bool value) => setState(() => cancelAnytime = value),
-                    ),
-                    const SizedBox(height: 24),
-                    _sectionTitle(widget.texts.translations),
-                    DefaultTabController(
-                      length: locales.length,
-                      child: Column(
-                        children: <Widget>[
-                          TabBar(
-                            tabs:
-                                locales
-                                    .map((String locale) => Tab(text: locale))
-                                    .toList(),
-                          ),
-                          SizedBox(
-                            height: 390,
-                            child: TabBarView(
-                              children: locales
-                                  .map((String locale) {
-                                    final TranslationDraft draft =
-                                        translations[locale]!;
-                                    return ListView(
-                                      padding: const EdgeInsets.only(top: 18),
-                                      children: <Widget>[
-                                        TextField(
-                                          maxLength: 80,
-                                          maxLengthEnforcement:
-                                              LimiteEntrada
-                                                  .controlePorFormatador,
-                                          inputFormatters: [
-                                            const LimiteEntrada(80),
-                                          ],
-                                          controller: draft.name,
-                                          decoration: InputDecoration(
-                                            labelText: widget.texts.name,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 14),
-                                        TextField(
-                                          maxLength: 500,
-                                          maxLengthEnforcement:
-                                              LimiteEntrada
-                                                  .controlePorFormatador,
-                                          inputFormatters: [
-                                            const LimiteEntrada(500),
-                                          ],
-                                          controller: draft.description,
-                                          minLines: 2,
-                                          maxLines: 3,
-                                          decoration: InputDecoration(
-                                            labelText: widget.texts.description,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 14),
-                                        TextField(
-                                          maxLength: 80,
-                                          maxLengthEnforcement:
-                                              LimiteEntrada
-                                                  .controlePorFormatador,
-                                          inputFormatters: [
-                                            const LimiteEntrada(80),
-                                          ],
-                                          controller: draft.cta,
-                                          decoration: InputDecoration(
-                                            labelText: widget.texts.cta,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 14),
-                                        TextField(
-                                          maxLength: 4000,
-                                          maxLengthEnforcement:
-                                              LimiteEntrada
-                                                  .controlePorFormatador,
-                                          inputFormatters: [
-                                            const LimiteEntrada(4000),
-                                          ],
-                                          controller: draft.features,
-                                          minLines: 5,
-                                          maxLines: 7,
-                                          decoration: InputDecoration(
-                                            labelText: widget.texts.features,
-                                            helperText:
-                                                widget.texts.featuresHelp,
-                                            alignLabelWithHint: true,
-                                          ),
-                                        ),
-                                      ],
-                                    );
-                                  })
-                                  .toList(growable: false),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (error != null) ...<Widget>[
-                      const SizedBox(height: 14),
-                      Text(
-                        error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.danger,
+                foregroundColor: colors.onDanger,
               ),
-            ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: <Widget>[
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(widget.texts.cancel),
-                  ),
-                  const SizedBox(width: 10),
-                  FilledButton.icon(
-                    onPressed: submit,
-                    icon: const Icon(Icons.save_rounded),
-                    label: Text(widget.texts.save),
-                  ),
-                ],
-              ),
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(t.discard),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _field(
-    TextEditingController controller,
+  );
+  Widget field(
+    TextEditingController c,
     String label, {
-    required double width,
+    int max = 80,
+    int lines = 1,
     bool numeric = false,
-  }) {
-    return SizedBox(
-      width: width,
-      child: TextField(
-        inputFormatters: [LimiteEntrada(numeric ? LimiteEntrada.valor : 80)],
-        controller: controller,
-        keyboardType:
-            numeric
-                ? const TextInputType.numberWithOptions(decimal: true)
-                : null,
-        decoration: InputDecoration(labelText: label),
+    String? symbol,
+  }) => TextField(
+    controller: c,
+    maxLines: lines,
+    keyboardType:
+        numeric ? const TextInputType.numberWithOptions(decimal: true) : null,
+    inputFormatters: [LimiteEntrada(max)],
+    decoration: InputDecoration(
+      labelText: label,
+      prefixText: symbol,
+      contentPadding:
+          lines == 1
+              ? const EdgeInsets.symmetric(horizontal: 14, vertical: 22)
+              : null,
+      filled: true,
+      fillColor: colors.inputBackground,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: colors.cardBorder),
+      ),
+    ),
+  );
+  Widget grid(List<Widget> fields) => LayoutBuilder(
+    builder: (c, b) {
+      final n = b.maxWidth < 510 ? 1 : fields.length;
+      return Wrap(
+        spacing: 12,
+        runSpacing: 16,
+        children: [
+          for (final f in fields)
+            SizedBox(width: (b.maxWidth - 12 * (n - 1)) / n, child: f),
+        ],
+      );
+    },
+  );
+  Widget toggle(
+    String name,
+    String? help,
+    bool value,
+    ValueChanged<bool> change,
+  ) => Container(
+    decoration: BoxDecoration(
+      color: colors.surfaceMuted,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: SwitchListTile(
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+      title: Text(
+        name,
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: colors.primaryText,
+        ),
+      ),
+      subtitle:
+          help == null
+              ? null
+              : Text(help, style: TextStyle(color: colors.secondaryText)),
+      value: value,
+      onChanged: (v) {
+        change(v);
+        changed();
+      },
+    ),
+  );
+  Widget priceRow(int i, PriceDraft p) {
+    final currency = p.currency.text.trim().toUpperCase();
+    final symbol =
+        RegExp(r'^[A-Z]{3}$').hasMatch(currency)
+            ? LocaleSettingsProvider.currencySymbolForCode(currency)
+            : '';
+    return Padding(
+      key: ObjectKey(p),
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: grid([
+              field(p.currency, t.currency, max: 3),
+              field(
+                p.amount,
+                t.amount,
+                numeric: true,
+                max: LimiteEntrada.valor,
+                symbol: symbol.isEmpty ? null : '$symbol ',
+              ),
+              SixWebSelectField(
+                label: t.periodicity,
+                value: p.periodicity,
+                items: periodicities,
+                itemLabel: t.periodicityLabel,
+                displayValue: t.periodicityLabel(p.periodicity),
+                icon: Icons.event_repeat_outlined,
+                onSelected: (v) {
+                  p.periodicity = v;
+                  changed();
+                },
+              ),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: t.removePrice,
+            onPressed: prices.length == 1 ? null : () => removePrice(i),
+            icon: const Icon(Icons.delete_outline),
+            color: colors.danger,
+          ),
+        ],
       ),
     );
   }
 
-  Widget _sectionTitle(String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        value,
-        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+  Widget content(int page) {
+    final x = translations[language]!;
+    return switch (page) {
+      0 => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          grid([
+            field(code, t.code, max: 40),
+            field(order, t.order, numeric: true, max: 10),
+            SixWebSelectField(
+              label: t.status,
+              value: selectedStatus,
+              items: status,
+              displayValue: t.statusLabel(selectedStatus),
+              itemLabel: t.statusLabel,
+              icon: Icons.visibility_outlined,
+              onSelected: (v) {
+                selectedStatus = v;
+                changed();
+              },
+            ),
+          ]),
+          const SizedBox(height: 16),
+          toggle(t.featured, t.featuredHelp, featured, (v) => featured = v),
+        ],
+      ),
+      1 => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, p) in prices.indexed) priceRow(i, p),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.add),
+            label: Text(t.addPrice),
+            onPressed: addPrice,
+          ),
+        ],
+      ),
+      2 => ImagePlanFields(
+        planId: widget.plano?.id,
+        draft: widget.images,
+        onChanged: changed,
+      ),
+      3 => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          grid([
+            field(trialDays, t.trialDays, numeric: true, max: 10),
+            field(userLimit, t.userLimit, numeric: true, max: 10),
+            field(loyaltyMonths, t.loyaltyMonths, numeric: true, max: 10),
+          ]),
+          const SizedBox(height: 16),
+          toggle(
+            t.cancelAnytime,
+            null,
+            cancelAnytime,
+            (v) => cancelAnytime = v,
+          ),
+        ],
+      ),
+      _ => Column(
+        key: ValueKey(language),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final l in locales)
+                ChoiceChip(
+                  label: Text(languageName(l)),
+                  selected: l == language,
+                  onSelected: (_) => setState(() => language = l),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          grid([field(x.name, t.name), field(x.cta, t.cta)]),
+          const SizedBox(height: 16),
+          field(x.description, t.description, lines: 2, max: 500),
+          const SizedBox(height: 16),
+          field(x.features, t.features, lines: 3, max: 4000),
+          const SizedBox(height: 4),
+          Text(t.featuresHelp, style: TextStyle(color: colors.secondaryText)),
+        ],
+      ),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 690;
+    final heading = widget.plano == null ? t.newPlan : t.editPlan;
+    return PopScope<AdminPlanoSalvarInput>(
+      canPop: !dirty,
+      onPopInvokedWithResult: (popped, result) {
+        if (!popped) closeEditor();
+      },
+      child: Dialog(
+        insetPadding: EdgeInsets.all(narrow ? 10 : 24),
+        clipBehavior: Clip.antiAlias,
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 860, maxHeight: 740),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+                child: Row(
+                  children: [
+                    if (!narrow) ...[
+                      CircleAvatar(
+                        backgroundColor: colors.selectedBackground,
+                        foregroundColor: colors.info,
+                        child: const Icon(Icons.sell_outlined),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Text(
+                        planTitle.isEmpty ? heading : '$heading · $planTitle',
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colors.primaryText,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _StatusChip(status: selectedStatus, texts: t),
+                    const SizedBox(width: 6),
+                    IconButton(
+                      tooltip:
+                          MaterialLocalizations.of(context).closeButtonTooltip,
+                      onPressed: closeEditor,
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              TabBar(
+                controller: tabs,
+                isScrollable: narrow,
+                tabAlignment: narrow ? TabAlignment.start : TabAlignment.fill,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicatorWeight: 3,
+                dividerColor: colors.divider,
+                unselectedLabelColor: colors.secondaryText,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+                tabs: [for (final name in t.tabs) Tab(text: name)],
+              ),
+              Flexible(
+                child: ListenableBuilder(
+                  listenable: tabs,
+                  builder:
+                      (c, _) => SingleChildScrollView(
+                        key: ValueKey(tabs.index),
+                        primary: false,
+                        padding: EdgeInsets.all(narrow ? 14 : 22),
+                        child: content(tabs.index),
+                      ),
+                ),
+              ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  child: Text(error!, style: TextStyle(color: colors.danger)),
+                ),
+              Divider(height: 1, color: colors.divider),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    if (dirty)
+                      Text(
+                        t.pending,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: colors.secondaryText,
+                        ),
+                      ),
+                    TextButton(onPressed: closeEditor, child: Text(t.cancel)),
+                    FilledButton.icon(
+                      onPressed: submit,
+                      icon: const Icon(Icons.save_outlined),
+                      label: Text(t.saveChanges),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

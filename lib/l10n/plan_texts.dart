@@ -69,12 +69,54 @@ class PlanTexts {
           : es
           ? 'Editar plan'
           : 'Editar plano';
-  String get editorSubtitle =>
+  List<String> get tabs =>
       en
-          ? 'Changes are persisted in MongoDB.'
+          ? ['General', 'Prices', 'Features', 'Terms', 'Translations']
           : es
-          ? 'Los cambios se guardan en MongoDB.'
-          : 'As alterações são persistidas no MongoDB.';
+          ? ['General', 'Precios', 'Recursos', 'Condiciones', 'Traducciones']
+          : ['Geral', 'Preços', 'Recursos', 'Condições', 'Traduções'];
+  String get pending =>
+      en
+          ? 'Unsaved changes'
+          : es
+          ? 'Cambios sin guardar'
+          : 'Alterações pendentes';
+  String get discardQuestion =>
+      en
+          ? 'Discard changes?'
+          : es
+          ? '¿Descartar los cambios?'
+          : 'Descartar alterações?';
+  String get discardHelp =>
+      en
+          ? 'You will lose the edits made in all tabs.'
+          : es
+          ? 'Se perderán los cambios de todas las pestañas.'
+          : 'Você perderá as alterações feitas em todas as abas.';
+  String get discard =>
+      en
+          ? 'Discard'
+          : es
+          ? 'Descartar'
+          : 'Descartar';
+  String get keepEditing =>
+      en
+          ? 'Keep editing'
+          : es
+          ? 'Seguir editando'
+          : 'Continuar editando';
+  String get saveChanges =>
+      en
+          ? 'Save changes'
+          : es
+          ? 'Guardar cambios'
+          : 'Salvar alterações';
+  String get unlimited =>
+      en
+          ? 'Blank for unlimited'
+          : es
+          ? 'Vacío para ilimitado'
+          : 'Vazio para ilimitado';
   String get edit =>
       en
           ? 'Edit'
@@ -197,10 +239,10 @@ class PlanTexts {
           : 'Remover preço';
   String get currency =>
       en
-          ? 'Currency code'
+          ? 'Currency'
           : es
-          ? 'Código de moneda'
-          : 'Código da moeda';
+          ? 'Moneda'
+          : 'Moeda';
   String get amount =>
       en
           ? 'Amount'

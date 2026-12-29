@@ -1,3 +1,6 @@
+import 'package:provider/provider.dart';
+import '../../providers/locale_settings_provider.dart';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../l10n/commerce_images_texts.dart';
 import '../../l10n/plan_texts.dart';
@@ -16,7 +19,8 @@ abstract class PlanEditor extends StatefulWidget {
   final PlanTexts texts;
 }
 
-abstract class PlanEditorState<T extends PlanEditor> extends State<T> {
+abstract class PlanEditorState<T extends PlanEditor> extends State<T>
+    with SingleTickerProviderStateMixin {
   final List<String> locales = <String>['pt-BR', 'en-US', 'es-ES'];
   final List<String> status = <String>['RASCUNHO', 'PUBLICADO', 'ARQUIVADO'];
   final List<String> periodicities = <String>[
@@ -37,10 +41,81 @@ abstract class PlanEditorState<T extends PlanEditor> extends State<T> {
   late bool featured;
   late bool cancelAnytime;
   String? error;
+  late final TabController tabs;
+  late String language;
+  late final String _initial;
+  bool _asking = false;
+  bool get dirty => widget.images.changed || snapshot() != _initial;
+  String snapshot() => jsonEncode([
+    code.text,
+    order.text,
+    trialDays.text,
+    userLimit.text,
+    loyaltyMonths.text,
+    selectedStatus,
+    featured,
+    cancelAnytime,
+    for (final p in prices) [p.currency.text, p.amount.text, p.periodicity],
+    for (final t in translations.values)
+      [t.name.text, t.description.text, t.cta.text, t.features.text],
+  ]);
+  void changed() {
+    if (mounted) setState(() => error = null);
+  }
+
+  void invalid(int index, String message, {String? locale}) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      if (locale != null) language = locale;
+      error = message;
+      tabs.animateTo(index);
+    });
+  }
+
+  Future<bool?> confirmDiscard();
+  Future<void> closeEditor() async {
+    if (_asking) return;
+    _asking = true;
+    try {
+      if (dirty && await confirmDiscard() != true) return;
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      _asking = false;
+    }
+  }
+
+  late final String separator;
+
+  String priceText(double value) {
+    final fixed = value.toStringAsFixed(2);
+    // Keep all supplied decimal places for currencies with higher precision.
+    final raw = double.tryParse(fixed) == value ? fixed : value.toString();
+    return raw.replaceAll('.', separator);
+  }
+
+  void watchPrice(PriceDraft p) {
+    p.amount.addListener(changed);
+    p.currency.addListener(changed);
+  }
+
+  String languageName(String value) => switch (value) {
+    'pt-BR' => 'Português',
+    'es-ES' => 'Español',
+    _ => 'English',
+  };
+  String get planTitle {
+    final name = translations[language]!.name.text.trim();
+    return name.isNotEmpty ? name : code.text.trim();
+  }
 
   @override
   void initState() {
     super.initState();
+    tabs = TabController(length: 5, vsync: this);
+    language = locales.firstWhere(
+      (l) => l.startsWith(widget.texts.language),
+      orElse: () => locales.first,
+    );
     final AdminPlanoPublico? plan = widget.plano;
     code = TextEditingController(text: plan?.codigo ?? '');
     order = TextEditingController(text: '${plan?.ordemExibicao ?? 0}');
@@ -56,18 +131,43 @@ abstract class PlanEditorState<T extends PlanEditor> extends State<T> {
     selectedStatus = plan?.status ?? 'RASCUNHO';
     featured = plan?.destaque ?? false;
     cancelAnytime = plan?.condicoes.cancelamentoLivre ?? false;
+    separator =
+        context.read<LocaleSettingsProvider?>()?.decimalSeparator ??
+        (widget.texts.en ? '.' : ',');
     prices =
         (plan?.precos.isNotEmpty ?? false)
-            ? plan!.precos.map(PriceDraft.fromModel).toList(growable: true)
-            : <PriceDraft>[PriceDraft.empty()];
+            ? plan!.precos
+                .map((p) => PriceDraft.fromModel(p, priceText(p.valor)))
+                .toList(growable: true)
+            : <PriceDraft>[PriceDraft.empty(priceText(0))];
     translations = <String, TranslationDraft>{
       for (final String locale in locales)
         locale: TranslationDraft.fromModel(plan?.traducoes[locale]),
     };
+    _initial = snapshot();
+    for (final c in [
+      code,
+      order,
+      trialDays,
+      userLimit,
+      loyaltyMonths,
+      for (final t in translations.values) ...[
+        t.name,
+        t.description,
+        t.cta,
+        t.features,
+      ],
+    ]) {
+      c.addListener(changed);
+    }
+    for (final p in prices) {
+      watchPrice(p);
+    }
   }
 
   @override
   void dispose() {
+    tabs.dispose();
     code.dispose();
     order.dispose();
     trialDays.dispose();
@@ -83,25 +183,28 @@ abstract class PlanEditorState<T extends PlanEditor> extends State<T> {
   }
 
   void addPrice() {
-    setState(() => prices.add(PriceDraft.empty()));
+    final p = PriceDraft.empty(priceText(0));
+    watchPrice(p);
+    prices.add(p);
+    changed();
   }
 
   void removePrice(int index) {
     if (prices.length == 1) return;
     final PriceDraft removed = prices.removeAt(index);
     removed.dispose();
-    setState(() {});
+    changed();
   }
 
   void submit() {
     final String code = this.code.text.trim().toUpperCase();
     final int? order = int.tryParse(this.order.text.trim());
     if (!RegExp(r'^[A-Z0-9_]{2,40}$').hasMatch(code)) {
-      setState(() => error = widget.texts.invalidCode);
+      invalid(0, widget.texts.invalidCode);
       return;
     }
     if (order == null || order < 0) {
-      setState(() => error = widget.texts.invalidOrder);
+      invalid(0, widget.texts.invalidOrder);
       return;
     }
 
@@ -117,7 +220,7 @@ abstract class PlanEditorState<T extends PlanEditor> extends State<T> {
           amount < 0 ||
           !amount.isFinite ||
           !priceKeys.add('$currency:${draft.periodicity}')) {
-        setState(() => error = widget.texts.invalidPrice);
+        invalid(1, widget.texts.invalidPrice);
         return;
       }
       prices.add(
@@ -134,7 +237,7 @@ abstract class PlanEditorState<T extends PlanEditor> extends State<T> {
     for (final String locale in locales) {
       final TranslationDraft draft = this.translations[locale]!;
       if (draft.name.text.trim().isEmpty || draft.cta.text.trim().isEmpty) {
-        setState(() => error = widget.texts.incompleteTranslation(locale));
+        invalid(4, widget.texts.incompleteTranslation(locale), locale: locale);
         return;
       }
       translations[locale] = AdminPlanoTraducao(
@@ -155,17 +258,18 @@ abstract class PlanEditorState<T extends PlanEditor> extends State<T> {
             : int.tryParse(userLimit.text.trim());
     final int? trial = int.tryParse(trialDays.text.trim());
     final int? loyalty = int.tryParse(loyaltyMonths.text.trim());
-    if ((limit != null && limit < 1) ||
+    if ((userLimit.text.trim().isNotEmpty && limit == null) ||
+        (limit != null && limit < 1) ||
         trial == null ||
         trial < 0 ||
         loyalty == null ||
         loyalty < 0) {
-      setState(() => error = widget.texts.invalidConditions);
+      invalid(3, widget.texts.invalidConditions);
       return;
     }
 
     if (widget.images.changed && !widget.images.valid) {
-      setState(() => error = imageWord(context, 'planInvalid'));
+      invalid(2, imageWord(context, 'planInvalid'));
       return;
     }
     Navigator.of(context).pop(
@@ -194,17 +298,18 @@ class PriceDraft {
     required this.periodicity,
   });
 
-  factory PriceDraft.empty() => PriceDraft(
+  factory PriceDraft.empty(String initial) => PriceDraft(
     currency: TextEditingController(text: 'BRL'),
-    amount: TextEditingController(text: '0'),
+    amount: TextEditingController(text: initial),
     periodicity: 'MENSAL',
   );
 
-  factory PriceDraft.fromModel(AdminPlanoPreco price) => PriceDraft(
-    currency: TextEditingController(text: price.currencyCode),
-    amount: TextEditingController(text: price.valor.toString()),
-    periodicity: price.periodicidade,
-  );
+  factory PriceDraft.fromModel(AdminPlanoPreco price, String initial) =>
+      PriceDraft(
+        currency: TextEditingController(text: price.currencyCode),
+        amount: TextEditingController(text: initial),
+        periodicity: price.periodicidade,
+      );
 
   final TextEditingController currency;
   final TextEditingController amount;
