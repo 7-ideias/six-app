@@ -86,6 +86,22 @@ void main() {
     expect(w.invalid, isTrue);
     w.dispose();
   });
+  test('mobile reset draft preserves the web image until discarded', () {
+    final w = model();
+    addTearDown(w.dispose);
+    w.state['active'] = <String, dynamic>{
+      mobile: {'image': 'mobile-original'},
+      web: {'image': 'web-original'},
+    };
+    w.state['drafts'] = <String, dynamic>{
+      mobile: {'image': null},
+    };
+    expect(w.url(mobile), isNull);
+    expect(w.url(web), endsWith('/web-original'));
+    w.drafts.remove(mobile);
+    expect(w.url(mobile), endsWith('/mobile-original'));
+    expect(w.url(web), endsWith('/web-original'));
+  });
   test('all editor strings have three translations', () {
     for (final entry in imageWords.values) {
       expect(entry.length, 3);
