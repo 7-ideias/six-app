@@ -682,11 +682,6 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                         color: _pdvTheme.primaryText,
                       ),
                     ),
-                    if (!escolha && !_consultandoVendaNaoLiquidada && _pdvPodeLancarVenda)
-                      DataVenda(
-                        data: _dataEfetivaVenda,
-                        selecionar: _selecionarDataVenda,
-                      ),
                     if (!escolha)
                       BotaoAutorizacoes(
                         venda: _autorizada,
@@ -807,6 +802,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                     style: _pdvOutlinedCtaStyle(),
                   ),
 
+                const PersonalizarFrenteCaixa(),
                 const LockCashButton(),
                 Tooltip(
                   message: expandido
@@ -2535,7 +2531,7 @@ extension _PdvWeb on _PaginaPrincipalWebState {
                 ),
 
               if (!escolha && !_consultandoVendaNaoLiquidada) _voltarDaNovaVenda(),
-              if ((!_consultandoVendaNaoLiquidada || _vendaNaoLiquidadaPermiteEdicaoItens) && podeLancarVenda)
+              if ((_consultandoVendaNaoLiquidada ? _vendaNaoLiquidadaPermiteEdicaoItens : regrasPdv.depois) && podeLancarVenda)
                 OutlinedButton.icon(
                   onPressed:
                       temItens && podeLancarVenda && !_registrandoReceberDepois && !_recebendoVendaNaoLiquidada

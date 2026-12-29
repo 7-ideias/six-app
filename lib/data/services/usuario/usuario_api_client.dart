@@ -92,6 +92,10 @@ class HttpUsuarioApiClient implements UsuarioApiClient {
       body: jsonEncode(eventBody),
     );
 
+    // Versões antigas do servidor aceitam eventos desconhecidos sem gravá-los.
+    if (body.containsKey('exibirCardDataVenda') && response.statusCode != 204) {
+      throw UsuarioApiException(statusCode: response.statusCode);
+    }
     if (response.statusCode != 200 &&
         response.statusCode != 202 &&
         response.statusCode != 204) {

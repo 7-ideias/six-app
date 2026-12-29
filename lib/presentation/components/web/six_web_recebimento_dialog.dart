@@ -95,6 +95,7 @@ class SixWebRecebimentoDialog extends StatefulWidget {
     this.agendaService,
     this.onConfirm,
     this.fecharAoFalhar = false,
+    this.ofertaData,
     this.permitirParcial = true,
     this.pagamento = false,
     this.permitirAjustes = false,
@@ -123,6 +124,7 @@ class SixWebRecebimentoDialog extends StatefulWidget {
   final LoteVendas? lote;
   final Future<double> Function()? consultarSaldo;
   final ContextoRecebimento? operacao;
+  final Widget? ofertaData;
   final bool permitirParcial;
   final bool pagamento;
   final bool permitirAjustes;
@@ -145,6 +147,7 @@ class SixWebRecebimentoDialog extends StatefulWidget {
     AgendaFinanceiraLancamentoService? agendaService,
     Future<void> Function(SixWebRecebimentoResultado)? onConfirm,
     bool fecharAoFalhar = false,
+    Widget? ofertaData,
     bool permitirParcial = true,
     bool comercial = false,
     Map<String, int>? pagamentosPdv,
@@ -196,6 +199,7 @@ class SixWebRecebimentoDialog extends StatefulWidget {
             lote: lote,
             consultarSaldo: consultarSaldo,
             operacao: operacao,
+            ofertaData: ofertaData,
             permitirParcial: permitirParcial,
             pagamento: pagamento,
             permitirAjustes: permitirAjustes,
@@ -1516,6 +1520,7 @@ class _SixWebRecebimentoDialogState extends State<SixWebRecebimentoDialog>
     final info = widget.operacao;
     final reg = context.watch<LocaleSettingsProvider>();
     return [
+      if (widget.ofertaData != null) widget.ofertaData!,
       if (lote != null && lote!.vendas.length > 1)
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,

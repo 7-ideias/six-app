@@ -1,4 +1,5 @@
 import 'package:sixpos/presentation/components/data_venda.dart';
+import 'package:sixpos/presentation/components/regras_frente_caixa.dart';
 import 'package:sixpos/presentation/components/receivable_count_badge.dart';
 import 'package:sixpos/core/services/lote_vendas_service.dart';
 import 'package:sixpos/data/models/plano_recebimento.dart';
@@ -160,7 +161,7 @@ class _PdvItemMutationResult {
 }
 
 class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
-    with TickerProviderStateMixin, NomesAtuais<PaginaPrincipalWeb> {
+    with TickerProviderStateMixin, NomesAtuais<PaginaPrincipalWeb>, RegrasPdvAtivas<PaginaPrincipalWeb> {
   String? _dataEfetivaVenda;
   void _selecionarDataVenda(String? dia) => setState(() => _dataEfetivaVenda = dia);
 
@@ -2957,7 +2958,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
   }
 
   Future<void> _registrarVendaParaReceberDepoisWeb() async {
-    if (_registrandoReceberDepois) {
+    if (!regrasPdv.depois || _registrandoReceberDepois) {
       return;
     }
 
@@ -2979,11 +2980,13 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
     final double total = _calcularTotal();
     final int quantidadeItens = _calcularQuantidadeItens();
 
+    String? dataEscolhida = _dataEfetivaVenda;
     final bool confirmou =
         await showSixWebDialog<bool>(
           context: context,
           builder: (BuildContext dialogContext) {
             return AlertDialog(
+              scrollable: true,
               icon: Icon(
                 Icons.schedule_send_outlined,
                 color: _pdvTheme.actionButtonBackground,
@@ -3003,6 +3006,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
                       context.t('interface.aVendaFicaraEmAbertoParaLiquidacaoPosteriorNo', fallback: 'A venda ficará em aberto para liquidação posterior no caixa.'),
                     ),
                     const SizedBox(height: 16),
+                    OfertaDataNoRecebimento(inicial:dataEscolhida,selecionar:(dia) => dataEscolhida=dia),
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
@@ -3056,7 +3060,8 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       return;
     }
 
-    if (_registrandoReceberDepois) return;
+    if (_registrandoReceberDepois || !regrasPdv.depois) return;
+    _dataEfetivaVenda = dataEscolhida;
     setState(() => _registrandoReceberDepois = true);
     try {
       if (!await _executarProcedimentoAntesDeFinalizarVendaWeb() || !mounted) {
@@ -3081,10 +3086,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       );
 
       if (!mounted || !await conferirSaldoVenda(context,input) || !mounted) return;
-      final concluida = await _operacaoService.finalizarVenda(input);
-      if (mounted && input.dataEfetivaVenda != null) {
-        await oferecerDataVenda(context, concluida.uuid, input.dataEfetivaVenda);
-      }
+      await _operacaoService.finalizarVenda(input);
       _autorizada.encerrar(manter:true);
 
       if (!mounted) {
@@ -3176,14 +3178,11 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       try{
         final usuario=await AuthService().getUserId()??'';
         if(!mounted)return;
-        final concluida = await _operacaoService.finalizarVenda(OperacaoVendaInput(
+        await _operacaoService.finalizarVenda(OperacaoVendaInput(
           dataEfetivaVenda: _dataEfetivaVenda, idCliente:_clienteIdentificado?.id,vendaLocal:_autorizada.id,
           descricao:'Venda',idColaborador:usuario,nomeColaborador:_nomeVendedorPdv,
           itens:_montarItensDaVendaParaOperacao(),formasPagamento:const <FormaPagamentoSelecionada>[],
           dataOperacao:DateTime.now().toUtc()));
-        if (mounted && _dataEfetivaVenda != null) {
-          await oferecerDataVenda(context, concluida.uuid, _dataEfetivaVenda);
-        }
         if(mounted)_limparVendaAposSucessoRecebimento();
       } catch(_){if(mounted)_mostrarDialogMensagem(context.t('six.free'),context.t('six.retry'));}
       finally{if(mounted)setState(()=>_overlayRecebimentoAberto=false);}
@@ -3201,9 +3200,12 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
       if (somenteSelecao && _calcularTotal() > 0) {
         final total = _calcularTotal();
         final vendaLocal = _autorizada.id;
+        String? dataEscolhida = _dataEfetivaVenda;
         final selecao = await SixWebRecebimentoDialog.show(
           context,
           comercial: true,
+          permitirParcial: regrasPdv.parcial,
+          ofertaData: OfertaDataNoRecebimento(inicial: dataEscolhida, selecionar: (dia) => dataEscolhida = dia),
           destinosFinanceiros: true,
           titulo: context.t('receiptFlow.newSale'),
           descricao: context.t('receiptFlow.how'),
@@ -3218,6 +3220,7 @@ class _PaginaPrincipalWebState extends State<PaginaPrincipalWeb>
         if (!mounted || selecao == null || !_podeReceberPdv || !_pdvPodeLancarVenda ||
             escopo != _escopoContador || vendaLocal != _autorizada.id ||
             clienteId != _clienteIdentificado?.id || total != _calcularTotal()) return;
+        _selecionarDataVenda(dataEscolhida);
         setState(() {
           _formasPagamentoConfirmadas = [
             for (final f in selecao.recebimentos)

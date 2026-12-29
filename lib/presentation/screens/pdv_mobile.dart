@@ -1,4 +1,5 @@
 import 'package:sixpos/presentation/components/data_venda.dart';
+import 'package:sixpos/presentation/components/regras_frente_caixa.dart';
 import 'package:sixpos/presentation/components/receivable_count_badge.dart';
 import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
 import 'package:sixpos/core/services/lote_vendas_service.dart';
@@ -110,7 +111,7 @@ class PdvMobileScreen extends StatefulWidget {
   State<PdvMobileScreen> createState() => _PdvMobileScreenState();
 }
 
-class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvMobileScreen> {
+class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvMobileScreen>, RegrasPdvAtivas<PdvMobileScreen> {
   String? _dataEfetivaVenda;
 
   @override
@@ -640,8 +641,9 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
     final lote = vendaAtual == null || _itensRevisados ? null :
         LoteVendas(vendaAtual, await LoteVendasService.opcoes(vendaAtual.idCliente));
     if (!mounted || !_podeReceber || vendaAtual != widget.vendaNaoLiquidada) return;
+    String? dataEscolhida = _dataEfetivaVenda;
     final SixMobileRecebimentoResultado? resultado =
-        await _abrirRecebimentoBottomSheet(lote);
+        await _abrirRecebimentoBottomSheet(lote, (dia) => dataEscolhida = dia);
     if (resultado == null || !mounted || !_podeReceber) return;
     if (!await _garantirCaixaAbertoParaVenda()) return;
     if (!mounted) return;
@@ -655,6 +657,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       return;
     }
 
+    _dataEfetivaVenda = dataEscolhida;
     await _enviarVenda(
       receberDepois: resultado.parcial,
       detalhesPagamento: DetalhesPagamentoPdv(nota: resultado.observacao, publicar: resultado.publicar, troco: resultado.troco),
@@ -662,7 +665,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
     );
   }
 
-  Future<SixMobileRecebimentoResultado?> _abrirRecebimentoBottomSheet(LoteVendas? lote) {
+  Future<SixMobileRecebimentoResultado?> _abrirRecebimentoBottomSheet(LoteVendas? lote, ValueChanged<String?> selecionar) {
     final VendaNaoLiquidadaModel? venda = widget.vendaNaoLiquidada;
     var sessaoRevisada = _idSessaoCaixaAtual;
     return SixMobileRecebimentoBottomSheet.show(
@@ -731,7 +734,8 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
                   ? venda.idOperacaoApp
                   : venda.idOperacaoFinanceira),
       dataOperacao: venda?.dataCompetencia,
-      permitirParcial: venda == null || !_itensRevisados,
+      ofertaData: venda == null ? OfertaDataNoRecebimento(inicial: _dataEfetivaVenda, selecionar: selecionar) : null,
+      permitirParcial: venda == null ? regrasPdv.parcial : !_itensRevisados,
       observacaoInicial:
           _editandoVendaNaoLiquidada
               ? 'Recebimento realizado pelo PDV mobile.'
@@ -740,6 +744,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
   }
 
   Future<void> _receberDepois() async {
+    if (!_editandoVendaNaoLiquidada && !regrasPdv.depois) return;
     if (_editandoVendaNaoLiquidada) {
       final venda = widget.vendaNaoLiquidada!;
       if (!_podeVender || !venda.permiteRevisao || _enviando || _itens.isEmpty) return;
@@ -774,6 +779,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       return;
     }
 
+    String? dataEscolhida = _dataEfetivaVenda;
     final confirmou = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -784,7 +790,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
         final theme = Theme.of(bottomSheetContext);
         return SafeArea(
           top: false,
-          child: Container(
+          child: SingleChildScrollView(child: Container(
             padding: EdgeInsets.fromLTRB(18, 12, 18, 18),
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
@@ -831,6 +837,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
                   ],
                 ),
                 SizedBox(height: 18),
+                OfertaDataNoRecebimento(inicial:dataEscolhida,selecionar:(dia) => dataEscolhida=dia),
                 _buildResumoReceberDepois(),
                 SizedBox(height: 18),
                 FilledButton.icon(
@@ -846,15 +853,16 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
                 ),
               ],
             ),
-          ),
+          )),
         );
       },
     );
 
-    if (confirmou == true) {
+    if (confirmou == true && mounted && regrasPdv.depois) {
       if (!await _executarProcedimentoAntesDeFinalizarVenda()) {
         return;
       }
+      _dataEfetivaVenda = dataEscolhida;
       await _enviarVenda(
         receberDepois: true,
         formasPagamento: <FormaPagamentoSelecionada>[],
@@ -900,9 +908,6 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
 
       if (!mounted || !await widget.conferirSaldo(context,input) || !mounted) return;
       final concluida = await _operacaoService.finalizarVenda(input);
-      if (mounted && input.dataEfetivaVenda != null) {
-        await oferecerDataVenda(context, concluida.uuid, input.dataEfetivaVenda);
-      }
       if (!receberDepois) {
         for (final item in _itens.where((i)=>i.digital).toList()) {
           if (!mounted) return;
@@ -1177,22 +1182,25 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
       initialContentSpacing: 4,
       scrollEffectOffset: 24,
       scrolledSurfaceOpacity: 0.66,
-      actions: escolha || (!skeleton && _aguardandoCaixaParaVenda) ? const <Widget>[] : <Widget>[
-        BotaoAutorizacoes(venda:_autorizada,incluir:_adicionarProdutoSelecionado),
-        IconButton(
-          tooltip: context.t('pdv.addProductOrService'),
-          onPressed:
-              _enviando || !_podeVender ? null : _abrirSelecaoProduto,
-          icon: Icon(Icons.add_rounded),
-        ),
-        IconButton(
-          tooltip: context.t('interface.lerCodigo', fallback: 'Ler código'),
-          onPressed:
-              _enviando || _buscandoCodigo || !_podeVender
-                  ? null
-                  : _abrirScannerCodigoBarras,
-          icon: Icon(Icons.qr_code_scanner_rounded),
-        ),
+      actions: <Widget>[
+        if (!skeleton && !_enviando) const PersonalizarFrenteCaixa(),
+        if (!escolha && (skeleton || !_aguardandoCaixaParaVenda)) ...[
+          BotaoAutorizacoes(venda:_autorizada,incluir:_adicionarProdutoSelecionado),
+          IconButton(
+            tooltip: context.t('pdv.addProductOrService'),
+            onPressed:
+                _enviando || !_podeVender ? null : _abrirSelecaoProduto,
+            icon: Icon(Icons.add_rounded),
+          ),
+          IconButton(
+            tooltip: context.t('interface.lerCodigo', fallback: 'Ler código'),
+            onPressed:
+                _enviando || _buscandoCodigo || !_podeVender
+                    ? null
+                    : _abrirScannerCodigoBarras,
+            icon: Icon(Icons.qr_code_scanner_rounded),
+          ),
+        ],
       ],
       bodyBuilder: (
         BuildContext context,
@@ -1308,11 +1316,6 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
               if (!skeleton && _aguardandoCaixaParaVenda)
                 _buildCaixaObrigatorioNotice()
               else ...<Widget>[
-                if (!skeleton && !_editandoVendaNaoLiquidada && _podeVender)
-                  DataVenda(
-                    data: _dataEfetivaVenda,
-                    selecionar: (dia) => setState(() => _dataEfetivaVenda = dia),
-                  ),
                 SixStaggeredEntry(
                   duration: _entryDuration,
                   beginOffset: Offset(0, 0.035),
@@ -2862,9 +2865,7 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
               label: Text(
                 _enviando
                     ? context.t('interface.enviando', fallback: 'Enviando...')
-                    : (_editandoVendaNaoLiquidada
-                        ? context.t('interface.receberVenda', fallback: 'Receber venda')
-                        : context.t('interface.finalizarVenda', fallback: 'Finalizar venda')),
+                    : "${context.t('pos.receive')} - ${_formatarValor(_editandoVendaNaoLiquidada && !_itensRevisados ? widget.vendaNaoLiquidada!.valorAberto : _total)}",
               ),
               style: FilledButton.styleFrom(
                 backgroundColor: SixMobilePalette.accent,
@@ -2878,32 +2879,34 @@ class _PdvMobileScreenState extends State<PdvMobileScreen> with NomesAtuais<PdvM
             SizedBox(height: 8),
             Row(
               children: <Widget>[
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed:
-                        _enviando ||
-                                (!_podeVender || (_editandoVendaNaoLiquidada && !widget.vendaNaoLiquidada!.permiteRevisao))
-                            ? null
-                            : _receberDepois,
-                    icon: Icon(
-                      _editandoVendaNaoLiquidada
-                          ? Icons.arrow_back_rounded
-                          : Icons.schedule_send_outlined,
-                    ),
-                    label: Text(
-                      context.t('sale.resume.later'),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: SixMobilePalette.accent,
-                      side: BorderSide(color: SixMobilePalette.border),
-                      minimumSize: Size.fromHeight(44),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                if (_editandoVendaNaoLiquidada || regrasPdv.depois) ...[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed:
+                          _enviando ||
+                                  (!_podeVender || (_editandoVendaNaoLiquidada && !widget.vendaNaoLiquidada!.permiteRevisao))
+                              ? null
+                              : _receberDepois,
+                      icon: Icon(
+                        _editandoVendaNaoLiquidada
+                            ? Icons.arrow_back_rounded
+                            : Icons.schedule_send_outlined,
+                      ),
+                      label: Text(
+                        context.t('sale.resume.later'),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: SixMobilePalette.accent,
+                        side: BorderSide(color: SixMobilePalette.border),
+                        minimumSize: Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                SizedBox(width: 10),
+                  SizedBox(width: 10),
+                ],
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _enviando ? null : _cancelarVenda,

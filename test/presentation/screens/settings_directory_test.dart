@@ -27,6 +27,7 @@ void main() {
                 body: SingleChildScrollView(
                   child: SettingsDirectory(
                     busca: busca,
+                    mostrarFrenteCaixa: true,
                     mostrarArmazenamento: mostrarArmazenamento,
                     resumoRegional: 'English · Brazil',
                     onSelected: (value) => selecionada = value,
@@ -46,6 +47,13 @@ void main() {
               expect(selecionada, secao);
             }
           }
+          await tester.enterText(find.byType(TextField), 'receber depois');
+          await tester.pump();
+          expect(
+            find.byKey(const ValueKey(SecaoConfiguracaoSix.frenteCaixa)),
+            findsOneWidget,
+          );
+          expect(find.byType(Switch), findsNothing);
           await tester.enterText(find.byType(TextField), 'brazil');
           await tester.pump();
           expect(find.byType(ListTile), findsOneWidget);
@@ -66,7 +74,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(
             find.byType(ListTile),
-            findsNWidgets(mostrarArmazenamento ? 12 : 11),
+            findsNWidgets(mostrarArmazenamento ? 13 : 12),
           );
           expect(tester.takeException(), isNull);
         },

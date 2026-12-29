@@ -1,4 +1,3 @@
-import 'package:sixpos/presentation/components/data_venda.dart';
 import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
 import 'package:sixpos/presentation/components/central_autorizacoes.dart' show conferirSaldoVenda;
 import 'package:sixpos/core/utils/limite_entrada.dart';
@@ -1084,10 +1083,6 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
       if (!mounted) return;
 
       _operacaoConcluida = true;
-      if (input.dataEfetivaVenda != null) {
-        await oferecerDataVenda(context, response.uuid, input.dataEfetivaVenda);
-        if (!mounted) return;
-      }
       final String uuidOperacao = response.uuid.trim();
       if (uuidOperacao.isNotEmpty) {
         if (!_recebimentoParcial) {
@@ -1770,6 +1765,14 @@ class _RecebimentoPagamentoWebState extends State<RecebimentoPagamentoWeb>
             style: TextStyle(color: tokens.secondaryText),
           ),
           const SizedBox(height: 12),
+          if (widget.dataEfetivaVenda case final data?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                "${context.t('saleCard.past')} · ${context.watch<LocaleSettingsProvider>().formatDate(DateTime.parse(data))}",
+                style: TextStyle(color: tokens.warning, fontWeight: FontWeight.w700),
+              ),
+            ),
           if (widget.detalhesPagamento.troco > 0)
             Text('${context.t("receiptFlow.returned")} · ${_formatarValor(widget.detalhesPagamento.troco)}'),
           if (widget.detalhesPagamento.nota case final nota?) Text(nota),

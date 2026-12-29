@@ -10,6 +10,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/services/auth_service.dart';
 import '../../../data/models/ai_assistant_models.dart';
+import '../../../data/services/vendas/data_venda_api.dart';
+import '../../../domain/services/ia/preferencia_data_venda_ia.dart';
 import '../../../domain/services/ia/ai_assistant_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/six_i18n.dart';
@@ -427,6 +429,7 @@ class AiAssistantConversationBodyState
   final AuthService _authService = AuthService();
 
   bool _sending = false;
+  int? _sessaoPergunta;
   bool _sendingFeedback = false;
   bool _feedbackSent = false;
   String? _lastQuestion;
@@ -450,6 +453,7 @@ class AiAssistantConversationBodyState
     HelpScope.of(context)?.current = null;
     setState(() {
       _sending = true;
+      _sessaoPergunta = AuthService.sessionRevision;
       _error = null;
       _lastQuestion = question;
       _response = null;
@@ -606,7 +610,44 @@ class AiAssistantConversationBodyState
     });
   }
 
-  void _handleAction(AiAssistantActionModel action) {
+  void _finalizarPreferencia(String chave) {
+    setState(() {
+      _response = AiAssistantResponseModel(
+        resposta: context.t(chave),
+        exemplos: const [],
+        acoes: const [],
+        fontes: const [],
+        confianca: 'regra',
+      );
+      _sending = false;
+    });
+    _scrollToBottom();
+  }
+
+  Future<void> _handleAction(AiAssistantActionModel action) async {
+    if (_sending) return;
+    if (action.tipo == PreferenciaDataVendaIa.tipo) {
+      if (_sessaoPergunta != AuthService.sessionRevision) {
+        _finalizarPreferencia('saleCard.expired');
+        return;
+      }
+      if (action.rota == 'CANCELAR') {
+        _finalizarPreferencia('saleCard.canceled');
+        return;
+      }
+      setState(() => _sending = true);
+      try {
+        final api = await DataVendaApi.atual();
+        if (!mounted) return;
+        final resultado = await PreferenciaDataVendaIa.confirmar(action,api,_sessaoPergunta!);
+        if (mounted) _finalizarPreferencia(resultado);
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _sending = false);
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content:Text(context.t('saleDate.error'))));
+      }
+      return;
+    }
     if (action.tipo.toLowerCase() != 'navegacao') return;
     if (action.rota.trim().isEmpty) return;
 
@@ -946,18 +987,26 @@ class _AiAssistantConversationView extends StatelessWidget {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: response!.acoes
-                    .map(
+                children: [
+                  if (response!.acoes.any((a) => a.tipo == PreferenciaDataVendaIa.tipo))
+                    TextButton(
+                      onPressed: () => onAction(AiAssistantActionModel(
+                        label: '', rota: 'CANCELAR', tipo: PreferenciaDataVendaIa.tipo,
+                      )),
+                      child: Text(context.t('saleDate.cancel')),
+                    ),
+                  ...response!.acoes.map(
                       (AiAssistantActionModel action) => OutlinedButton.icon(
                         onPressed: () => onAction(action),
-                        icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                        icon: Icon(action.tipo == PreferenciaDataVendaIa.tipo
+                            ? Icons.check_circle_outline : Icons.open_in_new_rounded, size: 18),
                         label: Text(
                           action.label,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                    )
-                    .toList(growable: false),
+                    ),
+                ],
               ),
             ],
             const SizedBox(height: 16),
