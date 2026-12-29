@@ -1,3 +1,7 @@
+import '../../core/services/admin_planos_service.dart';
+import '../../l10n/commerce_images_texts.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
+import '../images/image_plan_fields.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -42,6 +46,23 @@ class _StoragePlansMobileScreenState extends State<StoragePlansMobileScreen> {
 
   String name(StoragePlan plan) =>
       plan.name(Localizations.localeOf(context).toLanguageTag());
+  Future<void> createFrom(StoragePlan plan) async {
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      showDragHandle: false,
+      builder: (_) => _NewPlanDraft(plan),
+    );
+    if (result == null || !mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(imageWord(context, result))));
+    await controller.load();
+  }
+
   Future<void> pickPlan() async {
     String search = '';
     await showModalBottomSheet<void>(
@@ -308,6 +329,12 @@ class _StoragePlansMobileScreenState extends State<StoragePlansMobileScreen> {
                             icon: const Icon(Icons.edit_outlined),
                             label: Text(storageText(context, 'configure')),
                           ),
+                          if (plan.editable && context.watch<ColaboradorAutorizacoesProvider?>()?.ehSuperUsuario == true)
+                            TextButton.icon(
+                              onPressed: c.saving ? null : () => createFrom(plan),
+                              icon: const Icon(Icons.copy_outlined),
+                              label: Text(imageWord(context, 'copyPlan')),
+                            ),
                         ],
                       ),
                     ),
@@ -400,6 +427,7 @@ class _QuotaEditorMobileState extends State<_QuotaEditorMobile> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
+              ImagePlanFields(planId: widget.plan.id),
               Text(
                 storageText(context, 'limitsHint'),
                 style: TextStyle(color: colors.mutedText),
@@ -462,5 +490,136 @@ class _QuotaEditorMobileState extends State<_QuotaEditorMobile> {
         ),
       );
     },
+  );
+}
+
+class _NewPlanDraft extends StatefulWidget {
+  const _NewPlanDraft(this.source);
+  final StoragePlan source;
+  @override
+  State<_NewPlanDraft> createState() => _NewPlanDraftState();
+}
+
+class _NewPlanDraftState extends State<_NewPlanDraft> {
+  final images = ImagePlanDraft();
+  final code = TextEditingController();
+  bool saving = false;
+  String? error;
+  @override
+  void dispose() {
+    code.dispose();
+    super.dispose();
+  }
+
+  Future<void> save() async {
+    if (saving ||
+        !context.read<ColaboradorAutorizacoesProvider>().ehSuperUsuario) {
+      return;
+    }
+    final value = code.text.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z0-9_]{2,40}$').hasMatch(value) ||
+        value == widget.source.code) {
+      setState(() => error = 'codeHint');
+      return;
+    }
+    if (!images.valid) {
+      setState(() => error = 'planInvalid');
+      return;
+    }
+    final language = Localizations.localeOf(context).languageCode;
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    final api = AdminPlanosService();
+    var created = false;
+    try {
+      final original = (await api.listar()).firstWhere(
+        (plan) => plan.id == widget.source.id,
+      );
+      if (!mounted ||
+          !context.read<ColaboradorAutorizacoesProvider>().ehSuperUsuario) {
+        return;
+      }
+      final saved = await api.salvar(
+        input: AdminPlanoSalvarInput(
+          codigo: value,
+          status: 'RASCUNHO',
+          destaque: false,
+          ordemExibicao: original.ordemExibicao,
+          precos: original.precos,
+          condicoes: original.condicoes,
+          traducoes: original.traducoes,
+        ),
+      );
+      created = true;
+      await images.save(saved.id, language);
+      if (mounted) Navigator.pop(context, 'draftCreated');
+    } catch (_) {
+      if (!mounted) return;
+      if (created) {
+        Navigator.pop(context, 'planPartial');
+      } else {
+        setState(() => error = 'error');
+      }
+    } finally {
+      api.dispose();
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !saving,
+    child: SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: AbsorbPointer(
+          absorbing: saving,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${imageWord(context, 'copyPlan')} · ${widget.source.code}',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  const CloseButton(),
+                ],
+              ),
+              Text(imageWord(context, 'copyHint')),
+              const SizedBox(height: 16),
+              TextField(
+                controller: code,
+                maxLength: 40,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  labelText: imageWord(context, 'newCode'),
+                ),
+              ),
+              ImagePlanFields(planId: null, draft: images),
+              if (error != null)
+                Text(
+                  imageWord(context, error!),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              FilledButton(
+                onPressed: saving ? null : save,
+                child: Text(storageText(context, saving ? 'saving' : 'save')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
   );
 }

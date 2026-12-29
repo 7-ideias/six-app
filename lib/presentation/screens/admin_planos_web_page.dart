@@ -1,3 +1,5 @@
+import '../../l10n/commerce_images_texts.dart';
+import '../images/image_plan_fields.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_header.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
@@ -75,18 +77,31 @@ class _AdminPlanosWebPageState extends State<AdminPlanosWebPage> {
   Future<void> _editar({AdminPlanoPublico? plano}) async {
     if (!_authorized) return;
     final _PlansTexts texts = _PlansTexts.of(context);
+    final images = ImagePlanDraft();
     final AdminPlanoSalvarInput? input =
         await showSixWebDialog<AdminPlanoSalvarInput>(
           context: context,
           barrierDismissible: false,
           builder:
-              (BuildContext context) =>
-                  _PlanoEditorDialog(plano: plano, texts: texts),
+              (BuildContext context) => _PlanoEditorDialog(
+                plano: plano,
+                texts: texts,
+                images: images,
+              ),
         );
     if (input == null || !mounted || !_authorized) return;
 
     try {
-      await _service.salvar(id: plano?.id, input: input);
+      final language = Localizations.localeOf(context).languageCode;
+      final saved = await _service.salvar(id: plano?.id, input: input);
+      try {
+        await images.save(saved.id, language);
+      } catch (_) {
+        if (!mounted) return;
+        _mostrarMensagem(imageWord(context, 'planPartial'), error: true);
+        await _carregar();
+        return;
+      }
       if (!mounted) return;
       _mostrarMensagem(plano == null ? texts.created : texts.updated);
       await _carregar();
@@ -550,7 +565,12 @@ class _TagChip extends StatelessWidget {
 }
 
 class _PlanoEditorDialog extends StatefulWidget {
-  const _PlanoEditorDialog({required this.plano, required this.texts});
+  const _PlanoEditorDialog({
+    required this.plano,
+    required this.texts,
+    required this.images,
+  });
+  final ImagePlanDraft images;
 
   final AdminPlanoPublico? plano;
   final _PlansTexts texts;
@@ -711,6 +731,10 @@ class _PlanoEditorDialogState extends State<_PlanoEditorDialog> {
       return;
     }
 
+    if (widget.images.changed && !widget.images.valid) {
+      setState(() => _error = imageWord(context, 'planInvalid'));
+      return;
+    }
     Navigator.of(context).pop(
       AdminPlanoSalvarInput(
         codigo: code,
@@ -890,6 +914,7 @@ class _PlanoEditorDialogState extends State<_PlanoEditorDialog> {
                     }),
                     const SizedBox(height: 20),
                     _sectionTitle(widget.texts.conditions),
+                    ImagePlanFields(planId: widget.plano?.id, draft: widget.images),
                     Wrap(
                       spacing: 16,
                       runSpacing: 16,

@@ -10,8 +10,10 @@ class ImageWorkspace extends ChangeNotifier {
     EmpresaProvider().addListener(_invalidate);
   }
   final bool superUser;
+  bool get canPublishGlobal => superUser || data['canPublishGlobal'] == true;
   final String language;
   String area, search = '', platform = '';
+  bool companyOnly = false;
   bool single = false,
       custom = false,
       busy = false,
@@ -91,7 +93,7 @@ class ImageWorkspace extends ChangeNotifier {
       return true;
     } on ImageFailure catch (e) {
       failure = e.status;
-      if (e.status == 401 || e.status == 403) {
+      if (e.status == 401 || e.status == 402 || e.status == 403) {
         data = {};
       }
     } catch (_) {
