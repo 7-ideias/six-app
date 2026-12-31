@@ -99,11 +99,15 @@ void main() {
                 tester.widget<Icon>(find.byIcon(Icons.error_outline)).color,
                 error,
               );
+              final indicators = find.byType(LinearProgressIndicator);
               final bars = tester.widgetList<LinearProgressIndicator>(
-                find.byType(LinearProgressIndicator),
+                indicators,
               );
               expect(bars.map((bar) => bar.color), [warning, error]);
-              expect(bars.map((bar) => bar.semanticsValue), ['80%', '101%']);
+              expect(tester.getSemantics(indicators.first).value, '80');
+              expect(tester.getSemantics(indicators.last).value, '100');
+              expect(find.text('101%'), findsOneWidget);
+              expect(find.bySemanticsLabel('101%'), findsOneWidget);
               expect(
                 find.bySemanticsLabel(
                   'Business data. You are approaching your allowance.',

@@ -41,6 +41,7 @@ jobs:
           lib/presentation/screens/storage_usage_*.dart
           lib/presentation/controllers/sixo_*.dart
           lib/presentation/components/*/admin_account*.dart
+          lib/presentation/components/mobile/directory_comparison.dart
           lib/presentation/components/directory_*.dart
           lib/presentation/components/mobile/agenda_email_reenvio_*.dart
           lib/l10n/directory_text.dart

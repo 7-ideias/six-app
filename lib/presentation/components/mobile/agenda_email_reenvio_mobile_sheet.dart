@@ -6,8 +6,9 @@ import '../six_backend_loading.dart';
 
 Future<void> showAgendaEmailMobileSheet(
   BuildContext context,
-  AgendaEmailReenvioController controller,
-) async {
+  AgendaEmailReenvioController controller, {
+  bool closeOnSuccess = true,
+}) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -15,13 +16,36 @@ Future<void> showAgendaEmailMobileSheet(
     isDismissible: false,
     enableDrag: false,
     backgroundColor: Colors.transparent,
-    builder: (_) => _AgendaEmailMobileSheet(controller: controller),
+    builder:
+        (_) => _AgendaEmailMobileSheet(
+          controller: controller,
+          closeOnSuccess: closeOnSuccess,
+        ),
   );
 }
 
 class _AgendaEmailMobileSheet extends StatelessWidget {
-  const _AgendaEmailMobileSheet({required this.controller});
+  const _AgendaEmailMobileSheet({
+    required this.controller,
+    required this.closeOnSuccess,
+  });
   final AgendaEmailReenvioController controller;
+  final bool closeOnSuccess;
+
+  Future<void> _send(BuildContext context) async {
+    final route = ModalRoute.of(context);
+    await controller.enviar();
+    if (!closeOnSuccess ||
+        !context.mounted ||
+        controller.resultado?.status != 'ENVIADO' ||
+        MediaQuery.accessibleNavigationOf(context)) {
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 850));
+    if (context.mounted && route?.isCurrent == true) {
+      Navigator.of(context).pop();
+    }
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -180,7 +204,9 @@ class _AgendaEmailMobileSheet extends StatelessWidget {
                         minimumSize: const Size.fromHeight(48),
                       ),
                       onPressed:
-                          c.enviando || c.selecionado == null ? null : c.enviar,
+                          c.enviando || c.selecionado == null
+                              ? null
+                              : () => _send(context),
                       icon: const Icon(Icons.send_outlined),
                       label: Text(
                         agendaEmailText(

@@ -374,15 +374,15 @@ class _StorageUsageWebPageState extends State<StorageUsageWebPage> {
               color: color,
               backgroundColor: tokens.surfaceMuted,
               semanticsLabel: storageText(context, label),
-              semanticsValue: context
-                  .read<LocaleSettingsProvider>()
-                  .formatPercent(ratio * 100),
             ),
           ),
         if (ratio != null)
-          Text(
-            context.read<LocaleSettingsProvider>().formatPercent(ratio * 100),
-            style: TextStyle(color: tokens.secondaryText),
+          Semantics(
+            container: true,
+            child: Text(
+              context.read<LocaleSettingsProvider>().formatPercent(ratio * 100),
+              style: TextStyle(color: tokens.secondaryText),
+            ),
           ),
         if (alertIcon == null)
           Text(message, style: TextStyle(color: color))

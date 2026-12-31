@@ -301,15 +301,15 @@ class _StorageUsageMobileScreenState extends State<StorageUsageMobileScreen> {
             color: color,
             backgroundColor: colors.softSurface,
             semanticsLabel: storageText(context, label),
-            semanticsValue: context
-                .read<LocaleSettingsProvider>()
-                .formatPercent(ratio * 100),
           ),
         ),
       if (ratio != null)
-        Text(
-          context.read<LocaleSettingsProvider>().formatPercent(ratio * 100),
-          style: TextStyle(color: colors.mutedText),
+        Semantics(
+          container: true,
+          child: Text(
+            context.read<LocaleSettingsProvider>().formatPercent(ratio * 100),
+            style: TextStyle(color: colors.mutedText),
+          ),
         ),
       if (alertIcon == null)
         Text(message, style: TextStyle(color: color))
