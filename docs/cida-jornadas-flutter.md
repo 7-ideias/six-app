@@ -64,3 +64,13 @@ traduzidas pelo mapeador já existente, incluindo variantes de locale.
 - ACCOUNT_LOGIN: login_page_web.dart / login_mobile.dart; LoginController / WebAuthController / MobileAuthController.
 - SUPER_USERS: usuarios_sixo_web_page.dart / usuarios_sixo_mobile_screen.dart; AdminPortalController usuarios-sixo SUPER_USER.
 
+## Auditoria
+
+- 99 identificadores, 297 seções (PT/EN/ES), 13 famílias de fontes por idioma.
+- A Central de Ajuda é a mesma. Teste de localização cobre os cinco locales do app
+  (pt, pt-BR, en, en-US e es) e os caminhos das três bases.
+- Modelos PDF e etiquetas foram verificados na Web; edição mobile de modelos é
+  sinalizada em preparação. Relatórios gerais estão em rotas reservadas.
+- Não foram reproduzidos fluxos em aparelhos físicos nem verificados todos os
+  estados de todos os widgets. O inventário integral de arquivos e limites por
+  jornada está no sixBack: docs/cida-auditoria-final.md.

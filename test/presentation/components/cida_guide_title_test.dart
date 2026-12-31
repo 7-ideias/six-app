@@ -8,7 +8,9 @@ import 'package:sixpos/presentation/components/ai_assistant/cida_guide_title.dar
 void main() {
   for (final t in <AppLocalizations>[
     AppLocalizationsPt(),
+    AppLocalizationsPtBr(),
     AppLocalizationsEn(),
+    AppLocalizationsEnUs(),
     AppLocalizationsEs(),
   ]) {
     test('CIDA localizes verified sources in ${t.localeName}', () {
@@ -80,4 +82,17 @@ void main() {
       expect(guideTitle(t, 'extra-topic.md'), contains('extra topic'));
     });
   }
+
+  test('CIDA extended titles do not fall back to raw filenames', () {
+    expect(guideTitle(AppLocalizationsPtBr(), 'en-US/purchases.md'), 'Compras');
+    expect(
+      guideTitle(AppLocalizationsEnUs(), 'pt-BR/configuracoes.md'),
+      'Settings',
+    );
+    expect(
+      guideTitle(AppLocalizationsEs(), 'en-US/account.md'),
+      'Cuenta y acceso',
+    );
+    expect(guideTitle(AppLocalizationsEs(), 'pt-BR/suporte.md'), 'Soporte');
+  });
 }
