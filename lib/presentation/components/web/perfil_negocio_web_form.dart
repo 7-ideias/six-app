@@ -1,3 +1,6 @@
+import '../../../core/utils/onboarding_input.dart';
+import '../../../core/utils/limite_entrada.dart';
+import '../../../core/utils/entrada_pessoa.dart';
 import 'package:flutter/material.dart';
 
 import '../../../l10n/perfil_negocio_texts.dart';
@@ -225,7 +228,12 @@ class PerfilNegocioWebForm extends StatelessWidget {
           ),
           TextFormField(
             key: ValueKey('especialidade-${item.codigo}'),
-            maxLength: 120,
+            maxLength: OnboardingInput.especialidade,
+            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+            inputFormatters: [
+              OnboardingInput.formatter(OnboardingInput.especialidade),
+            ],
+            buildCounter: EntradaPessoa.contador,
             decoration: InputDecoration(
               labelText: perfilNegocioText(context, 'addSpecialty'),
             ),
@@ -313,7 +321,12 @@ class PerfilNegocioWebForm extends StatelessWidget {
           TextFormField(
             key: const ValueKey<String>('perfil-negocio-outro-web'),
             initialValue: controller.descricaoOutro,
-            maxLength: 120,
+            maxLength: OnboardingInput.especialidade,
+            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+            inputFormatters: [
+              OnboardingInput.formatter(OnboardingInput.especialidade),
+            ],
+            buildCounter: EntradaPessoa.contador,
             onChanged: controller.atualizarDescricaoOutro,
             style: TextStyle(color: tokens.primaryText),
             decoration: InputDecoration(

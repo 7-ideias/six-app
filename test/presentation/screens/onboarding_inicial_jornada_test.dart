@@ -9,6 +9,7 @@ import 'package:sixpos/data/models/onboarding_inicial_model.dart';
 import 'package:sixpos/data/models/perfil_negocio_model.dart';
 import 'package:sixpos/data/services/i18n/web_i18n_api_client.dart';
 import 'package:sixpos/domain/services/regionalizacao/regionalizacao_service.dart';
+import 'package:sixpos/domain/models/regionalizacao_models.dart';
 import 'package:sixpos/presentation/screens/onboarding_inicial_mobile_screen.dart';
 import 'package:sixpos/presentation/screens/onboarding_inicial_web_page.dart';
 import 'package:sixpos/providers/locale_settings_provider.dart';
@@ -83,6 +84,10 @@ Future<void> _abrir(
     idiomaDePreferencia: 'en-US',
     idiomaDaJornada: onboarding.idiomaDaJornadaPendente,
   );
+  await settings.atualizarConfiguracaoDaEmpresa(
+    ConfiguracaoRegionalizacaoSistema.defaultConfiguration(),
+  );
+  expect(settings.hasActiveCompany, isTrue);
   await tester.pumpWidget(
     MultiProvider(
       providers: [
@@ -90,18 +95,20 @@ Future<void> _abrir(
         ChangeNotifierProvider.value(value: settings),
       ],
       child: Builder(
-        builder: (context) => MaterialApp(
-          theme: ThemeData(brightness: brightness),
-          locale: context.watch<LocaleSettingsProvider>().currentLocale,
-          supportedLocales: LocaleSettingsProvider.supportedLocales,
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: mobile
-              ? OnboardingInicialMobileScreen(onCompleted: (_) {})
-              : OnboardingInicialWebPage(
-                  onCompleted: () {},
-                  createPerfilService: _Perfil.new,
-                ),
-        ),
+        builder:
+            (context) => MaterialApp(
+              theme: ThemeData(brightness: brightness),
+              locale: context.watch<LocaleSettingsProvider>().currentLocale,
+              supportedLocales: LocaleSettingsProvider.supportedLocales,
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              home:
+                  mobile
+                      ? OnboardingInicialMobileScreen(onCompleted: (_) {})
+                      : OnboardingInicialWebPage(
+                        onCompleted: () {},
+                        createPerfilService: _Perfil.new,
+                      ),
+            ),
       ),
     ),
   );
@@ -147,6 +154,8 @@ void main() {
     await _abrir(tester, viewport: const Size(1280, 800), mobile: false);
     expect(find.text('Escolha seu idioma'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.byKey(const Key('onboarding-language')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(find.text('Choose your language'), findsOneWidget);
@@ -155,6 +164,8 @@ void main() {
     expect(find.text('What should we call you?'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'Michelli');
     await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('onboarding-language')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Español'));
     await tester.pumpAndSettle();
@@ -184,6 +195,11 @@ void main() {
       await tester.ensureVisible(ramo);
       await tester.tap(ramo.hitTestable());
       await tester.pumpAndSettle();
+      final segundo = find.text('Informática');
+      await tester.ensureVisible(segundo);
+      await tester.tap(segundo.hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check_box), findsNWidgets(2));
       final especialidade = find.text('Celulares');
       await tester.ensureVisible(especialidade);
       await tester.tap(especialidade.hitTestable());
@@ -201,6 +217,8 @@ void main() {
   testWidgets('mobile mantém o idioma na etapa seguinte', (tester) async {
     await _abrir(tester, viewport: const Size(390, 844), mobile: true);
     expect(find.text('Escolha seu idioma'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('onboarding-language')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Español'));
     await tester.pumpAndSettle();
     expect(find.text('Elige tu idioma'), findsOneWidget);

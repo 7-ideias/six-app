@@ -1,6 +1,7 @@
 import 'web/six_web_modal_route.dart';
 import 'super_onboarding_catalog.dart';
 import 'package:flutter/material.dart';
+import '../../core/utils/onboarding_input.dart';
 import '../../core/services/admin_portal_service.dart';
 
 String _text(BuildContext context, String pt, String en, String es) {
@@ -78,6 +79,14 @@ class _ConfigState extends State<_Config> {
   int _intervalo = 48;
   int _maximo = 2;
   int _percentual = 0;
+  final _piloto = TextEditingController();
+  final Set<String> _pilotos = {};
+  @override
+  void dispose() {
+    _piloto.dispose();
+    super.dispose();
+  }
+
   Map<String, dynamic> _metricas = {};
   String tr(String pt, String en, String es) => _text(context, pt, en, es);
 
@@ -95,6 +104,11 @@ class _ConfigState extends State<_Config> {
       if (!mounted) return;
       setState(() {
         _ativo = policy['ativo'] == true;
+        _pilotos
+          ..clear()
+          ..addAll(
+            (policy['empresasPiloto'] as List? ?? []).whereType<String>(),
+          );
         _lembretes = reminders['ativo'] == true;
         _intervalo = (reminders['intervaloHoras'] as num).toInt();
         _maximo = (reminders['maximo'] as num).toInt();
@@ -125,7 +139,11 @@ class _ConfigState extends State<_Config> {
         _intervalo,
         _maximo,
       );
-      await widget.service.configurarOnboarding(_ativo, _percentual);
+      await widget.service.configurarOnboarding(
+        _ativo,
+        _percentual,
+        empresasPiloto: _pilotos.toList(),
+      );
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (_) {
@@ -224,6 +242,65 @@ class _ConfigState extends State<_Config> {
                         'Disabling keeps saved data.',
                         'Desactivar conserva los datos guardados.',
                       ),
+                    ),
+                    Text(
+                      tr(
+                        'Empresas-piloto (opcional)',
+                        'Pilot companies (optional)',
+                        'Empresas piloto (opcional)',
+                      ),
+                    ),
+                    Text(
+                      tr(
+                        'Ative a jornada com 0% para liberar apenas os IDs abaixo.',
+                        'Enable the journey with 0% to allow only the IDs below.',
+                        'Active el recorrido con 0% para habilitar solo los ID siguientes.',
+                      ),
+                    ),
+                    TextField(
+                      controller: _piloto,
+                      maxLength: OnboardingInput.piloto,
+                      inputFormatters: [
+                        OnboardingInput.formatter(OnboardingInput.piloto),
+                      ],
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: tr(
+                          'ID da empresa',
+                          'Company ID',
+                          'ID de empresa',
+                        ),
+                      ),
+                    ),
+                    OutlinedButton(
+                      onPressed:
+                          _pilotos.length < 50 &&
+                                  RegExp(
+                                    r'^\S{1,100}$',
+                                  ).hasMatch(_piloto.text.trim())
+                              ? () => setState(() {
+                                _pilotos.add(_piloto.text.trim());
+                                _piloto.clear();
+                              })
+                              : null,
+                      child: Text(
+                        tr(
+                          'Adicionar empresa',
+                          'Add company',
+                          'Añadir empresa',
+                        ),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        for (final id in _pilotos)
+                          InputChip(
+                            label: Text(id, overflow: TextOverflow.ellipsis),
+                            onDeleted:
+                                () => setState(() => _pilotos.remove(id)),
+                          ),
+                      ],
                     ),
                     const Divider(),
                     SwitchListTile(

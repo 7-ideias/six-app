@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../core/services/perfil_negocio_change_service.dart';
+import '../core/utils/onboarding_input.dart';
 import '../core/services/perfil_negocio_service.dart';
 import '../data/models/perfil_negocio_model.dart';
 
@@ -69,7 +70,9 @@ class PerfilNegocioEditorController extends ChangeNotifier {
   void adicionarEspecialidade(String codigo, String valor) {
     if (salvando || !selecoes.containsKey(codigo)) return;
     final texto = valor.trim();
-    if (texto.isEmpty || texto.length > 120) return;
+    if (texto.isEmpty ||
+        !OnboardingInput.cabe(texto, OnboardingInput.especialidade))
+      return;
     final atual = personalizadas.putIfAbsent(codigo, () => {});
     if (atual.length < 10) atual.add(texto);
     _notify();
@@ -210,7 +213,12 @@ class PerfilNegocioEditorController extends ChangeNotifier {
   bool validarEtapa(int etapa) {
     erro = switch (etapa) {
       0 when segmento == null => 'segmentRequired',
-      0 when descricaoOutro.trim().length > 120 => 'descriptionTooLong',
+      0
+          when !OnboardingInput.cabe(
+            descricaoOutro.trim(),
+            OnboardingInput.especialidade,
+          ) =>
+        'descriptionTooLong',
       1
           when !atividades.contains('VENDA_PRODUTOS') &&
               !atividades.contains('PRESTACAO_SERVICOS') =>

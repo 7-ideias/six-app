@@ -17,7 +17,8 @@ import '../../l10n/six_i18n.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../providers/onboarding_inicial_provider.dart';
 import '../../providers/perfil_negocio_editor_controller.dart';
-import '../components/onboarding_language_option.dart';
+import '../../core/utils/onboarding_input.dart';
+import '../components/mobile/six_mobile_selection_sheet.dart';
 import '../components/mobile/perfil_negocio_mobile_form.dart';
 
 class OnboardingInicialMobileScreen extends StatefulWidget {
@@ -48,9 +49,8 @@ class _OnboardingInicialMobileScreenState
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_initialized) return;
-    final OnboardingInicialModel? estado = context
-        .read<OnboardingInicialProvider>()
-        .estado;
+    final OnboardingInicialModel? estado =
+        context.read<OnboardingInicialProvider>().estado;
     if (estado == null) return;
 
     _initialized = true;
@@ -77,10 +77,15 @@ class _OnboardingInicialMobileScreenState
         return;
       }
       final PerfilNegocioEditorController controller =
-          PerfilNegocioEditorController(empresaId: empresaId, service: service);
+          PerfilNegocioEditorController(
+            empresaId: empresaId,
+            service: service,
+            permitirMultiplo: true,
+          );
       controller.addListener(_onPerfilChanged);
       setState(() => _perfilController = controller);
       await controller.carregar();
+      if (controller.podeEditar) controller.ativarSelecaoMultipla();
     } catch (_) {
       service.dispose();
       if (mounted) {
@@ -106,8 +111,8 @@ class _OnboardingInicialMobileScreenState
   @override
   Widget build(BuildContext context) {
     final SixMobileColorScheme colors = context.sixMobileColors;
-    final OnboardingInicialProvider provider = context
-        .watch<OnboardingInicialProvider>();
+    final OnboardingInicialProvider provider =
+        context.watch<OnboardingInicialProvider>();
     final OnboardingInicialModel? estado = provider.estado;
     if (estado == null) return const SizedBox.shrink();
     if (estado.novoFluxo || (_progressive && provider.mostrandoSucesso)) {
@@ -172,11 +177,12 @@ class _OnboardingInicialMobileScreenState
                                   duration: Duration(
                                     milliseconds:
                                         MediaQuery.disableAnimationsOf(context)
-                                        ? 0
-                                        : 180,
+                                            ? 0
+                                            : 180,
                                   ),
-                                  builder: (_, value, child) =>
-                                      Opacity(opacity: value, child: child),
+                                  builder:
+                                      (_, value, child) =>
+                                          Opacity(opacity: value, child: child),
                                   child: _content(context, estado),
                                 ),
                                 if (_errorKey != null) ...<Widget>[
@@ -310,22 +316,44 @@ class _OnboardingInicialMobileScreenState
           style: Theme.of(context).textTheme.bodyLarge,
         ),
         const SizedBox(height: 24),
-        OnboardingLanguageOption(
-          locale: const Locale('pt', 'BR'),
-          label: 'Português',
-          onSelected: _changeLanguage,
-        ),
-        const SizedBox(height: 8),
-        OnboardingLanguageOption(
-          locale: const Locale('en', 'US'),
-          label: 'English',
-          onSelected: _changeLanguage,
-        ),
-        const SizedBox(height: 8),
-        OnboardingLanguageOption(
-          locale: const Locale('es', 'ES'),
-          label: 'Español',
-          onSelected: _changeLanguage,
+        SixMobileSelectionField(
+          key: const Key('onboarding-language'),
+          label: 'Idioma / Language',
+          value:
+              const {
+                'pt': 'Português',
+                'en': 'English',
+                'es': 'Español',
+              }[context
+                  .watch<LocaleSettingsProvider>()
+                  .currentLocale
+                  .languageCode] ??
+              'Português',
+          icon: Icons.language,
+          onTap: () async {
+            final selected = await showSixMobileSelectionSheet<Locale>(
+              context: context,
+              title: context.t('initialOnboarding.languageTitle'),
+              options: const [
+                SixMobileSelectionOption(
+                  value: Locale('pt', 'BR'),
+                  title: 'Português',
+                ),
+                SixMobileSelectionOption(
+                  value: Locale('en', 'US'),
+                  title: 'English',
+                ),
+                SixMobileSelectionOption(
+                  value: Locale('es', 'ES'),
+                  title: 'Español',
+                ),
+              ],
+              selectedValue:
+                  context.read<LocaleSettingsProvider>().currentLocale,
+              emptyTitle: context.t('initialOnboarding.languageTitle'),
+            );
+            if (mounted && selected != null) await _changeLanguage(selected);
+          },
         ),
       ],
     );
@@ -388,7 +416,10 @@ class _OnboardingInicialMobileScreenState
   }) {
     final SixMobileColorScheme colors = context.sixMobileColors;
     return TextField(
-      inputFormatters: [const LimiteEntrada(LimiteEntrada.nome)],
+      maxLength: OnboardingInput.nome,
+      maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+      inputFormatters: [OnboardingInput.formatter(OnboardingInput.nome)],
+      buildCounter: EntradaPessoa.contador,
       controller: controller,
       style: TextStyle(color: colors.titleText, fontWeight: FontWeight.w700),
       decoration: _decoration(label, icon),
@@ -467,29 +498,31 @@ class _OnboardingInicialMobileScreenState
           ],
           Expanded(
             child: FilledButton.icon(
-              onPressed: saving || profileLoading
-                  ? null
-                  : finalStep
-                  ? () => _finish(estado)
-                  : () => _next(estado),
+              onPressed:
+                  saving || profileLoading
+                      ? null
+                      : finalStep
+                      ? () => _finish(estado)
+                      : () => _next(estado),
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xff123df1),
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 15),
               ),
-              icon: saving
-                  ? SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: colors.onAccent,
+              icon:
+                  saving
+                      ? SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.onAccent,
+                        ),
+                      )
+                      : Icon(
+                        finalStep
+                            ? Icons.auto_awesome_rounded
+                            : Icons.arrow_forward_rounded,
                       ),
-                    )
-                  : Icon(
-                      finalStep
-                          ? Icons.auto_awesome_rounded
-                          : Icons.arrow_forward_rounded,
-                    ),
               label: Text(
                 finalStep
                     ? context.t('initialOnboarding.start')
@@ -543,22 +576,26 @@ class _OnboardingInicialMobileScreenState
     try {
       await context.read<OnboardingInicialProvider>().concluir(
         ConcluirOnboardingInicialRequest(
-          idiomaPreferencial: context
-              .read<LocaleSettingsProvider>()
-              .currentLocale
-              .toLanguageTag(),
-          nomeUsuario: _nomeController.text.trim().isEmpty
-              ? _apelido.text.trim()
-              : _nomeController.text.trim(),
+          idiomaPreferencial:
+              context
+                  .read<LocaleSettingsProvider>()
+                  .currentLocale
+                  .toLanguageTag(),
+          nomeUsuario:
+              _nomeController.text.trim().isEmpty
+                  ? _apelido.text.trim()
+                  : _nomeController.text.trim(),
           corrigirNomeDeGuerra: estado.corrigirNomeDeGuerra,
           nomeDeGuerra: NomeDeGuerra.normalizar(_apelido.text),
           nomeEmpresa: _empresaController.text.trim(),
-          realizaVendas: perfilRequest == null
-              ? estado.realizaVendas
-              : atividades.contains('VENDA_PRODUTOS'),
-          prestaServicosTecnicos: perfilRequest == null
-              ? estado.prestaServicosTecnicos
-              : atividades.contains('REPAROS_MANUTENCAO'),
+          realizaVendas:
+              perfilRequest == null
+                  ? estado.realizaVendas
+                  : atividades.contains('VENDA_PRODUTOS'),
+          prestaServicosTecnicos:
+              perfilRequest == null
+                  ? estado.prestaServicosTecnicos
+                  : atividades.contains('REPAROS_MANUTENCAO'),
           perfilNegocio: perfilRequest,
         ),
       );
@@ -566,6 +603,10 @@ class _OnboardingInicialMobileScreenState
         UsuarioService().buscarDadosDoUsuario_atualizaProviders().then((_) {}),
         EmpresaService().buscarDadosDaEmpresa().then((_) {}),
       ]);
+      if (!mounted) return;
+      if (estado.podeConfigurarEmpresa && !estado.corrigirNomeDeGuerra) {
+        await context.read<LocaleSettingsProvider>().refreshCompanyConfig();
+      }
       if (!mounted) return;
       widget.onCompleted(context);
     } catch (_) {
@@ -576,7 +617,12 @@ class _OnboardingInicialMobileScreenState
   }
 
   bool _validateIdentity(OnboardingInicialModel estado) {
-    if (!estado.corrigirNomeDeGuerra && _nomeController.text.trim().isEmpty) {
+    if (!estado.corrigirNomeDeGuerra &&
+        (_nomeController.text.trim().isEmpty ||
+            !OnboardingInput.cabe(
+              _nomeController.text,
+              OnboardingInput.nome,
+            ))) {
       setState(() => _errorKey = 'initialOnboarding.userNameRequired');
       return false;
     }
@@ -585,7 +631,12 @@ class _OnboardingInicialMobileScreenState
       setState(() => _errorKey = null);
       return false;
     }
-    if (estado.configurarEmpresa && _empresaController.text.trim().isEmpty) {
+    if (estado.configurarEmpresa &&
+        (_empresaController.text.trim().isEmpty ||
+            !OnboardingInput.cabe(
+              _empresaController.text,
+              OnboardingInput.nome,
+            ))) {
       setState(() => _errorKey = 'initialOnboarding.companyNameRequired');
       return false;
     }
@@ -596,6 +647,6 @@ class _OnboardingInicialMobileScreenState
     final settings = context.read<LocaleSettingsProvider>();
     if (settings.currentLocale == locale) return;
     setState(() => _errorKey = null);
-    await settings.setUserLocale(locale);
+    await settings.previewOnboardingLocale(locale);
   }
 }

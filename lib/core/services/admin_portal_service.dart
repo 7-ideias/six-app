@@ -518,9 +518,16 @@ class AdminPortalService {
 
   Future<Map<String, dynamic>> configurarOnboarding(
     bool ativo,
-    int percentual,
-  ) =>
-      _onboarding('politica', body: {'ativo': ativo, 'percentual': percentual});
+    int percentual, {
+    List<String>? empresasPiloto,
+  }) => _onboarding(
+    'politica',
+    body: {
+      'ativo': ativo,
+      'percentual': percentual,
+      if (empresasPiloto != null) 'empresasPiloto': empresasPiloto,
+    },
+  );
 
   Future<Map<String, dynamic>> _onboarding(String path, {Object? body}) async {
     final uri = Uri.parse(

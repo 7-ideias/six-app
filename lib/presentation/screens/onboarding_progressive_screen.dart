@@ -15,6 +15,8 @@ import 'package:provider/provider.dart';
 import '../../core/services/perfil_negocio_service.dart';
 import '../../core/utils/browser_location.dart';
 import '../../core/utils/entrada_pessoa.dart';
+import '../../core/utils/onboarding_input.dart';
+import '../../core/utils/limite_entrada.dart';
 import '../../data/models/onboarding_inicial_model.dart';
 import '../../data/models/perfil_negocio_model.dart';
 import '../../domain/services/usuario/usuario_service.dart';
@@ -400,7 +402,9 @@ abstract class _OnboardingProgressiveScreenState
   bool _validar(int etapa) {
     if (!widget.estado.identificacaoConcluida &&
         etapa == 1 &&
-        (_nome.text.trim().isEmpty || !NomeDeGuerra.valido(_apelido.text))) {
+        (_nome.text.trim().isEmpty ||
+            !OnboardingInput.cabe(_nome.text, OnboardingInput.nome) ||
+            !NomeDeGuerra.valido(_apelido.text))) {
       _apelidoKey.currentState?.validate();
       _erro = tr(
         'Confira seu nome e apelido.',
@@ -409,7 +413,10 @@ abstract class _OnboardingProgressiveScreenState
       );
       return false;
     }
-    if (etapa == 2 && (_empresa.text.trim().isEmpty || _principal == null)) {
+    if (etapa == 2 &&
+        (_empresa.text.trim().isEmpty ||
+            !OnboardingInput.cabe(_empresa.text, OnboardingInput.nome) ||
+            _principal == null)) {
       _erro = tr(
         'Informe o nome da empresa e ao menos um segmento.',
         'Enter the business name and at least one sector.',
@@ -933,10 +940,13 @@ abstract class _OnboardingProgressiveScreenState
     TextEditingController c,
     String label, {
     ValueChanged<String>? onChanged,
-    int max = 150,
+    int max = OnboardingInput.nome,
   }) => TextField(
     controller: c,
     maxLength: max,
+    maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+    inputFormatters: [OnboardingInput.formatter(max)],
+    buildCounter: EntradaPessoa.contador,
     onChanged: onChanged,
     decoration: InputDecoration(
       labelText: label,
@@ -1049,6 +1059,7 @@ abstract class _OnboardingProgressiveScreenState
         _field(
           _busca,
           tr('Buscar segmento', 'Find sector', 'Buscar sector'),
+          max: OnboardingInput.busca,
           onChanged: (_) => setState(() {}),
         ),
         ...segments
@@ -1128,7 +1139,12 @@ abstract class _OnboardingProgressiveScreenState
           ),
           TextFormField(
             key: ValueKey('custom-${s.codigo}'),
-            maxLength: 120,
+            maxLength: OnboardingInput.especialidade,
+            maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+            inputFormatters: [
+              OnboardingInput.formatter(OnboardingInput.especialidade),
+            ],
+            buildCounter: EntradaPessoa.contador,
             decoration: InputDecoration(
               labelText: tr(
                 'Adicionar especialidade',

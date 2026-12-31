@@ -15,7 +15,8 @@ import '../../l10n/six_i18n.dart';
 import '../../providers/locale_settings_provider.dart';
 import '../../providers/onboarding_inicial_provider.dart';
 import '../../providers/perfil_negocio_editor_controller.dart';
-import '../components/onboarding_language_option.dart';
+import '../../core/utils/onboarding_input.dart';
+import '../components/web/six_web_select_field.dart';
 import '../components/web/perfil_negocio_web_form.dart';
 import '../theme/web_theme_tokens.dart';
 
@@ -51,9 +52,8 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_initialized) return;
-    final OnboardingInicialModel? estado = context
-        .read<OnboardingInicialProvider>()
-        .estado;
+    final OnboardingInicialModel? estado =
+        context.read<OnboardingInicialProvider>().estado;
     if (estado == null) return;
 
     _initialized = true;
@@ -79,10 +79,15 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
         return;
       }
       final PerfilNegocioEditorController controller =
-          PerfilNegocioEditorController(empresaId: empresaId, service: service);
+          PerfilNegocioEditorController(
+            empresaId: empresaId,
+            service: service,
+            permitirMultiplo: true,
+          );
       controller.addListener(_onPerfilChanged);
       setState(() => _perfilController = controller);
       await controller.carregar();
+      if (controller.podeEditar) controller.ativarSelecaoMultipla();
     } catch (_) {
       service.dispose();
       if (mounted) {
@@ -108,8 +113,8 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
   @override
   Widget build(BuildContext context) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final OnboardingInicialProvider provider = context
-        .watch<OnboardingInicialProvider>();
+    final OnboardingInicialProvider provider =
+        context.watch<OnboardingInicialProvider>();
     final OnboardingInicialModel? estado = provider.estado;
     if (estado == null) return const SizedBox.shrink();
     if (estado.novoFluxo || (_progressive && provider.mostrandoSucesso)) {
@@ -164,9 +169,8 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
                     const SizedBox(height: 12),
                     Expanded(
                       child: Align(
-                        alignment: wide
-                            ? Alignment.centerRight
-                            : Alignment.center,
+                        alignment:
+                            wide ? Alignment.centerRight : Alignment.center,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
                             maxWidth: wide ? constraints.maxWidth * .45 : 560,
@@ -192,15 +196,16 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
                                         duration: Duration(
                                           milliseconds:
                                               MediaQuery.disableAnimationsOf(
-                                                context,
-                                              )
-                                              ? 0
-                                              : 180,
+                                                    context,
+                                                  )
+                                                  ? 0
+                                                  : 180,
                                         ),
-                                        builder: (_, value, child) => Opacity(
-                                          opacity: value,
-                                          child: child,
-                                        ),
+                                        builder:
+                                            (_, value, child) => Opacity(
+                                              opacity: value,
+                                              child: child,
+                                            ),
                                         child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.stretch,
@@ -237,8 +242,8 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
                                   const SizedBox(height: 18),
                                   if (_step < 0)
                                     FilledButton.icon(
-                                      onPressed: () =>
-                                          setState(() => _step = 0),
+                                      onPressed:
+                                          () => setState(() => _step = 0),
                                       style: FilledButton.styleFrom(
                                         backgroundColor: const Color(
                                           0xff123df1,
@@ -373,22 +378,31 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
           style: Theme.of(context).textTheme.bodyLarge,
         ),
         const SizedBox(height: 24),
-        OnboardingLanguageOption(
-          locale: const Locale('pt', 'BR'),
-          label: 'Português',
-          onSelected: _changeLanguage,
-        ),
-        const SizedBox(height: 8),
-        OnboardingLanguageOption(
-          locale: const Locale('en', 'US'),
-          label: 'English',
-          onSelected: _changeLanguage,
-        ),
-        const SizedBox(height: 8),
-        OnboardingLanguageOption(
-          locale: const Locale('es', 'ES'),
-          label: 'Español',
-          onSelected: _changeLanguage,
+        SixWebSelectField(
+          key: const Key('onboarding-language'),
+          showInlineLabel: false,
+          label: 'Idioma / Language',
+          value:
+              context
+                  .watch<LocaleSettingsProvider>()
+                  .currentLocale
+                  .languageCode,
+          items: const ['pt', 'en', 'es'],
+          itemLabel:
+              (v) =>
+                  const {
+                    'pt': 'Português',
+                    'en': 'English',
+                    'es': 'Español',
+                  }[v]!,
+          onSelected:
+              (v) => _changeLanguage(
+                const {
+                  'pt': Locale('pt', 'BR'),
+                  'en': Locale('en', 'US'),
+                  'es': Locale('es', 'ES'),
+                }[v]!,
+              ),
         ),
       ],
     );
@@ -401,7 +415,10 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
   }) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     return TextField(
-      inputFormatters: [const LimiteEntrada(LimiteEntrada.nome)],
+      maxLength: OnboardingInput.nome,
+      maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
+      inputFormatters: [OnboardingInput.formatter(OnboardingInput.nome)],
+      buildCounter: EntradaPessoa.contador,
       controller: controller,
       style: TextStyle(color: tokens.primaryText, fontWeight: FontWeight.w600),
       decoration: _decoration(label, icon),
@@ -470,29 +487,31 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
             label: Text(perfilNegocioText(context, 'back')),
           ),
         FilledButton.icon(
-          onPressed: saving || profileLoading
-              ? null
-              : finalStep
-              ? () => _finish(estado)
-              : () => _next(estado),
+          onPressed:
+              saving || profileLoading
+                  ? null
+                  : finalStep
+                  ? () => _finish(estado)
+                  : () => _next(estado),
           style: FilledButton.styleFrom(
             backgroundColor: tokens.info,
             foregroundColor: tokens.onInfo,
             padding: const EdgeInsets.symmetric(horizontal: 21, vertical: 16),
           ),
-          icon: saving
-              ? SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: tokens.onInfo,
+          icon:
+              saving
+                  ? SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: tokens.onInfo,
+                    ),
+                  )
+                  : Icon(
+                    finalStep
+                        ? Icons.auto_awesome_rounded
+                        : Icons.arrow_forward_rounded,
                   ),
-                )
-              : Icon(
-                  finalStep
-                      ? Icons.auto_awesome_rounded
-                      : Icons.arrow_forward_rounded,
-                ),
           label: Text(
             finalStep
                 ? context.t('initialOnboarding.start')
@@ -536,22 +555,26 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
     try {
       await context.read<OnboardingInicialProvider>().concluir(
         ConcluirOnboardingInicialRequest(
-          idiomaPreferencial: context
-              .read<LocaleSettingsProvider>()
-              .currentLocale
-              .toLanguageTag(),
-          nomeUsuario: _nomeController.text.trim().isEmpty
-              ? _apelido.text.trim()
-              : _nomeController.text.trim(),
+          idiomaPreferencial:
+              context
+                  .read<LocaleSettingsProvider>()
+                  .currentLocale
+                  .toLanguageTag(),
+          nomeUsuario:
+              _nomeController.text.trim().isEmpty
+                  ? _apelido.text.trim()
+                  : _nomeController.text.trim(),
           corrigirNomeDeGuerra: estado.corrigirNomeDeGuerra,
           nomeDeGuerra: NomeDeGuerra.normalizar(_apelido.text),
           nomeEmpresa: _empresaController.text.trim(),
-          realizaVendas: perfilRequest == null
-              ? estado.realizaVendas
-              : atividades.contains('VENDA_PRODUTOS'),
-          prestaServicosTecnicos: perfilRequest == null
-              ? estado.prestaServicosTecnicos
-              : atividades.contains('REPAROS_MANUTENCAO'),
+          realizaVendas:
+              perfilRequest == null
+                  ? estado.realizaVendas
+                  : atividades.contains('VENDA_PRODUTOS'),
+          prestaServicosTecnicos:
+              perfilRequest == null
+                  ? estado.prestaServicosTecnicos
+                  : atividades.contains('REPAROS_MANUTENCAO'),
           perfilNegocio: perfilRequest,
         ),
       );
@@ -559,6 +582,10 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
         UsuarioService().buscarDadosDoUsuario_atualizaProviders().then((_) {}),
         EmpresaService().buscarDadosDaEmpresa().then((_) {}),
       ]);
+      if (!mounted) return;
+      if (estado.podeConfigurarEmpresa && !estado.corrigirNomeDeGuerra) {
+        await context.read<LocaleSettingsProvider>().refreshCompanyConfig();
+      }
       if (!mounted) return;
       widget.onCompleted();
     } catch (_) {
@@ -569,7 +596,12 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
   }
 
   bool _validateIdentity(OnboardingInicialModel estado) {
-    if (!estado.corrigirNomeDeGuerra && _nomeController.text.trim().isEmpty) {
+    if (!estado.corrigirNomeDeGuerra &&
+        (_nomeController.text.trim().isEmpty ||
+            !OnboardingInput.cabe(
+              _nomeController.text,
+              OnboardingInput.nome,
+            ))) {
       setState(() => _errorKey = 'initialOnboarding.userNameRequired');
       return false;
     }
@@ -578,7 +610,12 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
       setState(() => _errorKey = null);
       return false;
     }
-    if (estado.configurarEmpresa && _empresaController.text.trim().isEmpty) {
+    if (estado.configurarEmpresa &&
+        (_empresaController.text.trim().isEmpty ||
+            !OnboardingInput.cabe(
+              _empresaController.text,
+              OnboardingInput.nome,
+            ))) {
       setState(() => _errorKey = 'initialOnboarding.companyNameRequired');
       return false;
     }
@@ -589,6 +626,6 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
     final settings = context.read<LocaleSettingsProvider>();
     if (settings.currentLocale == locale) return;
     setState(() => _errorKey = null);
-    await settings.setUserLocale(locale);
+    await settings.previewOnboardingLocale(locale);
   }
 }

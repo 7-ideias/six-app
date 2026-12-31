@@ -1,13 +1,13 @@
 name: Homologação isolada do onboarding
 on:
   push:
-    branches: [feature/20261231-onboarding-progressivo]
+    branches: [feature/20261231-onboarding-progressivo, fix/20261231-homologacao-onboarding]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   flutter:
-    if: github.ref == 'refs/heads/feature/20261231-onboarding-progressivo'
+    if: github.ref == 'refs/heads/feature/20261231-onboarding-progressivo' || github.ref == 'refs/heads/fix/20261231-homologacao-onboarding'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -38,6 +38,7 @@ jobs:
       - name: Testes de jornada, recuperação, preferências e permissões
         run: >
           flutter test --no-pub
+          test/core/utils/onboarding_input_test.dart
           test/data/models/onboarding_progressivo_model_test.dart
           test/core/services/onboarding_personalizacao_test.dart
           test/presentation/navigation/web_navigation_personalization_test.dart
