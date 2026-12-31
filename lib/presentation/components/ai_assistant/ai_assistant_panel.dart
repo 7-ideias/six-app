@@ -463,11 +463,12 @@ class AiAssistantConversationBodyState
 
     try {
       final AiAssistantRequestModel request = await _buildRequest(question);
+      if (!mounted || _sessaoPergunta != AuthService.sessionRevision) return;
       final AiAssistantResponseModel response = await _service.perguntar(
         request,
       );
 
-      if (!mounted) return;
+      if (!mounted || _sessaoPergunta != AuthService.sessionRevision) return;
       setState(() {
         _lastQuestion = question;
         _response = response;
@@ -558,6 +559,7 @@ class AiAssistantConversationBodyState
 
   Future<void> _sendFeedback(bool helped) async {
     if (_sendingFeedback || _feedbackSent) return;
+    if (_sessaoPergunta != null && _sessaoPergunta != AuthService.sessionRevision) return;
     if (_lastQuestion == null || _response == null) return;
 
     setState(() => _sendingFeedback = true);
@@ -567,6 +569,10 @@ class AiAssistantConversationBodyState
           pergunta: _lastQuestion!,
           resposta: _response!.resposta,
           util: helped,
+          modulo: widget.modulo,
+          telaAtual: widget.telaAtual,
+          idioma: Localizations.localeOf(context).toLanguageTag(),
+          plataforma: kIsWeb ? 'web' : 'mobile',
           comentario: null,
         ),
       );

@@ -1,0 +1,59 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sixpos/l10n/app_localizations.dart';
+import 'package:sixpos/l10n/app_localizations_en.dart';
+import 'package:sixpos/l10n/app_localizations_es.dart';
+import 'package:sixpos/l10n/app_localizations_pt.dart';
+import 'package:sixpos/presentation/components/ai_assistant/cida_guide_title.dart';
+
+void main() {
+  for (final t in <AppLocalizations>[
+    AppLocalizationsPt(),
+    AppLocalizationsEn(),
+    AppLocalizationsEs(),
+  ]) {
+    test('CIDA localizes verified sources in ${t.localeName}', () {
+      final titles = [
+        t.procedimentosOperationSale,
+        t.helpGuideService,
+        t.helpGuideProducts,
+        t.helpGuideClients,
+        t.helpGuideFinance,
+        t.helpGuidePermissions,
+        t.helpGuidePdf,
+      ];
+      for (final files in [
+        [
+          'pt-BR/vendas.md',
+          'pt-BR/atendimento-tecnico.md',
+          'pt-BR/produtos-servicos.md',
+          'pt-BR/clientes.md',
+          'pt-BR/financeiro.md',
+          'pt-BR/permissoes.md',
+          'pt-BR/pdf-compartilhamento.md',
+        ],
+        [
+          'en-US/sales.md',
+          'en-US/technical-service.md',
+          'en-US/products-services.md',
+          'en-US/customers.md',
+          'en-US/finance.md',
+          'en-US/permissions.md',
+          'en-US/pdf-sharing.md',
+        ],
+        [
+          'es-ES/ventas.md',
+          'es-ES/asistencia-tecnica.md',
+          'es-ES/productos-servicios.md',
+          'es-ES/clientes.md',
+          'es-ES/financiero.md',
+          'es-ES/permisos.md',
+          'es-ES/pdf-compartir.md',
+        ],
+      ]) {
+        expect(files.map((path) => guideTitle(t, path)), titles);
+      }
+      expect(guideTitle(t, ''), t.helpGuide);
+      expect(guideTitle(t, 'extra-topic.md'), contains('extra topic'));
+    });
+  }
+}

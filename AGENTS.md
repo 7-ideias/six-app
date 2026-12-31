@@ -16,6 +16,7 @@ Antes de editar, identifique as plataformas e os componentes envolvidos. Abra as
 | Consumo de API, contrato, DTO, parsing, service ou estado ligado ao backend | [sixapp-shared-backend-integration](.agents/skills/sixapp-shared-backend-integration/SKILL.md) |
 | Persistência de preferência individual, como filtros ou visualização | [sixapp-user-preferences](.agents/skills/sixapp-user-preferences/SKILL.md) |
 | Navegação por notificação, payload de push ou destino de deep link de push | [sixapp-push-navigation](.agents/skills/sixapp-push-navigation/SKILL.md) |
+| Mudança em jornada, regra, disponibilidade, permissão, rótulo, rota ou resposta da CIDA | [six-cida-knowledge](.agents/skills/six-cida-knowledge/SKILL.md) |
 
 Procure primeiro o componente indicado pela skill. Ao concluir, informe o componente ou padrão usado e as verificações executadas. Em mudanças visuais, confira os estados alterados nos temas claro e escuro e indique se a verificação foi por teste de widget ou inspeção visual. Registre o que ficou sem validar.
 
