@@ -276,9 +276,17 @@ class _StorageUsageMobileScreenState extends State<StorageUsageMobileScreen> {
         : limits?.fileLimitBytes;
     final status = storageQuotaStatus(bytes, limit);
     final colors = context.sixMobileColors;
-    final color = status == 'quotaExceeded' || status == 'quotaReached'
-        ? colors.error
-        : colors.accent;
+    final (color, alertIcon) = switch (status) {
+      'quotaNear' => (
+        Theme.of(context).brightness == Brightness.dark
+            ? SixMobilePalette.warningDark
+            : SixMobilePalette.warningLight,
+        Icons.warning_amber_rounded,
+      ),
+      'quotaReached' || 'quotaExceeded' => (colors.error, Icons.error_outline),
+      _ => (colors.accent, null),
+    };
+    final message = storageText(context, status);
     final ratio = bytes == null || limit == null ? null : bytes / limit;
     return [
       if (limit != null)
@@ -303,7 +311,27 @@ class _StorageUsageMobileScreenState extends State<StorageUsageMobileScreen> {
           context.read<LocaleSettingsProvider>().formatPercent(ratio * 100),
           style: TextStyle(color: colors.mutedText),
         ),
-      Text(storageText(context, status), style: TextStyle(color: color)),
+      if (alertIcon == null)
+        Text(message, style: TextStyle(color: color))
+      else
+        Semantics(
+          container: true,
+          liveRegion: true,
+          excludeSemantics: true,
+          label: '${storageText(context, label)}. $message',
+          child: Row(
+            children: [
+              Icon(alertIcon, color: color, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
     ];
   }
 }
