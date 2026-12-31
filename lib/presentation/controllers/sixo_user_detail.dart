@@ -89,8 +89,8 @@ class SixoUserDetail extends ChangeNotifier {
           fezOnboardingInicial: complete,
         )
         .timeout(const Duration(seconds: 30));
-    if (_disposed) return;
-    if (result.identificador != current.identificador ||
+    if (_disposed ||
+        result.identificador != current.identificador ||
         result.fezOnboardingInicial != complete) {
       throw StateError('Onboarding not confirmed');
     }
