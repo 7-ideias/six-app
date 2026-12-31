@@ -234,6 +234,42 @@ abstract class AppLocalizations {
   /// **'Customers'**
   String get helpGuideClients;
 
+  /// No description provided for @helpGuideSuppliers.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppliers'**
+  String get helpGuideSuppliers;
+
+  /// No description provided for @helpGuideCollaborators.
+  ///
+  /// In en, this message translates to:
+  /// **'Collaborators'**
+  String get helpGuideCollaborators;
+
+  /// No description provided for @helpGuidePurchases.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases'**
+  String get helpGuidePurchases;
+
+  /// No description provided for @helpGuideSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get helpGuideSettings;
+
+  /// No description provided for @helpGuideAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account and access'**
+  String get helpGuideAccount;
+
+  /// No description provided for @helpGuideSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Support'**
+  String get helpGuideSupport;
+
   /// No description provided for @helpGuideFinance.
   ///
   /// In en, this message translates to:

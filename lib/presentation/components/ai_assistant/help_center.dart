@@ -9,27 +9,10 @@ import '../../../data/services/chat_suporte/chat_suporte_api_client.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/app_localizations_pt.dart';
 
+export 'cida_guide_title.dart';
+
 AppLocalizations helpText(BuildContext context) =>
     AppLocalizations.of(context) ?? AppLocalizationsPt();
-
-String guideTitle(AppLocalizations t, String path) {
-  final name = path
-      .split('/')
-      .last
-      .replaceFirst(RegExp(r'\.md$', caseSensitive: false), '');
-  return switch (name) {
-    'pdf-compartilhamento' => t.helpGuidePdf,
-    'atendimento-tecnico' => t.helpGuideService,
-    'produtos-servicos' => t.helpGuideProducts,
-    'clientes' => t.helpGuideClients,
-    'financeiro' => t.helpGuideFinance,
-    'permissoes' => t.helpGuidePermissions,
-    _ =>
-      name.isEmpty
-          ? t.helpGuide
-          : '${t.helpGuide} · ${name.replaceAll(RegExp(r"[-_]"), " ")}',
-  };
-}
 
 typedef Exchange = ({
   String question,

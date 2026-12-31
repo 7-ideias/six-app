@@ -9,6 +9,7 @@ on:
       - 'lib/presentation/components/support_message_bubble.dart'
       - 'lib/presentation/screens/chat_suporte_*.dart'
       - 'test/presentation/components/help_*test.dart'
+      - 'test/presentation/components/cida_*test.dart'
       - 'test/presentation/components/ai_assistant_panel_support_test.dart'
 permissions:
   contents: read
@@ -31,3 +32,6 @@ jobs:
           test/presentation/components/ai_assistant_panel_support_test.dart
           test/presentation/components/help_center_test.dart
           test/presentation/components/help_center_layout_test.dart
+          test/presentation/components/cida_guide_title_test.dart
+          test/presentation/components/cida_feedback_context_test.dart
+          test/data_venda_test.dart

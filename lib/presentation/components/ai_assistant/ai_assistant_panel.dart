@@ -22,6 +22,7 @@ import '../six_backend_loading.dart';
 import 'ai_assistant_example_list.dart';
 import 'ai_assistant_feedback_actions.dart';
 import 'ai_assistant_message_bubble.dart';
+import 'cida_feedback_context.dart';
 
 class AiAssistantPanel extends StatefulWidget {
   const AiAssistantPanel({
@@ -457,6 +458,9 @@ class AiAssistantConversationBodyState
     setState(() {
       _lastQuestion = exchange.question;
       _response = exchange.answer;
+      _sessaoPergunta = null;
+      _feedbackRevision = AuthService.sessionRevision;
+      _questionContext = null;
       _feedbackSent = false;
       _error = null;
     });
@@ -469,6 +473,8 @@ class AiAssistantConversationBodyState
 
   bool _sending = false;
   int? _sessaoPergunta;
+  int? _feedbackRevision;
+  AiAssistantRequestModel? _questionContext;
   bool _sendingFeedback = false;
   bool _feedbackSent = false;
   String? _lastQuestion;
@@ -484,7 +490,7 @@ class AiAssistantConversationBodyState
   }
 
   Future<void> _sendQuestion() async {
-    if (_sending) return;
+    if (_sending || _sendingFeedback) return;
 
     final String question = _questionController.text.trim();
     if (question.isEmpty) return;
@@ -493,6 +499,8 @@ class AiAssistantConversationBodyState
     setState(() {
       _sending = true;
       _sessaoPergunta = AuthService.sessionRevision;
+      _feedbackRevision = _sessaoPergunta;
+      _questionContext = null;
       _error = null;
       _lastQuestion = question;
       _response = null;
@@ -502,11 +510,13 @@ class AiAssistantConversationBodyState
 
     try {
       final AiAssistantRequestModel request = await _buildRequest(question);
+      if (!mounted || _sessaoPergunta != AuthService.sessionRevision) return;
+      _questionContext = request;
       final AiAssistantResponseModel response = await _service.perguntar(
         request,
       );
 
-      if (!mounted) return;
+      if (!mounted || _sessaoPergunta != AuthService.sessionRevision) return;
       setState(() {
         _lastQuestion = question;
         _response = response;
@@ -516,7 +526,7 @@ class AiAssistantConversationBodyState
       _questionController.clear();
       _scrollToBottom();
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || _sessaoPergunta != AuthService.sessionRevision) return;
       setState(() {
         _error =
             AppLocalizations.of(context)?.aiAssistantError ??
@@ -597,19 +607,25 @@ class AiAssistantConversationBodyState
 
   Future<void> _sendFeedback(bool helped) async {
     if (_sendingFeedback || _feedbackSent) return;
+    if (!cidaFeedbackAllowed(_feedbackRevision, AuthService.sessionRevision)) {
+      return;
+    }
     if (_lastQuestion == null || _response == null) return;
 
     setState(() => _sendingFeedback = true);
     try {
       await _service.enviarFeedback(
-        AiAssistantFeedbackRequestModel(
-          pergunta: _lastQuestion!,
-          resposta: _response!.resposta,
-          util: helped,
-          comentario: null,
+        cidaFeedback(
+          question: _lastQuestion!,
+          answer: _response!.resposta,
+          useful: helped,
+          origin: _questionContext,
         ),
       );
-      if (!mounted) return;
+      if (!mounted ||
+          !cidaFeedbackAllowed(_feedbackRevision, AuthService.sessionRevision)) {
+        return;
+      }
       setState(() => _feedbackSent = true);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -621,7 +637,10 @@ class AiAssistantConversationBodyState
         ),
       );
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted ||
+          !cidaFeedbackAllowed(_feedbackRevision, AuthService.sessionRevision)) {
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -709,9 +728,12 @@ class AiAssistantConversationBodyState
   }
 
   void _startNewQuestion() {
-    if (_sending) return;
+    if (_sending || _sendingFeedback) return;
     HelpScope.of(context)?.current = null;
     setState(() {
+      _sessaoPergunta = null;
+      _feedbackRevision = null;
+      _questionContext = null;
       _lastQuestion = null;
       _response = null;
       _error = null;

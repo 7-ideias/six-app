@@ -76,6 +76,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpGuideClients => 'Customers';
 
   @override
+  String get helpGuideSuppliers => 'Suppliers';
+
+  @override
+  String get helpGuideCollaborators => 'Collaborators';
+
+  @override
+  String get helpGuidePurchases => 'Purchases';
+
+  @override
+  String get helpGuideSettings => 'Settings';
+
+  @override
+  String get helpGuideAccount => 'Account and access';
+
+  @override
+  String get helpGuideSupport => 'Support';
+
+  @override
   String get helpGuideFinance => 'Finances';
 
   @override
@@ -1387,6 +1405,24 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get helpGuideClients => 'Customers';
+
+  @override
+  String get helpGuideSuppliers => 'Suppliers';
+
+  @override
+  String get helpGuideCollaborators => 'Collaborators';
+
+  @override
+  String get helpGuidePurchases => 'Purchases';
+
+  @override
+  String get helpGuideSettings => 'Settings';
+
+  @override
+  String get helpGuideAccount => 'Account and access';
+
+  @override
+  String get helpGuideSupport => 'Support';
 
   @override
   String get helpGuideFinance => 'Finances';
