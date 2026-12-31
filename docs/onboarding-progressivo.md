@@ -46,3 +46,40 @@ concluir, volta para /app. O mobile usa navegação interna.
   retomada após interrupção, leitura do plano e entrega/abertura de push em
   dispositivos reais antes de habilitar a jornada.
 - O rollout permanece desativado por padrão; nenhuma alteração de permissão.
+
+
+## Homologação e personalização ampliada
+
+A preferência por empresa cobre 17 grupos de navegação: venda, assistência,
+consulta de vendas, compras, reservas, devoluções, caixa, produtos/serviços
+(incluindo categorias), estoque, catálogo virtual, etiquetas, clientes,
+fornecedores, colaboradores, desempenho e financeiro empresa/pessoal.
+
+Web: a árvore de navegação **já autorizada** é filtrada apenas para exibição.
+O roteador e as verificações de permissão continuam utilizando a árvore
+completa. O catálogo e os atalhos da Home também respeitam a preferência.
+Mobile: Atendimento, cartões internos da Gestão, ferramentas do catálogo
+e banners/atalhos da Home respeitam a preferência. A opção local de exibir
+todos restaura os módulos acessíveis sem alterar o cadastro da empresa.
+Configurações, autorizações, funções SUPER, indicadores e pendências
+operacionais permanecem fora da supressão. Relatórios não são apresentados
+como opção de personalização enquanto o destino estiver reservado.
+
+O ADMIN é o único que grava as preferências; colaboradores vinculados
+recebem a mesma apresentação, subordinada a suas permissões. A CIDA
+não conclui ausência de operações; ela informa ausência de registro de
+abertura do módulo no período observado.
+
+A perda da resposta da conclusão é reconciliada com GET autenticado e
+empresa esperada. Uma resposta legada sem empresa não confirma a
+conclusão progressiva. Após conflito, o usuário pode recarregar o
+rascunho salvo explicitamente, descartando as alterações locais.
+
+Validação local: contrato de 17 códigos Dart/Java e 51 rótulos traduzidos
+verificado, sete asserções de smoke test executadas. Análise direcionada
+dos novos componentes e testes sem erros, exceto a dependência image_picker
+ausente na análise do arquivo de configurações preexistente.
+O pub get offline continua bloqueado por firebase_messaging_web 4.2.1.
+O workflow de homologação isolado da branch não inclui deploy, publicação
+de artefato de distribuição nem merge. A validação em dispositivos reais
+(Android/iOS, push, temas e redes instáveis) continua necessária.

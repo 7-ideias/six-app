@@ -110,9 +110,10 @@ class _OnboardingInicialMobileScreenState
         .watch<OnboardingInicialProvider>();
     final OnboardingInicialModel? estado = provider.estado;
     if (estado == null) return const SizedBox.shrink();
-    if (estado.novoFluxo || _progressive) {
+    if (estado.novoFluxo || (_progressive && provider.mostrandoSucesso)) {
       _progressive = true;
       return OnboardingProgressiveMobile(
+        key: ValueKey(provider.revisaoRascunho),
         estado: estado,
         onCompleted: () => widget.onCompleted(context),
       );

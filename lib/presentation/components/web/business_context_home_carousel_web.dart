@@ -1,3 +1,5 @@
+import '../onboarding_shortcuts.dart';
+import '../../../data/models/onboarding_feature_catalog.dart';
 import '../../images/image_center.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -37,12 +39,15 @@ class BusinessContextHomeCarouselWeb extends StatelessWidget {
   Widget build(BuildContext context) {
     final HomeBannersProvider provider = context.watch<HomeBannersProvider>();
     final access = context.watch<ColaboradorAutorizacoesProvider>();
-    final visible = WebNavigationRegistry.activeItemsForPermissions(
-      WebNavigationPermissionAdapter.permissionsFor(access),
-      includeUnresolved: WebNavigationPermissionAdapter.includeUnresolvedFor(
-        access,
-      ),
-    ).expand((item) => item.flatten()).map((item) => item.destination).toSet();
+    final visible =
+        WebNavigationRegistry.activeItemsForPermissions(
+              WebNavigationPermissionAdapter.permissionsFor(access),
+              includeUnresolved:
+                  WebNavigationPermissionAdapter.includeUnresolvedFor(access),
+            )
+            .expand((item) => item.flatten())
+            .map((item) => item.destination)
+            .toSet();
     final WebThemeTokens tokens = WebThemeTokens.of(context);
     final HomeBannersModel? dados = provider.dados;
 
@@ -77,69 +82,101 @@ class BusinessContextHomeCarouselWeb extends StatelessWidget {
     if (dados.banners.isEmpty) return const SizedBox.shrink();
 
     final double physicalWidth =
-        MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context);
+        MediaQuery.sizeOf(context).width *
+        MediaQuery.devicePixelRatioOf(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                perfilNegocioText(context, 'homeTitle'),
-                style: TextStyle(
-                  color: tokens.primaryText,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-            const ImageSettings(compact:true,area:'HOME_WEB'),
-            if (dados.perfilNegocio.podeEditar)
-              OutlinedButton.icon(
-                onPressed: onConfigure,
-                icon: const Icon(Icons.tune_rounded, size: 17),
-                label: Text(perfilNegocioText(context, 'edit')),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            final double width = constraints.maxWidth >= 1080
-                ? (constraints.maxWidth - 36) / 4
-                : constraints.maxWidth >= 720
-                ? (constraints.maxWidth - 12) / 2
-                : constraints.maxWidth;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: dados.banners
-                  .map((BannerHomeModel banner) {
-                    final target = _destinations[banner.tema];
-                    final destination = visible.contains(target)
-                        ? target
-                        : null;
-                    return SizedBox(
-                      width: width,
-                      height: 225,
-                      child: _BannerCard(
-                        onTap: destination != null
-                            ? () => onOpen(destination)
-                            : null,
-                        url: destination != null
-                            ? Uri.parse(webDestinationRoutes[destination]!)
-                            : null,
-                        banner: banner,
-                        imageUrl: banner.imagemPara(physicalWidth),
+    return OnboardingShortcuts(
+      empresa: access.empresaIdCarregada,
+      builder: (context, hidden) {
+        final banners =
+            dados.banners
+                .where(
+                  (banner) =>
+                      !hidden.contains(
+                        OnboardingFeatureCatalog
+                            .webDestinations[_destinations[banner.tema]?.name],
                       ),
-                    );
-                  })
-                  .toList(growable: false),
-            );
-          },
-        ),
-      ],
+                )
+                .toList();
+        if (banners.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    perfilNegocioText(context, 'homeTitle'),
+                    style: TextStyle(
+                      color: tokens.primaryText,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                const ImageSettings(compact: true, area: 'HOME_WEB'),
+                if (dados.perfilNegocio.podeEditar)
+                  OutlinedButton.icon(
+                    onPressed: onConfigure,
+                    icon: const Icon(Icons.tune_rounded, size: 17),
+                    label: Text(perfilNegocioText(context, 'edit')),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final double width =
+                    constraints.maxWidth >= 1080
+                        ? (constraints.maxWidth - 36) / 4
+                        : constraints.maxWidth >= 720
+                        ? (constraints.maxWidth - 12) / 2
+                        : constraints.maxWidth;
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: banners
+                      .map((BannerHomeModel banner) {
+                        final target = _destinations[banner.tema];
+                        final destination =
+                            visible.contains(target) ? target : null;
+                        return SizedBox(
+                          width: width,
+                          height: 225,
+                          child: _BannerCard(
+                            onTap:
+                                destination != null
+                                    ? () {
+                                      final code =
+                                          OnboardingFeatureCatalog
+                                              .webDestinations[destination
+                                              .name];
+                                      if (code != null)
+                                        OnboardingShortcuts.registrar(
+                                          access.empresaIdCarregada,
+                                          code,
+                                        );
+                                      onOpen(destination);
+                                    }
+                                    : null,
+                            url:
+                                destination != null
+                                    ? Uri.parse(
+                                      webDestinationRoutes[destination]!,
+                                    )
+                                    : null,
+                            banner: banner,
+                            imageUrl: banner.imagemPara(physicalWidth),
+                          ),
+                        );
+                      })
+                      .toList(growable: false),
+                );
+              },
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -199,10 +236,7 @@ class _BannerCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    perfilNegocioText(
-                      context,
-                      'banner.${banner.tema}.title',
-                    ),
+                    perfilNegocioText(context, 'banner.${banner.tema}.title'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -255,10 +289,7 @@ class _BannerCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[
-            tokens.surfaceMuted,
-            const Color(0xFF0B2D63),
-          ],
+          colors: <Color>[tokens.surfaceMuted, const Color(0xFF0B2D63)],
         ),
       ),
       child: Align(

@@ -1,4 +1,6 @@
 import '../components/onboarding_shortcuts.dart';
+import '../../data/models/onboarding_feature_catalog.dart';
+import 'onboarding_feature_settings_mobile.dart';
 import 'package:sixpos/presentation/images/image_center.dart';
 import '../components/regras_frente_caixa.dart';
 import 'package:sixpos/presentation/components/operator_lock_settings.dart';
@@ -681,8 +683,7 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
               onTap: () {
                 final empresa = context.read<ColaboradorAutorizacoesProvider>().empresaIdCarregada;
                 if (empresa == null) return;
-                _navigateTo(context, Scaffold(appBar: AppBar(title: Text(shortcutText(context, 'Funcionalidades', 'Features', 'Funcionalidades'))),
-                  body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [OnboardingShortcutSettings(key: ValueKey(empresa), empresa: empresa)]))));
+                _navigateTo(context, OnboardingFeatureSettingsMobile(key: ValueKey(empresa), empresa: empresa));
               },
             ),
           ManagementSettingsItemData(

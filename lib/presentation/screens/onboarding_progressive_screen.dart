@@ -248,6 +248,11 @@ abstract class _OnboardingProgressiveScreenState
     final etapa = etapas.indexOf(draft?['etapa']?.toString() ?? '');
     if (etapa >= 0 && etapa < 6) _etapa = etapa;
     if (estado.identificacaoConcluida && _etapa == 1) _etapa = 2;
+    if (estado.fezOnboardingInicial && !estado.corrigirNomeDeGuerra) {
+      _etapa = 6;
+      _loaded = true;
+      _empresaId = estado.empresaId;
+    }
     final req = dados?['perfilNegocio'] as Map?;
     if (req?['perfil'] is Map) {
       final perfil = PerfilNegocioModel.fromJson(
@@ -279,6 +284,7 @@ abstract class _OnboardingProgressiveScreenState
           r?['thousandSeparator'] as String? ??
           config.formatting.thousandSeparator;
       _route();
+      if (_etapa == 6) return;
       context.read<LocaleSettingsProvider>().previewOnboardingLocale(_locale);
       _carregar();
     });
@@ -520,14 +526,51 @@ abstract class _OnboardingProgressiveScreenState
         ]);
       } catch (_) {}
     } catch (_) {
-      provider.mostrarSucesso(false);
-      if (mounted) {
-        _erro = tr(
-          'Não foi possível concluir. Tente novamente.',
-          'Could not finish. Try again.',
-          'No se pudo finalizar. Inténtalo de nuevo.',
-        );
+      // A response can be lost after the final write. Read the same tenant,
+      // rather than retrying a write against an already concluded draft.
+      var completed = false;
+      try {
+        completed = await provider.reconciliarConclusao(_empresaId!);
+      } catch (_) {}
+      if (mounted && completed) {
+        setState(() => _etapa = 6);
+        _route();
+        try {
+          await locale.carregarRegionalizacaoDaEmpresa();
+        } catch (_) {}
+      } else {
+        provider.mostrarSucesso(false);
+        if (mounted) {
+          _erro = tr(
+            'Não foi possível concluir. Tente novamente ou recarregue o progresso salvo.',
+            'Could not finish. Try again or reload saved progress.',
+            'No se pudo finalizar. Reintenta o recarga el progreso guardado.',
+          );
+        }
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reloadSaved() async {
+    final empresa = _empresaId;
+    if (_busy || empresa == null) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<OnboardingInicialProvider>().recarregarProgressivo(
+        empresa,
+      );
+    } catch (_) {
+      if (mounted)
+        setState(
+          () =>
+              _erro = tr(
+                'Não foi possível recarregar.',
+                'Could not reload.',
+                'No se pudo recargar.',
+              ),
+        );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -636,6 +679,17 @@ abstract class _OnboardingProgressiveScreenState
             ),
             const SizedBox(height: 12),
             if (_busy) const LinearProgressIndicator(),
+            if (_erro != null && _loaded && _etapa < 6)
+              TextButton(
+                onPressed: _busy ? null : _reloadSaved,
+                child: Text(
+                  tr(
+                    'Recarregar progresso salvo (descarta alterações locais)',
+                    'Reload saved progress (discards local changes)',
+                    'Recargar progreso guardado (descarta cambios locales)',
+                  ),
+                ),
+              ),
             if (!_loaded)
               FilledButton(
                 onPressed: _busy ? null : _carregar,

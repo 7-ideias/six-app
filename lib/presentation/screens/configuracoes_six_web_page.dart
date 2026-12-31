@@ -1,4 +1,5 @@
 import '../components/onboarding_shortcuts.dart';
+import '../components/web/onboarding_feature_settings_web.dart';
 import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/web/card_regra_operacional.dart';
@@ -1815,7 +1816,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
                 if (empresa == null) return;
                 showSixWebDialog<void>(context: context, builder: (_) => AlertDialog(
                   title: Text(shortcutText(context, 'Funcionalidades', 'Features', 'Funcionalidades')),
-                  content: SizedBox(width: 420, child: SingleChildScrollView(child: OnboardingShortcutSettings(key: ValueKey(empresa), empresa: empresa))),
+                  content: OnboardingFeatureSettingsWeb(key: ValueKey(empresa), empresa: empresa),
                 ));
               },
             )),

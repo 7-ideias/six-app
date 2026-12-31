@@ -112,9 +112,10 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
         .watch<OnboardingInicialProvider>();
     final OnboardingInicialModel? estado = provider.estado;
     if (estado == null) return const SizedBox.shrink();
-    if (estado.novoFluxo || _progressive) {
+    if (estado.novoFluxo || (_progressive && provider.mostrandoSucesso)) {
       _progressive = true;
       return OnboardingProgressiveWeb(
+        key: ValueKey(provider.revisaoRascunho),
         estado: estado,
         onCompleted: widget.onCompleted,
       );

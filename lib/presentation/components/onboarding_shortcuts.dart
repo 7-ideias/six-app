@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/services/onboarding_inicial_service.dart';
+import '../../data/models/onboarding_feature_catalog.dart';
+import '../../l10n/six_i18n.dart';
 
 /// The preference affects shortcuts only, never access permissions or records.
 class OnboardingShortcuts extends StatefulWidget {
@@ -14,7 +16,8 @@ class OnboardingShortcuts extends StatefulWidget {
   static final changes = ValueNotifier<String?>(null);
 
   static void registrar(String? empresa, String atalho) {
-    if (empresa == null) return;
+    if (empresa == null || !OnboardingFeatureCatalog.codes.contains(atalho))
+      return;
     final service = OnboardingInicialService();
     unawaited(
       service
@@ -94,179 +97,162 @@ String shortcutText(BuildContext context, String pt, String en, String es) {
       : pt;
 }
 
-class OnboardingShortcutSettings extends StatefulWidget {
-  const OnboardingShortcutSettings({super.key, required this.empresa});
-  final String empresa;
-
+/// The platform supplies its own visible layout and toggle. This widget only
+/// manages tenant-scoped visibility and temporary expansion.
+class OnboardingModuleVisibility extends StatefulWidget {
+  const OnboardingModuleVisibility({
+    super.key,
+    required this.empresa,
+    required this.builder,
+  });
+  final String? empresa;
+  final Widget Function(BuildContext, Set<String>, bool, VoidCallback) builder;
   @override
-  State<OnboardingShortcutSettings> createState() =>
-      _OnboardingShortcutSettingsState();
+  State<OnboardingModuleVisibility> createState() =>
+      _OnboardingModuleVisibilityState();
 }
 
-class _OnboardingShortcutSettingsState
-    extends State<OnboardingShortcutSettings> {
-  final _service = OnboardingInicialService();
-  Set<String> _hidden = {}, _suggestions = {};
-  bool _loaded = false, _busy = false, _error = false;
-  bool? _reminderOff;
-
-  String tr(String pt, String en, String es) =>
-      shortcutText(context, pt, en, es);
-
+class _OnboardingModuleVisibilityState
+    extends State<OnboardingModuleVisibility> {
+  bool showAll = false;
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didUpdateWidget(OnboardingModuleVisibility oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.empresa != oldWidget.empresa) showAll = false;
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _busy = true;
-      _error = false;
-    });
+  @override
+  Widget build(BuildContext context) => OnboardingShortcuts(
+    empresa: widget.empresa,
+    builder:
+        (context, hidden) => widget.builder(
+          context,
+          hidden,
+          showAll,
+          () => setState(() => showAll = !showAll),
+        ),
+  );
+}
+
+String moduleLabel(BuildContext context, String code) =>
+    context.t(OnboardingFeatureCatalog.labelKeys[code] ?? code);
+String moduleGroupLabel(BuildContext context, String group) =>
+    context.t('web.navigation.$group');
+String moduleToggleLabel(BuildContext context, bool showAll) =>
+    showAll
+        ? shortcutText(
+          context,
+          'Exibir apenas escolhidos',
+          'Show selected only',
+          'Mostrar solo elegidos',
+        )
+        : shortcutText(
+          context,
+          'Exibir todos os módulos',
+          'Show all modules',
+          'Mostrar todos los módulos',
+        );
+String moduleHelp(BuildContext context) => shortcutText(
+  context,
+  'Escolha os módulos que aparecem primeiro. Os demais continuam disponíveis em Exibir todos; permissões e pendências não mudam.',
+  'Choose which modules are shown first. The others remain available with Show all; permissions and pending items do not change.',
+  'Elige los módulos que aparecen primero. Los demás siguen disponibles en Mostrar todos; los permisos y pendientes no cambian.',
+);
+String moduleSuggestion(BuildContext context) => shortcutText(
+  context,
+  'CIDA: não há registro de abertura deste módulo no período observado. Isso não significa ausência de operações.',
+  'CIDA: no opening was recorded for this module during the observed period. This does not mean there were no operations.',
+  'CIDA: no se registró la apertura de este módulo durante el periodo observado. Esto no significa que no hubo operaciones.',
+);
+
+/// Single state/API implementation for the independently composed settings pages.
+class OnboardingFeatureSettingsController extends ChangeNotifier {
+  OnboardingFeatureSettingsController(this.empresa);
+  final String empresa;
+  final _service = OnboardingInicialService();
+  Set<String> hidden = {}, suggestions = {};
+  bool loaded = false, busy = false, error = false, saved = false;
+  bool? reminderOff;
+  bool _disposed = false;
+
+  void _changed() {
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> load() async {
+    busy = true;
+    error = false;
+    saved = false;
+    _changed();
     try {
-      final data = await _service.extra(widget.empresa, 'funcionalidades');
-      final reminders = await _service.extra(widget.empresa, 'lembretes');
-      if (mounted)
-        setState(() {
-          _hidden = Set<String>.from(data['ocultos'] as List? ?? []);
-          _suggestions = Set<String>.from(data['sugestoes'] as List? ?? []);
-          _reminderOff = reminders['desativado'] == true;
-          _loaded = true;
-        });
+      final data = await _service.extra(empresa, 'funcionalidades');
+      final reminders = await _service.extra(empresa, 'lembretes');
+      if (_disposed) return;
+      hidden = Set<String>.from(data['ocultos'] as List? ?? []);
+      suggestions = Set<String>.from(data['sugestoes'] as List? ?? []);
+      reminderOff = reminders['desativado'] == true;
+      loaded = true;
     } catch (_) {
-      if (mounted) setState(() => _error = true);
+      error = true;
     } finally {
-      if (mounted) setState(() => _busy = false);
+      busy = false;
+      _changed();
     }
   }
 
-  Future<void> _save() async {
-    setState(() {
-      _busy = true;
-      _error = false;
-    });
+  void setVisible(String code, bool visible) {
+    if (visible) {
+      hidden.remove(code);
+    } else {
+      hidden.add(code);
+    }
+    saved = false;
+    _changed();
+  }
+
+  void setReminder(bool enabled) {
+    reminderOff = !enabled;
+    saved = false;
+    _changed();
+  }
+
+  void showAll() {
+    hidden.clear();
+    saved = false;
+    _changed();
+  }
+
+  Future<void> save() async {
+    if (busy || !loaded) return;
+    busy = true;
+    error = false;
+    saved = false;
+    _changed();
     try {
       await _service.extra(
-        widget.empresa,
+        empresa,
         'funcionalidades',
-        body: {'ocultos': _hidden.toList()},
+        body: {'ocultos': hidden.toList()},
       );
-      OnboardingShortcuts.atualizar(widget.empresa);
+      OnboardingShortcuts.atualizar(empresa);
       await _service.extra(
-        widget.empresa,
+        empresa,
         'lembretes',
-        body: {'desativado': _reminderOff},
+        body: {'desativado': reminderOff},
       );
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              tr(
-                'Preferências salvas',
-                'Preferences saved',
-                'Preferencias guardadas',
-              ),
-            ),
-          ),
-        );
+      saved = true;
     } catch (_) {
-      if (mounted) setState(() => _error = true);
+      error = true;
     } finally {
-      if (mounted) setState(() => _busy = false);
+      busy = false;
+      _changed();
     }
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _service.dispose();
     super.dispose();
   }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(
-        tr(
-          'Atalhos da página inicial',
-          'Home shortcuts',
-          'Accesos directos de inicio',
-        ),
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      Text(
-        tr(
-          'As operações, permissões e pendências continuam disponíveis.',
-          'Operations, permissions and pending items remain accessible.',
-          'Las operaciones, permisos y pendientes siguen disponibles.',
-        ),
-      ),
-      if (_busy) const LinearProgressIndicator(),
-      if (_error)
-        TextButton(
-          onPressed: _busy ? null : _load,
-          child: Text(
-            tr('Falha. Recarregar', 'Failed. Reload', 'Error. Recargar'),
-          ),
-        ),
-      if (_loaded) ...[
-        for (final item
-            in {
-              'VENDA': tr('Nova venda', 'New sale', 'Nueva venta'),
-              'ASSISTENCIA': tr(
-                'Nova assistência',
-                'New repair',
-                'Nueva reparación',
-              ),
-            }.entries)
-          SwitchListTile(
-            value: !_hidden.contains(item.key),
-            onChanged:
-                _busy
-                    ? null
-                    : (v) => setState(() {
-                      if (v) {
-                        _hidden.remove(item.key);
-                      } else {
-                        _hidden.add(item.key);
-                      }
-                    }),
-            title: Text(item.value),
-            subtitle:
-                _suggestions.contains(item.key)
-                    ? Text(
-                      tr(
-                        'CIDA: este atalho não foi aberto no período observado. Você pode ocultá-lo.',
-                        'CIDA: this shortcut was not opened during the observed period. You can hide it.',
-                        'CIDA: este acceso no se abrió durante el período observado. Puedes ocultarlo.',
-                      ),
-                    )
-                    : null,
-          ),
-        SwitchListTile(
-          value: _reminderOff == false,
-          onChanged: _busy ? null : (v) => setState(() => _reminderOff = !v),
-          title: Text(
-            tr(
-              'Lembretes da configuração inicial',
-              'Initial setup reminders',
-              'Recordatorios de configuración inicial',
-            ),
-          ),
-        ),
-        FilledButton(
-          onPressed: _busy ? null : _save,
-          child: Text(
-            tr(
-              'Salvar preferências',
-              'Save preferences',
-              'Guardar preferencias',
-            ),
-          ),
-        ),
-      ],
-    ],
-  );
 }

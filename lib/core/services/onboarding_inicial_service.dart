@@ -26,6 +26,22 @@ class OnboardingInicialService {
     return _decode(response);
   }
 
+  Future<OnboardingInicialModel> buscarProgressivo(String empresa) async {
+    final revision = AuthService.sessionRevision;
+    final response = await _client.get(
+      _uri,
+      headers: await _headers(contentType: false, empresaEsperada: empresa),
+    );
+    if (revision != AuthService.sessionRevision) {
+      throw const OnboardingInicialException(statusCode: 409);
+    }
+    final model = _decode(response);
+    if (model.empresaId != null && model.empresaId != empresa) {
+      throw const OnboardingInicialException(statusCode: 409);
+    }
+    return model;
+  }
+
   Future<OnboardingInicialModel> concluir(
     ConcluirOnboardingInicialRequest request,
   ) async {

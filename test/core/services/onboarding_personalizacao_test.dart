@@ -5,6 +5,7 @@ import 'package:http/testing.dart';
 import 'package:sixpos/core/services/auth_service.dart';
 import 'package:sixpos/core/services/onboarding_inicial_service.dart';
 import 'package:sixpos/data/models/pdv_selecao_assets.dart';
+import 'package:sixpos/providers/onboarding_inicial_provider.dart';
 
 class _Auth extends Fake implements AuthService {
   @override
@@ -54,6 +55,42 @@ void main() {
       throwsA(isA<OnboardingInicialException>()),
     );
   });
+
+  test('reconcilia conclusão confirmada e não repete escrita', () async {
+    final service = OnboardingInicialService(
+      authService: _Auth(),
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        return http.Response(
+          '{"empresaId":"empresa","fezOnboardingInicial":true,"novoFluxo":false}',
+          200,
+        );
+      }),
+    );
+    addTearDown(service.dispose);
+    final provider = OnboardingInicialProvider(service: service);
+    addTearDown(provider.dispose);
+    expect(await provider.reconciliarConclusao('empresa'), isTrue);
+    expect(provider.mostrandoSucesso, isTrue);
+    expect(provider.estado?.fezOnboardingInicial, isTrue);
+  });
+
+  test(
+    'resposta legada sem empresa não confirma conclusão progressiva',
+    () async {
+      final service = OnboardingInicialService(
+        authService: _Auth(),
+        client: MockClient(
+          (_) async => http.Response('{"fezOnboardingInicial":true}', 200),
+        ),
+      );
+      addTearDown(service.dispose);
+      final provider = OnboardingInicialProvider(service: service);
+      addTearDown(provider.dispose);
+      expect(await provider.reconciliarConclusao('empresa'), isFalse);
+      expect(provider.mostrandoSucesso, isFalse);
+    },
+  );
 
   test('imagens aceitam somente chaves conhecidas e URLs seguras', () {
     final images = pdvSelecaoUrls(

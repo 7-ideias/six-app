@@ -13,6 +13,9 @@ class OnboardingInicialProvider extends ChangeNotifier {
   bool _carregando = false;
   bool _salvando = false;
   bool _mostrarSucesso = false;
+  int _revisaoRascunho = 0;
+  int get revisaoRascunho => _revisaoRascunho;
+  bool get mostrandoSucesso => _mostrarSucesso;
   Object? _erro;
 
   OnboardingInicialModel? get estado => _estado;
@@ -88,6 +91,28 @@ class OnboardingInicialProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> reconciliarConclusao(String empresa) async {
+    final estado = await _service.buscarProgressivo(empresa);
+    if (estado.empresaId != empresa ||
+        !estado.fezOnboardingInicial ||
+        estado.corrigirNomeDeGuerra) {
+      return false;
+    }
+    _estado = estado;
+    _mostrarSucesso = true;
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> recarregarProgressivo(String empresa) async {
+    final estado = await _service.buscarProgressivo(empresa);
+    _estado = estado;
+    _mostrarSucesso =
+        estado.fezOnboardingInicial && !estado.corrigirNomeDeGuerra;
+    _revisaoRascunho++;
+    notifyListeners();
+  }
+
   Future<Map<String, dynamic>> buscarConfiguracaoOrigem(
     String empresa,
     String origem,
@@ -107,6 +132,7 @@ class OnboardingInicialProvider extends ChangeNotifier {
 
   void limpar() {
     _mostrarSucesso = false;
+    _revisaoRascunho++;
     _estado = null;
     _carregando = false;
     _salvando = false;

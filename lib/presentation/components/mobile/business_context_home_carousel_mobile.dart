@@ -1,3 +1,5 @@
+import '../onboarding_shortcuts.dart';
+import '../../../providers/colaborador_autorizacoes_provider.dart';
 import '../../images/image_center.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -53,62 +55,92 @@ class BusinessContextHomeCarouselMobile extends StatelessWidget {
     if (dados.banners.isEmpty) return const SizedBox.shrink();
 
     final double physicalWidth =
-        MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context);
+        MediaQuery.sizeOf(context).width *
+        MediaQuery.devicePixelRatioOf(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
+    final empresa =
+        context.watch<ColaboradorAutorizacoesProvider?>()?.empresaIdCarregada;
+    const codes = {
+      'FINANCEIRO': 'FINANCEIRO_EMPRESA',
+      'VENDAS': 'CONSULTA_VENDAS',
+      'REPAROS': 'ASSISTENCIA',
+      'COMUNICACAO': 'CLIENTES',
+    };
+    return OnboardingShortcuts(
+      empresa: empresa,
+      builder: (context, hidden) {
+        final banners =
+            dados.banners
+                .where((banner) => !hidden.contains(codes[banner.tema]))
+                .toList();
+        if (banners.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Expanded(
-              child: Text(
-                perfilNegocioText(context, 'homeTitle'),
-                style: TextStyle(
-                  color: colors.titleText,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-            const ImageSettings(compact:true,area:'HOME_MOBILE'),
-            if (dados.perfilNegocio.podeEditar)
-              TextButton.icon(
-                onPressed: onConfigure,
-                icon: const Icon(Icons.tune_rounded, size: 17),
-                label: Text(perfilNegocioText(context, 'edit')),
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.accent,
-                  backgroundColor: colors.softAccentSurface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: colors.border),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    perfilNegocioText(context, 'homeTitle'),
+                    style: TextStyle(
+                      color: colors.titleText,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ),
+                const ImageSettings(compact: true, area: 'HOME_MOBILE'),
+                if (dados.perfilNegocio.podeEditar)
+                  TextButton.icon(
+                    onPressed: onConfigure,
+                    icon: const Icon(Icons.tune_rounded, size: 17),
+                    label: Text(perfilNegocioText(context, 'edit')),
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.accent,
+                      backgroundColor: colors.softAccentSurface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(color: colors.border),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 220,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.only(right: 8),
+                itemCount: banners.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (BuildContext context, int index) {
+                  final BannerHomeModel banner = banners[index];
+                  return SizedBox(
+                    width:
+                        MediaQuery.sizeOf(
+                          context,
+                        ).width.clamp(280, 338).toDouble(),
+                    child: _BannerCard(
+                      onTap:
+                          actions[banner.tema] == null
+                              ? null
+                              : () {
+                                final code = codes[banner.tema];
+                                if (code != null)
+                                  OnboardingShortcuts.registrar(empresa, code);
+                                actions[banner.tema]!();
+                              },
+                      banner: banner,
+                      imageUrl: banner.imagemPara(physicalWidth),
+                    ),
+                  );
+                },
               ),
+            ),
           ],
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 220,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(right: 8),
-            itemCount: dados.banners.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (BuildContext context, int index) {
-              final BannerHomeModel banner = dados.banners[index];
-              return SizedBox(
-                width: MediaQuery.sizeOf(context).width.clamp(280, 338).toDouble(),
-                child: _BannerCard(
-                  onTap: actions[banner.tema],
-                  banner: banner,
-                  imageUrl: banner.imagemPara(physicalWidth),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -123,11 +155,7 @@ class _HomeBannersShimmer extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const SixVisualAssetShimmer(
-          width: 156,
-          height: 18,
-          borderRadius: 999,
-        ),
+        const SixVisualAssetShimmer(width: 156, height: 18, borderRadius: 999),
         const SizedBox(height: 12),
         SizedBox(
           height: 220,
@@ -136,12 +164,11 @@ class _HomeBannersShimmer extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             itemCount: 2,
             separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (_, __) => SizedBox(
-              width: cardWidth,
-              child: const SixVisualAssetShimmer(
-                borderRadius: 22,
-              ),
-            ),
+            itemBuilder:
+                (_, __) => SizedBox(
+                  width: cardWidth,
+                  child: const SixVisualAssetShimmer(borderRadius: 22),
+                ),
           ),
         ),
       ],
@@ -176,9 +203,7 @@ class _BannerCard extends StatelessWidget {
               SixCachedNetworkImage(
                 imageUrl: imageUrl!,
                 fit: BoxFit.cover,
-                placeholder: const SixVisualAssetShimmer(
-                  borderRadius: 22,
-                ),
+                placeholder: const SixVisualAssetShimmer(borderRadius: 22),
                 errorBuilder: (_, __, ___) => _fallback(context),
               )
             else
@@ -205,10 +230,7 @@ class _BannerCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    perfilNegocioText(
-                      context,
-                      'banner.${banner.tema}.title',
-                    ),
+                    perfilNegocioText(context, 'banner.${banner.tema}.title'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -261,10 +283,7 @@ class _BannerCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[
-            colors.primary,
-            colors.secondary,
-          ],
+          colors: <Color>[colors.primary, colors.secondary],
         ),
       ),
       child: Align(

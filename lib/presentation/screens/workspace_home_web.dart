@@ -1137,15 +1137,15 @@ class _QuickActions extends StatelessWidget {
           label: context.t('web.navigation.operations.technicalService'),
           onPressed: () { OnboardingShortcuts.registrar(empresa, "ASSISTENCIA"); onNewTechnicalService(); },
         ),
-      if (permissions.contains(WebNavigationPermission.podeEstornarRecebimentos) ||
-          permissions.contains(WebNavigationPermission.podeReceberNoCaixa))
+      if (!hidden.contains("CAIXA") && (permissions.contains(WebNavigationPermission.podeEstornarRecebimentos) ||
+          permissions.contains(WebNavigationPermission.podeReceberNoCaixa)))
         _QuickActionEntry(
           keySuffix: 'cash',
           icon: Icons.payments_outlined,
           label: _text(context, 'workspaceHome.quickAction.cash', 'Caixa'),
-          onPressed: onOpenCash,
+          onPressed: () { OnboardingShortcuts.registrar(empresa, "CAIXA"); onOpenCash(); },
         ),
-      if (permissions.contains(WebNavigationPermission.podeAcessarFinanceiro))
+      if (!hidden.contains("FINANCEIRO_EMPRESA") && permissions.contains(WebNavigationPermission.podeAcessarFinanceiro))
         _QuickActionEntry(
           keySuffix: 'financial-agenda',
           icon: Icons.event_note_outlined,
@@ -1154,7 +1154,7 @@ class _QuickActions extends StatelessWidget {
             'workspaceHome.quickAction.financialAgenda',
             'Agenda financeira',
           ),
-          onPressed: onOpenFinancialAgenda,
+          onPressed: () { OnboardingShortcuts.registrar(empresa, "FINANCEIRO_EMPRESA"); onOpenFinancialAgenda(); },
         ),
     ];
 
