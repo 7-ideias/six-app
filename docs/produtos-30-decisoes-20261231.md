@@ -42,6 +42,7 @@ Registro de escopo para ambos os repositórios. A implementação está em andam
 - 23: campos fiscais brasileiros vazios não aparecem em empresas de outros países; dados legados não são ocultados quando preenchidos.
 - 25: rascunho automático a cada 15 segundos para cadastro normal de produto com nome e alterações, sem salvar produto definitivo; restauração da seção, sinalização de sucesso/falha e descarte explícito. Backend não reabre rascunhos excluídos. Ainda falta homologar concorrência de sessões e cadastros especiais.
 - 26: revisão existente também no final do formulário progressivo mobile; revisão diferencial integral pendente.
+- 28: duplicação seletiva a partir de produto existente com identidade nova, sem copiar códigos, estoque, custo, autorização, publicação, arquivos ou links digitais; seleção de comercial (preço), características e fiscal brasileiro. Fotos e composição de kits/variações não são copiadas nesta implementação; teste de exclusões incluído.
 - Testes escritos: filtro de histórico comercial, traduções e renderização de campos autorizados. Não executados neste ambiente.
 - UX aplicada nesta etapa: Jakob (fluxos existentes), Fitts (atalho Fotos), Tesler (rascunho separado de cadastro definitivo), Hick e divulgação progressiva (histórico sob demanda, fiscal regional), prevenção de erros e feedback de salvamento. Aplicação não implica conformidade comprovada.
 

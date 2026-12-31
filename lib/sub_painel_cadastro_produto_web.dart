@@ -20,6 +20,7 @@ import 'package:sixpos/presentation/components/validacao_codigo_produto.dart';
 import 'package:sixpos/presentation/components/web/six_web_animated_dialog.dart';
 import 'package:sixpos/presentation/components/produto_markup.dart';
 import 'package:sixpos/presentation/components/historico_comercial_produto.dart';
+import 'package:sixpos/presentation/components/duplicar_produto_seletivo.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/presentation/components/nova_categoria_produto_dialog.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -4345,6 +4346,16 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     }
   }
 
+  Future<void> _duplicarProdutoSeletivo() async {
+    if (_ocupadoNaSaida || !_isModoEdicao) return;
+    final acesso = context.read<ColaboradorAutorizacoesProvider?>();
+    if (acesso != null && !acesso.podeCadastrarTipo(_tipoSelecionado)) return;
+    final copia = await escolherCopiaProduto(context, _recarregado ?? widget.produtoParaEdicao!,
+      fiscal: context.read<LocaleSettingsProvider>().countryCode.toUpperCase() == 'BR');
+    if (!mounted || copia == null) return;
+    await showSubPainelCadastroProduto(context, _rotulo('duplicate'), produtoParaEdicao: copia, tipoInicial: copia.tipoProduto);
+  }
+
   int _secaoProduto = 0;
   final List<GlobalKey> _ancorasProduto =
       List<GlobalKey>.generate(7, (_) => GlobalKey());
@@ -4689,6 +4700,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                   icon: const Icon(Icons.photo_library_outlined),
                   label: Text(context.t('produto.sections.photos'))),
                 _estruturaProduto(),
+                if (_isModoEdicao && (context.watch<ColaboradorAutorizacoesProvider?>()?.podeCadastrarTipo(_tipoSelecionado) ?? true))
+                  OutlinedButton.icon(onPressed: _ocupadoNaSaida ? null : _duplicarProdutoSeletivo,
+                    icon: const Icon(Icons.content_copy), label: Text(context.t('produto.sections.duplicate'))),
               ]),
               _secaoAncorada(1, [_comercialCatalogo(incluirEstoque: false),
                   if (_isModoEdicao) OutlinedButton.icon(

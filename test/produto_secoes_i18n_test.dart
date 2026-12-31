@@ -6,7 +6,7 @@ void main() {
     const keys = ['title', 'identification', 'commercial', 'photos',
       'stock', 'details', 'fiscal', 'settings', 'stockDisabled', 'nameEntered', 'priceMissing', 'photoCount',
       'inherited', 'custom', 'dataEntered', 'draftSaving', 'draftSaved', 'draftFailed',
-      'history', 'historyEmpty', 'fiscalNotApplicable'];
+      'history', 'historyEmpty', 'fiscalNotApplicable', 'duplicate', 'duplicateHelp'];
     for (final idioma in ['pt', 'en', 'es']) {
       for (final chave in keys) {
         expect(interfaceMessages[idioma]?['produto.sections.$chave'],
