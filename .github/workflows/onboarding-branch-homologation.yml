@@ -1,0 +1,53 @@
+name: Homologação isolada do onboarding
+on:
+  push:
+    branches: [feature/20261231-onboarding-progressivo]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  flutter:
+    if: github.ref == 'refs/heads/feature/20261231-onboarding-progressivo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Análise da jornada e personalização
+        run: >
+          flutter analyze --no-pub --no-fatal-infos
+          lib/presentation/screens/onboarding_inicial_web_page.dart
+          lib/presentation/screens/onboarding_inicial_mobile_screen.dart
+          lib/presentation/screens/onboarding_progressive_screen.dart
+          lib/presentation/screens/onboarding_feature_settings_mobile.dart
+          lib/presentation/components/web/onboarding_feature_settings_web.dart
+          lib/presentation/components/onboarding_shortcuts.dart
+          lib/presentation/navigation/web_navigation_personalization.dart
+          lib/presentation/layouts/authenticated_web_shell.dart
+          lib/presentation/screens/atendimento_mobile_screen.dart
+          lib/presentation/screens/gestao_mobile_screen.dart
+          lib/presentation/screens/produto_dashboard_web_page.dart
+          lib/presentation/screens/catalog_health_mobile_screen.dart
+          lib/providers/onboarding_inicial_provider.dart
+          lib/core/services/onboarding_inicial_service.dart
+      - name: Testes de jornada, recuperação, preferências e permissões
+        run: >
+          flutter test --no-pub
+          test/data/models/onboarding_progressivo_model_test.dart
+          test/core/services/onboarding_personalizacao_test.dart
+          test/presentation/navigation/web_navigation_personalization_test.dart
+          test/presentation/navigation/web_navigation_registry_test.dart
+          test/presentation/navigation/web_navigation_permission_adapter_test.dart
+          test/presentation/navigation/web_public_onboarding_handoff_test.dart
+          test/presentation/screens/onboarding_inicial_jornada_test.dart
+          test/presentation/screens/atendimento_mobile_screen_test.dart
+          test/presentation/screens/gestao_mobile_screen_test.dart
+          test/presentation/screens/workspace_home_web_test.dart
+          test/core/services/push_destination_resolver_test.dart
+          test/core/services/push_navigation_service_test.dart
+          test/providers/authenticated_locale_fallback_test.dart

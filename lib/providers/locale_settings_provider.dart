@@ -181,8 +181,9 @@ class LocaleSettingsProvider extends ChangeNotifier
       final config = _regionalizacaoService.converterResponseParaDominio(
         response,
       );
-      final previous =
-          ConfiguracaoRegionalizacaoMapper.toRequest(_companyConfig).toJson();
+      final previous = ConfiguracaoRegionalizacaoMapper.toRequest(
+        _companyConfig,
+      ).toJson();
       final next = ConfiguracaoRegionalizacaoMapper.toRequest(config).toJson();
       if (!hasActiveCompany ||
           !mapEquals(previous, next) ||
@@ -333,6 +334,14 @@ class LocaleSettingsProvider extends ChangeNotifier
     await _loadTranslations(currentLocale, force: true);
   }
 
+  /// Prévia efêmera durante a configuração inicial; não altera a preferência persistida.
+  Future<void> previewOnboardingLocale(Locale locale) async {
+    if (_closed) return;
+    _userOverrideLocale = _sanitizeLocale(locale);
+    notifyListeners();
+    await _loadTranslations(currentLocale, force: true);
+  }
+
   Future<void> setUserLocale(Locale locale) async {
     if (hasActiveCompany || _closed) return;
     final sanitized = _sanitizeLocale(locale);
@@ -388,10 +397,9 @@ class LocaleSettingsProvider extends ChangeNotifier
     if (negative) text = text.substring(1);
     final parts = text.split(decimalSeparator);
     if (parts.length > 2 || parts.first.isEmpty) return null;
-    final groups =
-        thousandSeparator.isEmpty
-            ? [parts.first]
-            : parts.first.split(thousandSeparator);
+    final groups = thousandSeparator.isEmpty
+        ? [parts.first]
+        : parts.first.split(thousandSeparator);
     final digits = RegExp(r'^\d+$');
     if (!digits.hasMatch(groups.first)) return null;
     if (groups.length > 1 &&
@@ -425,8 +433,9 @@ class LocaleSettingsProvider extends ChangeNotifier
 
   String editableNumber(num value, {int precision = 10}) {
     final raw = value.toStringAsFixed(precision);
-    final trimmed =
-        raw.contains('.') ? raw.replaceFirst(RegExp(r'\.?0+$'), '') : raw;
+    final trimmed = raw.contains('.')
+        ? raw.replaceFirst(RegExp(r'\.?0+$'), '')
+        : raw;
     return trimmed.replaceAll('.', decimalSeparator);
   }
 
@@ -440,21 +449,19 @@ class LocaleSettingsProvider extends ChangeNotifier
     final shortest = value.abs().toString();
     final raw =
         !shortest.contains('e') && shortest.split('.').last.length <= maxDigits
-            ? shortest
-            : value.abs().toStringAsFixed(maxDigits);
-    final significant =
-        raw.contains('.')
-            ? raw.split('.').last.replaceFirst(RegExp(r'0+$'), '').length
-            : 0;
+        ? shortest
+        : value.abs().toStringAsFixed(maxDigits);
+    final significant = raw.contains('.')
+        ? raw.split('.').last.replaceFirst(RegExp(r'0+$'), '').length
+        : 0;
     final casasDecimais = significant > minimum ? significant : minimum;
     final String normalizado = value.toStringAsFixed(casasDecimais);
     final bool negativo = normalizado.startsWith('-');
     final List<String> partes = normalizado.replaceFirst('-', '').split('.');
     final String inteiro = _aplicarSeparadorDeMilhar(partes.first);
-    final String decimal =
-        casasDecimais > 0 && partes.length > 1
-            ? '$decimalSeparator${partes[1]}'
-            : '';
+    final String decimal = casasDecimais > 0 && partes.length > 1
+        ? '$decimalSeparator${partes[1]}'
+        : '';
 
     return '${negativo ? '-' : ''}$inteiro$decimal';
   }
@@ -547,9 +554,8 @@ class LocaleSettingsProvider extends ChangeNotifier
       'zł',
     };
 
-    final ordered =
-        markers.where((m) => m.isNotEmpty).toList()
-          ..sort((a, b) => b.length.compareTo(a.length));
+    final ordered = markers.where((m) => m.isNotEmpty).toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
     for (final String marker in ordered) {
       cleaned = cleaned.replaceAll(
         RegExp(RegExp.escape(marker), caseSensitive: false),
@@ -612,12 +618,11 @@ class LocaleSettingsProvider extends ChangeNotifier
     value = CompanyTime.forDisplay(value, timeZone);
     if (timeFormat.toLowerCase() == '12h') {
       final bool afternoon = value.hour >= 12;
-      final int hour12 =
-          value.hour == 0
-              ? 12
-              : value.hour > 12
-              ? value.hour - 12
-              : value.hour;
+      final int hour12 = value.hour == 0
+          ? 12
+          : value.hour > 12
+          ? value.hour - 12
+          : value.hour;
       return '${_twoDigits(hour12)}:${_twoDigits(value.minute)} ${afternoon ? 'PM' : 'AM'}';
     }
 

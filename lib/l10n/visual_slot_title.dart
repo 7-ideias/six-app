@@ -3,6 +3,25 @@ import '../data/models/admin_visual_assets_models.dart';
 import 'six_i18n.dart';
 
 String visualSlotTitle(BuildContext context, AdminVisualAssetSlotPanel slot) {
+  if (slot.slot.startsWith('ONBOARDING_')) {
+    const stages = {
+      'LANGUAGE': ['Idioma', 'Language', 'Idioma'],
+      'IDENTITY': ['Identificação', 'Identity', 'Identificación'],
+      'BUSINESS': ['Empresa', 'Business', 'Empresa'],
+      'ACTIVITIES': ['Atividades', 'Activities', 'Actividades'],
+      'REGION': ['Região', 'Region', 'Región'],
+      'REVIEW': ['Revisão', 'Review', 'Revisión'],
+      'SUCCESS': ['Conclusão', 'Completion', 'Finalización'],
+    };
+    final label = stages[slot.slot.split('_').last];
+    final lang = Localizations.localeOf(context).languageCode;
+    if (label != null)
+      return "${slot.slot.contains('_WEB_') ? 'Web' : 'Mobile'} · Onboarding · ${label[lang == 'en'
+          ? 1
+          : lang == 'es'
+          ? 2
+          : 0]}";
+  }
   if (slot.slot == 'CONNECTION_WEB') return context.t('link.artWeb');
   if (slot.slot == 'CONNECTION_MOBILE') return context.t('link.artMobile');
   if (const {

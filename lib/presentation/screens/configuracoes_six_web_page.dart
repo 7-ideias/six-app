@@ -1,3 +1,5 @@
+import '../components/onboarding_shortcuts.dart';
+import '../components/web/onboarding_feature_settings_web.dart';
 import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import '../components/web/card_regra_operacional.dart';
@@ -1803,7 +1805,22 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
         final acesso = context.watch<ColaboradorAutorizacoesProvider>();
         return acesso.ehAdministrador ? RegrasFrenteCaixa(key: ValueKey(acesso.empresaIdCarregada)) : const SizedBox.shrink();
       case SecaoConfiguracaoSix.perfilNegocio:
-        return PerfilNegocioSettingsSection(
+        final acessoPerfil = context.watch<ColaboradorAutorizacoesProvider>();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (acessoPerfil.ehAdministrador && acessoPerfil.empresaIdCarregada != null)
+            Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(
+              icon: const Icon(Icons.tune),
+              label: Text(shortcutText(context, 'Funcionalidades', 'Features', 'Funcionalidades')),
+              onPressed: () {
+                final empresa = acessoPerfil.empresaIdCarregada;
+                if (empresa == null) return;
+                showSixWebDialog<void>(context: context, builder: (_) => AlertDialog(
+                  title: Text(shortcutText(context, 'Funcionalidades', 'Features', 'Funcionalidades')),
+                  content: OnboardingFeatureSettingsWeb(key: ValueKey(empresa), empresa: empresa),
+                ));
+              },
+            )),
+          PerfilNegocioSettingsSection(
           onFinished: (saved) {
             setState(() => _diretorioAberto = true);
             if (saved) {
@@ -1812,7 +1829,7 @@ class _ConfiguracoesSixWebPageState extends State<ConfiguracoesSixWebPage> {
               );
             }
           },
-        );
+        )]);
       case SecaoConfiguracaoSix.armazenamento:
         if (!context.watch<ColaboradorAutorizacoesProvider>().podeConsultarPlanoEConsumo) return _buildSecaoGeral();
         return const SizedBox(height: 560, child: StorageUsageWebPage());

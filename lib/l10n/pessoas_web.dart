@@ -13,7 +13,7 @@ extension PessoasWebText on BuildContext {
 
 const _labels = <String, List<String>>{
   'review': ['Revisão cadastral', 'Customer review', 'Revisión de datos'],
-  'nickname': ['Nome de guerra', 'Nickname', 'Apodo'],
+  'nickname': ['Apelido', 'Display name', 'Apodo'],
   'people': ["Pessoas", "People", "Personas"],
   'clientes': ["Clientes", "Customers", "Clientes"],
   'colaboradores': ["Colaboradores", "Staff", "Colaboradores"],

@@ -1,3 +1,4 @@
+import '../components/onboarding_shortcuts.dart';
 import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/controllers/web_header_assets_context_controller.dart';
@@ -859,6 +860,7 @@ class _CatalogManagementSection extends StatelessWidget {
             'catalogHub.modules.productsDescription',
             fallback: 'Cadastre, revise e publique itens de venda.',
           ),
+          code: "PRODUTOS_SERVICOS",
           onTap: onOpenProducts,
           imagePage: WebHeaderAssetPage.catalogoProdutos,
         ),
@@ -869,6 +871,7 @@ class _CatalogManagementSection extends StatelessWidget {
             'catalogHub.modules.servicesDescription',
             fallback: 'Organize serviços, preços e garantias.',
           ),
+          code: "PRODUTOS_SERVICOS",
           onTap: onOpenServices,
           imagePage: WebHeaderAssetPage.catalogoServicos,
         ),
@@ -882,6 +885,7 @@ class _CatalogManagementSection extends StatelessWidget {
             'catalogHub.modules.categoriesDescription',
             fallback: 'Agrupe produtos e serviços para facilitar a operação.',
           ),
+          code: "PRODUTOS_SERVICOS",
           onTap: onOpenCategories,
           imagePage: WebHeaderAssetPage.catalogoCategorias,
         ),
@@ -895,6 +899,7 @@ class _CatalogManagementSection extends StatelessWidget {
             'catalogHub.modules.labelsDescription',
             fallback: 'Crie modelos e imprima etiquetas de produtos.',
           ),
+          code: "ETIQUETAS",
           onTap: onOpenLabels,
           imagePage: WebHeaderAssetPage.catalogoEtiquetas,
         ),
@@ -910,6 +915,7 @@ class _CatalogManagementSection extends StatelessWidget {
             fallback:
                 'Personalize sua vitrine, publique itens e compartilhe com seus clientes.',
           ),
+          code: "CATALOGO_VIRTUAL",
           onTap: onOpenCatalog,
         ),
     ];
@@ -927,7 +933,14 @@ class _CatalogManagementSection extends StatelessWidget {
               'Cadastros e ferramentas do catálogo ficam centralizados aqui.',
         ),
         icon: Icons.widgets_outlined,
-        child: LayoutBuilder(
+        child: OnboardingModuleVisibility(
+          empresa: context.watch<ColaboradorAutorizacoesProvider>().empresaIdCarregada,
+          builder: (context, hidden, showAll, toggle) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (modules.any((m) => hidden.contains(m.code)))
+            Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: toggle,
+              icon: Icon(showAll ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+              label: Text(moduleToggleLabel(context, showAll)))),
+          LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final int columns = constraints.maxWidth >= 1180
                 ? 4
@@ -941,6 +954,7 @@ class _CatalogManagementSection extends StatelessWidget {
               spacing: spacing,
               runSpacing: spacing,
               children: modules
+                  .where((m) => showAll || !hidden.contains(m.code))
                   .map(
                     (_CatalogModuleData module) => SizedBox(
                       width: width,
@@ -951,6 +965,7 @@ class _CatalogManagementSection extends StatelessWidget {
             );
           },
         ),
+        ])),
       ),
     );
   }
@@ -964,9 +979,11 @@ class _CatalogModuleData {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    required this.code,
     this.imagePage,
   });
 
+  final String code;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -1002,7 +1019,10 @@ class _CatalogModuleCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: data.onTap,
+        onTap: data.onTap == null ? null : () {
+          OnboardingShortcuts.registrar(context.read<ColaboradorAutorizacoesProvider>().empresaIdCarregada, data.code);
+          data.onTap!();
+        },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

@@ -5,6 +5,7 @@ import '../../core/services/admin_portal_service.dart';
 import '../../l10n/super_panel_texts.dart';
 import '../../providers/colaborador_autorizacoes_provider.dart';
 import '../components/six_backend_loading.dart';
+import '../components/super_onboarding_config.dart';
 import '../components/web_dashboard_widgets.dart';
 import '../components/super_cockpit_chart.dart';
 import '../controllers/super_panel_controller.dart';
@@ -69,6 +70,7 @@ class _SuperPanelWebPageState extends State<SuperPanelWebPage> {
                       '${superPanelText(context, 'collected')} ${cockpitTime(resumo!.cockpit!.collectedAt)} UTC',
                   ].join('  ·  '),
                   actions: [
+                    if (allowed) superOnboardingButton(context, service: widget.service),
                     if (allowed)
                       DropdownButton<int>(
                         value:

@@ -1,3 +1,5 @@
+import '../components/onboarding_shortcuts.dart';
+import '../../data/models/onboarding_feature_catalog.dart';
 import 'package:sixpos/presentation/images/image_center.dart';
 import 'package:sixpos/presentation/controllers/atendimento_mobile_assets_context_controller.dart';
 import 'package:sixpos/presentation/components/central_autorizacoes.dart';
@@ -79,7 +81,6 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
   final NotificacaoService _notificacoes = NotificacaoService();
   final _visuals = AtendimentoMobileAssetsContextController();
 
-
   SixMobileColorScheme get _colors => context.sixMobileColors;
   Color get _bg => _colors.background;
   Color get _primary => _colors.primary;
@@ -97,12 +98,14 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
               AtendimentoMobileCardPreferencia.values,
             ),
             selecionarOrdem:
-                (preferencias) => AtendimentoMobileCardPreferenciaApi.ordemVisivel(
-                  preferencias.ordemCardsAtendimentoMobile,
-                ),
+                (preferencias) =>
+                    AtendimentoMobileCardPreferenciaApi.ordemVisivel(
+                      preferencias.ordemCardsAtendimentoMobile,
+                    ),
             persistirOrdem:
                 (ordem) => UsuarioService().atualizarPreferenciasIndividuais(
-                  ordemCardsAtendimentoMobile: AtendimentoMobileCardPreferenciaApi.codigosParaApi(ordem),
+                  ordemCardsAtendimentoMobile:
+                      AtendimentoMobileCardPreferenciaApi.codigosParaApi(ordem),
                 ),
             nomeDaTela: 'Atendimento Mobile',
           )
@@ -136,7 +139,8 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
 
   AtendimentoMobileAssetModel? _businessAsset(AtendimentoMobileAssetSlot slot) {
     if (kIsWeb) return null;
-    final current = context.read<ColaboradorAutorizacoesProvider?>()?.empresaIdCarregada;
+    final current =
+        context.read<ColaboradorAutorizacoesProvider?>()?.empresaIdCarregada;
     if (current != null && current != _visuals.companyId) return null;
     return _visuals.assets?.asset(slot);
   }
@@ -169,7 +173,7 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
       automaticallyImplyLeading: false,
       leading: SixMobileAppBarProfileAction(),
       actions: <Widget>[
-        const ImageSettings(compact:true,area:'ATENDIMENTO'),
+        const ImageSettings(compact: true, area: 'ATENDIMENTO'),
         IconButton(
           tooltip: _txt(
             'gestao.settings.item.notifications.title',
@@ -183,7 +187,9 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
       bottomNavigationBar:
           kIsWeb || !widget.showBottomNavigationBar
               ? null
-              : const NavBarMobile(initialIndex: MobileNavigationController.serviceIndex),
+              : const NavBarMobile(
+                initialIndex: MobileNavigationController.serviceIndex,
+              ),
     );
   }
 
@@ -192,84 +198,149 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
     ScrollController scrollController,
     double topInset,
   ) {
-    final actions = _orderedActions();
-    return SafeArea(
-      top: false,
-      child: ListView(
-        controller: scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 24),
-        children: <Widget>[
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final width = (constraints.maxWidth - 12) / 2;
-              final scale = MediaQuery.textScalerOf(context).scale(1);
-              final extraScale = (scale - 1).clamp(0.0, 2.0).toDouble();
-              final gridHeight = width * 1.12 + extraScale * 48;
-              final horizontalHeight = 116 + extraScale * 64;
+    final permitted = _orderedActions();
+    final empresa =
+        context.watch<ColaboradorAutorizacoesProvider>().empresaIdCarregada;
+    return OnboardingModuleVisibility(
+      empresa: empresa,
+      builder: (context, hidden, showAll, toggle) {
+        final actions =
+            permitted
+                .where(
+                  (a) =>
+                      showAll ||
+                      !hidden.contains(
+                        OnboardingFeatureCatalog.mobileActions[a.id],
+                      ),
+                )
+                .toList();
+        final hasHidden = permitted.any(
+          (a) => hidden.contains(OnboardingFeatureCatalog.mobileActions[a.id]),
+        );
+        return SafeArea(
+          top: false,
+          child: ListView(
+            controller: scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 24),
+            children: <Widget>[
+              if (hasHidden)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: toggle,
+                    icon: Icon(
+                      showAll
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                    ),
+                    label: Text(moduleToggleLabel(context, showAll)),
+                  ),
+                ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = (constraints.maxWidth - 12) / 2;
+                  final scale = MediaQuery.textScalerOf(context).scale(1);
+                  final extraScale = (scale - 1).clamp(0.0, 2.0).toDouble();
+                  final gridHeight = width * 1.12 + extraScale * 48;
+                  final horizontalHeight = 116 + extraScale * 64;
 
-              return Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: List<Widget>.generate(actions.length, (index) {
-                  final action = actions[index];
-                  // Only an unpaired card may span the row.
-                  final horizontal = actions.length.isOdd && index == actions.length - 1 &&
-                      action.preferencia != AtendimentoMobileCardPreferencia.autorizacoes &&
-                      action.preferencia != AtendimentoMobileCardPreferencia.consultarVendas &&
-                      action.preferencia != AtendimentoMobileCardPreferencia.compras;
-                  final cardWidth = horizontal ? constraints.maxWidth : width;
-                  final cardHeight = horizontal ? horizontalHeight : gridHeight;
-
-                  return SizedBox(
-                    key: ValueKey(action.preferencia),
-                    width: cardWidth,
-                    height: cardHeight,
-                    child: SixStaggeredEntry(
-                            delay: Duration(milliseconds: 50 + index * 35),
-                            child: SixMobileReorderableCard<
+                  return Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: List<Widget>.generate(actions.length, (index) {
+                      final action = actions[index];
+                      // Only an unpaired card may span the row.
+                      final horizontal =
+                          actions.length.isOdd &&
+                          index == actions.length - 1 &&
+                          action.preferencia !=
+                              AtendimentoMobileCardPreferencia.autorizacoes &&
+                          action.preferencia !=
                               AtendimentoMobileCardPreferencia
-                            >(
-                              value: action.preferencia,
-                              onReorder: _ordemCardsController.reordenar,
-                              feedbackWidth: cardWidth,
-                              feedbackHeight: cardHeight,
-                              handleColor: _colors.mutedText,
-                              showHandle: false,
-                              cardBuilder: () {
-                                final autorizacoes = action.preferencia ==
-                                    AtendimentoMobileCardPreferencia.autorizacoes;
-                                final card = SixMobileActionCard(
-                                  fallbackIcon: autorizacoes ? Icons.fact_check_outlined : null,
-                                  id: 'atendimento-action-${action.id}',
-                                  title: action.title,
-                                  url: action.contextualImageUrl,
-                                  onTap: action.enabled ? action.onTap : null,
-                                  assetContorno: action.assetContorno,
-                                  assetAcento: action.assetAcento,
-                                  fullCard: action.contextualImageFullCard,
-                                  horizontal: horizontal,
-                                  subtitle: !action.enabled && action.preferencia ==
-                                          AtendimentoMobileCardPreferencia.consultarVendas
-                                      ? context.t('atendimento.mobile.salesAccessRequired')
-                                      : horizontal && action.id == 'cash'
-                                      ? _txt(
+                                  .consultarVendas &&
+                          action.preferencia !=
+                              AtendimentoMobileCardPreferencia.compras;
+                      final cardWidth =
+                          horizontal ? constraints.maxWidth : width;
+                      final cardHeight =
+                          horizontal ? horizontalHeight : gridHeight;
+
+                      return SizedBox(
+                        key: ValueKey(action.preferencia),
+                        width: cardWidth,
+                        height: cardHeight,
+                        child: SixStaggeredEntry(
+                          delay: Duration(milliseconds: 50 + index * 35),
+                          child: SixMobileReorderableCard<
+                            AtendimentoMobileCardPreferencia
+                          >(
+                            value: action.preferencia,
+                            onReorder: _ordemCardsController.reordenar,
+                            feedbackWidth: cardWidth,
+                            feedbackHeight: cardHeight,
+                            handleColor: _colors.mutedText,
+                            showHandle: false,
+                            cardBuilder: () {
+                              final autorizacoes =
+                                  action.preferencia ==
+                                  AtendimentoMobileCardPreferencia.autorizacoes;
+                              final card = SixMobileActionCard(
+                                fallbackIcon:
+                                    autorizacoes
+                                        ? Icons.fact_check_outlined
+                                        : null,
+                                id: 'atendimento-action-${action.id}',
+                                title: action.title,
+                                url: action.contextualImageUrl,
+                                onTap:
+                                    action.enabled && action.onTap != null
+                                        ? () {
+                                          final code =
+                                              OnboardingFeatureCatalog
+                                                  .mobileActions[action.id];
+                                          if (code != null)
+                                            OnboardingShortcuts.registrar(
+                                              empresa,
+                                              code,
+                                            );
+                                          action.onTap!();
+                                        }
+                                        : null,
+                                assetContorno: action.assetContorno,
+                                assetAcento: action.assetAcento,
+                                fullCard: action.contextualImageFullCard,
+                                horizontal: horizontal,
+                                subtitle:
+                                    !action.enabled &&
+                                            action.preferencia ==
+                                                AtendimentoMobileCardPreferencia
+                                                    .consultarVendas
+                                        ? context.t(
+                                          'atendimento.mobile.salesAccessRequired',
+                                        )
+                                        : horizontal && action.id == 'cash'
+                                        ? _txt(
                                           'atendimento.mobile.cashSummary',
                                           'Abertura, movimentações e fechamento',
                                         )
-                                      : null,
-                                );
-                                return autorizacoes ? BotaoAutorizacoes(child: card) : card;
-                              },
-                            ),
+                                        : null,
+                              );
+                              return autorizacoes
+                                  ? BotaoAutorizacoes(child: card)
+                                  : card;
+                            },
                           ),
+                        ),
+                      );
+                    }),
                   );
-                }),
-              );
-            },
+                },
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -315,106 +386,122 @@ class _AtendimentoMobileScreenState extends State<AtendimentoMobileScreen> {
 
   List<_PrimaryActionData> _orderedActions() {
     final permissoes = context.watch<ColaboradorAutorizacoesProvider>();
-    final Map<AtendimentoMobileCardPreferencia, _PrimaryActionData> actions =
-        <AtendimentoMobileCardPreferencia, _PrimaryActionData>{
-          AtendimentoMobileCardPreferencia.novaVenda: _PrimaryActionData(
-            preferencia: AtendimentoMobileCardPreferencia.novaVenda,
-            id: 'new-sale',
-            title: context.t('web.navigation.operations.pos'),
-            assetContorno: _saleAssetContorno,
-            assetAcento: _saleAssetAcento,
-            contextualImageUrl: _businessImageUrl(
-              AtendimentoMobileAssetSlot.vendas,
+    final Map<AtendimentoMobileCardPreferencia, _PrimaryActionData>
+    actions = <AtendimentoMobileCardPreferencia, _PrimaryActionData>{
+      AtendimentoMobileCardPreferencia.novaVenda: _PrimaryActionData(
+        preferencia: AtendimentoMobileCardPreferencia.novaVenda,
+        id: 'new-sale',
+        title: context.t('web.navigation.operations.pos'),
+        assetContorno: _saleAssetContorno,
+        assetAcento: _saleAssetAcento,
+        contextualImageUrl: _businessImageUrl(
+          AtendimentoMobileAssetSlot.vendas,
+        ),
+        contextualImageFullCard: _businessImageFullCard(
+          AtendimentoMobileAssetSlot.vendas,
+        ),
+        onTap:
+            () => _go(
+              PdvMobileScreen(procedureCoordinator: _procedureCoordinator),
             ),
-            contextualImageFullCard: _businessImageFullCard(
-              AtendimentoMobileAssetSlot.vendas,
-            ),
-            onTap: () => _go(PdvMobileScreen(procedureCoordinator: _procedureCoordinator)),
-            enabled: true,
-          ),
-          AtendimentoMobileCardPreferencia.novoServico: _PrimaryActionData(
-            preferencia: AtendimentoMobileCardPreferencia.novoServico,
-            id: 'new-service',
-            title: context.t('web.navigation.operations.technicalService'),
-            assetContorno: _serviceAssetContorno,
-            assetAcento: _serviceAssetAcento,
-            contextualImageUrl: _businessImageUrl(
-              AtendimentoMobileAssetSlot.servicos,
-            ),
-            contextualImageFullCard: _businessImageFullCard(
-              AtendimentoMobileAssetSlot.servicos,
-            ),
-            onTap: _openTechnicalServices,
-            enabled: true,
-          ),
-          AtendimentoMobileCardPreferencia.consultarVendas: _PrimaryActionData(
-            preferencia: AtendimentoMobileCardPreferencia.consultarVendas,
-            id: 'consult-sales',
-            title: context.t('web.navigation.operations.sales'),
-            contextualImageUrl: _businessImageUrl(AtendimentoMobileAssetSlot.consultarVendas),
-            contextualImageFullCard: _businessImageFullCard(AtendimentoMobileAssetSlot.consultarVendas),
-            enabled: permissoes.podeConsultarVendas,
-            onTap: () => _go(ConsultaVendasMobileScreen()),
-          ),
-          AtendimentoMobileCardPreferencia.operacoesCaixa: _PrimaryActionData(
-            preferencia: AtendimentoMobileCardPreferencia.operacoesCaixa,
-            id: 'cash',
-            title: context.t('web.navigation.operations.cash'),
-            assetContorno: _cashAssetContorno,
-            assetAcento: _cashAssetAcento,
-            contextualImageUrl: _businessImageUrl(
-              AtendimentoMobileAssetSlot.operacoesCaixa,
-            ),
-            contextualImageFullCard: _businessImageFullCard(
-              AtendimentoMobileAssetSlot.operacoesCaixa,
-            ),
-            onTap: _openCashOperations,
-            enabled: true,
-          ),
-          AtendimentoMobileCardPreferencia.compras: _PrimaryActionData(
-            preferencia: AtendimentoMobileCardPreferencia.compras,
-            id: 'purchases',
-            title: context.t('web.navigation.operations.purchases'),
-            contextualImageUrl: _businessImageUrl(AtendimentoMobileAssetSlot.compras),
-            contextualImageFullCard: _businessImageFullCard(AtendimentoMobileAssetSlot.compras),
-            onTap: null,
-          ),
-          AtendimentoMobileCardPreferencia.devolucao: _PrimaryActionData(
-            preferencia: AtendimentoMobileCardPreferencia.devolucao,
-            id: 'return',
-            title: context.t('web.navigation.operations.returns'),
-            assetContorno: _returnAssetContorno,
-            assetAcento: _returnAssetAcento,
-            contextualImageUrl: _businessImageUrl(
-              AtendimentoMobileAssetSlot.devolucao,
-            ),
-            contextualImageFullCard: _businessImageFullCard(
-              AtendimentoMobileAssetSlot.devolucao,
-            ),
-            onTap: () => _go(DevolucoesProdutosMobileScreen()),
-            enabled: true,
-          ),
-          AtendimentoMobileCardPreferencia.autorizacoes: _PrimaryActionData(
-            preferencia: AtendimentoMobileCardPreferencia.autorizacoes,
-            id: 'approvals',
-            title: context.t('six.requests'),
-            contextualImageUrl: _businessImageUrl(AtendimentoMobileAssetSlot.autorizacoes),
-            // Cobrir o cartão também para imagens publicadas no formato antigo.
-            contextualImageFullCard: true,
-            onTap: () => _go(const NotificacoesMobileScreen(abrirMensagens: false)),
-          ),
-        };
+        enabled: true,
+      ),
+      AtendimentoMobileCardPreferencia.novoServico: _PrimaryActionData(
+        preferencia: AtendimentoMobileCardPreferencia.novoServico,
+        id: 'new-service',
+        title: context.t('web.navigation.operations.technicalService'),
+        assetContorno: _serviceAssetContorno,
+        assetAcento: _serviceAssetAcento,
+        contextualImageUrl: _businessImageUrl(
+          AtendimentoMobileAssetSlot.servicos,
+        ),
+        contextualImageFullCard: _businessImageFullCard(
+          AtendimentoMobileAssetSlot.servicos,
+        ),
+        onTap: _openTechnicalServices,
+        enabled: true,
+      ),
+      AtendimentoMobileCardPreferencia.consultarVendas: _PrimaryActionData(
+        preferencia: AtendimentoMobileCardPreferencia.consultarVendas,
+        id: 'consult-sales',
+        title: context.t('web.navigation.operations.sales'),
+        contextualImageUrl: _businessImageUrl(
+          AtendimentoMobileAssetSlot.consultarVendas,
+        ),
+        contextualImageFullCard: _businessImageFullCard(
+          AtendimentoMobileAssetSlot.consultarVendas,
+        ),
+        enabled: permissoes.podeConsultarVendas,
+        onTap: () => _go(ConsultaVendasMobileScreen()),
+      ),
+      AtendimentoMobileCardPreferencia.operacoesCaixa: _PrimaryActionData(
+        preferencia: AtendimentoMobileCardPreferencia.operacoesCaixa,
+        id: 'cash',
+        title: context.t('web.navigation.operations.cash'),
+        assetContorno: _cashAssetContorno,
+        assetAcento: _cashAssetAcento,
+        contextualImageUrl: _businessImageUrl(
+          AtendimentoMobileAssetSlot.operacoesCaixa,
+        ),
+        contextualImageFullCard: _businessImageFullCard(
+          AtendimentoMobileAssetSlot.operacoesCaixa,
+        ),
+        onTap: _openCashOperations,
+        enabled: true,
+      ),
+      AtendimentoMobileCardPreferencia.compras: _PrimaryActionData(
+        preferencia: AtendimentoMobileCardPreferencia.compras,
+        id: 'purchases',
+        title: context.t('web.navigation.operations.purchases'),
+        contextualImageUrl: _businessImageUrl(
+          AtendimentoMobileAssetSlot.compras,
+        ),
+        contextualImageFullCard: _businessImageFullCard(
+          AtendimentoMobileAssetSlot.compras,
+        ),
+        onTap: null,
+      ),
+      AtendimentoMobileCardPreferencia.devolucao: _PrimaryActionData(
+        preferencia: AtendimentoMobileCardPreferencia.devolucao,
+        id: 'return',
+        title: context.t('web.navigation.operations.returns'),
+        assetContorno: _returnAssetContorno,
+        assetAcento: _returnAssetAcento,
+        contextualImageUrl: _businessImageUrl(
+          AtendimentoMobileAssetSlot.devolucao,
+        ),
+        contextualImageFullCard: _businessImageFullCard(
+          AtendimentoMobileAssetSlot.devolucao,
+        ),
+        onTap: () => _go(DevolucoesProdutosMobileScreen()),
+        enabled: true,
+      ),
+      AtendimentoMobileCardPreferencia.autorizacoes: _PrimaryActionData(
+        preferencia: AtendimentoMobileCardPreferencia.autorizacoes,
+        id: 'approvals',
+        title: context.t('six.requests'),
+        contextualImageUrl: _businessImageUrl(
+          AtendimentoMobileAssetSlot.autorizacoes,
+        ),
+        // Cobrir o cartão também para imagens publicadas no formato antigo.
+        contextualImageFullCard: true,
+        onTap: () => _go(const NotificacoesMobileScreen(abrirMensagens: false)),
+      ),
+    };
 
-    return _ordemCardsController.ordem.where((item) {
-      if (item == AtendimentoMobileCardPreferencia.novoServico) {
-        return permissoes.podeAcompanharAssistenciaTecnica;
-      }
-      if (item == AtendimentoMobileCardPreferencia.operacoesCaixa) return permissoes.podeReceberVendaPdv || permissoes.podeEstornarRecebimentos;
-      if (item == AtendimentoMobileCardPreferencia.novaVenda) {
-        return permissoes.podeAcessarFrenteCaixa;
-      }
-      return true;
-    })
+    return _ordemCardsController.ordem
+        .where((item) {
+          if (item == AtendimentoMobileCardPreferencia.novoServico) {
+            return permissoes.podeAcompanharAssistenciaTecnica;
+          }
+          if (item == AtendimentoMobileCardPreferencia.operacoesCaixa)
+            return permissoes.podeReceberVendaPdv ||
+                permissoes.podeEstornarRecebimentos;
+          if (item == AtendimentoMobileCardPreferencia.novaVenda) {
+            return permissoes.podeAcessarFrenteCaixa;
+          }
+          return true;
+        })
         .map((preferencia) => actions[preferencia]!)
         .toList(growable: false);
   }

@@ -9,14 +9,78 @@ class PerfilNegocioEditorController extends ChangeNotifier {
   PerfilNegocioEditorController({
     required this.empresaId,
     PerfilNegocioService? service,
+    this.permitirMultiplo = false,
   }) : _service = service ?? PerfilNegocioService();
 
   final String empresaId;
+  final bool permitirMultiplo;
+
+  void ativarSelecaoMultipla() {
+    if (!permitirMultiplo || multiSegmentos || salvando) return;
+    multiSegmentos = true;
+    if (segmento != null) {
+      selecoes[segmento!] = {if (subsegmento != null) subsegmento!};
+      if (descricaoOutro.trim().isNotEmpty) {
+        personalizadas[segmento!] = {descricaoOutro.trim()};
+      }
+    }
+    _notify();
+  }
+
   final PerfilNegocioService _service;
 
   CatalogoPerfilNegocioModel? catalogo;
   PerfilNegocioEmpresaModel? estado;
   String? segmento;
+  bool multiSegmentos = false;
+  final Map<String, Set<String>> selecoes = {};
+  final Map<String, Set<String>> personalizadas = {};
+
+  void alternarSegmento(String codigo) {
+    if (salvando) return;
+    if (selecoes.containsKey(codigo)) {
+      selecoes.remove(codigo);
+      personalizadas.remove(codigo);
+      if (segmento == codigo) segmento = selecoes.keys.firstOrNull;
+    } else if (selecoes.length < 40) {
+      selecoes[codigo] = {};
+      segmento ??= codigo;
+    }
+    _notify();
+  }
+
+  void definirPrincipal(String codigo) {
+    if (salvando || !selecoes.containsKey(codigo)) return;
+    segmento = codigo;
+    _notify();
+  }
+
+  void alternarEspecialidade(String codigo, String valor) {
+    if (salvando || !selecoes.containsKey(codigo)) return;
+    final atual = selecoes[codigo]!;
+    if (atual.contains(valor)) {
+      atual.remove(valor);
+    } else if (atual.length < 40) {
+      atual.add(valor);
+    }
+    _notify();
+  }
+
+  void adicionarEspecialidade(String codigo, String valor) {
+    if (salvando || !selecoes.containsKey(codigo)) return;
+    final texto = valor.trim();
+    if (texto.isEmpty || texto.length > 120) return;
+    final atual = personalizadas.putIfAbsent(codigo, () => {});
+    if (atual.length < 10) atual.add(texto);
+    _notify();
+  }
+
+  void removerEspecialidade(String codigo, String valor) {
+    if (salvando) return;
+    personalizadas[codigo]?.remove(valor);
+    _notify();
+  }
+
   String? subsegmento;
   String descricaoOutro = '';
   Set<String> atividades = <String>{};
@@ -46,8 +110,9 @@ class PerfilNegocioEditorController extends ChangeNotifier {
     _notify();
 
     try {
-      final PerfilNegocioEmpresaModel estadoCarregado =
-          await _service.buscar(empresaId);
+      final PerfilNegocioEmpresaModel estadoCarregado = await _service.buscar(
+        empresaId,
+      );
       if (_disposed || geracao != _geracao) return;
 
       CatalogoPerfilNegocioModel catalogoCarregado;
@@ -63,6 +128,13 @@ class PerfilNegocioEditorController extends ChangeNotifier {
       catalogo = catalogoCarregado;
 
       final PerfilNegocioModel perfil = estado!.perfil;
+      multiSegmentos = estado!.configurado && perfil.segmentos != null;
+      selecoes.clear();
+      personalizadas.clear();
+      for (final s in perfil.segmentos ?? const <SelecaoSegmentoModel>[]) {
+        selecoes[s.codigo] = s.especialidades.toSet();
+        personalizadas[s.codigo] = s.personalizadas.toSet();
+      }
       segmento = estado!.configurado ? perfil.segmentoPrincipal : null;
       subsegmento = estado!.configurado ? perfil.subsegmento : null;
       descricaoOutro = estado!.configurado ? (perfil.descricaoOutro ?? '') : '';
@@ -165,6 +237,18 @@ class PerfilNegocioEditorController extends ChangeNotifier {
       versao: estado?.versao,
       perfil: PerfilNegocioModel(
         segmentoPrincipal: segmento!,
+        segmentos:
+            multiSegmentos
+                ? selecoes.entries
+                    .map(
+                      (s) => SelecaoSegmentoModel(
+                        s.key,
+                        s.value.toList(),
+                        (personalizadas[s.key] ?? {}).toList(),
+                      ),
+                    )
+                    .toList()
+                : null,
         subsegmento: subsegmento,
         descricaoOutro:
             segmento == 'OUTRO' && descricaoOutro.trim().isNotEmpty
@@ -185,8 +269,10 @@ class PerfilNegocioEditorController extends ChangeNotifier {
     erro = null;
     _notify();
     try {
-      final PerfilNegocioEmpresaModel salvo =
-          await _service.salvar(empresaId, request);
+      final PerfilNegocioEmpresaModel salvo = await _service.salvar(
+        empresaId,
+        request,
+      );
       if (_disposed) return false;
       estado = salvo;
       PerfilNegocioChangeService.instance.notifyChanged(empresaId);
@@ -205,7 +291,9 @@ class PerfilNegocioEditorController extends ChangeNotifier {
   String _erroKey(Object error) {
     if (error is PerfilNegocioException) {
       if (error.code == 'CONTEXTO_EMPRESA_ALTERADO') return 'companyChanged';
-      if (error.statusCode == 401 || error.statusCode == 403) return 'forbidden';
+      if (error.statusCode == 401 || error.statusCode == 403) {
+        return 'forbidden';
+      }
       if (error.statusCode == 409) return 'conflict';
     }
     return 'loadError';

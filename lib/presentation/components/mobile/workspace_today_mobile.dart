@@ -1,3 +1,5 @@
+import '../onboarding_shortcuts.dart';
+import '../../../providers/colaborador_autorizacoes_provider.dart';
 import 'cash_today_mobile.dart';
 import 'package:sixpos/presentation/components/today_actions.dart';
 import '../../screens/operational_procedure_analytics_mobile_screen.dart';
@@ -77,26 +79,51 @@ class WorkspaceTodayMobile extends StatelessWidget {
             style: TextStyle(color: colors.mutedText),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ActionChip(
-                avatar: const Icon(Icons.add_shopping_cart, size: 18),
-                label: Text(context.t('homeToday.sale')),
-                onPressed: onSale,
-              ),
-              ActionChip(
-                avatar: const Icon(Icons.build_outlined, size: 18),
-                label: Text(context.t('homeToday.service')),
-                onPressed: onService,
-              ),
-              ActionChip(
-                avatar: const Icon(Icons.south_west, size: 18),
-                label: Text(context.t('homeToday.receive')),
-                onPressed: onReceive,
-              ),
-            ],
+          OnboardingShortcuts(
+            empresa:
+                context
+                    .watch<ColaboradorAutorizacoesProvider?>()
+                    ?.empresaIdCarregada,
+            builder:
+                (context, hidden) => Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (!hidden.contains("VENDA"))
+                      ActionChip(
+                        avatar: const Icon(Icons.add_shopping_cart, size: 18),
+                        label: Text(context.t('homeToday.sale')),
+                        onPressed: () {
+                          OnboardingShortcuts.registrar(
+                            context
+                                .read<ColaboradorAutorizacoesProvider?>()
+                                ?.empresaIdCarregada,
+                            "VENDA",
+                          );
+                          onSale();
+                        },
+                      ),
+                    if (!hidden.contains("ASSISTENCIA"))
+                      ActionChip(
+                        avatar: const Icon(Icons.build_outlined, size: 18),
+                        label: Text(context.t('homeToday.service')),
+                        onPressed: () {
+                          OnboardingShortcuts.registrar(
+                            context
+                                .read<ColaboradorAutorizacoesProvider?>()
+                                ?.empresaIdCarregada,
+                            "ASSISTENCIA",
+                          );
+                          onService();
+                        },
+                      ),
+                    ActionChip(
+                      avatar: const Icon(Icons.south_west, size: 18),
+                      label: Text(context.t('homeToday.receive')),
+                      onPressed: onReceive,
+                    ),
+                  ],
+                ),
           ),
           const SizedBox(height: 14),
           for (final section in todayDisplayOrder)
