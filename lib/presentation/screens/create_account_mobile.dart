@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/password_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:sixpos/core/utils/legal_links.dart';
@@ -228,12 +229,9 @@ class _CreateAccountMobileState extends State<CreateAccountMobile> {
       return;
     }
 
-    if (password.length < 8) {
+    if (!PasswordPolicy.isValid(password)) {
       _showSnack(
-        context.t(
-          'auth.mobileCreate.passwordLengthError',
-          fallback: 'A senha precisa ter ao menos 8 caracteres.',
-        ),
+        PasswordPolicy.instruction(context),
       );
       return;
     }
@@ -393,15 +391,13 @@ class _CreateAccountMobileState extends State<CreateAccountMobile> {
           key: _passwordFieldKey,
           child: SixoAppAuthField(
             controller: _passwordController,
+                newPassword: true,
             focusNode: _passwordFocusNode,
             label: context.t(
               'auth.mobileCreate.passwordLabel',
               fallback: 'Senha',
             ),
-            hint: context.t(
-              'auth.mobileCreate.passwordHint',
-              fallback: 'Mínimo de 8 caracteres',
-            ),
+            hint: PasswordPolicy.instruction(context),
             icon: Icons.lock_outline_rounded,
             obscure: _obscurePassword,
             textInputAction: TextInputAction.next,
@@ -431,6 +427,7 @@ class _CreateAccountMobileState extends State<CreateAccountMobile> {
           key: _confirmPasswordFieldKey,
           child: SixoAppAuthField(
             controller: _confirmPasswordController,
+                newPassword: true,
             focusNode: _confirmPasswordFocusNode,
             label: context.t(
               'auth.mobileCreate.confirmPasswordLabel',
@@ -640,3 +637,4 @@ class _PasswordVisibilityButton extends StatelessWidget {
     );
   }
 }
+

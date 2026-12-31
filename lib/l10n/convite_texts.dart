@@ -18,7 +18,7 @@ const _labels = <String, Map<String, String>>{
     "confirm": "Confirmar código",
     "code": "Código de 6 dígitos",
     "resend": "Enviar outro código",
-    "password": "Senha (8 a 64 caracteres)",
+    "password": "Senha (8 dígitos numéricos)",
     "repeat": "Confirme a senha",
     "show": "Mostrar senhas",
     "save": "Criar senha",
@@ -32,7 +32,7 @@ const _labels = <String, Map<String, String>>{
     "invalid":
         "Código incorreto ou expirado. Confira os 6 dígitos ou solicite outro código.",
     "verifyAgain": "Confirme seu e-mail novamente para criar a senha.",
-    "length": "Escolha uma senha de 8 a 64 caracteres.",
+    "length": "Escolha uma senha de 8 dígitos numéricos.",
     "mismatch": "As senhas precisam ser iguais.",
     "wait": "Aguarde um minuto antes de pedir outro código.",
     "wrongAccount": "Entre com a conta que recebeu este convite.",
@@ -49,7 +49,7 @@ const _labels = <String, Map<String, String>>{
     "confirm": "Verify code",
     "code": "6-digit code",
     "resend": "Send another code",
-    "password": "Password (8 to 64 characters)",
+    "password": "Password (exactly 8 numeric digits)",
     "repeat": "Confirm password",
     "show": "Show passwords",
     "save": "Create password",
@@ -63,7 +63,7 @@ const _labels = <String, Map<String, String>>{
     "invalid":
         "Incorrect or expired code. Check all 6 digits or request a new code.",
     "verifyAgain": "Verify your email again to create a password.",
-    "length": "Choose a password with 8 to 64 characters.",
+    "length": "Choose a password with exactly 8 numeric digits.",
     "mismatch": "The passwords must match.",
     "wait": "Wait one minute before requesting another code.",
     "wrongAccount": "Sign in with the account that received this invitation.",
@@ -80,7 +80,7 @@ const _labels = <String, Map<String, String>>{
     "confirm": "Confirmar código",
     "code": "Código de 6 dígitos",
     "resend": "Enviar otro código",
-    "password": "Contraseña (8 a 64 caracteres)",
+    "password": "Contraseña (8 dígitos numéricos)",
     "repeat": "Confirma la contraseña",
     "show": "Mostrar contraseñas",
     "save": "Crear contraseña",
@@ -94,7 +94,7 @@ const _labels = <String, Map<String, String>>{
     "invalid":
         "Código incorrecto o caducado. Revisa los 6 dígitos o solicita otro código.",
     "verifyAgain": "Confirma tu correo de nuevo para crear la contraseña.",
-    "length": "Elige una contraseña de 8 a 64 caracteres.",
+    "length": "Elige una contraseña de 8 dígitos numéricos.",
     "mismatch": "Las contraseñas deben coincidir.",
     "wait": "Espera un minuto antes de solicitar otro código.",
     "wrongAccount": "Entra con la cuenta que recibió esta invitación.",
@@ -104,3 +104,4 @@ const _labels = <String, Map<String, String>>{
     "mail": "Correo de la invitación",
   },
 };
+

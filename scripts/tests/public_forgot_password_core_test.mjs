@@ -70,14 +70,14 @@ test('validacao diferencia codigo vazio e formato invalido', () => {
   );
 });
 
-test('nova senha preserva os espaços escolhidos pelo usuário', () => {
-  assert.equal(normalizeRecoveryPassword('  password1  '), '  password1  ');
+test('nova senha preserva zeros iniciais', () => {
+  assert.equal(normalizeRecoveryPassword('01234567'), '01234567');
   assert.deepEqual(
     validateRecoveryPasswordFields({
-      novaSenha: '  password1  ',
-      confirmarSenha: '  password1  ',
+      novaSenha: '01234567',
+      confirmarSenha: '01234567',
     }),
-    { novaSenha: '  password1  ' },
+    { novaSenha: '01234567' },
   );
 });
 
@@ -85,7 +85,7 @@ test('validacao de senha cobre obrigatoriedade, minimo, maximo e confirmacao', (
   assert.throws(
     () => validateRecoveryPasswordFields({
       novaSenha: '',
-      confirmarSenha: 'password1',
+      confirmarSenha: '01234567',
     }),
     (error) => error instanceof PublicForgotPasswordValidationError &&
       error.code === 'passwordRequired',
@@ -104,12 +104,12 @@ test('validacao de senha cobre obrigatoriedade, minimo, maximo e confirmacao', (
       confirmarSenha: 'a'.repeat(65),
     }),
     (error) => error instanceof PublicForgotPasswordValidationError &&
-      error.code === 'passwordTooLong',
+      error.code === 'passwordTooShort',
   );
   assert.throws(
     () => validateRecoveryPasswordFields({
-      novaSenha: 'password1',
-      confirmarSenha: 'password2',
+      novaSenha: '01234567',
+      confirmarSenha: '01234568',
     }),
     (error) => error instanceof PublicForgotPasswordValidationError &&
       error.code === 'passwordMismatch',
@@ -173,8 +173,8 @@ test('request de redefinicao nao envia token nem confirmacao', () => {
     apiBaseUrl: 'https://api.sixappback.com',
     email: 'cliente@six.app',
     codigo: '123456',
-    novaSenha: '  password1  ',
-    confirmarSenha: '  password1  ',
+    novaSenha: '01234567',
+    confirmarSenha: '01234567',
   });
   const body = JSON.parse(request.options.body);
 
@@ -185,7 +185,7 @@ test('request de redefinicao nao envia token nem confirmacao', () => {
   assert.deepEqual(body, {
     email: 'cliente@six.app',
     codigo: '123456',
-    novaSenha: '  password1  ',
+    novaSenha: '01234567',
   });
   assert.equal(Object.hasOwn(body, 'token'), false);
   assert.equal(Object.hasOwn(body, 'confirmarSenha'), false);
@@ -273,8 +273,8 @@ test('redefinicao converte erro de senha invalida', async () => {
       apiBaseUrl: 'https://api.sixappback.com',
       email: 'cliente@six.app',
       codigo: '123456',
-      novaSenha: 'password1',
-      confirmarSenha: 'password1',
+      novaSenha: '01234567',
+      confirmarSenha: '01234567',
       fetchImpl: async () => ({
         ok: false,
         status: 422,
@@ -403,3 +403,4 @@ test('fontes publicas nao persistem codigo, senha ou token', () => {
   assert.equal(forgotPasswordErrorKeyForStatus(502, 'PWD_RESTART', 'reset'), 'error.restart');
   assert.equal(forgotPasswordErrorKeyForStatus(502, 'PWD_SESSIONS_PENDING', 'reset'), 'error.sessions');
  });
+

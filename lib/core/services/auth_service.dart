@@ -132,6 +132,10 @@ class AuthService {
       final authData = AuthResponseModel.fromJson(decoded);
       return authData;
     }
+    if (response.statusCode == 428) {
+      if (confirming) return null;
+      throw const PasswordMigrationRequired();
+    }
     if (confirming && response.statusCode == 401) return null;
 
     throw Exception(
@@ -950,4 +954,9 @@ class AuthService {
 
     return 'DESCONHECIDO';
   }
+}
+
+
+class PasswordMigrationRequired implements Exception {
+  const PasswordMigrationRequired();
 }

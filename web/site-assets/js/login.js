@@ -257,6 +257,11 @@ import {
       finishInteractiveLogin();
     } catch (error) {
       setLoading(elements, false);
+      if (error?.status === 428) {
+        elements.password.value = '';
+        window.location.assign('/forgot-password?migration=1');
+        return;
+      }
       setFeedback(elements, loginErrorKeyFromError(error), true);
     }
   }
@@ -564,3 +569,4 @@ import {
     initialize();
   }
 })();
+

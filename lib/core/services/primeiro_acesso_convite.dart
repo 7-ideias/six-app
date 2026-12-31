@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/password_policy.dart';
 import 'package:flutter/foundation.dart';
 import '../../data/models/colaborador_convite_model.dart';
 import 'colaborador_convite_web_service.dart';
@@ -46,7 +47,7 @@ class PrimeiroAcessoConvite extends ChangeNotifier {
   });
 
   Future<void> salvar(String senha, String confirmar) => _executar(() async {
-    if (senha.trim().isEmpty || senha.length < 8 || senha.length > 64) {
+    if (!PasswordPolicy.isValid(senha)) {
       throw const ConviteException('length');
     }
     if (senha != confirmar) throw const ConviteException('mismatch');
@@ -87,3 +88,4 @@ class PrimeiroAcessoConvite extends ChangeNotifier {
     super.dispose();
   }
 }
+

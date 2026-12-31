@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/password_policy.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'dart:math' as math;
 
@@ -500,6 +501,7 @@ class SixoAppAuthField extends StatelessWidget {
     required this.icon,
     this.suffix,
     this.obscure = false,
+    this.newPassword = false,
     this.keyboardType,
     this.textInputAction,
     this.focusNode,
@@ -516,6 +518,7 @@ class SixoAppAuthField extends StatelessWidget {
   final IconData icon;
   final Widget? suffix;
   final bool obscure;
+  final bool newPassword;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final FocusNode? focusNode;
@@ -528,12 +531,12 @@ class SixoAppAuthField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SixMobileColorScheme colors = context.sixMobileColors;
-    return TextField(
-      inputFormatters: [LimiteEntrada(keyboardType == TextInputType.emailAddress ? LimiteEntrada.email : LimiteEntrada.senha)],
+    final field = TextField(
+      inputFormatters: newPassword ? [newPasswordFormatter(context)] : [LimiteEntrada(keyboardType == TextInputType.emailAddress ? LimiteEntrada.email : LimiteEntrada.senha)],
       controller: controller,
       focusNode: focusNode,
       obscureText: obscure,
-      keyboardType: keyboardType,
+      keyboardType: newPassword ? TextInputType.number : keyboardType,
       textInputAction: textInputAction,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
@@ -585,6 +588,7 @@ class SixoAppAuthField extends StatelessWidget {
         ),
       ),
     );
+    return newPassword ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [field, PasswordPolicyHint(controller: controller)]) : field;
   }
 }
 
@@ -905,3 +909,4 @@ class SixoAppGoogleGlyph extends StatelessWidget {
     );
   }
 }
+

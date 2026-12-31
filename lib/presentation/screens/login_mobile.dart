@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/password_policy.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import '../../core/services/mobile_oidc_auth_service.dart' show MobileLoginFailure;
 import 'package:sixpos/core/utils/limite_entrada.dart';
@@ -49,6 +50,7 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
   bool _emailRevealScheduled = false;
   bool _isLoading = false;
   bool _obscurePassword = true;
+  bool _legacyPasswordKeyboard = false;
   bool _biometricEnabled = false;
   bool _hasProtectedSession = false;
   String? _loginErrorMessage;
@@ -212,6 +214,11 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
       await _authService.login(login, senha);
       if (!mounted) return;
       await _afterInteractiveLogin();
+    } on PasswordMigrationRequired {
+      if (!mounted) return;
+      _passwordController.clear();
+      _showSnack(PasswordPolicy.migration(context));
+      _forgotPassword();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -771,6 +778,7 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
                   child: TextField(
                     inputFormatters: [const LimiteEntrada(LimiteEntrada.senha)],
                     controller: _passwordController,
+                    keyboardType: _legacyPasswordKeyboard ? TextInputType.visiblePassword : TextInputType.number,
                     focusNode: _passwordFocusNode,
                     cursorColor: SixMobilePalette.brandBlue,
                     obscureText: _obscurePassword,
@@ -802,6 +810,13 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
                       ),
                     ),
                   ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => setState(() => _legacyPasswordKeyboard = !_legacyPasswordKeyboard),
+                  child: Text(PasswordPolicy.legacyKeyboardLabel(context, _legacyPasswordKeyboard)),
                 ),
               ),
               AnimatedSwitcher(
@@ -923,3 +938,4 @@ class _LoginErrorBanner extends StatelessWidget {
     );
   }
 }
+

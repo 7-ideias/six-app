@@ -63,10 +63,10 @@ void main() {
       await flow.salvar('12345678', 'outra');
       expect(flow.erro, 'mismatch');
       expect(requests.length, 3);
-      await flow.salvar('uma senha válida', 'uma senha válida');
+      await flow.salvar('01234567', '01234567');
       expect(jsonDecode(requests.last.body), {
         'prova': 'prova-teste',
-        'senha': 'uma senha válida',
+        'senha': '01234567',
       });
       expect(flow.etapa, EtapaConvite.criado);
     },
@@ -104,3 +104,4 @@ void main() {
     }
   }
 }
+

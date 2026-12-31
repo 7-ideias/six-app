@@ -1,3 +1,4 @@
+import { validPassword } from './password-policy.mjs';
 import {
   normalizeApiBaseUrl,
   resolvePublicApiConfig,
@@ -23,6 +24,7 @@ const SAFE_BACKEND_ERROR_CODES = Object.freeze([
 
 export const FORGOT_PASSWORD_DICTIONARY = Object.freeze({
   pt: Object.freeze({
+    'info.migration': 'Atualize sua senha para 8 dígitos. Confirme seu e-mail para continuar.',
     title: 'SixoApp - Recuperar senha',
     description: 'Recupere o acesso ao SixoApp com o código enviado ao seu e-mail cadastrado.',
     ogTitle: 'SixoApp - Recuperar senha',
@@ -61,7 +63,7 @@ export const FORGOT_PASSWORD_DICTIONARY = Object.freeze({
     'password.title': 'Nova senha',
     'password.subtitle': 'Defina a nova senha da sua conta.',
     'password.label': 'Nova senha',
-    'password.placeholder': 'Mínimo 8 caracteres',
+    'password.placeholder': 'Exatamente 8 dígitos numéricos',
     'password.submit': 'Redefinir senha',
     'password.loading': 'Redefinindo senha...',
     'password.show': 'Mostrar',
@@ -93,7 +95,7 @@ export const FORGOT_PASSWORD_DICTIONARY = Object.freeze({
     'error.requiredCode': 'Informe o código recebido.',
     'error.codeFormat': 'Digite os 6 dígitos do código.',
     'error.requiredPassword': 'Preencha a nova senha e a confirmação.',
-    'error.passwordTooShort': 'A senha precisa ter ao menos 8 caracteres.',
+    'error.passwordTooShort': 'A senha precisa ter exatamente 8 dígitos numéricos.',
     'error.passwordTooLong': 'A senha deve ter no máximo 64 caracteres.',
     'error.passwordMismatch': 'As senhas não coincidem.',
     'error.stateMissing': 'Reinicie a recuperação para continuar.',
@@ -115,6 +117,7 @@ export const FORGOT_PASSWORD_DICTIONARY = Object.freeze({
     'error.pending': 'Aguarde a tentativa atual terminar.'
   }),
   en: Object.freeze({
+    'info.migration': 'Update your password to 8 digits. Verify your email to continue.',
     title: 'SixoApp - Recover Password',
     description: 'Recover access to SixoApp with the code sent to your registered email.',
     ogTitle: 'SixoApp - Recover Password',
@@ -153,7 +156,7 @@ export const FORGOT_PASSWORD_DICTIONARY = Object.freeze({
     'password.title': 'New password',
     'password.subtitle': 'Set the new password for your account.',
     'password.label': 'New password',
-    'password.placeholder': 'Minimum 8 characters',
+    'password.placeholder': 'Exactly 8 numeric digits',
     'password.submit': 'Reset password',
     'password.loading': 'Resetting password...',
     'password.show': 'Show',
@@ -185,7 +188,7 @@ export const FORGOT_PASSWORD_DICTIONARY = Object.freeze({
     'error.requiredCode': 'Enter the received code.',
     'error.codeFormat': 'Enter the 6 digits of the code.',
     'error.requiredPassword': 'Fill in the new password and confirmation.',
-    'error.passwordTooShort': 'The password must have at least 8 characters.',
+    'error.passwordTooShort': 'The password must have exactly 8 numeric digits.',
     'error.passwordTooLong': 'The password must have at most 64 characters.',
     'error.passwordMismatch': 'The passwords do not match.',
     'error.stateMissing': 'Restart recovery to continue.',
@@ -207,6 +210,7 @@ export const FORGOT_PASSWORD_DICTIONARY = Object.freeze({
     'error.pending': 'Wait for the current attempt to finish.'
   }),
   es: Object.freeze({
+    'info.migration': 'Actualiza tu contraseña a 8 dígitos. Verifica tu correo para continuar.',
     title: 'SixoApp - Recuperar contraseña',
     description: 'Recupera el acceso a SixoApp con el código enviado a tu e-mail registrado.',
     ogTitle: 'SixoApp - Recuperar contraseña',
@@ -245,7 +249,7 @@ export const FORGOT_PASSWORD_DICTIONARY = Object.freeze({
     'password.title': 'Nueva contraseña',
     'password.subtitle': 'Define la nueva contraseña de tu cuenta.',
     'password.label': 'Nueva contraseña',
-    'password.placeholder': 'Mínimo 8 caracteres',
+    'password.placeholder': 'Exactamente 8 dígitos numéricos',
     'password.submit': 'Restablecer contraseña',
     'password.loading': 'Restableciendo contraseña...',
     'password.show': 'Mostrar',
@@ -277,7 +281,7 @@ export const FORGOT_PASSWORD_DICTIONARY = Object.freeze({
     'error.requiredCode': 'Informa el código recibido.',
     'error.codeFormat': 'Ingresa los 6 dígitos del código.',
     'error.requiredPassword': 'Completa la nueva contraseña y la confirmación.',
-    'error.passwordTooShort': 'La contraseña debe tener al menos 8 caracteres.',
+    'error.passwordTooShort': 'La contraseña debe tener exactamente 8 dígitos numéricos.',
     'error.passwordTooLong': 'La contraseña debe tener como máximo 64 caracteres.',
     'error.passwordMismatch': 'Las contraseñas no coinciden.',
     'error.stateMissing': 'Reinicia la recuperación para continuar.',
@@ -387,11 +391,8 @@ export function validateRecoveryPasswordFields({
   if (!password || !confirmation) {
     throw new PublicForgotPasswordValidationError('passwordRequired');
   }
-  if (password.length < 8) {
+  if (!validPassword(password)) {
     throw new PublicForgotPasswordValidationError('passwordTooShort');
-  }
-  if (password.length > 64) {
-    throw new PublicForgotPasswordValidationError('passwordTooLong');
   }
   if (password !== confirmation) {
     throw new PublicForgotPasswordValidationError('passwordMismatch');
@@ -676,3 +677,4 @@ export async function performForgotPasswordReset({
     AbortControllerClass,
   });
 }
+

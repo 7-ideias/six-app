@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/password_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:sixpos/core/utils/browser_location.dart';
@@ -109,8 +110,8 @@ class _RegisterPageWebState extends State<RegisterPageWeb> {
       return;
     }
 
-    if (senha.length < 8) {
-      _showSnack(_l10n.authErrPasswordTooShort);
+    if (!PasswordPolicy.isValid(senha)) {
+      _showSnack(PasswordPolicy.instruction(context));
       return;
     }
 
@@ -162,7 +163,8 @@ class _RegisterPageWebState extends State<RegisterPageWeb> {
               const SizedBox(height: 14),
               WebAuthTextField(
                 controller: _passwordCtrl,
-                hint: _l10n.authPasswordMinHint,
+                newPassword: true,
+                hint: PasswordPolicy.instruction(context),
                 label: _l10n.authPasswordLabel,
                 obscure: _obscurePassword,
                 textInputAction: TextInputAction.next,
@@ -182,6 +184,7 @@ class _RegisterPageWebState extends State<RegisterPageWeb> {
               const SizedBox(height: 14),
               WebAuthTextField(
                 controller: _confirmPasswordCtrl,
+                newPassword: true,
                 hint: _l10n.authConfirmPasswordHint,
                 label: _l10n.authConfirmPasswordLabel,
                 obscure: _obscureConfirmPassword,
@@ -309,3 +312,4 @@ class _RegisterPageWebState extends State<RegisterPageWeb> {
     );
   }
 }
+

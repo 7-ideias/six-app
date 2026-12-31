@@ -1,4 +1,6 @@
+import 'package:sixpos/core/utils/password_policy.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/services/primeiro_acesso_convite.dart';
 import '../../l10n/convite_texts.dart';
 
@@ -98,11 +100,14 @@ mixin ConviteFormState<T extends StatefulWidget> on State<T> {
     controller: campo,
     enabled: !fluxo.ocupado,
     obscureText: !mostrar,
-    maxLength: 64,
+    inputFormatters: [newPasswordFormatter(context)],
+    keyboardType: TextInputType.number,
+    maxLength: PasswordPolicy.length,
+    maxLengthEnforcement: MaxLengthEnforcement.none,
     autocorrect: false,
     enableSuggestions: false,
     autofillHints: const [AutofillHints.newPassword],
-    decoration: InputDecoration(labelText: texto(label), counterText: ''),
+    decoration: InputDecoration(labelText: texto(label)),
   );
 
   Widget alternarSenha() => CheckboxListTile(
@@ -113,3 +118,4 @@ mixin ConviteFormState<T extends StatefulWidget> on State<T> {
     onChanged: (v) => setState(() => mostrar = v == true),
   );
 }
+

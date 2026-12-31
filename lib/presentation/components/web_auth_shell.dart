@@ -576,6 +576,7 @@ class WebAuthTextField extends StatelessWidget {
     this.prefixIcon,
     this.suffix,
     this.obscure = false,
+    this.newPassword = false,
     this.keyboardType,
     this.textInputAction,
     this.onSubmitted,
@@ -588,6 +589,7 @@ class WebAuthTextField extends StatelessWidget {
   final IconData? prefixIcon;
   final Widget? suffix;
   final bool obscure;
+  final bool newPassword;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
@@ -601,6 +603,7 @@ class WebAuthTextField extends StatelessWidget {
       label: label,
       suffix: suffix,
       obscure: obscure,
+      newPassword: newPassword,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       onSubmitted: onSubmitted,
@@ -720,3 +723,4 @@ class WebAuthGoogleGlyph extends StatelessWidget {
     );
   }
 }
+

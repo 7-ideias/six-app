@@ -124,7 +124,9 @@
                       autocomplete="new-password"
                       required
                       minlength="8"
-                      placeholder="Mínimo 8 caracteres"
+                      inputmode="numeric"
+                      pattern="[0-9]{8}"
+                      placeholder="Exatamente 8 dígitos numéricos"
                       data-i18n-placeholder="form.password.placeholder"
                       disabled>
                     <button
@@ -150,6 +152,8 @@
                       autocomplete="new-password"
                       required
                       minlength="8"
+                      inputmode="numeric"
+                      pattern="[0-9]{8}"
                       placeholder="Repita sua senha"
                       data-i18n-placeholder="form.confirmPassword.placeholder"
                       aria-describedby="register-password-match"
@@ -221,3 +225,4 @@
   <script type="module" src="/site-assets/js/register.js"></script>
 </body>
 </html>
+

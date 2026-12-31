@@ -1,3 +1,4 @@
+import { bindNewPasswordField } from './password-policy.mjs';
 import { resolvePublicLoginRedirect } from './login-core.mjs';
 import {
   applyPublicLanguage,
@@ -444,6 +445,8 @@ import {
     const elements = collectElements();
     if (!Object.values(elements).every(Boolean)) return;
 
+    bindNewPasswordField(elements.password, () => setFeedback(elements, 'error.passwordTooShort'));
+    bindNewPasswordField(elements.confirmPassword, () => setFeedback(elements, 'error.passwordTooShort'));
     document.documentElement.classList.add('has-js');
     state.language = applyPublicLanguage({
       dictionary: REGISTER_DICTIONARY,
@@ -534,3 +537,4 @@ import {
     initialize();
   }
 })();
+

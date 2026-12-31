@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/password_policy.dart';
 import '../../core/services/auth_service.dart';
 import '../../l10n/password_recovery_texts.dart';
 import 'package:flutter/material.dart';
@@ -46,8 +47,8 @@ class _NovaSenhaWebState extends State<NovaSenhaWeb> {
       return;
     }
 
-    if (senha.length < 8 || senha.length > 64) {
-      _showSnack(passwordRecoveryText(context, 'length'));
+    if (!PasswordPolicy.isValid(senha)) {
+      _showSnack(PasswordPolicy.instruction(context));
       return;
     }
 
@@ -99,6 +100,7 @@ class _NovaSenhaWebState extends State<NovaSenhaWeb> {
           const SizedBox(height: 32),
           WebAuthTextField(
             controller: _senhaCtrl,
+                newPassword: true,
             hint: 'Digite sua nova senha',
             label: 'Nova senha',
             prefixIcon: Icons.shield_outlined,
@@ -118,6 +120,7 @@ class _NovaSenhaWebState extends State<NovaSenhaWeb> {
           const SizedBox(height: 14),
           WebAuthTextField(
             controller: _confirmarCtrl,
+                newPassword: true,
             hint: 'Confirme sua nova senha',
             label: 'Confirmar senha',
             prefixIcon: Icons.shield_outlined,
@@ -147,3 +150,4 @@ class _NovaSenhaWebState extends State<NovaSenhaWeb> {
     );
   }
 }
+

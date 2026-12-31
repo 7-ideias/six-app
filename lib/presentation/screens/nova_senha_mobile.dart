@@ -1,4 +1,4 @@
-import 'package:sixpos/core/utils/limite_entrada.dart';
+import 'package:sixpos/core/utils/password_policy.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import '../../core/services/auth_service.dart';
 import '../../l10n/password_recovery_texts.dart';
@@ -48,8 +48,8 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
       return;
     }
 
-    if (senha.length < 8 || senha.length > 64) {
-      _showSnack(passwordRecoveryText(context, 'length'));
+    if (!PasswordPolicy.isValid(senha)) {
+      _showSnack(PasswordPolicy.instruction(context));
       return;
     }
 
@@ -146,7 +146,9 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
                 ),
               ),
               TextField(
-                inputFormatters: [const LimiteEntrada(LimiteEntrada.senha)],
+                inputFormatters: [newPasswordFormatter(context)],
+                keyboardType: TextInputType.number,
+                autofillHints: const [AutofillHints.newPassword],
                 controller: _senhaCtrl,
                 obscureText: _obscureSenha,
                 textInputAction: TextInputAction.next,
@@ -197,6 +199,7 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
               ),
               const SizedBox(height: 14),
 
+              PasswordPolicyHint(controller: _senhaCtrl),
               // ── Confirmar senha ───────────────────────────────────────
               Padding(
                 padding: EdgeInsets.only(left: 4, bottom: 6),
@@ -210,7 +213,9 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
                 ),
               ),
               TextField(
-                inputFormatters: [const LimiteEntrada(LimiteEntrada.senha)],
+                inputFormatters: [newPasswordFormatter(context)],
+                keyboardType: TextInputType.number,
+                autofillHints: const [AutofillHints.newPassword],
                 controller: _confirmarCtrl,
                 obscureText: _obscureConfirmar,
                 textInputAction: TextInputAction.done,
@@ -304,3 +309,4 @@ class _NovaSenhaMobileState extends State<NovaSenhaMobile> {
     );
   }
 }
+

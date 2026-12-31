@@ -1,3 +1,4 @@
+import { bindNewPasswordField } from './password-policy.mjs';
 import {
   applyPublicLanguage,
   cleanupLegacyFlutterWorker,
@@ -546,6 +547,8 @@ import {
     const elements = collectElements();
     if (!hasRequiredElements(elements)) return;
 
+    bindNewPasswordField(elements.newPassword, () => setFeedback(elements, 'error.passwordTooShort'));
+    bindNewPasswordField(elements.confirmPassword, () => setFeedback(elements, 'error.passwordTooShort'));
     document.documentElement.classList.add('has-js');
     state.language = applyPublicLanguage({
       dictionary: FORGOT_PASSWORD_DICTIONARY,
@@ -566,6 +569,9 @@ import {
       },
     });
 
+    if (new URLSearchParams(window.location.search).get('migration') === '1') {
+      setFeedback(elements, 'info.migration', 'info');
+    }
     updatePasswordToggle(elements, 'password');
     updatePasswordToggle(elements, 'confirm');
 
@@ -635,3 +641,4 @@ import {
     initialize();
   }
 })();
+

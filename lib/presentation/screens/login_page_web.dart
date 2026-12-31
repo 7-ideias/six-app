@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/password_policy.dart';
 import '../navigation/web_logout.dart';
 import 'dart:async';
 
@@ -209,6 +210,11 @@ class _LoginPageWebState extends State<_LoginFormWeb> {
       await _authService.login(login, senha);
       if (!mounted) return;
       await _completeAuthenticatedLogin();
+    } on PasswordMigrationRequired {
+      if (!mounted) return;
+      _passwordController.clear();
+      _showSnack(PasswordPolicy.migration(context));
+      _forgotPassword();
     } catch (e) {
       _showSnack(e.toString().replaceAll('Exception: ', ''));
     } finally {
@@ -456,3 +462,4 @@ class _LoginPageWebState extends State<_LoginFormWeb> {
     );
   }
 }
+

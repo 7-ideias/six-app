@@ -40,7 +40,7 @@ const _fallback = <String, Map<String, String>>{
         "Confirme o código enviado ao e-mail cadastrado para escolher uma nova senha.",
     "neutral":
         "Se este e-mail estiver cadastrado, enviaremos um código. Confira também o spam.",
-    "length": "A senha deve ter entre 8 e 64 caracteres.",
+    "length": "A senha deve ter exatamente 8 dígitos numéricos.",
     "limit":
         "Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.",
     "unavailable":
@@ -63,7 +63,7 @@ const _fallback = <String, Map<String, String>>{
         "Confirm the code sent to your registered email to choose a new password.",
     "neutral":
         "If this email is registered, we will send a code. Check your spam folder too.",
-    "length": "The password must contain 8 to 64 characters.",
+    "length": "The password must contain exactly 8 numeric digits.",
     "limit": "Too many attempts. Wait a few minutes before trying again.",
     "unavailable":
         "Password recovery is currently unavailable. Try again later.",
@@ -85,7 +85,7 @@ const _fallback = <String, Map<String, String>>{
         "Confirma el código enviado a tu correo registrado para elegir una nueva contraseña.",
     "neutral":
         "Si este correo está registrado, enviaremos un código. Revisa también el spam.",
-    "length": "La contraseña debe tener entre 8 y 64 caracteres.",
+    "length": "La contraseña debe tener exactamente 8 dígitos numéricos.",
     "limit":
         "Demasiados intentos. Espera unos minutos antes de volver a intentar.",
     "unavailable":
@@ -99,3 +99,4 @@ const _fallback = <String, Map<String, String>>{
         "La contraseña no cumple la política de seguridad de la cuenta.",
   },
 };
+

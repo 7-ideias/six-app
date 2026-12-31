@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/password_policy.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/design_system/tokens/auth_tokens.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ class SixAuthInput extends StatelessWidget {
     this.textInputAction,
     this.onSubmitted,
     this.autofocus = false,
+    this.newPassword = false,
   });
 
   final TextEditingController controller;
@@ -32,6 +34,7 @@ class SixAuthInput extends StatelessWidget {
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
   final bool autofocus;
+  final bool newPassword;
 
   @override
   Widget build(BuildContext context) {
@@ -59,11 +62,14 @@ class SixAuthInput extends StatelessWidget {
         SizedBox(
           height: SixAuthTokens.heightInput,
           child: TextField(
-            inputFormatters: [LimiteEntrada(keyboardType == TextInputType.emailAddress ? LimiteEntrada.email : LimiteEntrada.senha)],
+            inputFormatters: newPassword ? [newPasswordFormatter(context)] : [LimiteEntrada(keyboardType == TextInputType.emailAddress ? LimiteEntrada.email : LimiteEntrada.senha)],
             controller: controller,
             focusNode: focusNode,
             obscureText: obscure,
-            keyboardType: keyboardType,
+            keyboardType: newPassword ? TextInputType.number : keyboardType,
+            autofillHints: newPassword ? const [AutofillHints.newPassword] : null,
+            autocorrect: !newPassword,
+            enableSuggestions: !newPassword,
             textInputAction: textInputAction,
             onSubmitted: onSubmitted,
             autofocus: autofocus,
@@ -98,7 +104,9 @@ class SixAuthInput extends StatelessWidget {
             ),
           ),
         ),
+        if (newPassword) PasswordPolicyHint(controller: controller),
       ],
     );
   }
 }
+

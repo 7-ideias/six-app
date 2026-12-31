@@ -77,17 +77,17 @@ test('validacao exige senha e confirmacao iguais', () => {
   );
 });
 
-test('validacao preserva senha sem trim', () => {
+test('validacao preserva zeros iniciais', () => {
   assert.deepEqual(
     validateRegisterFields({
       login: '  usuario@example.com  ',
-      senha: '  senha com espacos  ',
-      confirmarSenha: '  senha com espacos  ',
+      senha: '01234567',
+      confirmarSenha: '01234567',
       aceitaTermos: true,
     }),
     {
       login: 'usuario@example.com',
-      senha: '  senha com espacos  ',
+      senha: '01234567',
     },
   );
 });
@@ -95,7 +95,7 @@ test('validacao preserva senha sem trim', () => {
 test('email inválido impede o envio do cadastro', async () => {
   for (const login of ['usuario', 'a@', 'a@b', 'a@@b.com', 'a b@c.com', 'a..b@c.com', 'a@-b.com']) {
     await assert.rejects(() => performPublicRegister({
-      login, senha: 'password1', confirmarSenha: 'password1', aceitaTermos: true,
+      login, senha: '01234567', confirmarSenha: '01234567', aceitaTermos: true,
       fetchImpl: assert.fail,
     }), error => registerErrorKeyFromError(error) === 'error.invalidEmail');
   }
@@ -129,8 +129,8 @@ test('request usa JSON, credentials include e no-store', () => {
   const request = buildRegisterRequest({
     apiBaseUrl: 'https://api.sixappback.com',
     login: '  usuario@sixapp.com  ',
-    senha: '  senha com espacos  ',
-    confirmarSenha: '  senha com espacos  ',
+    senha: '01234567',
+    confirmarSenha: '01234567',
     aceitaTermos: true,
   });
 
@@ -143,8 +143,8 @@ test('request usa JSON, credentials include e no-store', () => {
   assert.deepEqual(JSON.parse(request.options.body), {
     login: 'usuario@sixapp.com',
     username: 'usuario@sixapp.com',
-    senha: '  senha com espacos  ',
-    senhaInicial: '  senha com espacos  ',
+    senha: '01234567',
+    senhaInicial: '01234567',
     permissoes: ['ADMINISTRADOR'],
     email: 'usuario@sixapp.com',
   });
@@ -188,8 +188,8 @@ test('performPublicRegister resolve em 2xx sem ler ou persistir corpo', async ()
   await performPublicRegister({
     apiBaseUrl: 'https://api.sixappback.com',
     login: 'user@example.com',
-    senha: 'password1',
-    confirmarSenha: 'password1',
+    senha: '01234567',
+    confirmarSenha: '01234567',
     aceitaTermos: true,
     fetchImpl: async (url, options) => {
       called = true;
@@ -199,8 +199,8 @@ test('performPublicRegister resolve em 2xx sem ler ou persistir corpo', async ()
         login: 'user@example.com',
         username: 'user@example.com',
         email: 'user@example.com',
-        senha: 'password1',
-        senhaInicial: 'password1',
+        senha: '01234567',
+        senhaInicial: '01234567',
         permissoes: ['ADMINISTRADOR'],
       });
       return {
@@ -223,8 +223,8 @@ test('performPublicRegister converte status HTTP em erro tipado', async () => {
     () => performPublicRegister({
       apiBaseUrl: 'https://api.sixappback.com',
       login: 'user@example.com',
-      senha: 'password1',
-      confirmarSenha: 'password1',
+      senha: '01234567',
+      confirmarSenha: '01234567',
       aceitaTermos: true,
       fetchImpl: async () => ({
         ok: false,
@@ -243,8 +243,8 @@ test('performPublicRegister ignora corpo remoto inseguro', async () => {
     () => performPublicRegister({
       apiBaseUrl: 'https://api.sixappback.com',
       login: 'user@example.com',
-      senha: 'password1',
-      confirmarSenha: 'password1',
+      senha: '01234567',
+      confirmarSenha: '01234567',
       aceitaTermos: true,
       fetchImpl: async () => ({
         ok: false,
@@ -263,8 +263,8 @@ test('performPublicRegister trata timeout', async () => {
     () => performPublicRegister({
       apiBaseUrl: 'https://api.sixappback.com',
       login: 'user@example.com',
-      senha: 'password1',
-      confirmarSenha: 'password1',
+      senha: '01234567',
+      confirmarSenha: '01234567',
       aceitaTermos: true,
       timeoutMs: 5,
       fetchImpl: () => new Promise(() => {}),
@@ -278,8 +278,8 @@ test('performPublicRegister trata erro de rede', async () => {
     () => performPublicRegister({
       apiBaseUrl: 'https://api.sixappback.com',
       login: 'user@example.com',
-      senha: 'password1',
-      confirmarSenha: 'password1',
+      senha: '01234567',
+      confirmarSenha: '01234567',
       aceitaTermos: true,
       fetchImpl: async () => {
         throw new Error('network down');
@@ -296,3 +296,4 @@ test('sucesso do cadastro mantem redirect final sem autenticar', () => {
 test('dicionarios pt/en/es possuem as mesmas chaves', () => {
   assert.equal(assertPublicDictionaryParity(REGISTER_DICTIONARY), true);
 });
+

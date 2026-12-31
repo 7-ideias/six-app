@@ -1,3 +1,4 @@
+import { validPassword } from './password-policy.mjs';
 import {
   normalizeApiBaseUrl,
   resolvePublicApiConfig,
@@ -38,7 +39,7 @@ export const REGISTER_DICTIONARY = Object.freeze({
     'form.login.label': 'E-mail',
     'form.login.placeholder': 'nome@exemplo.com',
     'form.password.label': 'Senha',
-    'form.password.placeholder': 'Mínimo 8 caracteres',
+    'form.password.placeholder': 'Exatamente 8 dígitos numéricos',
     'form.confirmPassword.label': 'Confirme a senha',
     'form.confirmPassword.placeholder': 'Repita sua senha',
     'form.password.show': 'Mostrar',
@@ -63,7 +64,7 @@ export const REGISTER_DICTIONARY = Object.freeze({
     'error.acceptTerms': 'Aceite os Termos e Condições para continuar.',
     'error.invalidEmail': 'Informe um e-mail válido.',
     'error.fillAllFields': 'Preencha todos os campos.',
-    'error.passwordTooShort': 'A senha precisa ter ao menos 8 caracteres.',
+    'error.passwordTooShort': 'A senha precisa ter exatamente 8 dígitos numéricos.',
     'error.passwordMismatch': 'As senhas não coincidem.',
     'error.passwordsNotEqual': 'As senhas informadas não são iguais. Verifique e tente novamente.',
     'error.config': 'Não foi possível preparar o cadastro seguro. Tente novamente mais tarde.',
@@ -102,7 +103,7 @@ export const REGISTER_DICTIONARY = Object.freeze({
     'form.login.label': 'Email',
     'form.login.placeholder': 'name@example.com',
     'form.password.label': 'Password',
-    'form.password.placeholder': 'Minimum 8 characters',
+    'form.password.placeholder': 'Exactly 8 numeric digits',
     'form.confirmPassword.label': 'Confirm password',
     'form.confirmPassword.placeholder': 'Repeat your password',
     'form.password.show': 'Show',
@@ -127,7 +128,7 @@ export const REGISTER_DICTIONARY = Object.freeze({
     'error.acceptTerms': 'Accept the Terms and Conditions to continue.',
     'error.invalidEmail': 'Enter a valid email address.',
     'error.fillAllFields': 'Fill in all fields.',
-    'error.passwordTooShort': 'The password must have at least 8 characters.',
+    'error.passwordTooShort': 'The password must have exactly 8 numeric digits.',
     'error.passwordMismatch': 'The passwords do not match.',
     'error.passwordsNotEqual': 'The provided passwords are not the same. Review them and try again.',
     'error.config': 'Could not prepare secure registration. Try again later.',
@@ -166,7 +167,7 @@ export const REGISTER_DICTIONARY = Object.freeze({
     'form.login.label': 'Correo electrónico',
     'form.login.placeholder': 'nombre@ejemplo.com',
     'form.password.label': 'Contraseña',
-    'form.password.placeholder': 'Mínimo 8 caracteres',
+    'form.password.placeholder': 'Exactamente 8 dígitos numéricos',
     'form.confirmPassword.label': 'Confirma la contraseña',
     'form.confirmPassword.placeholder': 'Repite tu contraseña',
     'form.password.show': 'Mostrar',
@@ -191,7 +192,7 @@ export const REGISTER_DICTIONARY = Object.freeze({
     'error.acceptTerms': 'Acepta los Términos y Condiciones para continuar.',
     'error.invalidEmail': 'Ingresa un correo electrónico válido.',
     'error.fillAllFields': 'Completa todos los campos.',
-    'error.passwordTooShort': 'La contraseña debe tener al menos 8 caracteres.',
+    'error.passwordTooShort': 'La contraseña debe tener exactamente 8 dígitos numéricos.',
     'error.passwordMismatch': 'Las contraseñas no coinciden.',
     'error.passwordsNotEqual': 'Las contraseñas informadas no son iguales. Revísalas e intenta nuevamente.',
     'error.config': 'No fue posible preparar el registro seguro. Intenta nuevamente más tarde.',
@@ -300,7 +301,7 @@ export function validateRegisterFields({
   }
 
   validateEmail(normalizedLogin);
-  if (rawPassword.length < 8) {
+  if (!validPassword(rawPassword)) {
     throw new PublicRegisterValidationError('passwordTooShort');
   }
 
@@ -461,3 +462,4 @@ export async function performPublicRegister({
     clearTimeout(timeoutId);
   }
 }
+
