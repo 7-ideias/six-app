@@ -37,29 +37,75 @@ class OnboardingInicialService {
     return _decode(response);
   }
 
+  Future<OnboardingInicialModel> concluirProgressivo(
+    String empresa,
+    ConcluirOnboardingInicialRequest request,
+  ) async {
+    final revision = AuthService.sessionRevision;
+    final response = await _client.put(
+      _uri,
+      headers: await _headers(contentType: true, empresaEsperada: empresa),
+      body: jsonEncode(request.toJson()),
+    );
+    if (revision != AuthService.sessionRevision) {
+      throw const OnboardingInicialException(statusCode: 409);
+    }
+    return _decode(response);
+  }
+
+  Future<Map<String, dynamic>> buscarConfiguracaoOrigem(
+    String empresa,
+    String origem,
+  ) async {
+    final revision = AuthService.sessionRevision;
+    final response = await _client.get(
+      Uri.parse(
+        '$_uri/configuracao-origem',
+      ).replace(queryParameters: {'origem': origem}),
+      headers: await _headers(contentType: false, empresaEsperada: empresa),
+    );
+    if (revision != AuthService.sessionRevision || response.statusCode != 200) {
+      throw OnboardingInicialException(statusCode: response.statusCode);
+    }
+    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+  }
+
   Future<Map<String, dynamic>> salvarRascunho(
     String etapa,
     int? versao,
-    ConcluirOnboardingInicialRequest dados,
-  ) async {
+    ConcluirOnboardingInicialRequest dados, {
+    required String empresa,
+  }) async {
+    final revision = AuthService.sessionRevision;
     final response = await _client.put(
       Uri.parse('$_uri/rascunho'),
-      headers: await _headers(contentType: true),
+      headers: await _headers(contentType: true, empresaEsperada: empresa),
       body: jsonEncode({
         'etapa': etapa,
         'versao': versao,
         'dados': dados.toJson(),
       }),
     );
-    if (response.statusCode != 200) {
+    if (revision != AuthService.sessionRevision || response.statusCode != 200) {
       throw OnboardingInicialException(statusCode: response.statusCode);
     }
     return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
   }
 
-  Future<Map<String, String>> _headers({required bool contentType}) async {
+  Future<Map<String, String>> _headers({
+    required bool contentType,
+    String? empresaEsperada,
+  }) async {
+    final revision = AuthService.sessionRevision;
     final String? token = await _authService.getAccessToken();
     final String? empresaId = await _authService.getEmpresaId();
+    if (revision != AuthService.sessionRevision ||
+        (empresaEsperada != null && empresaEsperada != empresaId)) {
+      throw const OnboardingInicialException(
+        statusCode: 409,
+        code: 'CONTEXTO_EMPRESA_ALTERADO',
+      );
+    }
     if (token == null ||
         token.trim().isEmpty ||
         empresaId == null ||

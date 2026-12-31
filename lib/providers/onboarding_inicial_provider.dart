@@ -68,11 +68,37 @@ class OnboardingInicialProvider extends ChangeNotifier {
     }
   }
 
+  Future<OnboardingInicialModel> concluirProgressivo(
+    String empresa,
+    ConcluirOnboardingInicialRequest request,
+  ) async {
+    _salvando = true;
+    _erro = null;
+    notifyListeners();
+    try {
+      final estado = await _service.concluirProgressivo(empresa, request);
+      _estado = estado;
+      return estado;
+    } catch (error) {
+      _erro = error;
+      rethrow;
+    } finally {
+      _salvando = false;
+      notifyListeners();
+    }
+  }
+
+  Future<Map<String, dynamic>> buscarConfiguracaoOrigem(
+    String empresa,
+    String origem,
+  ) => _service.buscarConfiguracaoOrigem(empresa, origem);
+
   Future<Map<String, dynamic>> salvarRascunho(
     String etapa,
     int? versao,
-    ConcluirOnboardingInicialRequest dados,
-  ) => _service.salvarRascunho(etapa, versao, dados);
+    ConcluirOnboardingInicialRequest dados, {
+    required String empresa,
+  }) => _service.salvarRascunho(etapa, versao, dados, empresa: empresa);
 
   void mostrarSucesso(bool value) {
     _mostrarSucesso = value;

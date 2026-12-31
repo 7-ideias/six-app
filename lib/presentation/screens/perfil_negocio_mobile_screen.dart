@@ -35,7 +35,11 @@ class _PerfilNegocioMobileScreenState extends State<PerfilNegocioMobileScreen> {
         return;
       }
       final PerfilNegocioEditorController controller =
-          PerfilNegocioEditorController(empresaId: empresaId, service: service);
+          PerfilNegocioEditorController(
+            empresaId: empresaId,
+            service: service,
+            permitirMultiplo: true,
+          );
       controller.addListener(_onControllerChanged);
       setState(() => _controller = controller);
       await controller.carregar();
@@ -94,10 +98,7 @@ class _PerfilNegocioMobileScreenState extends State<PerfilNegocioMobileScreen> {
                 ),
               )
             else ...<Widget>[
-              PerfilNegocioMobileForm(
-                controller: _controller!,
-                etapa: _etapa,
-              ),
+              PerfilNegocioMobileForm(controller: _controller!, etapa: _etapa),
               const SizedBox(height: 22),
               _actions(colors),
             ],
@@ -118,9 +119,8 @@ class _PerfilNegocioMobileScreenState extends State<PerfilNegocioMobileScreen> {
         if (_etapa > 0) ...<Widget>[
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: controller.salvando
-                  ? null
-                  : () => setState(() => _etapa--),
+              onPressed:
+                  controller.salvando ? null : () => setState(() => _etapa--),
               icon: const Icon(Icons.arrow_back_rounded),
               label: Text(perfilNegocioText(context, 'back')),
               style: OutlinedButton.styleFrom(
@@ -136,24 +136,22 @@ class _PerfilNegocioMobileScreenState extends State<PerfilNegocioMobileScreen> {
           flex: 2,
           child: FilledButton.icon(
             onPressed: controller.salvando ? null : _primaryAction,
-            icon: controller.salvando
-                ? SizedBox.square(
-                    dimension: 17,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: colors.onAccent,
+            icon:
+                controller.salvando
+                    ? SizedBox.square(
+                      dimension: 17,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colors.onAccent,
+                      ),
+                    )
+                    : Icon(
+                      _etapa == 2
+                          ? Icons.check_rounded
+                          : Icons.arrow_forward_rounded,
                     ),
-                  )
-                : Icon(
-                    _etapa == 2
-                        ? Icons.check_rounded
-                        : Icons.arrow_forward_rounded,
-                  ),
             label: Text(
-              perfilNegocioText(
-                context,
-                _etapa == 2 ? 'save' : 'continue',
-              ),
+              perfilNegocioText(context, _etapa == 2 ? 'save' : 'continue'),
             ),
             style: FilledButton.styleFrom(
               backgroundColor: colors.accent,
@@ -203,10 +201,7 @@ class _PerfilNegocioMobileScreenState extends State<PerfilNegocioMobileScreen> {
                 const SizedBox(height: 8),
                 Text(
                   perfilNegocioText(context, 'confirmBody'),
-                  style: TextStyle(
-                    color: colors.mutedText,
-                    height: 1.45,
-                  ),
+                  style: TextStyle(color: colors.mutedText, height: 1.45),
                 ),
                 const SizedBox(height: 20),
                 Row(

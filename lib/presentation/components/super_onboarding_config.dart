@@ -1,3 +1,5 @@
+import 'web/six_web_modal_route.dart';
+import 'super_onboarding_catalog.dart';
 import 'package:flutter/material.dart';
 import '../../core/services/admin_portal_service.dart';
 
@@ -16,10 +18,11 @@ Widget superOnboardingButton(
 }) => OutlinedButton.icon(
   icon: const Icon(Icons.rocket_launch_outlined),
   label: Text(_text(context, 'Onboarding', 'Onboarding', 'Onboarding')),
-  onPressed: () => showDialog<void>(
-    context: context,
-    builder: (_) => _Config(service: service ?? AdminPortalService()),
-  ),
+  onPressed:
+      () => showSixWebDialog<void>(
+        context: context,
+        builder: (_) => _Config(service: service ?? AdminPortalService()),
+      ),
 );
 
 class _Config extends StatefulWidget {
@@ -50,20 +53,19 @@ class _ConfigState extends State<_Config> {
       if (!mounted) return;
       setState(() {
         _ativo = policy['ativo'] == true;
-        _percentual = (policy['percentual'] as num)
-            .toInt()
-            .clamp(0, 100)
-            .toInt();
+        _percentual =
+            (policy['percentual'] as num).toInt().clamp(0, 100).toInt();
         _metricas = metrics;
         _loading = false;
         _error = false;
       });
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
           _error = true;
         });
+      }
     }
   }
 
@@ -77,11 +79,12 @@ class _ConfigState extends State<_Config> {
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
           _error = true;
         });
+      }
     }
   }
 
@@ -107,86 +110,124 @@ class _ConfigState extends State<_Config> {
     ),
     content: SizedBox(
       width: 420,
-      child: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  tr(
-                    'Não foi possível acessar a configuração.',
-                    'Could not access settings.',
-                    'No se pudo acceder a la configuración.',
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    setState(() => _loading = true);
-                    _load();
-                  },
-                  child: Text(
-                    tr('Tentar novamente', 'Try again', 'Reintentar'),
-                  ),
-                ),
-              ],
-            )
-          : SingleChildScrollView(
-              child: Column(
+      child:
+          _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error
+              ? Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SwitchListTile(
-                    value: _ativo,
-                    onChanged: (v) => setState(() => _ativo = v),
-                    title: Text(
-                      tr(
-                        'Ativar nova jornada',
-                        'Enable new journey',
-                        'Activar nuevo recorrido',
+                  Text(
+                    tr(
+                      'Não foi possível acessar a configuração.',
+                      'Could not access settings.',
+                      'No se pudo acceder a la configuración.',
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() => _loading = true);
+                      _load();
+                    },
+                    child: Text(
+                      tr('Tentar novamente', 'Try again', 'Reintentar'),
+                    ),
+                  ),
+                ],
+              )
+              : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SwitchListTile(
+                      value: _ativo,
+                      onChanged: (v) => setState(() => _ativo = v),
+                      title: Text(
+                        tr(
+                          'Ativar nova jornada',
+                          'Enable new journey',
+                          'Activar nuevo recorrido',
+                        ),
                       ),
                     ),
-                  ),
-                  Text(
-                    tr(
-                      'Percentual de empresas elegíveis: $_percentual%',
-                      'Eligible companies: $_percentual%',
-                      'Empresas elegibles: $_percentual%',
+                    Text(
+                      tr(
+                        'Percentual de empresas elegíveis: $_percentual%',
+                        'Eligible companies: $_percentual%',
+                        'Empresas elegibles: $_percentual%',
+                      ),
                     ),
-                  ),
-                  Slider(
-                    value: _percentual.toDouble(),
-                    min: 0,
-                    max: 100,
-                    divisions: 20,
-                    onChanged: _ativo
-                        ? (v) => setState(() => _percentual = v.round())
-                        : null,
-                  ),
-                  Text(
-                    tr(
-                      'Desativar mantém os dados já gravados.',
-                      'Disabling keeps saved data.',
-                      'Desactivar conserva los datos guardados.',
+                    Slider(
+                      value: _percentual.toDouble(),
+                      min: 0,
+                      max: 100,
+                      divisions: 20,
+                      onChanged:
+                          _ativo
+                              ? (v) => setState(() => _percentual = v.round())
+                              : null,
                     ),
-                  ),
-                  const Divider(),
-                  Text(
-                    tr(
-                      'Rascunhos por etapa',
-                      'Drafts by stage',
-                      'Borradores por etapa',
+                    Text(
+                      tr(
+                        'Desativar mantém os dados já gravados.',
+                        'Disabling keeps saved data.',
+                        'Desactivar conserva los datos guardados.',
+                      ),
                     ),
-                  ),
-                  for (final item in _metricas.entries)
-                    ListTile(
-                      dense: true,
-                      title: Text(_stage(item.key)),
-                      trailing: Text(item.value.toString()),
+                    OutlinedButton.icon(
+                      onPressed:
+                          () => showSixWebDialog<void>(
+                            context: context,
+                            builder:
+                                (_) => SuperOnboardingCatalog(
+                                  service: widget.service,
+                                ),
+                          ),
+                      icon: const Icon(Icons.list_alt),
+                      label: Text(
+                        tr(
+                          'Editar catálogo',
+                          'Edit catalog',
+                          'Editar catálogo',
+                        ),
+                      ),
                     ),
-                ],
+                    const Divider(),
+                    Text(
+                      tr(
+                        'Rascunhos por etapa',
+                        'Drafts by stage',
+                        'Borradores por etapa',
+                      ),
+                    ),
+                    for (final item in _metricas.entries.where(
+                      (e) => !e.key.startsWith('funnel.'),
+                    ))
+                      ListTile(
+                        dense: true,
+                        title: Text(_stage(item.key)),
+                        trailing: Text(item.value.toString()),
+                      ),
+                    const Divider(),
+                    Text(
+                      tr(
+                        'Etapas visitadas',
+                        'Stages reached',
+                        'Etapas visitadas',
+                      ),
+                    ),
+                    for (final item in _metricas.entries.where(
+                      (e) => e.key.startsWith('funnel.'),
+                    ))
+                      ListTile(
+                        dense: true,
+                        title: Text(_stage(item.key.substring(7))),
+                        trailing: Text(item.value.toString()),
+                      ),
+                  ],
+                ),
               ),
-            ),
     ),
     actions: [
       TextButton(

@@ -1,3 +1,7 @@
+import '../components/web/six_web_modal_route.dart';
+import '../../data/models/colaborador_convite_model.dart';
+import '../components/ai_assistant/ai_assistant_mobile_screen.dart';
+import '../components/ai_assistant/ai_assistant_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -80,12 +84,15 @@ class _OnboardingProgressiveScreenState
   bool _suggestingNickname = false;
   String? _erro;
   CatalogoPerfilNegocioModel? _catalogo;
+  String? _empresaId;
+  List<EmpresaVinculoWebModel> _origens = const [];
 
-  String tr(String pt, String en, String es) => _idioma.startsWith('en')
-      ? en
-      : _idioma.startsWith('es')
-      ? es
-      : pt;
+  String tr(String pt, String en, String es) =>
+      _idioma.startsWith('en')
+          ? en
+          : _idioma.startsWith('es')
+          ? es
+          : pt;
   Locale get _locale =>
       Locale(_idioma.split('-').first, _idioma.split('-').last);
   String get _titulo => switch (etapas[_etapa]) {
@@ -198,6 +205,10 @@ class _OnboardingProgressiveScreenState
     });
     try {
       final id = await _perfilService.empresaAtual();
+      if (widget.estado.empresaId != null && widget.estado.empresaId != id) {
+        throw StateError('CONTEXTO_EMPRESA_ALTERADO');
+      }
+      _empresaId = id;
       final perfil = await _perfilService.buscar(id);
       final catalogo = await _perfilService.catalogo(id);
       if (!mounted) return;
@@ -205,13 +216,30 @@ class _OnboardingProgressiveScreenState
       // Uma alteração concorrente não é sobrescrita silenciosamente.
       if (_versao == null) _perfilVersao = perfil.versao;
       _loaded = true;
+      if (widget.estado.identificacaoConcluida) {
+        try {
+          final empresas = await UsuarioService().listarEmpresasVinculadas();
+          if (mounted) {
+            _origens =
+                empresas
+                    .where(
+                      (e) =>
+                          e.administrador &&
+                          e.ativo &&
+                          e.idUnicoDaEmpresa != id,
+                    )
+                    .toList();
+          }
+        } catch (_) {}
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         _erro = tr(
           'Não foi possível carregar. Tente novamente.',
           'Could not load. Try again.',
           'No se pudo cargar. Inténtalo de nuevo.',
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -249,25 +277,27 @@ class _OnboardingProgressiveScreenState
         prestaServicosTecnicos: _atividades.contains('REPAROS_MANUTENCAO'),
         regionalizacao: _region(),
         versaoRascunho: _versao,
-        perfilNegocio: _principal == null
-            ? null
-            : AtualizarPerfilNegocioRequest(
-                versao: _perfilVersao,
-                perfil: PerfilNegocioModel(
-                  segmentoPrincipal: _principal!,
-                  objetivoPrincipal: 'GERAL',
-                  atividades: _atividades,
-                  segmentos: _especialidades.entries
-                      .map(
-                        (e) => SelecaoSegmentoModel(
-                          e.key,
-                          e.value.toList(),
-                          (_personalizadas[e.key] ?? {}).toList(),
-                        ),
-                      )
-                      .toList(),
+        perfilNegocio:
+            _principal == null
+                ? null
+                : AtualizarPerfilNegocioRequest(
+                  versao: _perfilVersao,
+                  perfil: PerfilNegocioModel(
+                    segmentoPrincipal: _principal!,
+                    objetivoPrincipal: 'GERAL',
+                    atividades: _atividades,
+                    segmentos:
+                        _especialidades.entries
+                            .map(
+                              (e) => SelecaoSegmentoModel(
+                                e.key,
+                                e.value.toList(),
+                                (_personalizadas[e.key] ?? {}).toList(),
+                              ),
+                            )
+                            .toList(),
+                  ),
                 ),
-              ),
       );
 
   bool _validar(int etapa) {
@@ -339,18 +369,20 @@ class _OnboardingProgressiveScreenState
         etapas[destino],
         _versao,
         _request(),
+        empresa: _empresaId!,
       );
       if (!mounted) return;
       _versao = (r['versao'] as num?)?.toInt();
       setState(() => _etapa = destino);
       _route();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         _erro = tr(
           'Não foi possível salvar o progresso. Tente novamente.',
           'Could not save progress. Try again.',
           'No se pudo guardar el progreso. Inténtalo de nuevo.',
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -377,10 +409,11 @@ class _OnboardingProgressiveScreenState
         etapas[_etapa],
         _versao,
         _request(),
+        empresa: _empresaId!,
       );
       _versao = (saved['versao'] as num?)?.toInt();
       if (!mounted) return;
-      await provider.concluir(_request());
+      await provider.concluirProgressivo(_empresaId!, _request());
       if (!mounted) return;
       setState(() => _etapa = 6);
       _route();
@@ -397,14 +430,47 @@ class _OnboardingProgressiveScreenState
       } catch (_) {}
     } catch (_) {
       provider.mostrarSucesso(false);
-      if (mounted)
+      if (mounted) {
         _erro = tr(
           'Não foi possível concluir. Tente novamente.',
           'Could not finish. Try again.',
           'No se pudo finalizar. Inténtalo de nuevo.',
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _abrirCida() {
+    if (widget.web) {
+      showSixWebDialog<void>(
+        context: context,
+        builder:
+            (dialogContext) => Dialog(
+              child: SizedBox(
+                width: 520,
+                height: 640,
+                child: AiAssistantPanel(
+                  modulo: 'onboarding',
+                  telaAtual: 'onboarding/${etapas[_etapa]}',
+                  onClose: () => Navigator.of(dialogContext).pop(),
+                ),
+              ),
+            ),
+      );
+    } else {
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Colors.transparent,
+        builder:
+            (_) => AiAssistantMobileScreen(
+              modulo: 'onboarding',
+              telaAtual: 'onboarding/${etapas[_etapa]}',
+            ),
+      );
     }
   }
 
@@ -426,9 +492,10 @@ class _OnboardingProgressiveScreenState
 
   @override
   Widget build(BuildContext context) {
-    final surface = widget.web
-        ? WebThemeTokens.of(context).surfaceElevated
-        : context.sixMobileColors.surface;
+    final surface =
+        widget.web
+            ? WebThemeTokens.of(context).surfaceElevated
+            : context.sixMobileColors.surface;
     final content = Material(
       color: surface,
       borderRadius: BorderRadius.circular(22),
@@ -446,6 +513,17 @@ class _OnboardingProgressiveScreenState
               ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 14),
+            if (_etapa < 6)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _busy ? null : _abrirCida,
+                  icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                  label: Text(
+                    tr('Ajuda da CIDA', 'CIDA help', 'Ayuda de CIDA'),
+                  ),
+                ),
+              ),
             Expanded(
               child: ListView(
                 key: ValueKey(_etapa),
@@ -499,11 +577,12 @@ class _OnboardingProgressiveScreenState
                     ),
                   const Spacer(),
                   FilledButton(
-                    onPressed: _busy
-                        ? null
-                        : _etapa == 5
-                        ? _finish
-                        : () => _mover(_etapa + 1),
+                    onPressed:
+                        _busy
+                            ? null
+                            : _etapa == 5
+                            ? _finish
+                            : () => _mover(_etapa + 1),
                     child: Text(
                       _etapa == 5
                           ? tr('Concluir', 'Finish', 'Finalizar')
@@ -522,20 +601,21 @@ class _OnboardingProgressiveScreenState
       child: Scaffold(
         backgroundColor: const Color(0xff0a1754),
         body: SafeArea(
-          child: widget.web
-              ? Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: 760,
-                      maxHeight: 820,
+          child:
+              widget.web
+                  ? Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: 760,
+                        maxHeight: 820,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: content,
+                      ),
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: content,
-                    ),
-                  ),
-                )
-              : Padding(padding: const EdgeInsets.all(12), child: content),
+                  )
+                  : Padding(padding: const EdgeInsets.all(12), child: content),
         ),
       ),
     );
@@ -572,14 +652,15 @@ class _OnboardingProgressiveScreenState
                 final v = await showSixMobileSelectionSheet<String>(
                   context: context,
                   title: tr('Idioma', 'Language', 'Idioma'),
-                  options: idiomas.entries
-                      .map(
-                        (e) => SixMobileSelectionOption(
-                          value: e.key,
-                          title: e.value,
-                        ),
-                      )
-                      .toList(),
+                  options:
+                      idiomas.entries
+                          .map(
+                            (e) => SixMobileSelectionOption(
+                              value: e.key,
+                              title: e.value,
+                            ),
+                          )
+                          .toList(),
                   selectedValue: _idioma,
                   emptyTitle: tr('Sem opções', 'No options', 'Sin opciones'),
                 );
@@ -621,13 +702,16 @@ class _OnboardingProgressiveScreenState
             (v) => CheckboxListTile(
               value: _atividades.contains(v),
               title: Text(perfilNegocioText(context, 'activity.$v')),
-              onChanged: (_) => setState(() {
-                if (!_atividades.add(v)) _atividades.remove(v);
-                if (v == 'REPAROS_MANUTENCAO' && _atividades.contains(v))
-                  _atividades.add('PRESTACAO_SERVICOS');
-                if (v == 'PRESTACAO_SERVICOS' && !_atividades.contains(v))
-                  _atividades.remove('REPAROS_MANUTENCAO');
-              }),
+              onChanged:
+                  (_) => setState(() {
+                    if (!_atividades.add(v)) _atividades.remove(v);
+                    if (v == 'REPAROS_MANUTENCAO' && _atividades.contains(v)) {
+                      _atividades.add('PRESTACAO_SERVICOS');
+                    }
+                    if (v == 'PRESTACAO_SERVICOS' && !_atividades.contains(v)) {
+                      _atividades.remove('REPAROS_MANUTENCAO');
+                    }
+                  }),
             ),
           ),
         ],
@@ -711,9 +795,10 @@ class _OnboardingProgressiveScreenState
         children: [
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0.0, end: 1.0),
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 250),
+            duration:
+                MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 250),
             builder: (_, v, child) => Opacity(opacity: v, child: child),
             child: const Icon(
               Icons.check_circle,
@@ -761,7 +846,7 @@ class _OnboardingProgressiveScreenState
     String Function(String)? itemLabel,
   }) {
     final options = {...values, value}.toList();
-    if (widget.web)
+    if (widget.web) {
       return SixWebSelectField(
         label: label,
         value: value,
@@ -769,6 +854,7 @@ class _OnboardingProgressiveScreenState
         itemLabel: itemLabel,
         onSelected: changed,
       );
+    }
     return SixMobileSelectionField(
       label: label,
       value: itemLabel?.call(value) ?? value,
@@ -777,14 +863,15 @@ class _OnboardingProgressiveScreenState
         final v = await showSixMobileSelectionSheet<String>(
           context: context,
           title: label,
-          options: options
-              .map(
-                (x) => SixMobileSelectionOption(
-                  value: x,
-                  title: itemLabel?.call(x) ?? x,
-                ),
-              )
-              .toList(),
+          options:
+              options
+                  .map(
+                    (x) => SixMobileSelectionOption(
+                      value: x,
+                      title: itemLabel?.call(x) ?? x,
+                    ),
+                  )
+                  .toList(),
           selectedValue: value,
           emptyTitle: label,
         );
@@ -798,18 +885,166 @@ class _OnboardingProgressiveScreenState
     return items.isEmpty
         ? code
         : items.first.traducoes[_locale.languageCode] ??
-              perfilNegocioText(context, 'segment.$code');
+            perfilNegocioText(context, 'segment.$code');
+  }
+
+  Future<void> _copiarConfiguracao() async {
+    final options =
+        _origens
+            .map(
+              (e) => SixMobileSelectionOption(
+                value: e.idUnicoDaEmpresa,
+                title: e.nomeFantasia,
+              ),
+            )
+            .toList();
+    String? origem;
+    if (widget.web) {
+      origem = await showSixWebDialog<String>(
+        context: context,
+        builder:
+            (ctx) => SimpleDialog(
+              title: Text(
+                tr(
+                  'Copiar configuração',
+                  'Copy settings',
+                  'Copiar configuración',
+                ),
+              ),
+              children:
+                  _origens
+                      .map(
+                        (e) => SimpleDialogOption(
+                          onPressed:
+                              () => Navigator.pop(ctx, e.idUnicoDaEmpresa),
+                          child: Text(e.nomeFantasia),
+                        ),
+                      )
+                      .toList(),
+            ),
+      );
+    } else {
+      origem = await showSixMobileSelectionSheet<String>(
+        context: context,
+        title: tr(
+          'Copiar configuração',
+          'Copy settings',
+          'Copiar configuración',
+        ),
+        options: options,
+        selectedValue: null,
+        emptyTitle: tr('Nenhuma empresa', 'No businesses', 'Ninguna empresa'),
+      );
+    }
+    if (origem == null || !mounted) return;
+    final confirmar = await showSixWebDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: Text(
+              tr(
+                'Copiar perfil e região?',
+                'Copy profile and region?',
+                '¿Copiar perfil y región?',
+              ),
+            ),
+            content: Text(
+              tr(
+                'Substitui as escolhas do rascunho. Não copia clientes, vendas, produtos ou permissões.',
+                'Replaces the draft choices. Does not copy customers, sales, products or permissions.',
+                'Reemplaza las selecciones del borrador. No copia clientes, ventas, productos ni permisos.',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('Cancelar', 'Cancel', 'Cancelar')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(tr('Copiar', 'Copy', 'Copiar')),
+              ),
+            ],
+          ),
+    );
+    if (confirmar != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final dados = await context
+          .read<OnboardingInicialProvider>()
+          .buscarConfiguracaoOrigem(_empresaId!, origem);
+      if (!mounted) return;
+      final raw = dados['perfil'];
+      if (raw is Map) {
+        final perfil = PerfilNegocioModel.fromJson(
+          Map<String, dynamic>.from(raw),
+        );
+        final selections =
+            perfil.segmentos ??
+            [
+              SelecaoSegmentoModel(
+                perfil.segmentoPrincipal,
+                [if (perfil.subsegmento != null) perfil.subsegmento!],
+                [if (perfil.descricaoOutro != null) perfil.descricaoOutro!],
+              ),
+            ];
+        _especialidades.clear();
+        _personalizadas.clear();
+        for (final s in selections) {
+          _especialidades[s.codigo] = s.especialidades.toSet();
+          _personalizadas[s.codigo] = s.personalizadas.toSet();
+        }
+        _principal = perfil.segmentoPrincipal;
+        _atividades
+          ..clear()
+          ..addAll(perfil.atividades);
+        _suggested = true;
+      }
+      final r = dados['regionalizacao'];
+      if (r is Map) {
+        _pais.text = r['countryCode']?.toString() ?? _pais.text;
+        _moeda.text = r['currencyCode']?.toString() ?? _moeda.text;
+        _fuso.text = r['timeZone']?.toString() ?? _fuso.text;
+        _data = r['dateFormat']?.toString() ?? _data;
+        _hora = r['timeFormat']?.toString() ?? _hora;
+        _decimal = r['decimalSeparator']?.toString() ?? _decimal;
+        _milhar = r['thousandSeparator']?.toString() ?? _milhar;
+      }
+    } catch (_) {
+      if (mounted) {
+        _erro = tr(
+          'Não foi possível copiar a configuração.',
+          'Could not copy settings.',
+          'No se pudo copiar la configuración.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Widget _business() {
-    final segments = _catalogo!.segmentos
-        .where((s) => s.ativo || _especialidades.containsKey(s.codigo))
-        .toList();
+    final segments =
+        _catalogo!.segmentos
+            .where((s) => s.ativo || _especialidades.containsKey(s.codigo))
+            .toList();
     segments.sort((a, b) => (b.destaque ? 1 : 0).compareTo(a.destaque ? 1 : 0));
     final query = _busca.text.toLowerCase().trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_origens.isNotEmpty)
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _copiarConfiguracao,
+            icon: const Icon(Icons.copy),
+            label: Text(
+              tr(
+                'Usar configurações de outro comércio',
+                'Use settings from another business',
+                'Usar configuración de otro comercio',
+              ),
+            ),
+          ),
         _field(
           _empresa,
           tr('Nome da empresa', 'Business name', 'Nombre de la empresa'),
@@ -834,17 +1069,19 @@ class _OnboardingProgressiveScreenState
               (s) => CheckboxListTile(
                 title: Text(_segmentName(s.codigo)),
                 value: _especialidades.containsKey(s.codigo),
-                onChanged: (v) => setState(() {
-                  if (v == true && _especialidades.length < 40) {
-                    _especialidades[s.codigo] = {};
-                    _principal ??= s.codigo;
-                  } else if (v == false) {
-                    _especialidades.remove(s.codigo);
-                    _personalizadas.remove(s.codigo);
-                    if (_principal == s.codigo)
-                      _principal = _especialidades.keys.firstOrNull;
-                  }
-                }),
+                onChanged:
+                    (v) => setState(() {
+                      if (v == true && _especialidades.length < 40) {
+                        _especialidades[s.codigo] = {};
+                        _principal ??= s.codigo;
+                      } else if (v == false) {
+                        _especialidades.remove(s.codigo);
+                        _personalizadas.remove(s.codigo);
+                        if (_principal == s.codigo) {
+                          _principal = _especialidades.keys.firstOrNull;
+                        }
+                      }
+                    }),
               ),
             ),
         if (_principal != null)
@@ -864,36 +1101,42 @@ class _OnboardingProgressiveScreenState
           ),
           Wrap(
             spacing: 8,
-            children: s.subsegmentos
-                .map(
-                  (v) => FilterChip(
-                    label: Text(
-                      s.traducoesEspecialidades[v]?[_locale.languageCode] ??
-                          perfilNegocioText(context, 'sub.$v'),
-                    ),
-                    selected: _especialidades[s.codigo]!.contains(v),
-                    onSelected: (selected) => setState(() {
-                      if (selected && _especialidades[s.codigo]!.length < 40) {
-                        _especialidades[s.codigo]!.add(v);
-                      } else if (!selected) {
-                        _especialidades[s.codigo]!.remove(v);
-                      }
-                    }),
-                  ),
-                )
-                .toList(),
+            children:
+                s.subsegmentos
+                    .map(
+                      (v) => FilterChip(
+                        label: Text(
+                          s.traducoesEspecialidades[v]?[_locale.languageCode] ??
+                              perfilNegocioText(context, 'sub.$v'),
+                        ),
+                        selected: _especialidades[s.codigo]!.contains(v),
+                        onSelected:
+                            (selected) => setState(() {
+                              if (selected &&
+                                  _especialidades[s.codigo]!.length < 40) {
+                                _especialidades[s.codigo]!.add(v);
+                              } else if (!selected) {
+                                _especialidades[s.codigo]!.remove(v);
+                              }
+                            }),
+                      ),
+                    )
+                    .toList(),
           ),
           Wrap(
             spacing: 8,
-            children: (_personalizadas[s.codigo] ?? {})
-                .map(
-                  (v) => InputChip(
-                    label: Text(v),
-                    onDeleted: () =>
-                        setState(() => _personalizadas[s.codigo]!.remove(v)),
-                  ),
-                )
-                .toList(),
+            children:
+                (_personalizadas[s.codigo] ?? {})
+                    .map(
+                      (v) => InputChip(
+                        label: Text(v),
+                        onDeleted:
+                            () => setState(
+                              () => _personalizadas[s.codigo]!.remove(v),
+                            ),
+                      ),
+                    )
+                    .toList(),
           ),
           TextFormField(
             key: ValueKey('custom-${s.codigo}'),
@@ -908,12 +1151,13 @@ class _OnboardingProgressiveScreenState
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (v) {
               if (v.trim().isNotEmpty &&
-                  (_personalizadas[s.codigo]?.length ?? 0) < 10)
+                  (_personalizadas[s.codigo]?.length ?? 0) < 10) {
                 setState(
                   () => _personalizadas
                       .putIfAbsent(s.codigo, () => {})
                       .add(v.trim()),
                 );
+              }
             },
           ),
         ],

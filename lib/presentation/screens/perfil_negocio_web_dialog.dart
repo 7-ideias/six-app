@@ -38,13 +38,17 @@ class PerfilNegocioSettingsSection extends StatelessWidget {
 }
 
 class _PerfilNegocioEditorWeb extends StatefulWidget {
-  const _PerfilNegocioEditorWeb({required this.modal, required this.onFinished});
+  const _PerfilNegocioEditorWeb({
+    required this.modal,
+    required this.onFinished,
+  });
 
   final bool modal;
   final ValueChanged<bool> onFinished;
 
   @override
-  State<_PerfilNegocioEditorWeb> createState() => _PerfilNegocioEditorWebState();
+  State<_PerfilNegocioEditorWeb> createState() =>
+      _PerfilNegocioEditorWebState();
 }
 
 class _PerfilNegocioEditorWebState extends State<_PerfilNegocioEditorWeb> {
@@ -67,7 +71,11 @@ class _PerfilNegocioEditorWebState extends State<_PerfilNegocioEditorWeb> {
         return;
       }
       final PerfilNegocioEditorController controller =
-          PerfilNegocioEditorController(empresaId: empresaId, service: service);
+          PerfilNegocioEditorController(
+            empresaId: empresaId,
+            service: service,
+            permitirMultiplo: true,
+          );
       controller.addListener(_onControllerChanged);
       setState(() => _controller = controller);
       await controller.carregar();
@@ -160,10 +168,7 @@ class _PerfilNegocioEditorWebState extends State<_PerfilNegocioEditorWeb> {
                 const SizedBox(height: 3),
                 Text(
                   perfilNegocioText(context, 'description'),
-                  style: TextStyle(
-                    color: tokens.secondaryText,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: tokens.secondaryText, fontSize: 12),
                 ),
               ],
             ),
@@ -237,24 +242,22 @@ class _PerfilNegocioEditorWebState extends State<_PerfilNegocioEditorWeb> {
           const Spacer(),
           FilledButton.icon(
             onPressed: disabled ? null : _primaryAction,
-            icon: controller?.salvando == true
-                ? const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
+            icon:
+                controller?.salvando == true
+                    ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                    : Icon(
+                      _etapa == 2
+                          ? Icons.check_rounded
+                          : Icons.arrow_forward_rounded,
                     ),
-                  )
-                : Icon(
-                    _etapa == 2
-                        ? Icons.check_rounded
-                        : Icons.arrow_forward_rounded,
-                  ),
             label: Text(
-              perfilNegocioText(
-                context,
-                _etapa == 2 ? 'save' : 'continue',
-              ),
+              perfilNegocioText(context, _etapa == 2 ? 'save' : 'continue'),
             ),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -273,26 +276,30 @@ class _PerfilNegocioEditorWebState extends State<_PerfilNegocioEditorWeb> {
       return;
     }
 
-    final bool? confirmed = !widget.modal || (await showSixWebDialog<bool>(
-      context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        title: SixWebAlertTitle(
-          onClose: () => Navigator.pop(dialogContext, false),
-          child: Text(perfilNegocioText(context, 'confirmTitle')),
-        ),
-        content: Text(perfilNegocioText(context, 'confirmBody')),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(perfilNegocioText(context, 'cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(perfilNegocioText(context, 'save')),
-          ),
-        ],
-      ),
-    ) == true);
+    final bool? confirmed =
+        !widget.modal ||
+        (await showSixWebDialog<bool>(
+              context: context,
+              builder:
+                  (BuildContext dialogContext) => AlertDialog(
+                    title: SixWebAlertTitle(
+                      onClose: () => Navigator.pop(dialogContext, false),
+                      child: Text(perfilNegocioText(context, 'confirmTitle')),
+                    ),
+                    content: Text(perfilNegocioText(context, 'confirmBody')),
+                    actions: <Widget>[
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        child: Text(perfilNegocioText(context, 'cancel')),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(dialogContext, true),
+                        child: Text(perfilNegocioText(context, 'save')),
+                      ),
+                    ],
+                  ),
+            ) ==
+            true);
     if (!mounted || confirmed != true) return;
 
     final bool salvo = await controller.salvar();

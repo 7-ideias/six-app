@@ -4,6 +4,7 @@ class OnboardingInicialModel {
   const OnboardingInicialModel({
     this.novoFluxo = false,
     this.identificacaoConcluida = false,
+    this.empresaId,
     this.rascunho,
     required this.fezOnboardingInicial,
     required this.podeConfigurarEmpresa,
@@ -18,6 +19,7 @@ class OnboardingInicialModel {
 
   final bool novoFluxo;
   final bool identificacaoConcluida;
+  final String? empresaId;
   final Map<String, dynamic>? rascunho;
   final bool fezOnboardingInicial;
   final bool podeConfigurarEmpresa;
@@ -34,6 +36,7 @@ class OnboardingInicialModel {
     return OnboardingInicialModel(
       novoFluxo: json['novoFluxo'] == true,
       identificacaoConcluida: json['identificacaoConcluida'] == true,
+      empresaId: json['empresaId'] as String?,
       rascunho: (json['rascunho'] as Map?)?.cast<String, dynamic>(),
       fezOnboardingInicial: json['fezOnboardingInicial'] == true,
       podeConfigurarEmpresa: json['podeConfigurarEmpresa'] == true,

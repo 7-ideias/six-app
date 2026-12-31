@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../design_system/themes/six_mobile_color_scheme.dart';
 import '../../../l10n/perfil_negocio_texts.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/locale_settings_provider.dart';
 import '../../../providers/perfil_negocio_editor_controller.dart';
 import '../perfil_negocio_icons.dart';
 import '../six_backend_loading.dart';
@@ -36,9 +38,10 @@ class PerfilNegocioMobileForm extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           _MessageCard(
-            icon: errorKey == 'forbidden'
-                ? Icons.lock_outline_rounded
-                : Icons.cloud_off_outlined,
+            icon:
+                errorKey == 'forbidden'
+                    ? Icons.lock_outline_rounded
+                    : Icons.cloud_off_outlined,
             text: perfilNegocioText(context, errorKey),
             colors: colors,
             error: true,
@@ -82,7 +85,9 @@ class PerfilNegocioMobileForm extends StatelessWidget {
               subtitle: perfilNegocioText(
                 context,
                 etapa == 0
-                    ? 'segmentSubtitle'
+                    ? (controller.multiSegmentos
+                        ? 'multiSegmentSubtitle'
+                        : 'segmentSubtitle')
                     : etapa == 1
                     ? 'activitySubtitle'
                     : 'goalSubtitle',
@@ -90,6 +95,14 @@ class PerfilNegocioMobileForm extends StatelessWidget {
               colors: colors,
             ),
             const SizedBox(height: 18),
+            if (etapa == 0 &&
+                controller.permitirMultiplo &&
+                !controller.multiSegmentos)
+              OutlinedButton.icon(
+                onPressed: controller.ativarSelecaoMultipla,
+                icon: const Icon(Icons.add),
+                label: Text(perfilNegocioText(context, 'enableMultiSegments')),
+              ),
             if (etapa == 0) _segmentos(context, colors),
             if (etapa == 1) _atividades(context, colors),
             if (etapa == 2) _objetivos(context, colors),
@@ -117,8 +130,118 @@ class PerfilNegocioMobileForm extends StatelessWidget {
     );
   }
 
+  Widget _multiplos(BuildContext context, SixMobileColorScheme colors) {
+    final lang =
+        context.read<LocaleSettingsProvider>().currentLocale.languageCode;
+    final items =
+        controller.catalogo!.segmentos
+            .where((s) => s.ativo || controller.selecoes.containsKey(s.codigo))
+            .toList();
+    String nome(String codigo) {
+      final match = items.where((s) => s.codigo == codigo).firstOrNull;
+      return match?.traducoes[lang] ??
+          perfilNegocioText(context, 'segment.$codigo');
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ...items.map(
+          (item) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _SelectableCard(
+              title: nome(item.codigo),
+              icon: perfilNegocioIcon(item.codigo),
+              selected: controller.selecoes.containsKey(item.codigo),
+              colors: colors,
+              onTap: () => controller.alternarSegmento(item.codigo),
+              trailing: Icon(
+                controller.selecoes.containsKey(item.codigo)
+                    ? Icons.check_box
+                    : Icons.check_box_outline_blank,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (controller.selecoes.isNotEmpty) ...[
+          Text(perfilNegocioText(context, 'primarySegment')),
+          Wrap(
+            spacing: 8,
+            children:
+                controller.selecoes.keys
+                    .map(
+                      (v) => ChoiceChip(
+                        label: Text(nome(v)),
+                        selected: controller.segmento == v,
+                        onSelected: (_) => controller.definirPrincipal(v),
+                      ),
+                    )
+                    .toList(),
+          ),
+        ],
+        for (final item in items.where(
+          (s) => controller.selecoes.containsKey(s.codigo),
+        )) ...[
+          const SizedBox(height: 12),
+          Text(
+            '${nome(item.codigo)} · ${perfilNegocioText(context, "subsegment")}',
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children:
+                item.subsegmentos
+                    .map(
+                      (v) => _ChoiceChip(
+                        label:
+                            item.traducoesEspecialidades[v]?[lang] ??
+                            perfilNegocioText(context, "sub.$v"),
+                        selected: controller.selecoes[item.codigo]!.contains(v),
+                        colors: colors,
+                        onTap:
+                            () => controller.alternarEspecialidade(
+                              item.codigo,
+                              v,
+                            ),
+                      ),
+                    )
+                    .toList(),
+          ),
+          Wrap(
+            spacing: 8,
+            children:
+                (controller.personalizadas[item.codigo] ?? {})
+                    .map(
+                      (v) => InputChip(
+                        label: Text(v),
+                        onDeleted:
+                            () =>
+                                controller.removerEspecialidade(item.codigo, v),
+                      ),
+                    )
+                    .toList(),
+          ),
+          TextFormField(
+            key: ValueKey('especialidade-${item.codigo}'),
+            maxLength: 120,
+            decoration: InputDecoration(
+              labelText: perfilNegocioText(context, 'addSpecialty'),
+            ),
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted:
+                (v) => controller.adicionarEspecialidade(item.codigo, v),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _segmentos(BuildContext context, SixMobileColorScheme colors) {
-    final segmentos = controller.catalogo!.segmentos;
+    if (controller.multiSegmentos) return _multiplos(context, colors);
+    final segmentos = controller.catalogo!.segmentos.where(
+      (s) => s.ativo || s.codigo == controller.segmento,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -130,7 +253,12 @@ class PerfilNegocioMobileForm extends StatelessWidget {
               selected: selected,
               colors: colors,
               icon: perfilNegocioIcon(item.codigo),
-              title: perfilNegocioText(context, 'segment.${item.codigo}'),
+              title:
+                  item.traducoes[context
+                      .read<LocaleSettingsProvider>()
+                      .currentLocale
+                      .languageCode] ??
+                  perfilNegocioText(context, 'segment.${item.codigo}'),
               onTap: () => controller.selecionarSegmento(item.codigo),
             ),
           );
@@ -198,49 +326,51 @@ class PerfilNegocioMobileForm extends StatelessWidget {
 
   Widget _atividades(BuildContext context, SixMobileColorScheme colors) {
     return Column(
-      children: controller.catalogo!.atividades.map((String codigo) {
-        final bool selected = controller.atividades.contains(codigo);
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: _SelectableCard(
-            selected: selected,
-            colors: colors,
-            icon: perfilNegocioIcon(codigo),
-            title: perfilNegocioText(context, 'activity.$codigo'),
-            trailing: Icon(
-              selected
-                  ? Icons.check_circle_rounded
-                  : Icons.circle_outlined,
-              color: selected ? colors.accent : colors.mutedText,
-            ),
-            onTap: () => controller.alternarAtividade(codigo),
-          ),
-        );
-      }).toList(growable: false),
+      children: controller.catalogo!.atividades
+          .map((String codigo) {
+            final bool selected = controller.atividades.contains(codigo);
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _SelectableCard(
+                selected: selected,
+                colors: colors,
+                icon: perfilNegocioIcon(codigo),
+                title: perfilNegocioText(context, 'activity.$codigo'),
+                trailing: Icon(
+                  selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                  color: selected ? colors.accent : colors.mutedText,
+                ),
+                onTap: () => controller.alternarAtividade(codigo),
+              ),
+            );
+          })
+          .toList(growable: false),
     );
   }
 
   Widget _objetivos(BuildContext context, SixMobileColorScheme colors) {
     return Column(
-      children: controller.catalogo!.objetivos.map((String codigo) {
-        final bool selected = controller.objetivo == codigo;
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: _SelectableCard(
-            selected: selected,
-            colors: colors,
-            icon: perfilNegocioIcon(codigo),
-            title: perfilNegocioText(context, 'goal.$codigo'),
-            trailing: Icon(
-              selected
-                  ? Icons.radio_button_checked_rounded
-                  : Icons.radio_button_off_rounded,
-              color: selected ? colors.accent : colors.mutedText,
-            ),
-            onTap: () => controller.selecionarObjetivo(codigo),
-          ),
-        );
-      }).toList(growable: false),
+      children: controller.catalogo!.objetivos
+          .map((String codigo) {
+            final bool selected = controller.objetivo == codigo;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _SelectableCard(
+                selected: selected,
+                colors: colors,
+                icon: perfilNegocioIcon(codigo),
+                title: perfilNegocioText(context, 'goal.$codigo'),
+                trailing: Icon(
+                  selected
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: selected ? colors.accent : colors.mutedText,
+                ),
+                onTap: () => controller.selecionarObjetivo(codigo),
+              ),
+            );
+          })
+          .toList(growable: false),
     );
   }
 }
@@ -273,11 +403,7 @@ class _StepHeading extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           subtitle,
-          style: TextStyle(
-            color: colors.mutedText,
-            fontSize: 14,
-            height: 1.45,
-          ),
+          style: TextStyle(color: colors.mutedText, fontSize: 14, height: 1.45),
         ),
       ],
     );
@@ -325,7 +451,8 @@ class _SelectableCard extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: selected ? colors.softAccentSurface : colors.iconSurface,
+                  color:
+                      selected ? colors.softAccentSurface : colors.iconSurface,
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(
@@ -346,10 +473,7 @@ class _SelectableCard extends StatelessWidget {
                 ),
               ),
               trailing ??
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: colors.mutedText,
-                  ),
+                  Icon(Icons.chevron_right_rounded, color: colors.mutedText),
             ],
           ),
         ),
@@ -383,9 +507,7 @@ class _ChoiceChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected ? colors.accent : colors.border,
-            ),
+            border: Border.all(color: selected ? colors.accent : colors.border),
           ),
           child: Text(
             label,
@@ -421,13 +543,10 @@ class _MessageCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: error
-            ? colors.error.withValues(alpha: 0.08)
-            : colors.softSurface,
+        color:
+            error ? colors.error.withValues(alpha: 0.08) : colors.softSurface,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: error ? colors.errorBorder : colors.border,
-        ),
+        border: Border.all(color: error ? colors.errorBorder : colors.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
