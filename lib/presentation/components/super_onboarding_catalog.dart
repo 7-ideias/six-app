@@ -23,6 +23,7 @@ class SuperOnboardingCatalog extends StatefulWidget {
 class _CatalogState extends State<SuperOnboardingCatalog> {
   List<Map<String, dynamic>> _items = [];
   List<String> _atividades = [];
+  Map<String, dynamic> _sugestoes = {};
   bool _loading = true;
   bool _error = false;
   String tr(String pt, String en, String es) => _tr(context, pt, en, es);
@@ -46,6 +47,12 @@ class _CatalogState extends State<SuperOnboardingCatalog> {
         _error = false;
         _loading = false;
       });
+      try {
+        final sugestoes = await widget.service.onboardingCatalogoSugestoes();
+        if (mounted) setState(() => _sugestoes = sugestoes);
+      } catch (_) {
+        /* Insights are optional; catalog remains editable. */
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -132,7 +139,13 @@ class _CatalogState extends State<SuperOnboardingCatalog> {
                           key: ValueKey(item['codigo']),
                           title: Text(_name(item)),
                           subtitle: Text(
-                            item['ativo'] == false
+                            _sugestoes[item['codigo']] is num
+                                ? tr(
+                                  'CIDA: ${_sugestoes[item['codigo']]} empresas adicionaram especialidades próprias. Revise o catálogo.',
+                                  'CIDA: ${_sugestoes[item['codigo']]} companies added custom specialties. Review the catalog.',
+                                  'CIDA: ${_sugestoes[item['codigo']]} empresas añadieron especialidades propias. Revisa el catálogo.',
+                                )
+                                : item['ativo'] == false
                                 ? tr('Inativo', 'Inactive', 'Inactivo')
                                 : item['destaque'] == true
                                 ? tr('Destaque', 'Featured', 'Destacado')

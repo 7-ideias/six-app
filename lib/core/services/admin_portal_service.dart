@@ -509,6 +509,8 @@ class AdminPortalService {
 
   Future<Map<String, dynamic>> onboardingPolitica() => _onboarding('politica');
   Future<Map<String, dynamic>> onboardingMetricas() => _onboarding('metricas');
+  Future<Map<String, dynamic>> onboardingCatalogoSugestoes() =>
+      _onboarding('catalogo/sugestoes');
   Future<Map<String, dynamic>> onboardingCatalogo() => _onboarding('catalogo');
   Future<Map<String, dynamic>> configurarCatalogoOnboarding(
     List<Map<String, dynamic>> segmentos,
