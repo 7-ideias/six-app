@@ -1080,11 +1080,13 @@ class _CadastroProdutoMobileScreenState
   bool _salvandoRascunho = false;
   String? _ultimoRascunho;
   bool _falhaRascunho = false;
+  bool _conflitoRascunho = false;
+  String? _revisaoRascunho;
 
   // Rascunho automático nunca cadastra um produto nem altera um existente.
   Future<void> _autoGuardar() async {
     if (!mounted || !_progressivo || _isModoEdicao || _saiu ||
-        _confirmandoSaida || _ocupadoNaSaida ||
+        _confirmandoSaida || _ocupadoNaSaida || _conflitoRascunho ||
         widget.onCriado != null || ModalRoute.of(context)?.isCurrent != true ||
         _nomeController.text.trim().isEmpty || (_rascunho == null && !_temMudancas) ||
         EntradaProduto.excesso(_campos, servico: _servicoAtual) != null) return;
@@ -1097,6 +1099,11 @@ class _CadastroProdutoMobileScreenState
       _ultimoRascunho = assinatura;
       _alterado = true;
       _falhaRascunho = false;
+    } on ConflitoVersao {
+      _conflitoRascunho = true;
+      _rascunho = null;
+      _revisaoRascunho = null;
+      _falhaRascunho = true;
     } catch (_) {
       _falhaRascunho = true;
     } finally {
@@ -1115,6 +1122,7 @@ class _CadastroProdutoMobileScreenState
     }
     return Semantics(liveRegion: true, child: Text(context.t(
       _salvandoRascunho ? 'produto.sections.draftSaving' :
+      _conflitoRascunho ? 'produto.sections.draftConflict' :
       _falhaRascunho ? 'produto.sections.draftFailed' :
       'produto.sections.draftSaved')));
   }
@@ -1185,12 +1193,15 @@ class _CadastroProdutoMobileScreenState
       ..['imagens'] = _imagensParaEnvio.map((i) => i.toJson()).toList();
     final resposta = await _produtoService.catalogo('rascunhos', metodo: 'POST', dados: {
       'id': _rascunho, 'tipo': _tipoSelecionado, 'etapa': _etapaAtual,
+      if (_rascunho != null && _revisaoRascunho != null) 'revisao': _revisaoRascunho,
       'nome': nome, 'dados': jsonEncode(dados),
       'restrito': _grade.temCusto || (_custoEditavel && _valorCustoController.text.isNotEmpty),
     });
     final id = resposta['id'];
     if (id is! String || id.isEmpty) throw StateError('draft.missingId');
     _rascunho = id;
+    _revisaoRascunho = resposta['revisao'] as String?;
+    _conflitoRascunho = false;
   }
 
   Future<void> _abrirRascunhos(List<dynamic> lista) async {
@@ -1226,6 +1237,8 @@ class _CadastroProdutoMobileScreenState
       for (final entry in campos.entries) { entry.value.text = d['campos'][entry.key] ?? ''; }
       setState(() {
         _rascunho = id;
+        _revisaoRascunho = r['revisao'] as String? ?? '';
+        _conflitoRascunho = false;
         _tipoSelecionado = r['tipo'];
         _tipoCadastro = _progressivo ? 'COMPLETO' : d['modo'];
         _avancado = _cadastroCompleto || d['avancado']==true;
@@ -1272,9 +1285,23 @@ class _CadastroProdutoMobileScreenState
           etapa: _progressivo ? _secoesProduto[_secaoProduto] : _rotulosEtapas[_etapaAtual],
           rotuloNome: _servicoAtual ? _rotulo('serviceName') : context.t('six.exit.name'),
           direto: direto,
-          salvar: _isModoEdicao ? null : _guardar,
+          salvar: _isModoEdicao ? null : (nome) async {
+            try {
+              await _guardar(nome);
+            } on ConflitoVersao {
+              _conflitoRascunho = true;
+              _falhaRascunho = true;
+              _rascunho = null;
+              _revisaoRascunho = null;
+              if (mounted) setState(() {});
+              rethrow;
+            }
+          },
           descartar: _rascunho == null ? null : () async {
-            await _produtoService.catalogo('rascunhos/$_rascunho', metodo: 'DELETE');
+            final id = _rascunho;
+            if (id == null) return;
+            await _produtoService.catalogo('rascunhos/$id', metodo: 'DELETE',
+              consulta: _revisaoRascunho == null ? null : {'revisao': _revisaoRascunho!});
             _rascunho = null;
             _ultimoRascunho = null;
           },
@@ -1292,7 +1319,8 @@ class _CadastroProdutoMobileScreenState
 
   Future<void> _sucesso(ProdutoModel produto, {required bool fechar}) async {
     if (_rascunho != null) {
-      try { await _produtoService.catalogo('rascunhos/$_rascunho', metodo: 'DELETE'); }
+      try { await _produtoService.catalogo('rascunhos/$_rascunho', metodo: 'DELETE',
+        consulta: _revisaoRascunho == null ? null : {'revisao': _revisaoRascunho!}); }
       on Exception { _notificar('retry'); }
     }
     if (!mounted) return;
@@ -1323,7 +1351,7 @@ class _CadastroProdutoMobileScreenState
         for (final slot in _imagemSlots) { slot.reset(); }
         codigoAlterado('');
         setState(() {
-          _rascunho = null; _ultimoRascunho = null; _falhaRascunho = false; _secaoProduto = 0; _etapaAtual = 0; _entrada = false; _ativo = true;
+          _rascunho = null; _revisaoRascunho = null; _conflitoRascunho = false; _ultimoRascunho = null; _falhaRascunho = false; _secaoProduto = 0; _etapaAtual = 0; _entrada = false; _ativo = true;
           _favorito = false; _disponivelParaCatalogo = false; _produtoTemComissaoEspecial = false;
           _categoriaSelecionadaId = null; _categoriaSelecionadaNome = null;
           _nomeIgual = null; _erroSku = null; _herdar = true; _revisando = false;
