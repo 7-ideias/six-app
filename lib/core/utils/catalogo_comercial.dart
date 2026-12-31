@@ -73,7 +73,8 @@ Future<void> calcularPreco(BuildContext context, TextEditingController custo,
   }
   final resultado = await showCatalogDialog<double>(
     context: context,
-    builder: (_) => CalculadoraPreco(custo: base, formato: formato),
+    builder: (_) => CalculadoraPreco(custo: base, formato: formato,
+      vendaInicial: ProdutoCadastroFormUtils.tryParseDecimal(venda.text, numberFormat: formato)),
   );
   if (resultado == null || !context.mounted) return;
   venda.text = numeroCatalogo(resultado, formato, moeda: true);

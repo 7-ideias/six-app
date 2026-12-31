@@ -4769,7 +4769,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                 if (context.watch<LocaleSettingsProvider>().countryCode.toUpperCase() == 'BR' ||
                     _situacaoSecaoProduto(5) != null)
                   _expansivel('produto.journey.fiscalTitle',
-                    _buildDadosFiscais(context, telaGrande: telaGrande, telaMedia: telaMedia)),
+                    _buildDadosFiscais(context, telaGrande: telaGrande, telaMedia: telaMedia))
                 else Text(context.t('produto.sections.fiscalNotApplicable')),
               ]),
               _secaoAncorada(6, [

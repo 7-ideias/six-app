@@ -4081,7 +4081,7 @@ class _CadastroProdutoMobileScreenState
         _secaoAncorada(5, [
           if (context.watch<LocaleSettingsProvider>().countryCode.toUpperCase() == 'BR' ||
                     _situacaoSecaoProduto(5) != null)
-                  _expansivel('produto.journey.fiscalTitle', _buildDadosFiscaisCard()),
+                  _expansivel('produto.journey.fiscalTitle', _buildDadosFiscaisCard())
                 else Text(context.t('produto.sections.fiscalNotApplicable')),
         ]),
         _secaoAncorada(6, [

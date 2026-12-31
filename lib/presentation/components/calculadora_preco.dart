@@ -9,10 +9,22 @@ import 'package:sixpos/providers/locale_settings_provider.dart';
 
 import 'catalog_dialog.dart';
 
+/// Interpreta apenas um preço inequívoco no formato regional do comércio.
+double? precoDiretoCalculadora(String texto, ProdutoCadastroNumberFormat formato) {
+  final limpo = texto.trim();
+  final padrao = RegExp(r'^\d+(?:' + RegExp.escape(formato.decimalSeparator) + r'\d{1,2})?$');
+  if (!padrao.hasMatch(limpo) || limpo.length > EntradaProduto.moeda.limite + 1) return null;
+  final valor = ProdutoCadastroFormUtils.tryParseDecimal(limpo, numberFormat: formato);
+  if (valor == null || !valor.isFinite || valor < 0 ||
+      (valor * 100).round().toString().length > EntradaProduto.moeda.limite) return null;
+  return valor;
+}
+
 class CalculadoraPreco extends StatefulWidget {
-  const CalculadoraPreco({super.key, required this.custo, required this.formato});
+  const CalculadoraPreco({super.key, required this.custo, required this.formato, this.vendaInicial});
 
   final double custo;
+  final double? vendaInicial;
   final ProdutoCadastroNumberFormat formato;
 
   @override
@@ -21,8 +33,25 @@ class CalculadoraPreco extends StatefulWidget {
 
 class _CalculadoraPrecoState extends State<CalculadoraPreco> {
   bool _margem = true;
+  bool _porVenda = false;
   bool _ajuda = false;
   String _texto = '';
+  final _venda = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final inicial = widget.vendaInicial;
+    if (inicial != null && inicial.isFinite && inicial >= 0) {
+      _venda.text = inicial.toStringAsFixed(2).replaceAll('.', widget.formato.decimalSeparator);
+    }
+  }
+
+  @override
+  void dispose() {
+    _venda.dispose();
+    super.dispose();
+  }
 
   // Razão inteira para evitar imprecisão em margens próximas de 100%.
   // Arredonda em centavos uma única vez, tanto na prévia quanto ao aplicar.
@@ -54,7 +83,9 @@ class _CalculadoraPrecoState extends State<CalculadoraPreco> {
     final valido = RegExp(r'^\d+(?:\.\d+)?$').hasMatch(taxa) &&
         (separador == '.' || !_texto.contains('.'));
     final valor = valido ? double.tryParse(taxa) : null;
-    final preco = valor == null ? null : _preco(taxa, margem: _margem);
+    final precoVenda = precoDiretoCalculadora(_venda.text, widget.formato);
+    final preco = _porVenda ? precoVenda :
+        valor == null || !valor.isFinite ? null : _preco(taxa, margem: _margem);
     final String? erro;
     if (taxa.isEmpty) {
       erro = null;
@@ -116,6 +147,30 @@ class _CalculadoraPrecoState extends State<CalculadoraPreco> {
             Text(t('gross'), style: tema.textTheme.bodySmall),
           ],
           const SizedBox(height: 12),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: Text(t('reverse')),
+            value: _porVenda,
+            onChanged: (v) => setState(() {
+              if (v && preco != null) {
+                _venda.text = preco.toStringAsFixed(2).replaceAll('.', separador);
+              }
+              _porVenda = v;
+            }),
+          ),
+          if (_porVenda)
+            TextField(
+              controller: _venda,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              maxLength: EntradaProduto.moeda.limite + 1,
+              decoration: InputDecoration(
+                labelText: t('salePrice'),
+                errorText: _venda.text.isNotEmpty && precoVenda == null
+                    ? t('invalidPrice') : null,
+              ),
+              onChanged: (_) => setState(() {}),
+            )
+          else ...[
           SegmentedButton<bool>(
             showSelectedIcon: false,
             segments: [
@@ -152,6 +207,7 @@ class _CalculadoraPrecoState extends State<CalculadoraPreco> {
             ),
             const SizedBox(height: 10),
           ],
+          ],
           Semantics(
             liveRegion: true,
             child: Container(
@@ -161,12 +217,14 @@ class _CalculadoraPrecoState extends State<CalculadoraPreco> {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(t('suggestion'), style: tema.textTheme.bodyMedium),
+                Text(t(_porVenda ? 'salePrice' : 'suggestion'), style: tema.textTheme.bodyMedium),
                 Text(preco == null ? '—' : moeda(preco),
                     style: tema.textTheme.titleLarge?.copyWith(
                         color: cores.primary, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
                 linha(context.t('six.profit'), preco == null ? null : preco - widget.custo),
+                if (preco != null && preco > 0) Text('${context.t('six.margin')} · ${locale.formatPercent((preco - widget.custo) / preco * 100)}'),
+                if (preco != null && widget.custo > 0) Text('Markup · ${locale.formatPercent((preco - widget.custo) / widget.custo * 100)}'),
               ]),
             ),
           ),

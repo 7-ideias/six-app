@@ -24,6 +24,8 @@ jobs:
           lib/presentation/screens/produto_cadastrar_mobile_screen.dart
           lib/sub_painel_cadastro_produto_web.dart
           lib/presentation/components/ajuste_foto_produto.dart
+          lib/presentation/components/calculadora_preco.dart
+          lib/core/utils/catalogo_comercial.dart
           lib/presentation/components/duplicar_produto_seletivo.dart
           lib/presentation/components/historico_comercial_produto.dart
           lib/presentation/components/saida_cadastro_produto.dart
@@ -44,6 +46,7 @@ jobs:
           test/presentation/components/duplicar_produto_seletivo_test.dart
           test/presentation/components/historico_comercial_produto_test.dart
           test/presentation/components/produto_markup_test.dart
+          test/presentation/components/calculadora_preco_produto_test.dart
           test/presentation/components/produto_web_image_test.dart
           test/presentation/components/saida_cadastro_produto_test.dart
           test/presentation/screens/devolucoes_produtos_web_theme_test.dart
