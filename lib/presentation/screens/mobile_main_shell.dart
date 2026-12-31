@@ -1,3 +1,4 @@
+import '../../core/services/session_recovery.dart';
 import 'package:sixpos/presentation/components/mobile/mobile_commerce_switch.dart';
 import '../../core/services/billing_http_client.dart';
 import '../../core/services/auth_service.dart';
@@ -71,6 +72,7 @@ class _MobileMainShellState extends State<MobileMainShell>
   @override
   void initState() {
     super.initState();
+    SessionRecovery.instance.surfaces.add(this);
 
     _navigationController = MobileNavigationController(
       initialIndex: widget.initialIndex,
@@ -107,6 +109,7 @@ class _MobileMainShellState extends State<MobileMainShell>
 
   @override
   void dispose() {
+    SessionRecovery.instance.surfaces.remove(this);
     AgendaEmailLinkService.instance.removeListener(_onAgendaEmailLink);
     BillingReturnService.instance.removeListener(_onBillingReturn);
     WidgetsBinding.instance.removeObserver(this);
@@ -172,7 +175,7 @@ class _MobileMainShellState extends State<MobileMainShell>
   }
 
   Future<void> _handleAppResumed() async {
-    if (_restoringSessionAfterResume || _redirectingToLogin) {
+    if (SessionRecovery.instance.blocked.value || _restoringSessionAfterResume || _redirectingToLogin) {
       return;
     }
 
@@ -185,6 +188,7 @@ class _MobileMainShellState extends State<MobileMainShell>
     }
     if (!mounted || _redirectingToLogin) return;
 
+    if (SessionRecovery.instance.blocked.value) return;
     switch (restoration.status) {
       case MobileSessionRestorationStatus.restored:
         _onAgendaEmailLink();

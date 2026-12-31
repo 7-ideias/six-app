@@ -1,0 +1,51 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import '../config/app_config.dart';
+
+/// Only mounted authenticated surfaces participate. Initial login and cold
+/// start continue to be owned by the platform auth gates.
+class SessionRecovery {
+  static final instance = SessionRecovery();
+  final blocked = ValueNotifier<bool>(false);
+  final resumed = ValueNotifier<int>(0);
+  final surfaces = <Object>{};
+  final Object _validation = Object();
+  int generation = 0;
+
+  bool get deniesAccess => blocked.value && Zone.current[_validation] != generation;
+
+  void invalidate() {
+    if (surfaces.isEmpty || blocked.value) return;
+    generation++;
+    blocked.value = true;
+  }
+
+  Future<T> validate<T>(Future<T> Function() operation) =>
+      runZoned(operation, zoneValues: {_validation: generation});
+
+  void finish({bool recovered = false}) {
+    generation++;
+    blocked.value = false;
+    if (recovered) resumed.value++;
+  }
+
+  static Future<bool> enabled(http.Client client, {String? baseUrl}) async {
+    try {
+      final response = await client.get(Uri.parse(
+        '${baseUrl ?? AppConfig.baseUrl}/auth/session-recovery',
+      )).timeout(const Duration(seconds: 4));
+      if (response.statusCode != 200) return false;
+      final body = jsonDecode(response.body);
+      return body is Map && body['enabled'] == true;
+    } catch (_) {
+      // Older servers and unavailable configuration use standard sign-in.
+      return false;
+    } finally {
+      client.close();
+    }
+  }
+}

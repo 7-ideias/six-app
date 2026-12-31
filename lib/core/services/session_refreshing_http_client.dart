@@ -1,3 +1,4 @@
+import 'session_recovery.dart';
 import 'dart:async';
 
 import 'package:http/http.dart' as http;
@@ -27,6 +28,9 @@ class SessionRefreshingHttpClient extends http.BaseClient {
       return _inner.send(request);
     }
 
+    final recovery = SessionRecovery.instance;
+    final generation = recovery.generation;
+    if (recovery.deniesAccess) throw http.ClientException('Sessão expirada.');
     // MultipartRequest adds its boundary to Content-Type during finalize().
     final List<int> bodyBytes = await request.finalize().toBytes();
     final Map<String, String> headers = Map<String, String>.from(
@@ -36,6 +40,10 @@ class SessionRefreshingHttpClient extends http.BaseClient {
     final http.StreamedResponse response = await _inner.send(
       _copyRequest(request, headers: headers, bodyBytes: bodyBytes),
     );
+    if (generation != recovery.generation || recovery.deniesAccess) {
+      await response.stream.drain<void>();
+      throw http.ClientException('Sessão alterada.');
+    }
     if (response.statusCode != 401) {
       return response;
     }
@@ -45,10 +53,25 @@ class SessionRefreshingHttpClient extends http.BaseClient {
       return response;
     }
 
+    // A rejected mutation must never be submitted a second time by default.
+    final mayReplay = const {'GET', 'HEAD', 'OPTIONS'}.contains(request.method) ||
+        (request.headers['Idempotency-Key']?.trim().isNotEmpty ?? false);
+    if (!mayReplay) {
+      try {
+        await refreshHandler(rejectedAccessToken);
+        return response;
+      } catch (_) {
+        await response.stream.drain<void>();
+        rethrow;
+      }
+    }
     await response.stream.drain<void>();
     final String? renewedAccessToken = await refreshHandler(
       rejectedAccessToken,
     );
+    if (generation != recovery.generation || recovery.deniesAccess) {
+      throw http.ClientException('Sessão alterada.');
+    }
     if (renewedAccessToken == null || renewedAccessToken.trim().isEmpty) {
       throw http.ClientException(
         'A sessão não pôde ser renovada.',

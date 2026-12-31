@@ -1,3 +1,5 @@
+import 'compra_error.dart';
+import 'package:sixpos/core/services/session_recovery.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:intl/intl.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
@@ -31,7 +33,18 @@ class _ComprasMobileScreenState extends State<ComprasMobileScreen> {
   @override
   void initState() {
     super.initState();
+    SessionRecovery.instance.resumed.addListener(_onSessionResumed);
     _reload();
+  }
+
+  @override
+  void dispose() {
+    SessionRecovery.instance.resumed.removeListener(_onSessionResumed);
+    super.dispose();
+  }
+
+  void _onSessionResumed() {
+    if (mounted && _erro != null) _reload();
   }
 
   Future<void> _reload() async {
@@ -45,7 +58,7 @@ class _ComprasMobileScreenState extends State<ComprasMobileScreen> {
       final rows = await _api.listar();
       if (mounted) setState(() { _compras = rows; _acesso = acesso; _loading = false; });
     } catch (e) {
-      if (mounted) setState(() { _loading = false; _erro = e.toString(); });
+      if (mounted) setState(() { _loading = false; _erro = compraError(context, e); });
     }
   }
 
@@ -210,7 +223,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
         loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() { loading = false; error = e.toString(); });
+      if (mounted) setState(() { loading = false; error = compraError(context, e); });
     }
   }
 
@@ -288,7 +301,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context,).showSnackBar(
-        SnackBar(content: Text(e.toString())));
+        SnackBar(content: Text(compraError(context, e))));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -308,7 +321,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
       if (ok == true && mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${context.t('purchases.receiveError', fallback: 'Falha ao abrir recebimento')}: $e')),);
+        SnackBar(content: Text(compraError(context, e))),);
     }
   }
 
@@ -327,7 +340,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${context.t('purchases.confirmError', fallback: 'Não foi possível confirmar')}: $e')),);
+        SnackBar(content: Text(compraError(context, e))),);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -348,7 +361,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${context.t('purchases.syncError', fallback: 'Erro ao sincronizar financeiro')}: $e')),);
+        SnackBar(content: Text(compraError(context, e))),);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -376,7 +389,7 @@ class _CompraMobileEditorState extends State<_CompraMobileEditor> {
       if (mounted) confirmarUsoDePermissao(PermissaoColaborador.comprasCancel);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context,).showSnackBar(SnackBar(content: Text('$e')));
+      if (mounted) ScaffoldMessenger.of(context,).showSnackBar(SnackBar(content: Text(compraError(context, e))));
     } finally {
       reason.dispose();
       if (mounted) setState(() => busy = false);

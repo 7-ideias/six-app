@@ -1,3 +1,5 @@
+import 'compra_error.dart';
+import 'package:sixpos/core/services/session_recovery.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:sixpos/presentation/components/six_visual_asset_shimmer.dart';
@@ -81,6 +83,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
   @override
   void initState() {
     super.initState();
+    SessionRecovery.instance.resumed.addListener(_onSessionResumed);
     _empresaProvider = EmpresaProvider();
     _empresaAnterior = _empresaProvider.empresa;
     _empresaProvider.addListener(_empresaMudou);
@@ -93,6 +96,10 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
     if (identical(atual, _empresaAnterior)) return;
     _empresaAnterior = atual;
     _carregar();
+  }
+
+  void _onSessionResumed() {
+    if (mounted && _erroCarga != null && _compraSelecionada == null) _carregar();
   }
 
   Future<void> _carregar() async {
@@ -155,7 +162,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
       if (!mounted || geracao != _geracao) return;
       setState(() {
         _carregando = false;
-        _erroCarga = e.toString();
+        _erroCarga = compraError(context, e);
       });
     }
   }
@@ -176,7 +183,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
       );
       if (ok == true && mounted) await _carregar();
     } catch (e) {
-      if (mounted) _mostrarMensagem('Não foi possível receber: $e', erro: true);
+      if (mounted) _mostrarMensagem(compraError(context, e), erro: true);
     }
   }
 
@@ -193,7 +200,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
         _mostrarMensagem('Sincronização financeira pendente. Nova tentativa será feita automaticamente.', erro: true,);
       }
     } catch (e) {
-      if (mounted) _mostrarMensagem('Erro financeiro: $e', erro: true);
+      if (mounted) _mostrarMensagem(compraError(context, e), erro: true);
     } finally {
       if (mounted) setState(() => _executando = false);
     }
@@ -219,7 +226,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
       _mostrarMensagem('Rascunho salvo neste comércio.');
       return _compraDaApi(dados);
     } catch (e) {
-      if (mounted) _mostrarMensagem(e.toString(), erro: true);
+      if (mounted) _mostrarMensagem(compraError(context, e), erro: true);
       return null;
     } finally {
       if (mounted) setState(() => _executando = false);
@@ -228,6 +235,7 @@ class _ComprasWebPageState extends State<ComprasWebPage> {
 
   @override
   void dispose() {
+    SessionRecovery.instance.resumed.removeListener(_onSessionResumed);
     _geracao++;
     _empresaProvider.removeListener(_empresaMudou);
     _buscaController.dispose();
