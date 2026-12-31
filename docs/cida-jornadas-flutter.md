@@ -39,3 +39,15 @@ traduzidas pelo mapeador já existente, incluindo variantes de locale.
 - CATEGORY_EDIT: categorias_produtos_servicos_web_page.dart / mobile_screen.dart; CategoriaProdutoServicoService CATEGORIA_EDITAR.
 - RESERVATION_CONVERT: catalogo_reservas_web.dart / today_reservations_mobile.dart; CatalogoController converter-em-venda; UI venda.
 
+## Etapa 6
+
+- SETTINGS_COMPANY: configuracoes_six_web_page.dart / empresa_configuracao_mobile.dart; DadosDaEmpresaController vinculo; guia conservador ADMIN.
+- SETTINGS_REGION: regionalizacao_configuracao_content.dart / regionalizacao_mobile_screen.dart; ConfiguracaoRegionalizacaoService validar vínculo e fuso.
+- SETTINGS_PAYMENT: formas_recebimento_configuracao_content.dart / mobile_screen.dart; TipoRecebimentoPermissaoService.podeEditar.
+- SETTINGS_OS: regras_assistencia_web.dart / regras_assistencia_mobile.dart; RegrasAssistenciaController ADMIN.
+- SETTINGS_NOTIFICATIONS: notificacoes_mobile_screen.dart / área de notificações web; NotificacaoEventoController; vinculo.
+- DOCUMENT_MODEL: documentos_personalizados_web_content.dart / documento_editor_web_page.dart; gestao_mobile_screen maturity comingSoon; DocumentoModeloController.
+- LABEL_PRINT: pagina_principal_web.dart _abrirEtiquetasDoCatalogo / etiqueta_impressao_web_page.dart; EtiquetaController validarAcesso.
+- PRODUCT_REPORT: produto_lista_sub_painel_web.dart Imprimir PDF; ProdutoController /relatorio/listagem/pdf; guia conservador PRODUTO.
+- SETTINGS_PREFERENCES: configuracoes_six_web_page.dart Preferências do usuário / preferencias_mobile_screen.dart; preferências do usuário autenticado.
+

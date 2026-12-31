@@ -85,6 +85,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpGuidePurchases => 'Purchases';
 
   @override
+  String get helpGuideSettings => 'Settings';
+
+  @override
   String get helpGuideFinance => 'Finances';
 
   @override
@@ -1405,6 +1408,9 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get helpGuidePurchases => 'Purchases';
+
+  @override
+  String get helpGuideSettings => 'Settings';
 
   @override
   String get helpGuideFinance => 'Finances';
