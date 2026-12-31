@@ -7,6 +7,7 @@ import 'package:sixpos/presentation/components/sixoapp_brand_mark.dart';
 import 'package:sixpos/presentation/theme/web_theme_tokens.dart';
 
 import 'web_navigation_item.dart';
+import '../components/onboarding_shortcuts.dart';
 import 'web_navigation_registry.dart';
 
 class WebSidebarNavigation extends StatelessWidget {
@@ -20,6 +21,8 @@ class WebSidebarNavigation extends StatelessWidget {
     required this.onDestinationSelected,
     required this.appVersion,
     this.isSuperUser = false,
+    this.showAllModules = false,
+    this.onToggleModules,
   });
 
   final List<WebNavigationItem> items;
@@ -30,6 +33,8 @@ class WebSidebarNavigation extends StatelessWidget {
   final ValueChanged<WebNavigationDestination> onDestinationSelected;
   final String appVersion;
   final bool isSuperUser;
+  final bool showAllModules;
+  final VoidCallback? onToggleModules;
 
   static const double expandedWidth = 248;
   static const double collapsedWidth = 72;
@@ -76,6 +81,16 @@ class WebSidebarNavigation extends StatelessWidget {
                   ),
                 ),
               ),
+              if (onToggleModules != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: expanded
+                      ? TextButton.icon(onPressed: onToggleModules,
+                          icon: Icon(showAllModules ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                          label: Text(moduleToggleLabel(context, showAllModules), maxLines: 2, overflow: TextOverflow.ellipsis))
+                      : IconButton(tooltip: moduleToggleLabel(context, showAllModules),
+                          onPressed: onToggleModules, icon: Icon(showAllModules ? Icons.visibility_off_outlined : Icons.visibility_outlined)),
+                ),
               _SidebarFooter(
                 settingsItem: settingsItem,
                 activeDestination: activeDestination,

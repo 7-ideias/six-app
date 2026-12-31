@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 
 class PerfilNegocioModel {
   PerfilNegocioModel({
+    this.segmentos,
     required this.segmentoPrincipal,
     this.subsegmento,
     this.descricaoOutro,
@@ -9,21 +10,33 @@ class PerfilNegocioModel {
     required this.objetivoPrincipal,
   }) : atividades = Set<String>.unmodifiable(atividades);
 
+  final List<SelecaoSegmentoModel>? segmentos;
   final String segmentoPrincipal;
   final String? subsegmento;
   final String? descricaoOutro;
   final Set<String> atividades;
   final String objetivoPrincipal;
 
-  factory PerfilNegocioModel.fromJson(Map<String, dynamic> json) => PerfilNegocioModel(
-    segmentoPrincipal: json['segmentoPrincipal']?.toString() ?? 'OUTRO',
-    subsegmento: json['subsegmento']?.toString(),
-    descricaoOutro: json['descricaoOutro']?.toString(),
-    atividades: (json['atividades'] as List<dynamic>? ?? const []).whereType<String>(),
-    objetivoPrincipal: json['objetivoPrincipal']?.toString() ?? 'GERAL',
-  );
+  factory PerfilNegocioModel.fromJson(Map<String, dynamic> json) =>
+      PerfilNegocioModel(
+        segmentos: (json['segmentos'] as List?)
+            ?.map(
+              (e) => SelecaoSegmentoModel.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            )
+            .toList(),
+        segmentoPrincipal: json['segmentoPrincipal']?.toString() ?? 'OUTRO',
+        subsegmento: json['subsegmento']?.toString(),
+        descricaoOutro: json['descricaoOutro']?.toString(),
+        atividades: (json['atividades'] as List<dynamic>? ?? const [])
+            .whereType<String>(),
+        objetivoPrincipal: json['objetivoPrincipal']?.toString() ?? 'GERAL',
+      );
 
   Map<String, dynamic> toJson() => {
+    if (segmentos != null)
+      'segmentos': segmentos!.map((e) => e.toJson()).toList(),
     'segmentoPrincipal': segmentoPrincipal,
     'subsegmento': subsegmento,
     'descricaoOutro': descricaoOutro,
@@ -32,11 +45,36 @@ class PerfilNegocioModel {
   };
 }
 
+class SelecaoSegmentoModel {
+  const SelecaoSegmentoModel(
+    this.codigo,
+    this.especialidades,
+    this.personalizadas,
+  );
+  final String codigo;
+  final List<String> especialidades;
+  final List<String> personalizadas;
+  factory SelecaoSegmentoModel.fromJson(Map<String, dynamic> json) =>
+      SelecaoSegmentoModel(
+        json['codigo'] as String,
+        (json['especialidades'] as List? ?? []).cast<String>(),
+        (json['especialidadesPersonalizadas'] as List? ?? []).cast<String>(),
+      );
+  Map<String, dynamic> toJson() => {
+    'codigo': codigo,
+    'especialidades': especialidades,
+    'especialidadesPersonalizadas': personalizadas,
+  };
+}
+
 class AtualizarPerfilNegocioRequest {
   const AtualizarPerfilNegocioRequest({required this.perfil, this.versao});
   final PerfilNegocioModel perfil;
   final int? versao;
-  Map<String, dynamic> toJson() => {'perfil': perfil.toJson(), 'versao': versao};
+  Map<String, dynamic> toJson() => {
+    'perfil': perfil.toJson(),
+    'versao': versao,
+  };
 }
 
 class PerfilNegocioEmpresaModel {
@@ -50,12 +88,15 @@ class PerfilNegocioEmpresaModel {
   final bool configurado;
   final bool podeEditar;
   final int? versao;
-  factory PerfilNegocioEmpresaModel.fromJson(Map<String, dynamic> json) => PerfilNegocioEmpresaModel(
-    perfil: PerfilNegocioModel.fromJson(Map<String, dynamic>.from(json['perfil'] as Map)),
-    configurado: json['configurado'] == true,
-    podeEditar: json['podeEditar'] == true,
-    versao: (json['versao'] as num?)?.toInt(),
-  );
+  factory PerfilNegocioEmpresaModel.fromJson(Map<String, dynamic> json) =>
+      PerfilNegocioEmpresaModel(
+        perfil: PerfilNegocioModel.fromJson(
+          Map<String, dynamic>.from(json['perfil'] as Map),
+        ),
+        configurado: json['configurado'] == true,
+        podeEditar: json['podeEditar'] == true,
+        versao: (json['versao'] as num?)?.toInt(),
+      );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'perfil': perfil.toJson(),
@@ -66,14 +107,29 @@ class PerfilNegocioEmpresaModel {
 }
 
 class SegmentoNegocioModel {
-  const SegmentoNegocioModel({required this.codigo, required this.subsegmentos});
+  const SegmentoNegocioModel({
+    required this.codigo,
+    required this.subsegmentos,
+    this.ativo = true,
+    this.destaque = false,
+    this.traducoes = const {},
+    this.traducoesEspecialidades = const {},
+    this.atividadesSugeridas = const [],
+  });
+  final bool ativo;
+  final bool destaque;
+  final Map<String, String> traducoes;
+  final Map<String, Map<String, String>> traducoesEspecialidades;
+  final List<String> atividadesSugeridas;
   final String codigo;
   final List<String> subsegmentos;
 }
 
 class CatalogoPerfilNegocioModel {
   const CatalogoPerfilNegocioModel({
-    required this.segmentos, required this.atividades, required this.objetivos,
+    required this.segmentos,
+    required this.atividades,
+    required this.objetivos,
   });
   final List<SegmentoNegocioModel> segmentos;
   final List<String> atividades;
@@ -92,11 +148,7 @@ class CatalogoPerfilNegocioModel {
           ),
           SegmentoNegocioModel(
             codigo: 'INFORMATICA',
-            subsegmentos: <String>[
-              'COMPUTADORES',
-              'IMPRESSORAS',
-              'REDES',
-            ],
+            subsegmentos: <String>['COMPUTADORES', 'IMPRESSORAS', 'REDES'],
           ),
           SegmentoNegocioModel(
             codigo: 'MODA',
@@ -113,11 +165,7 @@ class CatalogoPerfilNegocioModel {
           ),
           SegmentoNegocioModel(
             codigo: 'CASA_CONSTRUCAO',
-            subsegmentos: <String>[
-              'MATERIAIS',
-              'MOVEIS',
-              'MANUTENCAO_PREDIAL',
-            ],
+            subsegmentos: <String>['MATERIAIS', 'MOVEIS', 'MANUTENCAO_PREDIAL'],
           ),
           SegmentoNegocioModel(
             codigo: 'BELEZA_ESTETICA',
@@ -125,23 +173,14 @@ class CatalogoPerfilNegocioModel {
           ),
           SegmentoNegocioModel(
             codigo: 'LIMPEZA',
-            subsegmentos: <String>[
-              'PRODUTOS_LIMPEZA',
-              'SERVICOS_LIMPEZA',
-            ],
+            subsegmentos: <String>['PRODUTOS_LIMPEZA', 'SERVICOS_LIMPEZA'],
           ),
-          SegmentoNegocioModel(
-            codigo: 'ALIMENTACAO',
-            subsegmentos: <String>[],
-          ),
+          SegmentoNegocioModel(codigo: 'ALIMENTACAO', subsegmentos: <String>[]),
           SegmentoNegocioModel(
             codigo: 'SERVICOS_PROFISSIONAIS',
             subsegmentos: <String>[],
           ),
-          SegmentoNegocioModel(
-            codigo: 'OUTRO',
-            subsegmentos: <String>[],
-          ),
+          SegmentoNegocioModel(codigo: 'OUTRO', subsegmentos: <String>[]),
         ],
         atividades: <String>[
           'VENDA_PRODUTOS',
@@ -162,38 +201,61 @@ class CatalogoPerfilNegocioModel {
         ],
       );
 
-  factory CatalogoPerfilNegocioModel.fromJson(Map<String, dynamic> json) => CatalogoPerfilNegocioModel(
+  factory CatalogoPerfilNegocioModel.fromJson(
+    Map<String, dynamic> json,
+  ) => CatalogoPerfilNegocioModel(
     segmentos: List<SegmentoNegocioModel>.unmodifiable(
       (json['segmentos'] as List<dynamic>).map((dynamic item) {
         final map = Map<String, dynamic>.from(item as Map);
         return SegmentoNegocioModel(
           codigo: map['codigo'] as String,
-          subsegmentos: List<String>.unmodifiable((map['subsegmentos'] as List<dynamic>).cast<String>()),
+          ativo: map['ativo'] != false,
+          destaque: map['destaque'] == true,
+          traducoes: (map['traducoes'] as Map? ?? {}).cast<String, String>(),
+          traducoesEspecialidades:
+              (map['traducoesEspecialidades'] as Map? ?? {}).map(
+                (k, v) =>
+                    MapEntry(k.toString(), (v as Map).cast<String, String>()),
+              ),
+          atividadesSugeridas: (map['atividadesSugeridas'] as List? ?? [])
+              .cast<String>(),
+          subsegmentos: List<String>.unmodifiable(
+            (map['subsegmentos'] as List<dynamic>).cast<String>(),
+          ),
         );
       }),
     ),
-    atividades: List<String>.unmodifiable((json['atividades'] as List<dynamic>).cast<String>()),
-    objetivos: List<String>.unmodifiable((json['objetivos'] as List<dynamic>).cast<String>()),
+    atividades: List<String>.unmodifiable(
+      (json['atividades'] as List<dynamic>).cast<String>(),
+    ),
+    objetivos: List<String>.unmodifiable(
+      (json['objetivos'] as List<dynamic>).cast<String>(),
+    ),
   );
 }
 
 class BannerHomeModel {
   const BannerHomeModel({
-    required this.id, required this.tema, this.imagemUrl800, this.imagemUrl1200,
+    required this.id,
+    required this.tema,
+    this.imagemUrl800,
+    this.imagemUrl1200,
   });
   final String id;
   final String tema;
   final String? imagemUrl800;
   final String? imagemUrl1200;
-  factory BannerHomeModel.fromJson(Map<String, dynamic> json) => BannerHomeModel(
-    id: json['id'] as String,
-    tema: json['tema'] as String,
-    imagemUrl800: _https(json['imagemUrl800']),
-    imagemUrl1200: _https(json['imagemUrl1200']),
-  );
+  factory BannerHomeModel.fromJson(Map<String, dynamic> json) =>
+      BannerHomeModel(
+        id: json['id'] as String,
+        tema: json['tema'] as String,
+        imagemUrl800: _https(json['imagemUrl800']),
+        imagemUrl1200: _https(json['imagemUrl1200']),
+      );
 
   String? imagemPara(double larguraFisica) => larguraFisica > 800
-      ? imagemUrl1200 ?? imagemUrl800 : imagemUrl800 ?? imagemUrl1200;
+      ? imagemUrl1200 ?? imagemUrl800
+      : imagemUrl800 ?? imagemUrl1200;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'id': id,
@@ -222,14 +284,24 @@ class HomeBannersModel {
   const HomeBannersModel({required this.perfilNegocio, required this.banners});
   final PerfilNegocioEmpresaModel perfilNegocio;
   final List<BannerHomeModel> banners;
-  factory HomeBannersModel.fromJson(Map<String, dynamic> json) => HomeBannersModel(
-    perfilNegocio: PerfilNegocioEmpresaModel.fromJson(Map<String, dynamic>.from(json['perfilNegocio'] as Map)),
-    banners: List<BannerHomeModel>.unmodifiable((json['banners'] as List<dynamic>)
-        .map((dynamic item) => BannerHomeModel.fromJson(Map<String, dynamic>.from(item as Map)))),
-  );
+  factory HomeBannersModel.fromJson(Map<String, dynamic> json) =>
+      HomeBannersModel(
+        perfilNegocio: PerfilNegocioEmpresaModel.fromJson(
+          Map<String, dynamic>.from(json['perfilNegocio'] as Map),
+        ),
+        banners: List<BannerHomeModel>.unmodifiable(
+          (json['banners'] as List<dynamic>).map(
+            (dynamic item) => BannerHomeModel.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          ),
+        ),
+      );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'perfilNegocio': perfilNegocio.toJson(),
-    'banners': banners.map((BannerHomeModel item) => item.toJson()).toList(growable: false),
+    'banners': banners
+        .map((BannerHomeModel item) => item.toJson())
+        .toList(growable: false),
   };
 }

@@ -1,3 +1,4 @@
+import '../components/onboarding_shortcuts.dart';
 import 'package:sixpos/presentation/components/nomes_atuais.dart';
 import '../components/web/cash_today_web.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -1117,32 +1118,34 @@ class _QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final empresa = context.watch<ColaboradorAutorizacoesProvider>().empresaIdCarregada;
+    return OnboardingShortcuts(empresa: empresa, builder: (context, hidden) {
     final List<_QuickActionEntry> actions = <_QuickActionEntry>[
-      if (permissions.contains(WebNavigationPermission.podeFazerVenda) ||
-          permissions.contains(WebNavigationPermission.podeReceberNoCaixa))
+      if (!hidden.contains("VENDA") && (permissions.contains(WebNavigationPermission.podeFazerVenda) ||
+          permissions.contains(WebNavigationPermission.podeReceberNoCaixa)))
         _QuickActionEntry(
           keySuffix: 'new-sale',
           icon: Icons.point_of_sale_outlined,
           label: context.t('web.navigation.operations.pos'),
-          onPressed: onNewSale,
+          onPressed: () { OnboardingShortcuts.registrar(empresa, "VENDA"); onNewSale(); },
           primary: true,
         ),
-      if (context.watch<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica)
+      if (!hidden.contains("ASSISTENCIA") && context.watch<ColaboradorAutorizacoesProvider>().podeLancarAssistenciaTecnica)
         _QuickActionEntry(
           keySuffix: 'new-technical-service',
           icon: Icons.add_task_outlined,
           label: context.t('web.navigation.operations.technicalService'),
-          onPressed: onNewTechnicalService,
+          onPressed: () { OnboardingShortcuts.registrar(empresa, "ASSISTENCIA"); onNewTechnicalService(); },
         ),
-      if (permissions.contains(WebNavigationPermission.podeEstornarRecebimentos) ||
-          permissions.contains(WebNavigationPermission.podeReceberNoCaixa))
+      if (!hidden.contains("CAIXA") && (permissions.contains(WebNavigationPermission.podeEstornarRecebimentos) ||
+          permissions.contains(WebNavigationPermission.podeReceberNoCaixa)))
         _QuickActionEntry(
           keySuffix: 'cash',
           icon: Icons.payments_outlined,
           label: _text(context, 'workspaceHome.quickAction.cash', 'Caixa'),
-          onPressed: onOpenCash,
+          onPressed: () { OnboardingShortcuts.registrar(empresa, "CAIXA"); onOpenCash(); },
         ),
-      if (permissions.contains(WebNavigationPermission.podeAcessarFinanceiro))
+      if (!hidden.contains("FINANCEIRO_EMPRESA") && permissions.contains(WebNavigationPermission.podeAcessarFinanceiro))
         _QuickActionEntry(
           keySuffix: 'financial-agenda',
           icon: Icons.event_note_outlined,
@@ -1151,7 +1154,7 @@ class _QuickActions extends StatelessWidget {
             'workspaceHome.quickAction.financialAgenda',
             'Agenda financeira',
           ),
-          onPressed: onOpenFinancialAgenda,
+          onPressed: () { OnboardingShortcuts.registrar(empresa, "FINANCEIRO_EMPRESA"); onOpenFinancialAgenda(); },
         ),
     ];
 
@@ -1175,6 +1178,7 @@ class _QuickActions extends StatelessWidget {
           _QuickActionButton(action: action),
       ],
     );
+    });
   }
 }
 

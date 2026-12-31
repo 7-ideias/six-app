@@ -184,9 +184,9 @@ class _WebAuthGateState extends State<WebAuthGate> {
     return AnimatedSwitcher(
       duration:
           MediaQuery.disableAnimationsOf(context) ||
-              MediaQuery.accessibleNavigationOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 220),
+                  MediaQuery.accessibleNavigationOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
       switchInCurve: Curves.easeOut,
       switchOutCurve: Curves.easeIn,
       child: switch (status) {
@@ -229,6 +229,9 @@ class _WebAuthGateState extends State<WebAuthGate> {
           if (mounted) setState(() {});
         },
       );
+    }
+    if (Uri.base.path.startsWith('/app/onboarding/')) {
+      setOnboardingBrowserStep(null);
     }
     return widget.child;
   }

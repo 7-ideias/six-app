@@ -496,6 +496,51 @@ class AdminPortalService {
     };
   }
 
+  Future<Map<String, dynamic>> onboardingLembretes() =>
+      _onboarding('lembretes');
+  Future<Map<String, dynamic>> configurarOnboardingLembretes(
+    bool ativo,
+    int intervalo,
+    int maximo,
+  ) => _onboarding(
+    'lembretes',
+    body: {'ativo': ativo, 'intervaloHoras': intervalo, 'maximo': maximo},
+  );
+
+  Future<Map<String, dynamic>> onboardingPolitica() => _onboarding('politica');
+  Future<Map<String, dynamic>> onboardingMetricas() => _onboarding('metricas');
+  Future<Map<String, dynamic>> onboardingCatalogoSugestoes() =>
+      _onboarding('catalogo/sugestoes');
+  Future<Map<String, dynamic>> onboardingCatalogo() => _onboarding('catalogo');
+  Future<Map<String, dynamic>> configurarCatalogoOnboarding(
+    List<Map<String, dynamic>> segmentos,
+  ) => _onboarding('catalogo', body: segmentos);
+
+  Future<Map<String, dynamic>> configurarOnboarding(
+    bool ativo,
+    int percentual,
+  ) =>
+      _onboarding('politica', body: {'ativo': ativo, 'percentual': percentual});
+
+  Future<Map<String, dynamic>> _onboarding(String path, {Object? body}) async {
+    final uri = Uri.parse(
+      '${AppConfig.baseUrl}/private/api/admin/onboarding/$path',
+    );
+    final headers = await _headers();
+    final response =
+        body == null
+            ? await _client.get(uri, headers: headers)
+            : await _client.put(
+              uri,
+              headers: {...headers, 'Content-Type': 'application/json'},
+              body: jsonEncode(body),
+            );
+    if (response.statusCode != 200) {
+      throw StateError('HTTP ${response.statusCode}');
+    }
+    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+  }
+
   Future<AdminPortalResumo> buscarResumo({
     int? janelaValor,
     AdminRequestWindowUnit? janelaUnidade,

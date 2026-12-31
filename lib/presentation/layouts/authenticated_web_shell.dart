@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../components/onboarding_shortcuts.dart';
+import '../../data/models/onboarding_feature_catalog.dart';
+import '../navigation/web_navigation_personalization.dart';
 import '../navigation/web_app_router.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -163,15 +166,34 @@ class _AuthenticatedWebShellState extends State<AuthenticatedWebShell> {
                   width: sidebarWidth,
                   child: Theme(
                     data: webTheme,
-                    child: WebSidebarNavigation(
-                      items: widget.navigationItems,
-                      activeDestination: effectiveDestination,
-                      expanded: expanded,
-                      expandedGroupIds: _expandedGroupIds,
-                      onToggleGroup: _toggleGroup,
-                      onDestinationSelected: _resolveDestination,
-                      appVersion: widget.appVersion,
-                      isSuperUser: isSuperUser,
+                    child: OnboardingModuleVisibility(
+                      empresa:
+                          context
+                              .watch<ColaboradorAutorizacoesProvider>()
+                              .empresaIdCarregada,
+                      builder: (context, hidden, showAll, toggle) {
+                        final visible = personalizedWebNavigation(
+                          widget.navigationItems,
+                          hidden,
+                        );
+                        final changed =
+                            visible.expand((i) => i.flatten()).length !=
+                            widget.navigationItems
+                                .expand((i) => i.flatten())
+                                .length;
+                        return WebSidebarNavigation(
+                          items: showAll ? widget.navigationItems : visible,
+                          activeDestination: effectiveDestination,
+                          expanded: expanded,
+                          expandedGroupIds: _expandedGroupIds,
+                          onToggleGroup: _toggleGroup,
+                          onDestinationSelected: _resolveDestination,
+                          appVersion: widget.appVersion,
+                          isSuperUser: isSuperUser,
+                          showAllModules: showAll,
+                          onToggleModules: changed ? toggle : null,
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -213,13 +235,21 @@ class _AuthenticatedWebShellState extends State<AuthenticatedWebShell> {
   }
 
   void _resolveDestination(WebNavigationDestination destination) {
+    final code = OnboardingFeatureCatalog.webDestinations[destination.name];
+    if (code != null && _findItemByDestination(destination) != null) {
+      OnboardingShortcuts.registrar(
+        context.read<ColaboradorAutorizacoesProvider>().empresaIdCarregada,
+        code,
+      );
+    }
     if (_isShellManaged(destination)) {
       setState(() {
         _shellManagedDestination = destination;
         _expandedGroupIds.add(switch (destination) {
           WebNavigationDestination.catalogLabels => WebNavigationIds.catalog,
           WebNavigationDestination.peopleSixoUsers => WebNavigationIds.people,
-          WebNavigationDestination.productIdeas => WebNavigationIds.productIdeas,
+          WebNavigationDestination.productIdeas =>
+            WebNavigationIds.productIdeas,
           WebNavigationDestination.superPanel => WebNavigationIds.superPanel,
           WebNavigationDestination.adminPlans => WebNavigationIds.adminPlans,
           WebNavigationDestination.pushCampaigns =>

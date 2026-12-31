@@ -41,7 +41,7 @@ class PerfilNegocioService {
 
   Future<CatalogoPerfilNegocioModel> catalogo(String empresaId) async =>
       CatalogoPerfilNegocioModel.fromJson(
-        await _request('GET', '/perfil-negocio/catalogo', empresaId),
+        await _request('GET', '/perfil-negocio/catalogo?versao=2', empresaId),
       );
 
   Future<HomeBannersModel> banners(String empresaId) async =>
@@ -53,10 +53,16 @@ class PerfilNegocioService {
         ),
       );
 
-  Future<Map<String, String>> imagensFrenteCaixa(String empresaId) async =>
-      pdvSelecaoUrls(await _request('GET',
-        '/pdv/selecao/assets/frente-caixa?plataforma=${kIsWeb ? 'WEB' : 'MOBILE'}', empresaId),
-        keys: frenteCaixaImageKeys);
+  Future<Map<String, String>> imagensFrenteCaixa(
+    String empresaId,
+  ) async => pdvSelecaoUrls(
+    await _request(
+      'GET',
+      '/pdv/selecao/assets/frente-caixa?plataforma=${kIsWeb ? 'WEB' : 'MOBILE'}',
+      empresaId,
+    ),
+    keys: frenteCaixaImageKeys,
+  );
 
   Future<Map<String, String>> imagensSelecaoPdv(String empresaId) async {
     return pdvSelecaoUrls(
@@ -71,12 +77,21 @@ class PerfilNegocioService {
   Future<AtendimentoMobileAssetsModel> atendimentoMobileAssets(
     String empresaId,
   ) async => AtendimentoMobileAssetsModel.fromJson(
-    await _request('GET', '/atendimento-mobile/assets?incluirConsultaVendas=true&incluirCompras=true', empresaId),
+    await _request(
+      'GET',
+      '/atendimento-mobile/assets?incluirConsultaVendas=true&incluirCompras=true',
+      empresaId,
+    ),
   );
-  Future<GestaoMobileAssetsModel> gestaoMobileAssets(String empresaId) async =>
-      GestaoMobileAssetsModel.fromJson(
-        await _request('GET', '/gestao-mobile/assets?incluirCards=true&incluirFinanceiro=true&incluirUsuariosSixo=true', empresaId),
-      );
+  Future<GestaoMobileAssetsModel> gestaoMobileAssets(
+    String empresaId,
+  ) async => GestaoMobileAssetsModel.fromJson(
+    await _request(
+      'GET',
+      '/gestao-mobile/assets?incluirCards=true&incluirFinanceiro=true&incluirUsuariosSixo=true',
+      empresaId,
+    ),
+  );
   Future<VendasMobileAssetsModel> vendasMobileAssets(String empresaId) async =>
       VendasMobileAssetsModel.fromJson(
         await _request('GET', '/vendas-mobile/assets', empresaId),

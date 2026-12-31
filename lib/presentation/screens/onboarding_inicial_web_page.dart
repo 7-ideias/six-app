@@ -1,3 +1,4 @@
+import 'onboarding_progressive_screen.dart';
 import 'package:sixpos/presentation/components/campo_nome_de_guerra.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
@@ -40,6 +41,7 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
   final TextEditingController _empresaController = TextEditingController();
 
   bool _initialized = false;
+  bool _progressive = false;
   bool _perfilBootstrapStarted = false;
   int _step = -1; // Language precedes the numbered profile steps.
   String? _errorKey;
@@ -49,11 +51,13 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_initialized) return;
-    final OnboardingInicialModel? estado =
-        context.read<OnboardingInicialProvider>().estado;
+    final OnboardingInicialModel? estado = context
+        .read<OnboardingInicialProvider>()
+        .estado;
     if (estado == null) return;
 
     _initialized = true;
+    if (estado.novoFluxo) return;
     _nomeController.text = estado.nomeUsuario;
     _apelido.text = estado.nomeDeGuerra;
     if (estado.corrigirNomeDeGuerra) _step = 0;
@@ -104,10 +108,18 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
   @override
   Widget build(BuildContext context) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
-    final OnboardingInicialProvider provider =
-        context.watch<OnboardingInicialProvider>();
+    final OnboardingInicialProvider provider = context
+        .watch<OnboardingInicialProvider>();
     final OnboardingInicialModel? estado = provider.estado;
     if (estado == null) return const SizedBox.shrink();
+    if (estado.novoFluxo || (_progressive && provider.mostrandoSucesso)) {
+      _progressive = true;
+      return OnboardingProgressiveWeb(
+        key: ValueKey(provider.revisaoRascunho),
+        estado: estado,
+        onCompleted: widget.onCompleted,
+      );
+    }
 
     final int totalSteps = estado.configurarEmpresa ? 4 : 1;
     final bool finalStep = _step == totalSteps - 1;
@@ -152,8 +164,9 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
                     const SizedBox(height: 12),
                     Expanded(
                       child: Align(
-                        alignment:
-                            wide ? Alignment.centerRight : Alignment.center,
+                        alignment: wide
+                            ? Alignment.centerRight
+                            : Alignment.center,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
                             maxWidth: wide ? constraints.maxWidth * .45 : 560,
@@ -179,16 +192,15 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
                                         duration: Duration(
                                           milliseconds:
                                               MediaQuery.disableAnimationsOf(
-                                                    context,
-                                                  )
-                                                  ? 0
-                                                  : 180,
+                                                context,
+                                              )
+                                              ? 0
+                                              : 180,
                                         ),
-                                        builder:
-                                            (_, value, child) => Opacity(
-                                              opacity: value,
-                                              child: child,
-                                            ),
+                                        builder: (_, value, child) => Opacity(
+                                          opacity: value,
+                                          child: child,
+                                        ),
                                         child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.stretch,
@@ -225,8 +237,8 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
                                   const SizedBox(height: 18),
                                   if (_step < 0)
                                     FilledButton.icon(
-                                      onPressed:
-                                          () => setState(() => _step = 0),
+                                      onPressed: () =>
+                                          setState(() => _step = 0),
                                       style: FilledButton.styleFrom(
                                         backgroundColor: const Color(
                                           0xff123df1,
@@ -458,31 +470,29 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
             label: Text(perfilNegocioText(context, 'back')),
           ),
         FilledButton.icon(
-          onPressed:
-              saving || profileLoading
-                  ? null
-                  : finalStep
-                  ? () => _finish(estado)
-                  : () => _next(estado),
+          onPressed: saving || profileLoading
+              ? null
+              : finalStep
+              ? () => _finish(estado)
+              : () => _next(estado),
           style: FilledButton.styleFrom(
             backgroundColor: tokens.info,
             foregroundColor: tokens.onInfo,
             padding: const EdgeInsets.symmetric(horizontal: 21, vertical: 16),
           ),
-          icon:
-              saving
-                  ? SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: tokens.onInfo,
-                    ),
-                  )
-                  : Icon(
-                    finalStep
-                        ? Icons.auto_awesome_rounded
-                        : Icons.arrow_forward_rounded,
+          icon: saving
+              ? SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: tokens.onInfo,
                   ),
+                )
+              : Icon(
+                  finalStep
+                      ? Icons.auto_awesome_rounded
+                      : Icons.arrow_forward_rounded,
+                ),
           label: Text(
             finalStep
                 ? context.t('initialOnboarding.start')
@@ -526,26 +536,22 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
     try {
       await context.read<OnboardingInicialProvider>().concluir(
         ConcluirOnboardingInicialRequest(
-          idiomaPreferencial:
-              context
-                  .read<LocaleSettingsProvider>()
-                  .currentLocale
-                  .toLanguageTag(),
-          nomeUsuario:
-              _nomeController.text.trim().isEmpty
-                  ? _apelido.text.trim()
-                  : _nomeController.text.trim(),
+          idiomaPreferencial: context
+              .read<LocaleSettingsProvider>()
+              .currentLocale
+              .toLanguageTag(),
+          nomeUsuario: _nomeController.text.trim().isEmpty
+              ? _apelido.text.trim()
+              : _nomeController.text.trim(),
           corrigirNomeDeGuerra: estado.corrigirNomeDeGuerra,
           nomeDeGuerra: NomeDeGuerra.normalizar(_apelido.text),
           nomeEmpresa: _empresaController.text.trim(),
-          realizaVendas:
-              perfilRequest == null
-                  ? estado.realizaVendas
-                  : atividades.contains('VENDA_PRODUTOS'),
-          prestaServicosTecnicos:
-              perfilRequest == null
-                  ? estado.prestaServicosTecnicos
-                  : atividades.contains('REPAROS_MANUTENCAO'),
+          realizaVendas: perfilRequest == null
+              ? estado.realizaVendas
+              : atividades.contains('VENDA_PRODUTOS'),
+          prestaServicosTecnicos: perfilRequest == null
+              ? estado.prestaServicosTecnicos
+              : atividades.contains('REPAROS_MANUTENCAO'),
           perfilNegocio: perfilRequest,
         ),
       );

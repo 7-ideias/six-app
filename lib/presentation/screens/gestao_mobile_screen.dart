@@ -1,3 +1,6 @@
+import '../components/onboarding_shortcuts.dart';
+import '../../data/models/onboarding_feature_catalog.dart';
+import 'onboarding_feature_settings_mobile.dart';
 import 'package:sixpos/presentation/images/image_center.dart';
 import '../components/regras_frente_caixa.dart';
 import 'package:sixpos/presentation/components/operator_lock_settings.dart';
@@ -670,6 +673,19 @@ class _GestaoMobileScreenState extends State<GestaoMobileScreen> {
             onTap:
                 () => _navigateTo(context, const PerfilNegocioMobileScreen()),
           ),
+          if (context.watch<ColaboradorAutorizacoesProvider>().ehAdministrador &&
+              context.watch<ColaboradorAutorizacoesProvider>().empresaIdCarregada != null)
+            ManagementSettingsItemData(
+              title: shortcutText(context, 'Funcionalidades', 'Features', 'Funcionalidades'),
+              subtitle: shortcutText(context, 'Atalhos e lembretes da CIDA', 'Shortcuts and CIDA reminders', 'Accesos y recordatorios de CIDA'),
+              icon: Icons.tune,
+              maturity: ManagementSettingsMaturity.functional,
+              onTap: () {
+                final empresa = context.read<ColaboradorAutorizacoesProvider>().empresaIdCarregada;
+                if (empresa == null) return;
+                _navigateTo(context, OnboardingFeatureSettingsMobile(key: ValueKey(empresa), empresa: empresa));
+              },
+            ),
           ManagementSettingsItemData(
             title: context.t(
               'gestao.settings.item.regionalization.title',

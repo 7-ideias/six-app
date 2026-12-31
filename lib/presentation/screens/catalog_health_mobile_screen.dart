@@ -1,3 +1,4 @@
+import '../components/onboarding_shortcuts.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -446,7 +447,12 @@ class _CatalogManagementTools extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final empresa = context.watch<ColaboradorAutorizacoesProvider>().empresaIdCarregada;
+    return OnboardingModuleVisibility(empresa: empresa, builder: (context, hidden, showAll, toggle) {
+      final showCategories = canManageCatalog && (showAll || !hidden.contains("PRODUTOS_SERVICOS"));
+      final showLabels = showAll || !hidden.contains("ETIQUETAS");
+      final hasHidden = hidden.contains("ETIQUETAS") || (canManageCatalog && hidden.contains("PRODUTOS_SERVICOS"));
+      return Container(
       width: double.infinity,
       padding: EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -480,10 +486,13 @@ class _CatalogManagementTools extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
+          if (hasHidden) TextButton.icon(onPressed: toggle,
+            icon: Icon(showAll ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+            label: Text(moduleToggleLabel(context, showAll))),
           SizedBox(height: 12),
-          Row(
+          if (showCategories || showLabels) Row(
             children: <Widget>[
-              if (canManageCatalog) ...<Widget>[
+              if (showCategories) ...<Widget>[
                 Expanded(
                   child: _CatalogToolCard(
                     icon: Icons.category_outlined,
@@ -495,12 +504,12 @@ class _CatalogManagementTools extends StatelessWidget {
                       'catalogHealth.mobile.categoriesDescription',
                       fallback: 'Organizar itens',
                     ),
-                    onTap: onOpenCategories,
+                    onTap: () { OnboardingShortcuts.registrar(empresa, "PRODUTOS_SERVICOS"); onOpenCategories(); },
                   ),
                 ),
-                SizedBox(width: 10),
+                if (showLabels) SizedBox(width: 10),
               ],
-              Expanded(
+              if (showLabels) Expanded(
                 child: _CatalogToolCard(
                   icon: Icons.local_offer_outlined,
                   title: context.t(
@@ -523,6 +532,7 @@ class _CatalogManagementTools extends StatelessWidget {
         ],
       ),
     );
+    });
   }
 }
 

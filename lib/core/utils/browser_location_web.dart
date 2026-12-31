@@ -45,3 +45,21 @@ bool takeLoginCompanyNoticeImpl() {
   history.replaceState(history.state, '', cleaned.toString());
   return true;
 }
+
+void setOnboardingBrowserStepImpl(String? step) {
+  const steps = {
+    'language',
+    'identity',
+    'business',
+    'activities',
+    'region',
+    'review',
+    'success',
+  };
+  if (step != null && !steps.contains(step)) return;
+  html.window.history.replaceState(
+    null,
+    '',
+    step == null ? '/app' : '/app/onboarding/$step',
+  );
+}
