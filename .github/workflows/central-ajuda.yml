@@ -1,0 +1,33 @@
+name: Central de ajuda
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/central-ajuda.yml'
+      - 'lib/presentation/components/ai_assistant/**'
+      - 'lib/presentation/components/chat_composer.dart'
+      - 'lib/presentation/components/support_message_bubble.dart'
+      - 'lib/presentation/screens/chat_suporte_*.dart'
+      - 'test/presentation/components/help_*test.dart'
+      - 'test/presentation/components/ai_assistant_panel_support_test.dart'
+permissions:
+  contents: read
+jobs:
+  conversas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.4'
+          cache: true
+      - run: flutter pub get
+      - run: >-
+          flutter test --no-pub
+          test/presentation/components/help_chat_test.dart
+          test/presentation/components/ai_assistant_panel_support_test.dart
+          test/presentation/components/help_center_test.dart
+          test/presentation/components/help_center_layout_test.dart
