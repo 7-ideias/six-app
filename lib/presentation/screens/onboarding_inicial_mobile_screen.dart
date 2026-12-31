@@ -1,3 +1,4 @@
+import 'onboarding_progressive_screen.dart';
 import 'package:sixpos/presentation/components/campo_nome_de_guerra.dart';
 import 'package:sixpos/core/utils/entrada_pessoa.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
@@ -37,6 +38,7 @@ class _OnboardingInicialMobileScreenState
   final TextEditingController _empresaController = TextEditingController();
 
   bool _initialized = false;
+  bool _progressive = false;
   bool _perfilBootstrapStarted = false;
   int _step = 0;
   String? _errorKey;
@@ -46,11 +48,13 @@ class _OnboardingInicialMobileScreenState
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_initialized) return;
-    final OnboardingInicialModel? estado =
-        context.read<OnboardingInicialProvider>().estado;
+    final OnboardingInicialModel? estado = context
+        .read<OnboardingInicialProvider>()
+        .estado;
     if (estado == null) return;
 
     _initialized = true;
+    if (estado.novoFluxo) return;
     _nomeController.text = estado.nomeUsuario;
     _apelido.text = estado.nomeDeGuerra;
     if (estado.corrigirNomeDeGuerra) _step = 1;
@@ -102,10 +106,18 @@ class _OnboardingInicialMobileScreenState
   @override
   Widget build(BuildContext context) {
     final SixMobileColorScheme colors = context.sixMobileColors;
-    final OnboardingInicialProvider provider =
-        context.watch<OnboardingInicialProvider>();
+    final OnboardingInicialProvider provider = context
+        .watch<OnboardingInicialProvider>();
     final OnboardingInicialModel? estado = provider.estado;
     if (estado == null) return const SizedBox.shrink();
+    if (estado.novoFluxo || _progressive) {
+      _progressive = true;
+      return OnboardingProgressiveScreen(
+        estado: estado,
+        web: false,
+        onCompleted: () => widget.onCompleted(context),
+      );
+    }
 
     final int totalSteps = estado.configurarEmpresa ? 5 : 2;
     final bool finalStep = _step == totalSteps - 1;
@@ -160,12 +172,11 @@ class _OnboardingInicialMobileScreenState
                                   duration: Duration(
                                     milliseconds:
                                         MediaQuery.disableAnimationsOf(context)
-                                            ? 0
-                                            : 180,
+                                        ? 0
+                                        : 180,
                                   ),
-                                  builder:
-                                      (_, value, child) =>
-                                          Opacity(opacity: value, child: child),
+                                  builder: (_, value, child) =>
+                                      Opacity(opacity: value, child: child),
                                   child: _content(context, estado),
                                 ),
                                 if (_errorKey != null) ...<Widget>[
@@ -456,31 +467,29 @@ class _OnboardingInicialMobileScreenState
           ],
           Expanded(
             child: FilledButton.icon(
-              onPressed:
-                  saving || profileLoading
-                      ? null
-                      : finalStep
-                      ? () => _finish(estado)
-                      : () => _next(estado),
+              onPressed: saving || profileLoading
+                  ? null
+                  : finalStep
+                  ? () => _finish(estado)
+                  : () => _next(estado),
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xff123df1),
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 15),
               ),
-              icon:
-                  saving
-                      ? SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colors.onAccent,
-                        ),
-                      )
-                      : Icon(
-                        finalStep
-                            ? Icons.auto_awesome_rounded
-                            : Icons.arrow_forward_rounded,
+              icon: saving
+                  ? SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colors.onAccent,
                       ),
+                    )
+                  : Icon(
+                      finalStep
+                          ? Icons.auto_awesome_rounded
+                          : Icons.arrow_forward_rounded,
+                    ),
               label: Text(
                 finalStep
                     ? context.t('initialOnboarding.start')
@@ -534,26 +543,22 @@ class _OnboardingInicialMobileScreenState
     try {
       await context.read<OnboardingInicialProvider>().concluir(
         ConcluirOnboardingInicialRequest(
-          idiomaPreferencial:
-              context
-                  .read<LocaleSettingsProvider>()
-                  .currentLocale
-                  .toLanguageTag(),
-          nomeUsuario:
-              _nomeController.text.trim().isEmpty
-                  ? _apelido.text.trim()
-                  : _nomeController.text.trim(),
+          idiomaPreferencial: context
+              .read<LocaleSettingsProvider>()
+              .currentLocale
+              .toLanguageTag(),
+          nomeUsuario: _nomeController.text.trim().isEmpty
+              ? _apelido.text.trim()
+              : _nomeController.text.trim(),
           corrigirNomeDeGuerra: estado.corrigirNomeDeGuerra,
           nomeDeGuerra: NomeDeGuerra.normalizar(_apelido.text),
           nomeEmpresa: _empresaController.text.trim(),
-          realizaVendas:
-              perfilRequest == null
-                  ? estado.realizaVendas
-                  : atividades.contains('VENDA_PRODUTOS'),
-          prestaServicosTecnicos:
-              perfilRequest == null
-                  ? estado.prestaServicosTecnicos
-                  : atividades.contains('REPAROS_MANUTENCAO'),
+          realizaVendas: perfilRequest == null
+              ? estado.realizaVendas
+              : atividades.contains('VENDA_PRODUTOS'),
+          prestaServicosTecnicos: perfilRequest == null
+              ? estado.prestaServicosTecnicos
+              : atividades.contains('REPAROS_MANUTENCAO'),
           perfilNegocio: perfilRequest,
         ),
       );

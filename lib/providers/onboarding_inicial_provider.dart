@@ -12,6 +12,7 @@ class OnboardingInicialProvider extends ChangeNotifier {
   OnboardingInicialModel? _estado;
   bool _carregando = false;
   bool _salvando = false;
+  bool _mostrarSucesso = false;
   Object? _erro;
 
   OnboardingInicialModel? get estado => _estado;
@@ -20,7 +21,9 @@ class OnboardingInicialProvider extends ChangeNotifier {
   Object? get erro => _erro;
   bool get precisaFazerOnboarding =>
       _estado != null &&
-      (!_estado!.fezOnboardingInicial || _estado!.corrigirNomeDeGuerra);
+      (_mostrarSucesso ||
+          !_estado!.fezOnboardingInicial ||
+          _estado!.corrigirNomeDeGuerra);
 
   String? get idiomaDaJornadaPendente =>
       precisaFazerOnboarding ? _estado!.idiomaPreferencial : null;
@@ -65,7 +68,19 @@ class OnboardingInicialProvider extends ChangeNotifier {
     }
   }
 
+  Future<Map<String, dynamic>> salvarRascunho(
+    String etapa,
+    int? versao,
+    ConcluirOnboardingInicialRequest dados,
+  ) => _service.salvarRascunho(etapa, versao, dados);
+
+  void mostrarSucesso(bool value) {
+    _mostrarSucesso = value;
+    notifyListeners();
+  }
+
   void limpar() {
+    _mostrarSucesso = false;
     _estado = null;
     _carregando = false;
     _salvando = false;

@@ -15,9 +15,8 @@ class OnboardingInicialService {
   final AuthService _authService;
   final http.Client _client;
 
-  Uri get _uri => Uri.parse(
-    '${AppConfig.baseUrl}/private/api/onboarding-inicial',
-  );
+  Uri get _uri =>
+      Uri.parse('${AppConfig.baseUrl}/private/api/onboarding-inicial');
 
   Future<OnboardingInicialModel> buscar() async {
     final http.Response response = await _client.get(
@@ -36,6 +35,26 @@ class OnboardingInicialService {
       body: jsonEncode(request.toJson()),
     );
     return _decode(response);
+  }
+
+  Future<Map<String, dynamic>> salvarRascunho(
+    String etapa,
+    int? versao,
+    ConcluirOnboardingInicialRequest dados,
+  ) async {
+    final response = await _client.put(
+      Uri.parse('$_uri/rascunho'),
+      headers: await _headers(contentType: true),
+      body: jsonEncode({
+        'etapa': etapa,
+        'versao': versao,
+        'dados': dados.toJson(),
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw OnboardingInicialException(statusCode: response.statusCode);
+    }
+    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
   }
 
   Future<Map<String, String>> _headers({required bool contentType}) async {

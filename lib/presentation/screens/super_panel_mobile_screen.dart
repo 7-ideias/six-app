@@ -1,3 +1,4 @@
+import '../components/super_onboarding_config.dart';
 import 'admin_planos_mobile_screen.dart';
 import '../../l10n/plan_texts.dart';
 import 'package:sixpos/presentation/images/image_center.dart';
@@ -159,6 +160,8 @@ class _SuperPanelMobileScreenState extends State<SuperPanelMobileScreen> {
                                   ),
                                 ),
                           ),
+                          const SizedBox(height: 16),
+                          superOnboardingButton(context, service: widget.service),
                           const SizedBox(height: 16),
                           if (_controller.hasError &&
                               _controller.resumo != null) ...[

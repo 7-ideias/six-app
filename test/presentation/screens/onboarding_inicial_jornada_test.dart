@@ -90,20 +90,18 @@ Future<void> _abrir(
         ChangeNotifierProvider.value(value: settings),
       ],
       child: Builder(
-        builder:
-            (context) => MaterialApp(
-              theme: ThemeData(brightness: brightness),
-              locale: context.watch<LocaleSettingsProvider>().currentLocale,
-              supportedLocales: LocaleSettingsProvider.supportedLocales,
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
-              home:
-                  mobile
-                      ? OnboardingInicialMobileScreen(onCompleted: (_) {})
-                      : OnboardingInicialWebPage(
-                        onCompleted: () {},
-                        createPerfilService: _Perfil.new,
-                      ),
-            ),
+        builder: (context) => MaterialApp(
+          theme: ThemeData(brightness: brightness),
+          locale: context.watch<LocaleSettingsProvider>().currentLocale,
+          supportedLocales: LocaleSettingsProvider.supportedLocales,
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: mobile
+              ? OnboardingInicialMobileScreen(onCompleted: (_) {})
+              : OnboardingInicialWebPage(
+                  onCompleted: () {},
+                  createPerfilService: _Perfil.new,
+                ),
+        ),
       ),
     ),
   );
@@ -123,7 +121,7 @@ void main() {
           brightness: tema,
           corrigir: true,
         );
-        expect(find.text('Atualize seu nome de guerra'), findsOneWidget);
+        expect(find.text('Atualize seu apelido'), findsOneWidget);
         final campo = find.byType(TextField);
         expect(campo, findsOneWidget);
         expect(find.text('Ana Maria Silva'), findsOneWidget);
