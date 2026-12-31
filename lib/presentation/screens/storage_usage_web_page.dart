@@ -1,5 +1,6 @@
 import 'package:sixpos/presentation/layouts/six_web_page_scrollbar.dart';
 import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
+import '../../design_system/helpers/six_color_contrast.dart';
 import '../../data/models/storage_plan.dart';
 import '../../providers/locale_settings_provider.dart';
 import 'storage_plans_web_page.dart';
@@ -67,9 +68,7 @@ class _StorageUsageWebPageState extends State<StorageUsageWebPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final company =
-        widget.adminCompanyId == null
-            ? context.watch<EmpresaProvider>().empresa
-            : widget.adminCompanyId;
+        widget.adminCompanyId ?? context.watch<EmpresaProvider>().empresa;
     if (!_started || !identical(company, _company)) {
       _started = true;
       _company = company;
@@ -342,12 +341,19 @@ class _StorageUsageWebPageState extends State<StorageUsageWebPage> {
             : limits?.fileLimitBytes;
     final status = storageQuotaStatus(bytes, limit);
     final tokens = WebThemeTokens.of(context);
+    final (tone, alertIcon) = switch (status) {
+      'quotaNear' => (tokens.warning, Icons.warning_amber_rounded),
+      'quotaReached' || 'quotaExceeded' => (tokens.danger, Icons.error_outline),
+      _ => (tokens.info, null),
+    };
     final color =
-        status == 'quotaExceeded' || status == 'quotaReached'
-            ? tokens.danger
-            : status == 'quotaNear'
-            ? tokens.warning
-            : tokens.info;
+        alertIcon == null
+            ? tone
+            : SixColorContrast.ensureForeground(
+              tone,
+              tokens.workspaceBackground,
+            );
+    final message = storageText(context, status);
     final ratio = bytes == null || limit == null ? null : bytes / limit;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -366,17 +372,37 @@ class _StorageUsageWebPageState extends State<StorageUsageWebPage> {
               color: color,
               backgroundColor: tokens.surfaceMuted,
               semanticsLabel: storageText(context, label),
-              semanticsValue: context
-                  .read<LocaleSettingsProvider>()
-                  .formatPercent(ratio * 100),
             ),
           ),
         if (ratio != null)
-          Text(
-            context.read<LocaleSettingsProvider>().formatPercent(ratio * 100),
-            style: TextStyle(color: tokens.secondaryText),
+          Semantics(
+            container: true,
+            child: Text(
+              context.read<LocaleSettingsProvider>().formatPercent(ratio * 100),
+              style: TextStyle(color: tokens.secondaryText),
+            ),
           ),
-        Text(storageText(context, status), style: TextStyle(color: color)),
+        if (alertIcon == null)
+          Text(message, style: TextStyle(color: color))
+        else
+          Semantics(
+            container: true,
+            liveRegion: true,
+            excludeSemantics: true,
+            label: '${storageText(context, label)}. $message',
+            child: Row(
+              children: [
+                Icon(alertIcon, color: color, size: 18),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: TextStyle(color: color, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -387,13 +413,14 @@ class _StorageUsageWebPageState extends State<StorageUsageWebPage> {
     String label,
     int? bytes,
   ) {
-    if (bytes != null)
+    if (bytes != null) {
       return SixWebKpiCard(
         icon: icon,
         label: storageText(context, label),
         value: bytes.toDouble(),
         formatter: (value) => storageBytes(context, value),
       );
+    }
     final tokens = WebThemeTokens.of(context);
     return Container(
       padding: const EdgeInsets.all(20),

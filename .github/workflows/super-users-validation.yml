@@ -1,0 +1,61 @@
+name: Usuários do SIXO · Web e Mobile
+on:
+  push:
+    branches: [feature/20261231-detalhes-usuarios-super]
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/super-users-validation.yml'
+      - 'lib/presentation/screens/usuario_sixo_*.dart'
+      - 'lib/presentation/screens/storage_usage_*.dart'
+      - 'lib/presentation/controllers/sixo_*.dart'
+      - 'lib/presentation/components/*/admin_account*.dart'
+      - 'lib/presentation/components/*/directory_*.dart'
+      - 'lib/presentation/components/directory_*.dart'
+      - 'lib/presentation/components/mobile/agenda_email_reenvio_*.dart'
+      - 'lib/l10n/directory_text.dart'
+      - 'test/presentation/screens/usuario_sixo_*.dart'
+      - 'test/storage_usage_alert_test.dart'
+      - 'test/sixo_directory_test.dart'
+      - 'test/presentation/components/agenda_email_reenvio_test.dart'
+permissions:
+  contents: read
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Análise do fluxo SUPER
+        run: >-
+          flutter analyze --no-pub --no-fatal-infos
+          lib/presentation/screens/usuario_sixo_*.dart
+          lib/presentation/screens/storage_usage_*.dart
+          lib/presentation/controllers/sixo_*.dart
+          lib/presentation/components/*/admin_account*.dart
+          lib/presentation/components/mobile/directory_comparison.dart
+          lib/presentation/components/directory_*.dart
+          lib/presentation/components/mobile/agenda_email_reenvio_*.dart
+          lib/l10n/directory_text.dart
+          test/presentation/screens/usuario_sixo_*.dart
+          test/storage_usage_alert_test.dart
+      - name: Testes do fluxo e dos controles de acesso
+        if: success() || failure()
+        run: >-
+          flutter test --no-pub --reporter expanded
+          test/presentation/screens/usuario_sixo_*.dart
+          test/presentation/components/agenda_email_reenvio_test.dart
+          test/presentation/components/admin_password_reset_test.dart
+          test/presentation/components/ultimo_login_pill_test.dart
+          test/sixo_directory_test.dart
+          test/storage_usage_alert_test.dart
+          test/storage_usage_model_test.dart
+          test/storage_plan_test.dart

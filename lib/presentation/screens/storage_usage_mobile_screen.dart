@@ -39,9 +39,8 @@ class _StorageUsageMobileScreenState extends State<StorageUsageMobileScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final company = widget.adminCompanyId == null
-        ? context.watch<EmpresaProvider>().empresa
-        : widget.adminCompanyId;
+    final company =
+        widget.adminCompanyId ?? context.watch<EmpresaProvider>().empresa;
     if (!_started || !identical(company, _company)) {
       _started = true;
       _company = company;
@@ -276,9 +275,17 @@ class _StorageUsageMobileScreenState extends State<StorageUsageMobileScreen> {
         : limits?.fileLimitBytes;
     final status = storageQuotaStatus(bytes, limit);
     final colors = context.sixMobileColors;
-    final color = status == 'quotaExceeded' || status == 'quotaReached'
-        ? colors.error
-        : colors.accent;
+    final (color, alertIcon) = switch (status) {
+      'quotaNear' => (
+        Theme.of(context).brightness == Brightness.dark
+            ? SixMobilePalette.warningDark
+            : SixMobilePalette.warningLight,
+        Icons.warning_amber_rounded,
+      ),
+      'quotaReached' || 'quotaExceeded' => (colors.error, Icons.error_outline),
+      _ => (colors.accent, null),
+    };
+    final message = storageText(context, status);
     final ratio = bytes == null || limit == null ? null : bytes / limit;
     return [
       if (limit != null)
@@ -293,17 +300,37 @@ class _StorageUsageMobileScreenState extends State<StorageUsageMobileScreen> {
             color: color,
             backgroundColor: colors.softSurface,
             semanticsLabel: storageText(context, label),
-            semanticsValue: context
-                .read<LocaleSettingsProvider>()
-                .formatPercent(ratio * 100),
           ),
         ),
       if (ratio != null)
-        Text(
-          context.read<LocaleSettingsProvider>().formatPercent(ratio * 100),
-          style: TextStyle(color: colors.mutedText),
+        Semantics(
+          container: true,
+          child: Text(
+            context.read<LocaleSettingsProvider>().formatPercent(ratio * 100),
+            style: TextStyle(color: colors.mutedText),
+          ),
         ),
-      Text(storageText(context, status), style: TextStyle(color: color)),
+      if (alertIcon == null)
+        Text(message, style: TextStyle(color: color))
+      else
+        Semantics(
+          container: true,
+          liveRegion: true,
+          excludeSemantics: true,
+          label: '${storageText(context, label)}. $message',
+          child: Row(
+            children: [
+              Icon(alertIcon, color: color, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
     ];
   }
 }

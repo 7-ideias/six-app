@@ -1,14 +1,25 @@
 import 'package:flutter/material.dart';
 import '../../../core/services/admin_portal_service.dart';
+import '../../../l10n/billing_texts.dart';
 import '../../../l10n/directory_text.dart';
+import '../../../l10n/storage_texts.dart';
 import '../../theme/web_theme_tokens.dart';
 import '../directory_access.dart';
 import '../directory_controls.dart';
 
 class AdminAccountsTable extends StatelessWidget {
-  const AdminAccountsTable(this.accounts, this.refresh, {super.key});
+  const AdminAccountsTable(
+    this.accounts,
+    this.refresh, {
+    super.key,
+    this.onBilling,
+    this.onStorage,
+  });
   final List<AdminCommerce> accounts;
   final Future<void> Function() refresh;
+  final ValueChanged<AdminCommerce>? onBilling;
+  final ValueChanged<AdminCommerce>? onStorage;
+
   @override
   Widget build(BuildContext c) {
     final t = WebThemeTokens.of(c);
@@ -55,7 +66,7 @@ class AdminAccountsTable extends StatelessWidget {
               rows: [
                 for (final a in accounts)
                   DataRow(
-                    key: ValueKey(a.id),
+                    key: a.id.trim().isEmpty ? null : ValueKey(a.id),
                     cells: [
                       DataCell(
                         SizedBox(
@@ -76,6 +87,9 @@ class AdminAccountsTable extends StatelessWidget {
                                   planLabel(c, a),
                                   style: TextStyle(color: t.secondaryText),
                                 ),
+                                if (a.id.trim().isNotEmpty &&
+                                    (onBilling != null || onStorage != null))
+                                  _shortcuts(c, a, t),
                               ],
                             ),
                           ),
@@ -102,12 +116,57 @@ class AdminAccountsTable extends StatelessWidget {
                               : t.danger,
                         ),
                       ),
-                      DataCell(Center(child: AccessToggle(a, refresh))),
+                      DataCell(
+                        Center(
+                          child:
+                              a.id.trim().isNotEmpty
+                                  ? AccessToggle(a, refresh)
+                                  : Switch.adaptive(
+                                    value: a.indefinite,
+                                    onChanged: null,
+                                  ),
+                        ),
+                      ),
                     ],
                   ),
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _shortcuts(BuildContext c, AdminCommerce a, WebThemeTokens t) {
+    final company = a.name.trim().isEmpty ? a.id : a.name;
+    final style = IconButton.styleFrom(
+      foregroundColor: t.secondaryText,
+      backgroundColor: t.surfaceMuted,
+      side: BorderSide(color: t.cardBorder),
+      iconSize: 18,
+      minimumSize: const Size.square(36),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(
+        spacing: 6,
+        children: [
+          if (onBilling case final billing?)
+            IconButton.outlined(
+              key: ValueKey('admin-account-billing-${a.id}'),
+              tooltip: '${billingText(c, 'title')} · $company',
+              style: style,
+              icon: const Icon(Icons.lock_open_outlined),
+              onPressed: () => billing(a),
+            ),
+          if (onStorage case final storage?)
+            IconButton.outlined(
+              key: ValueKey('admin-account-storage-${a.id}'),
+              tooltip: '${storageText(c, 'view')} · $company',
+              style: style,
+              icon: const Icon(Icons.cloud_outlined),
+              onPressed: () => storage(a),
+            ),
         ],
       ),
     );

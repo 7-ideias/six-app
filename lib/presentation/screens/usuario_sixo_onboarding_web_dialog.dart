@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../l10n/six_i18n.dart';
 import '../theme/web_theme_tokens.dart';
@@ -19,12 +20,17 @@ Future<bool> showUsuarioSixoOnboardingWebDialog({
       fallback: 'Alterar status do onboarding inicial',
     ),
     barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 180),
-    pageBuilder: (_, _, _) => _UsuarioSixoOnboardingWebDialog(
-      nomeUsuario: nomeUsuario,
-      novoValor: !valorAtual,
-      onConfirm: onConfirm,
-    ),
+    transitionDuration:
+        MediaQuery.disableAnimationsOf(context) ||
+                MediaQuery.accessibleNavigationOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 260),
+    pageBuilder:
+        (_, _, _) => _UsuarioSixoOnboardingWebDialog(
+          nomeUsuario: nomeUsuario,
+          novoValor: !valorAtual,
+          onConfirm: onConfirm,
+        ),
     transitionBuilder: (context, animation, _, child) {
       final bool reduceMotion =
           MediaQuery.disableAnimationsOf(context) ||
@@ -64,7 +70,15 @@ class _UsuarioSixoOnboardingWebDialogState
     extends State<_UsuarioSixoOnboardingWebDialog> {
   _DialogPhase _phase = _DialogPhase.review;
 
+  bool get _canCancel =>
+      _phase == _DialogPhase.review || _phase == _DialogPhase.error;
+
+  void _cancel() {
+    if (_canCancel) Navigator.of(context).pop(false);
+  }
+
   Future<void> _confirm() async {
+    if (!_canCancel) return;
     setState(() => _phase = _DialogPhase.processing);
     try {
       await widget.onConfirm(widget.novoValor);
@@ -112,11 +126,22 @@ class _UsuarioSixoOnboardingWebDialogState
                         ),
                       ],
                     ),
-                    child: AnimatedSwitcher(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 180),
-                      child: _buildPhase(context, tokens),
+                    child: CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(LogicalKeyboardKey.escape):
+                            _cancel,
+                      },
+                      child: Focus(
+                        autofocus: true,
+                        child: AnimatedSwitcher(
+                          duration:
+                              MediaQuery.disableAnimationsOf(context) ||
+                                      MediaQuery.accessibleNavigationOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 180),
+                          child: _buildPhase(context, tokens),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -146,19 +171,19 @@ class _UsuarioSixoOnboardingWebDialogState
       children: <Widget>[
         _DialogIcon(
           icon: reset ? Icons.restart_alt_rounded : Icons.task_alt_rounded,
-          color: reset ? const Color(0xFFE28A16) : tokens.success,
+          color: reset ? tokens.warning : tokens.success,
         ),
         const SizedBox(height: 18),
         Text(
           reset
               ? context.t(
-                  'usuariosSixo.onboarding.resetTitle',
-                  fallback: 'Solicitar novo onboarding?',
-                )
+                'usuariosSixo.onboarding.resetTitle',
+                fallback: 'Solicitar novo onboarding?',
+              )
               : context.t(
-                  'usuariosSixo.onboarding.completeTitle',
-                  fallback: 'Marcar onboarding como concluído?',
-                ),
+                'usuariosSixo.onboarding.completeTitle',
+                fallback: 'Marcar onboarding como concluído?',
+              ),
           style: TextStyle(
             color: tokens.primaryText,
             fontSize: 23,
@@ -169,15 +194,15 @@ class _UsuarioSixoOnboardingWebDialogState
         Text(
           reset
               ? context.t(
-                  'usuariosSixo.onboarding.resetMessage',
-                  fallback:
-                      'No próximo acesso, o usuário deverá confirmar novamente seus dados iniciais antes de entrar no sistema.',
-                )
+                'usuariosSixo.onboarding.resetMessage',
+                fallback:
+                    'No próximo acesso, o usuário deverá confirmar novamente seus dados iniciais antes de entrar no sistema.',
+              )
               : context.t(
-                  'usuariosSixo.onboarding.completeMessage',
-                  fallback:
-                      'O usuário deixará de ver o onboarding inicial nos próximos acessos.',
-                ),
+                'usuariosSixo.onboarding.completeMessage',
+                fallback:
+                    'O usuário deixará de ver o onboarding inicial nos próximos acessos.',
+              ),
           style: TextStyle(color: tokens.secondaryText, height: 1.45),
         ),
         const SizedBox(height: 18),
@@ -211,7 +236,7 @@ class _UsuarioSixoOnboardingWebDialogState
           children: <Widget>[
             TextButton(
               autofocus: true,
-              onPressed: () => Navigator.of(context).pop(false),
+              onPressed: _cancel,
               child: Text(context.t('common.cancel', fallback: 'Cancelar')),
             ),
             const SizedBox(width: 10),
@@ -223,13 +248,13 @@ class _UsuarioSixoOnboardingWebDialogState
               label: Text(
                 reset
                     ? context.t(
-                        'usuariosSixo.onboarding.resetAction',
-                        fallback: 'Refazer onboarding',
-                      )
+                      'usuariosSixo.onboarding.resetAction',
+                      fallback: 'Refazer onboarding',
+                    )
                     : context.t(
-                        'usuariosSixo.onboarding.completeAction',
-                        fallback: 'Marcar como concluído',
-                      ),
+                      'usuariosSixo.onboarding.completeAction',
+                      fallback: 'Marcar como concluído',
+                    ),
               ),
             ),
           ],
@@ -240,6 +265,7 @@ class _UsuarioSixoOnboardingWebDialogState
 
   Widget _processing(BuildContext context, WebThemeTokens tokens) {
     return _CenteredDialogState(
+      name: widget.nomeUsuario,
       key: const ValueKey<String>('processing'),
       indicator: const CircularProgressIndicator(),
       title: context.t(
@@ -256,6 +282,7 @@ class _UsuarioSixoOnboardingWebDialogState
 
   Widget _success(BuildContext context, WebThemeTokens tokens) {
     return _CenteredDialogState(
+      name: widget.nomeUsuario,
       key: const ValueKey<String>('success'),
       indicator: _DialogIcon(icon: Icons.check_rounded, color: tokens.success),
       title: context.t(
@@ -277,10 +304,11 @@ class _UsuarioSixoOnboardingWebDialogState
 
   Widget _error(BuildContext context, WebThemeTokens tokens) {
     return _CenteredDialogState(
+      name: widget.nomeUsuario,
       key: const ValueKey<String>('error'),
-      indicator: const _DialogIcon(
+      indicator: _DialogIcon(
         icon: Icons.error_outline_rounded,
-        color: Color(0xFFD94B57),
+        color: tokens.danger,
       ),
       title: context.t(
         'usuariosSixo.onboarding.errorTitle',
@@ -291,11 +319,12 @@ class _UsuarioSixoOnboardingWebDialogState
         fallback: 'Tente novamente. Nenhuma outra informação foi alterada.',
       ),
       tokens: tokens,
-      action: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      action: Wrap(
+        alignment: WrapAlignment.center,
+        runSpacing: 10,
         children: <Widget>[
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: _cancel,
             child: Text(context.t('common.close', fallback: 'Fechar')),
           ),
           const SizedBox(width: 10),
@@ -336,6 +365,7 @@ class _DialogIcon extends StatelessWidget {
 class _CenteredDialogState extends StatelessWidget {
   const _CenteredDialogState({
     super.key,
+    required this.name,
     required this.indicator,
     required this.title,
     required this.message,
@@ -343,6 +373,7 @@ class _CenteredDialogState extends StatelessWidget {
     this.action,
   });
 
+  final String name;
   final Widget indicator;
   final String title;
   final String message;
@@ -370,14 +401,20 @@ class _CenteredDialogState extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
+            name,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: tokens.primaryText,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
             message,
             textAlign: TextAlign.center,
             style: TextStyle(color: tokens.secondaryText, height: 1.45),
           ),
-          if (action != null) ...<Widget>[
-            const SizedBox(height: 22),
-            action!,
-          ],
+          if (action != null) ...<Widget>[const SizedBox(height: 22), action!],
         ],
       ),
     );

@@ -1,17 +1,35 @@
 import 'package:flutter/material.dart';
 import '../../../core/services/admin_portal_service.dart';
 import '../../../design_system/themes/six_mobile_color_scheme.dart';
+import '../../../design_system/themes/six_mobile_palette.dart';
+import '../../../l10n/billing_texts.dart';
 import '../../../l10n/directory_text.dart';
+import '../../../l10n/storage_texts.dart';
 import '../directory_access.dart';
 import '../directory_controls.dart';
 
 class AdminAccountCard extends StatelessWidget {
-  const AdminAccountCard(this.a, this.refresh, {super.key});
+  const AdminAccountCard(
+    this.a,
+    this.refresh, {
+    super.key,
+    this.onBilling,
+    this.onStorage,
+  });
   final AdminCommerce a;
   final Future<void> Function() refresh;
+  final ValueChanged<AdminCommerce>? onBilling;
+  final ValueChanged<AdminCommerce>? onStorage;
+
   @override
   Widget build(BuildContext c) {
     final t = c.sixMobileColors;
+    final dark = Theme.of(c).brightness == Brightness.dark;
+    final success =
+        dark ? SixMobilePalette.successDark : SixMobilePalette.successLight;
+    final warning =
+        dark ? SixMobilePalette.warningDark : SixMobilePalette.warningLight;
+    final hasId = a.id.trim().isNotEmpty;
     final dates = {
       'registered': directoryDate(c, a.registered),
       'payment': directoryDate(c, a.paidAt),
@@ -42,9 +60,18 @@ class AdminAccountCard extends StatelessWidget {
               children: [
                 DirectoryBadge(
                   directoryText(c, a.paid ? 'paid' : 'unpaid'),
-                  a.paid ? t.accent : t.error,
+                  a.paid ? success : t.error,
                 ),
-                DirectoryBadge(accessLabel(c, a), t.primary),
+                DirectoryBadge(
+                  accessLabel(c, a),
+                  a.manual
+                      ? t.accent
+                      : a.paid
+                      ? success
+                      : a.trial
+                      ? warning
+                      : t.error,
+                ),
               ],
             ),
             const Divider(height: 24),
@@ -69,10 +96,62 @@ class AdminAccountCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text(directoryText(c, 'grant'))),
-                AccessToggle(a, refresh),
+                if (hasId)
+                  AccessToggle(a, refresh)
+                else
+                  Switch.adaptive(value: a.indefinite, onChanged: null),
               ],
             ),
+            if (hasId) ...[
+              if (onBilling case final billing?)
+                _shortcut(
+                  c,
+                  'billing',
+                  Icons.lock_open_outlined,
+                  billingText(c, 'title'),
+                  billing,
+                ),
+              if (onStorage case final storage?)
+                _shortcut(
+                  c,
+                  'storage',
+                  Icons.cloud_outlined,
+                  storageText(c, 'view'),
+                  storage,
+                ),
+            ],
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _shortcut(
+    BuildContext context,
+    String action,
+    IconData icon,
+    String label,
+    ValueChanged<AdminCommerce> open,
+  ) {
+    final colors = context.sixMobileColors;
+    final company = a.name.trim().isEmpty ? a.id : a.name;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: OutlinedButton.icon(
+        key: ValueKey('admin-account-$action-${a.id}'),
+        onPressed: () => open(a),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          foregroundColor: colors.accent,
+          backgroundColor: colors.softAccentSurface,
+          side: BorderSide(color: colors.border),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        ),
+        icon: Icon(icon, size: 20),
+        label: Text(
+          label,
+          semanticsLabel: '$label · $company',
+          textAlign: TextAlign.center,
         ),
       ),
     );

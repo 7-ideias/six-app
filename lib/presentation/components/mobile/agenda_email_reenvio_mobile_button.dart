@@ -13,10 +13,12 @@ class AgendaEmailReenvioMobileButton extends StatefulWidget {
     super.key,
     required this.service,
     required this.idUsuario,
+    this.closeOnSuccess = false,
   });
 
   final AdminPortalService service;
   final String idUsuario;
+  final bool closeOnSuccess;
 
   @override
   State<AgendaEmailReenvioMobileButton> createState() =>
@@ -36,7 +38,11 @@ class _AgendaEmailReenvioMobileButtonState
     );
     try {
       controller.carregar();
-      await showAgendaEmailMobileSheet(context, controller);
+      await showAgendaEmailMobileSheet(
+        context,
+        controller,
+        closeOnSuccess: widget.closeOnSuccess,
+      );
     } finally {
       controller.dispose();
       if (mounted) setState(() => _aberto = false);
