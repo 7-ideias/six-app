@@ -63,6 +63,7 @@ class SupportMessageBubble extends StatelessWidget {
     return LayoutBuilder(
       builder:
           (context, box) => Align(
+            heightFactor: 1,
             alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
             child: Container(
               constraints: BoxConstraints(
