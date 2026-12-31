@@ -65,3 +65,6 @@ A navegação por âncoras reaproveita o Form existente para manter validadores 
 - CIDA: guias PRODUCT, PRODUCT_EDIT e PRODUCT_DRAFT atualizados nos três idiomas apenas para funções verificadas no código.
 - Homologação isolada por push na feature (sem deploy) adicionada nos dois repositórios. A primeira revisão backend passou Maven verify; a primeira revisão Flutter falhou na análise fiscal (corrigida). Não considerar revisões posteriores aprovadas antes dos respectivos resultados.
 - Ainda requer auditoria funcional de autorização contextual fora do fluxo atual, integrações externas, duplicação de arquivos e estruturas, revisão diferencial completa, e configurações do comércio. Não tratar as 30 decisões como integralmente entregues.
+
+- Decisão 26: revisão de edição indica seções com alterações e abre os respectivos campos; não expõe valores históricos de custo, não substitui validações nem comparação de concorrência.
+- Decisão 28: seleção opcional de fotos e composição de kit; IDs dos registros, saldo, códigos, custo, aprovações e publicação continuam excluídos. O hash de conteúdo original da imagem e referências a componentes válidos no mesmo tenant podem ser reutilizados, verificações do backend preservadas. A cópia integral de grades de variações continua pendente.

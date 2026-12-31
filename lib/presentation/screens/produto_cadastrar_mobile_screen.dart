@@ -1,3 +1,4 @@
+import 'package:sixpos/core/utils/revisao_cadastro_produto.dart';
 import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
 import 'package:sixpos/presentation/screens/stock_movement_mobile_sheet.dart';
 import 'package:sixpos/data/models/stock_movement_model.dart';
@@ -3878,6 +3879,30 @@ class _CadastroProdutoMobileScreenState
     );
   }
 
+  Widget _revisaoAlteracoesProduto() {
+    if (!_isModoEdicao || !_progressivo) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: Listenable.merge([..._campos.values, ..._extras.values]),
+      builder: (context, _) {
+        final fotos = _imagensParaEnvio;
+        final mudouFoto = fotos.length != _fotosIniciais.length ||
+            List.generate(fotos.length, (i) => i).any((i) =>
+              i >= _fotosIniciais.length || !identical(fotos[i], _fotosIniciais[i]));
+        final secoes = secoesAlteradasProduto(_estadoInicial, _estadoAtual(),
+            fotosAlteradas: mudouFoto).toList()..sort();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(context.t(secoes.isEmpty
+              ? 'produto.sections.noChanges' : 'produto.sections.changedSections'),
+              style: Theme.of(context).textTheme.titleSmall),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final i in secoes)
+              OutlinedButton(onPressed: () => _irParaSecao(i), child: Text(_secoesProduto[i])),
+          ]),
+        ]);
+      },
+    );
+  }
+
   Widget _buildReviewCard() {
     final LocaleSettingsProvider locale = context
         .watch<LocaleSettingsProvider>();
@@ -4088,6 +4113,7 @@ class _CadastroProdutoMobileScreenState
           _regrasDoItem(_expansivel('produto.journey.operationalRulesTitle',
               _buildRegrasOperacionaisCard())),
           _buildReviewCard(),
+          _revisaoAlteracoesProduto(),
         ]),
       ];
     }
