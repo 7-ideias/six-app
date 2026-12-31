@@ -51,3 +51,16 @@ traduzidas pelo mapeador já existente, incluindo variantes de locale.
 - PRODUCT_REPORT: produto_lista_sub_painel_web.dart Imprimir PDF; ProdutoController /relatorio/listagem/pdf; guia conservador PRODUTO.
 - SETTINGS_PREFERENCES: configuracoes_six_web_page.dart Preferências do usuário / preferencias_mobile_screen.dart; preferências do usuário autenticado.
 
+## Etapa 7
+
+- ACCOUNT_PASSWORD: esqueceu_senha_web.dart / mobile.dart; verificar_codigo_recuperacao_*; EsqueceuSenhaController.
+- ACCOUNT_SWITCH: meus_comercios_web.dart / meus_comercios_mobile.dart; UsuarioEmpresaVinculoController; vínculo ativo.
+- ACCOUNT_ONBOARDING: onboarding_inicial_web_page.dart / mobile_screen.dart; OnboardingInicialService podeConfigurarEmpresa.
+- ACCOUNT_PROFILE: meu_perfil_web_screen.dart / mobile_screen.dart; DadosUnicosDoUsuarioController.
+- ACCOUNT_PLAN: subscription_web_page.dart / mobile_screen.dart; SubscriptionBillingService canManage / podeConsultarPlanoEConsumo.
+- SUPPORT_HUMAN: help_center.dart / chat_suporte_web_page.dart / mobile_screen.dart; ValidadorAcessoEmpresaDoUsuario.podeIniciarChatSuporte.
+- SUPPORT_HISTORY: help_center.dart helpRecent / chat_suporte_web_page.dart / mobile_screen.dart; ChatSuporteService validarAcessoConversa.
+- SUPER_PANEL: super_panel_web_page.dart / mobile_screen.dart; AdminPortalController; SuperUsuarioTokenService.possuiRoleSuper.
+- ACCOUNT_LOGIN: login_page_web.dart / login_mobile.dart; LoginController / WebAuthController / MobileAuthController.
+- SUPER_USERS: usuarios_sixo_web_page.dart / usuarios_sixo_mobile_screen.dart; AdminPortalController usuarios-sixo SUPER_USER.
+

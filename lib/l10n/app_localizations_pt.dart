@@ -88,6 +88,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get helpGuideSettings => 'Configurações';
 
   @override
+  String get helpGuideAccount => 'Conta e acesso';
+
+  @override
+  String get helpGuideSupport => 'Suporte';
+
+  @override
   String get helpGuideFinance => 'Financeiro';
 
   @override
@@ -1418,6 +1424,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get helpGuideSettings => 'Configurações';
+
+  @override
+  String get helpGuideAccount => 'Conta e acesso';
+
+  @override
+  String get helpGuideSupport => 'Suporte';
 
   @override
   String get helpGuideFinance => 'Financeiro';

@@ -258,6 +258,18 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get helpGuideSettings;
 
+  /// No description provided for @helpGuideAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account and access'**
+  String get helpGuideAccount;
+
+  /// No description provided for @helpGuideSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Support'**
+  String get helpGuideSupport;
+
   /// No description provided for @helpGuideFinance.
   ///
   /// In en, this message translates to:

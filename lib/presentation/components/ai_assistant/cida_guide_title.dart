@@ -21,6 +21,8 @@ String guideTitle(AppLocalizations t, String path) {
     'colaboradores' || 'collaborators' => t.helpGuideCollaborators,
     'compras' || 'purchases' => t.helpGuidePurchases,
     'configuracoes' || 'settings' || 'configuracion' => t.helpGuideSettings,
+    'conta' || 'account' || 'cuenta' => t.helpGuideAccount,
+    'suporte' || 'support' || 'soporte' => t.helpGuideSupport,
     'financeiro' || 'finance' || 'financiero' => t.helpGuideFinance,
     'permissoes' || 'permissions' || 'permisos' => t.helpGuidePermissions,
     _ =>
