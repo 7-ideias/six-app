@@ -1398,7 +1398,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     if (mounted) { _saiu = true; Navigator.of(context).pop(true); }
   }
 
-  Widget _estoqueCatalogo() => Column(children: [
+  Widget _estoqueCatalogo() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (!_servicoAtual && _kit.simples && _controlaEstoque && (_limites || (!_isModoEdicao && _pode('ESTOQUE_INICIAL')))) ...[
         const SizedBox(height: 16),
         _buildSectionCard(context: context,
@@ -2271,6 +2272,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   Future<void> _salvarProduto({bool fechar = false}) async {
     if (!_validarTamanhos()) return;
     if (!_servicoAtual && !_kit.valido(_numberFormat())) {
+      if (_progressivo) _irParaSecao(0);
       _notificar('kitComponentRequired');
       return;
     }
@@ -2293,11 +2295,14 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       }
     }
     if(_produtoTemComissaoEspecial && (_numero(_valorComissaoController)??0)<=0){
-      setState((){_tipoCadastro='COMPLETO';_etapaAtual=2;});_notificar('invalid');return;
+      setState((){_tipoCadastro='COMPLETO';_etapaAtual=2;});
+      if (_progressivo) _irParaSecao(6);
+      _notificar('invalid');return;
     }
     for (final chave in _extras.keys) {
       final erro = _erroExtras(chave);
       if (erro != null) {
+        if (_progressivo) _irParaSecao(4);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_rotulo(chave)} · $erro')));
         return;
       }
@@ -4294,6 +4299,34 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       context.t('produto.sections.$chave'),
   ];
 
+  String? _situacaoSecaoProduto(int indice) {
+    String t(String chave) => context.t('produto.sections.$chave');
+    switch (indice) {
+      case 0:
+        return _nomeProdutoController.text.trim().isEmpty ? null : t('nameEntered');
+      case 1:
+        return _precoVendaController.text.trim().isEmpty ? t('priceMissing') : null;
+      case 2:
+        final count = _imagemSlots.where((slot) => slot.image != null).length;
+        return count == 0 ? null : t('photoCount').replaceAll('{count}', '$count');
+      case 3:
+        return _controlaEstoque ? null : t('stockDisabled');
+      case 4:
+        return [_descricaoController, _marcaController, _fabricanteController,
+          ..._extras.values].any((c) => c.text.trim().isNotEmpty)
+            ? t('dataEntered') : null;
+      case 5:
+        return [_ncmController, _cestController, _cfopController,
+          _origemMercadoriaController, _cstIcmsController,
+          _csosnController, _cstPisController, _cstCofinsController]
+          .any((c) => c.text.trim().isNotEmpty) ? t('dataEntered') : null;
+      case 6:
+        return t(_herdar ? 'inherited' : 'custom');
+      default:
+        return null;
+    }
+  }
+
   Widget _secaoAncorada(int indice, List<Widget> children) => Column(
     key: _ancorasProduto[indice],
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4367,6 +4400,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                   dense: true,
                   leading: Icon(icones[i]),
                   title: Text(_secoesProduto[i]),
+                  subtitle: _situacaoSecaoProduto(i) == null ? null : Text(_situacaoSecaoProduto(i)!),
                   selected: _secaoProduto == i,
                   enabled: !_ocupadoNaSaida,
                   onTap: () => _irParaSecao(i),
@@ -4610,7 +4644,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                 if (_kit.simples) _variacoes(),
                 if (!_servicoAtual) _compatibilidade(),
                 ExpansionTile(title: Text(_rotulo('maisDetalhes')),
-                  initiallyExpanded: _obrigatorios.contains('exigirMarca'),
+                  initiallyExpanded: _obrigatorios.contains('exigirMarca') ||
+                      _situacaoSecaoProduto(4) != null,
                   children: [
                     _buildDetalhesComplementares(context, telaGrande: telaGrande, telaMedia: telaMedia),
                     _fichaDaCategoria(),
@@ -4695,7 +4730,10 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
               if (_progressivo && !telaGrande) _navegacaoProdutoWeb(false),
               Expanded(
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (_progressivo && telaGrande) _navegacaoProdutoWeb(true),
+                  if (_progressivo && telaGrande) AnimatedBuilder(
+                    animation: _qualidadeListenable,
+                    builder: (_, __) => _navegacaoProdutoWeb(true),
+                  ),
                   Expanded(child: SingleChildScrollView(
                   padding: const EdgeInsets.all(24),
                   child: Center(

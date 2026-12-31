@@ -10,10 +10,10 @@ Registro de escopo para ambos os repositórios. A implementação está em andam
 | 04 C | Identificação, códigos, preço e custo segundo autorização | parcial: identificação possui indicador; preço/custo permanecem no comercial |
 | 05 C | Margem, markup e lucro sincronizados | parcial: indicador nas duas seções com mesmos controllers e permissão CUSTO_VER |
 | 06 C | Navegação híbrida mobile: bottom sheet, anterior/próxima, salvar | parcial: navegação por âncoras, seleção explícita; falta homologar |
-| 07 C | Indicadores contextuais por seção | pendente |
+| 07 C | Indicadores contextuais por seção | parcial: nome, preço não informado, fotos, dados preenchidos e herança de regras nos seletores; falta homologação |
 | 08 C | Menu lateral web adaptável | parcial: menu lateral recolhível e seletor compacto; preferência não persistida |
-| 09 C | Campos opcionais progressivos e preenchidos visíveis | pendente de revisão campo a campo |
-| 10 C | Validação contextual e primeira pendência | parcial: saltos para nome/GTIN, estoque, categoria e marca; demais validações existentes |
+| 09 C | Campos opcionais progressivos e preenchidos visíveis | parcial: expansão inicial dos detalhes já preenchidos; revisão campo a campo pendente |
+| 10 C | Validação contextual e primeira pendência | parcial: saltos para nome/GTIN, estoque, categoria, marca, kit, campos adicionais e comissão; demais validações existentes |
 | 11 C | Foto principal, gerenciar galeria e geração via API existente | pendente da reformulação de atalhos; fluxos existentes preservados |
 | 12 C | Editor progressivo não destrutivo, preservar original | parcial: editor existente preservado, otimização limitada |
 | 13 C | Compactação automática, preservar alpha/original, limites | parcial: limite de prévia e recorte assegurado no front; teste escrito; API de imagens sugeridas/geradas ainda requer auditoria |

@@ -1,6 +1,12 @@
 // Local fallback for offline sessions. Server catalogs take priority.
 const interfaceMessages = <String, Map<String, String>>{
   'pt': {
+    'produto.sections.nameEntered': 'Nome informado',
+    'produto.sections.priceMissing': 'Preço não informado',
+    'produto.sections.photoCount': '{count} fotos',
+    'produto.sections.inherited': 'Regras da empresa',
+    'produto.sections.custom': 'Regras próprias',
+    'produto.sections.dataEntered': 'Dados informados',
     'produto.sections.title': 'Seções do produto',
     'produto.sections.identification': 'Identificação',
     'produto.sections.commercial': 'Comercial',
@@ -242,6 +248,12 @@ const interfaceMessages = <String, Map<String, String>>{
     'cashAge.visible': 'Movimentações encontradas · {n}',
   },
   'en': {
+    'produto.sections.nameEntered': 'Name entered',
+    'produto.sections.priceMissing': 'Price not entered',
+    'produto.sections.photoCount': '{count} photos',
+    'produto.sections.inherited': 'Company rules',
+    'produto.sections.custom': 'Custom rules',
+    'produto.sections.dataEntered': 'Data entered',
     'produto.sections.title': 'Product sections',
     'produto.sections.identification': 'Identification',
     'produto.sections.commercial': 'Commercial',
@@ -1388,6 +1400,12 @@ const interfaceMessages = <String, Map<String, String>>{
     "regionalizacao.salvarRegionalizacao": "Salvar regionalização",
   },
   'es': {
+    'produto.sections.nameEntered': 'Nombre informado',
+    'produto.sections.priceMissing': 'Precio no informado',
+    'produto.sections.photoCount': '{count} fotos',
+    'produto.sections.inherited': 'Reglas de la empresa',
+    'produto.sections.custom': 'Reglas propias',
+    'produto.sections.dataEntered': 'Datos informados',
     'produto.sections.title': 'Secciones del producto',
     'produto.sections.identification': 'Identificación',
     'produto.sections.commercial': 'Comercial',

@@ -33,6 +33,29 @@ void main() {
     SixThemeResolver().atualizarTema(TemaSistema.claro);
   });
 
+  testWidgets('product section selector preserves the entered name', (tester) async {
+    await _pumpProductForm(tester, categories: const []);
+    final nameField = find.widgetWithText(TextFormField, 'Nome do produto');
+    await tester.ensureVisible(nameField);
+    await tester.enterText(nameField, 'Produto teste');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Seções do produto'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(BottomSheet),
+      matching: find.text('Fotos')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Seções do produto'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(BottomSheet),
+      matching: find.text('Identificação')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextFormField>(nameField).controller?.text, 'Produto teste');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'product list renders cards and status chips with dark surfaces',
     (WidgetTester tester) async {
