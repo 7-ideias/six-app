@@ -76,12 +76,14 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
     final t = helpText(context);
     final tokens = WebThemeTokens.of(context);
     final ai = HelpChoice(
+      surface: tokens.cardBackground,
       team: false,
       onTap: () => center.show(HelpView.ai),
       color: tokens.info,
       foreground: tokens.onInfo,
     );
     final human = HelpChoice(
+      surface: tokens.cardBackground,
       team: true,
       onTap: support,
       color: tokens.success,
@@ -154,12 +156,12 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
           preferred: widget.expanded ? 1080 : 760,
           minimum: 320,
         );
+        final bool compact = panelWidth < 560;
         final double panelHeight = _panelDimension(
           max: availableHeight,
           preferred: widget.expanded ? availableHeight : 920,
           minimum: 420,
         );
-        final bool compact = panelWidth < 560;
         final BorderRadius panelRadius = BorderRadius.circular(
           compact ? 18 : 24,
         );
@@ -170,9 +172,23 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
           shadowColor: Colors.black.withValues(alpha: 0.18),
           borderRadius: panelRadius,
           clipBehavior: Clip.antiAlias,
-          child: SizedBox(
-            width: panelWidth,
-            height: panelHeight,
+          child: ListenableBuilder(
+            listenable: center,
+            builder: (context, child) {
+              final count = center.recent.length +
+                  (center.summary?.lastMessage == null ? 0 : 1);
+              final stacked = compact &&
+                  (widget.supportContentBuilder != null || widget.onOpenSupport != null);
+              final homeHeight = (stacked ? 620.0 : 420.0) +
+                  (count == 0 ? 0 : 56 + count * 82);
+              return SizedBox(
+                width: panelWidth,
+                height: center.view == HelpView.home && !widget.expanded
+                    ? math.min(panelHeight, homeHeight)
+                    : panelHeight,
+                child: child,
+              );
+            },
             child: HelpScope(
               controller: center,
               child: Builder(
@@ -195,6 +211,7 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
                         onMinimize: widget.onMinimize ?? widget.onClose,
                         onClose: widget.onClose,
                       ),
+                      Divider(height: 1, color: WebThemeTokens.of(context).divider),
                       if (c.view != HelpView.home && hasSupport)
                         HelpTabs(
                           teamColor: WebThemeTokens.of(context).success,
@@ -286,16 +303,25 @@ class _AiAssistantPanelToolbar extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        compact ? 12 : 18,
+        compact ? 16 : 28,
         compact ? 10 : 14,
-        compact ? 12 : 16,
-        0,
+        compact ? 16 : 28,
+        12,
       ),
       child: SizedBox(
         height: size,
         child: Row(
           children: <Widget>[
-            if (onBack != null) BackButton(onPressed: onBack),
+            if (onBack != null) BackButton(onPressed: onBack)
+            else if (!compact) ...[
+              CircleAvatar(
+                radius: 19,
+                backgroundColor: WebThemeTokens.of(context).selectedBackground,
+                child: Icon(Icons.help_outline_rounded,
+                    color: WebThemeTokens.of(context).info, size: 22),
+              ),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: Text(
                 helpText(context).helpTitle,

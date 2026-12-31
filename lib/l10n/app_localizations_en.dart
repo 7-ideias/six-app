@@ -25,6 +25,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpAi => 'CIDA · AI';
 
   @override
+  String get helpAutomatic => 'Automated replies';
+
+  @override
   String get helpTeam => 'Human support';
 
   @override
@@ -34,10 +37,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpContact => 'Contact the team';
 
   @override
-  String get helpAiInfo => 'Get help using SixoApp from our AI.';
+  String get helpAiInfo => 'Get help using SixoApp.';
 
   @override
-  String get helpTeamInfo => 'Talk directly to a member of our team.';
+  String get helpTeamInfo => 'Talk to a member of our team.';
 
   @override
   String get helpAvailable => 'Team available';
@@ -1335,6 +1338,9 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get helpAi => 'CIDA · AI';
 
   @override
+  String get helpAutomatic => 'Automated replies';
+
+  @override
   String get helpTeam => 'Human support';
 
   @override
@@ -1344,10 +1350,10 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get helpContact => 'Contact the team';
 
   @override
-  String get helpAiInfo => 'Get help using SixoApp from our AI.';
+  String get helpAiInfo => 'Get help using SixoApp.';
 
   @override
-  String get helpTeamInfo => 'Talk directly to a member of our team.';
+  String get helpTeamInfo => 'Talk to a member of our team.';
 
   @override
   String get helpAvailable => 'Team available';
