@@ -80,6 +80,7 @@ class GoogleAuthService {
   }
 
   Future<AuthResponseModel> signIn({
+    bool isolated = false,
     GoogleAuthIntent intent = GoogleAuthIntent.login,
     bool aceiteTermos = false,
     String idioma = 'pt-BR',
@@ -97,7 +98,12 @@ class GoogleAuthService {
     // Cadastro e vínculo continuam temporariamente no fluxo Google nativo já
     // existente, pois possuem regras adicionais de termos/provisionamento.
     if (intent == GoogleAuthIntent.login) {
-      return MobileOidcAuthService().loginComGoogle();
+      final service = MobileOidcAuthService();
+      try {
+        return await service.loginComGoogle(isolated: isolated);
+      } finally {
+        service.close();
+      }
     }
 
     final GoogleSignInAccount? account;

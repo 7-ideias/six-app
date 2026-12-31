@@ -1,3 +1,4 @@
+import '../chat_composer.dart';
 import 'help_center.dart';
 import 'idle_keyboard.dart';
 import '../../theme/web_theme_tokens.dart';
@@ -21,6 +22,7 @@ import '../six_backend_loading.dart';
 import 'ai_assistant_example_list.dart';
 import 'ai_assistant_feedback_actions.dart';
 import 'ai_assistant_message_bubble.dart';
+import 'cida_feedback_context.dart';
 
 class AiAssistantPanel extends StatefulWidget {
   const AiAssistantPanel({
@@ -76,12 +78,14 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
     final t = helpText(context);
     final tokens = WebThemeTokens.of(context);
     final ai = HelpChoice(
+      surface: tokens.cardBackground,
       team: false,
       onTap: () => center.show(HelpView.ai),
       color: tokens.info,
       foreground: tokens.onInfo,
     );
     final human = HelpChoice(
+      surface: tokens.cardBackground,
       team: true,
       onTap: support,
       color: tokens.success,
@@ -154,12 +158,12 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
           preferred: widget.expanded ? 1080 : 760,
           minimum: 320,
         );
+        final bool compact = panelWidth < 560;
         final double panelHeight = _panelDimension(
           max: availableHeight,
           preferred: widget.expanded ? availableHeight : 920,
           minimum: 420,
         );
-        final bool compact = panelWidth < 560;
         final BorderRadius panelRadius = BorderRadius.circular(
           compact ? 18 : 24,
         );
@@ -170,9 +174,28 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
           shadowColor: Colors.black.withValues(alpha: 0.18),
           borderRadius: panelRadius,
           clipBehavior: Clip.antiAlias,
-          child: SizedBox(
-            width: panelWidth,
-            height: panelHeight,
+          child: ListenableBuilder(
+            listenable: center,
+            builder: (context, child) {
+              final count =
+                  center.recent.length +
+                  (center.summary?.lastMessage == null ? 0 : 1);
+              final stacked =
+                  compact &&
+                  (widget.supportContentBuilder != null ||
+                      widget.onOpenSupport != null);
+              final homeHeight =
+                  (stacked ? 620.0 : 420.0) +
+                  (count == 0 ? 0 : 56 + count * 82);
+              return SizedBox(
+                width: panelWidth,
+                height:
+                    center.view == HelpView.home && !widget.expanded
+                        ? math.min(panelHeight, homeHeight)
+                        : panelHeight,
+                child: child,
+              );
+            },
             child: HelpScope(
               controller: center,
               child: Builder(
@@ -194,6 +217,10 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
                                 : () => c.show(HelpView.home),
                         onMinimize: widget.onMinimize ?? widget.onClose,
                         onClose: widget.onClose,
+                      ),
+                      Divider(
+                        height: 1,
+                        color: WebThemeTokens.of(context).divider,
                       ),
                       if (c.view != HelpView.home && hasSupport)
                         HelpTabs(
@@ -286,16 +313,29 @@ class _AiAssistantPanelToolbar extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        compact ? 12 : 18,
+        compact ? 16 : 28,
         compact ? 10 : 14,
-        compact ? 12 : 16,
-        0,
+        compact ? 16 : 28,
+        12,
       ),
       child: SizedBox(
         height: size,
         child: Row(
           children: <Widget>[
-            if (onBack != null) BackButton(onPressed: onBack),
+            if (onBack != null)
+              BackButton(onPressed: onBack)
+            else if (!compact) ...[
+              CircleAvatar(
+                radius: 19,
+                backgroundColor: WebThemeTokens.of(context).selectedBackground,
+                child: Icon(
+                  Icons.help_outline_rounded,
+                  color: WebThemeTokens.of(context).info,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: Text(
                 helpText(context).helpTitle,
@@ -418,6 +458,9 @@ class AiAssistantConversationBodyState
     setState(() {
       _lastQuestion = exchange.question;
       _response = exchange.answer;
+      _sessaoPergunta = null;
+      _feedbackRevision = AuthService.sessionRevision;
+      _questionContext = null;
       _feedbackSent = false;
       _error = null;
     });
@@ -430,6 +473,8 @@ class AiAssistantConversationBodyState
 
   bool _sending = false;
   int? _sessaoPergunta;
+  int? _feedbackRevision;
+  AiAssistantRequestModel? _questionContext;
   bool _sendingFeedback = false;
   bool _feedbackSent = false;
   String? _lastQuestion;
@@ -445,7 +490,7 @@ class AiAssistantConversationBodyState
   }
 
   Future<void> _sendQuestion() async {
-    if (_sending) return;
+    if (_sending || _sendingFeedback) return;
 
     final String question = _questionController.text.trim();
     if (question.isEmpty) return;
@@ -454,6 +499,8 @@ class AiAssistantConversationBodyState
     setState(() {
       _sending = true;
       _sessaoPergunta = AuthService.sessionRevision;
+      _feedbackRevision = _sessaoPergunta;
+      _questionContext = null;
       _error = null;
       _lastQuestion = question;
       _response = null;
@@ -464,6 +511,7 @@ class AiAssistantConversationBodyState
     try {
       final AiAssistantRequestModel request = await _buildRequest(question);
       if (!mounted || _sessaoPergunta != AuthService.sessionRevision) return;
+      _questionContext = request;
       final AiAssistantResponseModel response = await _service.perguntar(
         request,
       );
@@ -478,7 +526,7 @@ class AiAssistantConversationBodyState
       _questionController.clear();
       _scrollToBottom();
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || _sessaoPergunta != AuthService.sessionRevision) return;
       setState(() {
         _error =
             AppLocalizations.of(context)?.aiAssistantError ??
@@ -559,24 +607,25 @@ class AiAssistantConversationBodyState
 
   Future<void> _sendFeedback(bool helped) async {
     if (_sendingFeedback || _feedbackSent) return;
-    if (_sessaoPergunta != null && _sessaoPergunta != AuthService.sessionRevision) return;
+    if (!cidaFeedbackAllowed(_feedbackRevision, AuthService.sessionRevision)) {
+      return;
+    }
     if (_lastQuestion == null || _response == null) return;
 
     setState(() => _sendingFeedback = true);
     try {
       await _service.enviarFeedback(
-        AiAssistantFeedbackRequestModel(
-          pergunta: _lastQuestion!,
-          resposta: _response!.resposta,
-          util: helped,
-          modulo: widget.modulo,
-          telaAtual: widget.telaAtual,
-          idioma: Localizations.localeOf(context).toLanguageTag(),
-          plataforma: kIsWeb ? 'web' : 'mobile',
-          comentario: null,
+        cidaFeedback(
+          question: _lastQuestion!,
+          answer: _response!.resposta,
+          useful: helped,
+          origin: _questionContext,
         ),
       );
-      if (!mounted) return;
+      if (!mounted ||
+          !cidaFeedbackAllowed(_feedbackRevision, AuthService.sessionRevision)) {
+        return;
+      }
       setState(() => _feedbackSent = true);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -588,7 +637,10 @@ class AiAssistantConversationBodyState
         ),
       );
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted ||
+          !cidaFeedbackAllowed(_feedbackRevision, AuthService.sessionRevision)) {
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -645,12 +697,18 @@ class AiAssistantConversationBodyState
       try {
         final api = await DataVendaApi.atual();
         if (!mounted) return;
-        final resultado = await PreferenciaDataVendaIa.confirmar(action,api,_sessaoPergunta!);
+        final resultado = await PreferenciaDataVendaIa.confirmar(
+          action,
+          api,
+          _sessaoPergunta!,
+        );
         if (mounted) _finalizarPreferencia(resultado);
       } catch (_) {
         if (!mounted) return;
         setState(() => _sending = false);
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content:Text(context.t('saleDate.error'))));
+        ScaffoldMessenger.maybeOf(
+          context,
+        )?.showSnackBar(SnackBar(content: Text(context.t('saleDate.error'))));
       }
       return;
     }
@@ -670,9 +728,12 @@ class AiAssistantConversationBodyState
   }
 
   void _startNewQuestion() {
-    if (_sending) return;
+    if (_sending || _sendingFeedback) return;
     HelpScope.of(context)?.current = null;
     setState(() {
+      _sessaoPergunta = null;
+      _feedbackRevision = null;
+      _questionContext = null;
       _lastQuestion = null;
       _response = null;
       _error = null;
@@ -907,8 +968,6 @@ class _AiAssistantConversationView extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final TextTheme textTheme = theme.textTheme;
-    final ColorScheme colorScheme = theme.colorScheme;
-
     return SingleChildScrollView(
       controller: scrollController,
       padding: EdgeInsets.fromLTRB(
@@ -955,63 +1014,41 @@ class _AiAssistantConversationView extends StatelessWidget {
               title: l10n?.aiAssistantExamples ?? 'Exemplos',
               examples: response!.exemplos,
             ),
-            if (response!.fontes.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 14),
-              Text(
-                l10n?.aiAssistantSources ?? 'Fontes',
-                style: textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: response!.fontes
-                    .map(
-                      (String source) => Chip(
-                        label: Text(
-                          guideTitle(helpText(context), source),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        visualDensity: VisualDensity.compact,
-                        side: BorderSide(
-                          color: colorScheme.outlineVariant.withValues(
-                            alpha: 0.76,
-                          ),
-                        ),
-                        backgroundColor: colorScheme.surfaceContainerLowest,
-                      ),
-                    )
-                    .toList(growable: false),
-              ),
-            ],
             if (response!.acoes.isNotEmpty) ...<Widget>[
               const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  if (response!.acoes.any((a) => a.tipo == PreferenciaDataVendaIa.tipo))
+                  if (response!.acoes.any(
+                    (a) => a.tipo == PreferenciaDataVendaIa.tipo,
+                  ))
                     TextButton(
-                      onPressed: () => onAction(AiAssistantActionModel(
-                        label: '', rota: 'CANCELAR', tipo: PreferenciaDataVendaIa.tipo,
-                      )),
+                      onPressed:
+                          () => onAction(
+                            AiAssistantActionModel(
+                              label: '',
+                              rota: 'CANCELAR',
+                              tipo: PreferenciaDataVendaIa.tipo,
+                            ),
+                          ),
                       child: Text(context.t('saleDate.cancel')),
                     ),
                   ...response!.acoes.map(
-                      (AiAssistantActionModel action) => OutlinedButton.icon(
-                        onPressed: () => onAction(action),
-                        icon: Icon(action.tipo == PreferenciaDataVendaIa.tipo
-                            ? Icons.check_circle_outline : Icons.open_in_new_rounded, size: 18),
-                        label: Text(
-                          action.label,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                    (AiAssistantActionModel action) => OutlinedButton.icon(
+                      onPressed: () => onAction(action),
+                      icon: Icon(
+                        action.tipo == PreferenciaDataVendaIa.tipo
+                            ? Icons.check_circle_outline
+                            : Icons.open_in_new_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        action.label,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                  ),
                 ],
               ),
             ],
@@ -1099,102 +1136,41 @@ class _AiAssistantComposer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme colorScheme = theme.colorScheme;
-
+    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        isMobile ? 14 : 24,
-        10,
-        isMobile ? 14 : 24,
-        isMobile ? 14 : 22,
+        isMobile ? 10 : 24,
+        4,
+        isMobile ? 10 : 24,
+        isMobile ? 10 : 18,
       ),
-      child: Container(
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: colorScheme.primary.withValues(alpha: 0.28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (hasConversation)
+            TextButton.icon(
+              onPressed: sending ? null : onNewQuestion,
+              icon: const Icon(Icons.edit_outlined, size: 17),
+              label: Text(l10n?.aiAssistantNewQuestion ?? 'Nova pergunta'),
+            ),
+          ChatComposer(
+            keyboard: keyboard,
+            controller: controller,
+            hint: l10n?.aiAssistantHint ?? 'Perguntar à CIDA',
+            sendLabel: l10n?.aiAssistantSend ?? 'Enviar',
+            onSend: onSend,
+            busy: sending,
+            fill: colors.surfaceContainerLow,
+            border: colors.outlineVariant,
+            accent: colors.primary,
+            onAccent: colors.onPrimary,
+            limit: 800,
+            enforcement: LimiteEntrada.controlePorFormatador,
+            formatters: [const LimiteEntrada(800)],
+            submitOnEnter: true,
           ),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isMobile ? 0.04 : 0.06),
-              blurRadius: isMobile ? 12 : 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: <Widget>[
-            Tooltip(
-              message:
-                  hasConversation
-                      ? l10n?.aiAssistantNewQuestion ?? 'Nova pergunta'
-                      : l10n?.aiAssistantAttachUnavailable ??
-                          'Anexos ainda não disponíveis',
-              child: IconButton(
-                onPressed: hasConversation && !sending ? onNewQuestion : null,
-                icon: const Icon(Icons.add_circle_outline_rounded),
-                style: IconButton.styleFrom(
-                  foregroundColor: colorScheme.onSurfaceVariant,
-                  disabledForegroundColor: colorScheme.onSurface.withValues(
-                    alpha: 0.36,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: TextField(
-                focusNode: keyboard,
-                onTap: keyboard.restart,
-                onChanged: (_) => keyboard.restart(),
-                maxLength: 800,
-                maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
-                inputFormatters: [const LimiteEntrada(800)],
-                controller: controller,
-                textInputAction: TextInputAction.send,
-                minLines: 1,
-                maxLines: 4,
-                onSubmitted: (_) => onSend(),
-                decoration: InputDecoration(
-                  hintText:
-                      l10n?.aiAssistantHint ?? 'Como posso te ajudar hoje?',
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 12,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              onPressed: sending ? null : onSend,
-              tooltip: l10n?.aiAssistantSend ?? 'Enviar',
-              icon:
-                  sending
-                      ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colorScheme.primary,
-                        ),
-                      )
-                      : const Icon(Icons.send_rounded),
-              style: IconButton.styleFrom(
-                foregroundColor: colorScheme.primary,
-                disabledForegroundColor: colorScheme.primary.withValues(
-                  alpha: 0.42,
-                ),
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }

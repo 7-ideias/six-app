@@ -132,6 +132,12 @@ abstract class AppLocalizations {
   /// **'CIDA · AI'**
   String get helpAi;
 
+  /// No description provided for @helpAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automated replies'**
+  String get helpAutomatic;
+
   /// No description provided for @helpTeam.
   ///
   /// In en, this message translates to:
@@ -153,13 +159,13 @@ abstract class AppLocalizations {
   /// No description provided for @helpAiInfo.
   ///
   /// In en, this message translates to:
-  /// **'Get help using SixoApp from our AI.'**
+  /// **'Get help using SixoApp.'**
   String get helpAiInfo;
 
   /// No description provided for @helpTeamInfo.
   ///
   /// In en, this message translates to:
-  /// **'Talk directly to a member of our team.'**
+  /// **'Talk to a member of our team.'**
   String get helpTeamInfo;
 
   /// No description provided for @helpAvailable.

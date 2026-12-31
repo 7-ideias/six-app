@@ -25,6 +25,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get helpAi => 'CIDA · IA';
 
   @override
+  String get helpAutomatic => 'Respuestas automáticas';
+
+  @override
   String get helpTeam => 'Soporte humano';
 
   @override
@@ -34,10 +37,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get helpContact => 'Hablar con el equipo';
 
   @override
-  String get helpAiInfo => 'Resuelve tus dudas sobre SixoApp con nuestra IA.';
+  String get helpAiInfo => 'Resuelve dudas sobre SixoApp.';
 
   @override
-  String get helpTeamInfo => 'Habla directamente con una persona del equipo.';
+  String get helpTeamInfo => 'Habla con alguien del equipo.';
 
   @override
   String get helpAvailable => 'Equipo disponible';

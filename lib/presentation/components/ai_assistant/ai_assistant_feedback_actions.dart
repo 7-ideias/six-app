@@ -42,41 +42,29 @@ class _AiAssistantFeedbackActionsState
   @override
   Widget build(BuildContext context) {
     final _FeedbackTexts texts = _FeedbackTexts.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          widget.title,
-          style: Theme.of(context)
-              .textTheme
-              .titleSmall
-              ?.copyWith(fontWeight: FontWeight.w700),
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      children: [
+        Text(widget.title, style: Theme.of(context).textTheme.titleSmall),
+        IconButton(
+          tooltip: widget.helpedLabel,
+          onPressed: _disabled ? null : () => widget.onFeedback(true),
+          icon: const Icon(Icons.thumb_up_alt_outlined, size: 19),
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          children: <Widget>[
-            FilledButton.icon(
-              onPressed: _disabled ? null : () => widget.onFeedback(true),
-              icon: const Icon(Icons.thumb_up_alt_outlined, size: 18),
-              label: Text(widget.helpedLabel),
-            ),
-            OutlinedButton.icon(
-              onPressed: _disabled
+        IconButton(
+          tooltip: widget.notHelpedLabel,
+          onPressed:
+              _disabled
                   ? null
                   : () => _openNegativeFeedbackDialog(context, texts),
-              icon: const Icon(Icons.thumb_down_alt_outlined, size: 18),
-              label: Text(widget.notHelpedLabel),
-            ),
-            OutlinedButton.icon(
-              onPressed: _disabled
-                  ? null
-                  : () => _openSuggestionDialog(context, texts),
-              icon: const Icon(Icons.lightbulb_outline_rounded, size: 18),
-              label: Text(texts.suggestionButton),
-            ),
-          ],
+          icon: const Icon(Icons.thumb_down_alt_outlined, size: 19),
+        ),
+        TextButton.icon(
+          onPressed:
+              _disabled ? null : () => _openSuggestionDialog(context, texts),
+          icon: const Icon(Icons.lightbulb_outline_rounded, size: 18),
+          label: Text(texts.suggestionButton),
         ),
       ],
     );

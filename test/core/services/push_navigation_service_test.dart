@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/session_recovery.dart';
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,28 @@ void main() {
 
   tearDown(() {
     service.reset();
+  });
+
+  test('defers notification navigation until identity is confirmed', () async {
+    final recovery = SessionRecovery.instance;
+    final shell = Object();
+    recovery.surfaces.add(shell);
+    addTearDown(() {
+      recovery.surfaces.remove(shell);
+      recovery.finish();
+    });
+    recovery.invalidate();
+    final dispatched = <String>[];
+    service.bindExecutor((navigation) { dispatched.add(navigation.destinationKey); });
+    await service.handlePayload(<String, dynamic>{
+      'destination': 'notifications.inbox',
+      'eventId': 'session-1',
+    }, source: PushNavigationSource.firebaseNotificationTap);
+    expect(dispatched, isEmpty);
+    recovery.finish(recovered: true);
+    service.resumeAfterUnlock();
+    await Future<void>.delayed(Duration.zero);
+    expect(dispatched, ['notifications.inbox']);
   });
 
   test('keeps pending intent until executor is bound', () async {

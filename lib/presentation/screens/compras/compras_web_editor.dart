@@ -1946,7 +1946,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
           ? 'Compra confirmada e contas a pagar geradas na Agenda Financeira.'
           : 'Compra confirmada. Sincronização financeira pendente.');
     } catch (e) {
-      if (mounted) _mostrarMensagem(e.toString(), erro: true);
+      if (mounted) _mostrarMensagem(compraError(context, e), erro: true);
     } finally {
       _definirExecucao(false);
     }
@@ -2364,7 +2364,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
                   } catch (e) {
                     if (dialogContext.mounted) {
                       ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        SnackBar(content: Text('Falha ao cadastrar fornecedor: $e')),
+                        SnackBar(content: Text(compraError(context, e))),
                       );
                     }
                   }
@@ -2862,7 +2862,7 @@ extension _ComprasWebEditor on _ComprasWebPageState {
         _rebuild(() => _etapaAtual = _CompraDemoStep.resumo);
         _mostrarMensagem('Compra cancelada com histórico preservado.');
       } catch (e) {
-        if (mounted) _mostrarMensagem(e.toString(), erro: true);
+        if (mounted) _mostrarMensagem(compraError(context, e), erro: true);
       } finally {
         _definirExecucao(false);
       }

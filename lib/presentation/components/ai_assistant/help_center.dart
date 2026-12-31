@@ -1,3 +1,4 @@
+import '../../../design_system/helpers/six_color_contrast.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/services/auth_service.dart';
@@ -13,8 +14,11 @@ export 'cida_guide_title.dart';
 AppLocalizations helpText(BuildContext context) =>
     AppLocalizations.of(context) ?? AppLocalizationsPt();
 
-typedef Exchange =
-    ({String question, AiAssistantResponseModel answer, DateTime time});
+typedef Exchange = ({
+  String question,
+  AiAssistantResponseModel answer,
+  DateTime time,
+});
 
 enum HelpView { home, ai, support }
 
@@ -140,6 +144,47 @@ class HelpScope extends InheritedNotifier<HelpController> {
       context.dependOnInheritedWidgetOfExactType<HelpScope>()?.notifier;
 }
 
+// Measure matching text slots at the actual width, locale and accessibility
+// scale. This also works when the cards are stacked in a scrolling column.
+class _ChoiceLabel extends StatelessWidget {
+  const _ChoiceLabel(this.text, this.labels, this.style, {this.center = false});
+  final String text;
+  final List<String> labels;
+  final TextStyle style;
+  final bool center;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final effective = DefaultTextStyle.of(context).style.merge(style);
+      final painter = TextPainter(
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        locale: Localizations.maybeLocaleOf(context),
+      );
+      double height = 0;
+      for (final label in labels) {
+        painter.text = TextSpan(text: label, style: effective);
+        painter.layout(maxWidth: box.maxWidth);
+        if (painter.height > height) height = painter.height;
+      }
+      painter.dispose();
+      return ConstrainedBox(
+        constraints: BoxConstraints(minHeight: height.ceilToDouble()),
+        child: Align(
+          alignment: center
+              ? Alignment.center
+              : AlignmentDirectional.topStart,
+          child: Text(
+            text,
+            style: style,
+            textAlign: center ? TextAlign.center : TextAlign.start,
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class HelpChoice extends StatelessWidget {
   const HelpChoice({
     super.key,
@@ -147,46 +192,85 @@ class HelpChoice extends StatelessWidget {
     required this.onTap,
     required this.color,
     required this.foreground,
+    required this.surface,
   });
   final bool team;
   final VoidCallback onTap;
-  final Color color, foreground;
+  final Color color, foreground, surface;
   @override
   Widget build(BuildContext context) {
     final t = helpText(context);
     final state = HelpScope.of(context)!;
     final theme = Theme.of(context);
     final available = state.summary?.available;
+    final status = available == null
+        ? t.helpUnknown
+        : available
+        ? t.helpAvailable
+        : t.helpAway;
+    final background = Color.alphaBlend(
+      color.withValues(alpha: theme.brightness == Brightness.dark ? .13 : .075),
+      surface,
+    );
+    final accent = SixColorContrast.ensureForeground(color, background);
+    final text = SixColorContrast.ensureForeground(
+      theme.colorScheme.onSurface,
+      background,
+    );
+    final muted = SixColorContrast.ensureForeground(
+      theme.colorScheme.onSurfaceVariant,
+      background,
+    );
+    final unread = state.summary?.unread ?? 0;
     return Material(
-      color: Color.alphaBlend(
-        color.withValues(alpha: .09),
-        theme.colorScheme.surface,
+      key: ValueKey(team ? 'help-card-team' : 'help-card-ai'),
+      color: background,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: color.withValues(alpha: .22)),
       ),
-      borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
                   Badge.count(
-                    count: state.summary?.unread ?? 0,
-                    isLabelVisible: team && (state.summary?.unread ?? 0) > 0,
-                    child: Icon(
-                      team ? Icons.support_agent : Icons.auto_awesome,
-                      size: 30,
-                      color: color,
+                    count: unread,
+                    isLabelVisible: team && unread > 0,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: surface,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        team
+                            ? Icons.support_agent_rounded
+                            : Icons.auto_awesome_rounded,
+                        color: SixColorContrast.ensureForeground(
+                          color,
+                          surface,
+                        ),
+                        size: 25,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
+                    child: _ChoiceLabel(
                       team ? t.helpTeam : t.helpAi,
-                      style: theme.textTheme.titleLarge?.copyWith(
+                      [t.helpAi, t.helpTeam],
+                      theme.textTheme.titleMedium!.copyWith(
+                        color: text,
+                        fontSize: 18,
+                        height: 1.2,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -194,26 +278,78 @@ class HelpChoice extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              Text(team ? t.helpTeamInfo : t.helpAiInfo),
-              if (team && state._personal)
-                Text(
-                  available == null
-                      ? t.helpUnknown
-                      : available
-                      ? t.helpAvailable
-                      : t.helpAway,
-                  style: theme.textTheme.bodySmall,
+              _ChoiceLabel(
+                team ? t.helpTeamInfo : t.helpAiInfo,
+                [t.helpAiInfo, t.helpTeamInfo],
+                theme.textTheme.bodyMedium!.copyWith(color: muted, height: 1.4),
+              ),
+              if (state._personal) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      team
+                          ? (available == true
+                                ? Icons.check_circle_outline_rounded
+                                : Icons.schedule_rounded)
+                          : Icons.bolt_rounded,
+                      size: 16,
+                      color: accent,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _ChoiceLabel(
+                        team ? status : t.helpAutomatic,
+                        [
+                          t.helpAutomatic,
+                          t.helpAvailable,
+                          t.helpAway,
+                          t.helpUnknown,
+                        ],
+                        theme.textTheme.bodySmall!.copyWith(
+                          color: accent,
+                          height: 1.3,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+              ],
               const SizedBox(height: 16),
-              FilledButton.icon(
+              FilledButton(
+                key: ValueKey(team ? 'help-action-team' : 'help-action-ai'),
                 style: FilledButton.styleFrom(
                   backgroundColor: color,
                   foregroundColor: foreground,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   minimumSize: const Size(0, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 onPressed: onTap,
-                icon: const Icon(Icons.arrow_forward),
-                label: Text(team ? t.helpContact : t.helpAsk),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 24),
+                    Expanded(
+                      child: _ChoiceLabel(
+                        team ? t.helpContact : t.helpAsk,
+                        [t.helpAsk, t.helpContact],
+                        theme.textTheme.labelLarge!.copyWith(
+                          color: foreground,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        center: true,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.arrow_forward_rounded, size: 20),
+                  ],
+                ),
               ),
             ],
           ),
@@ -246,8 +382,9 @@ class HelpTabs extends StatelessWidget {
                 builder: (context) {
                   final selected =
                       c.view == (team ? HelpView.support : HelpView.ai);
-                  final color =
-                      team ? teamColor : Theme.of(context).colorScheme.primary;
+                  final color = team
+                      ? teamColor
+                      : Theme.of(context).colorScheme.primary;
                   return Semantics(
                     selected: selected,
                     child: TextButton(
@@ -257,14 +394,14 @@ class HelpTabs extends StatelessWidget {
                         backgroundColor: color.withValues(
                           alpha: selected ? 0.16 : 0.035,
                         ),
-                        foregroundColor:
-                            Theme.of(context).colorScheme.onSurface,
+                        foregroundColor: Theme.of(
+                          context,
+                        ).colorScheme.onSurface,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
-                          side:
-                              selected
-                                  ? BorderSide(color: color, width: 2)
-                                  : BorderSide.none,
+                          side: selected
+                              ? BorderSide(color: color, width: 2)
+                              : BorderSide.none,
                         ),
                       ),
                       onPressed: team ? openSupport : () => c.show(HelpView.ai),
@@ -317,27 +454,46 @@ class RecentHelp extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 22),
-        Text(t.helpRecent, style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          t.helpRecent,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
         for (final entry in entries)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              entry.exchange == null ? Icons.support_agent : Icons.auto_awesome,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: Theme.of(context).colorScheme.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: Theme.of(context).dividerColor.withValues(alpha: .25),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                leading: Icon(
+                  entry.exchange == null
+                      ? Icons.support_agent
+                      : Icons.auto_awesome,
+                ),
+                title: Text(
+                  entry.exchange?.question ?? t.helpTeam,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  '${entry.exchange == null ? '' : '${t.helpAi} · '}${MaterialLocalizations.of(context).formatShortDate(entry.time)} · ${TimeOfDay.fromDateTime(entry.time).format(context)}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => entry.exchange == null
+                    ? c.show(HelpView.support)
+                    : onResume(entry.exchange!),
+              ),
             ),
-            title: Text(
-              entry.exchange?.question ?? t.helpTeam,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              '${entry.exchange == null ? t.helpTeam : t.helpAi} · ${MaterialLocalizations.of(context).formatShortDate(entry.time)} · ${TimeOfDay.fromDateTime(entry.time).format(context)}',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap:
-                () =>
-                    entry.exchange == null
-                        ? c.show(HelpView.support)
-                        : onResume(entry.exchange!),
           ),
       ],
     );
@@ -362,10 +518,9 @@ class IncludeCida extends StatelessWidget {
           onPressed: () {
             final draft =
                 '${t.helpMe}: ${e.question}\nCIDA: ${e.answer.resposta}';
-            final text =
-                draft.length <= 4000
-                    ? draft
-                    : '${draft.substring(0, (draft.codeUnitAt(3998) & 0xfc00) == 0xd800 ? 3998 : 3999)}…';
+            final text = draft.length <= 4000
+                ? draft
+                : '${draft.substring(0, (draft.codeUnitAt(3998) & 0xfc00) == 0xd800 ? 3998 : 3999)}…';
             controller.value = TextEditingValue(
               text: text,
               selection: TextSelection.collapsed(offset: text.length),

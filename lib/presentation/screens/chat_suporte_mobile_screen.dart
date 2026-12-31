@@ -1,3 +1,5 @@
+import '../components/chat_composer.dart';
+import '../components/support_message_bubble.dart';
 import '../components/ai_assistant/help_center.dart';
 import '../components/ai_assistant/idle_keyboard.dart';
 import '../components/support_atoms.dart';
@@ -145,6 +147,77 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
             )
             : context.t('chatSupport.title', fallback: 'Suporte');
 
+    final actions = <Widget>[
+      if (_provider.ehSuper && showingConversation)
+        IconButton(
+          onPressed:
+              () => openMobileDesk(context, _provider, conversation: true),
+          tooltip: context.t('supportDesk.details'),
+          icon: const Icon(Icons.info_outline),
+        ),
+      if (_provider.podeAbrirCentral && !_provider.ehSuper)
+        IconButton(
+          tooltip: context.t('chatSupport.mobile.inboxTitle'),
+          icon: const Icon(Icons.support_agent_rounded),
+          onPressed:
+              () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder:
+                      (_) => const ChatSuporteMobileScreen(abrirCentral: true),
+                ),
+              ),
+        ),
+      IconButton(
+        tooltip: context.t('common.refresh', fallback: 'Atualizar'),
+        onPressed: _provider.carregando ? null : _provider.atualizar,
+        icon: const Icon(Icons.refresh_rounded),
+      ),
+    ];
+    Widget buildBody(
+      BuildContext context,
+      ScrollController controller,
+      double topInset,
+    ) {
+      if (_provider.carregando && _provider.conversaSelecionada == null) {
+        return _buildLoading(context, colors, topInset);
+      }
+      if (_provider.ehSuper && !showingConversation) {
+        return _buildInbox(context, colors, controller, topInset);
+      }
+      return _buildConversation(context, colors, controller, topInset);
+    }
+
+    if (HelpScope.of(context) != null && !_provider.ehSuper) {
+      return Scaffold(
+        backgroundColor: colors.background,
+        body: Column(
+          children: [
+            if (showingConversation)
+              ColoredBox(
+                color: colors.surface,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 4, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildConversationHeader(
+                          context,
+                          colors,
+                          _provider.conversaSelecionada!,
+                          embedded: true,
+                        ),
+                      ),
+                      ...actions,
+                    ],
+                  ),
+                ),
+              ),
+            Expanded(child: buildBody(context, _scrollController, 0)),
+          ],
+        ),
+      );
+    }
+
     return PopScope(
       canPop: !(_provider.ehSuper && showingConversation),
       onPopInvokedWithResult: (bool didPop, dynamic result) {
@@ -177,42 +250,8 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
                   icon: const Icon(Icons.arrow_back_rounded),
                 )
                 : null,
-        actions: <Widget>[
-          if (_provider.ehSuper && showingConversation)
-            IconButton(
-              onPressed:
-                  () => openMobileDesk(context, _provider, conversation: true),
-              tooltip: context.t('supportDesk.details'),
-              icon: const Icon(Icons.info_outline),
-            ),
-          if (_provider.podeAbrirCentral && !_provider.ehSuper)
-            IconButton(
-              tooltip: context.t('chatSupport.mobile.inboxTitle'),
-              icon: const Icon(Icons.support_agent_rounded),
-              onPressed:
-                  () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder:
-                          (_) =>
-                              const ChatSuporteMobileScreen(abrirCentral: true),
-                    ),
-                  ),
-            ),
-          IconButton(
-            tooltip: context.t('common.refresh', fallback: 'Atualizar'),
-            onPressed: _provider.carregando ? null : _provider.atualizar,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-        bodyBuilder: (context, controller, topInset) {
-          if (_provider.carregando && _provider.conversaSelecionada == null) {
-            return _buildLoading(context, colors, topInset);
-          }
-          if (_provider.ehSuper && !showingConversation) {
-            return _buildInbox(context, colors, controller, topInset);
-          }
-          return _buildConversation(context, colors, controller, topInset);
-        },
+        actions: actions,
+        bodyBuilder: buildBody,
       ),
     );
   }
@@ -582,8 +621,9 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
   Widget _buildConversationHeader(
     BuildContext context,
     SixMobileColorScheme colors,
-    ChatSuporteConversaModel conversa,
-  ) {
+    ChatSuporteConversaModel conversa, {
+    bool embedded = false,
+  }) {
     final human =
         !_provider.ehSuper &&
         conversa.idSuperResponsavel != null &&
@@ -606,6 +646,45 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
         human
             ? context.t('supportDesk.human')
             : '${conversa.nomeEmpresa} · $retention';
+    if (embedded) {
+      return Row(
+        children: [
+          if (human) ...[
+            SupportAvatar(_provider.detalhe['foto'], title),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: colors.titleText,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (!human) _statusChip(context, colors, conversa.status),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: colors.mutedText),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
@@ -784,114 +863,46 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
     SixMobileColorScheme colors,
     ChatSuporteMensagemModel mensagem,
   ) {
-    final bool isMine =
+    final bool mine =
         _provider.ehSuper
             ? mensagem.remetenteTipo == ChatSuporteRemetenteTipo.superUsuario
             : mensagem.remetenteTipo == ChatSuporteRemetenteTipo.usuario;
-    final Color bubbleColor =
-        isMine ? colors.softAccentSurface : colors.surface;
-    final Color borderColor = isMine ? colors.accent : colors.border;
-    return Align(
-      alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-        ),
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: bubbleColor,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(17),
-            topRight: const Radius.circular(17),
-            bottomLeft: Radius.circular(isMine ? 17 : 5),
-            bottomRight: Radius.circular(isMine ? 5 : 17),
-          ),
-          border: Border.all(color: borderColor.withValues(alpha: 0.72)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            if (_provider.ehSuper ||
-                !isMine ||
-                mensagem.perfilRemetente != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 5),
-                child: Text(
-                  mensagem.perfilRemetente == null
-                      ? mensagem.nomeRemetente
-                      : '${mensagem.nomeRemetente} · ${context.t("chatSupport.role.${mensagem.perfilRemetente}", fallback: mensagem.perfilRemetente!)}',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colors.accent,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            for (final ChatSuporteArquivoModel arquivo in mensagem.arquivos)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 7),
-                child: _buildRemoteImage(context, colors, arquivo),
-              ),
-            if (!_provider.textoApagado(mensagem))
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: GestureDetector(
-                      onLongPress:
-                          () => SupportCopy.copy(context, mensagem.texto!),
-                      child: Text(
-                        mensagem.texto!,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colors.titleText,
-                        ),
-                      ),
-                    ),
-                  ),
-                  SupportCopy(mensagem.texto!),
-                ],
-              ),
-            if (_provider.textoApagado(mensagem) && mensagem.arquivos.isEmpty)
-              Text(
-                context.t('chatSupport.deleted', fallback: 'Mensagem apagada'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: <Widget>[
-                if (_provider.podeApagarTexto(mensagem))
-                  IconButton(
-                    tooltip: _rotuloApagar(mensagem),
-                    iconSize: 17,
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _confirmarApagar(mensagem),
-                  ),
-                Text(
-                  context.read<LocaleSettingsProvider>().formatTime(
-                    mensagem.criadaEm,
-                  ),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall?.copyWith(color: colors.mutedText),
-                ),
-                if (isMine) ...<Widget>[
-                  const SizedBox(width: 4),
-                  Icon(
-                    _wasRead(mensagem)
-                        ? Icons.done_all_rounded
-                        : Icons.done_rounded,
-                    size: 15,
-                    color:
-                        _wasRead(mensagem) ? colors.accent : colors.mutedText,
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ),
+    final deleted = _provider.textoApagado(mensagem);
+    final profile = mensagem.perfilRemetente;
+    final showSender =
+        _provider.ehSuper || !mine || mensagem.idRemetente != _provider.usuario;
+    return SupportMessageBubble(
+      mine: mine,
+      read: _wasRead(mensagem),
+      time: context.read<LocaleSettingsProvider>().formatTime(
+        mensagem.criadaEm,
       ),
+      sender:
+          !showSender
+              ? null
+              : profile == null
+              ? mensagem.nomeRemetente
+              : '${mensagem.nomeRemetente} · ${context.t("chatSupport.role.$profile", fallback: profile)}',
+      text: deleted ? null : mensagem.texto,
+      images: [
+        for (final file in mensagem.arquivos)
+          _buildRemoteImage(context, colors, file),
+      ],
+      deletedLabel: context.t(
+        'chatSupport.deleted',
+        fallback: 'Mensagem apagada',
+      ),
+      copyLabel: context.t('supportDesk.copy', fallback: 'Copiar mensagem'),
+      deleteLabel: _rotuloApagar(mensagem),
+      onCopy: deleted ? null : () => SupportCopy.copy(context, mensagem.texto!),
+      onDelete:
+          !deleted && _provider.podeApagarTexto(mensagem)
+              ? () => _confirmarApagar(mensagem)
+              : null,
+      background: mine ? colors.softAccentSurface : colors.surface,
+      foreground: colors.titleText,
+      muted: colors.mutedText,
+      accent: colors.accent,
     );
   }
 
@@ -1055,85 +1066,31 @@ class _ChatSuporteMobileScreenState extends State<ChatSuporteMobileScreen> {
                 ),
               ),
             if (_selectedImages.isNotEmpty) _buildSelectedImages(colors),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                IconButton.filledTonal(
-                  tooltip: context.t(
-                    'chatSupport.attach',
-                    fallback: 'Adicionar imagem',
-                  ),
-                  onPressed:
-                      _preparandoImagens ||
-                              _provider.enviando ||
-                              _provider.executandoAcao
-                          ? null
-                          : () => _showImageSource(colors),
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _messageController,
-                    focusNode: _keyboard,
-                    onTap: _keyboard.restart,
-                    onChanged: (_) => _keyboard.restart(),
-                    enabled: !_provider.enviando && !_provider.executandoAcao,
-                    minLines: 1,
-                    maxLines: 5,
-                    maxLength: 4000,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      hintText: context.t(
-                        'chatSupport.composer.hint',
-                        fallback: 'Digite uma mensagem',
-                      ),
-                      counterText: '',
-                      filled: true,
-                      fillColor: colors.softSurface,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 15,
-                        vertical: 12,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(19),
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(19),
-                        borderSide: BorderSide(color: colors.border),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Semantics(
-                  button: true,
-                  label: context.t(
-                    'chatSupport.send',
-                    fallback: 'Enviar mensagem',
-                  ),
-                  child: IconButton.filled(
-                    onPressed:
-                        _preparandoImagens ||
-                                _provider.enviando ||
-                                _provider.executandoAcao
-                            ? null
-                            : _sendMessage,
-                    icon:
-                        _preparandoImagens || _provider.enviando
-                            ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                            : const Icon(Icons.send_rounded),
-                  ),
-                ),
-              ],
+            ChatComposer(
+              controller: _messageController,
+              keyboard: _keyboard,
+              hint: context.t(
+                'chatSupport.composer.hint',
+                fallback: 'Digite uma mensagem',
+              ),
+              sendLabel: context.t(
+                'chatSupport.send',
+                fallback: 'Enviar mensagem',
+              ),
+              attachLabel: context.t(
+                'chatSupport.attach',
+                fallback: 'Adicionar imagem',
+              ),
+              onAttach: () => _showImageSource(colors),
+              onSend: _sendMessage,
+              limit: 4000,
+              enabled: !_provider.enviando && !_provider.executandoAcao,
+              busy: _preparandoImagens || _provider.enviando,
+              hasImages: _selectedImages.isNotEmpty,
+              fill: colors.softSurface,
+              border: colors.border,
+              accent: colors.accent,
+              onAccent: colors.onAccent,
             ),
           ],
         ),

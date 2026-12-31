@@ -1,4 +1,3 @@
-import 'package:sixpos/presentation/components/web/six_web_modal_route.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
@@ -75,29 +74,23 @@ class _AiAssistantHostState extends State<AiAssistantHost> {
 
   Future<void> _openMobileAssistant() async {
     bool openSupportRequested = false;
-    await showSixWebModalSheet<void>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: .44),
       builder: (BuildContext sheetContext) {
-        return FractionallySizedBox(
-          heightFactor: 0.95,
-          child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-            child: AiAssistantMobileScreen(
-              supportContentBuilder: widget.supportContentBuilder,
-              modulo: widget.modulo,
-              telaAtual: widget.telaAtual,
-              onOpenSupport:
-                  widget.onOpenSupport == null
-                      ? null
-                      : () {
-                        openSupportRequested = true;
-                        Navigator.of(sheetContext).pop();
-                      },
-            ),
-          ),
+        return AiAssistantMobileScreen(
+          supportContentBuilder: widget.supportContentBuilder,
+          modulo: widget.modulo,
+          telaAtual: widget.telaAtual,
+          onOpenSupport: widget.onOpenSupport == null
+              ? null
+              : () {
+                  openSupportRequested = true;
+                  Navigator.of(sheetContext).pop();
+                },
         );
       },
     );
@@ -119,14 +112,12 @@ class _AiAssistantHostState extends State<AiAssistantHost> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations? l10n = AppLocalizations.of(context);
-    final String label =
-        _webPanelMinimized
-            ? l10n?.aiAssistantMinimizedLabel ?? 'CIDA minimizada'
-            : l10n?.aiAssistantAsk ?? 'Central de ajuda';
-    final String tooltip =
-        _webPanelMinimized
-            ? l10n?.aiAssistantMinimizedTooltip ?? 'Abrir assistente minimizado'
-            : label;
+    final String label = _webPanelMinimized
+        ? l10n?.aiAssistantMinimizedLabel ?? 'CIDA minimizada'
+        : l10n?.aiAssistantAsk ?? 'Central de ajuda';
+    final String tooltip = _webPanelMinimized
+        ? l10n?.aiAssistantMinimizedTooltip ?? 'Abrir assistente minimizado'
+        : label;
 
     return Stack(
       fit: StackFit.expand,
@@ -199,10 +190,9 @@ class _AiAssistantHostState extends State<AiAssistantHost> {
                         telaAtual: widget.telaAtual,
                         onClose: _closeWebPanel,
                         onMinimize: _minimizeWebPanel,
-                        onOpenSupport:
-                            widget.onOpenSupport == null
-                                ? null
-                                : _openSupportFromWebPanel,
+                        onOpenSupport: widget.onOpenSupport == null
+                            ? null
+                            : _openSupportFromWebPanel,
                         supportContentBuilder: widget.supportContentBuilder,
                         expanded: _webPanelExpanded,
                         onToggleExpanded: _toggleWebPanelExpanded,

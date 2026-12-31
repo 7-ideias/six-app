@@ -17,6 +17,7 @@ void main() {
     );
     addTearDown(client.close);
     final upload = http.MultipartRequest('POST', Uri.https('example.test', '/chat'))
+      ..headers['Idempotency-Key'] = 'upload-1'
       ..headers['Authorization'] = 'Bearer inicial'
       ..files.add(http.MultipartFile.fromBytes('arquivos', [0, 128, 255],
           filename: 'foto.jpg'));

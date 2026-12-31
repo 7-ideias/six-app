@@ -1,3 +1,5 @@
+import 'presentation/auth/session_recovery_gate.dart';
+import 'core/services/session_recovery.dart';
 import 'domain/services/usuario/usuario_service.dart';
 import 'providers/usuario_provider.dart';
 import 'presentation/components/nomes_atuais.dart';
@@ -154,7 +156,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver, NomesAtuais<
   @override
   Future<void> atualizarNomes(CadastroAlterado tipo) async {
     if (tipo == CadastroAlterado.cliente || UsuarioProvider().usuario == null ||
-        _revokedLogout != null || OperatorLock.instance.blocked) {
+        SessionRecovery.instance.blocked.value || _revokedLogout != null || OperatorLock.instance.blocked) {
       return;
     }
     final acesso = context.read<ColaboradorAutorizacoesProvider?>();
@@ -163,7 +165,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver, NomesAtuais<
   }
 
   @override
-  Future<bool> didPopRoute() async => OperatorLock.instance.blocked || ConnectionGate.locked;
+  Future<bool> didPopRoute() async => SessionRecovery.instance.blocked.value || OperatorLock.instance.blocked || ConnectionGate.locked;
 
   late final WebAppRouter _webRouter = WebAppRouter(
     navigatorKey: PushNavigationService.navigatorKey,
@@ -189,6 +191,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver, NomesAtuais<
   void _onRevoked() {
     if (revokedCompany.value == null || _revokedLogout != null) return;
     disconnectStomp();
+    SessionRecovery.instance.finish();
     setState(() {
       _revokedLogout = AuthService().logout();
     });
@@ -198,10 +201,22 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver, NomesAtuais<
     await _revokedLogout;
     if (!mounted) return;
     if (kIsWeb && replaceBrowserLocation('/login')) return;
-    PushNavigationService.navigatorKey.currentState?.pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => kIsWeb ? LoginPageWeb() : LoginPageMobile()),
+    final navigator = kIsWeb
+        ? _webRouter.navigatorKey.currentState
+        : PushNavigationService.navigatorKey.currentState;
+    if (navigator == null) throw StateError('Login navigator unavailable');
+    navigator.pushAndRemoveUntil<void>(
+      PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        pageBuilder: (_, __, ___) => kIsWeb ? LoginPageWeb() : LoginPageMobile(),
+      ),
       (_) => false,
     );
+    if (SessionRecovery.instance.blocked.value) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      SessionRecovery.instance.finish();
+    }
     revokedCompany.value = null;
     setState(() => _revokedLogout = null);
   }
@@ -682,7 +697,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver, NomesAtuais<
             ))),
           ]);
         }
-        return OperatorLockGate(
+        return SessionRecoveryGate(
+          exit: _returnToLogin,
+          child: OperatorLockGate(
           exit: () async {
             await AuthService().logout();
             await _returnToLogin();
@@ -728,7 +745,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver, NomesAtuais<
               ],
             );
           },
-        )));
+        ))));
       },
       locale: localeProvider.currentLocale,
       supportedLocales: LocaleSettingsProvider.supportedLocales,

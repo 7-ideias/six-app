@@ -6,7 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'session_recovery.dart';
 import 'google_auth_service.dart';
+import 'mobile_oidc_auth_service.dart' show MobileLoginFailure;
 import 'firebase_push_notification_service.dart';
 import 'push_navigation_service.dart';
 import 'notificacao_service.dart';
@@ -35,9 +37,9 @@ class AuthRefreshException implements Exception {
 
   @override
   String toString() {
-    final String status = statusCode == null ? '' : ', statusCode: $statusCode';
-    final String detail = message == null ? '' : ', message: $message';
-    return 'AuthRefreshException(type: $type$status$detail)';
+    return isInvalidSession
+        ? 'Sessão expirada. Entre novamente.'
+        : 'Não foi possível renovar a sessão agora. Tente novamente.';
   }
 }
 
@@ -80,6 +82,12 @@ class AuthService {
   http.Client _client() => createHttpClient();
 
   Future<AuthResponseModel?> login(String login, String senha) async {
+    final data = (await _requestLogin(login, senha))!;
+    await _completeAuthenticatedSession(data);
+    return data;
+  }
+
+  Future<AuthResponseModel?> _requestLogin(String login, String senha, {bool confirming = false}) async {
     final String pathLogin = kIsWeb ? 'web' : 'mobile';
     final baseUrl = AppConfig.baseUrl;
     if (baseUrl.isEmpty) {
@@ -122,9 +130,9 @@ class AuthService {
     if (response.statusCode == 200) {
       final decoded = jsonDecode(response.body);
       final authData = AuthResponseModel.fromJson(decoded);
-      await _completeAuthenticatedSession(authData);
       return authData;
     }
+    if (confirming && response.statusCode == 401) return null;
 
     throw Exception(
       'Falha ao realizar login (${response.statusCode}): ${response.body}',
@@ -132,10 +140,26 @@ class AuthService {
   }
 
   Future<AuthResponseModel> loginWithGoogle({
+    bool isolated = false,
     GoogleAuthIntent intent = GoogleAuthIntent.login,
     bool aceiteTermos = false,
     String idioma = 'pt-BR',
   }) async {
+    if (!kIsWeb && intent == GoogleAuthIntent.login) {
+      return _recovery.interactiveLogin(() async {
+        final revision = sessionRevision;
+        final data = await GoogleAuthService().signIn(
+          intent: intent, idioma: idioma, isolated: isolated,
+        );
+        if (revision != sessionRevision) throw const MobileLoginFailure('G04');
+        try {
+          await _completeAuthenticatedSession(data);
+        } catch (_) {
+          throw const MobileLoginFailure('G04');
+        }
+        return data;
+      });
+    }
     final authData = await GoogleAuthService().signIn(
       intent: intent,
       aceiteTermos: aceiteTermos,
@@ -180,13 +204,40 @@ class AuthService {
     return authData;
   }
 
+  static const _expired = AuthRefreshException(type: AuthRefreshFailureType.invalidSession);
+  final _recovery = SessionRecovery.instance;
+
+  Future<bool> confirmIdentity(String password) async {
+    final scope = operatorScope.value;
+    final revision = sessionRevision;
+    final email = await getUserEmail();
+    if (!_recovery.blocked.value || scope == null || email == null) return false;
+    final data = await _requestLogin(email, password, confirming: true);
+    if (data == null) return false;
+    if (revision != sessionRevision || scope != operatorScope.value ||
+        !_recovery.blocked.value || !matchesScope(data, scope)) {
+      throw _expired;
+    }
+    await _saveAuthData(data, refreshing: true);
+    _scheduleRefreshTimer(data);
+    return true;
+  }
+
+  bool matchesScope(AuthResponseModel data, (String, String) scope) =>
+      _extrairSubjectDoJwt(data.accessToken) == scope.$1 &&
+      data.idUnicoDaEmpresa.contains(scope.$2);
+
   Future<void> refreshToken() async {
+    if (_recovery.signingIn) {
+      throw const AuthRefreshException(type: AuthRefreshFailureType.temporaryFailure);
+    }
+    if (_recovery.deniesAccess) throw _expired;
     final Future<void>? currentRefresh = _refreshFuture;
     if (currentRefresh != null) {
       return currentRefresh;
     }
 
-    final Future<void> refreshFuture = _refreshTokenInternal();
+    final Future<void> refreshFuture = _guardedRefresh(sessionRevision);
     _refreshFuture = refreshFuture;
 
     try {
@@ -198,7 +249,19 @@ class AuthService {
     }
   }
 
-  Future<void> _refreshTokenInternal() async {
+  Future<void> _guardedRefresh(int revision) async {
+    try {
+      await _refreshTokenInternal(revision);
+    } on AuthRefreshException catch (error) {
+      if (error.isInvalidSession && revision == sessionRevision) {
+        _refreshTimer?.cancel();
+        _recovery.invalidate();
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _refreshTokenInternal(int revision) async {
     final String pathLogin = kIsWeb ? 'web' : 'mobile';
     final uri = Uri.parse('${AppConfig.baseUrl}/auth/$pathLogin/refresh');
 
@@ -263,6 +326,13 @@ class AuthService {
           message: error.toString(),
         );
       }
+      if (_recovery.signingIn) {
+        throw const AuthRefreshException(type: AuthRefreshFailureType.temporaryFailure);
+      }
+      if (revision != sessionRevision) throw _expired;
+      final scope = operatorScope.value;
+      if (_recovery.surfaces.isNotEmpty && scope != null &&
+          !matchesScope(authData, scope)) throw _expired;
       await _saveAuthData(authData, refreshing: true);
       _scheduleRefreshTimer(authData);
       return;
@@ -346,6 +416,7 @@ class AuthService {
   }
 
   Future<String?> getAccessToken() async {
+    if (_recovery.deniesAccess) throw _expired;
     if (kIsWeb && !_webSessionConfirmed) await restoreWebSession();
     final prefs = await SharedPreferences.getInstance();
     final String? accessToken = prefs.getString(_accessTokenKey);
@@ -473,6 +544,8 @@ class AuthService {
   }
 
   Future<void> _clearLocalAuthData() async {
+    // Stop previous request retries before a different account can sign in.
+    if (!_recovery.blocked.value) _recovery.finish();
     if (!kIsWeb) PushNavigationService().clearAccount();
     _sessionRevision++;
     operatorScope.value = null;
@@ -742,8 +815,11 @@ class AuthService {
     final String currentAccessToken =
         prefs.getString(_accessTokenKey)?.trim() ?? '';
 
-    if (currentAccessToken.isNotEmpty &&
-        currentAccessToken != rejectedAccessToken) {
+    if (_recovery.deniesAccess || currentAccessToken.isEmpty ||
+        _extrairSubjectDoJwt(currentAccessToken) != _extrairSubjectDoJwt(rejectedAccessToken)) {
+      throw _expired;
+    }
+    if (currentAccessToken != rejectedAccessToken) {
       return currentAccessToken;
     }
 
