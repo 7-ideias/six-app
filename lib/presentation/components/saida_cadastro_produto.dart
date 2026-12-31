@@ -16,6 +16,7 @@ Future<bool> confirmarSaidaProduto({
   required String rotuloNome,
   required bool direto,
   required Future<void> Function(String)? salvar,
+  Future<void> Function()? descartar,
 }) async {
   final painel = _SaidaProduto(
     web: web,
@@ -24,6 +25,7 @@ Future<bool> confirmarSaidaProduto({
     rotuloNome: rotuloNome,
     direto: direto,
     salvar: salvar,
+    descartar: descartar,
   );
   final resultado = web
       ? await showSixWebAnimatedDialog<bool>(
@@ -53,6 +55,7 @@ class _SaidaProduto extends StatefulWidget {
     required this.rotuloNome,
     required this.direto,
     required this.salvar,
+    required this.descartar,
   });
 
   final bool web;
@@ -61,12 +64,13 @@ class _SaidaProduto extends StatefulWidget {
   final String rotuloNome;
   final bool direto;
   final Future<void> Function(String)? salvar;
+  final Future<void> Function()? descartar;
 
   @override
   State<_SaidaProduto> createState() => _SaidaProdutoState();
 }
 
-enum _Fase { revisao, salvando, salvo, falha }
+enum _Fase { revisao, salvando, salvo, falha, descartando }
 
 class _SaidaProdutoState extends State<_SaidaProduto> {
   late String _nome = widget.nome.trim();
@@ -74,7 +78,7 @@ class _SaidaProdutoState extends State<_SaidaProduto> {
       ? _Fase.salvando
       : _Fase.revisao;
 
-  bool get _bloqueado => _fase == _Fase.salvando || _fase == _Fase.salvo;
+  bool get _bloqueado => _fase == _Fase.salvando || _fase == _Fase.salvo || _fase == _Fase.descartando;
   bool get _edicao => widget.salvar == null;
   bool get _pedirNome => !_edicao && widget.nome.trim().isEmpty;
 
@@ -101,6 +105,18 @@ class _SaidaProdutoState extends State<_SaidaProduto> {
     if (mounted) Navigator.of(context).pop(true);
   }
 
+  Future<void> _descartar() async {
+    if (_bloqueado) return;
+    setState(() => _fase = _Fase.descartando);
+    try {
+      await widget.descartar?.call();
+    } catch (_) {
+      if (mounted) setState(() => _fase = _Fase.falha);
+      return;
+    }
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
   void _confirmar() {
     if (_bloqueado || _nome.isEmpty) return;
     FocusScope.of(context).unfocus();
@@ -121,6 +137,7 @@ class _SaidaProdutoState extends State<_SaidaProduto> {
     String t(String chave) => context.t('six.exit.$chave');
     final titulo = switch (_fase) {
       _Fase.salvando => t('saving'),
+      _Fase.descartando => t('discard'),
       _Fase.salvo => t('saved'),
       _Fase.falha => t('failed'),
       _Fase.revisao => widget.direto
@@ -133,7 +150,7 @@ class _SaidaProdutoState extends State<_SaidaProduto> {
         : OutlinedButton(onPressed: () => Navigator.pop(context, false), child: continuar);
     final descartar = TextButton(
       style: TextButton.styleFrom(foregroundColor: perigo),
-      onPressed: () => Navigator.pop(context, true),
+      onPressed: _descartar,
       child: Text(t('discard')),
     );
     final salvar = FilledButton(
@@ -176,7 +193,7 @@ class _SaidaProdutoState extends State<_SaidaProduto> {
                             color: destaque.withValues(alpha: 0.09),
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          child: _fase == _Fase.salvando
+                          child: _fase == _Fase.salvando || _fase == _Fase.descartando
                               ? const SizedBox.square(dimension: 24,
                                   child: CircularProgressIndicator(strokeWidth: 2))
                               : Icon(switch (_fase) {

@@ -24,6 +24,7 @@ import 'package:sixpos/core/utils/catalogo_comercial.dart';
 import 'package:sixpos/presentation/components/rascunhos_produto_dialog.dart';
 import 'package:sixpos/presentation/components/validacao_codigo_produto.dart';
 import 'package:sixpos/presentation/components/produto_markup.dart';
+import 'package:sixpos/presentation/components/historico_comercial_produto.dart';
 import 'package:sixpos/core/utils/codigo_produto.dart';
 import 'package:sixpos/presentation/components/nova_categoria_produto_dialog.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -33,6 +34,7 @@ import 'package:sixpos/presentation/components/unidades_status.dart';
 import 'package:sixpos/presentation/components/unidade_selecao_state.dart';
 import 'package:sixpos/data/services/unidades/catalogo_unidades.dart';
 import 'package:sixpos/providers/colaborador_autorizacoes_provider.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -1073,10 +1075,52 @@ class _CadastroProdutoMobileScreenState
   }
 
   bool _confirmandoSaida = false;
+  Timer? _timerRascunho;
+  bool _salvandoRascunho = false;
+  String? _ultimoRascunho;
+  bool _falhaRascunho = false;
+
+  // Rascunho automático nunca cadastra um produto nem altera um existente.
+  Future<void> _autoGuardar() async {
+    if (!mounted || !_progressivo || _isModoEdicao || _saiu ||
+        _confirmandoSaida || _ocupadoNaSaida ||
+        widget.onCriado != null || ModalRoute.of(context)?.isCurrent != true ||
+        _nomeController.text.trim().isEmpty || (_rascunho == null && !_temMudancas) ||
+        EntradaProduto.excesso(_campos, servico: _servicoAtual) != null) return;
+    final assinatura = _estadoRascunho();
+    if (assinatura == _ultimoRascunho) return;
+    setState(() => _salvandoRascunho = true);
+    try {
+      await _guardar(_nomeController.text.trim(), automatico: true);
+      if (!mounted) return;
+      _ultimoRascunho = assinatura;
+      _alterado = true;
+      _falhaRascunho = false;
+    } catch (_) {
+      _falhaRascunho = true;
+    } finally {
+      if (mounted) setState(() => _salvandoRascunho = false);
+    }
+  }
+
+  String _estadoRascunho() => jsonEncode([
+    _dadosCadastro(), _secaoProduto,
+    _imagensParaEnvio.map((i) => i.toJson()).toList(),
+  ]);
+
+  Widget _estadoDoRascunho() {
+    if (!_salvandoRascunho && _ultimoRascunho == null && !_falhaRascunho) {
+      return const SizedBox.shrink();
+    }
+    return Semantics(liveRegion: true, child: Text(context.t(
+      _salvandoRascunho ? 'produto.sections.draftSaving' :
+      _falhaRascunho ? 'produto.sections.draftFailed' :
+      'produto.sections.draftSaved')));
+  }
   late String _estadoInicial;
   late List<ProdutoImagemModel> _fotosIniciais;
 
-  bool get _ocupadoNaSaida => _isLoading ||
+  bool get _ocupadoNaSaida => _isLoading || _salvandoRascunho ||
       _imagemSlots.any((slot) => slot.isLoading);
 
   Map<String, dynamic> _dadosCadastro() => {
@@ -1128,14 +1172,15 @@ class _CadastroProdutoMobileScreenState
     return false;
   }
 
-  Future<void> _guardar(String nome) async {
-    if (!mounted || _isModoEdicao || _ocupadoNaSaida || nome.isEmpty) {
+  Future<void> _guardar(String nome, {bool automatico = false}) async {
+    if (!mounted || _isModoEdicao || (!automatico && _ocupadoNaSaida) || nome.isEmpty) {
       throw StateError('draft.unavailable');
     }
-    if (_nomeController.text.trim() != nome) _nomeController.text = nome;
-    if (!_validarTamanhos()) throw StateError('draft.invalid');
+    if (!automatico && _nomeController.text.trim() != nome) _nomeController.text = nome;
+    if (!automatico && !_validarTamanhos()) throw StateError('draft.invalid');
     await _guardarOriginais();
     final dados = _dadosCadastro()
+      ..['secaoProduto'] = _secaoProduto
       ..['imagens'] = _imagensParaEnvio.map((i) => i.toJson()).toList();
     final resposta = await _produtoService.catalogo('rascunhos', metodo: 'POST', dados: {
       'id': _rascunho, 'tipo': _tipoSelecionado, 'etapa': _etapaAtual,
@@ -1184,6 +1229,8 @@ class _CadastroProdutoMobileScreenState
         _tipoCadastro = _progressivo ? 'COMPLETO' : d['modo'];
         _avancado = _cadastroCompleto || d['avancado']==true;
         _etapaAtual = _progressivo ? 0 : r['etapa'];
+        final secao = d['secaoProduto'];
+        _secaoProduto = secao is int && secao >= 0 && secao < 7 ? secao : 0;
         _jornadaIniciada = true;
         _seletorTipoCadastroExpandido = false;
         _ativo = d['ativo']; _favorito = d['favorito']; _disponivelParaCatalogo = d['catalogo'];
@@ -1201,6 +1248,11 @@ class _CadastroProdutoMobileScreenState
         _alterado = false;
       });
       _marcarInicio();
+      _ultimoRascunho = _estadoRascunho();
+      _falhaRascunho = false;
+      if (_progressivo) WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _irParaSecao(_secaoProduto);
+      });
       _carregarCategoriasCatalogo();
     } on Exception { _notificar('retry'); }
   }
@@ -1216,10 +1268,15 @@ class _CadastroProdutoMobileScreenState
           context: context,
           web: false,
           nome: _nomeController.text,
-          etapa: _rotulosEtapas[_etapaAtual],
+          etapa: _progressivo ? _secoesProduto[_secaoProduto] : _rotulosEtapas[_etapaAtual],
           rotuloNome: _servicoAtual ? _rotulo('serviceName') : context.t('six.exit.name'),
           direto: direto,
           salvar: _isModoEdicao ? null : _guardar,
+          descartar: _rascunho == null ? null : () async {
+            await _produtoService.catalogo('rascunhos/$_rascunho', metodo: 'DELETE');
+            _rascunho = null;
+            _ultimoRascunho = null;
+          },
         );
         if (!mounted || !sair) return;
       }
@@ -1265,7 +1322,7 @@ class _CadastroProdutoMobileScreenState
         for (final slot in _imagemSlots) { slot.reset(); }
         codigoAlterado('');
         setState(() {
-          _rascunho = null; _etapaAtual = 0; _entrada = false; _ativo = true;
+          _rascunho = null; _ultimoRascunho = null; _falhaRascunho = false; _secaoProduto = 0; _etapaAtual = 0; _entrada = false; _ativo = true;
           _favorito = false; _disponivelParaCatalogo = false; _produtoTemComissaoEspecial = false;
           _categoriaSelecionadaId = null; _categoriaSelecionadaNome = null;
           _nomeIgual = null; _erroSku = null; _herdar = true; _revisando = false;
@@ -1364,6 +1421,7 @@ class _CadastroProdutoMobileScreenState
     _nomeController.addListener((){if(mounted)setState(()=>_sugestoes=[]);});
     _iniciarCatalogo();
     _marcarInicio();
+    _timerRascunho = Timer.periodic(const Duration(seconds: 15), (_) => _autoGuardar());
     carregarUnidades();
     _carregarCategoriasCatalogo();
 
@@ -1374,6 +1432,7 @@ class _CadastroProdutoMobileScreenState
 
   @override
   void dispose() {
+    _timerRascunho?.cancel();
     _conteudoDigital.dispose();
     _focoSku.dispose();
     _focoNome.dispose();
@@ -3940,12 +3999,23 @@ class _CadastroProdutoMobileScreenState
       return [
         if (!_isModoEdicao && !_alterado) TextButton.icon(onPressed: _recuperar,
           icon: const Icon(Icons.history), label: Text(_rotulo('drafts'))),
-        _secaoAncorada(0, [_buildDadosPrincipaisCard(),
+        _secaoAncorada(0, [_estadoDoRascunho(), _buildDadosPrincipaisCard(),
                 if (_pode('CUSTO_VER')) ProdutoMarkup(custo: _valorCustoController,
                   venda: _precoVendaController, formato: _numberFormat()),
+                OutlinedButton.icon(onPressed: () => _irParaSecao(2),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(context.t('produto.sections.photos'))),
                 _estruturaProduto(),
               ]),
-        _secaoAncorada(1, [_comercialCatalogo(incluirEstoque: false)]),
+        _secaoAncorada(1, [_comercialCatalogo(incluirEstoque: false),
+                  if (_isModoEdicao) OutlinedButton.icon(
+                    onPressed: _ocupadoNaSaida ? null : () => mostrarHistoricoComercialProduto(context,
+                      carregar: () => _produtoService.catalogo('historico/${widget.produtoParaEdicao!.id}',
+                        consulta: const {'comercial': 'true'}),
+                      verCusto: _pode('CUSTO_VER')),
+                    icon: const Icon(Icons.history),
+                    label: Text(context.t('produto.sections.history'))),
+                ]),
         _secaoAncorada(2, [
           _buildFotoCard(),
           ValueListenableBuilder(valueListenable: _nomeController,
@@ -3967,11 +4037,15 @@ class _CadastroProdutoMobileScreenState
               for (final k in _extras.keys) _lista(k)])),
         ]),
         _secaoAncorada(5, [
-          _expansivel('produto.journey.fiscalTitle', _buildDadosFiscaisCard()),
+          if (context.watch<LocaleSettingsProvider>().countryCode.toUpperCase() == 'BR' ||
+                    _situacaoSecaoProduto(5) != null)
+                  _expansivel('produto.journey.fiscalTitle', _buildDadosFiscaisCard()),
+                else Text(context.t('produto.sections.fiscalNotApplicable')),
         ]),
         _secaoAncorada(6, [
           _regrasDoItem(_expansivel('produto.journey.operationalRulesTitle',
               _buildRegrasOperacionaisCard())),
+          _buildReviewCard(),
         ]),
       ];
     }

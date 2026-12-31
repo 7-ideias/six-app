@@ -35,6 +35,16 @@ Registro de escopo para ambos os repositórios. A implementação está em andam
 | 29 C | Adaptação, acessibilidade, temas e preferências | parcial: semântica de títulos, movimento reduzido, seletor responsivo; testes pendentes |
 | 30 C | Configuração empresa + usuário e CIDA trilingue | parcial: documentação CIDA atualizada só para navegação disponível; novas preferências pendentes |
 
+## Etapa complementar (31/12/2026)
+
+- 11: atalho de identificação para seção Fotos; API/galeria existentes preservadas, sem homologação.
+- 16: consulta sob demanda de preço/custo; filtro no backend e na interface de acordo com CUSTO_VER.
+- 23: campos fiscais brasileiros vazios não aparecem em empresas de outros países; dados legados não são ocultados quando preenchidos.
+- 25: rascunho automático a cada 15 segundos para cadastro normal de produto com nome e alterações, sem salvar produto definitivo; restauração da seção, sinalização de sucesso/falha e descarte explícito. Backend não reabre rascunhos excluídos. Ainda falta homologar concorrência de sessões e cadastros especiais.
+- 26: revisão existente também no final do formulário progressivo mobile; revisão diferencial integral pendente.
+- Testes escritos: filtro de histórico comercial, traduções e renderização de campos autorizados. Não executados neste ambiente.
+- UX aplicada nesta etapa: Jakob (fluxos existentes), Fitts (atalho Fotos), Tesler (rascunho separado de cadastro definitivo), Hick e divulgação progressiva (histórico sob demanda, fiscal regional), prevenção de erros e feedback de salvamento. Aplicação não implica conformidade comprovada.
+
 ## Validação
 
 - Flutter: teste de prévia/recorte, traduções, navegação nos dois layouts, dados mantidos ao trocar seção, permissões, temas claro/escuro, teclado e tamanhos de tela.

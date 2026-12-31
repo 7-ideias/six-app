@@ -13,6 +13,7 @@ void main() {
       String nome = 'Tela OLED',
       bool direto = false,
       Future<void> Function(String)? salvar,
+      Future<void> Function()? descartar,
     }) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = web ? const Size(1024, 700) : const Size(340, 660);
@@ -30,6 +31,7 @@ void main() {
               rotuloNome: 'Product name',
               direto: direto,
               salvar: salvar,
+              descartar: descartar,
             );
             if (context.mounted && sair) {
               ScaffoldMessenger.of(context).showSnackBar(
@@ -105,6 +107,22 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Exit without saving'));
+      await tester.pumpAndSettle();
+      expect(find.text('closed'), findsOneWidget);
+    });
+
+    testWidgets('$plataforma: descarte aguarda exclusão do rascunho automático', (tester) async {
+      final exclusao = Completer<void>();
+      var chamadas = 0;
+      await abrir(tester, descartar: () {
+        chamadas++;
+        return exclusao.future;
+      });
+      await tester.tap(find.text('Exit without saving'));
+      await tester.pump();
+      expect(chamadas, 1);
+      expect(find.text('closed'), findsNothing);
+      exclusao.complete();
       await tester.pumpAndSettle();
       expect(find.text('closed'), findsOneWidget);
     });

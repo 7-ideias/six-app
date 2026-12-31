@@ -5,7 +5,8 @@ void main() {
   test('sete seções e seletor estão traduzidos nos três idiomas', () {
     const keys = ['title', 'identification', 'commercial', 'photos',
       'stock', 'details', 'fiscal', 'settings', 'stockDisabled', 'nameEntered', 'priceMissing', 'photoCount',
-      'inherited', 'custom', 'dataEntered'];
+      'inherited', 'custom', 'dataEntered', 'draftSaving', 'draftSaved', 'draftFailed',
+      'history', 'historyEmpty', 'fiscalNotApplicable'];
     for (final idioma in ['pt', 'en', 'es']) {
       for (final chave in keys) {
         expect(interfaceMessages[idioma]?['produto.sections.$chave'],
