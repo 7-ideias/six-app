@@ -1,6 +1,13 @@
 // Local fallback for offline sessions. Server catalogs take priority.
 const interfaceMessages = <String, Map<String, String>>{
   'pt': {
+    'auth.google.G01': 'Não foi possível iniciar o login. Verifique a conexão.',
+    'auth.google.G02': 'O Google não concluiu a autorização. Tente novamente.',
+    'auth.google.G03': 'Não foi possível carregar sua conta no SixoApp.',
+    'auth.google.G04': 'Não foi possível salvar a sessão neste aparelho.',
+    'auth.google.G05': 'Não foi possível abrir seu comércio. Tente novamente.',
+    'auth.google.fresh': 'A autorização não foi concluída. Tente de novo em uma sessão privada.',
+    'auth.google.retry': 'Tentar novamente',
     'session.title': 'Sua sessão expirou',
     'session.detail': 'Confirme sua senha para continuar de onde parou.',
     'session.password': 'Senha',
@@ -226,6 +233,13 @@ const interfaceMessages = <String, Map<String, String>>{
     'cashAge.visible': 'Movimentações encontradas · {n}',
   },
   'en': {
+    'auth.google.G01': 'Unable to start sign-in. Check your connection.',
+    'auth.google.G02': 'Google authorization did not complete. Try again.',
+    'auth.google.G03': 'Unable to load your SixoApp account.',
+    'auth.google.G04': 'Unable to save the session on this device.',
+    'auth.google.G05': 'Unable to open your business. Try again.',
+    'auth.google.fresh': 'Authorization did not complete. Try again in a private session.',
+    'auth.google.retry': 'Try again',
     'session.title': 'Your session expired',
     'session.detail': 'Confirm your password to pick up where you left off.',
     'session.password': 'Password',
@@ -1356,6 +1370,13 @@ const interfaceMessages = <String, Map<String, String>>{
     "regionalizacao.salvarRegionalizacao": "Salvar regionalização",
   },
   'es': {
+    'auth.google.G01': 'No se pudo iniciar sesión. Revisa tu conexión.',
+    'auth.google.G02': 'La autorización de Google no se completó. Inténtalo de nuevo.',
+    'auth.google.G03': 'No se pudo cargar tu cuenta de SixoApp.',
+    'auth.google.G04': 'No se pudo guardar la sesión en este dispositivo.',
+    'auth.google.G05': 'No se pudo abrir tu negocio. Inténtalo de nuevo.',
+    'auth.google.fresh': 'No se completó la autorización. Inténtalo en una sesión privada.',
+    'auth.google.retry': 'Reintentar',
     'session.title': 'Tu sesión ha caducado',
     'session.detail': 'Confirma tu contraseña para seguir donde lo dejaste.',
     'session.password': 'Contraseña',

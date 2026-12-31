@@ -15,11 +15,24 @@ class SessionRecovery {
   final surfaces = <Object>{};
   final Object _validation = Object();
   int generation = 0;
+  bool _signingIn = false;
+  bool get signingIn => _signingIn;
+
+  // The external browser can resume the app before the new session is saved.
+  Future<T> interactiveLogin<T>(Future<T> Function() operation) async {
+    if (_signingIn || blocked.value) throw StateError('Login unavailable');
+    _signingIn = true;
+    try {
+      return await operation();
+    } finally {
+      _signingIn = false;
+    }
+  }
 
   bool get deniesAccess => blocked.value && Zone.current[_validation] != generation;
 
   void invalidate() {
-    if (surfaces.isEmpty || blocked.value) return;
+    if (_signingIn || surfaces.isEmpty || blocked.value) return;
     generation++;
     blocked.value = true;
   }

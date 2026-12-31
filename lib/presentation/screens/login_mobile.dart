@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import '../../core/services/mobile_oidc_auth_service.dart' show MobileLoginFailure;
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:flutter/material.dart';
 import 'package:sixpos/design_system/themes/six_mobile_color_scheme.dart';
@@ -251,16 +253,25 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
     setState(() => _loginErrorMessage = null);
   }
 
-  Future<void> _loginWithGoogle() async {
+  Future<void> _loginWithGoogle({bool isolated = false}) async {
     if (_isLoading) return;
     setState(() => _isLoading = true);
+    FocusScope.of(context).unfocus();
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    var stage = 'G01';
     try {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
       await _authService.loginWithGoogle(
+        isolated: isolated,
         intent: GoogleAuthIntent.login,
         idioma: _languageTag,
       );
       if (!mounted) return;
+      stage = 'G05';
       await _afterInteractiveLogin();
+    } on MobileLoginFailure catch (failure) {
+      if (mounted) _showGoogleFailure(failure, isolated);
     } on GoogleAuthException catch (error) {
       if (!mounted) return;
       if (error.code == GoogleAuthErrorCode.cancelledByUser) return;
@@ -274,17 +285,27 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
       }
       _showSnack(_googleMessage(error));
     } catch (_) {
-      if (mounted) {
-        _showSnack(
-          context.t(
-            'auth.googleLoginError',
-            fallback: 'Não foi possível concluir o login com Google.',
-          ),
-        );
-      }
+      if (mounted) _showGoogleFailure(MobileLoginFailure(stage), isolated);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _showGoogleFailure(MobileLoginFailure failure, bool isolated) {
+    debugPrint('[GoogleLogin] stage=${failure.stage} http=${failure.status ?? '-'}');
+    final fresh = !isolated && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS &&
+        failure.stage == 'G02';
+    final key = fresh ? 'auth.google.fresh' : 'auth.google.${failure.stage}';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('${context.t(key)} (${failure.stage})'),
+      duration: const Duration(seconds: 8),
+      action: fresh ? SnackBarAction(
+        label: context.t('auth.google.retry'),
+        onPressed: () {
+          if (mounted) _loginWithGoogle(isolated: true);
+        },
+      ) : null,
+    ));
   }
 
   Future<void> _loginWithBiometrics() async {
@@ -674,7 +695,7 @@ class _LoginPageMobileState extends State<LoginPageMobile> {
                     'auth.mobileLogin.continueWithGoogle',
                     fallback: _localized(pt: 'Continuar com Google', en: 'Continue with Google', es: 'Continuar con Google'),
                   )),
-                  onPressed: _isLoading ? null : _loginWithGoogle,
+                  onPressed: _isLoading ? null : () => _loginWithGoogle(),
                   icon: const SixoAppGoogleGlyph(),
                 ),
               ),
