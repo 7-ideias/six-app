@@ -111,6 +111,9 @@ void main() {
           findsOneWidget,
         );
         await tester.pumpAndSettle(const Duration(milliseconds: 1000));
+        expect(find.text('Fechar'), findsNothing);
+        expect(find.text('Abrir').hitTestable(), findsOneWidget);
+        expect(service.keys, hasLength(1));
         expect(tester.takeException(), isNull);
       },
     );

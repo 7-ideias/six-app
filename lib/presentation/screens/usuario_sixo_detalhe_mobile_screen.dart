@@ -1,21 +1,33 @@
-import '../../l10n/directory_text.dart';
-import '../components/mobile/admin_account_card.dart';
-import '../../l10n/admin_password_reset_texts.dart';
-import '../components/mobile/six_mobile_password_reset_sheet.dart';
-import '../../l10n/billing_texts.dart';
-import 'billing_access_mobile_screen.dart';
-import '../../l10n/storage_texts.dart';
-import '../../data/models/storage_company.dart';
-import 'storage_usage_mobile_screen.dart';
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../components/mobile/agenda_email_reenvio_mobile_button.dart';
 import '../../core/services/admin_portal_service.dart';
+import '../../data/models/storage_company.dart';
 import '../../design_system/themes/six_mobile_color_scheme.dart';
 import '../../design_system/themes/six_mobile_palette.dart';
+import '../../l10n/admin_password_reset_texts.dart';
+import '../../l10n/billing_texts.dart';
+import '../../l10n/directory_text.dart';
 import '../../l10n/six_i18n.dart';
+import '../../l10n/storage_texts.dart';
+import '../../providers/colaborador_autorizacoes_provider.dart';
+import '../../providers/locale_settings_provider.dart';
+
+import '../components/directory_controls.dart';
+import '../components/directory_detail_fields.dart';
+import '../components/mobile/admin_account_card.dart';
+import '../components/mobile/agenda_email_reenvio_mobile_button.dart';
+import '../components/mobile/directory_comparison.dart';
 import '../components/mobile/six_mobile_page_shell.dart';
+import '../components/mobile/six_mobile_password_reset_sheet.dart';
+import '../components/ultimo_login_pill.dart';
+
+import '../controllers/sixo_directory.dart';
+import '../controllers/sixo_user_detail.dart';
+
+import 'billing_access_mobile_screen.dart';
+import 'storage_usage_mobile_screen.dart';
+import 'usuario_sixo_onboarding_mobile_dialog.dart';
 
 class UsuarioSixoDetalheMobileScreen extends StatefulWidget {
   const UsuarioSixoDetalheMobileScreen({
@@ -37,160 +49,85 @@ class _UsuarioSixoDetalheMobileScreenState
   late final AdminPortalService _service =
       widget.service ?? AdminPortalService();
 
-  AdminUsuarioDetalhe? _detail;
-  bool _loading = true;
-  bool _loadFailed = false;
-  bool _updatingOnboarding = false;
   bool _resettingPassword = false;
   bool _defaultPasswordResetOpen = false;
+  bool _authorized = false;
+  late SixoUserDetail _model;
+  AdminUsuarioDetalhe? get _detail => _model.detail;
 
   @override
-  void initState() {
-    super.initState();
-    _load(refresh: false);
-  }
-
-  late List<AdminCommerce> accounts = widget.usuario.admins;
-  Future<void> _refreshAccounts() async {
-    if (!mounted) return;
-    try {
-      final users = await _service.listarUsuariosSixo();
-      if (!mounted) return;
-      setState(
-        () =>
-            accounts =
-                users
-                    .firstWhere(
-                      (u) => u.identificador == widget.usuario.identificador,
-                    )
-                    .admins,
-      );
-    } catch (_) {
-      if (mounted) setState(() => _loadFailed = true);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final allowed =
+        Provider.of<ColaboradorAutorizacoesProvider>(context).ehSuperUsuario;
+    if (_authorized == allowed) return;
+    _authorized = allowed;
+    if (allowed) {
+      _model =
+          SixoUserDetail(widget.usuario, _service)
+            ..load(refresh: false)
+            ..addListener(_changed);
+    } else {
+      _model.dispose();
     }
   }
 
-  Future<void> _load({bool refresh = true}) async {
-    setState(() {
-      _loading = true;
-      _loadFailed = false;
-    });
-    try {
-      if (refresh) await _refreshAccounts();
-      if (!mounted) return;
-      final AdminUsuarioDetalhe detail = await _service.buscarUsuarioSixo(
-        widget.usuario.identificador,
-      );
-      if (!mounted) return;
-      setState(() {
-        _detail = detail;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _loadFailed = true;
-        _loading = false;
-      });
-    }
+  void _changed() => setState(() {});
+
+  @override
+  void dispose() {
+    if (_authorized) _model.dispose();
+    super.dispose();
   }
+
+  bool _updatingOnboarding = false;
 
   Future<void> _changeOnboarding() async {
-    final AdminUsuarioDetalhe? detail = _detail;
+    final detail = _detail;
     if (detail == null || _updatingOnboarding) return;
-    final bool novoValor = !detail.fezOnboardingInicial;
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          icon: Icon(
-            novoValor ? Icons.task_alt_rounded : Icons.restart_alt_rounded,
-          ),
-          title: Text(
-            novoValor
-                ? context.t(
-                  'usuariosSixo.onboarding.completeTitle',
-                  fallback: 'Marcar onboarding como concluído?',
-                )
-                : context.t(
-                  'usuariosSixo.onboarding.resetTitle',
-                  fallback: 'Solicitar novo onboarding?',
-                ),
-          ),
-          content: Text(
-            novoValor
-                ? context.t(
-                  'usuariosSixo.onboarding.completeMessage',
-                  fallback:
-                      'O usuário deixará de ver o onboarding inicial nos próximos acessos.',
-                )
-                : context.t(
-                  'usuariosSixo.onboarding.resetMessage',
-                  fallback:
-                      'No próximo acesso, o usuário deverá confirmar novamente seus dados iniciais antes de entrar no sistema.',
-                ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(context.t('common.cancel', fallback: 'Cancelar')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(
-                novoValor
-                    ? context.t(
-                      'usuariosSixo.onboarding.completeAction',
-                      fallback: 'Marcar como concluído',
-                    )
-                    : context.t(
-                      'usuariosSixo.onboarding.resetAction',
-                      fallback: 'Refazer onboarding',
-                    ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-    if (confirmed != true || !mounted) return;
-
+    final model = _model;
     setState(() => _updatingOnboarding = true);
     try {
-      final AdminUsuarioDetalhe updated = await _service
-          .atualizarOnboardingInicial(
-            idUsuario: detail.identificador,
-            fezOnboardingInicial: novoValor,
-          );
-      if (!mounted) return;
-      setState(() {
-        _detail = updated;
-        _updatingOnboarding = false;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.t(
-              'usuariosSixo.onboarding.successMessage',
-              fallback: 'A nova regra já valerá no próximo acesso do usuário.',
-            ),
-          ),
-        ),
+      await showUsuarioSixoOnboardingMobileDialog(
+        context: context,
+        nomeUsuario: detail.nomeExibicao,
+        valorAtual: detail.fezOnboardingInicial,
+        onConfirm: model.changeOnboarding,
       );
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _updatingOnboarding = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.t(
-              'usuariosSixo.onboarding.errorMessage',
-              fallback: 'Não foi possível atualizar. Tente novamente.',
-            ),
-          ),
-        ),
-      );
+    } finally {
+      if (mounted) setState(() => _updatingOnboarding = false);
     }
+  }
+
+  Future<void> _openBilling(String id, String name) async {
+    if (!_authorized || id.trim().isEmpty) return;
+    final model = _model;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder:
+            (_) => BillingAccessMobileScreen(
+              companyId: id,
+              companyName: name,
+              admin: true,
+            ),
+      ),
+    );
+    await model.refreshAccounts();
+  }
+
+  Future<void> _openStorage(String id, String name) async {
+    if (!_authorized || id.trim().isEmpty) return;
+    final model = _model;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder:
+            (_) => StorageUsageMobileScreen(
+              adminCompanyId: id,
+              companyLabel: name,
+            ),
+      ),
+    );
+    await model.refreshAccounts();
   }
 
   Future<void> _resetDefaultPassword() async {
@@ -294,18 +231,31 @@ class _UsuarioSixoDetalheMobileScreenState
 
   @override
   Widget build(BuildContext context) {
+    if (!_authorized) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: Text(
+            context.t(
+              'usuariosSixo.forbiddenTitle',
+              fallback: 'Acesso exclusivo para SUPER',
+            ),
+          ),
+        ),
+      );
+    }
     return SixMobilePageShell(
       title: context.t(
         'usuariosSixo.detail.title',
         fallback: 'Detalhes do usuário',
       ),
-      backgroundColor: SixMobilePalette.backgroundLight,
-      primaryColor: SixMobilePalette.primaryLight,
-      secondaryColor: SixMobilePalette.secondaryLight,
-      accentColor: SixMobilePalette.accentLight,
+      backgroundColor: context.sixMobileColors.background,
+      primaryColor: context.sixMobileColors.primary,
+      secondaryColor: context.sixMobileColors.secondary,
+      accentColor: context.sixMobileColors.accent,
       actions: <Widget>[
         IconButton(
-          onPressed: _loading ? null : _load,
+          onPressed: _model.loading ? null : _model.load,
           tooltip: context.t('common.refresh', fallback: 'Atualizar'),
           icon: const Icon(Icons.refresh_rounded),
         ),
@@ -325,7 +275,7 @@ class _UsuarioSixoDetalheMobileScreenState
     ScrollController scrollController,
     double topInset,
   ) {
-    if (_loading) {
+    if (_model.loading) {
       return ListView(
         controller: scrollController,
         padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 32),
@@ -338,7 +288,7 @@ class _UsuarioSixoDetalheMobileScreenState
         ],
       );
     }
-    if (_loadFailed || _detail == null) {
+    if (_model.failed || _detail == null) {
       return ListView(
         controller: scrollController,
         padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 32),
@@ -348,18 +298,22 @@ class _UsuarioSixoDetalheMobileScreenState
               'usuariosSixo.detail.loadError',
               fallback: 'Não foi possível carregar os detalhes.',
             ),
-            onRetry: _load,
+            onRetry: _model.load,
           ),
         ],
       );
     }
 
     final AdminUsuarioDetalhe detail = _detail!;
+    final accounts = _model.user.admins;
+    final companies = StorageCompany.fromUser(detail);
     return ListView(
       controller: scrollController,
       padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 32),
       children: <Widget>[
         _MobileUserHero(detail: detail),
+        const SizedBox(height: 10),
+        _MobileUserSummary(_model),
         const SizedBox(height: 12),
         _MobileOnboardingCard(
           complete: detail.fezOnboardingInicial,
@@ -368,6 +322,7 @@ class _UsuarioSixoDetalheMobileScreenState
         ),
         const SizedBox(height: 12),
         AgendaEmailReenvioMobileButton(
+          closeOnSuccess: true,
           service: _service,
           idUsuario: detail.identificador,
         ),
@@ -392,28 +347,16 @@ class _UsuarioSixoDetalheMobileScreenState
           onPressed: _resetPassword,
         ),
         const SizedBox(height: 12),
-        for (final company in StorageCompany.fromUser(detail))
+        for (final company in companies)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: OutlinedButton.icon(
               icon: const Icon(Icons.lock_open_outlined),
               label: Text('${billingText(context, 'title')} · ${company.name}'),
-              onPressed:
-                  () => Navigator.of(context)
-                      .push(
-                        MaterialPageRoute<void>(
-                          builder:
-                              (_) => BillingAccessMobileScreen(
-                                companyId: company.id,
-                                companyName: company.name,
-                                admin: true,
-                              ),
-                        ),
-                      )
-                      .then((_) => _refreshAccounts()),
+              onPressed: () => _openBilling(company.id, company.name),
             ),
           ),
-        for (final (index, company) in StorageCompany.fromUser(detail).indexed)
+        for (final (index, company) in companies.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: OutlinedButton.icon(
@@ -427,30 +370,30 @@ class _UsuarioSixoDetalheMobileScreenState
                 '${storageText(context, 'view')} · ${company.name.isEmpty ? '${storageText(context, 'company')} ${index + 1}' : company.name}',
               ),
               onPressed:
-                  () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder:
-                          (_) => StorageUsageMobileScreen(
-                            adminCompanyId: company.id,
-                            companyLabel:
-                                company.name.isEmpty
-                                    ? '${storageText(context, 'company')} ${index + 1}'
-                                    : company.name,
-                          ),
-                    ),
+                  () => _openStorage(
+                    company.id,
+                    company.name.isEmpty
+                        ? '${storageText(context, 'company')} ${index + 1}'
+                        : company.name,
                   ),
             ),
           ),
         Text(
-          directoryText(
-            context,
-            accounts.isEmpty ? 'noBusiness' : 'businesses',
-          ),
+          accounts.isEmpty
+              ? directoryText(context, 'noBusiness')
+              : '${directoryText(context, "businesses")} · ${context.watch<LocaleSettingsProvider>().formatInteger(accounts.length)}',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 10),
+        if (accounts.length > 1) DirectoryComparison(accounts),
         for (final account in accounts)
-          AdminAccountCard(account, _refreshAccounts),
+          AdminAccountCard(
+            account,
+            _model.refreshAccounts,
+            key: account.id.trim().isEmpty ? null : ValueKey(account.id),
+            onBilling: (a) => _openBilling(a.id, a.name),
+            onStorage: (a) => _openStorage(a.id, a.name),
+          ),
       ],
     );
   }
@@ -478,7 +421,7 @@ class _MobileUserHero extends StatelessWidget {
         children: <Widget>[
           CircleAvatar(
             radius: 28,
-            backgroundColor: Colors.white.withValues(alpha: 0.14),
+            backgroundColor: colors.onPrimary.withValues(alpha: 0.14),
             foregroundColor: colors.onPrimary,
             child: const Icon(Icons.person_rounded, size: 29),
           ),
@@ -498,8 +441,6 @@ class _MobileUserHero extends StatelessWidget {
                 const SizedBox(height: 5),
                 Text(
                   detail.identificador,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colors.heroSupportingText,
                     fontSize: 11,
@@ -508,6 +449,7 @@ class _MobileUserHero extends StatelessWidget {
               ],
             ),
           ),
+          DirectoryCopyButton('id', detail.identificador, colors.onPrimary),
         ],
       ),
     );
@@ -542,7 +484,12 @@ class _MobileOnboardingCard extends StatelessWidget {
             children: <Widget>[
               Icon(
                 complete ? Icons.check_circle_rounded : Icons.pending_rounded,
-                color: complete ? colors.accent : const Color(0xFFD97706),
+                color:
+                    complete
+                        ? colors.accent
+                        : Theme.of(context).brightness == Brightness.dark
+                        ? SixMobilePalette.warningDark
+                        : SixMobilePalette.warningLight,
               ),
               const SizedBox(width: 9),
               Expanded(
@@ -645,7 +592,7 @@ class _MobilePasswordResetCard extends StatelessWidget {
                     Text(
                       context.t(
                         'usuariosSixo.passwordReset.title',
-                        fallback: 'Enviar recuperação',
+                        fallback: 'Recuperação de senha',
                       ),
                       style: TextStyle(
                         color: colors.titleText,
@@ -751,6 +698,101 @@ class _MobileDetailMessage extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MobileUserSummary extends StatelessWidget {
+  const _MobileUserSummary(this.model);
+
+  final SixoUserDetail model;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.sixMobileColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final success =
+        dark ? SixMobilePalette.successDark : SixMobilePalette.successLight;
+    final user = model.user;
+    final counts = model.counts;
+    Widget contact(String field, String value, IconData icon) => Row(
+      children: [
+        Icon(icon, size: 18, color: colors.mutedText),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            value.isEmpty ? directoryText(context, 'none') : value,
+            semanticsLabel:
+                '${directoryText(context, field)} · ${value.isEmpty ? directoryText(context, 'none') : value}',
+            style: TextStyle(color: colors.titleText, fontSize: 14),
+          ),
+        ),
+        if (value.isNotEmpty)
+          DirectoryCopyButton(field, value, colors.accent)
+        else
+          const SizedBox(height: 48),
+      ],
+    );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        color: colors.surface,
+        border: Border.all(color: colors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                DirectoryBadge(
+                  directoryText(context, user.isAdmin ? 'admin' : 'other'),
+                  colors.accent,
+                ),
+                UltimoLoginPill(
+                  ultimoLoginEm: user.ultimoLoginEm,
+                  hojeColor: success,
+                  recenteColor: colors.accent,
+                  antigoColor:
+                      dark
+                          ? SixMobilePalette.warningDark
+                          : SixMobilePalette.warningLight,
+                  semRegistroColor: colors.mutedText,
+                ),
+              ],
+            ),
+            contact('email', model.email, Icons.alternate_email_rounded),
+            contact('phone', model.phone, Icons.phone_outlined),
+            if (counts.isNotEmpty) ...[
+              Divider(height: 20, color: colors.border),
+              Wrap(
+                spacing: 6,
+                runSpacing: 8,
+                children: [
+                  for (final entry in counts.entries)
+                    DirectoryCount(
+                      entry.key,
+                      entry.value,
+                      entry.value == 0
+                          ? colors.mutedText
+                          : switch (entry.key) {
+                            'paid' => success,
+                            'unpaid' => colors.error,
+                            _ => colors.accent,
+                          },
+                      key: ValueKey(entry.key),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
