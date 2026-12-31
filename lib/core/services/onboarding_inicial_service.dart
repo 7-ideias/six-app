@@ -92,6 +92,30 @@ class OnboardingInicialService {
     return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
   }
 
+  Future<Map<String, dynamic>> extra(
+    String empresa,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? query,
+  }) async {
+    final revision = AuthService.sessionRevision;
+    final uri = Uri.parse('$_uri/$path').replace(queryParameters: query);
+    final headers = await _headers(
+      contentType: body != null,
+      empresaEsperada: empresa,
+    );
+    final response =
+        body == null
+            ? await _client.get(uri, headers: headers)
+            : await _client.put(uri, headers: headers, body: jsonEncode(body));
+    if (revision != AuthService.sessionRevision || response.statusCode != 200) {
+      throw OnboardingInicialException(statusCode: response.statusCode);
+    }
+    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+  }
+
+  void dispose() => _client.close();
+
   Future<Map<String, String>> _headers({
     required bool contentType,
     String? empresaEsperada,

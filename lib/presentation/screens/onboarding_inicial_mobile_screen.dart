@@ -112,9 +112,8 @@ class _OnboardingInicialMobileScreenState
     if (estado == null) return const SizedBox.shrink();
     if (estado.novoFluxo || _progressive) {
       _progressive = true;
-      return OnboardingProgressiveScreen(
+      return OnboardingProgressiveMobile(
         estado: estado,
-        web: false,
         onCompleted: () => widget.onCompleted(context),
       );
     }

@@ -114,9 +114,8 @@ class _OnboardingInicialWebPageState extends State<OnboardingInicialWebPage> {
     if (estado == null) return const SizedBox.shrink();
     if (estado.novoFluxo || _progressive) {
       _progressive = true;
-      return OnboardingProgressiveScreen(
+      return OnboardingProgressiveWeb(
         estado: estado,
-        web: true,
         onCompleted: widget.onCompleted,
       );
     }

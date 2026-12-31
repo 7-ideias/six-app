@@ -161,7 +161,7 @@ class _SuperPanelMobileScreenState extends State<SuperPanelMobileScreen> {
                                 ),
                           ),
                           const SizedBox(height: 16),
-                          superOnboardingButton(context, service: widget.service),
+                          superOnboardingMobileButton(context, service: widget.service),
                           const SizedBox(height: 16),
                           if (_controller.hasError &&
                               _controller.resumo != null) ...[

@@ -496,6 +496,17 @@ class AdminPortalService {
     };
   }
 
+  Future<Map<String, dynamic>> onboardingLembretes() =>
+      _onboarding('lembretes');
+  Future<Map<String, dynamic>> configurarOnboardingLembretes(
+    bool ativo,
+    int intervalo,
+    int maximo,
+  ) => _onboarding(
+    'lembretes',
+    body: {'ativo': ativo, 'intervaloHoras': intervalo, 'maximo': maximo},
+  );
+
   Future<Map<String, dynamic>> onboardingPolitica() => _onboarding('politica');
   Future<Map<String, dynamic>> onboardingMetricas() => _onboarding('metricas');
   Future<Map<String, dynamic>> onboardingCatalogo() => _onboarding('catalogo');

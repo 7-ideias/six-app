@@ -1,3 +1,10 @@
+import 'dart:async';
+import '../../core/services/onboarding_inicial_service.dart';
+import '../../core/services/visual_asset_sync_service.dart';
+import '../../data/models/pdv_selecao_assets.dart';
+import '../components/six_cached_network_image.dart';
+import 'subscription_web_page.dart';
+import 'subscription_mobile_screen.dart';
 import '../components/web/six_web_modal_route.dart';
 import '../../data/models/colaborador_convite_model.dart';
 import '../components/ai_assistant/ai_assistant_mobile_screen.dart';
@@ -24,24 +31,36 @@ import '../../design_system/themes/six_mobile_color_scheme.dart';
 
 /// A jornada nova é opt-in pelo servidor. O rascunho é a fonte de verdade
 /// para retomada, e os códigos de domínio não dependem do idioma.
-class OnboardingProgressiveScreen extends StatefulWidget {
+part 'onboarding_progressive_web.dart';
+part 'onboarding_progressive_mobile.dart';
+
+abstract class OnboardingProgressiveScreen extends StatefulWidget {
   const OnboardingProgressiveScreen({
     super.key,
     required this.estado,
-    required this.web,
     required this.onCompleted,
   });
   final OnboardingInicialModel estado;
-  final bool web;
   final VoidCallback onCompleted;
-
-  @override
-  State<OnboardingProgressiveScreen> createState() =>
-      _OnboardingProgressiveScreenState();
 }
 
-class _OnboardingProgressiveScreenState
+abstract class _OnboardingProgressiveScreenState
     extends State<OnboardingProgressiveScreen> {
+  String get platform;
+  double get illustrationHeight;
+  void _plans();
+  void _route();
+  void _clearRoute();
+  void _abrirCida();
+  Widget _select(
+    String label,
+    String value,
+    List<String> values,
+    ValueChanged<String> changed, {
+    String Function(String)? itemLabel,
+  });
+  Future<String?> _escolherOrigem();
+  Future<bool?> _confirmarCopia();
   static const etapas = [
     'language',
     'identity',
@@ -65,6 +84,72 @@ class _OnboardingProgressiveScreenState
   final _fuso = TextEditingController();
   final _apelidoKey = GlobalKey<FormFieldState<String>>();
   final _perfilService = PerfilNegocioService();
+  final _extraService = OnboardingInicialService();
+  StreamSubscription<void>? _assetUpdates;
+  Map<String, String> _imagens = {};
+  int _assetRequest = 0;
+  bool? _reminderOff;
+  bool _reminderBusy = false;
+
+  Future<void> _loadExtras() async {
+    final id = _empresaId;
+    if (id == null) return;
+    final request = ++_assetRequest;
+    try {
+      final result = await _extraService.extra(
+        id,
+        'imagens',
+        query: {'plataforma': platform},
+      );
+      if (mounted && request == _assetRequest && id == _empresaId) {
+        setState(
+          () =>
+              _imagens = pdvSelecaoUrls(
+                result,
+                keys: etapas.map((e) => e.toUpperCase()).toList(),
+              ),
+        );
+      }
+    } catch (_) {}
+    if (_reminderOff == null) {
+      try {
+        final result = await _extraService.extra(id, 'lembretes');
+        if (mounted && id == _empresaId)
+          setState(() => _reminderOff = result['desativado'] == true);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _setReminder(bool off) async {
+    final id = _empresaId;
+    if (id == null) return;
+    setState(() => _reminderBusy = true);
+    try {
+      final result = await _extraService.extra(
+        id,
+        'lembretes',
+        body: {'desativado': off},
+      );
+      if (mounted && id == _empresaId)
+        setState(() => _reminderOff = result['desativado'] == true);
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                'Não foi possível salvar a preferência.',
+                'Could not save preference.',
+                'No se pudo guardar la preferencia.',
+              ),
+            ),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _reminderBusy = false);
+    }
+  }
+
   final Map<String, Set<String>> _especialidades = {};
   final Map<String, Set<String>> _personalizadas = {};
   final Set<String> _atividades = {};
@@ -128,6 +213,15 @@ class _OnboardingProgressiveScreenState
   @override
   void initState() {
     super.initState();
+    _assetUpdates = VisualAssetSyncService.instance.changes.listen(
+      (_) => unawaited(_loadExtras()),
+    );
+    unawaited(
+      VisualAssetSyncService.instance.initialize().then<void>(
+        (_) {},
+        onError: (Object _) {},
+      ),
+    );
     final estado = widget.estado;
     final draft = estado.rascunho;
     final dados = (draft?['dados'] as Map?)?.cast<String, dynamic>();
@@ -209,6 +303,7 @@ class _OnboardingProgressiveScreenState
         throw StateError('CONTEXTO_EMPRESA_ALTERADO');
       }
       _empresaId = id;
+      unawaited(_loadExtras());
       final perfil = await _perfilService.buscar(id);
       final catalogo = await _perfilService.catalogo(id);
       if (!mounted) return;
@@ -243,10 +338,6 @@ class _OnboardingProgressiveScreenState
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  void _route() {
-    if (widget.web) setOnboardingBrowserStep(etapas[_etapa]);
   }
 
   Map<String, dynamic> _region() {
@@ -442,40 +533,8 @@ class _OnboardingProgressiveScreenState
     }
   }
 
-  void _abrirCida() {
-    if (widget.web) {
-      showSixWebDialog<void>(
-        context: context,
-        builder:
-            (dialogContext) => Dialog(
-              child: SizedBox(
-                width: 520,
-                height: 640,
-                child: AiAssistantPanel(
-                  modulo: 'onboarding',
-                  telaAtual: 'onboarding/${etapas[_etapa]}',
-                  onClose: () => Navigator.of(dialogContext).pop(),
-                ),
-              ),
-            ),
-      );
-    } else {
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: Colors.transparent,
-        builder:
-            (_) => AiAssistantMobileScreen(
-              modulo: 'onboarding',
-              telaAtual: 'onboarding/${etapas[_etapa]}',
-            ),
-      );
-    }
-  }
-
   void _exit() {
-    if (widget.web) setOnboardingBrowserStep(null);
+    _clearRoute();
     final provider = context.read<OnboardingInicialProvider>();
     widget.onCompleted();
     provider.mostrarSucesso(false);
@@ -486,21 +545,18 @@ class _OnboardingProgressiveScreenState
     for (final c in [_nome, _apelido, _empresa, _busca, _pais, _moeda, _fuso]) {
       c.dispose();
     }
+    _assetUpdates?.cancel();
+    _extraService.dispose();
     _perfilService.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final surface =
-        widget.web
-            ? WebThemeTokens.of(context).surfaceElevated
-            : context.sixMobileColors.surface;
+  Widget _buildCard(Color surface, double padding) {
     final content = Material(
       color: surface,
       borderRadius: BorderRadius.circular(22),
       child: Padding(
-        padding: EdgeInsets.all(widget.web ? 28 : 18),
+        padding: EdgeInsets.all(padding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -528,7 +584,43 @@ class _OnboardingProgressiveScreenState
               child: ListView(
                 key: ValueKey(_etapa),
                 children: [
+                  if (_imagens[etapas[_etapa].toUpperCase()]
+                      case final String url)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: SixCachedNetworkImage(
+                          key: ValueKey(url),
+                          imageUrl: url,
+                          height: illustrationHeight,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
                   _content(),
+                  if (_etapa < 6 && _reminderOff != null)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: !_reminderOff!,
+                      onChanged: _reminderBusy ? null : (v) => _setReminder(!v),
+                      title: Text(
+                        tr(
+                          'Lembretes da CIDA',
+                          'CIDA reminders',
+                          'Recordatorios de CIDA',
+                        ),
+                      ),
+                      subtitle: Text(
+                        tr(
+                          'Somente para retomar esta configuração.',
+                          'Only to resume this setup.',
+                          'Solo para retomar esta configuración.',
+                        ),
+                      ),
+                    ),
                   if (_erro != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
@@ -549,14 +641,20 @@ class _OnboardingProgressiveScreenState
                 onPressed: _busy ? null : _carregar,
                 child: Text(tr('Tentar novamente', 'Try again', 'Reintentar')),
               )
-            else if (_etapa == 6)
+            else if (_etapa == 6) ...[
+              TextButton(
+                onPressed: _busy ? null : _plans,
+                child: Text(
+                  tr('Conhecer planos', 'Explore plans', 'Ver planes'),
+                ),
+              ),
               FilledButton(
                 onPressed: _busy ? null : _exit,
                 child: Text(
                   tr('Acessar o SIXOAPP', 'Open SIXOAPP', 'Abrir SIXOAPP'),
                 ),
-              )
-            else ...[
+              ),
+            ] else ...[
               if (_etapa == 4)
                 TextButton(
                   onPressed: _busy ? null : _finish,
@@ -596,29 +694,7 @@ class _OnboardingProgressiveScreenState
         ),
       ),
     );
-    return PopScope(
-      canPop: false,
-      child: Scaffold(
-        backgroundColor: const Color(0xff0a1754),
-        body: SafeArea(
-          child:
-              widget.web
-                  ? Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: 760,
-                        maxHeight: 820,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: content,
-                      ),
-                    ),
-                  )
-                  : Padding(padding: const EdgeInsets.all(12), child: content),
-        ),
-      ),
-    );
+    return content;
   }
 
   Widget _content() {
@@ -635,38 +711,13 @@ class _OnboardingProgressiveScreenState
             ),
           ),
           const SizedBox(height: 16),
-          if (widget.web)
-            SixWebSelectField(
-              label: tr('Idioma', 'Language', 'Idioma'),
-              value: _idioma,
-              items: idiomas.keys.toList(),
-              itemLabel: (v) => idiomas[v]!,
-              onSelected: _changeLanguage,
-            )
-          else
-            SixMobileSelectionField(
-              label: tr('Idioma', 'Language', 'Idioma'),
-              value: idiomas[_idioma],
-              icon: Icons.language,
-              onTap: () async {
-                final v = await showSixMobileSelectionSheet<String>(
-                  context: context,
-                  title: tr('Idioma', 'Language', 'Idioma'),
-                  options:
-                      idiomas.entries
-                          .map(
-                            (e) => SixMobileSelectionOption(
-                              value: e.key,
-                              title: e.value,
-                            ),
-                          )
-                          .toList(),
-                  selectedValue: _idioma,
-                  emptyTitle: tr('Sem opções', 'No options', 'Sin opciones'),
-                );
-                if (v != null && mounted) _changeLanguage(v);
-              },
-            ),
+          _select(
+            tr('Idioma', 'Language', 'Idioma'),
+            _idioma,
+            idiomas.keys.toList(),
+            _changeLanguage,
+            itemLabel: (v) => idiomas[v]!,
+          ),
         ],
       ),
       1 => Column(
@@ -838,48 +889,6 @@ class _OnboardingProgressiveScreenState
       border: const OutlineInputBorder(),
     ),
   );
-  Widget _select(
-    String label,
-    String value,
-    List<String> values,
-    ValueChanged<String> changed, {
-    String Function(String)? itemLabel,
-  }) {
-    final options = {...values, value}.toList();
-    if (widget.web) {
-      return SixWebSelectField(
-        label: label,
-        value: value,
-        items: options,
-        itemLabel: itemLabel,
-        onSelected: changed,
-      );
-    }
-    return SixMobileSelectionField(
-      label: label,
-      value: itemLabel?.call(value) ?? value,
-      icon: Icons.tune,
-      onTap: () async {
-        final v = await showSixMobileSelectionSheet<String>(
-          context: context,
-          title: label,
-          options:
-              options
-                  .map(
-                    (x) => SixMobileSelectionOption(
-                      value: x,
-                      title: itemLabel?.call(x) ?? x,
-                    ),
-                  )
-                  .toList(),
-          selectedValue: value,
-          emptyTitle: label,
-        );
-        if (v != null && mounted) changed(v);
-      },
-    );
-  }
-
   String _segmentName(String code) {
     final items = _catalogo!.segmentos.where((s) => s.codigo == code);
     return items.isEmpty
@@ -889,84 +898,9 @@ class _OnboardingProgressiveScreenState
   }
 
   Future<void> _copiarConfiguracao() async {
-    final options =
-        _origens
-            .map(
-              (e) => SixMobileSelectionOption(
-                value: e.idUnicoDaEmpresa,
-                title: e.nomeFantasia,
-              ),
-            )
-            .toList();
-    String? origem;
-    if (widget.web) {
-      origem = await showSixWebDialog<String>(
-        context: context,
-        builder:
-            (ctx) => SimpleDialog(
-              title: Text(
-                tr(
-                  'Copiar configuração',
-                  'Copy settings',
-                  'Copiar configuración',
-                ),
-              ),
-              children:
-                  _origens
-                      .map(
-                        (e) => SimpleDialogOption(
-                          onPressed:
-                              () => Navigator.pop(ctx, e.idUnicoDaEmpresa),
-                          child: Text(e.nomeFantasia),
-                        ),
-                      )
-                      .toList(),
-            ),
-      );
-    } else {
-      origem = await showSixMobileSelectionSheet<String>(
-        context: context,
-        title: tr(
-          'Copiar configuração',
-          'Copy settings',
-          'Copiar configuración',
-        ),
-        options: options,
-        selectedValue: null,
-        emptyTitle: tr('Nenhuma empresa', 'No businesses', 'Ninguna empresa'),
-      );
-    }
+    final origem = await _escolherOrigem();
     if (origem == null || !mounted) return;
-    final confirmar = await showSixWebDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: Text(
-              tr(
-                'Copiar perfil e região?',
-                'Copy profile and region?',
-                '¿Copiar perfil y región?',
-              ),
-            ),
-            content: Text(
-              tr(
-                'Substitui as escolhas do rascunho. Não copia clientes, vendas, produtos ou permissões.',
-                'Replaces the draft choices. Does not copy customers, sales, products or permissions.',
-                'Reemplaza las selecciones del borrador. No copia clientes, ventas, productos ni permisos.',
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(tr('Cancelar', 'Cancel', 'Cancelar')),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(tr('Copiar', 'Copy', 'Copiar')),
-              ),
-            ],
-          ),
-    );
+    final confirmar = await _confirmarCopia();
     if (confirmar != true || !mounted) return;
     setState(() => _busy = true);
     try {

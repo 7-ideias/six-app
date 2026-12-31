@@ -21,12 +21,50 @@ Widget superOnboardingButton(
   onPressed:
       () => showSixWebDialog<void>(
         context: context,
-        builder: (_) => _Config(service: service ?? AdminPortalService()),
+        builder:
+            (_) => _Config(
+              service: service ?? AdminPortalService(),
+              openCatalog: _openWebCatalog,
+            ),
+      ),
+);
+
+Future<void> _openWebCatalog(
+  BuildContext context,
+  AdminPortalService service,
+) => showSixWebDialog<void>(
+  context: context,
+  builder: (_) => SuperOnboardingCatalog(service: service),
+);
+
+Future<void> _openMobileCatalog(
+  BuildContext context,
+  AdminPortalService service,
+) => showDialog<void>(
+  context: context,
+  builder: (_) => SuperOnboardingCatalog(service: service),
+);
+
+Widget superOnboardingMobileButton(
+  BuildContext context, {
+  AdminPortalService? service,
+}) => OutlinedButton.icon(
+  icon: const Icon(Icons.rocket_launch_outlined),
+  label: Text(_text(context, 'Onboarding', 'Onboarding', 'Onboarding')),
+  onPressed:
+      () => showDialog<void>(
+        context: context,
+        builder:
+            (_) => _Config(
+              service: service ?? AdminPortalService(),
+              openCatalog: _openMobileCatalog,
+            ),
       ),
 );
 
 class _Config extends StatefulWidget {
-  const _Config({required this.service});
+  const _Config({required this.service, required this.openCatalog});
+  final Future<void> Function(BuildContext, AdminPortalService) openCatalog;
   final AdminPortalService service;
   @override
   State<_Config> createState() => _ConfigState();
@@ -36,6 +74,9 @@ class _ConfigState extends State<_Config> {
   bool _loading = true;
   bool _error = false;
   bool _ativo = false;
+  bool _lembretes = false;
+  int _intervalo = 48;
+  int _maximo = 2;
   int _percentual = 0;
   Map<String, dynamic> _metricas = {};
   String tr(String pt, String en, String es) => _text(context, pt, en, es);
@@ -50,9 +91,13 @@ class _ConfigState extends State<_Config> {
     try {
       final policy = await widget.service.onboardingPolitica();
       final metrics = await widget.service.onboardingMetricas();
+      final reminders = await widget.service.onboardingLembretes();
       if (!mounted) return;
       setState(() {
         _ativo = policy['ativo'] == true;
+        _lembretes = reminders['ativo'] == true;
+        _intervalo = (reminders['intervaloHoras'] as num).toInt();
+        _maximo = (reminders['maximo'] as num).toInt();
         _percentual =
             (policy['percentual'] as num).toInt().clamp(0, 100).toInt();
         _metricas = metrics;
@@ -75,6 +120,11 @@ class _ConfigState extends State<_Config> {
       _error = false;
     });
     try {
+      await widget.service.configurarOnboardingLembretes(
+        _lembretes,
+        _intervalo,
+        _maximo,
+      );
       await widget.service.configurarOnboarding(_ativo, _percentual);
       if (!mounted) return;
       Navigator.of(context).pop();
@@ -175,15 +225,52 @@ class _ConfigState extends State<_Config> {
                         'Desactivar conserva los datos guardados.',
                       ),
                     ),
+                    const Divider(),
+                    SwitchListTile(
+                      value: _lembretes,
+                      onChanged: (v) => setState(() => _lembretes = v),
+                      title: Text(
+                        tr(
+                          'Lembretes da CIDA',
+                          'CIDA reminders',
+                          'Recordatorios de CIDA',
+                        ),
+                      ),
+                    ),
+                    if (_lembretes) ...[
+                      Text(
+                        tr(
+                          'Intervalo: $_intervalo horas',
+                          'Interval: $_intervalo hours',
+                          'Intervalo: $_intervalo horas',
+                        ),
+                      ),
+                      Slider(
+                        value: _intervalo.toDouble(),
+                        min: 24,
+                        max: 168,
+                        divisions: 144,
+                        onChanged:
+                            (v) => setState(() => _intervalo = v.round()),
+                      ),
+                      Text(
+                        tr(
+                          'Máximo: $_maximo lembretes',
+                          'Maximum: $_maximo reminders',
+                          'Máximo: $_maximo recordatorios',
+                        ),
+                      ),
+                      Slider(
+                        value: _maximo.toDouble(),
+                        min: 1,
+                        max: 3,
+                        divisions: 2,
+                        onChanged: (v) => setState(() => _maximo = v.round()),
+                      ),
+                    ],
                     OutlinedButton.icon(
                       onPressed:
-                          () => showSixWebDialog<void>(
-                            context: context,
-                            builder:
-                                (_) => SuperOnboardingCatalog(
-                                  service: widget.service,
-                                ),
-                          ),
+                          () => widget.openCatalog(context, widget.service),
                       icon: const Icon(Icons.list_alt),
                       label: Text(
                         tr(
@@ -208,6 +295,25 @@ class _ConfigState extends State<_Config> {
                         dense: true,
                         title: Text(_stage(item.key)),
                         trailing: Text(item.value.toString()),
+                      ),
+                    if (_metricas.entries
+                        .where(
+                          (e) =>
+                              !e.key.startsWith('funnel.') &&
+                              e.key != 'success',
+                        )
+                        .any((e) => e.value is num && e.value >= 5))
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            tr(
+                              'CIDA: há etapas com 5 ou mais rascunhos em aberto. Revise os campos e o catálogo dessas etapas antes de alterar a jornada.',
+                              'CIDA: some steps have 5 or more open drafts. Review their fields and catalog before changing the journey.',
+                              'CIDA: hay etapas con 5 o más borradores abiertos. Revisa sus campos y catálogo antes de modificar el recorrido.',
+                            ),
+                          ),
+                        ),
                       ),
                     const Divider(),
                     Text(
