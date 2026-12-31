@@ -7,7 +7,17 @@ import 'package:http/http.dart' as http;
 import '../../data/models/auth_response_model.dart';
 import '../config/app_config.dart';
 import '../exceptions/google_auth_exception.dart';
-import 'http_client_factory.dart';
+import 'http_client_factory_stub.dart'
+    if (dart.library.html) 'http_client_factory_web.dart';
+
+/// Only stable stages and HTTP status codes can reach diagnostics.
+class MobileLoginFailure implements Exception {
+  const MobileLoginFailure(this.stage, [this.status]);
+  final String stage;
+  final int? status;
+  @override
+  String toString() => 'MobileLoginFailure($stage, $status)';
+}
 
 class MobileOidcConfig {
   const MobileOidcConfig({
@@ -70,48 +80,59 @@ class MobileOidcAuthService {
     FlutterAppAuth? appAuth,
     http.Client? client,
   }) : _appAuth = appAuth ?? const FlutterAppAuth(),
-       _client = client ?? createHttpClient();
+       // This token has not been committed yet. Never retry with a stored identity.
+       _client = client ?? createPlatformHttpClient();
+
+  void close() => _client.close();
 
   final FlutterAppAuth _appAuth;
   final http.Client _client;
   MobileOidcConfig? _cachedConfig;
 
-  Future<AuthResponseModel> loginComGoogle() async {
-    final MobileOidcConfig config = await _config();
-
-    final AuthorizationTokenResponse result =
-        await _appAuth.authorizeAndExchangeCode(
-          AuthorizationTokenRequest(
-            config.clientId,
-            config.redirectUri,
-            serviceConfiguration: config.serviceConfiguration,
-            scopes: config.scopes,
-            promptValues: _interactivePromptValues,
-            externalUserAgent: _interactiveExternalUserAgent,
-            additionalParameters: <String, String>{
-              'kc_idp_hint': config.identityProviderAlias,
-            },
-          ),
-        );
-
-    final String accessToken = result.accessToken?.trim() ?? '';
-    final String refreshToken = result.refreshToken?.trim() ?? '';
-    if (accessToken.isEmpty || refreshToken.isEmpty) {
-      throw StateError(
-        'Keycloak não retornou access/refresh token para a sessão mobile offline.',
+  Future<AuthResponseModel> loginComGoogle({bool isolated = false}) async {
+    var stage = 'G01';
+    try {
+      final config = await _config();
+      stage = 'G02';
+      final result = await _appAuth.authorizeAndExchangeCode(
+        AuthorizationTokenRequest(
+          config.clientId,
+          config.redirectUri,
+          serviceConfiguration: config.serviceConfiguration,
+          scopes: config.scopes,
+          promptValues: _interactivePromptValues,
+          externalUserAgent: isolated && defaultTargetPlatform == TargetPlatform.iOS
+              ? ExternalUserAgent.ephemeralAsWebAuthenticationSession
+              : _interactiveExternalUserAgent,
+          additionalParameters: {'kc_idp_hint': config.identityProviderAlias},
+        ),
       );
+      final access = result.accessToken?.trim() ?? '';
+      final refresh = result.refreshToken?.trim() ?? '';
+      if (access.isEmpty || refresh.isEmpty) throw const MobileLoginFailure('G02');
+      stage = 'G03';
+      final bootstrap = await _bootstrap(access);
+      if (bootstrap['usuario'] is! Map || bootstrap['idUnicoDaEmpresa'] is! List) {
+        throw const MobileLoginFailure('G03');
+      }
+      return AuthResponseModel.fromJson({
+        'accessToken': access,
+        'refreshToken': refresh,
+        'expiresIn': _expiresIn(result.accessTokenExpirationDateTime),
+        'refreshExpiresIn': 0,
+        'tokenType': result.tokenType ?? 'Bearer',
+        'idUnicoDaEmpresa': bootstrap['idUnicoDaEmpresa'],
+        'usuario': bootstrap['usuario'],
+      });
+    } on FlutterAppAuthUserCancelledException {
+      throw GoogleAuthException.cancelled();
+    } on GoogleAuthException {
+      rethrow;
+    } on MobileLoginFailure {
+      rethrow;
+    } catch (_) {
+      throw MobileLoginFailure(stage);
     }
-
-    final Map<String, dynamic> bootstrap = await _bootstrap(accessToken);
-    return AuthResponseModel.fromJson(<String, dynamic>{
-      'accessToken': accessToken,
-      'refreshToken': refreshToken,
-      'expiresIn': _expiresIn(result.accessTokenExpirationDateTime),
-      'refreshExpiresIn': 0,
-      'tokenType': result.tokenType ?? 'Bearer',
-      'idUnicoDaEmpresa': bootstrap['idUnicoDaEmpresa'] ?? const <String>[],
-      'usuario': bootstrap['usuario'] ?? const <String, dynamic>{},
-    });
   }
 
   Future<MobileOidcTokenSet> refresh(String refreshToken) async {
@@ -185,11 +206,9 @@ class MobileOidcAuthService {
     final http.Response response = await _client.get(
       Uri.parse('${AppConfig.baseUrl}/public/auth/mobile/oidc/config'),
       headers: const <String, String>{'Accept': 'application/json'},
-    );
+    ).timeout(const Duration(seconds: 20));
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw StateError(
-        'Não foi possível carregar a configuração OIDC mobile (${response.statusCode}).',
-      );
+      throw MobileLoginFailure('G01', response.statusCode);
     }
 
     final dynamic decoded = jsonDecode(response.body);
@@ -217,7 +236,7 @@ class MobileOidcAuthService {
         'Accept': 'application/json',
         'Authorization': 'Bearer $accessToken',
       },
-    );
+    ).timeout(const Duration(seconds: 20));
 
     if (response.statusCode == 404) {
       throw const GoogleAuthException(
@@ -228,9 +247,7 @@ class MobileOidcAuthService {
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw StateError(
-        'Não foi possível concluir a sessão SixoApp (${response.statusCode}).',
-      );
+      throw MobileLoginFailure('G03', response.statusCode);
     }
 
     final dynamic decoded = jsonDecode(response.body);

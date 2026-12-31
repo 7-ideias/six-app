@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'session_recovery.dart';
 import 'google_auth_service.dart';
+import 'mobile_oidc_auth_service.dart' show MobileLoginFailure;
 import 'firebase_push_notification_service.dart';
 import 'push_navigation_service.dart';
 import 'notificacao_service.dart';
@@ -139,10 +140,26 @@ class AuthService {
   }
 
   Future<AuthResponseModel> loginWithGoogle({
+    bool isolated = false,
     GoogleAuthIntent intent = GoogleAuthIntent.login,
     bool aceiteTermos = false,
     String idioma = 'pt-BR',
   }) async {
+    if (!kIsWeb && intent == GoogleAuthIntent.login) {
+      return _recovery.interactiveLogin(() async {
+        final revision = sessionRevision;
+        final data = await GoogleAuthService().signIn(
+          intent: intent, idioma: idioma, isolated: isolated,
+        );
+        if (revision != sessionRevision) throw const MobileLoginFailure('G04');
+        try {
+          await _completeAuthenticatedSession(data);
+        } catch (_) {
+          throw const MobileLoginFailure('G04');
+        }
+        return data;
+      });
+    }
     final authData = await GoogleAuthService().signIn(
       intent: intent,
       aceiteTermos: aceiteTermos,
@@ -211,6 +228,9 @@ class AuthService {
       data.idUnicoDaEmpresa.contains(scope.$2);
 
   Future<void> refreshToken() async {
+    if (_recovery.signingIn) {
+      throw const AuthRefreshException(type: AuthRefreshFailureType.temporaryFailure);
+    }
     if (_recovery.deniesAccess) throw _expired;
     final Future<void>? currentRefresh = _refreshFuture;
     if (currentRefresh != null) {
@@ -305,6 +325,9 @@ class AuthService {
           statusCode: response.statusCode,
           message: error.toString(),
         );
+      }
+      if (_recovery.signingIn) {
+        throw const AuthRefreshException(type: AuthRefreshFailureType.temporaryFailure);
       }
       if (revision != sessionRevision) throw _expired;
       final scope = operatorScope.value;

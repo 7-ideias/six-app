@@ -6,6 +6,7 @@ import 'package:sixpos/design_system/themes/six_mobile_palette.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 
 import '../../core/services/auth_service.dart';
+import '../../core/services/session_recovery.dart';
 import '../../providers/empresa_provider.dart';
 import '../../l10n/billing_texts.dart';
 import '../../core/services/billing_http_client.dart';
@@ -77,6 +78,7 @@ class _AuthGateMobileState extends State<AuthGateMobile>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _inForeground = true;
+      if (SessionRecovery.instance.signingIn) return;
       if (_status == _AuthGateMobileStatus.temporaryError && !_restoring) {
         // iOS/Android: tentar imediatamente ao retornar ao primeiro plano.
         _retryTimer?.cancel();
@@ -121,7 +123,7 @@ class _AuthGateMobileState extends State<AuthGateMobile>
   }
 
   Future<void> _restoreSession() async {
-    if (!mounted || _restoring) return;
+    if (!mounted || _restoring || SessionRecovery.instance.signingIn) return;
     _restoring = true;
     _retryTimer?.cancel();
 

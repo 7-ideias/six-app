@@ -1,0 +1,24 @@
+name: Mobile Google hotfix
+on:
+  push:
+    branches: ['fix/20261230-login-google-mobile']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/core/services/mobile_oidc_auth_service.dart lib/core/services/auth_service.dart lib/core/services/google_auth_service.dart lib/core/services/session_recovery.dart lib/presentation/screens/mobile_main_shell.dart lib/presentation/screens/auth_gate_mobile.dart lib/core/services/mobile_session_restoration_service.dart lib/presentation/screens/login_mobile.dart lib/l10n/interface_messages.dart test/core/services/mobile_google_login_test.dart
+      - if: always()
+        run: flutter test --reporter expanded test/core/services/mobile_google_login_test.dart test/core/services/mobile_session_restoration_service_test.dart test/core/services/session_recovery_test.dart test/core/services/mobile_session_bootstrap_service_test.dart test/presentation/auth/web_auth_gate_controller_test.dart
+      - run: flutter build web --debug --no-pub

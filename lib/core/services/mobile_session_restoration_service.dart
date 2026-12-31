@@ -105,7 +105,10 @@ class MobileSessionRestorationService {
       );
     } on AuthRefreshException catch (error) {
       if (error.isInvalidSession) {
-        if (!SessionRecovery.instance.blocked.value) await _gateway.clearLocalSession();
+        final recovery = SessionRecovery.instance;
+        if (!recovery.blocked.value && !recovery.signingIn) {
+          await _gateway.clearLocalSession();
+        }
         return MobileSessionRestorationResult(
           MobileSessionRestorationStatus.invalidSession,
           error: error,

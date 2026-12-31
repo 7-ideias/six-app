@@ -175,7 +175,7 @@ class _MobileMainShellState extends State<MobileMainShell>
   }
 
   Future<void> _handleAppResumed() async {
-    if (SessionRecovery.instance.blocked.value || _restoringSessionAfterResume || _redirectingToLogin) {
+    if (SessionRecovery.instance.signingIn || SessionRecovery.instance.blocked.value || _restoringSessionAfterResume || _redirectingToLogin) {
       return;
     }
 
@@ -188,7 +188,7 @@ class _MobileMainShellState extends State<MobileMainShell>
     }
     if (!mounted || _redirectingToLogin) return;
 
-    if (SessionRecovery.instance.blocked.value) return;
+    if (SessionRecovery.instance.signingIn || SessionRecovery.instance.blocked.value) return;
     switch (restoration.status) {
       case MobileSessionRestorationStatus.restored:
         _onAgendaEmailLink();
