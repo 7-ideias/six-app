@@ -201,10 +201,22 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver, NomesAtuais<
     await _revokedLogout;
     if (!mounted) return;
     if (kIsWeb && replaceBrowserLocation('/login')) return;
-    PushNavigationService.navigatorKey.currentState?.pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => kIsWeb ? LoginPageWeb() : LoginPageMobile()),
+    final navigator = kIsWeb
+        ? _webRouter.navigatorKey.currentState
+        : PushNavigationService.navigatorKey.currentState;
+    if (navigator == null) throw StateError('Login navigator unavailable');
+    navigator.pushAndRemoveUntil<void>(
+      PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        pageBuilder: (_, __, ___) => kIsWeb ? LoginPageWeb() : LoginPageMobile(),
+      ),
       (_) => false,
     );
+    if (SessionRecovery.instance.blocked.value) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      SessionRecovery.instance.finish();
+    }
     revokedCompany.value = null;
     setState(() => _revokedLogout = null);
   }

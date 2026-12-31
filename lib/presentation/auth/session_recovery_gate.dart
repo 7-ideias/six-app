@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/auth_service.dart';
+import '../../core/services/push_navigation_service.dart';
 import '../../core/services/http_client_factory.dart';
 import '../../core/services/session_recovery.dart';
 import '../../core/services/session_tabs.dart';
@@ -62,7 +63,6 @@ class _SessionRecoveryGateState extends State<SessionRecoveryGate> {
 
   void _changed() {
     if (!recovery.blocked.value) return;
-    disconnectStomp();
     FocusManager.instance.primaryFocus?.unfocus();
     ready.value = false;
     busy.value = false;
@@ -70,12 +70,13 @@ class _SessionRecoveryGateState extends State<SessionRecoveryGate> {
     scope = AuthService.operatorScope.value;
     policy = context.read<ColaboradorAutorizacoesProvider>().recoveryPolicy;
     unawaited(_choose(recovery.generation));
+    disconnectStomp();
   }
 
   Future<void> _choose(int id) async {
     final enabled = await SessionRecovery.enabled(createHttpClient());
     if (!current(id)) return;
-    if (!enabled || scope == null || policy == null || await auth.getUserEmail() == null) {
+    if (!enabled || scope == null || policy == null || (await auth.getUserEmail()) == null) {
       if (current(id)) await _exit();
       return;
     }
@@ -89,13 +90,14 @@ class _SessionRecoveryGateState extends State<SessionRecoveryGate> {
     final id = recovery.generation;
     try {
       WebAuthenticatedBootstrapService().clearInMemorySession(context);
-      await auth.clearLocalSession();
+      if (kIsWeb) {
+        // Clear any HttpOnly cookie issued during an abandoned confirmation.
+        await auth.logout();
+      } else {
+        await auth.clearLocalSession();
+      }
       if (!current(id)) return;
       await widget.exit();
-      if (!kIsWeb && current(id)) {
-        await WidgetsBinding.instance.endOfFrame;
-        if (current(id)) recovery.finish();
-      }
     } catch (_) {
       if (current(id)) {
         ready.value = true;
@@ -124,13 +126,21 @@ class _SessionRecoveryGateState extends State<SessionRecoveryGate> {
       if (!current(id)) return;
       await recovery.validate(() => access.carregarAutorizacoesDoUsuarioLogado(force: true));
       if (!current(id)) return;
-      if (scope != AuthService.operatorScope.value || policy == null ||
-          access.recoveryPolicy != policy || access.empresaIdCarregada != scope?.$2 ||
-          access.idUnicoDoUsuarioCarregado != scope?.$1) {
+      if (!access.autorizacoesCarregadasComSucesso && access.ultimaFalha != null) {
+        error.value = 'session.retry';
+        return;
+      }
+      if (!SessionRecovery.canResume(
+        expected: scope, actual: AuthService.operatorScope.value,
+        validatedUser: access.idUnicoDoUsuarioCarregado,
+        validatedCompany: access.empresaIdCarregada,
+        previousPolicy: policy, currentPolicy: access.recoveryPolicy,
+      )) {
         await _exit();
         return;
       }
       recovery.finish(recovered: true);
+      if (!kIsWeb) PushNavigationService().resumeAfterUnlock();
       if (password != null) tabs.recovered();
       unawaited(reconnectStomp().catchError((Object _) {}));
     } on AuthRefreshException {

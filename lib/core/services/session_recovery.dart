@@ -33,6 +33,17 @@ class SessionRecovery {
     if (recovered) resumed.value++;
   }
 
+  static bool canResume({
+    required (String, String)? expected,
+    required (String, String)? actual,
+    required String? validatedUser,
+    required String? validatedCompany,
+    required Object? previousPolicy,
+    required Object? currentPolicy,
+  }) => expected != null && actual == expected &&
+      expected.$1 == validatedUser && expected.$2 == validatedCompany &&
+      previousPolicy != null && previousPolicy == currentPolicy;
+
   static Future<bool> enabled(http.Client client, {String? baseUrl}) async {
     try {
       final response = await client.get(Uri.parse(

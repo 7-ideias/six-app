@@ -521,6 +521,8 @@ class AuthService {
   }
 
   Future<void> _clearLocalAuthData() async {
+    // Stop previous request retries before a different account can sign in.
+    if (!_recovery.blocked.value) _recovery.finish();
     if (!kIsWeb) PushNavigationService().clearAccount();
     _sessionRevision++;
     operatorScope.value = null;

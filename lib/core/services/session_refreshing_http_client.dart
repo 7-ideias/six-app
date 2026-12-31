@@ -37,6 +37,9 @@ class SessionRefreshingHttpClient extends http.BaseClient {
       request.headers,
     );
 
+    if (generation != recovery.generation || recovery.deniesAccess) {
+      throw http.ClientException('Sessão alterada.');
+    }
     final http.StreamedResponse response = await _inner.send(
       _copyRequest(request, headers: headers, bodyBytes: bodyBytes),
     );
@@ -82,9 +85,14 @@ class SessionRefreshingHttpClient extends http.BaseClient {
     final Map<String, String> retryHeaders = Map<String, String>.from(headers);
     _replaceAuthorizationHeader(retryHeaders, renewedAccessToken);
 
-    return _inner.send(
+    final retried = await _inner.send(
       _copyRequest(request, headers: retryHeaders, bodyBytes: bodyBytes),
     );
+    if (generation != recovery.generation || recovery.deniesAccess) {
+      await retried.stream.drain<void>();
+      throw http.ClientException('Sessão alterada.');
+    }
+    return retried;
   }
 
   http.Request _copyRequest(

@@ -17,7 +17,7 @@ jobs:
           flutter-version: '3.41.4'
           channel: stable
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/main.dart lib/presentation/auth lib/presentation/screens/compras lib/core/services/session*.dart lib/core/services/auth_service.dart lib/providers/colaborador_autorizacoes_provider.dart
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/main.dart lib/presentation/navigation/web_app_router.dart lib/core/services/push_navigation_service.dart lib/presentation/auth lib/presentation/screens/compras lib/core/services/session*.dart lib/core/services/auth_service.dart lib/providers/colaborador_autorizacoes_provider.dart
       - if: always()
-        run: flutter test --reporter expanded test/core/services/session_recovery_test.dart test/core/services/session_refreshing_multipart_test.dart test/presentation/auth/web_auth_gate_controller_test.dart test/core/services/mobile_session_restoration_service_test.dart
+        run: flutter test --reporter expanded test/core/services/push_navigation_service_test.dart test/core/services/session_recovery_test.dart test/core/services/session_refreshing_multipart_test.dart test/presentation/auth/web_auth_gate_controller_test.dart test/core/services/mobile_session_restoration_service_test.dart
       - run: flutter build web --debug --no-pub

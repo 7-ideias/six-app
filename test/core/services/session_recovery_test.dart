@@ -28,6 +28,27 @@ void main() {
     expect(recovery.resumed.value, 1);
   });
 
+  test('resumes only with unchanged subject, merchant and permissions', () {
+    for (final (owner, merchant, grants, allowed) in [
+      ('user', 'store', 'sales', true),
+      ('other', 'store', 'sales', false),
+      ('user', 'other', 'sales', false),
+      ('user', 'store', 'restricted', false),
+      ('user', 'store', null, false),
+    ]) {
+      expect(SessionRecovery.canResume(
+        expected: ('user', 'store'), actual: ('user', 'store'),
+        validatedUser: owner, validatedCompany: merchant,
+        previousPolicy: 'sales', currentPolicy: grants,
+      ), allowed);
+    }
+    expect(SessionRecovery.canResume(
+      expected: ('user', 'store'), actual: ('user', 'another'),
+      validatedUser: 'user', validatedCompany: 'store',
+      previousPolicy: 'sales', currentPolicy: 'sales',
+    ), isFalse);
+  });
+
   test('rollback, disabled, malformed and offline policies use normal sign-in', () async {
     for (final (code, body, expected) in [
       (200, '{"enabled":true}', true),

@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/session_recovery.dart';
 import 'package:sixpos/core/services/operator_lock.dart';
 import '../components/connection_gate.dart';
 import 'dart:async';
@@ -82,7 +83,7 @@ class WebAppRouter extends RouterDelegate<Uri>
 
   @override
   Future<void> setNewRoutePath(Uri configuration) async {
-    if (_initialLocation != null && (OperatorLock.instance.blocked || ConnectionGate.locked)) {
+    if (_initialLocation != null && (SessionRecovery.instance.blocked.value || OperatorLock.instance.blocked || ConnectionGate.locked)) {
       _scheduleNotification();
       return;
     }
