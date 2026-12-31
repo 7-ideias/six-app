@@ -44,8 +44,9 @@ void main() {
 
     expect(find.text('Como deseja cadastrar?'), findsNothing);
     expect(find.text('Rascunhos'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Unidade (UN)'), 260,
-      scrollable: find.byType(Scrollable).first);
+    final unidade = find.text('Unidade (UN)').first;
+    await _exporCampo(tester, unidade);
+    expect(unidade, findsOneWidget);
     expect(find.text('Selecione a unidade de medida'), findsNothing);
     expect(find.text('Salvar produto'), findsOneWidget);
     expect(find.text('Continuar'), findsNothing);
@@ -80,18 +81,19 @@ void main() {
     await tester.ensureVisible(nome);
     await tester.enterText(nome, 'Cabo');
     await tester.pumpAndSettle();
-    final grade = find.text('Variações');
-    await tester.scrollUntilVisible(grade, 260, scrollable: scroll);
-    await tester.ensureVisible(grade);
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await tester.tap(grade);
+    await _selecionarSecao(tester, 'Características');
+    final grade = find.text('Variações').first;
+    await _exporCampo(tester, grade);
+    await tester.tap(grade.hitTestable());
     await tester.pumpAndSettle();
     final atributos = find.byWidgetPredicate((w) =>
         w is TextField && w.decoration?.labelText == 'Variações');
+    await _exporCampo(tester, atributos);
     await tester.enterText(atributos, 'Cor = Azul | Verde');
     final gerar = find.text('Gerar combinações');
-    await tester.ensureVisible(gerar);
-    await tester.pumpAndSettle();
+    await _exporCampo(tester, gerar);
     await tester.tap(gerar);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Salvar e fechar'));
@@ -139,19 +141,17 @@ void main() {
       );
 
       expect(find.text('Continuar'), findsNothing);
-      final fiscal = find.text('Dados fiscais e contábeis');
-      await tester.scrollUntilVisible(fiscal, 300, scrollable: find.byType(Scrollable).first);
+      await _selecionarSecao(tester, 'Fiscal');
+      final fiscal = find.text('Dados fiscais e contábeis').first;
       expect(find.text('Usar regras do comércio'), findsOneWidget);
-      await tester.ensureVisible(fiscal);
-      await tester.pumpAndSettle();
-      await tester.tap(fiscal);
+      await _exporCampo(tester, fiscal);
+      await tester.tap(fiscal.hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('Dados fiscais e contábeis'), findsWidgets);
       final ncm = find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.labelText == 'NCM',
       );
-      await tester.ensureVisible(ncm);
-      await tester.pumpAndSettle();
+      await _exporCampo(tester, ncm);
       await tester.enterText(ncm, '12345678');
       expect(tester.widget<TextField>(ncm).controller!.text, '12345678');
     },
@@ -162,16 +162,17 @@ void main() {
     (tester) async {
       final service = _FakeProdutoService();
       await _pumpMobileForm(tester, produto: _produto(), produtoService: service);
-      final mais = find.text('Mais detalhes');
-      await tester.scrollUntilVisible(mais, 260, scrollable: find.byType(Scrollable).first);
-      await tester.ensureVisible(mais);
-      await tester.pumpAndSettle();
-      await tester.tap(mais);
-      await tester.pumpAndSettle();
+      await _selecionarSecao(tester, 'Características');
+      final mais = find.text('Mais detalhes').first;
       final campo = find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.labelText == 'Outros códigos',
       );
-      await tester.ensureVisible(campo);
+      if (campo.evaluate().isEmpty) {
+        await _exporCampo(tester, mais);
+        await tester.tap(mais.hitTestable());
+        await tester.pumpAndSettle();
+      }
+      await _exporCampo(tester, campo);
       await tester.enterText(campo, '0012\nABC');
       await tester.tap(find.text('Salvar edição'));
       await tester.pump();
@@ -452,6 +453,21 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+}
+
+Future<void> _exporCampo(WidgetTester tester, Finder campo) async {
+  await Scrollable.ensureVisible(tester.element(campo), alignment: .35);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _selecionarSecao(WidgetTester tester, String secao) async {
+  await tester.tap(find.text('Seções do produto'));
+  await tester.pumpAndSettle();
+  final opcao = find.descendant(of: find.byType(BottomSheet), matching: find.text(secao));
+  await tester.ensureVisible(opcao);
+  await tester.pumpAndSettle();
+  await tester.tap(opcao.hitTestable());
+  await tester.pumpAndSettle();
 }
 
 Future<void> _pumpMobileForm(
