@@ -68,9 +68,7 @@ class _StorageUsageWebPageState extends State<StorageUsageWebPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final company =
-        widget.adminCompanyId == null
-            ? context.watch<EmpresaProvider>().empresa
-            : widget.adminCompanyId;
+        widget.adminCompanyId ?? context.watch<EmpresaProvider>().empresa;
     if (!_started || !identical(company, _company)) {
       _started = true;
       _company = company;
@@ -415,13 +413,14 @@ class _StorageUsageWebPageState extends State<StorageUsageWebPage> {
     String label,
     int? bytes,
   ) {
-    if (bytes != null)
+    if (bytes != null) {
       return SixWebKpiCard(
         icon: icon,
         label: storageText(context, label),
         value: bytes.toDouble(),
         formatter: (value) => storageBytes(context, value),
       );
+    }
     final tokens = WebThemeTokens.of(context);
     return Container(
       padding: const EdgeInsets.all(20),

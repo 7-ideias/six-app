@@ -266,12 +266,20 @@ void main() {
             'Marcar como concluído',
             'Reenviar resumo financeiro',
             'Resetar senha padrão',
-            'Enviar recuperação',
             'Assinatura e acesso · Sul',
             'Ver armazenamento · Norte',
           ]) {
             expect(find.text(label), findsOneWidget, reason: label);
           }
+          expect(
+            find.ancestor(
+              of: find.text('Enviar recuperação'),
+              matching: find.byWidgetPredicate(
+                (widget) => widget is OutlinedButton,
+              ),
+            ),
+            findsOneWidget,
+          );
           expect(find.textContaining('Última entrada'), findsOneWidget);
           expect(find.byType(Switch), findsNWidgets(2));
           if (mobile) {

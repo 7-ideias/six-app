@@ -20,6 +20,11 @@ const directoryWords = <String, List<String>>{
   'other': ['Não ADMIN', 'Non-admin', 'No ADMIN'],
   'company': ['Comércio', 'Business', 'Comercio'],
   'compare': ['Comparar comércios', 'Compare businesses', 'Comparar comercios'],
+  'compareHint': [
+    'Deslize para ver todas as colunas',
+    'Swipe to see all columns',
+    'Desliza para ver todas las columnas',
+  ],
   'copied': ['Copiado', 'Copied', 'Copiado'],
   'copyFailed': [
     'Não foi possível copiar. Tente novamente.',

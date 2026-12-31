@@ -33,6 +33,21 @@ class DirectoryComparison extends StatelessWidget {
           shape: const Border(),
           collapsedShape: const Border(),
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Row(
+                children: [
+                  Icon(Icons.swipe_rounded, size: 18, color: colors.mutedText),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      directoryText(context, 'compareHint'),
+                      style: TextStyle(fontSize: 12, color: colors.mutedText),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               primary: false,

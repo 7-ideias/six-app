@@ -39,9 +39,8 @@ class _StorageUsageMobileScreenState extends State<StorageUsageMobileScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final company = widget.adminCompanyId == null
-        ? context.watch<EmpresaProvider>().empresa
-        : widget.adminCompanyId;
+    final company =
+        widget.adminCompanyId ?? context.watch<EmpresaProvider>().empresa;
     if (!_started || !identical(company, _company)) {
       _started = true;
       _company = company;

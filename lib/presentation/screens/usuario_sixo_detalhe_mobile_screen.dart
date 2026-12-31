@@ -441,8 +441,6 @@ class _MobileUserHero extends StatelessWidget {
                 const SizedBox(height: 5),
                 Text(
                   detail.identificador,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colors.heroSupportingText,
                     fontSize: 11,
@@ -594,7 +592,7 @@ class _MobilePasswordResetCard extends StatelessWidget {
                     Text(
                       context.t(
                         'usuariosSixo.passwordReset.title',
-                        fallback: 'Enviar recuperação',
+                        fallback: 'Recuperação de senha',
                       ),
                       style: TextStyle(
                         color: colors.titleText,
