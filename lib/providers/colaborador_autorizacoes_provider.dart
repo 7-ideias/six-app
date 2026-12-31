@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -87,6 +88,20 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
       _autorizacoesCarregadasComSucesso && _autorizacoes != null
           ? _autorizacoes!
           : ColaboradorAutorizacoesModel.negarTudo();
+
+  String? _authorizationSnapshot;
+
+  // Compare the full server policy as well as independently loaded grants.
+  Object? get recoveryPolicy => !autorizacoesCarregadasComSucesso || loading ||
+      _authorizationSnapshot == null ? null : (
+    idUnicoDoUsuarioCarregado, empresaIdCarregada, tipoPerfilUsuario,
+    ehAdministrador, ehSuperUsuario, _authorizationSnapshot,
+    podeConsultarFornecedores, podeCadastrarFornecedores,
+    podeEditarFornecedores, podeInativarFornecedores,
+    podeConsultarCompras, podeCriarCompras, podeEditarCompras,
+    podeConfirmarCompras, podeCancelarCompras, podeReceberCompras,
+    podeAcessarEtiquetas, podeFazerDevolucao,
+  );
 
   bool get loading => _loading;
   String? get erro => _erro;
@@ -319,6 +334,7 @@ class ColaboradorAutorizacoesProvider extends ChangeNotifier {
       }
       if (_ehAdministrador) _podeAcessarEtiquetas = kIsWeb;
       _podeFazerDevolucao = _ehAdministrador || carregadas.podeFazerDevolucao;
+      _authorizationSnapshot = jsonEncode(autorizacoesJson);
       _autorizacoesCarregadasComSucesso = true;
     } catch (e) {
       if (carga != _cargaDePermissoes) return;

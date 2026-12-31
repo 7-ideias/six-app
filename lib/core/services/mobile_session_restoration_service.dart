@@ -1,3 +1,4 @@
+import 'session_recovery.dart';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -104,7 +105,7 @@ class MobileSessionRestorationService {
       );
     } on AuthRefreshException catch (error) {
       if (error.isInvalidSession) {
-        await _gateway.clearLocalSession();
+        if (!SessionRecovery.instance.blocked.value) await _gateway.clearLocalSession();
         return MobileSessionRestorationResult(
           MobileSessionRestorationStatus.invalidSession,
           error: error,

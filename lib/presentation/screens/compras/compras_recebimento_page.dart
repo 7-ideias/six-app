@@ -1,3 +1,4 @@
+import 'compra_error.dart';
 import 'package:sixpos/core/utils/limite_entrada.dart';
 import 'package:sixpos/l10n/six_i18n.dart';
 import 'package:sixpos/presentation/components/novo_acesso.dart';
@@ -100,7 +101,7 @@ class _ComprasRecebimentoPageState extends State<ComprasRecebimentoPage> {
       Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Falha ao registrar recebimento: $e')));
+        SnackBar(content: Text(compraError(context, e))));
     } finally {
       if (mounted) setState(() => _salvando = false);
     }

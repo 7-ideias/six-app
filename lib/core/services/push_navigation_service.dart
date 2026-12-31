@@ -1,3 +1,4 @@
+import 'package:sixpos/core/services/session_recovery.dart';
 import 'package:sixpos/core/services/operator_lock.dart';
 import 'package:sixpos/presentation/components/central_autorizacoes.dart';
 import 'dart:async';
@@ -99,7 +100,7 @@ class PushNavigationService {
   void resumeAfterUnlock() => unawaited(_dispatchPendingIfPossible());
 
   Future<void> _dispatchPendingIfPossible() async {
-    if (OperatorLock.instance.blocked) return;
+    if (SessionRecovery.instance.blocked.value || OperatorLock.instance.blocked) return;
     if (_dispatching) {
       return;
     }
@@ -128,7 +129,7 @@ class PushNavigationService {
         if (result != PushReadiness.ready ||
             !identical(_executor, executor) ||
             !identical(_pendingIntent, intent) ||
-            OperatorLock.instance.blocked) {
+            SessionRecovery.instance.blocked.value || OperatorLock.instance.blocked) {
           return;
         }
       }
@@ -137,7 +138,7 @@ class PushNavigationService {
         final ctx = navigatorKey.currentState?.overlay?.context;
         if (ctx == null ||
             !ctx.mounted ||
-            OperatorLock.instance.blocked ||
+            SessionRecovery.instance.blocked.value || OperatorLock.instance.blocked ||
             !identical(_executor, executor) ||
             !identical(_pendingIntent, intent)) {
           return;

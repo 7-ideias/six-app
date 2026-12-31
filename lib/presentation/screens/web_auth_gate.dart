@@ -12,6 +12,7 @@ import '../components/login_company_web_dialog.dart';
 import '../components/six_web_splash_scene.dart';
 import '../../providers/onboarding_inicial_provider.dart';
 import 'onboarding_inicial_web_page.dart';
+import '../../core/services/session_recovery.dart';
 import '../services/web_authenticated_bootstrap_service.dart';
 import '../theme/web_theme_tokens.dart';
 
@@ -71,6 +72,7 @@ class _WebAuthGateState extends State<WebAuthGate> {
 
   @override
   void dispose() {
+    SessionRecovery.instance.surfaces.remove(this);
     _disposeOwnedController();
     super.dispose();
   }
@@ -174,6 +176,11 @@ class _WebAuthGateState extends State<WebAuthGate> {
     }
 
     final WebAuthGateStatus status = _activeController.status;
+    if (status == WebAuthGateStatus.authenticated) {
+      SessionRecovery.instance.surfaces.add(this);
+    } else {
+      SessionRecovery.instance.surfaces.remove(this);
+    }
     return AnimatedSwitcher(
       duration:
           MediaQuery.disableAnimationsOf(context) ||
