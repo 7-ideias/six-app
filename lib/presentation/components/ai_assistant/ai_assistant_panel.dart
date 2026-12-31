@@ -1,3 +1,4 @@
+import '../chat_composer.dart';
 import 'help_center.dart';
 import 'idle_keyboard.dart';
 import '../../theme/web_theme_tokens.dart';
@@ -175,17 +176,22 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
           child: ListenableBuilder(
             listenable: center,
             builder: (context, child) {
-              final count = center.recent.length +
+              final count =
+                  center.recent.length +
                   (center.summary?.lastMessage == null ? 0 : 1);
-              final stacked = compact &&
-                  (widget.supportContentBuilder != null || widget.onOpenSupport != null);
-              final homeHeight = (stacked ? 620.0 : 420.0) +
+              final stacked =
+                  compact &&
+                  (widget.supportContentBuilder != null ||
+                      widget.onOpenSupport != null);
+              final homeHeight =
+                  (stacked ? 620.0 : 420.0) +
                   (count == 0 ? 0 : 56 + count * 82);
               return SizedBox(
                 width: panelWidth,
-                height: center.view == HelpView.home && !widget.expanded
-                    ? math.min(panelHeight, homeHeight)
-                    : panelHeight,
+                height:
+                    center.view == HelpView.home && !widget.expanded
+                        ? math.min(panelHeight, homeHeight)
+                        : panelHeight,
                 child: child,
               );
             },
@@ -211,7 +217,10 @@ class _AiAssistantPanelState extends State<AiAssistantPanel> {
                         onMinimize: widget.onMinimize ?? widget.onClose,
                         onClose: widget.onClose,
                       ),
-                      Divider(height: 1, color: WebThemeTokens.of(context).divider),
+                      Divider(
+                        height: 1,
+                        color: WebThemeTokens.of(context).divider,
+                      ),
                       if (c.view != HelpView.home && hasSupport)
                         HelpTabs(
                           teamColor: WebThemeTokens.of(context).success,
@@ -312,13 +321,17 @@ class _AiAssistantPanelToolbar extends StatelessWidget {
         height: size,
         child: Row(
           children: <Widget>[
-            if (onBack != null) BackButton(onPressed: onBack)
+            if (onBack != null)
+              BackButton(onPressed: onBack)
             else if (!compact) ...[
               CircleAvatar(
                 radius: 19,
                 backgroundColor: WebThemeTokens.of(context).selectedBackground,
-                child: Icon(Icons.help_outline_rounded,
-                    color: WebThemeTokens.of(context).info, size: 22),
+                child: Icon(
+                  Icons.help_outline_rounded,
+                  color: WebThemeTokens.of(context).info,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
             ],
@@ -665,12 +678,18 @@ class AiAssistantConversationBodyState
       try {
         final api = await DataVendaApi.atual();
         if (!mounted) return;
-        final resultado = await PreferenciaDataVendaIa.confirmar(action,api,_sessaoPergunta!);
+        final resultado = await PreferenciaDataVendaIa.confirmar(
+          action,
+          api,
+          _sessaoPergunta!,
+        );
         if (mounted) _finalizarPreferencia(resultado);
       } catch (_) {
         if (!mounted) return;
         setState(() => _sending = false);
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content:Text(context.t('saleDate.error'))));
+        ScaffoldMessenger.maybeOf(
+          context,
+        )?.showSnackBar(SnackBar(content: Text(context.t('saleDate.error'))));
       }
       return;
     }
@@ -927,8 +946,6 @@ class _AiAssistantConversationView extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final TextTheme textTheme = theme.textTheme;
-    final ColorScheme colorScheme = theme.colorScheme;
-
     return SingleChildScrollView(
       controller: scrollController,
       padding: EdgeInsets.fromLTRB(
@@ -975,63 +992,41 @@ class _AiAssistantConversationView extends StatelessWidget {
               title: l10n?.aiAssistantExamples ?? 'Exemplos',
               examples: response!.exemplos,
             ),
-            if (response!.fontes.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 14),
-              Text(
-                l10n?.aiAssistantSources ?? 'Fontes',
-                style: textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: response!.fontes
-                    .map(
-                      (String source) => Chip(
-                        label: Text(
-                          guideTitle(helpText(context), source),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        visualDensity: VisualDensity.compact,
-                        side: BorderSide(
-                          color: colorScheme.outlineVariant.withValues(
-                            alpha: 0.76,
-                          ),
-                        ),
-                        backgroundColor: colorScheme.surfaceContainerLowest,
-                      ),
-                    )
-                    .toList(growable: false),
-              ),
-            ],
             if (response!.acoes.isNotEmpty) ...<Widget>[
               const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  if (response!.acoes.any((a) => a.tipo == PreferenciaDataVendaIa.tipo))
+                  if (response!.acoes.any(
+                    (a) => a.tipo == PreferenciaDataVendaIa.tipo,
+                  ))
                     TextButton(
-                      onPressed: () => onAction(AiAssistantActionModel(
-                        label: '', rota: 'CANCELAR', tipo: PreferenciaDataVendaIa.tipo,
-                      )),
+                      onPressed:
+                          () => onAction(
+                            AiAssistantActionModel(
+                              label: '',
+                              rota: 'CANCELAR',
+                              tipo: PreferenciaDataVendaIa.tipo,
+                            ),
+                          ),
                       child: Text(context.t('saleDate.cancel')),
                     ),
                   ...response!.acoes.map(
-                      (AiAssistantActionModel action) => OutlinedButton.icon(
-                        onPressed: () => onAction(action),
-                        icon: Icon(action.tipo == PreferenciaDataVendaIa.tipo
-                            ? Icons.check_circle_outline : Icons.open_in_new_rounded, size: 18),
-                        label: Text(
-                          action.label,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                    (AiAssistantActionModel action) => OutlinedButton.icon(
+                      onPressed: () => onAction(action),
+                      icon: Icon(
+                        action.tipo == PreferenciaDataVendaIa.tipo
+                            ? Icons.check_circle_outline
+                            : Icons.open_in_new_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        action.label,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                  ),
                 ],
               ),
             ],
@@ -1119,102 +1114,41 @@ class _AiAssistantComposer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme colorScheme = theme.colorScheme;
-
+    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        isMobile ? 14 : 24,
-        10,
-        isMobile ? 14 : 24,
-        isMobile ? 14 : 22,
+        isMobile ? 10 : 24,
+        4,
+        isMobile ? 10 : 24,
+        isMobile ? 10 : 18,
       ),
-      child: Container(
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: colorScheme.primary.withValues(alpha: 0.28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (hasConversation)
+            TextButton.icon(
+              onPressed: sending ? null : onNewQuestion,
+              icon: const Icon(Icons.edit_outlined, size: 17),
+              label: Text(l10n?.aiAssistantNewQuestion ?? 'Nova pergunta'),
+            ),
+          ChatComposer(
+            keyboard: keyboard,
+            controller: controller,
+            hint: l10n?.aiAssistantHint ?? 'Perguntar à CIDA',
+            sendLabel: l10n?.aiAssistantSend ?? 'Enviar',
+            onSend: onSend,
+            busy: sending,
+            fill: colors.surfaceContainerLow,
+            border: colors.outlineVariant,
+            accent: colors.primary,
+            onAccent: colors.onPrimary,
+            limit: 800,
+            enforcement: LimiteEntrada.controlePorFormatador,
+            formatters: [const LimiteEntrada(800)],
+            submitOnEnter: true,
           ),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isMobile ? 0.04 : 0.06),
-              blurRadius: isMobile ? 12 : 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: <Widget>[
-            Tooltip(
-              message:
-                  hasConversation
-                      ? l10n?.aiAssistantNewQuestion ?? 'Nova pergunta'
-                      : l10n?.aiAssistantAttachUnavailable ??
-                          'Anexos ainda não disponíveis',
-              child: IconButton(
-                onPressed: hasConversation && !sending ? onNewQuestion : null,
-                icon: const Icon(Icons.add_circle_outline_rounded),
-                style: IconButton.styleFrom(
-                  foregroundColor: colorScheme.onSurfaceVariant,
-                  disabledForegroundColor: colorScheme.onSurface.withValues(
-                    alpha: 0.36,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: TextField(
-                focusNode: keyboard,
-                onTap: keyboard.restart,
-                onChanged: (_) => keyboard.restart(),
-                maxLength: 800,
-                maxLengthEnforcement: LimiteEntrada.controlePorFormatador,
-                inputFormatters: [const LimiteEntrada(800)],
-                controller: controller,
-                textInputAction: TextInputAction.send,
-                minLines: 1,
-                maxLines: 4,
-                onSubmitted: (_) => onSend(),
-                decoration: InputDecoration(
-                  hintText:
-                      l10n?.aiAssistantHint ?? 'Como posso te ajudar hoje?',
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 12,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              onPressed: sending ? null : onSend,
-              tooltip: l10n?.aiAssistantSend ?? 'Enviar',
-              icon:
-                  sending
-                      ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colorScheme.primary,
-                        ),
-                      )
-                      : const Icon(Icons.send_rounded),
-              style: IconButton.styleFrom(
-                foregroundColor: colorScheme.primary,
-                disabledForegroundColor: colorScheme.primary.withValues(
-                  alpha: 0.42,
-                ),
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
