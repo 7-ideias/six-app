@@ -55,3 +55,13 @@ Registro de escopo para ambos os repositórios. A implementação está em andam
 ## UX
 
 A navegação por âncoras reaproveita o Form existente para manter validadores e dados montados (Jakob, Miller, boa continuidade). Menu lateral/seletor permite acesso direto (Hick, Fitts); título semanticamente marcado e redução de movimento (acessibilidade). Otimização preserva original e alpha e limita bytes derivados (Doherty, Tesler). Validação de temas, leitores de tela e responsividade ainda pendente.
+
+## Revisão após integração da main
+
+- Branches sincronizadas por merge, sem arquivos conflitantes; árvore conferida contra ambas as origens.
+- Decisão 08/30: o menu web recolhido/expandido agora é persistido por usuário e comércio via preferências individuais, chave própria, cache e evento simples existente. O mobile mantém o seletor específico da plataforma.
+- Decisão 14: o diálogo de precificação oferece direção preço → margem/markup/lucro bruto além de margem/markup → preço. O valor só é aplicado explicitamente ao formulário; entrada direta regional e limitada.
+- Corrigida a sintaxe condicional fiscal encontrada na primeira análise Flutter.
+- CIDA: guias PRODUCT, PRODUCT_EDIT e PRODUCT_DRAFT atualizados nos três idiomas apenas para funções verificadas no código.
+- Homologação isolada por push na feature (sem deploy) adicionada nos dois repositórios. A primeira revisão backend passou Maven verify; a primeira revisão Flutter falhou na análise fiscal (corrigida). Não considerar revisões posteriores aprovadas antes dos respectivos resultados.
+- Ainda requer auditoria funcional de autorização contextual fora do fluxo atual, integrações externas, duplicação de arquivos e estruturas, revisão diferencial completa, e configurações do comércio. Não tratar as 30 decisões como integralmente entregues.

@@ -52,6 +52,35 @@ void main() {
     third.dispose();
   });
 
+  test('menu de cadastro usa preferências separadas da listagem', () async {
+    final remote = <String, String>{};
+    ListagemProdutosWeb open() => ListagemProdutosWeb(
+      cadastro: true,
+      client: MockClient((r) async {
+        final empresa = r.headers['idUnicoDaEmpresa']!;
+        if (r.method == 'POST') {
+          expect(r.url.queryParameters['produtosCadastroWeb'], 'true');
+          remote[empresa] = r.body;
+          return http.Response('', 200);
+        }
+        expect(r.url.queryParameters['cadastro'], 'true');
+        return http.Response(remote[empresa] ?? '{}', 200);
+      }),
+    );
+    final first = open();
+    await first.restore((_) {});
+    await first.save({'menuRecolhido': true});
+    first.dispose();
+    final cache = await SharedPreferences.getInstance();
+    await cache.remove(jsonEncode(['produtos.cadastro.web', 'ana', 'loja']));
+    final second = open();
+    Map<String, dynamic> found = {};
+    await second.restore((data) => found = data);
+    expect(found, {'menuRecolhido': true});
+    second.dispose();
+    expect(cache.getString(jsonEncode(['produtos.web', 'ana', 'loja'])), isNull);
+  });
+
   test('Leitura lenta não sobrescreve a escolha mais recente', () async {
     final started = Completer<void>();
     final pending = Completer<http.Response>();

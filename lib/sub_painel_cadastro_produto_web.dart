@@ -1,3 +1,4 @@
+import 'package:sixpos/data/services/produtos/listagem_produtos_web.dart';
 import 'package:sixpos/presentation/components/entrega_digital_produto.dart';
 import 'package:sixpos/presentation/screens/stock_movement_web_dialog.dart';
 import 'package:sixpos/data/models/stock_movement_model.dart';
@@ -1568,6 +1569,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     _preencherCamposSeModoEdicao();
     _iniciarCatalogo();
     _marcarInicio();
+    if (_progressivo) _restaurarMenuProduto();
     _timerRascunho = Timer.periodic(const Duration(seconds: 15), (_) => _autoGuardar());
     carregarUnidades();
     _carregarCategoriasCatalogo();
@@ -1583,6 +1585,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   @override
   void dispose() {
     _timerRascunho?.cancel();
+    _preferenciaCadastroWeb.dispose();
     _conteudoDigital.dispose();
     _debounceSugestoesTimer?.cancel();
     _sugestoesHttpClient?.close();
@@ -4449,6 +4452,30 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
   }
 
   bool _menuProdutoRecolhido = false;
+  bool _menuProdutoModificado = false;
+  final _preferenciaCadastroWeb = ListagemProdutosWeb(cadastro: true);
+
+  Future<void> _restaurarMenuProduto() async {
+    try {
+      await _preferenciaCadastroWeb.restore((dados) {
+        final recolhido = dados['menuRecolhido'];
+        if (mounted && !_menuProdutoModificado && recolhido is bool) {
+          setState(() => _menuProdutoRecolhido = recolhido);
+        }
+      });
+    } catch (_) {
+      // A preferência é opcional; o cadastro continua disponível.
+    }
+  }
+
+  void _alternarMenuProduto() {
+    setState(() {
+      _menuProdutoModificado = true;
+      _menuProdutoRecolhido = !_menuProdutoRecolhido;
+    });
+    _preferenciaCadastroWeb.save({'menuRecolhido': _menuProdutoRecolhido})
+        .catchError((Object _) {});
+  }
 
   Widget _navegacaoProdutoWeb(bool lateral) {
     final titulo = context.t('produto.sections.title');
@@ -4478,8 +4505,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
           children: [
             IconButton(
               tooltip: titulo,
-              onPressed: () => setState(() =>
-                  _menuProdutoRecolhido = !_menuProdutoRecolhido),
+              onPressed: _alternarMenuProduto,
               icon: Icon(_menuProdutoRecolhido
                   ? Icons.chevron_right : Icons.chevron_left),
             ),

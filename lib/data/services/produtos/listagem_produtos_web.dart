@@ -9,13 +9,14 @@ class ListagemProdutosWeb {
   final _auth = AuthService();
   final _revision = AuthService.sessionRevision;
   final String? directoryPlatform;
-  ListagemProdutosWeb({http.Client? client, this.directoryPlatform})
+  final bool cadastro;
+  ListagemProdutosWeb({http.Client? client, this.directoryPlatform, this.cadastro = false})
     : _client = client ?? createHttpClient();
   final http.Client _client;
   Future<void> _pending = Future.value();
   String _company = '', _user = '';
   String get _key => jsonEncode([
-    directoryPlatform == null ? 'produtos.web' : 'directory.$directoryPlatform',
+    directoryPlatform == null ? (cadastro ? 'produtos.cadastro.web' : 'produtos.web') : 'directory.$directoryPlatform',
     _user,
     _company,
   ]);
@@ -38,9 +39,14 @@ class ListagemProdutosWeb {
     };
   }
 
-  Future<void> restore(void Function(Map<String, dynamic>) apply) async {
+  Future<void>? _identidade;
+  Future<void> _carregarIdentidade() async {
     _company = await _auth.getEmpresaId() ?? '';
     _user = await _auth.getUserId() ?? '';
+  }
+
+  Future<void> restore(void Function(Map<String, dynamic>) apply) async {
+    await (_identidade ??= _carregarIdentidade());
     if (_user.isEmpty ||
         _company.isEmpty ||
         _revision != AuthService.sessionRevision) {
@@ -56,7 +62,7 @@ class ListagemProdutosWeb {
         .get(
           Uri.parse(
             directoryPlatform == null
-                ? '${AppConfig.baseUrl}/private/api/produtos/web/preferencias'
+                ? '${AppConfig.baseUrl}/private/api/produtos/web/preferencias${cadastro ? '?cadastro=true' : ''}'
                 : '${AppConfig.baseUrl}/private/api/admin/diretorio/preferencias/$directoryPlatform',
           ),
           headers: await _headers(),
@@ -80,13 +86,14 @@ class ListagemProdutosWeb {
     _changed = true;
     final body = jsonEncode(preferences);
     final write = _pending.then((_) async {
+      await (_identidade ??= _carregarIdentidade());
       final headers = await _headers();
       await (await SharedPreferences.getInstance()).setString(_key, body);
       final response = await _client
           .post(
             Uri.parse(
               directoryPlatform == null
-                  ? '${AppConfig.baseUrl}/private/api/eventos/atualizacoes-simples?produtosWeb=true'
+                  ? '${AppConfig.baseUrl}/private/api/eventos/atualizacoes-simples?${cadastro ? 'produtosCadastroWeb' : 'produtosWeb'}=true'
                   : '${AppConfig.baseUrl}/private/api/admin/diretorio/preferencias/$directoryPlatform',
             ),
             headers: headers,
