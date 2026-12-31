@@ -1278,22 +1278,7 @@ class _CadastroProdutoMobileScreenState
     if (mounted) { _saiu = true; Navigator.of(context).pop(true); }
   }
 
-  Widget _comercialCatalogo() {
-    final ver = _pode('CUSTO_VER');
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _buildSectionCard(
-        title: _rotulo('pricing'), subtitle: _rotulo('commercial'), icon: Icons.sell_outlined,
-        child: Wrap(runSpacing: 14, spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          SizedBox(width: double.infinity, child: _valor(_precoVendaController, _servicoAtual ? 'servicePrice' : 'price')),
-          if (ver) SizedBox(width: double.infinity, child: _valor(_valorCustoController,
-              _servicoAtual ? 'serviceCost' : 'cost', habilitado: _custoEditavel)),
-          if (ver) OutlinedButton.icon(onPressed: () =>
-              calcularPreco(context, _valorCustoController, _precoVendaController, _numberFormat()),
-              icon: const Icon(Icons.calculate_outlined), label: Text(_rotulo('calc'))),
-          if (ver) ProdutoMarkup(custo: _valorCustoController, venda: _precoVendaController, formato: _numberFormat()),
-          if (ver && widget.produtoParaEdicao?.margemReduzida == true)
-            Chip(label: Text(_rotulo('reduced'))),
-        ])),
+  Widget _estoqueCatalogo() => Column(children: [
       if (!_servicoAtual && _kit.simples && _controlaEstoque && (_limites || (!_isModoEdicao && _pode('ESTOQUE_INICIAL')))) ...[
         const SizedBox(height: 16),
         _buildSectionCard(
@@ -1310,6 +1295,25 @@ class _CadastroProdutoMobileScreenState
             ]),
           ])),
       ],
+  ]);
+
+  Widget _comercialCatalogo({bool incluirEstoque = true}) {
+    final ver = _pode('CUSTO_VER');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _buildSectionCard(
+        title: _rotulo('pricing'), subtitle: _rotulo('commercial'), icon: Icons.sell_outlined,
+        child: Wrap(runSpacing: 14, spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          SizedBox(width: double.infinity, child: _valor(_precoVendaController, _servicoAtual ? 'servicePrice' : 'price')),
+          if (ver) SizedBox(width: double.infinity, child: _valor(_valorCustoController,
+              _servicoAtual ? 'serviceCost' : 'cost', habilitado: _custoEditavel)),
+          if (ver) OutlinedButton.icon(onPressed: () =>
+              calcularPreco(context, _valorCustoController, _precoVendaController, _numberFormat()),
+              icon: const Icon(Icons.calculate_outlined), label: Text(_rotulo('calc'))),
+          if (ver) ProdutoMarkup(custo: _valorCustoController, venda: _precoVendaController, formato: _numberFormat()),
+          if (ver && widget.produtoParaEdicao?.margemReduzida == true)
+            Chip(label: Text(_rotulo('reduced'))),
+        ])),
+      if (incluirEstoque) _estoqueCatalogo(),
       const SizedBox(height: 16),
       _buildSectionCard(
         title: _rotulo('availability'), subtitle: _tipoLabel(_tipoSelecionado), icon: Icons.visibility_outlined,
@@ -1708,7 +1712,9 @@ class _CadastroProdutoMobileScreenState
     }
     if (_nomeController.text.trim().isEmpty ||
         (!_servicoAtual && campoCodigo.text.trim().isNotEmpty && campoCodigo.text.trim()!=codigoOriginal && !gtinValido(campoCodigo.text.trim()))) {
-      setState(()=>_etapaAtual=0);_notificar('invalid');return;
+      setState(()=>_etapaAtual=0);
+      if (_progressivo) _irParaSecao(0);
+      _notificar('invalid');return;
     }
     if(!_servicoAtual && _controlaEstoque){
       final min=_numero(_estoqueMinController);
@@ -1716,7 +1722,9 @@ class _CadastroProdutoMobileScreenState
       final qtd=_numero(_quantidadeEntradaController);
       if((_limites && ((min??0)<0 || max!=null && max<(min??0))) ||
         (_entrada && ((qtd??0)<=0 || !_permiteVendaFracionada && qtd!=null && qtd!=qtd.truncate()))){
-        setState(()=>_etapaAtual=1);_notificar('invalid');return;
+        setState(()=>_etapaAtual=1);
+        if (_progressivo) _irParaSecao(3);
+        _notificar('invalid');return;
       }
     }
     if(_produtoTemComissaoEspecial && (_numero(_valorComissaoController)??0)<=0){
@@ -1731,12 +1739,15 @@ class _CadastroProdutoMobileScreenState
     }
     if (!_isModoEdicao && !_servicoAtual) {
       if (_obrigatorios.contains('exigirCategoria') && (_categoriaSelecionadaId ?? '').isEmpty) {
+        if (_progressivo) _irParaSecao(0);
         _notificar('exigirCategoria'); return;
       }
       if (_obrigatorios.contains('exigirMarca') && _marcaController.text.trim().isEmpty) {
+        if (_progressivo) _irParaSecao(4);
         _notificar('exigirMarca'); return;
       }
       if (!_comGrade && _obrigatorios.contains('exigirGtin') && campoCodigo.text.trim().isEmpty) {
+        if (_progressivo) _irParaSecao(0);
         _notificar('exigirGtin'); return;
       }
     }
@@ -3818,22 +3829,115 @@ class _CadastroProdutoMobileScreenState
     );
   }
 
+  int _secaoProduto = 0;
+  final List<GlobalKey> _ancorasProduto =
+      List<GlobalKey>.generate(7, (_) => GlobalKey());
+
+  List<String> get _secoesProduto => [
+    for (final chave in const [
+      'identification', 'commercial', 'photos', 'stock',
+      'details', 'fiscal', 'settings',
+    ])
+      context.t('produto.sections.$chave'),
+  ];
+
+  Widget _secaoAncorada(int indice, List<Widget> children) => Column(
+    key: _ancorasProduto[indice],
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Semantics(header: true, child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(_secoesProduto[indice],
+          style: Theme.of(context).textTheme.titleMedium),
+      )),
+      ...children,
+    ],
+  );
+
+  void _irParaSecao(int indice) {
+    if (_ocupadoNaSaida || indice < 0 || indice >= _ancorasProduto.length) return;
+    final destino = _ancorasProduto[indice].currentContext;
+    if (destino == null) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _secaoProduto = indice);
+    Scrollable.ensureVisible(destino, alignment: 0.04,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero : const Duration(milliseconds: 250));
+  }
+
+  Future<void> _abrirSecoesProduto() async {
+    final selecionada = await showSixMobileSelectionSheet<int>(
+      context: context,
+      title: context.t('produto.sections.title'),
+      emptyTitle: context.t('produto.sections.title'),
+      selectedValue: _secaoProduto,
+      options: [
+        for (var i = 0; i < _secoesProduto.length; i++)
+          SixMobileSelectionOption(value: i, title: _secoesProduto[i]),
+      ],
+    );
+    if (!mounted || selecionada == null) return;
+    _irParaSecao(selecionada);
+  }
+
+  Widget _navegacaoProdutoMobile() => Row(children: [
+    IconButton(
+      tooltip: MaterialLocalizations.of(context).previousPageTooltip,
+      onPressed: _ocupadoNaSaida || _secaoProduto == 0
+          ? null : () => _irParaSecao(_secaoProduto - 1),
+      icon: const Icon(Icons.chevron_left),
+    ),
+    Expanded(child: OutlinedButton.icon(
+      onPressed: _ocupadoNaSaida ? null : _abrirSecoesProduto,
+      icon: const Icon(Icons.list_rounded),
+      label: Text(context.t('produto.sections.title'),
+        overflow: TextOverflow.ellipsis),
+    )),
+    IconButton(
+      tooltip: MaterialLocalizations.of(context).nextPageTooltip,
+      onPressed: _ocupadoNaSaida || _secaoProduto == 6
+          ? null : () => _irParaSecao(_secaoProduto + 1),
+      icon: const Icon(Icons.chevron_right),
+    ),
+  ]);
+
   List<Widget> _conteudoDaEtapa() {
     if (_progressivo) {
       return [
         if (!_isModoEdicao && !_alterado) TextButton.icon(onPressed: _recuperar,
           icon: const Icon(Icons.history), label: Text(_rotulo('drafts'))),
-        _buildFotoCard(),
-        ValueListenableBuilder(valueListenable: _nomeController,
-          builder: (_, nome, __) => nome.text.trim().isEmpty ? const SizedBox.shrink() : Column(children: [_refinarFotos(), _sugestoesCard()])),
-        const SizedBox(height: 16), _buildDadosPrincipaisCard(),
-        const SizedBox(height: 16), _estruturaProduto(), _comercialCatalogo(), _saldoAtual(), if (_kit.simples) _variacoes(),
-            if (!_servicoAtual) _compatibilidade(),
-        _catalogCard(child: ExpansionTile(title: Text(_rotulo('maisDetalhes')),
-          initiallyExpanded: _obrigatorios.contains('exigirMarca'),
-          children: [_buildDetalhesComplementaresCard(), _fichaDaCategoria(), for (final k in _extras.keys) _lista(k)])),
-        _regrasDoItem(_expansivel('produto.journey.operationalRulesTitle', _buildRegrasOperacionaisCard())),
-        _expansivel('produto.journey.fiscalTitle', _buildDadosFiscaisCard()),
+        _secaoAncorada(0, [_buildDadosPrincipaisCard(),
+                if (_pode('CUSTO_VER')) ProdutoMarkup(custo: _valorCustoController,
+                  venda: _precoVendaController, formato: _numberFormat()),
+                _estruturaProduto(),
+              ]),
+        _secaoAncorada(1, [_comercialCatalogo(incluirEstoque: false)]),
+        _secaoAncorada(2, [
+          _buildFotoCard(),
+          ValueListenableBuilder(valueListenable: _nomeController,
+            builder: (_, nome, __) => nome.text.trim().isEmpty
+                ? const SizedBox.shrink()
+                : Column(children: [_refinarFotos(), _sugestoesCard()])),
+        ]),
+        _secaoAncorada(3, [
+                if (!_controlaEstoque) Text(context.t('produto.sections.stockDisabled')),
+                _estoqueCatalogo(), _saldoAtual(),
+              ]),
+        _secaoAncorada(4, [
+          if (_kit.simples) _variacoes(),
+          if (!_servicoAtual) _compatibilidade(),
+          _catalogCard(child: ExpansionTile(title: Text(_rotulo('maisDetalhes')),
+            initiallyExpanded: _obrigatorios.contains('exigirMarca'),
+            children: [_buildDetalhesComplementaresCard(), _fichaDaCategoria(),
+              for (final k in _extras.keys) _lista(k)])),
+        ]),
+        _secaoAncorada(5, [
+          _expansivel('produto.journey.fiscalTitle', _buildDadosFiscaisCard()),
+        ]),
+        _secaoAncorada(6, [
+          _regrasDoItem(_expansivel('produto.journey.operationalRulesTitle',
+              _buildRegrasOperacionaisCard())),
+        ]),
       ];
     }
     if (_etapaAtual == 0) {
@@ -4003,7 +4107,7 @@ class _CadastroProdutoMobileScreenState
                     AnimatedSwitcher(
                       duration: Duration(milliseconds: 220),
                       child: Column(
-                        key: ValueKey<String>('$_tipoCadastro-$_etapaAtual'),
+                        key: ValueKey<String>(_progressivo ? 'secoes-produto' : '$_tipoCadastro-$_etapaAtual'),
                         children: _conteudoDaEtapa(),
                       ),
                     ),
@@ -4037,6 +4141,7 @@ class _CadastroProdutoMobileScreenState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_progressivo && !teclado) _navegacaoProdutoMobile(),
             if (!_isModoEdicao) ...[
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(

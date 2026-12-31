@@ -1398,22 +1398,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     if (mounted) { _saiu = true; Navigator.of(context).pop(true); }
   }
 
-  Widget _comercialCatalogo() {
-    final ver = _pode('CUSTO_VER');
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _buildSectionCard(context: context,
-        title: _rotulo('pricing'), subtitle: _rotulo('commercial'), icon: Icons.sell_outlined,
-        child: Wrap(runSpacing: 14, spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          SizedBox(width: 260, child: _valor(_precoVendaController, _servicoAtual ? 'servicePrice' : 'price')),
-          if (ver) SizedBox(width: 260, child: _valor(_valorCustoController,
-              _servicoAtual ? 'serviceCost' : 'cost', habilitado: _custoEditavel)),
-          if (ver) OutlinedButton.icon(onPressed: () =>
-              calcularPreco(context, _valorCustoController, _precoVendaController, _numberFormat()),
-              icon: const Icon(Icons.calculate_outlined), label: Text(_rotulo('calc'))),
-          if (ver) ProdutoMarkup(custo: _valorCustoController, venda: _precoVendaController, formato: _numberFormat()),
-          if (ver && widget.produtoParaEdicao?.margemReduzida == true)
-            Chip(label: Text(_rotulo('reduced'))),
-        ])),
+  Widget _estoqueCatalogo() => Column(children: [
       if (!_servicoAtual && _kit.simples && _controlaEstoque && (_limites || (!_isModoEdicao && _pode('ESTOQUE_INICIAL')))) ...[
         const SizedBox(height: 16),
         _buildSectionCard(context: context,
@@ -1430,6 +1415,25 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
             ]),
           ])),
       ],
+  ]);
+
+  Widget _comercialCatalogo({bool incluirEstoque = true}) {
+    final ver = _pode('CUSTO_VER');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _buildSectionCard(context: context,
+        title: _rotulo('pricing'), subtitle: _rotulo('commercial'), icon: Icons.sell_outlined,
+        child: Wrap(runSpacing: 14, spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          SizedBox(width: 260, child: _valor(_precoVendaController, _servicoAtual ? 'servicePrice' : 'price')),
+          if (ver) SizedBox(width: 260, child: _valor(_valorCustoController,
+              _servicoAtual ? 'serviceCost' : 'cost', habilitado: _custoEditavel)),
+          if (ver) OutlinedButton.icon(onPressed: () =>
+              calcularPreco(context, _valorCustoController, _precoVendaController, _numberFormat()),
+              icon: const Icon(Icons.calculate_outlined), label: Text(_rotulo('calc'))),
+          if (ver) ProdutoMarkup(custo: _valorCustoController, venda: _precoVendaController, formato: _numberFormat()),
+          if (ver && widget.produtoParaEdicao?.margemReduzida == true)
+            Chip(label: Text(_rotulo('reduced'))),
+        ])),
+      if (incluirEstoque) _estoqueCatalogo(),
       const SizedBox(height: 16),
       _buildSectionCard(context: context,
         title: _rotulo('availability'), subtitle: _tipoLabel(_tipoSelecionado), icon: Icons.visibility_outlined,
@@ -2273,7 +2277,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     if (_lendoFoto || _isLoading) return;
     if (_nomeProdutoController.text.trim().isEmpty ||
         (!_servicoAtual && campoCodigo.text.trim().isNotEmpty && campoCodigo.text.trim()!=codigoOriginal && !gtinValido(campoCodigo.text.trim()))) {
-      setState(()=>_etapaAtual=0);_notificar('invalid');return;
+      setState(()=>_etapaAtual=0);
+      if (_progressivo) _irParaSecao(0);
+      _notificar('invalid');return;
     }
     if(!_servicoAtual && _controlaEstoque){
       final min=_numero(_estoqueMinimoController);
@@ -2281,7 +2287,9 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
       final qtd=_numero(_quantidadeEntradaController);
       if((_limites && ((min??0)<0 || max!=null && max<(min??0))) ||
         (_entrada && ((qtd??0)<=0 || !_permiteVendaFracionada && qtd!=null && qtd!=qtd.truncate()))){
-        setState(()=>_etapaAtual=1);_notificar('invalid');return;
+        setState(()=>_etapaAtual=1);
+        if (_progressivo) _irParaSecao(3);
+        _notificar('invalid');return;
       }
     }
     if(_produtoTemComissaoEspecial && (_numero(_valorComissaoController)??0)<=0){
@@ -2296,12 +2304,15 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     }
     if (!_isModoEdicao && !_servicoAtual) {
       if (_obrigatorios.contains('exigirCategoria') && (_categoriaSelecionadaId ?? '').isEmpty) {
+        if (_progressivo) _irParaSecao(0);
         _notificar('exigirCategoria'); return;
       }
       if (_obrigatorios.contains('exigirMarca') && _marcaController.text.trim().isEmpty) {
+        if (_progressivo) _irParaSecao(4);
         _notificar('exigirMarca'); return;
       }
       if (!_comGrade && _obrigatorios.contains('exigirGtin') && campoCodigo.text.trim().isEmpty) {
+        if (_progressivo) _irParaSecao(0);
         _notificar('exigirGtin'); return;
       }
     }
@@ -4271,6 +4282,101 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
     }
   }
 
+  int _secaoProduto = 0;
+  final List<GlobalKey> _ancorasProduto =
+      List<GlobalKey>.generate(7, (_) => GlobalKey());
+
+  List<String> get _secoesProduto => [
+    for (final chave in const [
+      'identification', 'commercial', 'photos', 'stock',
+      'details', 'fiscal', 'settings',
+    ])
+      context.t('produto.sections.$chave'),
+  ];
+
+  Widget _secaoAncorada(int indice, List<Widget> children) => Column(
+    key: _ancorasProduto[indice],
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Semantics(header: true, child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(_secoesProduto[indice],
+          style: Theme.of(context).textTheme.titleMedium),
+      )),
+      ...children,
+    ],
+  );
+
+  void _irParaSecao(int indice) {
+    if (_ocupadoNaSaida || indice < 0 || indice >= _ancorasProduto.length) return;
+    final destino = _ancorasProduto[indice].currentContext;
+    if (destino == null) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _secaoProduto = indice);
+    Scrollable.ensureVisible(destino, alignment: 0.04,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero : const Duration(milliseconds: 250));
+  }
+
+  bool _menuProdutoRecolhido = false;
+
+  Widget _navegacaoProdutoWeb(bool lateral) {
+    final titulo = context.t('produto.sections.title');
+    if (!lateral) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: SixWebSelectField(
+          label: titulo,
+          value: '$_secaoProduto',
+          items: [for (var i = 0; i < _secoesProduto.length; i++) '$i'],
+          itemLabel: (value) => _secoesProduto[int.parse(value)],
+          displayValue: _secoesProduto[_secaoProduto],
+          enabled: !_ocupadoNaSaida,
+          onSelected: (value) => _irParaSecao(int.parse(value)),
+        ),
+      );
+    }
+    const icones = [Icons.badge_outlined, Icons.payments_outlined,
+      Icons.photo_library_outlined, Icons.inventory_2_outlined,
+      Icons.tune, Icons.receipt_long_outlined, Icons.settings_outlined];
+    return SizedBox(
+      width: _menuProdutoRecolhido ? 62 : 210,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            IconButton(
+              tooltip: titulo,
+              onPressed: () => setState(() =>
+                  _menuProdutoRecolhido = !_menuProdutoRecolhido),
+              icon: Icon(_menuProdutoRecolhido
+                  ? Icons.chevron_right : Icons.chevron_left),
+            ),
+            for (var i = 0; i < _secoesProduto.length; i++)
+              if (_menuProdutoRecolhido)
+                IconButton(
+                  tooltip: _secoesProduto[i],
+                  isSelected: _secaoProduto == i,
+                  onPressed: _ocupadoNaSaida ? null : () => _irParaSecao(i),
+                  icon: Icon(icones[i]),
+                  selectedIcon: Icon(icones[i], color: WebThemeTokens.of(context).info),
+                )
+              else
+                ListTile(
+                  dense: true,
+                  leading: Icon(icones[i]),
+                  title: Text(_secoesProduto[i]),
+                  selected: _secaoProduto == i,
+                  enabled: !_ocupadoNaSaida,
+                  onTap: () => _irParaSecao(i),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildActionsBar(BuildContext context) {
     final WebThemeTokens tokens = WebThemeTokens.of(context);
 
@@ -4482,36 +4588,47 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
 
         late final Widget conteudoEtapa;
         if (_progressivo) {
-          final dados = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            dadosPrincipais, const SizedBox(height: 16), _estruturaProduto(), _comercialCatalogo(), _saldoAtual(), if (_kit.simples) _variacoes(),
-            if (!_servicoAtual) _compatibilidade(),
-            ExpansionTile(title: Text(_rotulo('maisDetalhes')),
-              initiallyExpanded: _obrigatorios.contains('exigirMarca'),
-              children: [
-                _buildDetalhesComplementares(context, telaGrande: telaGrande, telaMedia: telaMedia),
-                _fichaDaCategoria(),
-                Wrap(spacing: 16, children: [
-                  for (final k in _extras.keys) SizedBox(width: 310, child: _lista(k)),
-                ]),
+          conteudoEtapa = Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _secaoAncorada(0, [dadosPrincipais,
+                if (_pode('CUSTO_VER')) ProdutoMarkup(custo: _valorCustoController,
+                  venda: _precoVendaController, formato: _numberFormat()),
+                _estruturaProduto(),
               ]),
-            _regrasDoItem(_expansivel('produto.journey.operationalRulesTitle',
-                _buildRegrasOperacionais(context, telaGrande: telaGrande, telaMedia: telaMedia))),
-            _expansivel('produto.journey.fiscalTitle',
-                _buildDadosFiscais(context, telaGrande: telaGrande, telaMedia: telaMedia)),
-          ]);
-          final fotos = Column(children: [
-            _buildFotoCard(context),
-            ValueListenableBuilder(valueListenable: _nomeProdutoController,
-              builder: (_, __, ___) => _camposMinimosParaSugestao
-                  ? _buildSugestoesImagemCard(context) : const SizedBox.shrink()),
-            _buildResumoCard(context),
-          ]);
-          conteudoEtapa = telaGrande
-              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(flex: 7, child: dados), const SizedBox(width: 20),
-                  Expanded(flex: 4, child: fotos),
-                ])
-              : Column(children: [dados, fotos]);
+              _secaoAncorada(1, [_comercialCatalogo(incluirEstoque: false)]),
+              _secaoAncorada(2, [
+                _buildFotoCard(context),
+                ValueListenableBuilder(valueListenable: _nomeProdutoController,
+                  builder: (_, __, ___) => _camposMinimosParaSugestao
+                      ? _buildSugestoesImagemCard(context) : const SizedBox.shrink()),
+              ]),
+              _secaoAncorada(3, [
+                if (!_controlaEstoque) Text(context.t('produto.sections.stockDisabled')),
+                _estoqueCatalogo(), _saldoAtual(),
+              ]),
+              _secaoAncorada(4, [
+                if (_kit.simples) _variacoes(),
+                if (!_servicoAtual) _compatibilidade(),
+                ExpansionTile(title: Text(_rotulo('maisDetalhes')),
+                  initiallyExpanded: _obrigatorios.contains('exigirMarca'),
+                  children: [
+                    _buildDetalhesComplementares(context, telaGrande: telaGrande, telaMedia: telaMedia),
+                    _fichaDaCategoria(),
+                    Wrap(spacing: 16, children: [
+                      for (final k in _extras.keys) SizedBox(width: 310, child: _lista(k)),
+                    ]),
+                  ]),
+              ]),
+              _secaoAncorada(5, [
+                _expansivel('produto.journey.fiscalTitle',
+                    _buildDadosFiscais(context, telaGrande: telaGrande, telaMedia: telaMedia)),
+              ]),
+              _secaoAncorada(6, [
+                _regrasDoItem(_expansivel('produto.journey.operationalRulesTitle',
+                    _buildRegrasOperacionais(context, telaGrande: telaGrande, telaMedia: telaMedia))),
+                _buildResumoCard(context),
+              ]),
+            ]);
         } else if (_etapaAtual == 0) {
           conteudoEtapa = Column(
             children: <Widget>[
@@ -4575,8 +4692,11 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
           child: Column(
             children: <Widget>[
               _buildHeader(context),
+              if (_progressivo && !telaGrande) _navegacaoProdutoWeb(false),
               Expanded(
-                child: SingleChildScrollView(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (_progressivo && telaGrande) _navegacaoProdutoWeb(true),
+                  Expanded(child: SingleChildScrollView(
                   padding: const EdgeInsets.all(24),
                   child: Center(
                     child: ConstrainedBox(
@@ -4602,7 +4722,7 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                             duration: const Duration(milliseconds: 220),
                             child: KeyedSubtree(
                               key: ValueKey<String>(
-                                '$_tipoCadastro-$_etapaAtual',
+                                _progressivo ? 'secoes-produto' : '$_tipoCadastro-$_etapaAtual',
                               ),
                               child: conteudoEtapa,
                             ),
@@ -4611,7 +4731,8 @@ class _CadastroProdutoWebBodyState extends State<CadastroProdutoWebBody>
                       ),
                     ),
                   ),
-                ),
+                )),
+                ]),
               ),
               if (_jornadaIniciada)
               Container(

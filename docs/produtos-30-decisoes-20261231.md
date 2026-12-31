@@ -1,0 +1,46 @@
+# Evolução do cadastro de produtos — 30 decisões (31/12/2026)
+
+Registro de escopo para ambos os repositórios. A implementação está em andamento. Nenhuma linha parcial ou existente equivale a homologação completa. Não abrir PR nem mesclar antes da homologação solicitada. Não recriar permissões, contratos, armazenamento, geração de imagens, rascunhos ou precificação existentes. Web, Android e iOS: composições próprias, domínio compartilhado, português/inglês/espanhol, regras da empresa, isolamento de tenant.
+
+| Decisão | Requisito aprovado | Situação nesta entrega inicial |
+|---|---|---|
+| 01 C | Seções livres, dados preservados | parcial: âncoras mantêm formulário inteiro montado, sem separar páginas |
+| 02 B | Sete seções especializadas | parcial: sete âncoras e títulos, composição reaproveitada |
+| 03 B | Cadastro direto, preço e código não obrigatórios salvo regra | existente, não homologado |
+| 04 C | Identificação, códigos, preço e custo segundo autorização | parcial: identificação possui indicador; preço/custo permanecem no comercial |
+| 05 C | Margem, markup e lucro sincronizados | parcial: indicador nas duas seções com mesmos controllers e permissão CUSTO_VER |
+| 06 C | Navegação híbrida mobile: bottom sheet, anterior/próxima, salvar | parcial: navegação por âncoras, seleção explícita; falta homologar |
+| 07 C | Indicadores contextuais por seção | pendente |
+| 08 C | Menu lateral web adaptável | parcial: menu lateral recolhível e seletor compacto; preferência não persistida |
+| 09 C | Campos opcionais progressivos e preenchidos visíveis | pendente de revisão campo a campo |
+| 10 C | Validação contextual e primeira pendência | parcial: saltos para nome/GTIN, estoque, categoria e marca; demais validações existentes |
+| 11 C | Foto principal, gerenciar galeria e geração via API existente | pendente da reformulação de atalhos; fluxos existentes preservados |
+| 12 C | Editor progressivo não destrutivo, preservar original | parcial: editor existente preservado, otimização limitada |
+| 13 C | Compactação automática, preservar alpha/original, limites | parcial: limite de prévia e recorte assegurado no front; teste escrito; API de imagens sugeridas/geradas ainda requer auditoria |
+| 14 C | Calculadora integrada bidirecional | calculadora existente preservada; evolução pendente |
+| 15 C | Autorização contextual preço | pendente; fluxo existente preservado |
+| 16 C | Histórico comercial sob demanda | pendente |
+| 17 C | Estoque por modalidade e configurações | parcial: controles existentes agrupados com saldo, sem mudar regra |
+| 18 C | Atalhos de movimentação, operação independente | existente em _saldoAtual; não homologado |
+| 19 C | Herdar política estoque, exceção autorizada | existente parcialmente em CatalogoEscrita; auditar exceções |
+| 20 C | Variações híbridas, lote e preservação do histórico | existente parcialmente, não homologado |
+| 21 C | Kits visuais, custo, disponibilidade, composição | existente parcialmente, não homologado |
+| 22 C | Entrega digital contextual e segura | existente parcialmente, não homologado |
+| 23 C | Fiscal contextual por país, sem motor tributário | pendente |
+| 24 C | Arquitetura integração externa extensível sem publicar | pendente |
+| 25 C | Rascunhos automáticos, retorno e conflitos | rascunhos existentes, autosave pendente |
+| 26 C | Edição consolidada, revisão de alterações e conflitos | fluxo existente, revisão completa pendente |
+| 27 C | Conclusão contextual por origem | fluxo existente parcialmente; revisão pendente |
+| 28 C | Duplicação seletiva em rascunho | pendente |
+| 29 C | Adaptação, acessibilidade, temas e preferências | parcial: semântica de títulos, movimento reduzido, seletor responsivo; testes pendentes |
+| 30 C | Configuração empresa + usuário e CIDA trilingue | parcial: documentação CIDA atualizada só para navegação disponível; novas preferências pendentes |
+
+## Validação
+
+- Flutter: teste de prévia/recorte, traduções, navegação nos dois layouts, dados mantidos ao trocar seção, permissões, temas claro/escuro, teclado e tamanhos de tela.
+- Backend: testes de limite do original, contratos, escopo de empresa e permissões, depois Maven verify.
+- Ambiente desta entrega: acesso por conector GitHub; sem Flutter/Dart/Maven e sem clone autenticado. Testes criados mas não executados. Não considerar a branch pronta para merge.
+
+## UX
+
+A navegação por âncoras reaproveita o Form existente para manter validadores e dados montados (Jakob, Miller, boa continuidade). Menu lateral/seletor permite acesso direto (Hick, Fitts); título semanticamente marcado e redução de movimento (acessibilidade). Otimização preserva original e alpha e limita bytes derivados (Doherty, Tesler). Validação de temas, leitores de tela e responsividade ainda pendente.

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:sixpos/data/models/produto_imagem_model.dart';
@@ -24,6 +25,26 @@ void main() {
     expect(aceita('https://images.pexels.com/photos/1/a.jpeg'), isTrue);
     expect(aceita('https://example.org/foto'), isFalse);
     expect(aceita('http://images.pexels.com/foto'), isFalse);
+  });
+
+  test('prévia complexa preserva transparência e respeita o limite em bytes', () {
+    final imagem = img.Image(width: 1280, height: 1280, numChannels: 4);
+    final aleatorio = Random(13);
+    for (final pixel in imagem) {
+      pixel.r = aleatorio.nextInt(256);
+      pixel.g = aleatorio.nextInt(256);
+      pixel.b = aleatorio.nextInt(256);
+      pixel.a = aleatorio.nextInt(256);
+    }
+    final original = img.encodePng(imagem);
+    final previa = previaProduto(original);
+    final resultado = img.decodePng(previa)!;
+    expect(previa.length, lessThanOrEqualTo(limitePreviaProdutoBytes));
+    expect(resultado.hasAlpha, isTrue);
+    expect(img.decodePng(original)!.width, 1280);
+    final recorte = recortarProduto((bytes: original, x: 0, y: 0, zoom: 1, voltas: 0));
+    expect(recorte.length, lessThanOrEqualTo(limitePreviaProdutoBytes));
+    expect(img.decodePng(recorte)!.hasAlpha, isTrue);
   });
 
   final imagem = img.Image(width: 8, height: 4);

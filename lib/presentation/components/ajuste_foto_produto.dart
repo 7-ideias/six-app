@@ -28,6 +28,39 @@ Future<List<ProdutoImagemModel>> adicionarFotos(
   return fotos;
 }
 
+const limitePreviaProdutoBytes = 900000;
+
+/// Garante o limite da imagem derivada sem modificar o original privado.
+/// Transparência nunca é convertida em JPEG.
+Uint8List compactarPreviaProduto(
+  img.Image imagem, {
+  required bool preservarAlpha,
+  bool preferirPng = false,
+}) {
+  var previa = imagem;
+  while (true) {
+    if (preservarAlpha || preferirPng) {
+      final png = img.encodePng(previa);
+      if (png.length <= limitePreviaProdutoBytes) return png;
+    }
+    if (!preservarAlpha) {
+      for (final qualidade in [86, 72, 65]) {
+        final jpg = img.encodeJpg(previa, quality: qualidade);
+        if (jpg.length <= limitePreviaProdutoBytes) return jpg;
+      }
+    }
+    if (previa.width == 1 && previa.height == 1) {
+      throw const FormatException('photos.limit');
+    }
+    previa = img.copyResize(
+      previa,
+      width: math.max(1, previa.width * 4 ~/ 5),
+      height: math.max(1, previa.height * 4 ~/ 5),
+      interpolation: img.Interpolation.average,
+    );
+  }
+}
+
 Uint8List previaProduto(Uint8List bytes) {
   final imagem = img.decodeImage(bytes);
   if (imagem == null) throw const FormatException('photos.invalid');
@@ -48,19 +81,7 @@ Uint8List previaProduto(Uint8List bytes) {
     bytes: menor.getBytes(order: img.ChannelOrder.rgba).buffer,
     numChannels: 4,
   );
-  if (limpa.hasAlpha && imagem.hasAlpha) {
-    final png = img.encodePng(limpa);
-    if (png.length <= 900000) return png;
-    return img.encodePng(
-      img.copyResize(
-        limpa,
-        width: limpa.width >= limpa.height ? 440 : null,
-        height: limpa.height > limpa.width ? 440 : null,
-      ),
-    );
-  }
-  final jpg = img.encodeJpg(limpa, quality: 86);
-  return jpg.length <= 900000 ? jpg : img.encodeJpg(limpa, quality: 65);
+  return compactarPreviaProduto(limpa, preservarAlpha: imagem.hasAlpha);
 }
 
 Future<ProdutoImagemModel> prepararFotoProduto(XFile arquivo) async {
@@ -168,11 +189,8 @@ Uint8List recortarProduto(RecorteProduto dados) {
     bytes: recorte.getBytes(order: img.ChannelOrder.rgba).buffer,
     numChannels: 4,
   );
-  final png = img.encodePng(limpa);
-  if (png.length <= 900000) return png;
-  return corte.hasAlpha
-      ? img.encodePng(img.copyResize(limpa, width: 440))
-      : img.encodeJpg(limpa, quality: 85);
+  return compactarPreviaProduto(limpa, preservarAlpha: corte.hasAlpha,
+      preferirPng: true);
 }
 
 Future<ProdutoImagemModel?> ajustarFotoProduto(
