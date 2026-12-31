@@ -1,0 +1,55 @@
+name: Homologação isolada do cadastro de produtos
+on:
+  push:
+    branches: [feature/20261231-cadastro-produtos-progressivo]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  flutter:
+    if: github.ref == 'refs/heads/feature/20261231-cadastro-produtos-progressivo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Análise dos arquivos do cadastro
+        run: >
+          flutter analyze --no-pub --no-fatal-infos
+          lib/presentation/screens/produto_cadastrar_mobile_screen.dart
+          lib/sub_painel_cadastro_produto_web.dart
+          lib/presentation/components/ajuste_foto_produto.dart
+          lib/presentation/components/duplicar_produto_seletivo.dart
+          lib/presentation/components/historico_comercial_produto.dart
+          lib/presentation/components/saida_cadastro_produto.dart
+      - name: Testes do catálogo
+        run: >
+          flutter test --no-pub
+          test/ajuste_foto_produto_test.dart
+          test/categoria_produto_test.dart
+          test/compatibilidade_produto_test.dart
+          test/composicao_produto_test.dart
+          test/core/utils/codigo_produto_test.dart
+          test/core/utils/produto_cadastro_form_utils_test.dart
+          test/core/utils/produto_cadastro_qualidade_test.dart
+          test/data/models/produto_model_test.dart
+          test/grade_produto_test.dart
+          test/listagem_produtos_web_test.dart
+          test/preco_autorizado_produto_test.dart
+          test/presentation/components/duplicar_produto_seletivo_test.dart
+          test/presentation/components/historico_comercial_produto_test.dart
+          test/presentation/components/produto_markup_test.dart
+          test/presentation/components/produto_web_image_test.dart
+          test/presentation/components/saida_cadastro_produto_test.dart
+          test/presentation/screens/devolucoes_produtos_web_theme_test.dart
+          test/presentation/screens/produto_favorito_catalogo_mobile_test.dart
+          test/presentation/screens/produto_favorito_catalogo_web_test.dart
+          test/presentation/screens/produto_lista_sub_painel_web_test.dart
+          test/presentation/screens/produto_mobile_dark_mode_test.dart
+          test/produto_secoes_i18n_test.dart
+          test/validacao_codigo_produto_test.dart
