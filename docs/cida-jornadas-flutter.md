@@ -20,3 +20,22 @@ traduzidas pelo mapeador já existente, incluindo variantes de locale.
 - SALE_LOSS_RECOVER: vendas_a_receber_web_widget.dart / vendas_nao_liquidadas_mobile_screen.dart; InformacoesBasicasParaMontarCaixaController perda exige PERDAS + RECEBER.
 - SALE_REVIEW_PENDING: vendas_a_receber_web_widget.dart / vendas_nao_liquidadas_mobile_screen.dart; InformacoesBasicasParaMontarCaixaController.salvarItens.
 
+## Etapa 5
+
+- CATEGORY_CREATE: categorias_produtos_servicos_web_page.dart / mobile_screen.dart; CategoriaProdutoServicoService CATEGORIA_CRIAR.
+- PRODUCT_VARIANTS: produto_cadastrar_mobile_screen.dart _variacoes; sub_painel_cadastro_produto_web.dart; catálogo PRODUTO.
+- PRODUCT_KIT: produto_cadastrar_mobile_screen.dart _estruturaProduto / sub_painel_cadastro_produto_web.dart; JornadaCatalogoController componentes/kits.
+- PRODUCT_TRASH: gestao_catalogo_six.dart; JornadaCatalogoController /lixeira PRODUTO_RESTAURAR.
+- PURCHASE_CREATE: compras_web_page.dart / compras_mobile_screen.dart; CompraPermissaoService.criar.
+- PURCHASE_CONFIRM: compras_web_editor.dart / compras_mobile_screen.dart; CompraPermissaoService.confirmar.
+- PURCHASE_RECEIVE: compras_web_editor.dart / compras_mobile_screen.dart; CompraPermissaoService.receber.
+- RESERVATION_VIEW: web_navigation_registry operationsReservations; today_reservations_mobile.dart; CatalogoController reserva; acesso UI venda.
+- FINANCE_RECURRING: agenda_financeira_lancamento_mobile_create_screen.dart / sub_painel_lancamento_agenda_financeira_web.dart; AgendaFinanceiraController + EspacoFinanceiroService.
+- FINANCE_CARDS: cartoes_credito_web.dart / mobile_screen.dart; CartaoCreditoController + EspacoFinanceiroService.
+- FINANCE_INVOICE: faturas_cartao_web.dart / faturas_cartao_mobile_screen.dart; FaturaCartaoController pagar + EspacoFinanceiroService.
+- CUSTOMER_EDIT: clientes_usuario_list_page.dart / clientes_usuario_mobile_screen.dart; ClienteDoUsuarioService atualizar podeCadastrarCliente.
+- CATALOG_PUBLISH: catalogo_publico_personalizacao_web.dart / catalogo_virtual_mobile_screen.dart; CatalogoController configuracao; guia conservador PRODUTO.
+- PURCHASE_VIEW: compras_web_page.dart / compras_mobile_screen.dart; CompraPermissaoService.consultar.
+- CATEGORY_EDIT: categorias_produtos_servicos_web_page.dart / mobile_screen.dart; CategoriaProdutoServicoService CATEGORIA_EDITAR.
+- RESERVATION_CONVERT: catalogo_reservas_web.dart / today_reservations_mobile.dart; CatalogoController converter-em-venda; UI venda.
+

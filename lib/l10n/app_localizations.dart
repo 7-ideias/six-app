@@ -246,6 +246,12 @@ abstract class AppLocalizations {
   /// **'Collaborators'**
   String get helpGuideCollaborators;
 
+  /// No description provided for @helpGuidePurchases.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases'**
+  String get helpGuidePurchases;
+
   /// No description provided for @helpGuideFinance.
   ///
   /// In en, this message translates to:

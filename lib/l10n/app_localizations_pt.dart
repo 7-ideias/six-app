@@ -82,6 +82,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get helpGuideCollaborators => 'Colaboradores';
 
   @override
+  String get helpGuidePurchases => 'Compras';
+
+  @override
   String get helpGuideFinance => 'Financeiro';
 
   @override
@@ -1406,6 +1409,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get helpGuideCollaborators => 'Colaboradores';
+
+  @override
+  String get helpGuidePurchases => 'Compras';
 
   @override
   String get helpGuideFinance => 'Financeiro';

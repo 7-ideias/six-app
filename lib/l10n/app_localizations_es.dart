@@ -82,6 +82,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get helpGuideCollaborators => 'Colaboradores';
 
   @override
+  String get helpGuidePurchases => 'Compras';
+
+  @override
   String get helpGuideFinance => 'Finanzas';
 
   @override
