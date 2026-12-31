@@ -17,6 +17,8 @@ String guideTitle(AppLocalizations t, String path) {
     'products-services' ||
     'productos-servicios' => t.helpGuideProducts,
     'clientes' || 'customers' => t.helpGuideClients,
+    'fornecedores' || 'suppliers' || 'proveedores' => t.helpGuideSuppliers,
+    'colaboradores' || 'collaborators' => t.helpGuideCollaborators,
     'financeiro' || 'finance' || 'financiero' => t.helpGuideFinance,
     'permissoes' || 'permissions' || 'permisos' => t.helpGuidePermissions,
     _ =>

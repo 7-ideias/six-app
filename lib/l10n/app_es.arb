@@ -22,6 +22,8 @@
   "helpGuideService": "Servicio técnico",
   "helpGuideProducts": "Productos y servicios",
   "helpGuideClients": "Clientes",
+  "helpGuideSuppliers": "Proveedores",
+  "helpGuideCollaborators": "Colaboradores",
   "helpGuideFinance": "Finanzas",
   "helpGuidePermissions": "Permisos",
   "aiAssistantAsk": "Centro de ayuda",
